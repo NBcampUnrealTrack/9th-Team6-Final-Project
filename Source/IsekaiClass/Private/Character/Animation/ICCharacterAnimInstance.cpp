@@ -132,7 +132,7 @@ struct FICCharacterAnimProxy : FAnimInstanceProxy
         const auto Family=Player&&Player->Inventory&&!Working?Player->Inventory->GetEquippedWeaponFamily():EICWeaponFamily::None;
         RightGrip=FMath::FInterpTo(RightGrip,Family!=EICWeaponFamily::None&&Family!=EICWeaponFamily::Bow?1.f:0.f,DeltaSeconds,14.f);
         LeftGrip=FMath::FInterpTo(LeftGrip,Family==EICWeaponFamily::Bow?1.f:0.f,DeltaSeconds,14.f);
-        GripClosure=Family==EICWeaponFamily::Sword?1.f:.9f;
+        GripClosure=(Family==EICWeaponFamily::Sword || Family==EICWeaponFamily::Bow)?1.f:.9f;
         Ground.SetBlendSpace(IC->Locomotion); Ground.SetPosition(FVector(IC->Speed,0,0));
         CombatGround.SetBlendSpace(IC->CombatLocomotion?IC->CombatLocomotion:IC->Locomotion);
         CombatGround.SetPosition(IC->LocalMoveVelocity);

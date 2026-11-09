@@ -550,6 +550,7 @@ bool UICAbilitySystemComponent::EmitHit(int32 Index,bool ContinueTrace)
     if(Hit->Shape==EICHitShape::Projectile)
     {
         if(!CommitFirstEffect())return false;UClass* Type=Hit->ProjectileClass.IsNull()?AICProjectile::StaticClass():Hit->ProjectileClass.LoadSynchronous();if(!Type||!Type->IsChildOf(AICProjectile::StaticClass()))return false;
+        if(GetEquippedWeaponFamily()==EICWeaponFamily::Bow && C->EquippedWeaponActor)C->EquippedWeaponActor->ReleaseBowString();
         FVector Origin=C->EquippedWeaponActor?C->EquippedWeaponActor->GetMuzzleLocation():C->GetMesh()->DoesSocketExist(TEXT("muzzle"))?C->GetMesh()->GetSocketLocation(TEXT("muzzle")):C->GetActorLocation()+C->GetActorForwardVector()*50;
         FVector Direction=C->GetActorForwardVector();
         if(auto* Player=Cast<AICPlayerCharacter>(C))

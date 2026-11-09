@@ -127,3 +127,102 @@ bool FICHairDrapeCheck::RunTest(const FString&)
 }
 #endif
 #endif
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+#include "Combat/Actors/ICWeaponActor.h"
+#include "Player/Character/ICPlayerCharacter.h"
+#include "Character/Animation/ICCharacterAnimationProfile.h"
+#include "Character/Animation/ICCharacterAnimInstance.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Data/Rows/Items/ICItemRows.h"
+#include "Engine/DataTable.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICBowStringCheck, "IC.Characters.BowStringDrawRelease", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICBowStringCheck::RunTest(const FString&)
+{
+    const auto Init = UWorld::InitializationValues().AllowAudioPlayback(false).CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false);
+    auto* World = UWorld::CreateWorld(EWorldType::EditorPreview, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Init);
+    auto* Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/IsekaiClass/Data/DataTable/Equipment/DT_IC_Equipment.DT_IC_Equipment"));
+    if (!TestNotNull(TEXT("Equipment definitions"), Table)) { World->DestroyWorld(false); return false; }
+    for (int32 Gender = 0; Gender < 2; ++Gender)
+    {
+        const FString Folder = Gender == 0 ? TEXT("Male") : TEXT("Female");
+        const FString Code = Gender == 0 ? TEXT("M") : TEXT("F");
+        auto* Player = World->SpawnActor<AICPlayerCharacter>();
+        Player->AnimationProfile = LoadObject<UICCharacterAnimationProfile>(nullptr, *FString::Printf(TEXT("/Game/IsekaiClass/Animation/Player/Main%s/DA_ANIM_PLAYER_%s"), *Folder, *Code));
+        auto* Mesh = Player->GetMesh();
+        Mesh->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/IsekaiClass/Player/SamplePlayer/%s/SK_Player_%s"), *Folder, *Code)));
+        Mesh->SetAnimInstanceClass(UICCharacterAnimInstance::StaticClass());
+        auto* Anim = Mesh->GetAnimInstance();
+        auto* Profile = Player->GetAnimationProfile();
+        if (!TestNotNull(TEXT("Animation instance"), Anim) || !TestNotNull(TEXT("Player animation profile"), Profile)) continue;
+        const auto* Set = Profile->FindSet(EICWeaponFamily::Bow);
+        if (!TestNotNull(TEXT("Archer animation set"), Set)) continue;
+        for (int32 Index = 1; Index <= 5; ++Index)
+        {
+            const FName ID(*FString::Printf(TEXT("EQU_WPN_BOW_%03d"), Index));
+            const auto* Gear = Table->FindRow<FICEquipmentRow>(ID, TEXT("Bow presentation"));
+            if (!TestNotNull(TEXT("Bow definition"), Gear)) continue;
+            FActorSpawnParameters Params; Params.Owner = Player;
+            auto* Bow = World->SpawnActor<AICWeaponActor>(Gear->WeaponActorClass.LoadSynchronous(), FTransform::Identity, Params);
+            if (!TestNotNull(TEXT("Bow actor"), Bow)) continue;
+            Bow->AttachToComponent(Mesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("weapon_grip_bow"));
+            Bow->Configure(*Gear);
+            TestTrue(TEXT("Each player bow has string presentation enabled"), Bow->IsActorTickEnabled());
+            const auto* Calibration = Bow->BowStrings.Find(Bow->Visual->GetStaticMesh());
+            if (!TestNotNull(TEXT("String calibration for each mesh"), Calibration)) { Bow->Destroy(); continue; }
+            auto Rest = [&]() { return Bow->Visual->GetComponentTransform().TransformPosition(Calibration->RestCenter); };
+            auto HandleSeated = [&]() {
+                return Bow->Visual->GetComponentTransform().TransformPosition(Calibration->HandleCenter)
+                    .Equals(Mesh->GetSocketLocation(TEXT("weapon_grip_bow")), .1);
+            };
+            TestTrue(TEXT("Visible handle sits in the left grip on equip"), HandleSeated());
+            TArray<UAnimMontage*> Actions;
+            for (const auto& Montage : Set->AttackCombo) Actions.Add(Montage.Get());
+            Actions.Add(Set->Skill);
+            for (auto* Montage : Actions)
+            {
+                TestTrue(TEXT("Archer action starts"), Anim->Montage_Play(Montage) > 0);
+                // Advance the actual slot graph, including its blend-in, to the draw pose.
+                for (int32 Frame = 0; Frame < 12; ++Frame) { Mesh->TickAnimation(.016f, false); Mesh->RefreshBoneTransforms(); }
+                Bow->Tick(.016f);
+                const FVector Fingers = (Mesh->GetSocketLocation(TEXT("J_Bip_R_Index2")) + Mesh->GetSocketLocation(TEXT("J_Bip_R_Middle2"))) * .5;
+                const FVector Grip = Bow->Visual->GetComponentTransform().TransformPosition(Calibration->HandleCenter);
+                const FVector StringDirection = FVector::VectorPlaneProject(Rest() - Grip, Player->GetActorUpVector()).GetSafeNormal();
+                TestTrue(TEXT("Drawing does not twist the bow away from the shot heading"), FVector::DotProduct(StringDirection, -Player->GetActorForwardVector()) > .999);
+                TestTrue(TEXT("Bow limbs stay upright while drawing"), FVector::DotProduct(Bow->Visual->GetComponentTransform().TransformVector(Bow->LengthAxis).GetSafeNormal(), Player->GetActorUpVector()) > .91);
+                TestTrue(TEXT("Shaft is inside the curled left fingers"), FVector::Distance(Grip, Mesh->GetSocketLocation(TEXT("J_Bip_L_Middle2"))) < 4.0);
+                TestTrue(TEXT("Drawn string center follows right fingers"), Bow->GetBowStringCenter().Equals(Fingers, .5));
+                Bow->ReleaseBowString(); Bow->Tick(.1f);
+                TestTrue(TEXT("Arrow release restores the resting string"), Bow->GetBowStringCenter().Equals(Rest(), .1));
+                Bow->Tick(.016f);
+                TestTrue(TEXT("The firing montage cannot redraw after release"), Bow->GetBowStringCenter().Equals(Rest(), .1));
+                Anim->Montage_Stop(0);
+                Anim->Montage_Play(Montage);
+                for (int32 Frame = 0; Frame < 12; ++Frame) { Mesh->TickAnimation(.016f, false); Mesh->RefreshBoneTransforms(); }
+                Bow->Tick(.016f);
+                TestTrue(TEXT("Replaying the same montage can draw again"), FVector::Distance(Bow->GetBowStringCenter(), Rest()) > 1.);
+                Anim->Montage_Stop(0); Bow->Tick(.1f);
+                for (int32 Frame = 0; Frame < 30; ++Frame) Bow->Tick(.016f);
+                const FVector CarryLimb = Bow->Visual->GetComponentTransform().TransformVector(Bow->LengthAxis).GetSafeNormal();
+                const FVector AcrossHand = Mesh->GetSocketLocation(TEXT("J_Bip_L_Index1")) - Mesh->GetSocketLocation(TEXT("J_Bip_L_Little1"));
+                TestTrue(TEXT("Recovery aligns the handle with the curled hand"), FVector::DotProduct(CarryLimb, AcrossHand.GetSafeNormal()) > .99);
+                const FVector Handle = Bow->Visual->GetComponentTransform().TransformPosition(Calibration->HandleCenter);
+                const FVector InnerSide = FVector::VectorPlaneProject(Player->GetActorLocation() - Handle, Player->GetActorUpVector());
+                TestTrue(TEXT("Resting string faces the body"), FVector::DotProduct(FVector::VectorPlaneProject(Rest() - Handle, CarryLimb), InnerSide) > 0.);
+                TestTrue(TEXT("Cancellation restores the string"), Bow->GetBowStringCenter().Equals(Rest(), .1));
+            }
+            Bow->Destroy();
+        }
+        Player->Destroy();
+    }
+    World->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+#endif
