@@ -1,0 +1,137 @@
+[
+  {
+    "id": "EQU_WPN_BOW_001",
+    "mesh": "/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/Bow_2/StaticMeshes/Bow_2.Bow_2",
+    "material": "/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/Bow_2/Materials/tripo_node_2591df95-71b3-40c5-8188-58e0f4c4be1d_material.tripo_node_2591df95-71b3-40c5-8188-58e0f4c4be1d_material",
+    "parent": "/InterchangeAssets/gltf/Substrate/M_GLTF.M_GLTF",
+    "min": [
+      -0.097656,
+      -7.910156,
+      -43.261719
+    ],
+    "max": [
+      0.097656,
+      -7.714844,
+      43.261719
+    ],
+    "center": [
+      -0.032552000000000005,
+      -7.845052,
+      0.097656
+    ],
+    "roll": 180,
+    "handle": [
+      0.0,
+      3.41809,
+      0
+    ]
+  },
+  {
+    "id": "EQU_WPN_BOW_002",
+    "mesh": "/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/Bow/StaticMeshes/Bow.Bow",
+    "material": "/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/Bow/Materials/tripo_node_982cafc4-089f-456b-a443-1488dc1105c1_material.tripo_node_982cafc4-089f-456b-a443-1488dc1105c1_material",
+    "parent": "/InterchangeAssets/gltf/Substrate/M_GLTF.M_GLTF",
+    "min": [
+      -0.097656,
+      -12.597656,
+      -38.574219
+    ],
+    "max": [
+      -0.097656,
+      -12.011719,
+      38.574219
+    ],
+    "center": [
+      -0.097656,
+      -12.3046875,
+      -0.097656
+    ],
+    "roll": 180,
+    "handle": [
+      0.0,
+      3.90625,
+      0
+    ]
+  },
+  {
+    "id": "EQU_WPN_BOW_003",
+    "mesh": "/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/Bow_3/StaticMeshes/Bow_3.Bow_3",
+    "material": "/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/Bow_3/Materials/tripo_node_34668415-a56f-4e75-a386-2409bea1f1f9_material.tripo_node_34668415-a56f-4e75-a386-2409bea1f1f9_material",
+    "parent": "/InterchangeAssets/gltf/Substrate/M_GLTF.M_GLTF",
+    "min": [
+      -0.292969,
+      7.519531,
+      -37.988281
+    ],
+    "max": [
+      0.292969,
+      7.910156,
+      37.988281
+    ],
+    "center": [
+      -0.048827999999999996,
+      7.71484375,
+      0.048827999999999996
+    ],
+    "roll": 0,
+    "handle": [
+      0.0,
+      -4.77973,
+      0
+    ]
+  },
+  {
+    "id": "EQU_WPN_BOW_004",
+    "mesh": "/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/bone_spike_bow/StaticMeshes/bone_spike_bow.bone_spike_bow",
+    "material": "/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/bone_spike_bow/Materials/tripo_node_933f00e5-544a-457f-a1c3-8e8d3e535f63_material.tripo_node_933f00e5-544a-457f-a1c3-8e8d3e535f63_material",
+    "parent": "/InterchangeAssets/gltf/Substrate/M_GLTF.M_GLTF",
+    "min": [
+      -0.097656,
+      -14.550781,
+      -42.480469
+    ],
+    "max": [
+      0.097656,
+      -14.160156,
+      42.480469
+    ],
+    "center": [
+      -0.048827999999999996,
+      -14.35546875,
+      0.097656
+    ],
+    "roll": 180,
+    "handle": [
+      -0.09562,
+      4.00853,
+      0
+    ]
+  },
+  {
+    "id": "EQU_WPN_BOW_005",
+    "mesh": "/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/elven_bow_2/StaticMeshes/elven_bow_2.elven_bow_2",
+    "material": "/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/elven_bow_2/Materials/tripo_node_742ccaa6-bd3b-4069-ba1b-5ab934e5d39a_material.tripo_node_742ccaa6-bd3b-4069-ba1b-5ab934e5d39a_material",
+    "parent": "/InterchangeAssets/gltf/Substrate/M_GLTF.M_GLTF",
+    "min": [
+      -0.097656,
+      -10.839844,
+      -39.941406
+    ],
+    "max": [
+      0.097656,
+      -10.449219,
+      39.355469
+    ],
+    "center": [
+      0.048828,
+      -10.64453125,
+      0.097656
+    ],
+    "roll": 180,
+    "handle": [
+      0.0,
+      6.31433,
+      0
+    ]
+  }
+]
