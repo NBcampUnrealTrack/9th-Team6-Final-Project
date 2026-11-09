@@ -104,6 +104,7 @@ public:
     bool RouteGameplayGamepadKey(FKey Key,bool Pressed);
     virtual void FlushPressedKeys() override;
     void RefreshUserInputMapping();
+    const UInputMappingContext* GetKeyboardInputMapping() const;
     virtual void PlayerTick(float DeltaSeconds) override;
     virtual void OnPossess(APawn* InPawn) override;
     virtual void OnUnPossess() override;
@@ -234,7 +235,7 @@ private:
     friend class UICGatheringSubsystem;
     TSoftObjectPtr<UWorld> SessionGameplayMap;
     UPROPERTY(Transient) TObjectPtr<UICSaveLoadWidget> SessionSaveLoadScreen;
-    bool LoadSelectedSessionSlot();
+    bool LoadSelectedSessionSlot(bool bContinue = false);
     void ExecuteCombatInput(FName Action,int32 Slot);
     void SelectCombatTarget(bool Next);
     void BeginSkillTarget(class AICCharacterBase* Caster, FName SkillID);
