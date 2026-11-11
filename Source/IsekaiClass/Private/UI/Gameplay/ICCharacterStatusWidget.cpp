@@ -8,6 +8,7 @@
 #include "Components/Border.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Combat/Party/ICPartyStatus.h"
 #include "World/State/ICWorldStateSubsystem.h"
@@ -24,6 +25,16 @@
 #include "Data/Text/ICLocalization.h"
 #include "Time/ICTimeSubsystem.h"
 #include "World/State/Types/ICCharacterStateTypes.h"
+
+UICCharacterStatusWidget::UICCharacterStatusWidget(const FObjectInitializer& ObjectInitializer)
+    : Super(ObjectInitializer)
+{
+    // Hard references keep the approved UI textures available in cooked builds.
+    static ConstructorHelpers::FObjectFinder<UTexture2D> BuffTexture(TEXT("/Game/IsekaiClass/UI/Status/T_UI_Buff_Cross.T_UI_Buff_Cross"));
+    static ConstructorHelpers::FObjectFinder<UTexture2D> DebuffTexture(TEXT("/Game/IsekaiClass/UI/Status/T_UI_Debuff_Skull.T_UI_Debuff_Skull"));
+    BuffStatusIcon = BuffTexture.Object;
+    DebuffStatusIcon = DebuffTexture.Object;
+}
 
 void UICCharacterStatusWidget::NativePreConstruct()
 {
@@ -165,10 +176,9 @@ void UICCharacterStatusWidget::NativeTick(const FGeometry& Geometry,float DeltaS
 void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& State,const FICWorldState& World,UICDefinitionSubsystem* Definitions,double Now)
 {
     auto* Row=Cast<UHorizontalBox>(GetWidgetFromName(TEXT("StatusEffects")));
-    auto* Prototype=Cast<UImage>(GetWidgetFromName(TEXT("StatusEffectPrototype")));
-    if(!Row||!Prototype||!Definitions)return;
+    if(!Row||!Definitions)return;
     Row->SetFlowDirectionPreference(EFlowDirectionPreference::LeftToRight);
-    struct FBadge { FName ID; FText Name; UTexture2D* Icon=nullptr; bool Harmful=false; int32 Stacks=1; double Remaining=-1; };
+    struct FBadge { FName ID; FText Name; bool Harmful=false; int32 Stacks=1; double Remaining=-1; };
     TArray<FBadge> Badges;
     auto Name=[](const FICDefinitionRow& Rule){return Rule.NameKey.IsEmpty()?FText::FromName(Rule.ID):ICLocalization::Localize(FText::FromStringTable(TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Definitions.ST_IC_Definitions"),Rule.NameKey));};
     FICDefinitionResult Lookup;
@@ -177,7 +187,7 @@ void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& Stat
         for(const auto& Effect:State.Combat.Effects)
             if(Effect.bInfinite||Effect.ExpiresAtPlaySecond>Now)
                 if(const auto* Rule=Definitions->Find<FICStatusEffectRow>(Effect.EffectID,Lookup))
-                    Badges.Add({FName(*Effect.InstanceID.ToString()),Name(*Rule),Rule->Presentation.Icon.LoadSynchronous(),Effect.bHarmful,Effect.Stacks,Effect.bInfinite?-1.:Effect.ExpiresAtPlaySecond-Now});
+                    Badges.Add({FName(*Effect.InstanceID.ToString()),Name(*Rule),Effect.bHarmful,Effect.Stacks,Effect.bInfinite?-1.:Effect.ExpiresAtPlaySecond-Now});
         for(const auto* Rule:ICPartyStatus::ActiveSynergies(World,Definitions))
             Badges.Add({Rule->ID,Name(*Rule)});
         if(const auto* Pet=World.Codex.CharacterPets.Find(State.CharacterId);Pet&&World.Codex.PetEssence.FindRef(*Pet)>=100)
@@ -203,14 +213,21 @@ void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& Stat
         if(!Cell)
         {
             Cell=ICWidgetTemplates::Create(this,TEXT("WBP_IC_StatusEffect"));if(!Cell)continue;
-            auto* Icon=CastChecked<UImage>(Cell->GetWidgetFromName(TEXT("IMG_Icon")));
-            Icon->SetBrush(Prototype->GetBrush());
-            if(Badge.Icon)Icon->SetBrushFromTexture(Badge.Icon);
             EffectWidgets.Add(Badge.ID,Cell);
         }
         Cell->RemoveFromParent();
         Row->AddChildToHorizontalBox(Cell)->SetPadding(FMargin(2,0,0,0));
-        CastChecked<UBorder>(Cell->GetWidgetFromName(TEXT("Frame")))->SetBrushColor(Badge.Harmful?FLinearColor(.75f,.08f,.08f,.9f):FLinearColor(.08f,.55f,.18f,.9f));
+        // Use the same category symbols for effects, party synergies and pet buffs.
+        // Refresh reused cells too, so a category change cannot retain the old image.
+        auto* Icon=CastChecked<UImage>(Cell->GetWidgetFromName(TEXT("IMG_Icon")));
+        FSlateBrush Brush;
+        Brush.SetResourceObject(Badge.Harmful ? DebuffStatusIcon.Get() : BuffStatusIcon.Get());
+        Brush.ImageSize=FVector2D(24.f,24.f);
+        Brush.DrawAs=ESlateBrushDrawType::Image;
+        Brush.TintColor=FSlateColor(FLinearColor::White);
+        Icon->SetBrush(Brush);
+        Icon->SetColorAndOpacity(FLinearColor::White);
+        CastChecked<UBorder>(Cell->GetWidgetFromName(TEXT("Frame")))->SetBrushColor(FLinearColor::Transparent);
         CastChecked<UTextBlock>(Cell->GetWidgetFromName(TEXT("TXT_Count")))->SetText(Badge.Stacks>1?FText::AsNumber(Badge.Stacks):FText::GetEmpty());
         Cell->SetToolTipText(Badge.Remaining>=0?FText::Format(NSLOCTEXT("ICStatus","EffectTime","{0} · {1}초"),Badge.Name,FText::AsNumber(FMath::CeilToInt(Badge.Remaining))):Badge.Name);
     }

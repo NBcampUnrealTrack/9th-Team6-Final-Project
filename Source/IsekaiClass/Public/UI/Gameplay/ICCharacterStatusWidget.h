@@ -16,6 +16,9 @@ class ISEKAICLASS_API UICCharacterStatusWidget : public UUserWidget
 {
     GENERATED_BODY()
 public:
+    UICCharacterStatusWidget(const FObjectInitializer& ObjectInitializer);
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Status|Icons") TObjectPtr<UTexture2D> BuffStatusIcon;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Status|Icons") TObjectPtr<UTexture2D> DebuffStatusIcon;
     UPROPERTY(BlueprintReadOnly, Category="Status") FName CharacterID;
     UPROPERTY(BlueprintReadOnly, Category="Status") bool bDowned=false;
     UPROPERTY(BlueprintReadOnly, Category="Status") bool bHasBuff=false;
