@@ -213,6 +213,8 @@ VARIANTS={
     'F':{'water':{'upper':(.20,.08,-.97),'fore':(.90,.0,.05),'left':((.30,-.05,-.95),(.75,.60,0.0)),'tilt':22,'tilt_amp':6,'lean':4,'period':1.6,'lift':.7,'lower':.7},
          'cook':{'amp':.7,'elbow_in':6,'fore_up':8,'head_up':5},
          'read':{'amp':1.0,'elbow_in':8,'fore_up':10,'head_up':6},
+         # knees/feet together while seated (skirt modesty); scaled by sit depth
+         'sit':{'knee_gap':12.0,'foot_gap':14.0},
          'rate':{'Watering':1.0,'Cooking':1.1,'Crafting':1.0,'Sit':1.0,'ReadStanding':.9}},
 }
 
@@ -226,6 +228,24 @@ def apply_offsets(rig,local,axes,cfg,weight):
         turn(rig,local,la,ri,signed(rig,local,la,hand,ri,up)*cfg['fore_up']*weight)
     turn(rig,local,'J_Bip_C_Head',ri,signed(rig,local,'J_Bip_C_Head','J_Adj_L_FaceEye',ri,up)*cfg['head_up']*weight)
     return local
+
+def close_legs(code,frames,stand_h,seat_h,cfg):
+    """Bring knees/feet toward the midline in proportion to sit depth (standing frames stay untouched)."""
+    if not cfg:return frames
+    rig=RIGS[code]
+    for local in frames:
+        w=rig.world(local);depth=smooth((stand_h-w['J_Bip_C_Hips'][0][2])/max(1.0,stand_h-seat_h))
+        if depth<=0:continue
+        _,ri,_=frame_axes(rig,local)
+        center=vmul(vadd(w['J_Bip_L_UpperLeg'][0],w['J_Bip_R_UpperLeg'][0]),.5)
+        for side,sgn in (('L',-1),('R',1)):
+            for top,low,gap in ((f'J_Bip_{side}_UpperLeg',f'J_Bip_{side}_LowerLeg',cfg['knee_gap']),(f'J_Bip_{side}_LowerLeg',f'J_Bip_{side}_Foot',cfg['foot_gap'])):
+                w=rig.world(local);lat=vdot(vsub(w[low][0],center),ri);want=sgn*gap*.5
+                if abs(lat)<=abs(want):continue
+                target=vadd(w[low][0],vmul(ri,(want-lat)*depth))
+                aim(rig,local,top,low,vsub(target,w[top][0]),1.0)
+    REPORT.setdefault('legs',[]).append({'code':code,'stand_hips':round(stand_h,1),'seat_hips':round(seat_h,1),**cfg})
+    return frames
 
 def amplitude(frames,ref,bones,a):
     for f in frames:
@@ -297,11 +317,21 @@ for gender,code in GENDERS:
                        bake(out('Crafting_Loop'),template,rig,kl,'IP_Repair_on_workbench_loop' if code=='M' else 'IP_idle_saw_standing_loop'),
                        bake(out('Crafting_End'),template,rig,ke,'IP_Repair_on_workbench_end')]
     # Sit: different sit-down source and seated idle per gender, shared stand-up
-    ss=sample_all(rig,clips['SitDownB' if code=='M' else 'SitDownA'])
+    # SitDownA (IP_standed_to_sit_chair_01) turns the Root 180 deg (faces the chair, then turns to sit), which read as
+    # "turn away then snap back to front" next to front-facing seated idles. Both genders use the non-turning SitDownB.
+    ss=sample_all(rig,clips['SitDownB'])
     sl=sample_all(rig,clips['SitIdle' if code=='M' else 'SitHandsKnees'])
     se=sample_all(rig,clips['StandUp'])
+    # Seated idles come from different packs; put the seated hips over the same seat point (XY only, feet keep height).
+    w_end=rig.world(ss[-1])['J_Bip_C_Hips'][0];w_loop=rig.world(sl[0])['J_Bip_C_Hips'][0]
+    shift=(w_end[0]-w_loop[0],w_end[1]-w_loop[1],0.0)
+    for f in sl:f['Root'][0]=vadd(f['Root'][0],shift)
+    REPORT.setdefault('seat_align',[]).append({'code':code,'shift_cm':[round(c,1) for c in shift]})
+    if V.get('sit'):
+        stand_h=rig.world(ss[0])['J_Bip_C_Hips'][0][2];seat_h=rig.world(sl[0])['J_Bip_C_Hips'][0][2]
+        ss,sl,se=[close_legs(code,f,stand_h,seat_h,V['sit']) for f in (ss,sl,se)]
     ss=fade_tail_to(ss,sl[0],f'{code} Sit Start->Loop');sl=loop_seam(sl,f'{code} Sit Loop->Loop');se=fade_head_from(se,sl[-1],f'{code} Sit Loop->End')
-    built['Sit']=[bake(out('Sit_Start'),template,rig,ss,'IP_standed_to_sit_chair_02' if code=='M' else 'IP_standed_to_sit_chair_01'),
+    built['Sit']=[bake(out('Sit_Start'),template,rig,ss,'IP_standed_to_sit_chair_02'),
                   bake(out('Sit_Loop'),template,rig,sl,'IP_idle_sit_chair' if code=='M' else 'AS_Sit_02'),
                   bake(out('Sit_End'),template,rig,se,'IP_sit_chair_to_standed')]
     # Read standing: read-map base, female book higher/elbows in/head up

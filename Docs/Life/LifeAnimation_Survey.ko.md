@@ -87,7 +87,7 @@
 | 물주기 | Control Rig 자작 `Water_Start/Loop/End`(기준 `IP_idle_standing_02`) | 같은 방식, 별도 키 | 남: 한 손 손잡이·큰 기울기·넓은 스탠스. 여: 양손(왼손 몸통 받침)·작은 기울기·빠른 템포 |
 | 요리 | `IP_idle_sculpt_start/loop/end` + 손 보정 | 같은 원본 + Control Rig 보정 | 남: 원래 동작 폭, 1.0x. 여: 팔꿈치를 붙이고 손 높이 +4cm, 젓는 폭 70%, 1.1x |
 | 제작 | `IP_Repair_on_workbench_start/loop/end` | Start/End는 같고 Loop는 `IP_idle_saw_standing_loop` | 남: 망치질. 여: 톱질 계열 Loop + 숙임 각도 보정 |
-| 앉기 | `IP_standed_to_sit_chair_02` → `IP_idle_sit_chair` → `IP_sit_chair_to_standed` | `IP_standed_to_sit_chair_01` → `AS_Sit_02`(손을 무릎에) → `IP_sit_chair_to_standed` | 앉는 전환 원본과 앉은 대기 원본이 다르다 |
+| 앉기 | `IP_standed_to_sit_chair_02` → `IP_idle_sit_chair` → `IP_sit_chair_to_standed` | `IP_standed_to_sit_chair_02` → `AS_Sit_02`(손을 무릎에, 다리 모음) → `IP_sit_chair_to_standed` | 앉은 대기 원본이 다르다. (변경, 2026-11-12) `_chair_01`은 Root가 180° 돌아 의자를 등지는 동작이라 제외했다 |
 | 책읽기 | `IP_idle_read_map_start/loop/end` | 같은 원본 + Control Rig 보정 | 남: 원래 동작. 여: 책 높이 +6cm, 팔꿈치를 몸에 붙임, 고개 숙임 줄임, 0.9x |
 
 - 섹션 구성: 모든 몽타주를 `Start` → `Loop`(자기 자신으로 반복) → `End`로 만든다. 앉기는 `Align`(의자 앞 정렬)을 Start 앞에 두지 않는다. 정렬은 코드나 Motion Warping이 맡는다(이번 범위 밖).

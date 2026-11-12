@@ -184,9 +184,9 @@
   },
   {
    "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Sit_Start_F",
-   "frames": 163,
-   "seconds": 5.433,
-   "notes": "IP_standed_to_sit_chair_01"
+   "frames": 127,
+   "seconds": 4.233,
+   "notes": "IP_standed_to_sit_chair_02"
   },
   {
    "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Sit_Loop_F",
@@ -395,7 +395,7 @@
     {
      "name": "Start",
      "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Sit_Start_F",
-     "seconds": 5.433
+     "seconds": 4.233
     },
     {
      "name": "Loop",
@@ -603,8 +603,8 @@
   {
    "seam": "F Sit Start->Loop",
    "before_deg_cm": [
-    333.06,
-    5.18
+    324.86,
+    4.45
    ]
   },
   {
@@ -624,7 +624,7 @@
   {
    "seam": "F Sit Loop->End",
    "before_deg_cm": [
-    332.64,
+    324.86,
     4.45
    ]
   },
@@ -655,6 +655,47 @@
     58.36,
     1.09
    ]
+  }
+ ],
+ "seat_align": [
+  {
+   "code": "M",
+   "shift_cm": [
+    -4.9,
+    3.6,
+    0.0
+   ]
+  },
+  {
+   "code": "F",
+   "shift_cm": [
+    -0.7,
+    22.7,
+    0.0
+   ]
+  }
+ ],
+ "legs": [
+  {
+   "code": "F",
+   "stand_hips": 91.0,
+   "seat_hips": 53.0,
+   "knee_gap": 12.0,
+   "foot_gap": 14.0
+  },
+  {
+   "code": "F",
+   "stand_hips": 91.0,
+   "seat_hips": 53.0,
+   "knee_gap": 12.0,
+   "foot_gap": 14.0
+  },
+  {
+   "code": "F",
+   "stand_hips": 91.0,
+   "seat_hips": 53.0,
+   "knee_gap": 12.0,
+   "foot_gap": 14.0
   }
  ]
 }

@@ -20,7 +20,7 @@ REPORT={'rows':[]}
 floor=actors.spawn_actor_from_class(u.StaticMeshActor,u.Vector(400,BASE_Y-3000,-1),u.Rotator(0,0,0))
 floor.tags=['LifeAnimDetail'];floor.set_actor_label('DetailFloor');floor.static_mesh_component.set_static_mesh(u.load_asset('/Engine/BasicShapes/Plane'));floor.set_actor_scale3d(u.Vector(40,90,1))
 for r,path in enumerate(REQ['clips']):
-    anim=u.load_asset(path);mesh=u.load_asset(mesh_of[path]);length=anim.get_play_length();y=BASE_Y-r*ROW;times=[]
+    anim=u.load_asset(path);mesh=u.load_asset(REQ.get('meshes',{}).get(path) or mesh_of[path]);length=anim.get_play_length();y=BASE_Y-r*ROW;times=[]
     for c in range(N):
         t=min(length*c/(N-1),max(length-0.001,0.0));times.append(round(t,3))
         a=actors.spawn_actor_from_class(u.SkeletalMeshActor,u.Vector(c*SPACING*1.5,y,0),u.Rotator(0,0,0))
