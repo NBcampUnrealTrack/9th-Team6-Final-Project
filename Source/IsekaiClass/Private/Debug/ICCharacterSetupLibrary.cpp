@@ -330,6 +330,41 @@ UAnimMontage* UICCharacterSetupLibrary::CreateActionMontage(const FString& Path,
 #endif
 }
 
+UAnimMontage* UICCharacterSetupLibrary::CreateSectionedMontage(const FString& Path,const TArray<UAnimSequence*>& Sequences,const TArray<FName>& SectionNames,FName LoopSection,float BlendIn,float BlendOut,float PlayRate)
+{
+#if WITH_EDITOR
+    if(!Path.StartsWith(TEXT("/Game/IsekaiClass/Animation/"))||Sequences.Num()==0||Sequences.Num()!=SectionNames.Num())return nullptr;
+    USkeleton* Skeleton=Sequences[0]?Sequences[0]->GetSkeleton():nullptr;
+    for(const UAnimSequence* Sequence:Sequences)if(!Sequence||Sequence->GetSkeleton()!=Skeleton)return nullptr;
+    auto* Asset=LoadObject<UAnimMontage>(nullptr,*Path);const bool Existing=Asset!=nullptr;
+    if(!Asset)Asset=NewObject<UAnimMontage>(CreatePackage(*Path),*FPackageName::GetLongPackageAssetName(Path),RF_Public|RF_Standalone);
+    Asset->Modify();Asset->SetSkeleton(Skeleton);Skeleton->RegisterSlotNode(TEXT("DefaultSlot"));
+    Asset->SlotAnimTracks.Reset();Asset->SlotAnimTracks.SetNum(1);Asset->SlotAnimTracks[0].SlotName=TEXT("DefaultSlot");
+    Asset->CompositeSections.Reset();
+    const float Rate=FMath::Max(PlayRate,.05f);float Cursor=0;
+    for(int32 Index=0;Index<Sequences.Num();++Index)
+    {
+        FAnimSegment Segment;Segment.SetAnimReference(Sequences[Index],true);Segment.StartPos=Cursor;Segment.AnimStartTime=0;
+        Segment.AnimEndTime=Sequences[Index]->GetPlayLength();Segment.AnimPlayRate=Rate;Segment.LoopingCount=1;
+        Asset->SlotAnimTracks[0].AnimTrack.AnimSegments.Add(Segment);
+        Asset->AddAnimCompositeSection(SectionNames[Index],Cursor);
+        Cursor+=Sequences[Index]->GetPlayLength()/Rate;
+    }
+    Asset->SetCompositeLength(Cursor);
+    for(int32 Index=0;Index<Asset->CompositeSections.Num();++Index)
+    {
+        FCompositeSection& Section=Asset->CompositeSections[Index];
+        if(Section.SectionName==LoopSection)Section.NextSectionName=LoopSection;
+        else if(Index+1<Asset->CompositeSections.Num()&&Section.SectionName!=TEXT("End"))Section.NextSectionName=Asset->CompositeSections[Index+1].SectionName;
+        else Section.NextSectionName=NAME_None;
+    }
+    Asset->BlendIn.SetBlendTime(BlendIn);Asset->BlendOut.SetBlendTime(BlendOut);Asset->bEnableAutoBlendOut=true;
+    Asset->PostEditChange();if(!Existing)FAssetRegistryModule::AssetCreated(Asset);Asset->MarkPackageDirty();return Asset;
+#else
+    return nullptr;
+#endif
+}
+
 UAnimMontage* UICCharacterSetupLibrary::CreateNormalAttackMontage(const FString& Path,UAnimSequence* Sequence,float HitTime,bool bProjectile)
 {
 #if WITH_EDITOR
