@@ -1,6 +1,7 @@
-#include "AI/ICMonsterBTNodes.h"
+#include "Enemy/Patterns/ICPatternBT.h"
 
 #include "AI/ICAIController.h"
+#include "AI/ICMonsterBTNodes.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "BehaviorTree/BlackboardData.h"
@@ -11,6 +12,7 @@
 #include "Data/Rows/Combat/ICMonsterRows.h"
 #include "Debug/ICLog.h"
 #include "Enemy/Character/ICEnemyBase.h"
+#include "Enemy/Patterns/ICPatternEnemy.h"
 #include "Engine/GameInstance.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -64,8 +66,6 @@ namespace
 }
 
 
-#include "Enemy/Patterns/ICPatternBT.h"
-#include "Enemy/Patterns/ICPatternEnemy.h"
 void UBTService_ICPatternState::TickNode(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, float DeltaSeconds)
 {
     UBTService::TickNode(OwnerComp, NodeMemory, DeltaSeconds);
