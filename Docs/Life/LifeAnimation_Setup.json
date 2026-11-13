@@ -1,0 +1,701 @@
+{
+ "retargets": {
+  "M": {
+   "RepairStart": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_505_Survival_Mocap_Animations_IP_Repair_on_workbench_start",
+   "RepairLoop": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_505_Survival_Mocap_Animations_IP_Repair_on_workbench_loop",
+   "RepairEnd": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_505_Survival_Mocap_Animations_IP_Repair_on_workbench_end",
+   "SawLoop": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_505_Survival_Mocap_Animations_IP_idle_saw_standing_loop",
+   "SculptStart": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_505_Survival_Mocap_Animations_IP_idle_sculpt_start",
+   "SculptLoop": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_505_Survival_Mocap_Animations_IP_idle_sculpt_loop",
+   "SculptEnd": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_505_Survival_Mocap_Animations_IP_idle_sculpt_end",
+   "SitDownA": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_505_Survival_Mocap_Animations_IP_standed_to_sit_chair_01",
+   "SitDownB": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_505_Survival_Mocap_Animations_IP_standed_to_sit_chair_02",
+   "SitIdle": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_505_Survival_Mocap_Animations_IP_idle_sit_chair",
+   "StandUp": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_505_Survival_Mocap_Animations_IP_sit_chair_to_standed",
+   "ReadStart": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_505_Survival_Mocap_Animations_IP_idle_read_map_start",
+   "ReadLoop": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_505_Survival_Mocap_Animations_IP_idle_read_map_loop",
+   "ReadEnd": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_505_Survival_Mocap_Animations_IP_idle_read_map_end",
+   "StandIdle": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_505_Survival_Mocap_Animations_IP_idle_standing_02",
+   "SitHandsKnees": "/Game/IsekaiClass/Animation/Player/MainMale/Life/RT_FreeAnimationLibrary_AS_Sit_02"
+  },
+  "F": {
+   "RepairStart": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_505_Survival_Mocap_Animations_IP_Repair_on_workbench_start",
+   "RepairLoop": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_505_Survival_Mocap_Animations_IP_Repair_on_workbench_loop",
+   "RepairEnd": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_505_Survival_Mocap_Animations_IP_Repair_on_workbench_end",
+   "SawLoop": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_505_Survival_Mocap_Animations_IP_idle_saw_standing_loop",
+   "SculptStart": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_505_Survival_Mocap_Animations_IP_idle_sculpt_start",
+   "SculptLoop": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_505_Survival_Mocap_Animations_IP_idle_sculpt_loop",
+   "SculptEnd": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_505_Survival_Mocap_Animations_IP_idle_sculpt_end",
+   "SitDownA": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_505_Survival_Mocap_Animations_IP_standed_to_sit_chair_01",
+   "SitDownB": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_505_Survival_Mocap_Animations_IP_standed_to_sit_chair_02",
+   "SitIdle": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_505_Survival_Mocap_Animations_IP_idle_sit_chair",
+   "StandUp": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_505_Survival_Mocap_Animations_IP_sit_chair_to_standed",
+   "ReadStart": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_505_Survival_Mocap_Animations_IP_idle_read_map_start",
+   "ReadLoop": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_505_Survival_Mocap_Animations_IP_idle_read_map_loop",
+   "ReadEnd": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_505_Survival_Mocap_Animations_IP_idle_read_map_end",
+   "StandIdle": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_505_Survival_Mocap_Animations_IP_idle_standing_02",
+   "SitHandsKnees": "/Game/IsekaiClass/Animation/Player/MainFemale/Life/RT_FreeAnimationLibrary_AS_Sit_02"
+  }
+ },
+ "sequences": [
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Watering_Start_M",
+   "frames": 24,
+   "seconds": 0.8,
+   "notes": "authored lift+tilt, ease-out-back overshoot"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Watering_Loop_M",
+   "frames": 60,
+   "seconds": 2.0,
+   "notes": "authored pour loop (sin tilt+chest sway, closed)"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Watering_End_M",
+   "frames": 24,
+   "seconds": 0.8,
+   "notes": "authored restore"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Cooking_Start_M",
+   "frames": 30,
+   "seconds": 1.0,
+   "notes": "IP_idle_sculpt_start"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Cooking_Loop_M",
+   "frames": 171,
+   "seconds": 5.7,
+   "notes": "IP_idle_sculpt_loop"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Cooking_End_M",
+   "frames": 30,
+   "seconds": 1.0,
+   "notes": "IP_idle_sculpt_end"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Crafting_Start_M",
+   "frames": 72,
+   "seconds": 2.4,
+   "notes": "IP_Repair_on_workbench_start"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Crafting_Loop_M",
+   "frames": 96,
+   "seconds": 3.2,
+   "notes": "IP_Repair_on_workbench_loop"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Crafting_End_M",
+   "frames": 72,
+   "seconds": 2.4,
+   "notes": "IP_Repair_on_workbench_end"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Sit_Start_M",
+   "frames": 127,
+   "seconds": 4.233,
+   "notes": "IP_standed_to_sit_chair_02"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Sit_Loop_M",
+   "frames": 180,
+   "seconds": 6.0,
+   "notes": "IP_idle_sit_chair"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Sit_End_M",
+   "frames": 127,
+   "seconds": 4.233,
+   "notes": "IP_sit_chair_to_standed"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_ReadStanding_Start_M",
+   "frames": 115,
+   "seconds": 3.833,
+   "notes": "IP_idle_read_map_start"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_ReadStanding_Loop_M",
+   "frames": 197,
+   "seconds": 6.567,
+   "notes": "IP_idle_read_map_loop"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_ReadStanding_End_M",
+   "frames": 57,
+   "seconds": 1.9,
+   "notes": "IP_idle_read_map_end"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Watering_Start_F",
+   "frames": 21,
+   "seconds": 0.7,
+   "notes": "authored lift+tilt, ease-out-back overshoot"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Watering_Loop_F",
+   "frames": 48,
+   "seconds": 1.6,
+   "notes": "authored pour loop (sin tilt+chest sway, closed)"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Watering_End_F",
+   "frames": 21,
+   "seconds": 0.7,
+   "notes": "authored restore"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Cooking_Start_F",
+   "frames": 30,
+   "seconds": 1.0,
+   "notes": "IP_idle_sculpt_start"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Cooking_Loop_F",
+   "frames": 171,
+   "seconds": 5.7,
+   "notes": "IP_idle_sculpt_loop"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Cooking_End_F",
+   "frames": 30,
+   "seconds": 1.0,
+   "notes": "IP_idle_sculpt_end"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Crafting_Start_F",
+   "frames": 72,
+   "seconds": 2.4,
+   "notes": "IP_Repair_on_workbench_start"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Crafting_Loop_F",
+   "frames": 149,
+   "seconds": 4.967,
+   "notes": "IP_idle_saw_standing_loop"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Crafting_End_F",
+   "frames": 72,
+   "seconds": 2.4,
+   "notes": "IP_Repair_on_workbench_end"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Sit_Start_F",
+   "frames": 127,
+   "seconds": 4.233,
+   "notes": "IP_standed_to_sit_chair_02"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Sit_Loop_F",
+   "frames": 48,
+   "seconds": 1.6,
+   "notes": "AS_Sit_02"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Sit_End_F",
+   "frames": 127,
+   "seconds": 4.233,
+   "notes": "IP_sit_chair_to_standed"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_ReadStanding_Start_F",
+   "frames": 115,
+   "seconds": 3.833,
+   "notes": "IP_idle_read_map_start"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_ReadStanding_Loop_F",
+   "frames": 197,
+   "seconds": 6.567,
+   "notes": "IP_idle_read_map_loop"
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_ReadStanding_End_F",
+   "frames": 57,
+   "seconds": 1.9,
+   "notes": "IP_idle_read_map_end"
+  }
+ ],
+ "montages": [
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AM_Life_Watering_M",
+   "rate": 1.0,
+   "sections": [
+    {
+     "name": "Start",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Watering_Start_M",
+     "seconds": 0.8
+    },
+    {
+     "name": "Loop",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Watering_Loop_M",
+     "seconds": 2.0
+    },
+    {
+     "name": "End",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Watering_End_M",
+     "seconds": 0.8
+    }
+   ]
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AM_Life_Cooking_M",
+   "rate": 1.0,
+   "sections": [
+    {
+     "name": "Start",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Cooking_Start_M",
+     "seconds": 1.0
+    },
+    {
+     "name": "Loop",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Cooking_Loop_M",
+     "seconds": 5.7
+    },
+    {
+     "name": "End",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Cooking_End_M",
+     "seconds": 1.0
+    }
+   ]
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AM_Life_Crafting_M",
+   "rate": 1.0,
+   "sections": [
+    {
+     "name": "Start",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Crafting_Start_M",
+     "seconds": 2.4
+    },
+    {
+     "name": "Loop",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Crafting_Loop_M",
+     "seconds": 3.2
+    },
+    {
+     "name": "End",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Crafting_End_M",
+     "seconds": 2.4
+    }
+   ]
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AM_Life_Sit_M",
+   "rate": 1.0,
+   "sections": [
+    {
+     "name": "Start",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Sit_Start_M",
+     "seconds": 4.233
+    },
+    {
+     "name": "Loop",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Sit_Loop_M",
+     "seconds": 6.0
+    },
+    {
+     "name": "End",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_Sit_End_M",
+     "seconds": 4.233
+    }
+   ]
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AM_Life_ReadStanding_M",
+   "rate": 1.0,
+   "sections": [
+    {
+     "name": "Start",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_ReadStanding_Start_M",
+     "seconds": 3.833
+    },
+    {
+     "name": "Loop",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_ReadStanding_Loop_M",
+     "seconds": 6.567
+    },
+    {
+     "name": "End",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AS_Life_ReadStanding_End_M",
+     "seconds": 1.9
+    }
+   ]
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AM_Life_Watering_F",
+   "rate": 1.0,
+   "sections": [
+    {
+     "name": "Start",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Watering_Start_F",
+     "seconds": 0.7
+    },
+    {
+     "name": "Loop",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Watering_Loop_F",
+     "seconds": 1.6
+    },
+    {
+     "name": "End",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Watering_End_F",
+     "seconds": 0.7
+    }
+   ]
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AM_Life_Cooking_F",
+   "rate": 1.1,
+   "sections": [
+    {
+     "name": "Start",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Cooking_Start_F",
+     "seconds": 1.0
+    },
+    {
+     "name": "Loop",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Cooking_Loop_F",
+     "seconds": 5.7
+    },
+    {
+     "name": "End",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Cooking_End_F",
+     "seconds": 1.0
+    }
+   ]
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AM_Life_Crafting_F",
+   "rate": 1.0,
+   "sections": [
+    {
+     "name": "Start",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Crafting_Start_F",
+     "seconds": 2.4
+    },
+    {
+     "name": "Loop",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Crafting_Loop_F",
+     "seconds": 4.967
+    },
+    {
+     "name": "End",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Crafting_End_F",
+     "seconds": 2.4
+    }
+   ]
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AM_Life_Sit_F",
+   "rate": 1.0,
+   "sections": [
+    {
+     "name": "Start",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Sit_Start_F",
+     "seconds": 4.233
+    },
+    {
+     "name": "Loop",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Sit_Loop_F",
+     "seconds": 1.6
+    },
+    {
+     "name": "End",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_Sit_End_F",
+     "seconds": 4.233
+    }
+   ]
+  },
+  {
+   "path": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AM_Life_ReadStanding_F",
+   "rate": 0.9,
+   "sections": [
+    {
+     "name": "Start",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_ReadStanding_Start_F",
+     "seconds": 3.833
+    },
+    {
+     "name": "Loop",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_ReadStanding_Loop_F",
+     "seconds": 6.567
+    },
+    {
+     "name": "End",
+     "seq": "/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AS_Life_ReadStanding_End_F",
+     "seconds": 1.9
+    }
+   ]
+  }
+ ],
+ "seams": [
+  {
+   "seam": "M Cooking Start->Loop",
+   "before_deg_cm": [
+    0.09,
+    0.0
+   ]
+  },
+  {
+   "seam": "M Cooking Loop->Loop",
+   "before_deg_cm": [
+    0.1,
+    0.0
+   ]
+  },
+  {
+   "seam": "M Cooking Loop->Loop (closed)",
+   "before_deg_cm": [
+    0.1,
+    0.0
+   ]
+  },
+  {
+   "seam": "M Cooking Loop->End",
+   "before_deg_cm": [
+    0.09,
+    0.0
+   ]
+  },
+  {
+   "seam": "M Crafting Start->Loop",
+   "before_deg_cm": [
+    0.08,
+    0.0
+   ]
+  },
+  {
+   "seam": "M Crafting Loop->Loop",
+   "before_deg_cm": [
+    0.06,
+    0.0
+   ]
+  },
+  {
+   "seam": "M Crafting Loop->Loop (closed)",
+   "before_deg_cm": [
+    0.06,
+    0.0
+   ]
+  },
+  {
+   "seam": "M Crafting Loop->End",
+   "before_deg_cm": [
+    0.1,
+    0.0
+   ]
+  },
+  {
+   "seam": "M Sit Start->Loop",
+   "before_deg_cm": [
+    0.1,
+    6.09
+   ]
+  },
+  {
+   "seam": "M Sit Loop->Loop",
+   "before_deg_cm": [
+    0.12,
+    0.0
+   ]
+  },
+  {
+   "seam": "M Sit Loop->Loop (closed)",
+   "before_deg_cm": [
+    0.12,
+    0.0
+   ]
+  },
+  {
+   "seam": "M Sit Loop->End",
+   "before_deg_cm": [
+    0.1,
+    6.09
+   ]
+  },
+  {
+   "seam": "M Read Start->Loop",
+   "before_deg_cm": [
+    0.32,
+    0.0
+   ]
+  },
+  {
+   "seam": "M Read Loop->Loop",
+   "before_deg_cm": [
+    0.43,
+    0.0
+   ]
+  },
+  {
+   "seam": "M Read Loop->Loop (closed)",
+   "before_deg_cm": [
+    0.43,
+    0.0
+   ]
+  },
+  {
+   "seam": "M Read Loop->End",
+   "before_deg_cm": [
+    58.28,
+    1.23
+   ]
+  },
+  {
+   "seam": "F Cooking Start->Loop",
+   "before_deg_cm": [
+    1.6,
+    0.0
+   ]
+  },
+  {
+   "seam": "F Cooking Loop->Loop",
+   "before_deg_cm": [
+    0.1,
+    0.0
+   ]
+  },
+  {
+   "seam": "F Cooking Loop->Loop (closed)",
+   "before_deg_cm": [
+    0.1,
+    0.0
+   ]
+  },
+  {
+   "seam": "F Cooking Loop->End",
+   "before_deg_cm": [
+    0.09,
+    0.0
+   ]
+  },
+  {
+   "seam": "F Crafting Start->Loop",
+   "before_deg_cm": [
+    363.0,
+    15.21
+   ]
+  },
+  {
+   "seam": "F Crafting Loop->Loop",
+   "before_deg_cm": [
+    0.18,
+    0.0
+   ]
+  },
+  {
+   "seam": "F Crafting Loop->Loop (closed)",
+   "before_deg_cm": [
+    0.18,
+    0.0
+   ]
+  },
+  {
+   "seam": "F Crafting Loop->End",
+   "before_deg_cm": [
+    363.0,
+    15.21
+   ]
+  },
+  {
+   "seam": "F Sit Start->Loop",
+   "before_deg_cm": [
+    324.86,
+    4.45
+   ]
+  },
+  {
+   "seam": "F Sit Loop->Loop",
+   "before_deg_cm": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "seam": "F Sit Loop->Loop (closed)",
+   "before_deg_cm": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "seam": "F Sit Loop->End",
+   "before_deg_cm": [
+    324.86,
+    4.45
+   ]
+  },
+  {
+   "seam": "F Read Start->Loop",
+   "before_deg_cm": [
+    2.8,
+    0.0
+   ]
+  },
+  {
+   "seam": "F Read Loop->Loop",
+   "before_deg_cm": [
+    0.44,
+    0.0
+   ]
+  },
+  {
+   "seam": "F Read Loop->Loop (closed)",
+   "before_deg_cm": [
+    0.44,
+    0.0
+   ]
+  },
+  {
+   "seam": "F Read Loop->End",
+   "before_deg_cm": [
+    58.36,
+    1.09
+   ]
+  }
+ ],
+ "seat_align": [
+  {
+   "code": "M",
+   "shift_cm": [
+    -4.9,
+    3.6,
+    0.0
+   ]
+  },
+  {
+   "code": "F",
+   "shift_cm": [
+    -0.7,
+    22.7,
+    0.0
+   ]
+  }
+ ],
+ "legs": [
+  {
+   "code": "F",
+   "stand_hips": 91.0,
+   "seat_hips": 53.0,
+   "knee_gap": 12.0,
+   "foot_gap": 14.0
+  },
+  {
+   "code": "F",
+   "stand_hips": 91.0,
+   "seat_hips": 53.0,
+   "knee_gap": 12.0,
+   "foot_gap": 14.0
+  },
+  {
+   "code": "F",
+   "stand_hips": 91.0,
+   "seat_hips": 53.0,
+   "knee_gap": 12.0,
+   "foot_gap": 14.0
+  }
+ ]
+}
