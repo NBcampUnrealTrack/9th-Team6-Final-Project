@@ -28,8 +28,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|NPC Reward") TArray<FICNPCWorkReward> Rewards;
 
     virtual void OnNPCUseStarted(AICNPCBase* NPC) override;
+    virtual bool CompletePlayerUse(AICPlayerController* Controller, FText& OutFailure) override;
 
 protected:
     bool GiveRewardToNPC(AICNPCBase& NPC, FName RewardItemID, int32 Count) const;
+    bool RollReward(FICNPCWorkReward& OutReward) const;
     FName FindPersonalContainerID(const AICNPCBase& NPC) const;
 };

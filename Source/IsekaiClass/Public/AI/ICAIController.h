@@ -52,7 +52,7 @@ public:
     UFUNCTION(BlueprintCallable,Category="IC|Party") void OrderAttack(AICCharacterBase* Enemy);
     UFUNCTION(BlueprintPure,Category="IC|Party") AICCharacterBase* GetAttackTarget() const{return Target.Get();}
     UFUNCTION(BlueprintPure,Category="IC|Party") AICCharacterBase* GetQueuedAttackTarget() const{return OrderedTarget.Get();}
-    void SetMonsterBehaviorTarget(class AICCharacterBase* NewTarget) { Target = NewTarget; }
+    void SetMonsterBehaviorTarget(AICCharacterBase* NewTarget);
     double GetMonsterActionReadyAt() const { return NextMonsterActionAt; }
     void SetMonsterActionReadyAt(double PlaySecond) { NextMonsterActionAt = PlaySecond; }
 protected:

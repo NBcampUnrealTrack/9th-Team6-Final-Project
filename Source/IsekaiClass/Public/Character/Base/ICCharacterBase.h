@@ -27,6 +27,8 @@ public:
     UAnimMontage* ResolveActionMontage(FName Action);
     UICCharacterAnimationProfile* GetAnimationProfile();
     void UpdatePresentationTransform(float GroundOffsetCm, const FTransform* BedAnchor);
+    /** Moves only the visual mesh to an authored life-object anchor; the capsule and camera remain in place. */
+    void SetPresentationAnchorOverride(const FTransform* Anchor);
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
     UICAbilitySystemComponent* GetICAbilitySystem() const;
@@ -55,7 +57,10 @@ private:
     UPROPERTY(Transient) TObjectPtr<UICCharacterAnimationProfile> LoadedAnimationProfile;
     TWeakObjectPtr<USkeletalMesh> PresentationMesh;
     FTransform StandingMeshTransform;
+    FTransform PresentationAnchorTransform;
     bool bSleepPresentation = false;
+    bool bPresentationAnchorActive = false;
+    bool bWasAnchoredPresentation = false;
     bool bWeaponSheathed = false;
     uint32 LastPartyBuffKey=0;
     UFUNCTION() void PartyBuffsChanged();

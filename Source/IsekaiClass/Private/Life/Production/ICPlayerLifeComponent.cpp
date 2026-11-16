@@ -65,14 +65,15 @@ bool UICPlayerLifeComponent::AttachFishingLine(AICLifeActor* Zone,const FVector&
     FishingLine->InitializeLine(Rod,Zone,Landing);
     return FishingLine->HasValidLanding();
 }
-bool UICPlayerLifeComponent::BeginWork(EICLifeActivity Activity,const FICProductionRow* Production,AActor* Focus)
+bool UICPlayerLifeComponent::BeginWork(EICLifeActivity Activity,const FICProductionRow* Production,AActor* Focus,UAnimMontage* OverrideMontage)
 {
     auto* Player=Cast<AICPlayerCharacter>(GetOwner());if(!Player||bWorking||bSleeping)return false;
     if(auto* ASC=Player->GetICAbilitySystem())ASC->CancelAction();
     Player->CancelWeaponTransition();Player->GetCharacterMovement()->StopMovementImmediately();
     if(Focus){const FVector Direction=(Focus->GetActorLocation()-Player->GetActorLocation()).GetSafeNormal2D();if(!Direction.IsNearlyZero())Player->SetActorRotation(Direction.Rotation());}
     bWorking=true;SetComponentTickEnabled(true);
-    auto* Profile=Player->GetAnimationProfile();WorkMontage=Profile?Profile->LifeActions.FindRef(Activity):nullptr;
+    auto* Profile=Player->GetAnimationProfile();WorkMontage=OverrideMontage;
+    if(!WorkMontage&&Profile)WorkMontage=Profile->LifeActions.FindRef(Activity);
     if(!WorkMontage&&Production)WorkMontage=Production->WorkMontage.LoadSynchronous();
     if(auto* Anim=Player->GetMesh()->GetAnimInstance();Anim&&WorkMontage)Anim->Montage_Play(WorkMontage);
     if(Production)if(auto* ToolClass=Production->WorkToolClass.LoadSynchronous())
@@ -84,9 +85,22 @@ bool UICPlayerLifeComponent::BeginWork(EICLifeActivity Activity,const FICProduct
     if(Player->EquippedWeaponActor)Player->EquippedWeaponActor->SetActorHiddenInGame(true);
     return true;
 }
+bool UICPlayerLifeComponent::BeginTimedLifeObjectUse(AICLifeObjectActor* Object,EICLifeActivity Activity,float DurationSeconds,bool bCompleteAfterDuration,UAnimMontage* Montage)
+{
+    if(!Object||(bCompleteAfterDuration&&DurationSeconds<=0.f)||!BeginWork(Activity,nullptr,Object,Montage))return false;
+    TimedLifeObject=Object;TimedLifeElapsed=0.f;TimedLifeDuration=DurationSeconds;bTimedLifeCompletesAfterDuration=bCompleteAfterDuration;
+    return true;
+}
+void UICPlayerLifeComponent::CancelTimedLifeObjectUse()
+{
+    if(TimedLifeObject.IsValid())EndWork();
+}
 void UICPlayerLifeComponent::EndWork()
 {
+    if(AICLifeObjectActor* Object=TimedLifeObject.Get())Object->EndPlayerUse();
+    TimedLifeObject.Reset();TimedLifeElapsed=TimedLifeDuration=0.f;bTimedLifeCompletesAfterDuration=false;
     auto* Player=Cast<AICPlayerCharacter>(GetOwner());
+    if(Player)Player->SetPresentationAnchorOverride(nullptr);
     if(Player&&WorkMontage)if(auto* Anim=Player->GetMesh()->GetAnimInstance())Anim->Montage_Stop(.15f,WorkMontage);
     WorkMontage=nullptr;if(Tool)Tool->Destroy();Tool=nullptr;bWorking=false;
     if(FishingLine)FishingLine->Destroy();FishingLine=nullptr;
@@ -189,6 +203,19 @@ void UICPlayerLifeComponent::TickComponent(float Delta,ELevelTick TickType,FActo
         }
         if(Fade)Fade->SetRenderOpacity(bPoseCut?1.f:FMath::Clamp(Opacity,0.f,1.f));
         if(SleepElapsed>=RevealAwakeAt+In){EndWork();if(PC->GetWorldState())PC->GetWorldState()->FlushParticipants();PC->AutoSavePlayer();}
+    }
+    else if(TimedLifeObject.IsValid())
+    {
+        auto* PC=Cast<AICPlayerController>(Player->GetController());auto* Object=TimedLifeObject.Get();
+        const bool bInterrupted=!PC||PC->bDead||PC->bInCombat||FVector::DistSquared2D(Player->GetActorLocation(),Object->GetActorLocation())>FMath::Square(Object->PlayerLockReleaseDistanceCm);
+        if(bInterrupted){EndWork();return;}
+        TimedLifeElapsed+=FMath::Max(0.f,Delta);
+        if(bTimedLifeCompletesAfterDuration&&TimedLifeElapsed>=TimedLifeDuration)
+        {
+            FText Failure;if(!Object->CompletePlayerUse(PC,Failure)&&!Failure.IsEmpty())PC->ShowLocalized(Failure);
+            EndWork();return;
+        }
+        if(bWorking&&WorkMontage)if(auto* Anim=Player->GetMesh()->GetAnimInstance();Anim&&!Anim->Montage_IsPlaying(WorkMontage))Anim->Montage_Play(WorkMontage);
     }
     else if(bWorking&&WorkMontage)if(auto* Anim=Player->GetMesh()->GetAnimInstance();Anim&&!Anim->Montage_IsPlaying(WorkMontage))Anim->Montage_Play(WorkMontage);
 }

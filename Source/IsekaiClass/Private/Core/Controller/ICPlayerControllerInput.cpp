@@ -107,7 +107,11 @@ void AICPlayerController::Move(const FInputActionValue& Value)
             }
             return;
         }
-        if(!Axis.IsNearlyZero())GetGameInstance()->GetSubsystem<UICGatheringSubsystem>()->CancelGather();
+        if(!Axis.IsNearlyZero())
+        {
+            GetGameInstance()->GetSubsystem<UICGatheringSubsystem>()->CancelGather();
+            if(TargetCharacter->LifeActions)TargetCharacter->LifeActions->CancelTimedLifeObjectUse();
+        }
         const FRotator InputYaw(0,GetControlRotation().Yaw,0);
         TargetCharacter->MovementIntent=(InputYaw.Vector()*Axis.Y+FRotationMatrix(InputYaw).GetUnitAxis(EAxis::Y)*Axis.X).GetClampedToMaxSize(1.f);
         if(Axis.IsNearlyZero())return;

@@ -49,6 +49,16 @@ enum class EICLifeObjectType : uint8
     Leisure     UMETA(DisplayName="여가 지점")
 };
 
+/** Player-side behavior exposed by an NPC life object. */
+UENUM(BlueprintType)
+enum class EICPlayerLifeObjectUse : uint8
+{
+    None            UMETA(DisplayName="사용 안 함"),
+    AnimationOnly   UMETA(DisplayName="애니메이션만"),
+    TimedReward     UMETA(DisplayName="시간 후 보상"),
+    Farm             UMETA(DisplayName="농장 작업")
+};
+
 /** 오브젝트를 하나도 잡지 못했을 때의 대체 행동. */
 UENUM(BlueprintType)
 enum class EICLifeFallback : uint8
@@ -104,6 +114,12 @@ struct ISEKAICLASS_API FICLifeSlotPresentation
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|Life", meta=(ClampMin="0.01")) float PlayRate = 1.f;
     /** 비어 있으면 처음부터 재생한다. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|Life") FName StartSection;
+    /** 오브젝트를 쓰는 동안 몽타주가 끝나면 다시 재생한다. 몽타주 에셋은 수정하지 않는다. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|Life") bool bLoop = true;
+    /** 반복할 때 시작할 섹션. 비어 있으면 StartSection(없으면 처음)부터 다시 재생한다. 도입부를 한 번만 보여 줄 때 쓴다. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|Life", meta=(EditCondition="bLoop")) FName LoopSection;
+    /** 한 번 끝난 뒤 다음 반복까지 쉬는 시간(초). 0이면 바로 이어서 재생한다. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|Life", meta=(EditCondition="bLoop", ClampMin="0", Units="s")) float LoopDelaySeconds = 0.f;
 
     bool IsSet() const { return !Montage.IsNull(); }
 };

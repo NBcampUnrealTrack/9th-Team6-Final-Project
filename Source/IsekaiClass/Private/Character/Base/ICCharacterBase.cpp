@@ -20,27 +20,36 @@ void AICCharacterBase::UpdatePresentationTransform(float GroundOffsetCm, const F
     auto* CharacterMesh=GetMesh();auto* Profile=GetAnimationProfile();
     if(!CharacterMesh||!Profile||!CharacterMesh->GetSkeletalMeshAsset())return;
     if(PresentationMesh.Get()!=CharacterMesh->GetSkeletalMeshAsset())
-    {PresentationMesh=CharacterMesh->GetSkeletalMeshAsset();StandingMeshTransform=CharacterMesh->GetRelativeTransform();bSleepPresentation=false;}
+    {PresentationMesh=CharacterMesh->GetSkeletalMeshAsset();StandingMeshTransform=CharacterMesh->GetRelativeTransform();bSleepPresentation=false;bWasAnchoredPresentation=false;}
     const bool Sleeping=BedAnchor!=nullptr;
+    const bool Anchored=Sleeping||bPresentationAnchorActive;
     // SkeletalMesh MoveComponent resets animation dynamics for every teleport,
     // even when the requested transform is unchanged. Routine presentation
     // updates must preserve spring state; the transition below resets it once.
     if(Sleeping)CharacterMesh->SetWorldTransform(Profile->SleepMeshTransform * *BedAnchor, false, nullptr, ETeleportType::None);
+    else if(bPresentationAnchorActive)CharacterMesh->SetWorldTransform(StandingMeshTransform * PresentationAnchorTransform,false,nullptr,ETeleportType::None);
     else
     {
         auto Transform=StandingMeshTransform;Transform.AddToTranslation(FVector(0,0,GroundOffsetCm));
         CharacterMesh->SetRelativeTransform(Transform,false,nullptr,ETeleportType::None);
     }
-    if(Sleeping!=bSleepPresentation)
+    if(Sleeping!=bSleepPresentation||Anchored!=bWasAnchoredPresentation)
     {
         // A large bed/standing pose change must not leave spring bones carrying the previous pose's inertia.
         CharacterMesh->ResetAnimInstanceDynamics(ETeleportType::ResetPhysics);
         if(EquippedWeaponActor)EquippedWeaponActor->SetActorHiddenInGame(Sleeping||bWeaponSheathed);
         bSleepPresentation=Sleeping;
+        bWasAnchoredPresentation=Anchored;
     }
     const auto* Life=FindComponentByClass<UICPlayerLifeComponent>();
     const bool HideWeapon=Sleeping||bWeaponSheathed||(Life&&Life->IsWorking());
     if(EquippedWeaponActor&&EquippedWeaponActor->IsHidden()!=HideWeapon)EquippedWeaponActor->SetActorHiddenInGame(HideWeapon);
+}
+void AICCharacterBase::SetPresentationAnchorOverride(const FTransform* Anchor)
+{
+    bPresentationAnchorActive=Anchor!=nullptr;
+    if(Anchor)PresentationAnchorTransform=*Anchor;
+    UpdatePresentationTransform(0.f,nullptr);
 }
 AICCharacterBase::AICCharacterBase()
 {

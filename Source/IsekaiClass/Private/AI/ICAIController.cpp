@@ -45,6 +45,10 @@ void AICAIController::OrderAttack(AICCharacterBase* Enemy)
     if(!NPC||!State||State->GetSnapshot(NPC->GetCharacterID()).Mode!=EICCharacterMode::Companion||!IsValid(Enemy)||!NPC->IsHostileTo(Enemy)||!Enemy->GetICAbilitySystem()||!Enemy->GetICAbilitySystem()->IsAlive())return;
     OrderedTarget=Enemy;NextDecisionAt=0;
 }
+void AICAIController::SetMonsterBehaviorTarget(AICCharacterBase* NewTarget)
+{
+    Target=NewTarget;
+}
 bool AICAIController::DecideCompanionCombat(AICNPCBase* NPC)
 {
     auto* ASC=NPC?NPC->GetICAbilitySystem():nullptr;auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();

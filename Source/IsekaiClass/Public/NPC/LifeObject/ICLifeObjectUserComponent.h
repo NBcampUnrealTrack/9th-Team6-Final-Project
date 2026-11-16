@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "SmartObjectRuntime.h"
+#include "Engine/TimerHandle.h"
 #include "NPC/LifeObject/ICLifeObjectTypes.h"
 #include "ICLifeObjectUserComponent.generated.h"
 
@@ -45,6 +46,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|Life", meta=(ClampMin="1"))
     int32 MaxMoveFailures = 3;
 
+    /** 화면에 Print String으로 생활 행동을 표시한다(개발 빌드 전용). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|Life|Debug")
+    bool bPrintToScreen = true;
+
     // ---------- 일과 ----------
 
     /** 현재 GameClock으로 일과를 다시 계산한다. 구간이 바뀌었으면 true. bForce가 아니면 게임 분이 바뀔 때만 계산한다. */
@@ -82,6 +87,8 @@ public:
 
     // ---------- 점유·연출 ----------
 
+    /** 슬롯으로 걸어가기 시작할 때 호출. 의자·테이블 사이에 끼지 않게 예약한 오브젝트와의 충돌을 미리 끈다. */
+    void BeginApproach();
     /** 슬롯을 점유 상태로 바꾸고 위치를 맞춘다. */
     bool BeginUse();
     void EndUse();
@@ -131,6 +138,23 @@ private:
     TWeakObjectPtr<AICLifeObjectActor> LastUsedObject;
     int32 ClaimedSlotIndex = INDEX_NONE;
     TWeakObjectPtr<UAnimMontage> PlayingMontage;
+    /** 반복 재생에 쓰는 연출 설정 사본(오브젝트/정의가 바뀌어도 안전하게). */
+    FICLifeSlotPresentation LoopPresentation;
+    FTimerHandle PresentationLoopTimer;
+    bool bPresentationLoopActive = false;
+    /** 충돌을 꺼 둔 오브젝트. 예약이 풀린 뒤에도 NPC가 오브젝트에서 빠져나올 때까지 기억한다. */
+    TWeakObjectPtr<AICLifeObjectActor> CollisionIgnoredObject;
+    FTimerHandle CollisionRestoreTimer;
+    double CollisionRestoreDeadline = 0.0;
+    /** 슬롯으로 스냅하기 직전 위치(NavMesh 위). 사용이 끝나면 여기로 일어선다. */
+    FVector StandUpLocation = FVector::ZeroVector;
+    bool bSnappedToSlot = false;
+    void IgnoreObjectCollision(AICLifeObjectActor* Object);
+    void TryRestoreObjectCollision();
+    void RestoreObjectCollisionNow();
+    void BindPresentationLoop(UAnimMontage* Montage);
+    void HandlePresentationBlendingOut(UAnimMontage* Montage, bool bInterrupted);
+    void RestartPresentationLoop();
     FName PendingRescheduleReason;
     int32 MoveFailureCount = 0;
     int32 LastRoutineGameMinute = INDEX_NONE;

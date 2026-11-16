@@ -14,7 +14,7 @@ namespace ICLifeTags
     UE_DEFINE_GAMEPLAY_TAG_COMMENT(WorkFishing, "IC.Life.Activity.Work.Fishing", "낚시터 작업 연출입니다.");
     UE_DEFINE_GAMEPLAY_TAG_COMMENT(WorkGardening, "IC.Life.Activity.Work.Gardening", "화단·정원 가꾸기 연출입니다.");
     UE_DEFINE_GAMEPLAY_TAG_COMMENT(WorkPot, "IC.Life.Activity.Work.Pot", "화분 관리 작업 연출입니다.");
-    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Attack, "IC.Life.Activity.Attack", "공격 훈련 연출입니다.");
+    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Attack, "IC.Life.Activity.Work.Attack", "공격 훈련 연출입니다.");
     UE_DEFINE_GAMEPLAY_TAG_COMMENT(RestReading, "IC.Life.Activity.Rest.Reading", "독서 휴식 연출입니다.");
     UE_DEFINE_GAMEPLAY_TAG_COMMENT(Leisure, "IC.Life.Activity.Leisure", "비전투 여가 연출 공통 부모 태그입니다.");
     UE_DEFINE_GAMEPLAY_TAG_COMMENT(LeisureWalk, "IC.Life.Activity.Leisure.Walk", "산책 지점입니다.");

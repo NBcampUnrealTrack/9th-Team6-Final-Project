@@ -195,6 +195,8 @@ EStateTreeRunStatus FICSTTask_LifeMoveToSlot::EnterState(FStateTreeExecutionCont
     if (!User || !Data.AIController || !User->HasClaim() || !User->GetClaimTransform(Slot)) return EStateTreeRunStatus::Failed;
     if (User->IsAtClaimedSlot()) return EStateTreeRunStatus::Succeeded;
 
+    // 2인 의자처럼 의자·테이블 사이에 슬롯이 있으면 캡슐이 끼므로, 가는 동안 그 오브젝트와의 충돌을 끈다.
+    User->BeginApproach();
     Data.StartPlaySecond = User->GetPlaySecond();
     const EPathFollowingRequestResult::Type Result = ICLifeNodes::MoveTo(Data.AIController, Slot.GetLocation(), AcceptanceRadiusCm);
     if (Result == EPathFollowingRequestResult::AlreadyAtGoal) return EStateTreeRunStatus::Succeeded;

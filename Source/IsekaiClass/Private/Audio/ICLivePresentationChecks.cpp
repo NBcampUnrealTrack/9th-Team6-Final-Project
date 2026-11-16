@@ -66,7 +66,7 @@ bool FICNPCBedAccessCheck::RunTest(const FString&)
     State->EnsureCharacter(Bed->OwnerNPCID,EICCharacterKind::Recruitable);State->SetAffinity(Bed->OwnerNPCID,200);
     TestFalse(TEXT("Exactly 200 affinity is insufficient for NPC bed"),Bed->TryInteract(PC));
     State->SetAffinity(Bed->OwnerNPCID,201);
-    TestTrue(TEXT("An empty bed unlocks above 200"),Bed->TryInteract(PC));TestTrue(TEXT("Player sleep animation phase starts"),Pawn->LifeActions->IsSleeping());TestTrue(TEXT("Bed is reserved throughout sleep"),Bed->IsPlayerLocked());
+    TestTrue(TEXT("An empty bed unlocks at 200"),Bed->TryInteract(PC));TestTrue(TEXT("Player sleep animation phase starts"),Pawn->LifeActions->IsSleeping());TestTrue(TEXT("Bed is reserved throughout sleep"),Bed->IsPlayerLocked());
     Pawn->LifeActions->EndWork();TestFalse(TEXT("Waking releases bed"),Bed->IsPlayerLocked());
     auto* NPC=World->SpawnActor<AICNPCBase>();NPC->InitializeNPC(Bed->OwnerNPCID);NPC->SetActorLocation(Bed->GetActorLocation());
     FICClockState Night;Night.GameMinute=60;Time->RestoreClock(Night);NPC->LifeObjectUser->RefreshRoutine(true);NPC->LifeObjectUser->SetFloorSleeping(true);

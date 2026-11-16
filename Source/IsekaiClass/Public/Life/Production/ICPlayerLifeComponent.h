@@ -21,7 +21,10 @@ public:
     UICPlayerLifeComponent();
     virtual void TickComponent(float DeltaTime,ELevelTick TickType,FActorComponentTickFunction* Tick) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
-    bool BeginWork(EICLifeActivity Activity,const FICProductionRow* Production,AActor* Focus);
+    bool BeginWork(EICLifeActivity Activity,const FICProductionRow* Production,AActor* Focus,UAnimMontage* OverrideMontage=nullptr);
+    bool BeginTimedLifeObjectUse(AICLifeObjectActor* Object,EICLifeActivity Activity,float DurationSeconds,bool bCompleteAfterDuration,UAnimMontage* Montage);
+    void CancelTimedLifeObjectUse();
+    UFUNCTION(BlueprintPure,Category="Life") bool IsUsingTimedLifeObject() const { return TimedLifeObject.IsValid(); }
     UFUNCTION(BlueprintCallable) void EndWork();
     UFUNCTION(BlueprintCallable) bool BeginSleep(AActor* Bed);
     UFUNCTION(BlueprintPure) bool IsWorking() const {return bWorking;}
@@ -46,6 +49,10 @@ private:
     FRotator WakeRotation;
     FVector WakePosition;
     TWeakObjectPtr<AICLifeObjectActor> SleepingLifeBed;
+    TWeakObjectPtr<AICLifeObjectActor> TimedLifeObject;
+    float TimedLifeElapsed=0.f;
+    float TimedLifeDuration=0.f;
+    bool bTimedLifeCompletesAfterDuration=false;
     UPROPERTY(Transient) TObjectPtr<UAnimMontage> WorkMontage;
     UPROPERTY(Transient) TObjectPtr<AActor> Tool;
     UPROPERTY(Transient) TObjectPtr<UUserWidget> Fade;

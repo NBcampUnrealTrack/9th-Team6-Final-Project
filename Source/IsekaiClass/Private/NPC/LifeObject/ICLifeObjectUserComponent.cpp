@@ -14,6 +14,9 @@
 #include "Time/ICTimeSubsystem.h"
 #include "SmartObjectSubsystem.h"
 #include "Animation/AnimMontage.h"
+#include "Animation/AnimInstance.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "TimerManager.h"
 #include "AIController.h"
 #include "GameFramework/Character.h"
 #include "Components/CapsuleComponent.h"
@@ -31,6 +34,7 @@ void UICLifeObjectUserComponent::EndPlay(const EEndPlayReason::Type EndPlayReaso
 {
     // NPC 파괴·언로드·레벨 이동 등 어떤 이유로 사라져도 예약을 남기지 않는다.
     ReleaseAll(TEXT("EndPlay"));
+    RestoreObjectCollisionNow();
     Super::EndPlay(EndPlayReason);
 }
 
@@ -277,12 +281,10 @@ bool UICLifeObjectUserComponent::BeginUse()
             bRestoreOrientToMovement = Movement->bOrientRotationToMovement;
             Movement->bOrientRotationToMovement = false;
         }
-        if (UCapsuleComponent* Capsule = Character->GetCapsuleComponent())
-        {
-            // 의자·침대 메시와 캡슐이 겹쳐도 밀려나지 않게 사용 중에만 서로 무시한다.
-            Capsule->IgnoreActorWhenMoving(Object, true);
-            bCollisionIgnored = true;
-        }
+        // 의자·침대 메시와 캡슐이 겹쳐도 밀려나지 않게 사용 중에는 서로 무시한다.
+        IgnoreObjectCollision(Object);
+        StandUpLocation = Character->GetActorLocation();
+        bSnappedToSlot = true;
         const FRotator Facing(0.0, Slot.Rotator().Yaw, 0.0);
         const FVector Location(Slot.GetLocation().X, Slot.GetLocation().Y, Character->GetActorLocation().Z);
         Character->SetActorLocationAndRotation(Location, Facing, false, nullptr, ETeleportType::TeleportPhysics);
@@ -298,13 +300,15 @@ bool UICLifeObjectUserComponent::BeginUse()
 void UICLifeObjectUserComponent::EndUse()
 {
     StopPresentation();
-    if (bCollisionIgnored)
+    if (bSnappedToSlot)
     {
+        // 슬롯(의자 안쪽)에 선 채로 충돌을 켜면 의자와 테이블 사이에 끼므로, 스냅 전 자리로 일어선다.
         if (ACharacter* Character = Cast<ACharacter>(GetOwner()))
-            if (UCapsuleComponent* Capsule = Character->GetCapsuleComponent())
-                if (AICLifeObjectActor* Object = ClaimedObject.Get()) Capsule->IgnoreActorWhenMoving(Object, false);
-        bCollisionIgnored = false;
+            Character->SetActorLocation(StandUpLocation, false, nullptr, ETeleportType::TeleportPhysics);
+        bSnappedToSlot = false;
     }
+    // 충돌은 NPC가 오브젝트 범위를 벗어난 뒤에 되돌린다(바로 켜면 겹친 상태로 끼임).
+    TryRestoreObjectCollision();
     if (bRestoreOrientToMovement)
     {
         if (ACharacter* Character = Cast<ACharacter>(GetOwner()))
@@ -313,6 +317,62 @@ void UICLifeObjectUserComponent::EndUse()
     }
     bUsing = false;
     bOccupiedMarked = false;
+}
+
+void UICLifeObjectUserComponent::BeginApproach()
+{
+    if (AICLifeObjectActor* Object = ClaimedObject.Get()) IgnoreObjectCollision(Object);
+}
+
+void UICLifeObjectUserComponent::IgnoreObjectCollision(AICLifeObjectActor* Object)
+{
+    ACharacter* Character = Cast<ACharacter>(GetOwner());
+    UCapsuleComponent* Capsule = Character ? Character->GetCapsuleComponent() : nullptr;
+    if (!Capsule || !Object) return;
+    if (CollisionIgnoredObject.IsValid() && CollisionIgnoredObject.Get() != Object) RestoreObjectCollisionNow();
+    if (UWorld* World = GetWorld()) World->GetTimerManager().ClearTimer(CollisionRestoreTimer);
+    Capsule->IgnoreActorWhenMoving(Object, true);
+    CollisionIgnoredObject = Object;
+    bCollisionIgnored = true;
+}
+
+void UICLifeObjectUserComponent::TryRestoreObjectCollision()
+{
+    AICLifeObjectActor* Object = CollisionIgnoredObject.Get();
+    ACharacter* Character = Cast<ACharacter>(GetOwner());
+    UWorld* World = GetWorld();
+    if (!Object || !Character || !World) { RestoreObjectCollisionNow(); return; }
+
+    // 캡슐 반경만큼 넓힌 오브젝트 범위 밖이면 바로 충돌을 되돌린다.
+    const float Radius = Character->GetCapsuleComponent() ? Character->GetCapsuleComponent()->GetScaledCapsuleRadius() : 40.f;
+    const FBox Bounds = Object->GetComponentsBoundingBox(false, true).ExpandBy(FVector(Radius, Radius, 0.f));
+    const FVector Location = Character->GetActorLocation();
+    const bool bInside = Bounds.IsValid && Location.X >= Bounds.Min.X && Location.X <= Bounds.Max.X
+        && Location.Y >= Bounds.Min.Y && Location.Y <= Bounds.Max.Y;
+    if (!bInside) { RestoreObjectCollisionNow(); return; }
+
+    // 아직 겹쳐 있으면 걸어 나갈 때까지 0.25초마다 다시 본다. 최대 10초 뒤에는 그냥 되돌린다.
+    if (!World->GetTimerManager().IsTimerActive(CollisionRestoreTimer))
+    {
+        CollisionRestoreDeadline = World->GetTimeSeconds() + 10.0;
+        World->GetTimerManager().SetTimer(CollisionRestoreTimer, this, &ThisClass::TryRestoreObjectCollision, 0.25f, true);
+    }
+    else if (World->GetTimeSeconds() >= CollisionRestoreDeadline)
+    {
+        RestoreObjectCollisionNow();
+    }
+}
+
+void UICLifeObjectUserComponent::RestoreObjectCollisionNow()
+{
+    if (UWorld* World = GetWorld()) World->GetTimerManager().ClearTimer(CollisionRestoreTimer);
+    // 침대는 AICNPCBase::BeginPlay에서 항상 무시하도록 설정돼 있으니 되돌리지 않는다.
+    if (AICLifeObjectActor* Object = CollisionIgnoredObject.Get(); Object && Object->ObjectType != EICLifeObjectType::Bed)
+        if (ACharacter* Character = Cast<ACharacter>(GetOwner()))
+            if (UCapsuleComponent* Capsule = Character->GetCapsuleComponent())
+                Capsule->IgnoreActorWhenMoving(Object, false);
+    CollisionIgnoredObject.Reset();
+    bCollisionIgnored = false;
 }
 
 bool UICLifeObjectUserComponent::PlayPresentation()
@@ -338,17 +398,63 @@ bool UICLifeObjectUserComponent::PlayPresentation()
     }
     UAnimMontage* Montage = Presentation->Montage.LoadSynchronous();
     if (!Montage) return false;
-    Character->PlayAnimMontage(Montage, Presentation->PlayRate, Presentation->StartSection);
+    StopPresentation(); // 이전 연출·반복 타이머 정리
+    if (Character->PlayAnimMontage(Montage, Presentation->PlayRate, Presentation->StartSection) <= 0.f) return false;
     PlayingMontage = Montage;
-    Say(FString::Printf(TEXT("[생활] %s : %s 재생"), *GetUserID().ToString(), *Montage->GetName()), FColor::Green);
+    LoopPresentation = *Presentation;
+    bPresentationLoopActive = Presentation->bLoop;
+    if (bPresentationLoopActive) BindPresentationLoop(Montage);
+    Say(FString::Printf(TEXT("[생활] %s : %s 재생%s"), *GetUserID().ToString(), *Montage->GetName(),
+        bPresentationLoopActive ? TEXT(" (반복)") : TEXT("")), FColor::Green);
     return true;
 }
 
 void UICLifeObjectUserComponent::StopPresentation()
 {
+    // 반복을 먼저 끈다. StopAnimMontage가 BlendingOut(Interrupted) 이벤트를 보내도 다시 재생하지 않게.
+    bPresentationLoopActive = false;
+    if (UWorld* World = GetWorld()) World->GetTimerManager().ClearTimer(PresentationLoopTimer);
     if (UAnimMontage* Montage = PlayingMontage.Get())
         if (ACharacter* Character = Cast<ACharacter>(GetOwner())) Character->StopAnimMontage(Montage);
     PlayingMontage.Reset();
+}
+
+void UICLifeObjectUserComponent::BindPresentationLoop(UAnimMontage* Montage)
+{
+    const ACharacter* Character = Cast<ACharacter>(GetOwner());
+    UAnimInstance* Anim = Character && Character->GetMesh() ? Character->GetMesh()->GetAnimInstance() : nullptr;
+    if (!Anim || !Montage) { bPresentationLoopActive = false; return; }
+    // 끝나기 직전(자동 블렌드 아웃 시작)에 다음 회차를 시작해서 반복 사이가 자연스럽게 이어지게 한다.
+    FOnMontageBlendingOutStarted Delegate;
+    Delegate.BindUObject(this, &ThisClass::HandlePresentationBlendingOut);
+    Anim->Montage_SetBlendingOutDelegate(Delegate, Montage);
+}
+
+void UICLifeObjectUserComponent::HandlePresentationBlendingOut(UAnimMontage* Montage, bool bInterrupted)
+{
+    // Interrupted = 대화·해제·다른 몽타주로 끊긴 경우 → 반복하지 않는다.
+    if (bInterrupted || !bPresentationLoopActive || !bUsing || PlayingMontage.Get() != Montage) return;
+    if (LoopPresentation.LoopDelaySeconds > 0.f)
+    {
+        if (UWorld* World = GetWorld())
+            World->GetTimerManager().SetTimer(PresentationLoopTimer, this, &ThisClass::RestartPresentationLoop, LoopPresentation.LoopDelaySeconds, false);
+        return;
+    }
+    RestartPresentationLoop();
+}
+
+void UICLifeObjectUserComponent::RestartPresentationLoop()
+{
+    ACharacter* Character = Cast<ACharacter>(GetOwner());
+    UAnimMontage* Montage = PlayingMontage.Get();
+    if (!bPresentationLoopActive || !bUsing || !Character || !Montage) return;
+    const FName Section = !LoopPresentation.LoopSection.IsNone() ? LoopPresentation.LoopSection : LoopPresentation.StartSection;
+    if (Character->PlayAnimMontage(Montage, LoopPresentation.PlayRate, Section) <= 0.f)
+    {
+        bPresentationLoopActive = false;
+        return;
+    }
+    BindPresentationLoop(Montage);
 }
 
 bool UICLifeObjectUserComponent::IsSleeping() const

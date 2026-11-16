@@ -4,6 +4,7 @@
 #include "Interaction/ICInteractionActor.h"
 #include "SmartObjectTypes.h"
 #include "NPC/LifeObject/ICLifeObjectTypes.h"
+#include "Data/Rows/Life/ICProductionTypes.h"
 #include "ICLifeObjectActor.generated.h"
 
 class USmartObjectComponent;
@@ -118,6 +119,36 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|LifeObject|Player", meta=(ClampMin="0", Units="cm"))
     float PlayerLockReleaseDistanceCm = 300.f;
 
+    // ---------- 플레이어 (일반 생활 오브젝트) ----------
+
+    /** 침대 외 생활 오브젝트를 플레이어가 점유해 사용할 수 있는지. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|LifeObject|Player Use")
+    bool bPlayerCanUse = false;
+
+    /** 애니메이션만 재생하거나, 정해진 시간이 지난 뒤 이 오브젝트의 플레이어 완료 처리를 한다. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|LifeObject|Player Use", meta=(EditCondition="bPlayerCanUse"))
+    EICPlayerLifeObjectUse PlayerUseMode = EICPlayerLifeObjectUse::None;
+
+    /** 상호작용 완료까지 필요한 시간. 이동·피격·사망·거리 이탈 시 보상 없이 취소된다. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|LifeObject|Player Use", meta=(EditCondition="bPlayerCanUse && PlayerUseMode != EICPlayerLifeObjectUse::None", ClampMin="0.1", Units="s"))
+    float PlayerUseDurationSeconds = 3.f;
+
+    /** 끄면 시간 완료 처리를 하지 않고, 플레이어가 이동·전투·거리 이탈로 취소할 때까지 몽타주를 반복한다. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|LifeObject|Player Use", meta=(EditCondition="bPlayerCanUse && PlayerUseMode != EICPlayerLifeObjectUse::None"))
+    bool bPlayerUseCompletesAfterDuration = true;
+
+    /** 비어 있으면 ObjectType에 맞는 플레이어 생활 애니메이션을 사용한다. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|LifeObject|Player Use", meta=(EditCondition="bPlayerCanUse"))
+    TSoftObjectPtr<UAnimMontage> PlayerUseMontage;
+
+    /** PlayerUseMontage가 비어 있을 때 선택할 플레이어 생활 애니메이션 종류. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|LifeObject|Player Use", meta=(EditCondition="bPlayerCanUse"))
+    EICLifeActivity PlayerUseActivity = EICLifeActivity::Gathering;
+
+    /** 캡슐 반높이에 더할 SOD 슬롯 앵커 추가 높이 보정. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|LifeObject|Player Use", meta=(EditCondition="bPlayerCanUse", Units="cm"))
+    float PlayerAnchorZOffsetCm = 0.f;
+
     // ---------- 조회 ----------
 
     UFUNCTION(BlueprintPure, Category="IC|LifeObject") FName GetDebugID() const;
@@ -135,6 +166,10 @@ public:
 
     /** Called exactly once when an NPC has arrived and begun using this object. */
     virtual void OnNPCUseStarted(AICNPCBase* NPC);
+    /** Player life component calls this once a timed interaction reaches its completion time. */
+    virtual bool CompletePlayerUse(AICPlayerController* Controller, FText& OutFailure);
+    /** Releases this object's player reservation. Safe to call after cancellation or completion. */
+    virtual void EndPlayerUse();
 
     bool GetSlotHandle(int32 SlotIndex, FSmartObjectSlotHandle& OutSlot) const;
     bool GetSlotTransform(int32 SlotIndex, FTransform& OutTransform) const;
@@ -148,6 +183,7 @@ public:
     void SetDebugText(const FString& Text, bool bVisible);
 
 private:
+    bool BeginPlayerUse(AICPlayerController* Controller);
     bool bPlayerLocked = false;
     TWeakObjectPtr<AActor> LockingPlayer;
 };

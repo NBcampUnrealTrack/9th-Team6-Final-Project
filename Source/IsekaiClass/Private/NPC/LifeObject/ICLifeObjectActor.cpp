@@ -82,15 +82,16 @@ void AICLifeObjectActor::OnNPCUseStarted(AICNPCBase* NPC)
 
 bool AICLifeObjectActor::TryInteract_Implementation(AICPlayerController* Controller)
 {
-    if (ObjectType != EICLifeObjectType::Bed || !bPlayerCanSleep)
-        return Super::TryInteract_Implementation(Controller);
+    if (ObjectType != EICLifeObjectType::Bed)
+        return bPlayerCanUse ? BeginPlayerUse(Controller) : Super::TryInteract_Implementation(Controller);
+    if (!bPlayerCanSleep) return Super::TryInteract_Implementation(Controller);
     if (!Controller || !Controller->GetPawn()) return false;
 
     if (!OwnerNPCID.IsNone())
     {
         const UICWorldStateSubsystem* State = Controller->GetWorldState();
         const int32 Affinity = State ? State->GetSnapshot(OwnerNPCID).Affinity : 0;
-        if (Affinity <= PlayerRequiredAffinity)
+        if (Affinity < PlayerRequiredAffinity)
         {
             Controller->ShowLocalized(NSLOCTEXT("ICLifeObject", "BedAffinity", "아직 이 침대를 사용할 수 없습니다."));
             UE_LOG(LogICLifeObject, Log, TEXT("[LifeObject.PlayerBedRejected] Object=%s Owner=%s Affinity=%d Required=%d"),
@@ -111,6 +112,51 @@ bool AICLifeObjectActor::TryInteract_Implementation(AICPlayerController* Control
     if (!bSlept) Life->UnlockForPlayer(*this);
     UE_LOG(LogICLifeObject, Log, TEXT("[LifeObject.PlayerSleep] Object=%s Success=%d"), *GetDebugID().ToString(), bSlept ? 1 : 0);
     return bSlept;
+}
+
+bool AICLifeObjectActor::BeginPlayerUse(AICPlayerController* Controller)
+{
+    if(!Controller||!Controller->GetPawn()||PlayerUseMode==EICPlayerLifeObjectUse::None)return false;
+    UICLifeObjectSubsystem* Life=UICLifeObjectSubsystem::Get(this);FText Failure;
+    if(!Life||!Life->TryLockForPlayer(*this,Controller->GetPawn(),Failure))
+    {if(!Failure.IsEmpty())Controller->ShowLocalized(Failure);return false;}
+    auto* Character=Cast<AICPlayerCharacter>(Controller->GetPawn());
+    UAnimMontage* Montage=PlayerUseMontage.IsNull()?DefaultPresentation.Montage.LoadSynchronous():PlayerUseMontage.LoadSynchronous();
+    const bool bStarted=Character&&Character->LifeActions&&Character->LifeActions->BeginTimedLifeObjectUse(this,PlayerUseActivity,PlayerUseDurationSeconds,bPlayerUseCompletesAfterDuration,Montage);
+    if(!bStarted)Life->UnlockForPlayer(*this);
+    else if(ObjectType!=EICLifeObjectType::Bed)
+    {
+        // The Smart Object Definition owns the authored player pose. Choose the nearest
+        // slot so multi-slot furniture never pulls the player to an unrelated anchor.
+        FTransform BestSlot;double BestDistance=MAX_dbl;
+        for(int32 SlotIndex=0;SlotIndex<GetSlotCount();++SlotIndex)
+        {
+            FTransform Candidate;
+            if(!GetSlotTransform(SlotIndex,Candidate))continue;
+            const double Distance=FVector::DistSquared(Character->GetActorLocation(),Candidate.GetLocation());
+            if(Distance<BestDistance){BestDistance=Distance;BestSlot=Candidate;}
+        }
+        if(BestDistance<MAX_dbl)
+        {
+            // SOD slots are authored on the floor, while a Character actor's origin is
+            // at its capsule centre. Keep the capsule base on the floor by default.
+            const float CapsuleHalfHeight=Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+            BestSlot.AddToTranslation(FVector(0,0,CapsuleHalfHeight+PlayerAnchorZOffsetCm));
+            if(ObjectType==EICLifeObjectType::Seat)Character->SetPresentationAnchorOverride(&BestSlot);
+            else Character->SetActorLocationAndRotation(BestSlot.GetLocation(),BestSlot.Rotator(),false,nullptr,ETeleportType::TeleportPhysics);
+        }
+    }
+    return bStarted;
+}
+
+bool AICLifeObjectActor::CompletePlayerUse(AICPlayerController* Controller,FText& OutFailure)
+{
+    return true;
+}
+
+void AICLifeObjectActor::EndPlayerUse()
+{
+    if(UICLifeObjectSubsystem* Life=UICLifeObjectSubsystem::Get(this))Life->UnlockForPlayer(*this);
 }
 
 FName AICLifeObjectActor::GetDebugID() const
@@ -201,10 +247,24 @@ bool AICLifeObjectActor::IsOccupiedByAnyNPC() const
 }
 FText AICLifeObjectActor::GetInteractionText() const
 {
-    if(ObjectType!=EICLifeObjectType::Bed)return Super::GetInteractionText();
+    if(ObjectType!=EICLifeObjectType::Bed)
+    {
+        if(bPlayerCanUse&&(IsOccupiedByAnyNPC()||IsPlayerLocked()))return NSLOCTEXT("ICLifeObject","BusyHint","사용 중");
+        const FText ConfiguredText=Super::GetInteractionText();
+        if(!ConfiguredText.IsEmpty()||!bPlayerCanUse)return ConfiguredText;
+        switch(ObjectType)
+        {
+        case EICLifeObjectType::Seat: return NSLOCTEXT("ICLifeObject","SeatPlayerHint","앉기");
+        case EICLifeObjectType::Workbench: return NSLOCTEXT("ICLifeObject","WorkbenchPlayerHint","제작하기");
+        case EICLifeObjectType::Kitchen: return NSLOCTEXT("ICLifeObject","KitchenPlayerHint","요리하기");
+        case EICLifeObjectType::FarmSpot: return NSLOCTEXT("ICLifeObject","FarmPlayerHint","농사짓기");
+        case EICLifeObjectType::Leisure: return NSLOCTEXT("ICLifeObject","LeisurePlayerHint","사용하기");
+        default: return NSLOCTEXT("ICLifeObject","PlayerUseHint","사용하기");
+        }
+    }
     if(IsOccupiedByAnyNPC()||IsPlayerLocked())return NSLOCTEXT("ICLifeObject","BedBusyHint","침대 · 사용 중");
     return OwnerNPCID.IsNone()?NSLOCTEXT("ICLifeObject","BedFreeHint","빈 침대 · 잠자기")
-        :FText::Format(NSLOCTEXT("ICLifeObject","OwnedBedHint","NPC 침대 · 잠자기 (호감도 {0} 초과)"),FText::AsNumber(PlayerRequiredAffinity));
+        :FText::Format(NSLOCTEXT("ICLifeObject","OwnedBedHint","NPC 침대 · 잠자기 (호감도 {0} 이상)"),FText::AsNumber(PlayerRequiredAffinity));
 }
 
 bool AICLifeObjectActor::IsUsedByNPC(FName NPCID) const

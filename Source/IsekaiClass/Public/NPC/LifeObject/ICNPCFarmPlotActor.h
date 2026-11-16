@@ -20,6 +20,7 @@ public:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void OnNPCUseStarted(AICNPCBase* NPC) override;
+    virtual bool CompletePlayerUse(AICPlayerController* Controller, FText& OutFailure) override;
 
     /** Stable per-field ID. Falls back to the level actor name. */
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category="IC|NPC Farm") FName PlotID;
@@ -45,5 +46,6 @@ private:
     int32 GetStageCount() const;
     bool ProcessMidnightGrowth();
     bool HarvestToNPC(AICNPCBase& NPC);
+    bool HarvestToPlayer(AICPlayerController& Controller,FText& OutFailure);
     int32 LastObservedDay = INDEX_NONE;
 };
