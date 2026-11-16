@@ -56,6 +56,17 @@ FVector AICWeaponActor::GetBowStringCenter() const
     return Visual->GetComponentTransform().TransformPosition(BowStringRestCenter) + BowStringOffset;
 }
 
+bool AICWeaponActor::TryGetArrowRest(FVector& OutLocation) const
+{
+    const auto* Calibration = BowStrings.Find(Visual->GetStaticMesh());
+    if (!BowStringMaterial || !Calibration) return false;
+    const FTransform& Pose = Visual->GetComponentTransform();
+    // The shaft leaves the bow just above the gripping fingers.
+    OutLocation = Pose.TransformPosition(Calibration->HandleCenter)
+        + Pose.TransformVector(LengthAxis).GetSafeNormal() * 3.;
+    return true;
+}
+
 void AICWeaponActor::ReleaseBowString()
 {
     const auto* Player = Cast<AICPlayerCharacter>(GetOwner());

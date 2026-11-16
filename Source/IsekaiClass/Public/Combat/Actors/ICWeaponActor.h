@@ -40,6 +40,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weapon|Bow") TMap<TObjectPtr<UStaticMesh>, FICBowStringPresentation> BowStrings;
     /** Presentation only: called when an arrow is actually released. */
     void ReleaseBowString();
+    bool TryGetArrowRest(FVector& OutLocation) const;
     UFUNCTION(BlueprintPure, Category="Weapon|Bow") FVector GetBowStringCenter() const;
     UFUNCTION(BlueprintPure, Category="Weapon") float GetScaledLengthCm() const;
     UFUNCTION(BlueprintPure, Category="Weapon") float GetMeleeReachCm() const;
