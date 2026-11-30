@@ -214,6 +214,20 @@ UNiagaraSystem* UICCombatVFXSetupLibrary::DuplicateCombatNiagara(const FString& 
 #endif
 }
 
+bool UICCombatVFXSetupLibrary::SetCombatNiagaraPreviewDefaults(UNiagaraSystem* System,FLinearColor Color,float Duration)
+{
+#if WITH_EDITOR
+    if(!System||!System->GetPathName().StartsWith(TEXT("/Game/IsekaiClass/VFX/CombatEffect/New_Skill/")))return false;
+    using namespace ICCombatNiagaraAuthoring;
+    User(System,TEXT("User.IC_Color"),FNiagaraTypeDefinition::GetColorDef(),Color);
+    User(System,TEXT("User.IC_Duration"),FNiagaraTypeDefinition::GetFloatDef(),FMath::Max(.01f,Duration));
+    System->MarkPackageDirty();
+    return true;
+#else
+    return false;
+#endif
+}
+
 bool UICCombatVFXSetupLibrary::DumpCombatNiagara(UNiagaraSystem* System)
 {
 #if WITH_EDITOR

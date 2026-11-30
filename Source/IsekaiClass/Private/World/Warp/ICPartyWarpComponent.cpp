@@ -1,15 +1,58 @@
 #include "World/Warp/ICPartyWarpComponent.h"
 
+#include "Components/CapsuleComponent.h"
 #include "Character/Base/ICCharacterBase.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Data/Rows/World/ICWarpRow.h"
 #include "Debug/ICLog.h"
 #include "Engine/GameInstance.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "World/Spawn/ICSpawnSubsystem.h"
+#include "World/ICAtlasCatalog.h"
+#include "World/Warp/ICWarpStone.h"
 #include "World/State/ICStateParticipant.h"
 #include "World/State/ICWorldStateSubsystem.h"
+
+namespace
+{
+const AICWarpStone* FindAtlasStone(UWorld& World, FName WarpID)
+{
+    const AICWarpStone* Found = nullptr;
+    for (TActorIterator<AICWarpStone> It(&World); It; ++It)
+        if (!It->AtlasRegionID.IsNone() && It->GetEffectiveWarpID() == WarpID)
+        {
+            if (Found) return nullptr;
+            Found = *It;
+        }
+    return Found;
+}
+
+bool ResolveArrival(const AICPlayerCharacter& Player, const FICWarpRow& Destination, FTransform& Arrival)
+{
+    UWorld* World = Player.GetWorld();
+    if (!World) return false;
+    if (!ICAtlas::RegionForWarp(Destination.ID))
+    {
+        const auto* Spawns = World->GetSubsystem<UICSpawnSubsystem>();
+        return Spawns && Spawns->ResolveLoadedAnchor(Destination.ArrivalAnchorID, Arrival);
+    }
+
+    const auto* Stone = FindAtlasStone(*World, Destination.ID);
+    if (!Stone || !Stone->ArrivalPoint) return false;
+    const FVector At = Stone->ArrivalPoint->GetComponentLocation();
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(AtlasWarpGround), false, &Player);
+    Query.AddIgnoredActor(Stone);
+    FHitResult Hit;
+    const FCollisionObjectQueryParams GroundObjects(ECC_WorldStatic);
+    if (!World->LineTraceSingleByObjectType(Hit, At + FVector(0, 0, 100), At - FVector(0, 0, 350), GroundObjects, Query) ||
+        Hit.ImpactNormal.Z < .65) return false;
+    Arrival = FTransform(Stone->ArrivalPoint->GetComponentRotation(), Hit.ImpactPoint +
+        FVector(0, 0, Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 3));
+    return true;
+}
+}
 
 UICPartyWarpComponent::UICPartyWarpComponent()
 {
@@ -32,6 +75,14 @@ bool UICPartyWarpComponent::ResolveWarp(FName WarpID, FICWarpRow& OutWarp, FStri
 {
     OutReason.Empty();
     if (WarpID.IsNone()) { OutReason = TEXT("워프 ID가 없습니다."); return false; }
+
+    if (const auto* Region = ICAtlas::RegionForWarp(WarpID))
+    {
+        OutWarp = FICWarpRow();
+        OutWarp.ID = WarpID;
+        OutWarp.RegionID = Region->RegionID;
+        return true;
+    }
 
     const AICPlayerCharacter* Player = GetPlayerCharacter();
     UGameInstance* GameInstance = Player ? Player->GetGameInstance() : nullptr;
@@ -75,6 +126,15 @@ bool UICPartyWarpComponent::UnlockWarp(FName WarpID, FVector StoneLocation, FStr
     }
 
     FICWorldState Next = State->ExportState();
+    if (const auto* Region = ICAtlas::RegionForWarp(WarpID))
+    {
+        if (!FindAtlasStone(*Player->GetWorld(), WarpID))
+        {
+            OutReason = TEXT("이 지역의 포탈 배치가 없거나 동일한 지역 ID가 두 번 배치되었습니다.");
+            return false;
+        }
+        Next.DiscoveredRegionIDs.Add(Region->RegionID);
+    }
     Next.UnlockedWarps.Add(Warp.ID);
     if (!State->ApplyWorldProgress(Next)) { OutReason = TEXT("워프게이트 해금 상태를 저장하지 못했습니다."); return false; }
     UE_LOG(LogICWorldState, Log, TEXT("[Warp.Unlocked] Warp=%s"), *Warp.ID.ToString());
@@ -101,9 +161,8 @@ bool UICPartyWarpComponent::CanWarp(FName DestinationWarpID, int32 CostGold, FSt
     if (!State || State->ExportState().Gold < CostGold) { OutReason = TEXT("골드가 부족합니다."); return false; }
 
     const AICPlayerCharacter* Player = GetPlayerCharacter();
-    const UICSpawnSubsystem* Spawns = Player ? Player->GetWorld()->GetSubsystem<UICSpawnSubsystem>() : nullptr;
     FTransform ArrivalTransform;
-    if (!Spawns || !Spawns->ResolveLoadedAnchor(Destination.ArrivalAnchorID, ArrivalTransform))
+    if (!Player || !ResolveArrival(*Player, Destination, ArrivalTransform))
     {
         OutReason = TEXT("워프 도착 지점이 현재 맵에 준비되지 않았습니다.");
         return false;
@@ -122,7 +181,7 @@ bool UICPartyWarpComponent::WarpParty(FName DestinationWarpID, int32 CostGold, F
     UICWorldStateSubsystem* State = GetWorldState();
     UICSpawnSubsystem* Spawns = Player ? Player->GetWorld()->GetSubsystem<UICSpawnSubsystem>() : nullptr;
     FTransform ArrivalTransform;
-    if (!Player || !State || !Spawns || !Spawns->ResolveLoadedAnchor(Destination.ArrivalAnchorID, ArrivalTransform))
+    if (!Player || !State || !Spawns || !ResolveArrival(*Player, Destination, ArrivalTransform))
     {
         OutReason = TEXT("워프 도착 지점을 준비할 수 없습니다.");
         return false;

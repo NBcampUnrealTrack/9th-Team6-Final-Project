@@ -9,6 +9,7 @@
 #include "World/State/Types/ICClockStateTypes.h"
 #include "World/State/Types/ICLifeStateTypes.h"
 #include "World/State/Types/ICCodexStateTypes.h"
+#include "Life/World/ICHouseBuildTypes.h"
 #include "ICWorldStateTypes.generated.h"
 
 USTRUCT(BlueprintType)
@@ -16,6 +17,7 @@ struct FICWorldState
 {
     GENERATED_BODY()
     UPROPERTY(BlueprintReadOnly, SaveGame) bool bPlayerCreated = false;
+    UPROPERTY(SaveGame) FICHouseBuildState PlayerHouse;
     UPROPERTY(BlueprintReadOnly, SaveGame) FString PlayerName;
     UPROPERTY(BlueprintReadOnly, SaveGame) int32 Preset = 0;
     UPROPERTY(BlueprintReadOnly, SaveGame) int32 Job = 0;

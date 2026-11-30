@@ -1,0 +1,485 @@
+{
+  "level": "/Game/IsekaiClass/World/Maps/L_NewOpenWorld",
+  "captured_local_date": "2026-11-28",
+  "visible_streaming_sublevels": 18,
+  "survey": {
+    "image": "Survey.png",
+    "resolution_px": [
+      2040,
+      1360
+    ],
+    "crop_in_engine_image_px": [
+      4,
+      416,
+      2040,
+      1360
+    ],
+    "engine_image_resolution_px": [
+      2048,
+      2048
+    ]
+  },
+  "art": [
+    "Settlement_Contour_Western_Layout.png",
+    "Settlement_Contour_Western_Layout_No_Borders.png",
+    "Settlement_Contour_Grassland.png",
+    "Settlement_Contour_Grassland_No_Borders.png",
+    "Settlement_Contour_North_Inlet.png",
+    "Settlement_Contour_Highlands.png",
+    "Settlement_Contour_Winter.png",
+    "Settlement_Contour.png",
+    "Selected_Contour.png"
+  ],
+  "projection": {
+    "world_origin_cm_xy": [
+      488325.481617,
+      -551413.581167
+    ],
+    "map_origin_uv": [
+      0,
+      0
+    ],
+    "world_axis_u_xy": [
+      0,
+      1
+    ],
+    "world_axis_v_xy": [
+      -1,
+      0
+    ],
+    "world_cm_per_uv": [
+      1274950.062334,
+      849966.708223
+    ]
+  },
+  "player_start": {
+    "world_cm": [
+      -53240.0,
+      629940.0,
+      -5058.0
+    ],
+    "uv": [
+      0.9265881,
+      0.6371608
+    ]
+  },
+  "landscapes": [
+    {
+      "asset": "/Game/IsekaiClass/World/Maps/L_NewOpenWorld.L_NewOpenWorld:PersistentLevel.Landscape_3",
+      "center_cm": [
+        -56310.0,
+        609630.0,
+        -681.41
+      ],
+      "extent_cm": [
+        50400.0,
+        50400.0,
+        14253.91
+      ],
+      "center_uv": [
+        0.9106581,
+        0.6407727
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/Maps/L_NewOpenWorld.L_NewOpenWorld:PersistentLevel.Landscape_2",
+      "center_cm": [
+        -56320.0,
+        516825.0,
+        -4031.72
+      ],
+      "extent_cm": [
+        50400.0,
+        50400.0,
+        2948.44
+      ],
+      "center_uv": [
+        0.837867,
+        0.6407845
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/Maps/L_NewOpenWorld.L_NewOpenWorld:PersistentLevel.Landscape_5",
+      "center_cm": [
+        44195.0,
+        516825.0,
+        -6023.52
+      ],
+      "extent_cm": [
+        50400.0,
+        50400.0,
+        2157.42
+      ],
+      "center_uv": [
+        0.837867,
+        0.5225269
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/Maps/L_NewOpenWorld.L_NewOpenWorld:PersistentLevel.Landscape_0",
+      "center_cm": [
+        233277.0,
+        57922.2,
+        7405.16
+      ],
+      "extent_cm": [
+        42528.68,
+        46294.02,
+        9657.03
+      ],
+      "center_uv": [
+        0.4779291,
+        0.3000688
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/SampleLevel/Lost_Temple/maps/JIN/Lost_Temple_Demo.Lost_Temple_Demo:PersistentLevel.Landscape_0",
+      "center_cm": [
+        302971.76,
+        247000.46,
+        6460.55
+      ],
+      "extent_cm": [
+        34423.84,
+        34423.84,
+        3396.48
+      ],
+      "center_uv": [
+        0.6262316,
+        0.2180717
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/SampleLevel/PureNature_Jungle/Scenes/JIN/Jungle_Demo_00.Jungle_Demo_00:PersistentLevel.Landscape",
+      "center_cm": [
+        260455.6,
+        269663.44,
+        2912.03
+      ],
+      "extent_cm": [
+        34123.32,
+        34123.32,
+        5173.44
+      ],
+      "center_uv": [
+        0.6440072,
+        0.2680927
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/SampleLevel/PureNature_Mountains/Scenes/jIN/PureMountains_Demo.PureMountains_Demo:PersistentLevel.Landscape",
+      "center_cm": [
+        181745.92,
+        261904.28,
+        5884.79
+      ],
+      "extent_cm": [
+        57899.63,
+        57899.63,
+        19747.21
+      ],
+      "center_uv": [
+        0.6379213,
+        0.360696
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/SampleLevel/PureNature_Savanna/Scenes/Jin/Savanna_Demo.Savanna_Demo:PersistentLevel.Landscape",
+      "center_cm": [
+        -93443.44,
+        33539.0,
+        7112.97
+      ],
+      "extent_cm": [
+        71506.64,
+        69919.51,
+        2092.97
+      ],
+      "center_uv": [
+        0.4588043,
+        0.6844608
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/SampleLevel/PureNature_Redwood/Scenes/Jin/Redwood_Demo_000.Redwood_Demo_000:PersistentLevel.Landscape",
+      "center_cm": [
+        -15.07,
+        107039.86,
+        6720.39
+      ],
+      "extent_cm": [
+        57899.63,
+        57899.63,
+        7301.17
+      ],
+      "center_uv": [
+        0.5164543,
+        0.5745408
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/SampleLevel/Stylized_Ruins/maps/Jin/Stylized_Ruins_Demo_0.Stylized_Ruins_Demo_0:PersistentLevel.Landscape_0",
+      "center_cm": [
+        -13196.71,
+        182232.69,
+        2837.11
+      ],
+      "extent_cm": [
+        29193.09,
+        29193.09,
+        2487.89
+      ],
+      "center_uv": [
+        0.5754314,
+        0.5900492
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/SampleLevel/Medieval_Castle/maps/JIn/Medieval_Castle_Demo_00.Medieval_Castle_Demo_00:PersistentLevel.Landscape_0",
+      "center_cm": [
+        87479.28,
+        250192.08,
+        1722.27
+      ],
+      "extent_cm": [
+        58386.18,
+        58386.18,
+        2122.27
+      ],
+      "center_uv": [
+        0.6287349,
+        0.4716022
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/SampleLevel/PureNature_Volcano/Scenes/JIN/Volcano_Demo_000.Volcano_Demo_000:PersistentLevel.sop_Kentin_purenature_volcano_copy_1_0_559_19_0_Landscape",
+      "center_cm": [
+        59568.61,
+        -347052.07,
+        20643.0
+      ],
+      "extent_cm": [
+        140855.03,
+        140855.03,
+        20644.53
+      ],
+      "center_uv": [
+        0.1602898,
+        0.5044396
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/SampleLevel/PureNature_Glacier/Scenes/jin/Glacier_Demo_000.Glacier_Demo_000:PersistentLevel.Landscape",
+      "center_cm": [
+        172160.23,
+        -172275.96,
+        19826.97
+      ],
+      "extent_cm": [
+        128145.64,
+        128145.64,
+        27315.07
+      ],
+      "center_uv": [
+        0.2973745,
+        0.3719737
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/SampleLevel/Viking_Village/maps/jin/Viking_Village_Demo_000.Viking_Village_Demo_000:PersistentLevel.Landscape_0",
+      "center_cm": [
+        203853.25,
+        -24192.42,
+        3532.41
+      ],
+      "extent_cm": [
+        64598.32,
+        64598.32,
+        4103.12
+      ],
+      "center_uv": [
+        0.413523,
+        0.3346863
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Maps/Jin/DemoMap_0.DemoMap_0:PersistentLevel.Landscape_3",
+      "center_cm": [
+        -18391.53,
+        288488.8,
+        1898.99
+      ],
+      "extent_cm": [
+        75074.85,
+        91763.65,
+        7740.82
+      ],
+      "center_uv": [
+        0.6587728,
+        0.596161
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/SampleLevel/PureNature_Meadows/Jin/PureNature_Meadows_DemoScene1.PureNature_Meadows_DemoScene1:PersistentLevel.Landscape",
+      "center_cm": [
+        -6985.66,
+        420794.21,
+        -1925.0
+      ],
+      "extent_cm": [
+        57899.63,
+        57899.63,
+        13484.37
+      ],
+      "center_uv": [
+        0.7625458,
+        0.5827418
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/SampleLevel/Asian_Village/maps/JIN/Asian_Village_Demo_000.Asian_Village_Demo_000:PersistentLevel.Landscape_0",
+      "center_cm": [
+        251556.82,
+        117635.03,
+        3792.66
+      ],
+      "extent_cm": [
+        48485.76,
+        46179.8,
+        2363.28
+      ],
+      "center_uv": [
+        0.5247646,
+        0.2785623
+      ]
+    },
+    {
+      "asset": "/Game/IsekaiClass/World/SampleLevel/PureNature_AsianValley/Scenes/JIN/AsianValley_Demo_00.AsianValley_Demo_00:PersistentLevel.Landscape_old_0",
+      "center_cm": [
+        317570.81,
+        180400.86,
+        6499.45
+      ],
+      "extent_cm": [
+        64060.0,
+        64060.0,
+        6494.92
+      ],
+      "center_uv": [
+        0.5739946,
+        0.2008957
+      ]
+    }
+  ],
+  "warp_anchor_pairs": [
+    {
+      "warp_id": "WRP_OW_01_HOME",
+      "interaction_anchor": {
+        "id": "ANC_WRP_OW_VISIT_01_HOME",
+        "world_cm": [
+          -53740.0,
+          629630.0,
+          -5189.589903
+        ],
+        "uv": [
+          0.926345,
+          0.6377491
+        ]
+      },
+      "arrival_anchor": {
+        "id": "ANC_WRP_OW_ARRIVAL_01_HOME",
+        "world_cm": [
+          -53990.0,
+          629630.0,
+          -5098.451662
+        ],
+        "uv": [
+          0.926345,
+          0.6380432
+        ]
+      }
+    },
+    {
+      "warp_id": "WRP_OW_02_INN",
+      "interaction_anchor": {
+        "id": "ANC_WRP_OW_VISIT_02_INN",
+        "world_cm": [
+          -55695.0,
+          608350.0,
+          -6357.331514
+        ],
+        "uv": [
+          0.9096541,
+          0.6400492
+        ]
+      },
+      "arrival_anchor": {
+        "id": "ANC_WRP_OW_ARRIVAL_02_INN",
+        "world_cm": [
+          -55445.0,
+          608350.0,
+          -6260.331514
+        ],
+        "uv": [
+          0.9096541,
+          0.639755
+        ]
+      }
+    },
+    {
+      "warp_id": "WRP_OW_03_BRIDGE",
+      "interaction_anchor": {
+        "id": "ANC_WRP_OW_VISIT_03_BRIDGE",
+        "world_cm": [
+          -60715.0,
+          561595.0,
+          -6537.0
+        ],
+        "uv": [
+          0.8729821,
+          0.6459553
+        ]
+      },
+      "arrival_anchor": {
+        "id": "ANC_WRP_OW_ARRIVAL_03_BRIDGE",
+        "world_cm": [
+          -60465.0,
+          561595.0,
+          -6440.0
+        ],
+        "uv": [
+          0.8729821,
+          0.6456611
+        ]
+      }
+    },
+    {
+      "warp_id": "WRP_OW_04_RUINS",
+      "interaction_anchor": {
+        "id": "ANC_WRP_OW_VISIT_04_RUINS",
+        "world_cm": [
+          -52830.0,
+          505280.0,
+          -6467.008631
+        ],
+        "uv": [
+          0.8288117,
+          0.6366784
+        ]
+      },
+      "arrival_anchor": {
+        "id": "ANC_WRP_OW_ARRIVAL_04_RUINS",
+        "world_cm": [
+          -52580.0,
+          505280.0,
+          -6370.008631
+        ],
+        "uv": [
+          0.8288117,
+          0.6363843
+        ]
+      }
+    }
+  ],
+  "art_region_overlay": "RegionFeatures.js"
+}

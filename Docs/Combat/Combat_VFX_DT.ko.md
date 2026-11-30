@@ -1,5 +1,22 @@
 # 전투 Niagara와 DT
 
+## 미배정 스킬 라이브러리
+
+콘텐츠 드로어에서 `IsekaiClass/VFX/CombatEffect/New_Skill/Library`를 엽니다. `Basic/B01`~`B60`은 기본기, `Signature/S01`~`S30`은 전용 콤보, `Classmates/F01`~`F10`은 반친구용 전용 콤보 후보입니다. 각 폴더의 `AM_번호`를 열고 재생하면 모션·Niagara·효과음이 한 타임라인에서 재생됩니다. 번호별 에셋은 공용 리그에서 미리 볼 수 있습니다.
+
+- 궁수는 `SampleAnimation/Archer`, 힐러·마법사는 `SampleAnimation/Mage`, 검사는 `SampleAnimation/Sword_Animations`를 사용합니다. 원본의 콤보 연속 시퀀스와 준비·유지·마무리 구간을 살려 새 몽타주를 편집했습니다.
+- 기본기는 타격 효과 하나에 짧은 동작·타점 효과음을 맞췄습니다. 전용 콤보는 준비, 손이나 무기에서 나가는 궤적, 적용, 마무리와 잔향 순으로 나뉩니다. 원본 모션이 한 번 발사하는 경우 뒤의 연속 효과는 발사를 따라오는 잔향입니다.
+- `S01`은 네 번 베는 동작 뒤에 바닥 충격파가 남습니다. `S11`은 네 차례 발사와 이동하는 바람 궤적, `S17`은 마탄과 별의 파열, `S24`는 아군을 감싸는 수계 회복입니다. 반친구 후보로는 `F03`의 차지 검기, `F05`의 자연 계열 관통 화살, `F09`의 보호막을 확인할 수 있습니다.
+- 개별 마무리 효과음은 `Library/SFX`에 있습니다. `DT_IC_SkillLibraryVFX`에는 슬롯 100개와 전용 마무리 행 40개가 있습니다. 현행 NPC의 전투 데이터와 라이브러리 슬롯은 독립되어 있습니다.
+
+기술별 원본 시퀀스, 발사와 타격 시각, Niagara, 효과음 및 참고 영상은 제작 아틀라스의 [스킬 라이브러리](../Scenario/ProductionAtlas/dist/index.html#skills)에서 확인할 수 있습니다.
+
+전용 콤보 30개와 반친구용 10개에 FXAcademy 쇼츠를 각각 하나씩 연결했습니다. 각 폴더의 `NS_번호_Reference`는 해당 쇼츠에서 참고한 배치와 움직임을 구현한 Niagara입니다. 몽타주의 `Reference` 이벤트가 검흔, 바닥 파동이나 후속 섬광을 지정한 시각에 재생합니다. 아틀라스에서 스킬 번호별 원본 영상과 적용 내용을 확인할 수 있습니다.
+
+한 스킬의 준비, 궤적, 타격, 마무리, 잔향은 스킬 상세에 표시된 한 가지 색을 사용합니다. `Library/PaletteMaterials`의 재질은 샘플 텍스처의 형태와 투명도를 사용하고, 발광색을 해당 스킬의 팔레트로 바꿉니다.
+
+## 기존 전투 에셋
+
 `/Game/IsekaiClass/VFX/CombatEffect/NormalAttack`에는 일반 공격용 검 궤적·범위·명중·화살·마력탄·꼬리 Niagara가 있습니다.
 `/Game/IsekaiClass/VFX/CombatEffect/Skill`에는 별도의 스킬용 파일과 프로젝트 마법진·검기 에셋을 복사한 변형이 있습니다.
 일반 공격의 형태는 기존 C++ 기본 도형 이펙트를 Niagara Mesh Renderer로 옮긴 것입니다.

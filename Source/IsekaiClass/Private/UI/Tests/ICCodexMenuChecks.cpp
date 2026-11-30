@@ -14,6 +14,8 @@
 #include "UI/Gameplay/ICPartyMenuWidget.h"
 #include "Components/Image.h"
 #include "Components/Button.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/UniformGridPanel.h"
 #include "Kismet/GameplayStatics.h"
@@ -21,6 +23,46 @@
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "AssetCompilingManager.h"
+#include "HAL/FileManager.h"
+#include "ImageUtils.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "RenderingThread.h"
+#include "Slate/WidgetRenderer.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/Layout/SBorder.h"
+#include "UI/Map/ICAtlasMapView.h"
+#include "World/ICTreasureChest.h"
+#include "World/Warp/ICPartyWarpComponent.h"
+#include "World/Warp/ICWarpStone.h"
+
+namespace
+{
+bool CaptureAtlasCategory(UICCodexMenuWidget& Codex, const FString& Directory, const TCHAR* Name)
+{
+    FAssetCompilingManager::Get().FinishAllCompilation();
+    FlushRenderingCommands();
+    FWidgetRenderer Renderer(false);
+    const FVector2D Size(1140, 620);
+    const TSharedRef<SWidget> Screen = SNew(SBorder).Padding(18)
+        .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+        .BorderBackgroundColor(FLinearColor(.028f, .042f, .067f))[Codex.TakeWidget()];
+    auto* Target = Renderer.DrawWidget(Screen, Size);
+    if (!Target) return false;
+    Renderer.DrawWidget(Target, Screen, Size, .1f);
+    FlushRenderingCommands();
+    TArray<FColor> Pixels;
+    if (!Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels)) return false;
+    for (auto& Pixel : Pixels) Pixel.A = 255;
+    TArray64<uint8> PNG;
+    FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Pixels, PNG);
+    return FFileHelper::SaveArrayToFile(PNG, *(Directory / FString(Name)));
+}
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICCodexMenuCheck,"IC.UI.CodexMenu",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICCodexMenuCheck::RunTest(const FString&)
@@ -55,7 +97,7 @@ bool FICCodexMenuCheck::RunTest(const FString&)
         const int32 BowIndex=Skills.IndexOfByKey(TEXT("SKL_NPC_R01_004"));TestTrue(TEXT("Unacquired bow skill is a question mark"),CastChecked<UICCodexCellWidget>(CastChecked<UUniformGridPanel>(UI->GetWidgetFromName(TEXT("CellsGrid")))->GetChildAt(BowIndex))->bUnknown);TestFalse(TEXT("Unacquired skill opens no details"),UI->OpenCell(BowIndex));
         UI->SelectCategory(1);auto* Grid=CastChecked<UUniformGridPanel>(UI->GetWidgetFromName(TEXT("CellsGrid")));TestEqual(TEXT("Pet codex uses the actual monster definitions"),Grid->GetChildrenCount(),C->GetPetIDs().Num());
         TestTrue(TEXT("Locked pet is unknown"),CastChecked<UICCodexCellWidget>(Grid->GetChildAt(0))->bUnknown);TestFalse(TEXT("Locked pet opens no detail"),UI->OpenCell(0));
-        TestFalse(TEXT("Invalid essence indices rejected"),C->AddPetEssence(55,100));TestFalse(TEXT("Negative essence rejected"),C->AddPetEssence(0,-1));TestTrue(TEXT("Three essence recorded"),C->AddPetEssence(0,3));UI->RefreshCodex();
+        TestFalse(TEXT("Nonexistent individual rejects essence"),C->AddPetEssence(1000,100));TestFalse(TEXT("Negative essence rejected"),C->AddPetEssence(0,-1));TestTrue(TEXT("Three essence recorded"),C->AddPetEssence(0,3));UI->RefreshCodex();
         TestEqual(TEXT("Locked progress shows actual 3/100"),CastChecked<UTextBlock>(CastChecked<UICCodexCellWidget>(Grid->GetChildAt(0))->GetWidgetFromName(TEXT("TXT_Progress")))->GetText().ToString(),FString(TEXT("3/100")));
         TestTrue(TEXT("One hundred essence unlocks"),C->AddPetEssence(0,97));C->AddPetEssence(1,101);UI->RefreshCodex();TestTrue(TEXT("Unlocked pet opens detail"),UI->OpenCell(0));Primary();TestEqual(TEXT("Only genuine party members appear"),Targets->Members.Num(),1);
         Press(EKeys::Enter);TestEqual(TEXT("Confirmation starts on cancel"),Confirm->Choice,1);Press(EKeys::Enter);TestEqual(TEXT("Cancel returns to targets"),UI->Popup,2);TestEqual(TEXT("Cancel preserves no assigned pet"),C->GetEquippedPet(P.CharacterId),INDEX_NONE);
@@ -82,8 +124,93 @@ bool FICCodexMenuCheck::RunTest(const FString&)
             UI->SelectCategory(3);UI->SelectSubTab(Kind);int32 Index=UI->Cells.IndexOfByKey(Recipe->ID);TestFalse(TEXT("Unlearned question-mark recipe produces NO popup"),UI->OpenCell(Index));TestEqual(TEXT("Unknown recipe leaves modal closed"),UI->Popup,0);TestTrue(TEXT("Unknown recipe does not reveal ingredients"),C->RecipeDescription(Recipe->ID).IsEmpty());
             auto Next=State->ExportState();Next.UnlockedRecipeIDs.Add(Recipe->ID);TestTrue(TEXT("Unlock actual recipe"),State->CommitGameplayTransaction(Next,FGuid::NewGuid()));UI->RefreshCodex();TestTrue(TEXT("Learned recipe opens its popup"),UI->OpenCell(Index));TestTrue(TEXT("Recipe popup includes actual ingredient section"),CastChecked<UTextBlock>(Detail->GetWidgetFromName(TEXT("TXT_Description")))->GetText().ToString().Contains(TEXT("재료")));UI->ClosePopup();
         }
+        const FName CookRecipe(TEXT("RCP_TREASURE_COOK_01"));
+        UI->SelectCategory(5);
+        TestTrue(TEXT("Cooking has a dedicated category"), UI->Cells.Contains(CookRecipe));
+        TestFalse(TEXT("An unlearned treasure recipe stays hidden"), UI->OpenCell(UI->Cells.IndexOfByKey(CookRecipe)));
+        UI->SelectCategory(3);
+        TestTrue(TEXT("Crafting has its own recipe list"), UI->Cells.Contains(TEXT("RCP_TREASURE_CRAFT_01")) && !UI->Cells.Contains(CookRecipe));
+        UI->SelectCategory(6);
+        TestEqual(TEXT("Treasure codex lists 17 regions"), UI->Cells.Num(), 17);
+        for (FName Region : UI->Cells) TestEqual(*Region.ToString(), ICAtlas::ChestIDs(Region).Num(), 20);
+        if (UI->Cells.Num() == 17)
+        {
+            const auto* Cell = CastChecked<UICCodexCellWidget>(Grid->GetChildAt(1));
+            TestEqual(TEXT("An unvisited region shows a hidden count"), CastChecked<UTextBlock>(Cell->GetWidgetFromName(TEXT("TXT_Progress")))->GetText().ToString(), FString(TEXT("?/20")));
+        }
+        TSet<UStaticMesh*> ChestMeshes;
+        for (const TCHAR* Letter : {TEXT("A"), TEXT("B"), TEXT("C"), TEXT("D")})
+        {
+            const FString Path = FString::Printf(TEXT("/Game/IsekaiClass/World/Blueprints/Treasure/BP_IC_Chest_%s.BP_IC_Chest_%s_C"), Letter, Letter);
+            if (auto* ChestClass = LoadClass<AICTreasureChest>(nullptr, *Path))
+                ChestMeshes.Add(ChestClass->GetDefaultObject<AICTreasureChest>()->Shape->GetStaticMesh());
+        }
+        TestEqual(TEXT("A–D have four distinct real meshes"), ChestMeshes.Num(), 4);
+        if (auto* RecipeChestClass = LoadClass<AICTreasureChest>(nullptr, TEXT("/Game/IsekaiClass/World/Blueprints/Treasure/BP_IC_Chest_B.BP_IC_Chest_B_C")))
+        {
+            auto* Chest = World->SpawnActor<AICTreasureChest>(RecipeChestClass, FVector(0, 600, 100), FRotator::ZeroRotator);
+            if (TestNotNull(TEXT("The B blueprint is spawnable"), Chest))
+            {
+                Chest->ChestID = TEXT("CH_R01_003");
+                TestTrue(TEXT("Chest interaction grants its recipe"), Chest->TryInteract(PC));
+                TestTrue(TEXT("Learned recipe and first-time opening persist"), C->IsRecipeKnown(CookRecipe) && Chest->IsOpened());
+                TestTrue(TEXT("The same chest can be inspected again"), Chest->TryInteract(PC));
+                TestEqual(TEXT("The reward is counted once"), State->ExportState().Codex.OpenedTreasureIDs.Num(), 1);
+            }
+        }
+        UI->SelectCategory(7);
+        auto* AtlasHost = Cast<USizeBox>(UI->GetWidgetFromName(TEXT("AtlasHost")));
+        TestTrue(TEXT("V3 atlas mounts inside the codex WBP"), AtlasHost && Cast<UICAtlasMapView>(AtlasHost->GetContent()) && AtlasHost->IsVisible());
+        TestNotNull(TEXT("V3 map art asset is imported"), LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/Map/T_IC_AtlasV3.T_IC_AtlasV3")));
+        if (auto* Atlas = AtlasHost ? Cast<UICAtlasMapView>(AtlasHost->GetContent()) : nullptr)
+        {
+            TestTrue(TEXT("Cycle discovered regions"), Atlas->HandleNavigation(EKeys::Right));
+            TestTrue(TEXT("Zoom into a discovered region"), Atlas->HandleNavigation(EKeys::Enter));
+            TestTrue(TEXT("Return from a region to the full atlas"), Atlas->HandleNavigation(EKeys::Escape));
+        }
+
+        auto* Floor = World->SpawnActor<AStaticMeshActor>(FVector(500, 0, -10), FRotator::ZeroRotator);
+        if (Floor)
+        {
+            Floor->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+            Floor->SetActorScale3D(FVector(25, 12, .2));
+        }
+        auto* PortalClass = LoadClass<AICWarpStone>(nullptr, TEXT("/Game/IsekaiClass/World/Blueprints/BP_IC_AtlasPortal.BP_IC_AtlasPortal_C"));
+        if (TestNotNull(TEXT("Atlas portal placement blueprint exists"), PortalClass))
+        {
+            auto* Source = World->SpawnActor<AICWarpStone>(PortalClass, FVector(0, 0, 3), FRotator::ZeroRotator);
+            auto* Destination = World->SpawnActor<AICWarpStone>(PortalClass, FVector(1000, 0, 3), FRotator::ZeroRotator);
+            if (Source && Destination)
+            {
+                Source->AtlasRegionID = TEXT("R01");
+                Destination->AtlasRegionID = TEXT("R02");
+                const FName SourceID = Source->GetEffectiveWarpID(), DestinationID = Destination->GetEffectiveWarpID();
+                TestEqual(TEXT("The selected atlas region derives a stable map ID"), DestinationID, FName(TEXT("WRP_ATLAS_R02")));
+                Player->SetActorLocation(FVector(140, 0, 100));
+                TestTrue(TEXT("Source portal activates through its interaction"), Source->TryInteract(PC));
+                TestTrue(TEXT("Source portal is unlocked"), Player->PartyWarp->IsWarpUnlocked(SourceID));
+                TestFalse(TEXT("A placed unopened destination remains locked"), Player->PartyWarp->CanWarp(DestinationID, 0, Error));
+                Player->SetActorLocation(FVector(1140, 0, 100));
+                TestTrue(TEXT("Opening the destination records it"), Destination->TryInteract(PC) && Player->PartyWarp->IsWarpUnlocked(DestinationID));
+                Player->SetActorLocation(FVector(140, 0, 100));
+                TestTrue(TEXT("Travel lands beside the placed destination"), Player->PartyWarp->WarpParty(DestinationID, 0, Error));
+                TestTrue(TEXT("The built-in arrival point is used"), FMath::Abs(Player->GetActorLocation().X - 1250) < 30);
+            }
+        }
         auto* Save=NewObject<UICSaveGame>();Save->WorldState=State->ExportState();TArray<uint8> Bytes;TestTrue(TEXT("Codex serializes in actual save"),UGameplayStatics::SaveGameToMemory(Save,Bytes));auto* Loaded=Cast<UICSaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes));
-        if(TestNotNull(TEXT("Saved codex reloads"),Loaded)){TestTrue(TEXT("Item discovery retained"),Loaded->WorldState.Codex.AcquiredItemIDs.Contains(Product->ID));TestEqual(TEXT("Essence retained"),Loaded->WorldState.Codex.PetEssence.FindRef(0),100);TestEqual(TEXT("Character pet retained"),Loaded->WorldState.Codex.CharacterPets.FindRef(P.CharacterId),1);TestTrue(TEXT("Saved codex validates on restore"),State->RestoreState(Loaded->WorldState));}
+        if(TestNotNull(TEXT("Saved codex reloads"),Loaded)){TestTrue(TEXT("Item discovery retained"),Loaded->WorldState.Codex.AcquiredItemIDs.Contains(Product->ID));TestTrue(TEXT("Opened chest ID retained"),Loaded->WorldState.Codex.OpenedTreasureIDs.Contains(TEXT("CH_R01_003")));TestEqual(TEXT("Essence retained"),Loaded->WorldState.Codex.PetEssence.FindRef(0),100);TestEqual(TEXT("Character pet retained"),Loaded->WorldState.Codex.CharacterPets.FindRef(P.CharacterId),1);TestTrue(TEXT("Saved codex validates on restore"),State->RestoreState(Loaded->WorldState));}
+        FString CaptureDirectory;
+        if (FParse::Value(FCommandLine::Get(), TEXT("ICAtlasCaptureDir="), CaptureDirectory))
+        {
+            IFileManager::Get().MakeDirectory(*CaptureDirectory, true);
+            const int32 Categories[] = {5, 3, 6, 7};
+            const TCHAR* Names[] = {TEXT("01-cooking.png"), TEXT("02-crafting.png"), TEXT("03-treasure.png"), TEXT("04-atlas.png")};
+            for (int32 Index = 0; Index < UE_ARRAY_COUNT(Categories); ++Index)
+            {
+                UI->SelectCategory(Categories[Index]);
+                TestTrue(TEXT("Render an actual codex page"), CaptureAtlasCategory(*UI, CaptureDirectory, Names[Index]));
+            }
+        }
         HUD->ReleaseSlateResources(true);
     }
     Player->ReleaseForLoad();GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);return !HasAnyErrors();

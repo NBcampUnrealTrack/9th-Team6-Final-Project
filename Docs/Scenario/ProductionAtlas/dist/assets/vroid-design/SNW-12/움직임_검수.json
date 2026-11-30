@@ -1,0 +1,33 @@
+{
+ "id": "SNW-12",
+ "sha256VRM": "a2f2ccb6161b130040a570023f7a03c2bd8ccf7832bab5ccbfcea17eaca94125",
+ "poses": [
+  "기본",
+  "팔 뻗기",
+  "걷기",
+  "앉기",
+  "뒤돌기"
+ ],
+ "angles": [
+  "앞",
+  "뒤",
+  "옆"
+ ],
+ "columns": 61,
+ "rows": 106,
+ "bodyHeightMetres": 1.3431322589306092,
+ "contacts": [
+  {
+   "pose": "앉기",
+   "angle": "옆",
+   "role": "겉옷",
+   "part": "팔꿈치와 손목",
+   "cells": 3,
+   "depthMM": 15.5,
+   "center": [
+    54.3,
+    42.3
+   ]
+  }
+ ]
+}

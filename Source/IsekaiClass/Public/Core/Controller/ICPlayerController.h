@@ -10,6 +10,7 @@
 #include "ICPlayerController.generated.h"
 
 class AICInteractionActor;
+class AICPlayerHouse;
 class AICNPCBase;
 class AICDroppedItem;
 class ACameraActor;
@@ -27,6 +28,7 @@ class UICSaveLoadWidget;
 class UICSettingsWidget;
 class UICLoadingWidget;
 class UICMapWidget;
+class UICPlayerHouseWidget;
 class UICWorldStateSubsystem;
 class UICTimeSubsystem;
 class UICSaveSubsystem;
@@ -53,6 +55,9 @@ public:
     TWeakObjectPtr<UICChestPresentationComponent> ActiveChestPresentation;
     void CloseChestPresentation();
     friend class FICNPCInteractionCameraCheck;
+#if WITH_DEV_AUTOMATION_TESTS
+    friend struct FICHouseCameraTestAccess;
+#endif
     AICPlayerController();
     UPROPERTY(EditDefaultsOnly,BlueprintReadOnly,Category="IC|UI") TSubclassOf<UICSaveLoadWidget> SaveLoadWidgetClass;
     UPROPERTY(BlueprintAssignable,Category="IC|Session") FICSaveSessionChanged OnSaveSessionChanged;
@@ -106,6 +111,7 @@ public:
     void RefreshUserInputMapping();
     const UInputMappingContext* GetKeyboardInputMapping() const;
     virtual void PlayerTick(float DeltaSeconds) override;
+    virtual void UpdateHiddenComponents(const FVector& ViewLocation, TSet<FPrimitiveComponentId>& HiddenComponents) override;
     virtual void OnPossess(APawn* InPawn) override;
     virtual void OnUnPossess() override;
     virtual void ReceivedPlayer() override;
@@ -206,6 +212,12 @@ public:
     UFUNCTION(BlueprintCallable,Category="IC|Input") void ReleaseInputCommand(EICInputCommand Command,int32 Slot=0);
     UFUNCTION(BlueprintCallable,Category="IC|UI") void ExecuteUI(const FString& Command,int32 Index=0);
     UFUNCTION(BlueprintCallable,Category="IC|UI") void SetMenu(const FString& NewMenu);
+    void OpenPortalMap(FName WarpID);
+    UFUNCTION(BlueprintCallable, Category="IC|House") bool OpenPlayerHouse(AICPlayerHouse* House);
+    bool IsAimingHouseBuild() const;
+    void RotateHouseCamera(const FVector2D& MouseDelta);
+    void MoveDuringHouseBuild(const FVector2D& Axis);
+    void ZoomHouseCamera(float WheelDelta);
     UFUNCTION(BlueprintCallable,Category="IC|UI") void Show(const FString& Text);
     void ShowLocalized(const FText& Text);
     UFUNCTION(BlueprintCallable,Category="IC|Session") bool SavePlayer();
@@ -251,6 +263,7 @@ private:
     TObjectPtr<UICMainMenuWidget> MainMenuWidget;
     UPROPERTY(Transient) TObjectPtr<UICLoadingWidget> LoadingScreen;
     UPROPERTY(Transient) TObjectPtr<UICMapWidget> MapScreen;
+    FName PortalMapSource;
     FString SaveReturnMenu;
     FString SettingsReturnMenu;
     FString LoadReturnMenu=TEXT("Create");
@@ -270,6 +283,20 @@ private:
     bool bLastExhausted=false;
     void CreatePlayer();
     void FlushWorldState();
+    UPROPERTY() TObjectPtr<UICPlayerHouseWidget> HouseScreen;
+    UPROPERTY() TObjectPtr<AICPlayerHouse> ActiveHouse;
+    UPROPERTY(Transient) TObjectPtr<ACameraActor> HouseCamera;
+    TWeakObjectPtr<ACharacter> HouseCameraPawn;
+    FVector HouseCameraFocus = FVector::ZeroVector;
+    FRotator HouseCameraRotation = FRotator::ZeroRotator;
+    FVector2D HouseCameraPan = FVector2D::ZeroVector;
+    float HouseCameraDistance = 0;
+    float HouseCameraZoomTarget = 0;
+    uint8 HousePreviousMovement = 0;
+    uint8 HousePreviousCustomMovement = 0;
+    bool BeginHouseCamera();
+    void UpdateHouseCamera(float DeltaSeconds);
+    void EndHouseCamera();
     void CancelTarget();
     void Interact();
     TArray<AActor*> GetInteractionChoices() const;
@@ -310,6 +337,8 @@ private:
     void CancelInputCommand(EICInputCommand Command,int32 Slot);
     void ResetHeldInput();
     bool CanHandleGameplayInput() const;
+    bool CanMoveAndLook() const;
+    void ApplyLookInput(const FVector2D& Axis);
     bool bGameplayInitialized=false;
     UPROPERTY(Transient) TObjectPtr<UICInventoryComponent> BoundInventory;
     UPROPERTY(Transient) TObjectPtr<UInputMappingContext> AppliedMappingContext;

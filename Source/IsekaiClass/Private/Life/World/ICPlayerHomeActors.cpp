@@ -6,6 +6,8 @@
 #include "Engine/GameInstance.h"
 #include "TimerManager.h"
 #include "Inventory/Actors/ICChestPresentationComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
 AICFarmPlot::AICFarmPlot()
 {
     LifeType=EICDefinitionType::Crop;bPlantingPlot=true;DefinitionID=NAME_None;
@@ -14,6 +16,43 @@ AICFarmPlot::AICFarmPlot()
     Soil->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
     Soil->SetAbsolute(false,false,true);Soil->SetRelativeScale3D(FVector(2.1,2.1,.12));Soil->SetRelativeLocation(FVector(0,0,-80));Soil->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     VisualMesh->SetRelativeLocation(FVector(0,0,-83.333));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Furrow(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> VillageSoil(TEXT("/Game/IsekaiClass/World/SampleLevel/Asian_Village/materials/building_materials/base_materials/MI_soil_01_Inst.MI_soil_01_Inst"));
+    FurrowMesh = Furrow.Object;
+    FarmSoilMaterial = VillageSoil.Object;
+}
+
+void AICFarmPlot::ConfigureBuiltPlot(double Width, double GroundZ)
+{
+    const FVector Center(GetActorLocation().X, GetActorLocation().Y, GroundZ);
+    Soil->SetWorldLocation(Center);
+    Soil->SetRelativeScale3D(FVector(Width / 100, Width / 100, .24));
+    if (FarmSoilMaterial) Soil->SetMaterial(0, FarmSoilMaterial);
+    Soil->SetCanEverAffectNavigation(false);
+    Soil->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Soil->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Soil->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+
+    if (!FurrowMesh || !FarmSoilMaterial) return;
+    constexpr int32 RowCount = 5;
+    const double Spacing = Width / RowCount;
+    const FQuat Rotation = GetActorQuat() * FRotator(90, 0, 0).Quaternion();
+    for (int32 Row = 0; Row < RowCount; ++Row)
+    {
+        auto* Ridge = NewObject<UStaticMeshComponent>(this);
+        AddInstanceComponent(Ridge);
+        Ridge->SetupAttachment(Shape);
+        Ridge->SetAbsolute(true, true, true);
+        Ridge->SetStaticMesh(FurrowMesh);
+        Ridge->SetMaterial(0, FarmSoilMaterial);
+        Ridge->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Ridge->SetCanEverAffectNavigation(false);
+        const FVector Offset = GetActorQuat().RotateVector({0, (Row - (RowCount - 1) * .5) * Spacing, 9});
+        Ridge->SetWorldTransform(FTransform(Rotation, Center + Offset, {.35, Spacing * .0082, (Width - 28) / 100}));
+        Ridge->RegisterComponent();
+    }
+    PlantingGroundOffset = 19;
+    RefreshLife();
 }
 AICPlayerStorage::AICPlayerStorage(){Action=TEXT("Storage");ContainerID=TEXT("PlayerHome");InteractionText=NSLOCTEXT("ICHome","Storage","개인 창고");ChestPresentation=CreateDefaultSubobject<UICChestPresentationComponent>(TEXT("ChestPresentation"));ChestPresentation->SetupAttachment(Shape);}
 AICPlayerBed::AICPlayerBed()

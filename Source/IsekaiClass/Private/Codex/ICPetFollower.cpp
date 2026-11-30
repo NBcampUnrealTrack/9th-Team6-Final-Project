@@ -1,4 +1,5 @@
 #include "Codex/ICPetFollower.h"
+#include "Codex/ICPetActivitySubsystem.h"
 #include "Enemy/ICMonsterPresentation.h"
 #include "Character/Base/ICCharacterBase.h"
 #include "Data/Rows/Combat/ICMonsterRows.h"
@@ -32,8 +33,10 @@ bool AICPetFollower::InitializePet(AICCharacterBase* Character,const FICMonsterR
     if(Source)
     {
         Visual->SetRelativeRotation(Source->GetRelativeRotation());
-        for(int32 Index=0;Index<Source->GetNumMaterials();++Index)Visual->SetMaterial(Index,Source->GetMaterial(Index));
+        if (Definition.Kind == EICMonsterKind::Normal || Mesh == Source->GetSkeletalMeshAsset())
+            for(int32 Index=0;Index<Source->GetNumMaterials();++Index)Visual->SetMaterial(Index,Source->GetMaterial(Index));
     }
+    if (auto* Pets = GetGameInstance()->GetSubsystem<UICPetActivitySubsystem>()) Pets->ApplyAppearance(*Visual, PetIndex);
     // Pets use the shared field reference so the boss keeps a compact companion size.
     if(!ICMonsterPresentation::FitHeight(Visual,ICMonsterPresentation::PetHeight(Definition)))return false;
     ICMonsterPresentation::SetFeetHeight(Visual,GetActorLocation().Z);

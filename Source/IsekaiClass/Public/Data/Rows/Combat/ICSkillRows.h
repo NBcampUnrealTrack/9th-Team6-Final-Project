@@ -46,6 +46,8 @@ struct ISEKAICLASS_API FICSkillRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Skill") TArray<FICSkillHitDefinition> Hits;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Skill") FICAutoSkillRules AutoRules;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Animation") TSoftObjectPtr<UAnimMontage> Montage;
+    /** Additional skeletons can perform the same authored skill timeline. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Animation") TArray<TSoftObjectPtr<UAnimMontage>> AlternateMontages;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Animation") FName CastSection;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Animation") FName RecoverySection;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") FICCombatPresentation Presentation;

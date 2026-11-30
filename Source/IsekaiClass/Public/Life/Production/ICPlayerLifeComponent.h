@@ -7,10 +7,19 @@
 class AICPlayerCharacter;
 class UAnimMontage;
 class UUserWidget;
+class UICSleepSummaryWidget;
 class AICLifeActor;
 class AICFishingLine;
 class AICLifeObjectActor;
 struct FICProductionRow;
+
+struct FICSleepSummary
+{
+    double StartGameMinute = 0;
+    double EndGameMinute = 0;
+    float RecoveredHP = 0;
+    float RecoveredSP = 0;
+};
 
 /** Temporary work tools/poses and the player's visible sleep transition. */
 UCLASS(ClassGroup=(IC),meta=(BlueprintSpawnableComponent))
@@ -39,6 +48,8 @@ private:
     float SleepElapsed=0;
     bool bSleepPoseActive=false;
     FICSleepPresentationRow SleepRules;
+    TOptional<FICSleepSummary> PendingSleepSummary;
+    TWeakObjectPtr<UICSleepSummaryWidget> SleepSummaryWidget;
     void SetSleepPresentation(bool bInBed);
     UPROPERTY(Transient) TObjectPtr<class ACameraActor> SleepCamera;
     TWeakObjectPtr<AActor> SleepPreviousViewTarget;

@@ -1,4 +1,6 @@
 ﻿Key,SourceString
+HouseWallEdgeHint,바닥의 원하는 변을 좌클릭하면 벽 방향이 자동으로 맞춰져요.
+HouseBedTwoFloorHint,침대는 이어진 바닥 두 칸이 필요해요. R 키로 회전하세요.
 Title,이세계클래스
 Subtitle,"또 하나의 세계, 당신의 이야기"
 Start,게임시작

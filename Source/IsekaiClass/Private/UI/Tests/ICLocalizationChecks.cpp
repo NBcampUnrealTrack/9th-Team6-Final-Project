@@ -9,6 +9,7 @@
 #include "Internationalization/Culture.h"
 #include "Internationalization/TextLocalizationManager.h"
 #include "Misc/ScopeExit.h"
+#include "World/ICAtlasCatalog.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICLanguageRoundTrip,"IC.Polish.LanguageRoundTrip",EAutomationTestFlags::EditorContext|EAutomationTestFlags::ClientContext|EAutomationTestFlags::EngineFilter)
 bool FICLanguageRoundTrip::RunTest(const FString&)
@@ -55,6 +56,10 @@ bool FICLanguageRoundTrip::RunTest(const FString&)
     ICLocalization::ApplyLanguage(0);
     CheckCulture(TEXT("ko"));
     FText Label=ICLocalization::Localize(FText::FromString(TEXT("체력 포션")));
+    const auto RegionIDs = ICAtlas::RegionIDs();
+    TestEqual(TEXT("Atlas has seventeen region names"), RegionIDs.Num(), 17);
+    TArray<FText> AtlasNames;
+    for (const FName ID : RegionIDs) AtlasNames.Add(ICAtlas::Region(ID)->GetDisplayName());
     TestEqual(TEXT("Korean remains the source language"),Label.ToString(),FString(TEXT("체력 포션")));
     ICLocalization::ApplyLanguage(1);
     CheckCulture(TEXT("en"));
@@ -62,6 +67,23 @@ bool FICLanguageRoundTrip::RunTest(const FString&)
     TestEqual(TEXT("String table resolves in English"),ICText::Get(TEXT("Save_Complete")).ToString(),FString(TEXT("Save complete")));
     const FText Format=NSLOCTEXT("ICInventoryMenu","GoldBalance","보유 골드  {0} G");
     TestFalse(TEXT("Formatted native text translates before its arguments are applied"),FText::Format(ICLocalization::Localize(Format),42).ToString().Contains(TEXT("골드")));
+    const auto CheckAtlas = [&](const TCHAR* Expected)
+    {
+        if (!AtlasNames.IsEmpty()) TestEqual(TEXT("Existing atlas label changes language"), AtlasNames[0].ToString(), FString(Expected));
+        for (int32 Index = 0; Index < AtlasNames.Num(); ++Index)
+        {
+            const auto* Region = ICAtlas::Region(RegionIDs[Index]);
+            TestFalse(*FString::Printf(TEXT("%s has a translated name"), *RegionIDs[Index].ToString()),
+                AtlasNames[Index].ToString() == Region->DisplayName.ToString());
+            TestEqual(TEXT("Warp identity is language independent"), ICAtlas::RegionForWarp(Region->WarpID)->RegionID, RegionIDs[Index]);
+        }
+    };
+    CheckAtlas(TEXT("Country Village"));
+    ICLocalization::ApplyLanguage(2);
+    CheckCulture(TEXT("ja"));
+    CheckAtlas(TEXT("のどかな村"));
+    TestEqual(TEXT("An existing label updates to Japanese"),Label.ToString(),FString(TEXT("回復ポーション")));
+    TestEqual(TEXT("An entered name keeps its spelling"), ICLocalization::Localize(FText::AsCultureInvariant(TEXT("시골마을"))).ToString(), FString(TEXT("시골마을")));
     ICLocalization::ApplyLanguage(0);TestEqual(TEXT("Switching back restores the Korean text"),Label.ToString(),FString(TEXT("체력 포션")));
     CheckCulture(TEXT("ko"));
     return !HasAnyErrors();

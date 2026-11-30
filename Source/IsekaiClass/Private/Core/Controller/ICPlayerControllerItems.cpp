@@ -227,8 +227,12 @@ bool AICPlayerController::Sleep()
     if(auto* Time=GetTime())Time->JumpGameMinutes(Minutes);
     UE_LOG(LogICCore, Log, TEXT("[Player.Sleep] GameMinutes=%d HP=%.2f MP=%.2f SP=%.2f"),Minutes,Survival.HP,Survival.MP,Survival.SP);
     OnSleepRequested.Broadcast(Minutes);FlushWorldState();bDirty=true;
-    ShowLocalized(ICText::FormatText(TEXT("Native_d1dcacd6f1a5"),Minutes));
-    if(!OwnSleep)AutoSavePlayer();return true;
+    if (!OwnSleep)
+    {
+        ShowLocalized(ICText::FormatText(TEXT("Native_d1dcacd6f1a5"),Minutes));
+        AutoSavePlayer();
+    }
+    return true;
 }
 
 bool AICPlayerController::CraftRecipe(FName RecipeID)

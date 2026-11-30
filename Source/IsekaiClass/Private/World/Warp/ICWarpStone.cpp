@@ -1,25 +1,47 @@
 #include "World/Warp/ICWarpStone.h"
 
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "World/Warp/ICPartyWarpComponent.h"
+#include "World/ICAtlasCatalog.h"
 
 AICWarpStone::AICWarpStone()
 {
     Action = TEXT("Warp");
     InteractionText = NSLOCTEXT("ICWarpStone", "Interaction", "워프 돌 조사하기");
+    ArrivalPoint = CreateDefaultSubobject<USceneComponent>(TEXT("ArrivalPoint"));
+    ArrivalPoint->SetupAttachment(Shape);
+    ArrivalPoint->SetRelativeLocation(FVector(250, 0, 40));
+}
+
+FName AICWarpStone::GetEffectiveWarpID() const
+{
+    if (AtlasRegionID.IsNone()) return WarpID;
+    const auto* Region = ICAtlas::Region(AtlasRegionID);
+    return Region ? Region->WarpID : NAME_None;
+}
+
+TArray<FString> AICWarpStone::GetAtlasRegionOptions() const
+{
+    TArray<FString> Options{TEXT("None")};
+    for (FName ID : ICAtlas::RegionIDs()) Options.Add(ID.ToString());
+    return Options;
 }
 
 bool AICWarpStone::TryInteract_Implementation(AICPlayerController* Controller)
 {
     FString Reason;
     AICPlayerCharacter* Player = Controller ? Cast<AICPlayerCharacter>(Controller->GetPawn()) : nullptr;
+    const FName DestinationID = GetEffectiveWarpID();
     if (!Player || !Player->PartyWarp) Reason = TEXT("플레이어의 워프 기능을 찾을 수 없습니다.");
-    else if (WarpID.IsNone()) Reason = TEXT("이 워프 돌에 WarpID가 설정되지 않았습니다.");
-    else if (Player->PartyWarp->UnlockWarp(WarpID, GetActorLocation(), Reason))
+    else if (DestinationID.IsNone()) Reason = TEXT("포탈의 Atlas Region ID 또는 Warp ID를 확인하세요.");
+    else if (Player->PartyWarp->UnlockWarp(DestinationID, GetActorLocation(), Reason))
     {
         Controller->ShowLocalized(NSLOCTEXT("ICWarp", "StoneRegistered", "워프 돌이 활성화되었습니다."));
-        Controller->SetMenu(TEXT("Map"));
+        Controller->OpenPortalMap(DestinationID);
+        Controller->AutoSavePlayer();
         return true;
     }
     // The controller otherwise replaces a false return value with its generic

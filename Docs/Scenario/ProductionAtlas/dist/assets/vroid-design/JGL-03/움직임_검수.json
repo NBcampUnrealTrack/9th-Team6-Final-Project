@@ -1,0 +1,45 @@
+{
+ "id": "JGL-03",
+ "sha256VRM": "80a435125c710146ee332ef2152ed4c06975400d69c7bc498372a24a55bb6c39",
+ "poses": [
+  "기본",
+  "팔 뻗기",
+  "걷기",
+  "앉기",
+  "뒤돌기"
+ ],
+ "angles": [
+  "앞",
+  "뒤",
+  "옆"
+ ],
+ "columns": 61,
+ "rows": 106,
+ "bodyHeightMetres": 1.7788827825753515,
+ "contacts": [
+  {
+   "pose": "앉기",
+   "angle": "옆",
+   "role": "겉옷",
+   "part": "위팔",
+   "cells": 4,
+   "depthMM": 27.5,
+   "center": [
+    28.5,
+    31.5
+   ]
+  },
+  {
+   "pose": "걷기",
+   "angle": "뒤",
+   "role": "겉옷",
+   "part": "위팔",
+   "cells": 3,
+   "depthMM": 23.8,
+   "center": [
+    27.0,
+    38.0
+   ]
+  }
+ ]
+}

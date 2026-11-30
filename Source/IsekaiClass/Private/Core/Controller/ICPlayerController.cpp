@@ -1,11 +1,15 @@
 #include "Core/Controller/ICPlayerController.h"
+#include "Camera/CameraActor.h"
 #include "UI/Framework/ICPrologueWidget.h"
 #include "UI/Life/ICStorageWidget.h"
+#include "UI/Life/ICPlayerHouseWidget.h"
+#include "Life/World/ICPlayerHouse.h"
 #include "UI/Map/ICMapWidget.h"
 #include "UI/Gameplay/ICDeathWidget.h"
 #include "Life/Production/ICGatheringSubsystem.h"
 #include "UI/Framework/ICDisplayPolicy.h"
 #include "Camera/CameraComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "UI/Framework/ICText.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
@@ -34,6 +38,8 @@
 #include "Quest/ICQuestSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "NPC/Character/ICNPCBase.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputSubsystems.h"
@@ -278,11 +284,93 @@ const UInputMappingContext* AICPlayerController::GetKeyboardInputMapping() const
     return AppliedMappingContext ? AppliedMappingContext.Get() : DefaultMappingContext.Get();
 }
 
+bool AICPlayerController::OpenPlayerHouse(AICPlayerHouse* House)
+{
+    if (!IsValid(House) || !CanHandleGameplayInput() || bInCombat || bInEvent || bInDialogue ||
+        GetViewTarget() != GetPawn() ||
+        FVector::DistSquared(GetPawn()->GetActorLocation(), House->GetActorLocation()) > FMath::Square(275.0))
+        return false;
+    ActiveHouse = House;
+    SetMenu(TEXT("PlayerHouse"));
+    if (HouseScreen)
+        return true;
+    ActiveHouse = nullptr;
+    if (Menu == TEXT("PlayerHouse"))
+        SetMenu(TEXT(""));
+    return false;
+}
+
+bool AICPlayerController::IsAimingHouseBuild() const
+{
+    return Menu == TEXT("PlayerHouse") && IsValid(HouseScreen) && IsValid(HouseCamera);
+}
+
+void AICPlayerController::UpdateHiddenComponents(const FVector& ViewLocation, TSet<FPrimitiveComponentId>& HiddenComponents)
+{
+    Super::UpdateHiddenComponents(ViewLocation, HiddenComponents);
+    if (!IsAimingHouseBuild())
+        return;
+
+    const auto HideCharacter = [&HiddenComponents](AActor* InActor)
+    {
+        if (!IsValid(InActor))
+            return;
+        TArray<AActor*> Parts;
+        InActor->GetAttachedActors(Parts, true, true);
+        Parts.Add(InActor);
+        for (AActor* Part : Parts)
+        {
+            TInlineComponentArray<UPrimitiveComponent*> Components(Part);
+            for (const auto* Component : Components)
+                if (Component->IsRegistered())
+                    HiddenComponents.Add(Component->GetPrimitiveSceneId());
+        }
+    };
+    HideCharacter(GetPawn());
+    for (TActorIterator<AICNPCBase> It(GetWorld()); It; ++It)
+        HideCharacter(*It);
+}
+
 void AICPlayerController::UpdateScreens()
 {
     IC_TRACE_FUNCTION();
     if (!IsLocalController()) return;
     auto* FrontendUI=GetLocalPlayer()?GetLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>():nullptr;
+    if (Menu == TEXT("PlayerHouse") && ActiveHouse && FrontendUI)
+    {
+        if (!HouseScreen)
+        {
+            auto* Class = LoadClass<UICPlayerHouseWidget>(nullptr,
+                TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_PlayerHouse.WBP_IC_PlayerHouse_C"));
+            if (Class && ActiveHouse->BeginEditing(*this))
+            {
+                HouseScreen = CreateWidget<UICPlayerHouseWidget>(this, Class);
+                if (HouseScreen && BeginHouseCamera())
+                {
+                    HouseScreen->Configure(ActiveHouse);
+                    if (!FrontendUI->OpenScreen(HouseScreen, false, 200))
+                    {
+                        HouseScreen = nullptr;
+                        EndHouseCamera();
+                        ActiveHouse->EndEditing(*this);
+                    }
+                }
+                else
+                {
+                    HouseScreen = nullptr;
+                    ActiveHouse->EndEditing(*this);
+                }
+            }
+        }
+    }
+    else if (HouseScreen || ActiveHouse)
+    {
+        if (ActiveHouse) ActiveHouse->EndEditing(*this);
+        EndHouseCamera();
+        if (FrontendUI && HouseScreen) FrontendUI->CloseScreen(HouseScreen);
+        HouseScreen = nullptr;
+        ActiveHouse = nullptr;
+    }
     if(IsMainMenuLevel()&&MainMenuWidget)
     {
         if(Menu==TEXT("MainMenu")){if(!MainMenuWidget->IsActivated()&&FrontendUI)FrontendUI->OpenScreen(MainMenuWidget,true,10);}
@@ -304,6 +392,7 @@ void AICPlayerController::UpdateScreens()
         {
             auto* Class=LoadClass<UICMapWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_Map.WBP_IC_Map_C"));
             MapScreen=CreateWidget<UICMapWidget>(this,Class);
+            if(MapScreen) MapScreen->SetSourcePortal(PortalMapSource);
             if(MapScreen&&FrontendUI)FrontendUI->OpenScreen(MapScreen,true,200);
         }
     }
@@ -371,6 +460,8 @@ void AICPlayerController::EndPlay(const EEndPlayReason::Type Reason)
 {
     IC_TRACE_FUNCTION();
     EndNPCDialogueCamera();
+    if (IsValid(ActiveHouse)) ActiveHouse->EndEditing(*this);
+    EndHouseCamera();
     UE_LOG(LogICCore, Log, TEXT("[Player.EndPlay] Controller=%s Reason=%d Created=%d"),*GetNameSafe(this),static_cast<int32>(Reason),bCreated);
     ResetHeldInput();
     if(bGameplayInitialized && bCreated)FlushWorldState();
@@ -397,7 +488,14 @@ void AICPlayerController::EndPlay(const EEndPlayReason::Type Reason)
 
 void AICPlayerController::SetFinalMoveSpeed(float Speed)
 { IC_TRACE_FUNCTION();if(auto* PlayerPawn=Cast<AICPlayerCharacter>(GetPawn()))if(auto* ASC=PlayerPawn->GetICAbilitySystem())ASC->SetNumericAttributeBase(UICCombatAttributeSet::GetMoveSpeedAttribute(),FMath::IsFinite(Speed)?FMath::Max(0.f,Speed):0.f);}
-void AICPlayerController::SetCombatState(bool Active){ IC_TRACE_FUNCTION();if(bInCombat!=Active)UE_LOG(LogICCore, Log, TEXT("[Player.CombatState] Active=%d"),Active);bInCombat=Active;SyncSaveSafety();}
+void AICPlayerController::SetCombatState(bool Active)
+{
+    IC_TRACE_FUNCTION();
+    if (bInCombat != Active) UE_LOG(LogICCore, Log, TEXT("[Player.CombatState] Active=%d"), Active);
+    bInCombat = Active;
+    if (Active && Menu == TEXT("PlayerHouse")) SetMenu(TEXT(""));
+    SyncSaveSafety();
+}
 bool AICPlayerController::SetGold(int32 Amount)
 {
     IC_TRACE_FUNCTION();
@@ -475,6 +573,13 @@ void AICPlayerController::SaveFinished(int32 Slot,bool bSuccess,const FString& M
     FinishSessionSave(Slot,bSuccess);
 }
 
+void AICPlayerController::OpenPortalMap(FName WarpID)
+{
+    PortalMapSource = WarpID;
+    SetMenu(TEXT("Map"));
+    if (Menu != TEXT("Map")) PortalMapSource = NAME_None;
+}
+
 void AICPlayerController::SetMenu(const FString& RequestedMenu)
 {
     IC_TRACE_FUNCTION();
@@ -502,12 +607,13 @@ void AICPlayerController::SetMenu(const FString& RequestedMenu)
     if(Menu!=NewMenu)UE_LOG(LogICUI, Log, TEXT("[UI.Menu] From=%s To=%s Created=%d Dead=%d"),*Menu,*NewMenu,bCreated,bDead);
     if (NewMenu == TEXT("Settings") && Menu != NewMenu) SettingsReturnMenu = Menu;
     Menu=NewMenu;
+    if (Menu != TEXT("Map")) PortalMapSource = NAME_None;
     if(auto* Saves=GetSaves())Saves->SetAutoSaveSuspended(bDead||NewMenu==TEXT("MainMenu")||NewMenu==TEXT("Loading")||NewMenu==TEXT("Prologue")||NewMenu==TEXT("Create")||NewMenu==TEXT("Save")||NewMenu==TEXT("Quit")||NewMenu==TEXT("Confirm")||bInitialSavePending||bSessionClosing);
     UpdateScreens();
     InteractionHint.Empty();bShowMouseCursor=!NewMenu.IsEmpty();
     if(auto* Time=GetTime()){Time->SetRunning(bCreated&&!bDead);Time->SetMenuPaused(false);}
-    UUserWidget* Focus=LoadingScreen?static_cast<UUserWidget*>(LoadingScreen.Get()):MapScreen?static_cast<UUserWidget*>(MapScreen.Get()):SettingsScreen?static_cast<UUserWidget*>(SettingsScreen.Get()):SessionSaveLoadScreen?static_cast<UUserWidget*>(SessionSaveLoadScreen.Get()):DeathScreen?static_cast<UUserWidget*>(DeathScreen.Get()):CharacterCreateScreen&&CharacterCreateScreen->IsActivated()?static_cast<UUserWidget*>(CharacterCreateScreen.Get()):IsMainMenuLevel()?static_cast<UUserWidget*>(MainMenuWidget.Get()):static_cast<UUserWidget*>(Screen.Get());
-    if(GetLocalPlayer())if(auto* UI=GetLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>())UI->SetMenuContext(this,Focus,!NewMenu.IsEmpty()&&NewMenu!=TEXT("Dialogue"));
+    UUserWidget* Focus=HouseScreen?static_cast<UUserWidget*>(HouseScreen.Get()):LoadingScreen?static_cast<UUserWidget*>(LoadingScreen.Get()):MapScreen?static_cast<UUserWidget*>(MapScreen.Get()):SettingsScreen?static_cast<UUserWidget*>(SettingsScreen.Get()):SessionSaveLoadScreen?static_cast<UUserWidget*>(SessionSaveLoadScreen.Get()):DeathScreen?static_cast<UUserWidget*>(DeathScreen.Get()):CharacterCreateScreen&&CharacterCreateScreen->IsActivated()?static_cast<UUserWidget*>(CharacterCreateScreen.Get()):IsMainMenuLevel()?static_cast<UUserWidget*>(MainMenuWidget.Get()):static_cast<UUserWidget*>(Screen.Get());
+    if(GetLocalPlayer())if(auto* UI=GetLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>())UI->SetMenuContext(this,Focus,!NewMenu.IsEmpty()&&NewMenu!=TEXT("Dialogue")&&NewMenu!=TEXT("PlayerHouse"));
     FlushPressedKeys();bDirty=true;UpdateGamePhase();SyncSaveSafety();OnMenuChanged.Broadcast(Menu);
 }
 void AICPlayerController::UpdateGamePhase()
@@ -515,7 +621,7 @@ void AICPlayerController::UpdateGamePhase()
     IC_TRACE_FUNCTION();
     if(auto* Time=GetTime()){Time->SetRunning(bCreated&&!bDead);Time->SetMenuPaused(false);}
     auto* State=GetWorld()?GetWorld()->GetGameState<AICGameState>():nullptr;
-    if(State)State->SetPhase(IsMainMenuLevel()?EICGamePhase::Menu:bDead?EICGamePhase::Dead:!bCreated?EICGamePhase::CharacterCreation:!Menu.IsEmpty()&&Menu!=TEXT("Dialogue")?EICGamePhase::Menu:EICGamePhase::Playing);
+    if(State)State->SetPhase(IsMainMenuLevel()?EICGamePhase::Menu:bDead?EICGamePhase::Dead:!bCreated?EICGamePhase::CharacterCreation:!Menu.IsEmpty()&&Menu!=TEXT("Dialogue")&&Menu!=TEXT("PlayerHouse")?EICGamePhase::Menu:EICGamePhase::Playing);
 }
 void AICPlayerController::CancelTarget()
 {

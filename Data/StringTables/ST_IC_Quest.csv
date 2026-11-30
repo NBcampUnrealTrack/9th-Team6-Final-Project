@@ -193,3 +193,72 @@ SCN.R01.Q054.Description,친구2가 지금까지 모은 정보를 정리했다. 
 SCN.R01.Q055.Objective.01,영주성 방향 경계 방문하기
 SCN.R01.Q055.Title,영주성으로 향하는 길
 SCN.R01.Q055.Description,Y의 단서를 찾기 위해 다음 길을 확인할 때다. 준비가 되면 영주성 방향의 경계로 가자.
+PLAN.S01-02.Objective.01,물고기4 3마리 전달
+PLAN.S01-02.Title,제일 비싼 잔고기
+PLAN.S01-02.Description,작은 생선 세 마리만 부탁해요. 선어 좌판에서 오늘 기다리는 손님이 있어요.
+PLAN.S01-03.Objective.01,노란 들풀 2개 전달
+PLAN.S01-03.Objective.02,숲버섯 2개 전달
+PLAN.S01-03.Title,비 오는 날의 산나물
+PLAN.S01-03.Description,아무거나 많이 따면 버리게 돼요. 노란 들풀하고 숲버섯을 두 개씩 부탁해요.
+PLAN.S01-04.Objective.01,갈대 차 1잔 만들기
+PLAN.S01-04.Title,한 잔 덜 달게
+PLAN.S01-04.Description,하루 종일 잔을 거의 안 비운 손님이 있어요. 다음 잔은 갈대 차로 만들어 줄 수 있어요?
+PLAN.S01-14.Objective.01,광석1 3개 전달
+PLAN.S01-14.Title,쇠가 섞인 돌
+PLAN.S01-14.Description,광석1을 세 개만 구해 주세요. 같은 이름이어도 결이 다른 게 있는지 비교해 보고 싶어요.
+PLAN.S01-19.Objective.01,밀 2개로 빵 1개 굽기
+PLAN.S01-19.Title,소금 통의 순서
+PLAN.S01-19.Description,늦게 온 일꾼 몫이 모자라요. 조리대에서 밀빵 하나만 먼저 구워 줄래요?
+PLAN.S01-20.Objective.01,산길 일반룡 DragonSD_07 1마리 제압
+PLAN.S01-20.Objective.02,산길 일반룡 DragonSD_03 1마리 제압
+PLAN.S01-20.Title,내려오지 못한 장작꾼
+PLAN.S01-20.Description,장작꾼이 오다 길이 막혔다는 말을 들었어요. 앞쪽 일반룡 두 마리를 확인해 주세요.
+LEON_ADELIN_01.Title,왕녀의 장바구니
+LEON_ADELIN_01.Description,"레온이 울타리 못을 다시 박는대요. 광석 두 덩이만 부탁해요. 그 사람과 장에 가 보고 싶은데, 왕녀가 장바구니를 든다고 다들 비키면 같이 걷는 재미가 없잖아요?"
+LEON_ADELIN_01.Objective,울타리 수리용 광석1 2개 전달
+LEON_ADELIN_02.Title,장날엔 둘이
+LEON_ADELIN_02.Description,레온에게 시장을 어디서부터 돌고 싶은지 먼저 물어봐 줄래요? 저는 수행원과 가장 좋은 자리를 미리 정해 버리는 버릇이 있어서요.
+LEON_ADELIN_02.Objective,레온에게 함께 가고 싶은 장터를 묻기
+LEON_ADELIN_03.Title,자리 하나만 비워 줘
+LEON_ADELIN_03.Description,둘이 장 구경을 하고 왔어요. 다음에 레온과 나눌 빵 하나만 구워 줄래요? 오늘 장에서는 제가 값을 직접 계산했어요. 티가 많이 났겠지만요.
+LEON_ADELIN_03.Objective,조리대에서 빵 1개 만들기
+LEON_MIREA_01.Title,손에 맞아야 마법이지
+LEON_MIREA_01.Description,"레온네 괭이의 날이 벌어졌어. 보강할 광석 두 덩이만 부탁해. 매일 쓰는 도구라면 오래 손에 남겠지. 내 마법도, 그 사람한텐 그렇게 남았으면 좋겠어."
+LEON_MIREA_01.Objective,농기구 보강에 쓸 광석1 2개 전달
+LEON_MIREA_02.Title,손잡이 길이는 본인이
+LEON_MIREA_02.Description,"내가 잡는 자세로 손잡이를 맞출 뻔했어. 레온한테 장갑을 끼는지, 어디를 쥐는지 먼저 물어봐 줘. 작업실에 잠깐 오라고 전해도 좋아."
+LEON_MIREA_02.Objective,레온에게 농기구를 어떻게 쥐는지 묻기
+LEON_MIREA_03.Title,마법이 식기 전에
+LEON_MIREA_03.Description,"괭이는 고쳤어. 갈대 차 한 잔을 준비해 줄래? 작업 때문에 오라고 했지만, 이번에는 일이 끝나고도 좀 더 있다 가라고 내가 말해 보려고."
+LEON_MIREA_03.Objective,조리대에서 갈대 차 1잔 만들기
+LEON_CECIL_01.Title,저녁도 챙겼어요?
+LEON_CECIL_01.Description,레온은 해 질 때까지 일하면 또 끼니를 거를 거예요. 숲버섯 두 개만 부탁해요. 오늘은 환자 식단을 봐 주려는 게 아니에요. 그 사람과 제가 한 식탁에 앉고 싶어요.
+LEON_CECIL_01.Objective,저녁에 쓸 숲버섯 2개 전달
+LEON_CECIL_02.Title,진료가 끝난 뒤에
+LEON_CECIL_02.Description,저녁을 준비하기 전에 레온의 일과가 언제 끝나는지 물어봐 주세요. 바쁜 사람을 불쑥 불러 앉히고 싶지는 않아요.
+LEON_CECIL_02.Objective,레온에게 농사일이 끝나는 시간을 묻기
+LEON_CECIL_03.Title,죽 대신 따뜻한 밥
+LEON_CECIL_03.Description,진료도 농사일도 끝났어요. 저녁에 올릴 숲버섯 구이 하나만 부탁해요. 함께 먹자는 말은 제가 직접 할게요.
+LEON_CECIL_03.Objective,레온과 나눌 숲버섯 구이 1개 전달
+LEON_IBEL_01.Title,해 질 때 걷는 길
+LEON_IBEL_01.Description,"산길에 일반룡이 길을 막고 있어. 그 녀석 하나만 제압해 줘. 순찰이 끝나면 레온에게 그 길을 같이 걷자고 하고 싶어. 이번엔 전투 보고서도, 호위 명분도 없이."
+LEON_IBEL_01.Objective,산길을 막는 일반룡 1마리 제압
+LEON_IBEL_02.Title,호위가 없는 산책
+LEON_IBEL_02.Description,빠른 지름길이랑 해 질 녘이 잘 보이는 길이 있어. 레온한테 어디가 좋은지 물어봐 줄래? 내가 고른 길로 끌고 가고 싶진 않아.
+LEON_IBEL_02.Objective,레온에게 같이 걷고 싶은 길을 묻기
+LEON_IBEL_03.Title,전망대에 앉을 핑계
+LEON_IBEL_03.Description,다음 산책엔 전망대에 앉아서 한 입 먹고 일어날까 해. 작은 생선 한 마리만 부탁할게. 레온한텐 산책이 좋아서 다시 걷고 싶다고 내가 말할 거야.
+LEON_IBEL_03.Objective,산책길에 나눌 물고기4 1마리 전달
+LEON_FARM_FINALE.Title,약속이 겹쳤다고?
+LEON_FARM_FINALE.Description,"장날, 차, 저녁, 산책이 다 같은 날 잡혔어. 모두 만나고 싶지만 한 날에 뛰어다니고 싶지는 않아. 다들한테 마당으로 와 달라고 전해 줄래?"
+LEON_FARM_FINALE.Objective,레온에게 네 약속을 다시 잡을 시간을 확인하기
+Campaign.M09.Title,첫 무기는 새로
+Campaign.M09.Description,레온의 부탁으로 시골마을 용비늘을 모아 제작대에서 2단계 무기 네 가지 중 하나를 만든다.
+Campaign.M09.SWORD,제작대에서 시골 마을 검 제작 완료
+Campaign.M09.BOW,제작대에서 시골 마을 활 제작 완료
+Campaign.M09.STAFF,제작대에서 시골 마을 마법스태프 제작 완료
+Campaign.M09.WAND,제작대에서 시골 마을 치유완드 제작 완료
+Campaign.M09.SWORD.Variant,제작대에서 회랑 세검 제작 완료
+Campaign.M09.BOW.Variant,제작대에서 이랑 누름활 제작 완료
+Campaign.M09.STAFF.Variant,제작대에서 반달 초점봉 제작 완료
+Campaign.M09.WAND.Variant,제작대에서 성벽 장례의식봉 제작 완료

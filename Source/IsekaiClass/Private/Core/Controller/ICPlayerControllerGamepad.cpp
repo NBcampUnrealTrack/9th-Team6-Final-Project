@@ -5,6 +5,7 @@
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "InputMappingContext.h"
 #include "UI/Gameplay/ICGameplayWidget.h"
+#include "UI/Life/ICPlayerHouseWidget.h"
 #include "UI/Framework/ICInputPresentation.h"
 
 namespace
@@ -39,6 +40,19 @@ bool AICPlayerController::RouteGameplayGamepadKey(FKey Key,bool Pressed)
 }
 bool AICPlayerController::InputKey(const FInputKeyEventArgs& Args)
 {
+    if (Menu == TEXT("PlayerHouse") && HouseScreen)
+    {
+        if (Args.Key.IsGamepadKey() &&
+            (Args.Event != IE_Axis || FMath::Abs(Args.AmountDepressed) > .15f || Args.AmountDepressed2D.SizeSquared() > .0225f))
+            bLastInputGamepad = true;
+        else if (!Args.Key.IsGamepadKey() && (Args.Event == IE_Pressed ||
+            (Args.Event == IE_Axis && (FMath::Abs(Args.AmountDepressed) > .001f || !Args.AmountDepressed2D.IsNearlyZero()))))
+            bLastInputGamepad = false;
+        if (Args.Event == IE_Pressed && HouseScreen->HandleBuildKey(Args.Key))
+            return true;
+        // Keep both movement axes in Enhanced Input. Bypass gameplay button routing.
+        return Super::InputKey(Args);
+    }
     if (Args.Key == EKeys::MouseWheelAxis && Args.Event == IE_Axis &&
         !FMath::IsNearlyZero(Args.AmountDepressed) && CanHandleGameplayInput())
     {

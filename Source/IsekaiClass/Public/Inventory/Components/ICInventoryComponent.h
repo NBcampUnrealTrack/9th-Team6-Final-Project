@@ -68,6 +68,7 @@ public:
     UFUNCTION(BlueprintPure,Category="Enhancement") bool GetEnhancementOffer(FGuid InstanceID,FName OreID,double& Probability,int32& GoldCost,int32& OreCount,FText& Reason) const;
     /** Return value means the attempt committed; success is separate so failed rolls still consume the displayed costs. */
     UFUNCTION(BlueprintCallable,Category="Enhancement") bool TryEnhanceWeapon(FGuid InstanceID,FName OreID,bool& bSucceeded,FText& Message);
+    bool GetFixedEquipmentModifiers(FName ItemID, int32 Upgrade, TArray<FICStatModifier>& Out) const;
     UFUNCTION(BlueprintPure) FPlayerEquipmentStats GetEquipmentStats() const;
     UFUNCTION(BlueprintCallable) void SortBag();
     UFUNCTION(BlueprintCallable) bool BindQuickSlot(int32 QuickIndex, int32 BagIndex);

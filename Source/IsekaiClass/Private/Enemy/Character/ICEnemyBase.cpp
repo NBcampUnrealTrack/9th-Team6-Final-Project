@@ -98,7 +98,12 @@ bool AICEnemyBase::InitializeEnemy(FName SpawnerID,const FICSpawnSlotDefinition&
     GetCharacterMovement()->bOrientRotationToMovement=false;
     GetCharacterMovement()->bUseControllerDesiredRotation=true;
     GetCharacterMovement()->RotationRate=FRotator(0,540,0);
-    if(auto* CharacterMesh=Definition.Mesh.LoadSynchronous())GetMesh()->SetSkeletalMesh(CharacterMesh);
+    if(auto* CharacterMesh=Definition.Mesh.LoadSynchronous())
+    {
+        if (Definition.Kind != EICMonsterKind::Normal && GetMesh()->GetSkeletalMeshAsset() != CharacterMesh)
+            GetMesh()->EmptyOverrideMaterials();
+        GetMesh()->SetSkeletalMesh(CharacterMesh);
+    }
     if(auto* Anim=Definition.AnimationClass.LoadSynchronous())GetMesh()->SetAnimInstanceClass(Anim);
     bEnemyInitialized=true;
     GetMesh()->SetRelativeScale3D(GetMesh()->GetRelativeScale3D()*FMath::Max(.01f,Definition.VisualScaleMultiplier));

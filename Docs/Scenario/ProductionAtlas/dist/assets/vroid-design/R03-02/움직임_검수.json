@@ -1,0 +1,45 @@
+{
+ "id": "R03-02",
+ "sha256VRM": "72faea260f6d77d8ec2c50c1bef973bb7006758c3ac1dceb1d63b7d6f317a7ec",
+ "poses": [
+  "기본",
+  "팔 뻗기",
+  "걷기",
+  "앉기",
+  "뒤돌기"
+ ],
+ "angles": [
+  "앞",
+  "뒤",
+  "옆"
+ ],
+ "columns": 61,
+ "rows": 106,
+ "bodyHeightMetres": 1.8289208994881392,
+ "contacts": [
+  {
+   "pose": "뒤돌기",
+   "angle": "앞",
+   "role": "겉옷",
+   "part": "팔꿈치와 손목",
+   "cells": 5,
+   "depthMM": 25.6,
+   "center": [
+    50.6,
+    41.2
+   ]
+  },
+  {
+   "pose": "걷기",
+   "angle": "옆",
+   "role": "하의",
+   "part": "발목과 발등",
+   "cells": 3,
+   "depthMM": 7.1,
+   "center": [
+    92.0,
+    16.0
+   ]
+  }
+ ]
+}

@@ -9,6 +9,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Inventory/Components/ICInventoryComponent.h"
+#include "Inventory/Rewards/ICRewardService.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Subsystems/SubsystemCollection.h"
 #include "Time/ICTimeSubsystem.h"
@@ -322,46 +323,7 @@ bool UICQuestSubsystem::PrepareDeliveryObjectives(const FICQuestRow& Definition,
 
 bool UICQuestSubsystem::ApplyReward(FICWorldState& Candidate, const FICRewardRow& Reward)
 {
-    if (!Definitions || Reward.Overflow != EICRewardOverflow::RejectAll || Reward.Gold < 0
-        || static_cast<int64>(Candidate.Gold) + Reward.Gold > MAX_int32)
-    {
-        return false;
-    }
-    UICInventoryComponent* Staging = NewObject<UICInventoryComponent>(this);
-    Staging->BeginStaging(Definitions, Candidate.Job);
-    if (!Staging->ApplySnapshot(Candidate.Inventory))
-    {
-        return false;
-    }
-    for (const FICItemAmount& Item : Reward.Items)
-    {
-        if (!Staging->AddItem(Item.ItemID, Item.Count, false))
-        {
-            return false;
-        }
-    }
-    Candidate.Inventory = Staging->GetSnapshot();
-    Candidate.Gold += Reward.Gold;
-    for (const FICAffinityReward& Affinity : Reward.Affinity)
-    {
-        FICCharacterState* Character = Candidate.Characters.Find(Affinity.NPCID);
-        if (!Character || Character->Kind == EICCharacterKind::Background)
-        {
-            return false;
-        }
-        Character->Affinity = static_cast<int32>(FMath::Clamp<int64>(
-            static_cast<int64>(Character->Affinity) + Affinity.Amount, 0, 500));
-    }
-    for (FName RecipeID : Reward.UnlockRecipeIDs)
-    {
-        FICRecipeRow Recipe;
-        if (!Definitions->GetRecipe(RecipeID, Recipe).bSuccess)
-        {
-            return false;
-        }
-        Candidate.UnlockedRecipeIDs.Add(RecipeID);
-    }
-    return true;
+    return FICRewardService::ApplyFixedReward(Candidate, Reward, Definitions);
 }
 
 bool UICQuestSubsystem::CompleteQuest(FName QuestID, const FICQuestRow& Definition,

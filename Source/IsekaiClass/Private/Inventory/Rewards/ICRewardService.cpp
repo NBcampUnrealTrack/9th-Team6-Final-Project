@@ -4,6 +4,38 @@
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Debug/ICLog.h"
+
+bool FICRewardService::ApplyFixedReward(FICWorldState& Candidate, const FICRewardRow& Reward, UICDefinitionSubsystem* Definitions)
+{
+    if (!Definitions || Reward.Overflow != EICRewardOverflow::RejectAll || Reward.Gold < 0 ||
+        int64(Candidate.Gold) + Reward.Gold > MAX_int32) return false;
+
+    FICWorldState Next = Candidate;
+    if (!Reward.Items.IsEmpty())
+    {
+        auto* Bag = NewObject<UICInventoryComponent>();
+        Bag->BeginStaging(Definitions, Next.Job);
+        if (!Bag->ApplySnapshot(Next.Inventory)) return false;
+        for (const auto& Item : Reward.Items)
+            if (!Bag->AddItem(Item.ItemID, Item.Count, false)) return false;
+        Next.Inventory = Bag->GetSnapshot();
+    }
+    Next.Gold += Reward.Gold;
+    for (const auto& Affinity : Reward.Affinity)
+    {
+        auto* Character = Next.Characters.Find(Affinity.NPCID);
+        if (!Character || Character->Kind == EICCharacterKind::Background) return false;
+        Character->Affinity = FMath::Clamp<int64>(int64(Character->Affinity) + Affinity.Amount, 0, 500);
+    }
+    for (FName ID : Reward.UnlockRecipeIDs)
+    {
+        FICRecipeRow Recipe;
+        if (!Definitions->GetRecipe(ID, Recipe).bSuccess) return false;
+        Next.UnlockedRecipeIDs.Add(ID);
+    }
+    Candidate = MoveTemp(Next);
+    return true;
+}
 bool FICRewardService::PrepareLifeLoot(FICWorldState& Candidate,FName DropTableID,const FGuid& Receipt,UICDefinitionSubsystem* D,const FVector& Position,double Now,TArray<FICItemAmount>& Received,FString& Reason)
 {
     Received.Reset();Reason.Empty();if(!D||!Receipt.IsValid())return false;

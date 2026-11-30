@@ -33,10 +33,12 @@ public class IsekaiClass : ModuleRules
             "GeometryCollectionEngine",
             "AIModule"
         });
+        PrivateDependencyModuleNames.Add("Foliage");
 
         if (Target.bBuildEditor)
         {
             PrivateDependencyModuleNames.Add("UnrealEd");
+            PrivateDependencyModuleNames.Add("Landscape");
             PrivateDependencyModuleNames.Add("UMGEditor");
             PrivateDependencyModuleNames.Add("AssetRegistry");
             PrivateDependencyModuleNames.Add("AnimationBlueprintLibrary");

@@ -150,7 +150,7 @@ void AICLifeActor::RefreshLife()
         if(!bPlantingPlot&&Stage==INDEX_NONE&&!Saved.Crops.Contains(PointKey())&&Crop&&!Crop->GrowthStages.IsEmpty()&&(bPreviewUnplantedCrop||Crop->bGrowsNaturally))Mesh=Crop->GrowthStages[0].Mesh.LoadSynchronous();
         if(VisualMesh->GetStaticMesh()!=Mesh)VisualMesh->SetStaticMesh(Mesh);
         if(bPlantingPlot&&Mesh)
-        {const auto Bounds=Mesh->GetBoundingBox();const auto Center=Bounds.GetCenter();const auto Scale=Shape->GetComponentScale();VisualMesh->SetRelativeLocation(FVector(-Center.X/FMath::Max(.01f,Scale.X),-Center.Y/FMath::Max(.01f,Scale.Y),-83.333-Bounds.Min.Z/FMath::Max(.01f,Scale.Z)));}
+        {const auto Bounds=Mesh->GetBoundingBox();const auto Center=Bounds.GetCenter();const auto Scale=Shape->GetComponentScale();VisualMesh->SetRelativeLocation(FVector(-Center.X/FMath::Max(.01f,Scale.X),-Center.Y/FMath::Max(.01f,Scale.Y),-83.333+(PlantingGroundOffset-Bounds.Min.Z)/FMath::Max(.01f,Scale.Z)));}
         VisualMesh->SetVisibility(Mesh!=nullptr);PresentedStage=Stage;
         if(Crop&&!Crop->NameKey.IsEmpty())InteractionText=FText::FromStringTable(TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Definitions.ST_IC_Definitions"),Crop->NameKey);
     }

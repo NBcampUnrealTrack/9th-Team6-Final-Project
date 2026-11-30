@@ -378,6 +378,14 @@ bool UICWorldStateSubsystem::RegisterStateParticipant(FName ID, UObject* Partici
     return true;
 }
 
+bool UICWorldStateSubsystem::SetPlayerHouse(const FICHouseBuildState& House)
+{
+    if (bRestoringState || !State.bPlayerCreated || !House.IsValid())
+        return false;
+    State.PlayerHouse = House;
+    return true;
+}
+
 void UICWorldStateSubsystem::UnregisterStateParticipant(FName ID, UObject* Participant)
 {
     IC_TRACE_FUNCTION();
@@ -421,6 +429,7 @@ bool UICWorldStateSubsystem::RestoreState(const FICWorldState& Candidate)
 {
     IC_TRACE_FUNCTION();
     FICWorldState Normalized=Candidate;ICSaveDataMigration::NormalizeInventoryIDs(Normalized);
+    if (!Normalized.PlayerHouse.UpgradeLegacyCells()) return false;
     if (!CanRestoreState(Normalized)){UE_LOG(LogICWorldState, Verbose, TEXT("[State.Restore.Rejected] Characters=%d Jobs=%d Gold=%d: 규격/활성 참여자 검사 실패"),Candidate.Characters.Num(),Candidate.ProductionJobs.Num(),Candidate.Gold);return false;}
     TGuardValue<bool> RestoringGuard(bRestoringState,true);
     if(GetWorld())if(auto* Audio=GetWorld()->GetSubsystem<UICBGMSubsystem>())Audio->ResetForRestore();

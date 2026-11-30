@@ -1,0 +1,45 @@
+{
+ "id": "R03-05",
+ "sha256VRM": "9105a195cbf5a4c15f04c36710f0df0215c629c664e6db54ffb2abf785ce1a57",
+ "poses": [
+  "기본",
+  "팔 뻗기",
+  "걷기",
+  "앉기",
+  "뒤돌기"
+ ],
+ "angles": [
+  "앞",
+  "뒤",
+  "옆"
+ ],
+ "columns": 61,
+ "rows": 106,
+ "bodyHeightMetres": 1.7934491451732697,
+ "contacts": [
+  {
+   "pose": "앉기",
+   "angle": "옆",
+   "role": "어깨 스카프",
+   "part": "위팔",
+   "cells": 4,
+   "depthMM": 17.8,
+   "center": [
+    28.0,
+    31.8
+   ]
+  },
+  {
+   "pose": "걷기",
+   "angle": "옆",
+   "role": "어깨 스카프",
+   "part": "위팔",
+   "cells": 3,
+   "depthMM": 28.0,
+   "center": [
+    27.7,
+    25.3
+   ]
+  }
+ ]
+}

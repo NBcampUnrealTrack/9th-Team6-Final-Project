@@ -41,6 +41,16 @@
   },
   {
     "namespace": "ICCodex",
+    "key": "PeriodicInterval",
+    "source": " ({0}초마다)"
+  },
+  {
+    "namespace": "ICCodex",
+    "key": "AnyIngredient",
+    "source": "\n{0} × {1} (종류 혼합 가능)"
+  },
+  {
+    "namespace": "ICCodex",
     "key": "NPCAffinity",
     "source": "호감도 {0} / 500"
   },
@@ -70,6 +80,21 @@
     "source": "{0}\n\n{1}\n마을 주민"
   },
   {
+    "namespace": "ICPets",
+    "key": "HatchReady",
+    "source": "새끼 펫이 부화했습니다. 울타리에서 이름을 지어 주세요."
+  },
+  {
+    "namespace": "ICPets",
+    "key": "TrackReady",
+    "source": "추적을 마쳤습니다. 편성의 추적 탭에서 보상을 받으세요."
+  },
+  {
+    "namespace": "ICPets",
+    "key": "FenceInteract",
+    "source": "펫 울타리 열기"
+  },
+  {
     "namespace": "ICPartyStatus",
     "key": "Physical",
     "source": "물리 공격력"
@@ -78,16 +103,6 @@
     "namespace": "ICPartyStatus",
     "key": "Magical",
     "source": "마법 공격력"
-  },
-  {
-    "namespace": "ICPartyStatus",
-    "key": "Flat",
-    "source": "{0} {1}{2}"
-  },
-  {
-    "namespace": "ICPartyStatus",
-    "key": "Percent",
-    "source": "{0} {1}{2}%"
   },
   {
     "namespace": "ICPartyStatus",
@@ -160,19 +175,44 @@
     "source": "현재 적용 중인 버프 / 디버프가 없습니다."
   },
   {
-    "namespace": "ICRanch",
-    "key": "ChickenSlaughterHint",
-    "source": "[F] 닭 잡기"
+    "namespace": "ICInteraction",
+    "key": "PickupChoice",
+    "source": "줍기"
+  },
+  {
+    "namespace": "ICInteraction",
+    "key": "NPCTalkAction",
+    "source": "대화하기"
+  },
+  {
+    "namespace": "ICInteraction",
+    "key": "AnimalChoice",
+    "source": "닭 잡기"
+  },
+  {
+    "namespace": "ICFishing",
+    "key": "InteractionChoice",
+    "source": "낚시 · 20초"
+  },
+  {
+    "namespace": "ICInteraction",
+    "key": "WheelChoice",
+    "source": "\n휠 ↑↓ 선택"
   },
   {
     "namespace": "ICFishing",
     "key": "AimWater",
-    "source": "화면 중앙으로 물고기 구역을 조준한 뒤 H를 누르세요. 찌가 구역에 닿아야 낚시할 수 있습니다."
+    "source": "화면 중앙으로 물고기 구역을 조준한 뒤 상호작용하세요. 찌가 구역에 닿아야 낚시할 수 있습니다."
   },
   {
     "namespace": "ICFishing",
     "key": "BlockedCast",
-    "source": "낚싯줄을 던질 수 없습니다. 장애물과 낚시 구역을 확인하세요."
+    "source": "낚시를 시작할 수 없습니다. 전투·행동 상태, 장애물과 낚시 구역을 확인하세요."
+  },
+  {
+    "namespace": "ICInventory",
+    "key": "ItemCooldown",
+    "source": "재사용까지 {0}초 남았습니다."
   },
   {
     "namespace": "ICInventory",
@@ -180,49 +220,39 @@
     "source": "지금은 아이템을 사용할 수 없습니다."
   },
   {
-    "namespace": "ICCheat",
-    "key": "InvalidGameHours",
-    "source": "0 이상의 유효한 시간을 입력하세요. 예: ICAddGameHours 2"
-  },
-  {
-    "namespace": "ICCheat",
-    "key": "GameHoursAdded",
-    "source": "게임시간 {0}시간 경과"
-  },
-  {
-    "namespace": "ICCheat",
-    "key": "PlayerNotReady",
-    "source": "플레이어를 생성한 뒤 사용하세요."
-  },
-  {
-    "namespace": "ICCheat",
-    "key": "StarterWeaponsNoRoom",
-    "source": "초보 무기 4종을 넣을 가방 공간이 부족하거나 아이템 정의를 확인할 수 없습니다."
-  },
-  {
-    "namespace": "ICCheat",
-    "key": "StarterWeaponsGranted",
-    "source": "초보 무기 4종 지급 완료 · 검, 활, 마법스태프, 치유완드 각 1개"
-  },
-  {
-    "namespace": "ICCheat",
-    "key": "PlayerNotReady",
-    "source": "플레이어를 생성한 뒤 사용하세요."
-  },
-  {
-    "namespace": "ICCheat",
-    "key": "GoldLimit",
-    "source": "보유 골드 한도를 초과하여 지급할 수 없습니다."
-  },
-  {
-    "namespace": "ICCheat",
-    "key": "GoldGranted",
-    "source": "10,000G 지급 완료"
-  },
-  {
     "namespace": "ICInventory",
-    "key": "DropLabel",
-    "source": "{0} ×{1}"
+    "key": "InvalidItemCooldown",
+    "source": "아이템의 재사용 대기시간 설정이 올바르지 않습니다."
+  },
+  {
+    "namespace": "ICEnhance",
+    "key": "CraftReplacement",
+    "source": "제작대에서 상위 무기를 새로 만들 수 있습니다."
+  },
+  {
+    "namespace": "ICInteraction",
+    "key": "StorageHint",
+    "source": "보관함 열기"
+  },
+  {
+    "namespace": "ICInteraction",
+    "key": "SleepHint",
+    "source": "잠자기"
+  },
+  {
+    "namespace": "ICInteraction",
+    "key": "KitchenHint",
+    "source": "요리하기"
+  },
+  {
+    "namespace": "ICInteraction",
+    "key": "ForgeHint",
+    "source": "제작하기"
+  },
+  {
+    "namespace": "ICInteraction",
+    "key": "LootHint",
+    "source": "획득하기"
   },
   {
     "namespace": "ICStorage",
@@ -265,64 +295,9 @@
     "source": "운"
   },
   {
-    "namespace": "ICEnhance",
-    "key": "Bag",
-    "source": "가방"
-  },
-  {
-    "namespace": "ICEnhance",
-    "key": "Player",
-    "source": "플레이어 장착"
-  },
-  {
-    "namespace": "ICEnhance",
-    "key": "Loadout",
-    "source": "플레이어 무기 슬롯"
-  },
-  {
-    "namespace": "ICEnhance",
-    "key": "Unavailable",
-    "source": "무기가 없거나 잠금 상태입니다."
-  },
-  {
-    "namespace": "ICEnhance",
-    "key": "Max",
-    "source": "최대 강화 단계이거나 강화 정보가 없습니다."
-  },
-  {
-    "namespace": "ICEnhance",
-    "key": "BadOre",
-    "source": "강화용 광석 정보를 확인하세요."
-  },
-  {
-    "namespace": "ICEnhance",
-    "key": "NeedOre",
-    "source": "선택한 광석이 부족합니다."
-  },
-  {
-    "namespace": "ICEnhance",
-    "key": "NeedGold",
-    "source": "강화에 필요한 골드가 부족합니다."
-  },
-  {
-    "namespace": "ICEnhance",
-    "key": "OreLocked",
-    "source": "광석이 잠겨 있거나 사용할 수 없습니다."
-  },
-  {
-    "namespace": "ICEnhance",
-    "key": "CommitFailed",
-    "source": "강화 상태가 변경되어 시도하지 못했습니다. 비용은 소비되지 않았습니다."
-  },
-  {
-    "namespace": "ICEnhance",
-    "key": "Success",
-    "source": "강화 성공! +{0} · 광석 {1}개 / {2}G 사용"
-  },
-  {
-    "namespace": "ICEnhance",
-    "key": "Failure",
-    "source": "강화 실패 · +{0} 유지 · 광석 {1}개 / {2}G 사용"
+    "namespace": "ICEquipment",
+    "key": "Requirement",
+    "source": "{0} {1} 이상 필요합니다. (현재 {2})"
   },
   {
     "namespace": "ICGacha",
@@ -360,14 +335,29 @@
     "source": "{0} ×{1} 당첨!"
   },
   {
+    "namespace": "ICGather",
+    "key": "CombatBlocked",
+    "source": "전투 중에는 채집하거나 채광할 수 없습니다."
+  },
+  {
+    "namespace": "ICFishing",
+    "key": "BusyCast",
+    "source": "전투 또는 다른 행동 중에는 낚시할 수 없습니다."
+  },
+  {
     "namespace": "ICFishing",
     "key": "NeedRod",
     "source": "낚싯대가 필요합니다."
   },
   {
     "namespace": "ICFishing",
-    "key": "CancelHint",
-    "source": "이동 / H / ESC  낚시 취소"
+    "key": "PadCancel",
+    "source": "이동 / X  낚시 취소"
+  },
+  {
+    "namespace": "ICFishing",
+    "key": "KeyCancel",
+    "source": "이동 / F / ESC  낚시 취소"
   },
   {
     "namespace": "ICCraft",
@@ -380,14 +370,39 @@
     "source": "빈 밭 · 씨앗 심기"
   },
   {
-    "namespace": "ICFishing",
-    "key": "NoCatch",
-    "source": "아무것도 낚지 못했습니다. 다시 시도할 수 있습니다."
+    "namespace": "ICFarm",
+    "key": "InvalidPlot",
+    "source": "씨앗을 심을 수 있는 밭이 아닙니다."
   },
   {
     "namespace": "ICFarm",
-    "key": "EmptyPlot",
-    "source": "빈 밭 · 씨앗 심기"
+    "key": "InvalidCrop",
+    "source": "심을 작물 정보를 찾을 수 없습니다."
+  },
+  {
+    "namespace": "ICFarm",
+    "key": "PlotRestricted",
+    "source": "이 밭에는 선택한 씨앗을 심을 수 없습니다."
+  },
+  {
+    "namespace": "ICFarm",
+    "key": "PlotOccupied",
+    "source": "이미 작물이 심어진 밭입니다."
+  },
+  {
+    "namespace": "ICFarm",
+    "key": "NeedSeed",
+    "source": "심을 씨앗이 부족합니다."
+  },
+  {
+    "namespace": "ICFarm",
+    "key": "PlantFailed",
+    "source": "씨앗을 심지 못했습니다. 밭과 씨앗을 확인하고 다시 시도해 주세요."
+  },
+  {
+    "namespace": "ICFishing",
+    "key": "NoCatch",
+    "source": "아무것도 낚지 못했습니다. 다시 시도할 수 있습니다."
   },
   {
     "namespace": "ICHome",
@@ -398,6 +413,16 @@
     "namespace": "ICHome",
     "key": "Bed",
     "source": "플레이어 침대 · 잠자기"
+  },
+  {
+    "namespace": "ICHouse",
+    "key": "Open",
+    "source": "플레이어 집 · 건축"
+  },
+  {
+    "namespace": "ICPets",
+    "key": "FenceNeedItem",
+    "source": "제작대에서 펫 울타리를 만든 뒤 설치할 수 있습니다."
   },
   {
     "namespace": "ICGift",
@@ -476,6 +501,11 @@
   },
   {
     "namespace": "ICNPC",
+    "key": "SleepingInteraction",
+    "source": "(자는 중)"
+  },
+  {
+    "namespace": "ICNPC",
     "key": "Dismiss",
     "source": "동료 해제하기"
   },
@@ -498,6 +528,11 @@
     "namespace": "ICLifeObject",
     "key": "BedFreeHint",
     "source": "빈 침대 · 잠자기"
+  },
+  {
+    "namespace": "ICLifeObject",
+    "key": "OwnedBedHint",
+    "source": "NPC 침대 · 잠자기 (호감도 {0} 초과)"
   },
   {
     "namespace": "ICLifeObject",
@@ -555,6 +590,21 @@
     "source": "{0}\n\n정수 {1}/100\n{2}"
   },
   {
+    "namespace": "ICCodex",
+    "key": "PadModalHint",
+    "source": "방향키 / LS 선택   ·   ↑ / ↓ 설명 스크롤   ·   {Accept} 확인   ·   {Back} 뒤로"
+  },
+  {
+    "namespace": "ICCodex",
+    "key": "PadCategoriesHint",
+    "source": "↑ / ↓ 분류 선택   ·   {Accept} / ← 열기   ·   LB / RB 탭 이동   ·   {Back} 닫기"
+  },
+  {
+    "namespace": "ICCodex",
+    "key": "PadCellsHint",
+    "source": "방향키 / LS 이동   ·   {Accept} 상세 보기   ·   LB / RB 탭 이동   ·   {Back} 닫기"
+  },
+  {
     "namespace": "ICShop",
     "key": "DialogueEntry",
     "source": "상점 · 구매 / 판매"
@@ -585,6 +635,21 @@
     "source": "{0}을 {1}에게 선물하시겠습니까?"
   },
   {
+    "namespace": "ICSaveUI",
+    "key": "Columns",
+    "source": "저장 위치 · 플레이어 · 지역 · 플레이 시간 · 저장 시각"
+  },
+  {
+    "namespace": "ICSaveUI",
+    "key": "VerticalControls",
+    "source": "W/S · ↑/↓  선택     F/G  확인     Delete  삭제     ESC  뒤로"
+  },
+  {
+    "namespace": "ICSettings",
+    "key": "PressKey",
+    "source": "새 키를 누르세요…"
+  },
+  {
     "namespace": "ICDeath",
     "key": "Title",
     "source": "사망하였습니다."
@@ -605,9 +670,114 @@
     "source": "그만하기"
   },
   {
+    "namespace": "ICCreation",
+    "key": "Controls",
+    "source": "방향키 / WASD / 패드 이동    G · F / 확인 버튼 선택    LB 한·영    RB Shift"
+  },
+  {
+    "namespace": "ICInputHints",
+    "key": "PartyPage",
+    "source": "동료"
+  },
+  {
+    "namespace": "ICInputHints",
+    "key": "InventoryPage",
+    "source": "인벤토리"
+  },
+  {
+    "namespace": "ICInputHints",
+    "key": "QuestPage",
+    "source": "퀘스트"
+  },
+  {
+    "namespace": "ICInputHints",
+    "key": "CodexPage",
+    "source": "도감"
+  },
+  {
+    "namespace": "ICInputHints",
+    "key": "SettingsPage",
+    "source": "설정"
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "Keys",
+    "source": "W / S · ↑ / ↓ 선택     Enter 상세 보기     Esc 닫기"
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "PadKeys",
+    "source": "방향키 / LS 선택   ·   {Accept} 상세 보기   ·   {Back} 닫기"
+  },
+  {
+    "namespace": "ICShop",
+    "key": "Keys",
+    "source": "W/S 선택 · G/F 담기 · A/D 탭 · R 결제 · ESC 취소"
+  },
+  {
+    "namespace": "ICShop",
+    "key": "PadKeys",
+    "source": "↑ / ↓ 선택   ·   {Accept} 담기   ·   ← / → 탭   ·   {FaceLeft} 결제   ·   {Back} 취소"
+  },
+  {
+    "namespace": "ICStorage",
+    "key": "Keys",
+    "source": "클릭 · Enter 정보/이동  |  WASD 이동  |  Tab 양쪽 전환  |  ESC 닫기"
+  },
+  {
+    "namespace": "ICStorage",
+    "key": "PadKeys",
+    "source": "마우스 클릭 가능   ·   방향키 / LS 이동   ·   {Accept} 정보 / 이동   ·   LB / RB 양쪽 전환   ·   {Back} 닫기"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "WarpListShortcut",
+    "source": "M · 워프 목록"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "PadWarpShortcut",
+    "source": "View · 워프 목록"
+  },
+  {
+    "namespace": "ICPrologue",
+    "key": "PadSkipPrompt",
+    "source": "{FaceTop} 길게 · 건너뛰기"
+  },
+  {
+    "namespace": "ICPrologue",
+    "key": "PadNextPrompt",
+    "source": "{Accept} · 다음"
+  },
+  {
+    "namespace": "ICInputHints",
+    "key": "KeyboardMenuFooter",
+    "source": "마우스로 클릭   ·   W/S 또는 방향키 이동   ·   F / Enter 선택   ·   Esc 뒤로"
+  },
+  {
+    "namespace": "ICInputHints",
+    "key": "GamepadMenuFooter",
+    "source": "방향키 / LS 이동   ·   {Accept} 선택   ·   {Back} 뒤로   ·   마우스 클릭 가능"
+  },
+  {
     "namespace": "ICStatus",
     "key": "Downed",
     "source": "{0} · 전투불능"
+  },
+  {
+    "namespace": "ICStatus",
+    "key": "PetBuff",
+    "source": "펫 버프"
+  },
+  {
+    "namespace": "ICStatus",
+    "key": "EffectTime",
+    "source": "{0} · {1}초"
+  },
+  {
+    "namespace": "ICStatus",
+    "key": "HiddenEffects",
+    "source": "숨겨진 상태 효과 {0}개"
   },
   {
     "namespace": "ICCombat",
@@ -625,14 +795,84 @@
     "source": "+ {0} {1} 정수 획득"
   },
   {
-    "namespace": "ICCombat",
-    "key": "LockOnMarker",
-    "source": "◎"
+    "namespace": "ICGuide",
+    "key": "VitalsTitle",
+    "source": "모험을 시작하기 전에"
+  },
+  {
+    "namespace": "ICGuide",
+    "key": "Vitals",
+    "source": "왼쪽 아래에서 HP·MP·SP를 확인하세요. HP는 생명력, MP는 스킬에 필요한 마력, SP는 생활 활동에 필요한 기력입니다."
+  },
+  {
+    "namespace": "ICGuide",
+    "key": "MoveTitle",
+    "source": "이동과 카메라"
+  },
+  {
+    "namespace": "ICGuide",
+    "key": "Move",
+    "source": "W·A·S·D로 이동하고 마우스로 주변을 둘러보세요. Space로 점프하고, Shift는 평상시에 달리기·전투 중에는 회피로 사용합니다. 마우스 휠로 카메라 거리를 조절하세요."
+  },
+  {
+    "namespace": "ICGuide",
+    "key": "CombatTitle",
+    "source": "무기와 전투"
+  },
+  {
+    "namespace": "ICGuide",
+    "key": "QuickTitle",
+    "source": "필요한 아이템을 빠르게"
+  },
+  {
+    "namespace": "ICGuide",
+    "key": "Quick",
+    "source": "화면 아래 퀵슬롯에 소비 아이템을 등록해 두세요. 1·2·3·4키로 사용할 수 있습니다. 인벤토리에서는 아이템을 선택해 사용하거나 퀵슬롯에 등록할 수 있어요."
+  },
+  {
+    "namespace": "ICGuide",
+    "key": "PartyTitle",
+    "source": "동료와 함께하는 모험"
+  },
+  {
+    "namespace": "ICGuide",
+    "key": "QuestTitle",
+    "source": "다음 목적지를 확인하세요"
+  },
+  {
+    "namespace": "ICGuide",
+    "key": "MapTitle",
+    "source": "워프돌과 목적지 목록"
+  },
+  {
+    "namespace": "ICGuide",
+    "key": "LifeTitle",
+    "source": "이제 직접 탐험해 보세요"
+  },
+  {
+    "namespace": "ICGuide",
+    "key": "GamepadMove",
+    "source": "LS로 이동하고 RS로 주변을 둘러보세요. {0}로 점프하고, {1}는 평상시 달리기·전투 중 회피로 사용합니다."
+  },
+  {
+    "namespace": "ICGuide",
+    "key": "GamepadQuick",
+    "source": "화면 아래 퀵슬롯에 소비 아이템을 등록해 두세요. 방향키 ↑·→·↓·←로 사용할 수 있습니다. 인벤토리에서는 아이템을 선택해 사용하거나 퀵슬롯에 등록할 수 있어요."
+  },
+  {
+    "namespace": "ICGuide",
+    "key": "LifeDevices",
+    "source": "{0}: 상호작용/낚시\nNPC·채집물·워프돌 가까이에서 안내 문구를 확인하세요. {1}로 인벤토리를 엽니다. 준비됐다면 {2}를 눌러 안내를 마치세요."
+  },
+  {
+    "namespace": "ICGuide",
+    "key": "NextDevice",
+    "source": "{0} / {1}    {2} · 다음 안내"
   },
   {
     "namespace": "ICParty",
     "key": "TabsHint",
-    "source": "A / D  탭 이동     S / Enter  열기     ESC  닫기"
+    "source": "A / D  탭 이동     S / G  열기     ESC  닫기"
   },
   {
     "namespace": "ICParty",
@@ -647,12 +887,37 @@
   {
     "namespace": "ICParty",
     "key": "SettingsHint",
-    "source": "W / S  버튼 이동     Enter / Space  선택     A / D  상단 탭     ESC  닫기"
+    "source": "W / S  버튼 이동     G / F  선택     A / D  상단 탭     ESC  닫기"
   },
   {
     "namespace": "ICParty",
     "key": "EmptyHint",
     "source": "A / D  상단 탭     ESC  닫기"
+  },
+  {
+    "namespace": "ICParty",
+    "key": "PadTabsHint",
+    "source": "← / → 또는 LB / RB 탭 이동   ·   ↓ / {Accept} 열기   ·   {Back} 닫기"
+  },
+  {
+    "namespace": "ICParty",
+    "key": "PadStoryHint",
+    "source": "↑ / ↓ 이야기 스크롤   ·   ← 인물 목록   ·   LB / RB 탭 이동   ·   {Back} 닫기"
+  },
+  {
+    "namespace": "ICParty",
+    "key": "PadPartyHint",
+    "source": "↑ / ↓ 인물 선택   ·   → 이야기 읽기   ·   LB / RB 탭 이동   ·   {Back} 닫기"
+  },
+  {
+    "namespace": "ICParty",
+    "key": "PadSettingsHint",
+    "source": "↑ / ↓ 버튼 이동   ·   {Accept} 선택   ·   LB / RB 탭 이동   ·   {Back} 닫기"
+  },
+  {
+    "namespace": "ICParty",
+    "key": "PadEmptyHint",
+    "source": "LB / RB 탭 이동   ·   {Back} 닫기"
   },
   {
     "namespace": "ICTime",
@@ -721,11 +986,6 @@
   },
   {
     "namespace": "ICInventory",
-    "key": "Lock",
-    "source": "잠금"
-  },
-  {
-    "namespace": "ICInventory",
     "key": "Weapons",
     "source": "무기"
   },
@@ -733,16 +993,6 @@
     "namespace": "ICInventory",
     "key": "QuickSlots",
     "source": "퀵슬롯"
-  },
-  {
-    "namespace": "ICInventory",
-    "key": "Cancel",
-    "source": "취소"
-  },
-  {
-    "namespace": "ICInventory",
-    "key": "Search",
-    "source": "아이템 이름 / ID 검색"
   },
   {
     "namespace": "ICInventory",
@@ -786,18 +1036,8 @@
   },
   {
     "namespace": "ICInventory",
-    "key": "SelectedStack",
-    "source": "{0}  × {1}"
-  },
-  {
-    "namespace": "ICInventory",
     "key": "ChooseQuick",
     "source": "등록할 퀵슬롯을 선택하세요."
-  },
-  {
-    "namespace": "ICInventory",
-    "key": "QuickSlots",
-    "source": "퀵슬롯"
   },
   {
     "namespace": "ICInventory",
@@ -811,11 +1051,6 @@
   },
   {
     "namespace": "ICInventory",
-    "key": "GearUnavailable",
-    "source": "{0}\n{1}"
-  },
-  {
-    "namespace": "ICInventory",
     "key": "BagExpanded",
     "source": "가방이 10칸 늘어났습니다."
   },
@@ -826,8 +1061,23 @@
   },
   {
     "namespace": "ICInventory",
+    "key": "UseOnMember",
+    "source": "{0}을(를) 사용할 대상"
+  },
+  {
+    "namespace": "ICInventory",
     "key": "UsedOnMember",
     "source": "{0}에게 {1} 사용 완료"
+  },
+  {
+    "namespace": "ICInventory",
+    "key": "RegisterConfirm",
+    "source": "{0}번 퀵슬롯에 {1}을(를) 넣겠습니까?"
+  },
+  {
+    "namespace": "ICInventory",
+    "key": "ReplaceConfirm",
+    "source": "{0}을(를) 제외하고 {1}을(를) 넣겠습니까?"
   },
   {
     "namespace": "ICInventory",
@@ -851,6 +1101,41 @@
   },
   {
     "namespace": "ICInventory",
+    "key": "PadPickHint",
+    "source": "방향키 / LS 선택   ·   {Accept} 확인   ·   {Back} 취소"
+  },
+  {
+    "namespace": "ICInventory",
+    "key": "PadDetailHint",
+    "source": "← / → 버튼 선택   ·   ↑ / ↓ 설명 스크롤   ·   {Accept} 실행   ·   {Back} 뒤로"
+  },
+  {
+    "namespace": "ICInventory",
+    "key": "PadRosterHint",
+    "source": "↑ / ↓ 캐릭터 선택   ·   → 장비   ·   LB / RB 탭 이동   ·   {Back} 닫기"
+  },
+  {
+    "namespace": "ICInventory",
+    "key": "PadEquipmentHint",
+    "source": "← / → 무기 선택   ·   ↓ 퀵슬롯   ·   {Accept} 무기 해제"
+  },
+  {
+    "namespace": "ICInventory",
+    "key": "PadItemTabsHint",
+    "source": "← / → 일반 / 퀘스트   ·   ↓ 아이템   ·   ↑ 상단 탭"
+  },
+  {
+    "namespace": "ICInventory",
+    "key": "PadItemsHint",
+    "source": "방향키 / LS 아이템 이동   ·   {Accept} 아이템 작업   ·   {FaceLeft} 정렬   ·   {FaceTop} 필터"
+  },
+  {
+    "namespace": "ICInventory",
+    "key": "PadQuickHint",
+    "source": "← / → 퀵슬롯 선택   ·   {Accept} 아이템 보기   ·   ↑ 무기   ·   {Back} 닫기"
+  },
+  {
+    "namespace": "ICInventory",
     "key": "UseTargetHint",
     "source": "A / D  대상 선택     Enter  사용     ESC  취소"
   },
@@ -867,7 +1152,7 @@
   {
     "namespace": "ICInventory",
     "key": "DetailHint",
-    "source": "A / D  버튼 선택     W / S  설명 스크롤     Enter  선택     ESC  뒤로가기"
+    "source": "A / D  버튼 선택     W / S  설명 스크롤     G/F  선택     ESC  뒤로가기"
   },
   {
     "namespace": "ICInventory",
@@ -946,21 +1231,6 @@
   },
   {
     "namespace": "ICParty",
-    "key": "HP",
-    "source": "HP"
-  },
-  {
-    "namespace": "ICParty",
-    "key": "MP",
-    "source": "MP"
-  },
-  {
-    "namespace": "ICParty",
-    "key": "SP",
-    "source": "SP"
-  },
-  {
-    "namespace": "ICParty",
     "key": "STR",
     "source": "근력"
   },
@@ -1006,23 +1276,18 @@
   },
   {
     "namespace": "ICCraft",
+    "key": "NewWeaponBonuses",
+    "source": "새 무기의 고정 효과 · {0}"
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "CompareCraftedWeapon",
+    "source": "{0}\n같은 계열 장착 무기 · {1} · {2}"
+  },
+  {
+    "namespace": "ICCraft",
     "key": "Recipes",
     "source": "만들 수 있는 레시피"
-  },
-  {
-    "namespace": "ICCraft",
-    "key": "CraftTab",
-    "source": "제작"
-  },
-  {
-    "namespace": "ICCraft",
-    "key": "EnhanceTab",
-    "source": "강화"
-  },
-  {
-    "namespace": "ICCraft",
-    "key": "Keys",
-    "source": "W / S · ↑ / ↓ 선택     Enter 상세 보기     Esc 닫기"
   },
   {
     "namespace": "ICCraft",
@@ -1051,11 +1316,6 @@
   },
   {
     "namespace": "ICCraft",
-    "key": "EnhanceTitle",
-    "source": "제작대 · 무기 강화"
-  },
-  {
-    "namespace": "ICCraft",
     "key": "NoRecipes",
     "source": "아직 사용할 수 있는 레시피가 없습니다."
   },
@@ -1081,11 +1341,6 @@
   },
   {
     "namespace": "ICCraft",
-    "key": "ResultLine",
-    "source": "{0} × {1}  "
-  },
-  {
-    "namespace": "ICCraft",
     "key": "StorageResult",
     "source": "개인 창고 1개 설치 · 40칸"
   },
@@ -1096,13 +1351,18 @@
   },
   {
     "namespace": "ICCraft",
+    "key": "RecipeAndWeaponBonuses",
+    "source": "{0}\n\n{1}\n장비 고정 수치 기준"
+  },
+  {
+    "namespace": "ICCraft",
     "key": "StatRequirement",
     "source": "요구 능력치 {0}  {1} / {2}\n"
   },
   {
     "namespace": "ICCraft",
-    "key": "MaterialLine",
-    "source": "{0}  {1} / {2}\n"
+    "key": "GroupLine",
+    "source": "{0} (종류 혼합 가능)  {1} / {2}\n"
   },
   {
     "namespace": "ICCraft",
@@ -1146,11 +1406,6 @@
   },
   {
     "namespace": "ICEnhance",
-    "key": "WeaponRow",
-    "source": "{0} +{1} · {2}{3}"
-  },
-  {
-    "namespace": "ICEnhance",
     "key": "Locked",
     "source": " · 잠금"
   },
@@ -1158,11 +1413,6 @@
     "namespace": "ICEnhance",
     "key": "NoWeapons",
     "source": "강화할 무기가 없습니다."
-  },
-  {
-    "namespace": "ICEnhance",
-    "key": "Selected",
-    "source": "{0} +{1}"
   },
   {
     "namespace": "ICEnhance",
@@ -1178,6 +1428,46 @@
     "namespace": "ICEnhance",
     "key": "NoOres",
     "source": "가방에 강화용 광석이 없습니다."
+  },
+  {
+    "namespace": "ICEquipment",
+    "key": "PhysicalAttack",
+    "source": "물리 공격력"
+  },
+  {
+    "namespace": "ICEquipment",
+    "key": "MagicAttack",
+    "source": "마법 공격력"
+  },
+  {
+    "namespace": "ICEquipment",
+    "key": "Defense",
+    "source": "방어력"
+  },
+  {
+    "namespace": "ICEquipment",
+    "key": "MaxHP",
+    "source": "최대 HP"
+  },
+  {
+    "namespace": "ICEquipment",
+    "key": "MaxMP",
+    "source": "최대 MP"
+  },
+  {
+    "namespace": "ICEquipment",
+    "key": "CriticalChance",
+    "source": "치명타 확률"
+  },
+  {
+    "namespace": "ICSleepSummary",
+    "key": "Duration",
+    "source": "수면 {0}시간 {1}분"
+  },
+  {
+    "namespace": "ICSleepSummary",
+    "key": "Recovery",
+    "source": "HP {0} 증가   ·   SP {1} 증가"
   },
   {
     "namespace": "ICFarm",
@@ -1231,18 +1521,8 @@
   },
   {
     "namespace": "ICShop",
-    "key": "Keys",
-    "source": "W/S 선택 · Enter 담기 · A/D 탭 · F 결제 · ESC 취소"
-  },
-  {
-    "namespace": "ICShop",
     "key": "OfferLine",
     "source": "{0}   {1} G   보유 {2}개"
-  },
-  {
-    "namespace": "ICShop",
-    "key": "CartLine",
-    "source": "{0} × {1}   {2} G"
   },
   {
     "namespace": "ICShop",
@@ -1258,11 +1538,6 @@
     "namespace": "ICShop",
     "key": "CheckoutSell",
     "source": "판매하기"
-  },
-  {
-    "namespace": "ICShop",
-    "key": "CheckoutBuy",
-    "source": "구매하기"
   },
   {
     "namespace": "ICShop",
@@ -1286,11 +1561,6 @@
   },
   {
     "namespace": "ICStorage",
-    "key": "Deposit",
-    "source": "창고로 이동"
-  },
-  {
-    "namespace": "ICStorage",
     "key": "Withdraw",
     "source": "인벤토리로 이동"
   },
@@ -1303,11 +1573,6 @@
     "namespace": "ICStorage",
     "key": "Close",
     "source": "닫기"
-  },
-  {
-    "namespace": "ICStorage",
-    "key": "Keys",
-    "source": "클릭 · Enter 정보/이동  |  WASD 이동  |  Tab 양쪽 전환  |  ESC 닫기"
   },
   {
     "namespace": "ICStorage",
@@ -1345,9 +1610,29 @@
     "source": "선택한 수량을 이동했습니다."
   },
   {
+    "namespace": "ICAtlas",
+    "key": "Current",
+    "source": "{0} · 현재 위치"
+  },
+  {
+    "namespace": "ICAtlas",
+    "key": "BackToAtlas",
+    "source": "‹ 전체 보기"
+  },
+  {
     "namespace": "ICMap",
     "key": "Close",
     "source": "닫기"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "ConfirmTravel",
+    "source": "확인"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "CancelTravel",
+    "source": "취소"
   },
   {
     "namespace": "ICMap",
@@ -1356,18 +1641,83 @@
   },
   {
     "namespace": "ICMap",
-    "key": "Title",
-    "source": "테스트맵 · 포탈 이동"
-  },
-  {
-    "namespace": "ICMap",
-    "key": "Help",
-    "source": "포탈 클릭 / 방향키 선택 + 확인: {0}G로 이동 · 보유 {1}G · M / B: 닫기"
-  },
-  {
-    "namespace": "ICMap",
     "key": "MiniHelp",
-    "source": "M · 지도"
+    "source": "M · 전체 지도"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "MiniLegend",
+    "source": "■ 건물  ● NPC  ◆ 적"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "VillageShortcut",
+    "source": "N 지도 · M 워프"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "VillageTitle",
+    "source": "마을 지도"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "VillageDragHelp",
+    "source": "휠: 확대·축소 · 좌클릭 드래그: 이동 · N / Esc: 닫기 · M: 워프  |  {0}배"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "WarpListTitle",
+    "source": "워프 · 목적지 선택"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "WarpListHelp",
+    "source": "목적지 클릭 / ↑↓ 선택 · 확인  |  이동 {0}G · 보유 {1}G\n잠긴 목적지는 현장의 워프돌과 상호작용하면 열립니다."
+  },
+  {
+    "namespace": "ICAtlas",
+    "key": "NamedVersion",
+    "source": "세계지도 · 버전 3 · 지역 이름 표시"
+  },
+  {
+    "namespace": "ICAtlas",
+    "key": "ReadHelp",
+    "source": "지역 이름이나 지형을 눌러 확대하세요."
+  },
+  {
+    "namespace": "ICAtlas",
+    "key": "TravelHelp",
+    "source": "지역 확대 후 ◆ 목적지를 다시 눌러 이동 · {0}G"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "Available",
+    "source": "이동 가능"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "LockedVisit",
+    "source": "잠김 · 워프돌에서 활성화"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "WarpNamedQuestion",
+    "source": "{0}{1} 이동하겠습니까?\n\n이동 비용: {2}G · 보유 {3}G"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "BuildingMarker",
+    "source": "건물"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "MonsterMarker",
+    "source": "몬스터"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "TravelUnavailable",
+    "source": "현재 상태에서는 이동할 수 없습니다."
   },
   {
     "namespace": "ICQuestMenu",
@@ -1381,23 +1731,8 @@
   },
   {
     "namespace": "ICQuestMenu",
-    "key": "ItemReward",
-    "source": "{0} × {1}"
-  },
-  {
-    "namespace": "ICQuestMenu",
-    "key": "RewardItemTooltip",
-    "source": "{0}\n{1}"
-  },
-  {
-    "namespace": "ICQuestMenu",
     "key": "ItemBadge",
     "source": "물품"
-  },
-  {
-    "namespace": "ICQuestMenu",
-    "key": "PositiveAffinity",
-    "source": "+{0}"
   },
   {
     "namespace": "ICQuestMenu",
@@ -1481,13 +1816,8 @@
   },
   {
     "namespace": "ICQuestMenu",
-    "key": "Objectives",
-    "source": "목표"
-  },
-  {
-    "namespace": "ICQuestMenu",
-    "key": "StopGuide",
-    "source": "경로 안내 중지"
+    "key": "AnyGroup",
+    "source": "목표 (그룹 중 하나 달성)"
   },
   {
     "namespace": "ICQuestMenu",
@@ -1506,6 +1836,11 @@
   },
   {
     "namespace": "ICQuestMenu",
+    "key": "RunningTitle",
+    "source": "{0} (진행중)"
+  },
+  {
+    "namespace": "ICQuestMenu",
     "key": "StartFailed",
     "source": "이 퀘스트를 시작할 수 없습니다."
   },
@@ -1513,6 +1848,21 @@
     "namespace": "ICQuestMenu",
     "key": "AbandonFailed",
     "source": "이 퀘스트는 포기할 수 없습니다."
+  },
+  {
+    "namespace": "ICQuestMenu",
+    "key": "PadListHint",
+    "source": "↑ / ↓ 퀘스트 선택   ·   {Accept} / → 상세 보기   ·   LB / RB 탭 이동   ·   {Back} 닫기"
+  },
+  {
+    "namespace": "ICQuestMenu",
+    "key": "PadReadHint",
+    "source": "↑ / ↓ 설명 스크롤   ·   → / {Accept} 버튼 이동   ·   ← / {Back} 목록으로"
+  },
+  {
+    "namespace": "ICQuestMenu",
+    "key": "PadDetailHint",
+    "source": "방향키 / LS 작업 선택   ·   {Accept} 실행   ·   {Back} 목록으로"
   },
   {
     "namespace": "ICQuestMenu",
@@ -1530,14 +1880,64 @@
     "source": "A / D  포기 / 시작하기     W / S  경로 안내 / 뒤로가기     Enter  실행     ESC  목록으로"
   },
   {
+    "namespace": "ICQuest",
+    "key": "HUDMoreLines",
+    "source": "… 외 {0}개 항목"
+  },
+  {
+    "namespace": "ICSaveUI",
+    "key": "PadConfirm",
+    "source": "{Accept} · 확인"
+  },
+  {
+    "namespace": "ICSaveUI",
+    "key": "PadCancel",
+    "source": "{Back} · 취소"
+  },
+  {
+    "namespace": "ICSaveUI",
+    "key": "SaveAction",
+    "source": "저장"
+  },
+  {
+    "namespace": "ICSaveUI",
+    "key": "LoadAction",
+    "source": "불러오기"
+  },
+  {
+    "namespace": "ICSaveUI",
+    "key": "DeleteAction",
+    "source": "삭제"
+  },
+  {
+    "namespace": "ICSaveUI",
+    "key": "CloseAction",
+    "source": "닫기"
+  },
+  {
+    "namespace": "ICSaveUI",
+    "key": "MouseKeyboardControls",
+    "source": "클릭 / W·S / ↑·↓ 선택   ·   F / Enter 확인   ·   Delete 삭제   ·   Esc 뒤로"
+  },
+  {
+    "namespace": "ICSaveUI",
+    "key": "GamepadControls",
+    "source": "방향키 / LS 선택   ·   {Accept} 확인   ·   {FaceTop} 삭제   ·   {Back} 뒤로"
+  },
+  {
+    "namespace": "ICSaveUI",
+    "key": "CompactRow",
+    "source": "{0}  ·  {1}  ·  {2}  ·  플레이 {3}  ·  저장 {4}"
+  },
+  {
     "namespace": "ICSettings",
     "key": "ControllerHelpXbox",
-    "source": "L스틱 이동 · R스틱 시점 · RT 공격 · LT 달리기/회피 · RB 무기 변경 · LB 대상 지정\nX 상호작용 · Y 낚시 · A 점프/확인 · B 뒤로 · Start 메뉴 · View 인벤토리\nLT + X/Y/B/A: Q/E/R/T 스킬 · 십자키: 퀵슬롯 · 대상 선택 중 L스틱: 파티원 선택"
+    "source": "L스틱 이동 · R스틱 시점 · RT 공격 · LT 달리기/회피 · RB 무기 변경 · LB 대상 지정\nX 상호작용/낚시 · A 점프/확인 · B 뒤로 · Start 메뉴 · View 인벤토리\nLT + X/Y/B/A: Q/E/R/T 스킬 · 십자키: 퀵슬롯 · 대상 선택 중 L스틱: 파티원 선택"
   },
   {
     "namespace": "ICSettings",
     "key": "ControllerHelpNintendo",
-    "source": "L스틱 이동 · R스틱 시점 · ZR 공격 · ZL 달리기/회피 · R 무기 변경 · L 대상 지정\nX 상호작용 · Y 낚시 · A 점프/확인 · B 뒤로 · + 메뉴 · - 인벤토리\nZL + X/Y/B/A: Q/E/R/T 스킬 · 십자키: 퀵슬롯 · 대상 선택 중 L스틱: 파티원 선택"
+    "source": "L스틱 이동 · R스틱 시점 · ZR 공격 · ZL 달리기/회피 · R 무기 변경 · L 대상 지정\nX 상호작용/낚시 · A 점프/확인 · B 뒤로 · + 메뉴 · - 인벤토리\nZL + X/Y/B/A: Q/E/R/T 스킬 · 십자키: 퀵슬롯 · 대상 선택 중 L스틱: 파티원 선택"
   },
   {
     "namespace": "ICSettings",
@@ -1562,7 +1962,7 @@
   {
     "namespace": "ICSettings",
     "key": "TabOther",
-    "source": "기타"
+    "source": "언어 · 기타"
   },
   {
     "namespace": "ICSettings",
@@ -1716,6 +2116,11 @@
   },
   {
     "namespace": "ICSettings",
+    "key": "RefreshRateHelp",
+    "source": "모니터의 실제 주사율(Hz)입니다. 프레임 제한과 별개이며 15초 내 유지 확인이 필요합니다."
+  },
+  {
+    "namespace": "ICSettings",
     "key": "VSync",
     "source": "수직 동기화"
   },
@@ -1773,6 +2178,11 @@
     "namespace": "ICSettings",
     "key": "QualityHelp",
     "source": "아래 세부 품질을 한 번에 변경합니다. 개별 변경 시 사용자 지정으로 표시됩니다."
+  },
+  {
+    "namespace": "ICSettings",
+    "key": "ResolutionScale",
+    "source": "렌더링 비율 (%)"
   },
   {
     "namespace": "ICSettings",
@@ -1956,6 +2366,11 @@
   },
   {
     "namespace": "ICSettings",
+    "key": "Gamma",
+    "source": "화면 밝기 (감마)"
+  },
+  {
+    "namespace": "ICSettings",
     "key": "GammaHelp",
     "source": "게임 화면의 중간 밝기를 조절합니다."
   },
@@ -2031,6 +2446,16 @@
   },
   {
     "namespace": "ICSettings",
+    "key": "Language",
+    "source": "언어"
+  },
+  {
+    "namespace": "ICSettings",
+    "key": "LanguageHelp",
+    "source": "한국어, 영어, 일본어 표시를 전환합니다."
+  },
+  {
+    "namespace": "ICSettings",
     "key": "UIScale",
     "source": "HUD · 메뉴 글자 크기"
   },
@@ -2048,26 +2473,6 @@
     "namespace": "ICSettings",
     "key": "FPSHelp",
     "source": "현재 렌더링 프레임 수를 표시합니다."
-  },
-  {
-    "namespace": "ICSettings",
-    "key": "Language",
-    "source": "언어"
-  },
-  {
-    "namespace": "ICSettings",
-    "key": "LanguageHelp",
-    "source": "한국어와 영어 표시를 전환합니다."
-  },
-  {
-    "namespace": "ICSettings",
-    "key": "Korean",
-    "source": "한국어"
-  },
-  {
-    "namespace": "ICSettings",
-    "key": "English",
-    "source": "English"
   },
   {
     "namespace": "ICSettings",
@@ -2112,7 +2517,7 @@
   {
     "namespace": "ICSettings",
     "key": "Description",
-    "source": "플레이 환경을 조정하세요. 변경 사항은 적용한 뒤 저장됩니다."
+    "source": "당신의 모험에 맞춰 플레이 환경을 조정하세요."
   },
   {
     "namespace": "ICSettings",
@@ -2121,8 +2526,18 @@
   },
   {
     "namespace": "ICSettings",
-    "key": "BindingsHelp",
-    "source": "키 버튼을 선택한 뒤 새 키를 누르세요. ESC는 취소 및 메뉴 복귀용으로 유지됩니다. 중복 키는 적용 전에 확인합니다."
+    "key": "SettingDetail",
+    "source": "설정 안내"
+  },
+  {
+    "namespace": "ICSettings",
+    "key": "SelectedHelp",
+    "source": "왼쪽에서 항목을 고르면 자세한 설명이 표시됩니다."
+  },
+  {
+    "namespace": "ICSettings",
+    "key": "NavigationHelp",
+    "source": "W / S   항목 이동\nA / D   값 변경\nF / G   선택 · 전환\nESC     돌아가기"
   },
   {
     "namespace": "ICSettings",
@@ -2151,8 +2566,8 @@
   },
   {
     "namespace": "ICSettings",
-    "key": "KeyboardHelp",
-    "source": "Tab  이동     방향키  변경     Space / Enter  선택     ESC  닫기"
+    "key": "KeyboardHelpMorpheus",
+    "source": "상단: A/D 분류   ·   목록: W/S 이동, A/D 변경   ·   하단: A/D 이동, F 확인"
   },
   {
     "namespace": "ICSettings",
@@ -2201,11 +2616,6 @@
   },
   {
     "namespace": "ICSettings",
-    "key": "PressKey",
-    "source": "새 키를 누르세요…"
-  },
-  {
-    "namespace": "ICSettings",
     "key": "ReservedKey",
     "source": "이 키는 사용할 수 없습니다. ESC는 메뉴 복귀용으로 유지됩니다."
   },
@@ -2213,6 +2623,11 @@
     "namespace": "ICSettings",
     "key": "KeyChanged",
     "source": "키가 변경되었습니다. 중복 키는 기존 키와 교환됩니다. 적용 · 저장으로 반영하세요."
+  },
+  {
+    "namespace": "ICSettings",
+    "key": "PIEDisplay",
+    "source": "모니터·화면 모드·주사율 변경은 독립 실행(Standalone)에서 적용하세요. 다른 옵션은 화면 설정을 유지하면 적용할 수 있습니다."
   },
   {
     "namespace": "ICSettings",
@@ -2235,9 +2650,79 @@
     "source": "현재 화면 설정을 유지할까요? {0}초 후 이전 설정으로 돌아갑니다."
   },
   {
-    "namespace": "ICInventoryMenu",
-    "key": "GoldBalance",
-    "source": "보유 골드  {0} G"
+    "namespace": "ICSettings",
+    "key": "MouseKeyboardHelp",
+    "source": "클릭으로 선택 / 변경   ·   W/S 이동   ·   A/D 변경   ·   F/Enter 선택   ·   Esc 뒤로"
+  },
+  {
+    "namespace": "ICSettings",
+    "key": "GamepadHelp",
+    "source": "LB/RB 분류   ·   ↑/↓ 이동   ·   ←/→ 변경   ·   {Accept} 선택   ·   {Back} 뒤로   ·   마우스 클릭 가능"
+  },
+  {
+    "namespace": "ICSettings",
+    "key": "KeyHelp",
+    "source": "F로 선택한 뒤 새 키를 누르세요. ESC로 취소할 수 있습니다. 다른 조작과 중복되면 두 키를 서로 바꿉니다."
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "TypeA",
+    "source": "물자 상자"
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "TypeB",
+    "source": "조합법 상자"
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "TypeC",
+    "source": "드래곤 상자"
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "TypeD",
+    "source": "성장 상자"
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "Open",
+    "source": "보물상자 열기"
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "Opened",
+    "source": "열린 보물상자"
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "AlreadyOpened",
+    "source": "이미 연 보물상자예요."
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "Invalid",
+    "source": "상자 ID와 유형, 보상 데이터를 확인하세요."
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "RewardFailed",
+    "source": "보상을 받을 수 없어요. 가방 공간을 확인하세요."
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "NewRecipe",
+    "source": "새 조합법을 배웠어요."
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "KnownRecipe",
+    "source": "이미 알고 있는 조합법이에요. 상자는 도감에 기록했어요."
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "Collected",
+    "source": "보물상자를 도감에 기록했어요."
   },
   {
     "namespace": "ICWarpStone",
@@ -2248,5 +2733,545 @@
     "namespace": "ICWarp",
     "key": "StoneRegistered",
     "source": "워프 돌이 활성화되었습니다."
+  },
+  {
+    "namespace": "DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]",
+    "key": "BGM_Village_DisplayName",
+    "source": "마을"
+  },
+  {
+    "namespace": "DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]",
+    "key": "BGM_Outside_DisplayName",
+    "source": "마을 밖"
+  },
+  {
+    "namespace": "DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]",
+    "key": "BGM_Area_01_DisplayName",
+    "source": "다른 구역 1"
+  },
+  {
+    "namespace": "DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]",
+    "key": "BGM_Area_02_DisplayName",
+    "source": "다른 구역 2"
+  },
+  {
+    "namespace": "DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]",
+    "key": "BGM_Combat_DisplayName",
+    "source": "전투 중"
+  },
+  {
+    "namespace": "DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]",
+    "key": "BGM_MainMenu_DisplayName",
+    "source": "메인 메뉴"
+  },
+  {
+    "namespace": "DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]",
+    "key": "BGM_CharacterCreate_DisplayName",
+    "source": "캐릭터 생성"
+  },
+  {
+    "namespace": "DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]",
+    "key": "BGM_Prologue_DisplayName",
+    "source": "프롤로그"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NORMAL_SWORD_1_Description",
+    "source": "SWORD 일반 공격 1단"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NORMAL_SWORD_2_Description",
+    "source": "SWORD 일반 공격 2단"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NORMAL_SWORD_3_Description",
+    "source": "SWORD 일반 공격 3단"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "SKILL_SWORD_Description",
+    "source": "SWORD 스킬 · 프로젝트 에셋과 기존 형태 혼합"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NORMAL_BOW_1_Description",
+    "source": "BOW 일반 공격 1단"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NORMAL_BOW_2_Description",
+    "source": "BOW 일반 공격 2단"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NORMAL_BOW_3_Description",
+    "source": "BOW 일반 공격 3단"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "SKILL_BOW_Description",
+    "source": "BOW 스킬 · 프로젝트 에셋과 기존 형태 혼합"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NORMAL_STAFF_1_Description",
+    "source": "STAFF 일반 공격 1단"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NORMAL_STAFF_2_Description",
+    "source": "STAFF 일반 공격 2단"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NORMAL_STAFF_3_Description",
+    "source": "STAFF 일반 공격 3단"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "SKILL_STAFF_Description",
+    "source": "STAFF 스킬 · 프로젝트 에셋과 기존 형태 혼합"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NORMAL_WAND_1_Description",
+    "source": "WAND 일반 공격 1단"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NORMAL_WAND_2_Description",
+    "source": "WAND 일반 공격 2단"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NORMAL_WAND_3_Description",
+    "source": "WAND 일반 공격 3단"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "SKILL_WAND_Description",
+    "source": "WAND 스킬 · 프로젝트 에셋과 기존 형태 혼합"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NPC_R01_001_Description",
+    "source": "R01_01 · 선형 폭발"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NPC_R01_002_Description",
+    "source": "R01_02 · 섬광 베기"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NPC_R01_003_Description",
+    "source": "R01_03 · 치유의 빛"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NPC_R01_004_Description",
+    "source": "R01_04 · 마력 화살"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NPC_R01_005_Description",
+    "source": "R01_05 · 원형 충격파"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NPC_R01_006_Description",
+    "source": "R01_06 · 마력 참격"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NPC_R01_007_Description",
+    "source": "R01_07 · 관통 화살"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NPC_R01_008_Description",
+    "source": "R01_08 · 별빛 대폭발"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NPC_R01_009_Description",
+    "source": "R01_09 · 회복의 선율"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NPC_R01_010_Description",
+    "source": "R01_10 · 수호의 방패"
+  },
+  {
+    "namespace": "DT_IC_CombatVFX [DBCA6FD7CD9AC100063CBFD0957B0E00]",
+    "key": "NPC_R01_011_Description",
+    "source": "R01_11 · 연속 화살"
+  },
+  {
+    "namespace": "ICPetBalance",
+    "key": "MON_R01_001",
+    "source": "물리 공격력 +7 · 최대 HP +26"
+  },
+  {
+    "namespace": "ICPetBalance",
+    "key": "MON_R01_002",
+    "source": "마법 공격력 +7 · 최대 MP +9"
+  },
+  {
+    "namespace": "ICPetBalance",
+    "key": "MON_R01_003",
+    "source": "방어력 +4 · 최대 HP +35"
+  },
+  {
+    "namespace": "ICPetBalance",
+    "key": "MON_R01_004",
+    "source": "물리 공격력 +5 · 치명타 확률 +1%p"
+  },
+  {
+    "namespace": "ICPetBalance",
+    "key": "MON_R01_005",
+    "source": "마법 공격력 +5 · 최대 HP +26 · 최대 MP +9"
+  },
+  {
+    "namespace": "ICPetBalance",
+    "key": "MON_R01_006",
+    "source": "물리 공격력 +8 · 최대 HP +29"
+  },
+  {
+    "namespace": "ICPetBalance",
+    "key": "MON_R01_007",
+    "source": "마법 공격력 +8 · 최대 MP +10"
+  },
+  {
+    "namespace": "ICPetBalance",
+    "key": "MON_R01_008",
+    "source": "방어력 +4 · 최대 HP +39"
+  },
+  {
+    "namespace": "ICPetBalance",
+    "key": "MON_R01_009",
+    "source": "물리 공격력 +6 · 치명타 확률 +1.12%p"
+  },
+  {
+    "namespace": "ICPetBalance",
+    "key": "MON_R01_010",
+    "source": "마법 공격력 +6 · 최대 HP +29 · 최대 MP +10"
+  },
+  {
+    "namespace": "DT_IC_Monster [948388DF200053A5DF77589F18FBBEB2]",
+    "key": "MON_R01_BOSS_001_PetName",
+    "source": "R01 보스"
+  },
+  {
+    "namespace": "ICPetBalance",
+    "key": "MON_R01_BOSS_001",
+    "source": "물리 공격력 +16 · 마법 공격력 +16 · 방어력 +9 · 최대 HP +68 · 최대 MP +21 · 치명타 확률 +2.3%p"
+  },
+  {
+    "namespace": "DT_IC_FurnitureLoot [ACCF7EDE0B4FC07FE250FBE9A7A23D70]",
+    "key": "Bookshelf_DisplayName",
+    "source": "책장 보상"
+  },
+  {
+    "namespace": "DT_IC_FurnitureLoot [ACCF7EDE0B4FC07FE250FBE9A7A23D70]",
+    "key": "Wardrobe_DisplayName",
+    "source": "옷장 보상"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_001_Text",
+    "source": "나는 어느 날 갑자기 이세계에 떨어졌다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_002_Text",
+    "source": "이유도, 돌아갈 방법도 알 수 없었다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_003_Text",
+    "source": "어디선가 봤던 숲과 하늘, 그리고 사람을 공격하는 낯익은 드래곤들까지."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_004_Text",
+    "source": "모든 게 유행하던 게임 속에서 보던 것들이었다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_005_Text",
+    "source": "다행히 숲에서 쓰러진 나를 마을 사람들이 발견해 주었다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_006_Text",
+    "source": "그들의 도움으로 목숨을 건졌고, 작은 시골 마을에 정착하게 되었다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_007_Text",
+    "source": "처음에는 어떻게든 원래 세계로 돌아가려고 했다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_008_Text",
+    "source": "하지만 아무리 찾아봐도 돌아갈 방법은 없었다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_009_Text",
+    "source": "그렇게 하루가 지나고, 한 달이 지나고..."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_010_Text",
+    "source": "어느새 3년이라는 시간이 흘렀다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_011_Text",
+    "source": "이제는 몬스터도, 마법도 그다지 놀랍지 않다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_012_Text",
+    "source": "마을 사람들과도 친해졌고, 이곳의 생활에도 제법 익숙해졌다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_013_Text",
+    "source": "물론 원래 세계가 그립지 않은 건 아니다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_014_Text",
+    "source": "그래도 당장은 어쩔 수 없으니까."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_015_Text",
+    "source": "오늘도 평소와 다름없는 하루가 시작된다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_016_Text",
+    "source": "그런데 그날, 3년 동안 꺼져 있던 스마트폰에서 익숙한 알림음이 울렸다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_017_Text",
+    "source": "믿을 수 없게도, 화면에는 예전에 사용하던 반 단체 채팅방이 떠 있었다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_018_Text",
+    "source": "친구1 : 야!!!! 살아 있는 사람 있냐?!?!"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_019_Text",
+    "source": "친구10 : 얘들아ㅠㅠ 나 진짜 무서워..."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_020_Text",
+    "source": "친구2 : 일단 진정해. 지금 상황부터 파악하자."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_021_Text",
+    "source": "친구1 : 아니, 여긴 대체 어디냐고! 몬스터까지 돌아다닌다니까?!"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_022_Text",
+    "source": "플레이어 : 잠깐... 너희야?"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_023_Text",
+    "source": "친구1 : 야!!! 너 살아 있었냐?!?!"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_024_Text",
+    "source": "친구3 : 헐!! 진짜 너야?!ㅠㅠ"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_025_Text",
+    "source": "친구2 : 너도 이 세계에 있는 거야?"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_026_Text",
+    "source": "플레이어 : 응. 난 여기서 벌써 3년째 살고 있어."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_027_Text",
+    "source": "친구1 : 3년?! 뭐야, 너 완전 이세계 고인물이네?!"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_028_Text",
+    "source": "플레이어 : 너희는 지금 어디 있어?"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_029_Text",
+    "source": "친구3 : 어떤 착한 언니가 구해줘서 여관에 있어!"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_030_Text",
+    "source": "친구2 : 시골 마을에 있는 여관이야. 정확한 위치는 모르겠어."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_031_Text",
+    "source": "플레이어 : 혹시 여관주인 머리가 회색이야?"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_032_Text",
+    "source": "친구3 : 응응!! 맞아!! 어떻게 알았어?!"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_033_Text",
+    "source": "플레이어 : ...너희 지금 내가 사는 마을에 있는 것 같은데?"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_034_Text",
+    "source": "친구1 : 진짜?! 그럼 당장 만나자!!"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_035_Text",
+    "source": "친구2 : 좋아. 만나서 앞으로 어떻게 할지 이야기하자."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_036_Text",
+    "source": "친구3 : 빨리 와아!! 기다리고 있을게!"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_037_Text",
+    "source": "친구1 : 아, 맞다! 혹시 Y랑도 연락됐어?"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_038_Text",
+    "source": "플레이어 : Y? 아직인데. 왜?"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_039_Text",
+    "source": "친구2 : 걔가 예전에 읽었다던 소설 기억나?"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_040_Text",
+    "source": "친구2 : 아무래도 우리가 떨어진 세계가 그 소설이랑 관련 있는 것 같아."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_041_Text",
+    "source": "플레이어 : ...뭐? 그게 무슨 소리야?"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_042_Text",
+    "source": "[연결이 끊어졌습니다.]"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_043_Text",
+    "source": "갑자기 스마트폰 화면이 꺼졌다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_044_Text",
+    "source": "몇 번이고 전원을 눌러 봤지만 아무런 반응도 없었다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_045_Text",
+    "source": "...대체 무슨 일이 일어나고 있는 거지?"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_046_Text",
+    "source": "그 순간, 눈앞에 처음 보는 글자가 나타났다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_047_Text",
+    "source": "[시스템을 활성화합니다.]"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_048_Text",
+    "source": "[사용자 확인 완료.]"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_049_Text",
+    "source": "[상태 정보 동기화 완료.]"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_050_Text",
+    "source": "[새로운 퀘스트가 등록되었습니다.]"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_051_Text",
+    "source": "[퀘스트 01. 이세계에 온 친구]"
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_052_Text",
+    "source": "...상태창? 3년 동안 한 번도 본 적 없었는데."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_053_Text",
+    "source": "갑자기 나타난 상태창도, Y가 말한 소설도 신경 쓰인다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_054_Text",
+    "source": "하지만 지금은 그보다 중요한 일이 있다."
+  },
+  {
+    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
+    "key": "Line_055_Text",
+    "source": "우선 친구들부터 만나러 가자."
+  },
+  {
+    "namespace": "DT_IC_ProloguePresentation [86DCC769C3401B7A470490006ECB82C4]",
+    "key": "Default_NextPrompt",
+    "source": "G · 다음 대사"
+  },
+  {
+    "namespace": "DT_IC_ProloguePresentation [86DCC769C3401B7A470490006ECB82C4]",
+    "key": "Default_GamepadNextPrompt",
+    "source": "확인 버튼 · 다음 대사"
+  },
+  {
+    "namespace": "DT_IC_ProloguePresentation [86DCC769C3401B7A470490006ECB82C4]",
+    "key": "Default_SkipPrompt",
+    "source": "H 길게 누르기 · 프롤로그 건너뛰기"
+  },
+  {
+    "namespace": "DT_IC_ProloguePresentation [86DCC769C3401B7A470490006ECB82C4]",
+    "key": "Default_GamepadSkipPrompt",
+    "source": "Y / △ 길게 누르기 · 프롤로그 건너뛰기"
   }
 ]

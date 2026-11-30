@@ -234,6 +234,20 @@ bool UICLifeObjectUserComponent::HasClaim() const
     return Claim.IsValid() && ClaimedObject.IsValid() && Life && Life->IsClaimAlive(Claim);
 }
 
+bool UICLifeObjectUserComponent::ClaimHomeFurniture(AICLifeObjectActor& Object)
+{
+    if (HasClaim()) return GetClaimedObject() == &Object;
+    Candidates.Reset();
+    FSmartObjectSlotHandle Slot;
+    for (int32 Index = 0; Object.GetSlotHandle(Index, Slot); ++Index)
+    {
+        auto& Candidate = Candidates.AddDefaulted_GetRef();
+        Candidate.Object = &Object;
+        Candidate.SlotIndex = Index;
+    }
+    return ClaimBestCandidate();
+}
+
 AICLifeObjectActor* UICLifeObjectUserComponent::GetClaimedObject() const
 {
     return ClaimedObject.Get();
@@ -353,6 +367,9 @@ void UICLifeObjectUserComponent::StopPresentation()
 
 bool UICLifeObjectUserComponent::IsSleeping() const
 {
+    if (const AICLifeObjectActor* Object = GetClaimedObject(); bUsing && Object &&
+        Object->RegionID == TEXT("PLAYER_HOUSE") && Object->ObjectType == EICLifeObjectType::Bed)
+        return true;
     return GetFallback() == EICLifeFallback::SleepOnFloor && (bUsing || bFloorSleeping);
 }
 

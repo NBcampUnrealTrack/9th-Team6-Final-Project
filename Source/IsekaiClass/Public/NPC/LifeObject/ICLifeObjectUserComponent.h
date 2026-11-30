@@ -71,6 +71,7 @@ public:
     const TArray<FICLifeObjectCandidate>& GetCandidates() const { return Candidates; }
     /** 후보를 점수순으로 돌며 첫 번째로 예약에 성공한 슬롯을 잡는다. */
     bool ClaimBestCandidate();
+    bool ClaimHomeFurniture(AICLifeObjectActor& Object);
     UFUNCTION(BlueprintPure, Category="IC|Life") bool HasClaim() const;
     UFUNCTION(BlueprintPure, Category="IC|Life") AICLifeObjectActor* GetClaimedObject() const;
     /** 직전에 실제 사용을 시작한 오브젝트. 대안이 있으면 다음 후보에서 제외한다. */

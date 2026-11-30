@@ -1,5 +1,6 @@
 #include "NPC/Character/ICNPCBase.h"
 #include "Character/Animation/ICCharacterAnimInstance.h"
+#include "Character/Animation/ICCharacterAnimationProfile.h"
 #include "Character/Animation/ICFacialAnimationComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "UI/Framework/ICText.h"
@@ -11,6 +12,7 @@
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Time/ICTimeSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "Engine/SkeletalMesh.h"
 #include "StateTree.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -128,7 +130,31 @@ bool AICNPCBase::InitializeNPC(FName ID)
     Definition=*NPC;NPCDefinitionID=ID;GetCharacterMovement()->MaxWalkSpeed=ScheduleMoveSpeed;if(Kind==EICCharacterKind::Recruitable)EnableCombat(true,false);
     if(!InitializeState(ID))return false;
     AnimationProfile = Definition.AnimationProfile;
-    if(auto* CharacterMesh=Definition.Mesh.LoadSynchronous()){GetMesh()->SetSkeletalMesh(CharacterMesh);GetMesh()->SetRelativeTransform(Definition.MeshTransform);}
+    USkeletalMesh* CharacterMesh = Definition.Mesh.LoadSynchronous();
+    if (!CharacterMesh && !GetMesh()->GetSkeletalMeshAsset() && Definition.RegionID == TEXT("R01"))
+    {
+        const FString NPCID = ID.ToString();
+        const int32 Number = FCString::Atoi(*NPCID.Right(3));
+        if (Number >= 1 && Number <= 11 && NPCID == FString::Printf(TEXT("NPC_R01_%03d"), Number))
+        {
+            // The commissioning table can leave final appearances empty. Use the
+            // matching sample character while keeping the authored rows intact.
+            const FString MeshPath = FString::Printf(
+                TEXT("/Game/IsekaiClass/NPC/SampleNPC/R01/%s/SK_R01_%d.SK_R01_%d"), *NPCID, Number, Number);
+            CharacterMesh = LoadObject<USkeletalMesh>(nullptr, *MeshPath);
+            if (CharacterMesh && AnimationProfile.IsNull())
+            {
+                const FString ProfilePath = FString::Printf(
+                    TEXT("/Game/IsekaiClass/Animation/NPC/%s/DA_ANIM_%s.DA_ANIM_%s"), *NPCID, *NPCID, *NPCID);
+                AnimationProfile = TSoftObjectPtr<UICCharacterAnimationProfile>(FSoftObjectPath(ProfilePath));
+            }
+        }
+    }
+    if (CharacterMesh)
+    {
+        GetMesh()->SetSkeletalMesh(CharacterMesh);
+        GetMesh()->SetRelativeTransform(Definition.MeshTransform);
+    }
     if(auto* Anim=Definition.AnimationClass.LoadSynchronous())GetMesh()->SetAnimInstanceClass(Anim);
     RefreshFacialAnimation();
     RefreshWeaponAppearance();

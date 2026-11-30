@@ -1,0 +1,267 @@
+﻿아틀라스 ID,표기명,종류,투명 PNG
+gather-r01-01,길목가지풀,gather,assets/inventory-icons/gather/gather-r01-01.png
+gather-r01-02,해질풀꽃,gather,assets/inventory-icons/gather/gather-r01-02.png
+gather-r01-03,남빛갓버섯,gather,assets/inventory-icons/gather/gather-r01-03.png
+gather-r01-04,밤등버섯,gather,assets/inventory-icons/gather/gather-r01-04.png
+gather-r01-05,물실갈대,gather,assets/inventory-icons/gather/gather-r01-05.png
+gather-r01-06,산마당 노랑꽃,gather,assets/inventory-icons/gather/gather-r01-06.png
+ore-r01-01,마을길 수정,ore,assets/inventory-icons/ore/ore-r01-01.png
+ore-r01-02,낡은돌 금맥,ore,assets/inventory-icons/ore/ore-r01-02.png
+fish-r01-01,붉은눈 여울피라미,fish,assets/inventory-icons/fish/fish-r01-01.png
+fish-r01-02,마을줄무늬농어,fish,assets/inventory-icons/fish/fish-r01-02.png
+fish-r01-03,저녁검은눈,fish,assets/inventory-icons/fish/fish-r01-03.png
+gather-farm-01,볕단풀,gather,assets/inventory-icons/gather/gather-farm-01.png
+gather-farm-02,바람마디꽃,gather,assets/inventory-icons/gather/gather-farm-02.png
+gather-farm-03,마른꽃깃,gather,assets/inventory-icons/gather/gather-farm-03.png
+gather-farm-04,작업마당 갓버섯,gather,assets/inventory-icons/gather/gather-farm-04.png
+gather-farm-05,밭둑잎,gather,assets/inventory-icons/gather/gather-farm-05.png
+gather-farm-06,바구니열매,gather,assets/inventory-icons/gather/gather-farm-06.png
+ore-farm-01,흙벽 황정,ore,assets/inventory-icons/ore/ore-farm-01.png
+ore-farm-02,이랑 녹맥석,ore,assets/inventory-icons/ore/ore-farm-02.png
+fish-farm-01,볕들녘 잉어,fish,assets/inventory-icons/fish/fish-farm-01.png
+fish-farm-02,흙빛 둠벙어,fish,assets/inventory-icons/fish/fish-farm-02.png
+fish-farm-03,금동눈 모래어,fish,assets/inventory-icons/fish/fish-farm-03.png
+gather-r02-01,성문꽃,gather,assets/inventory-icons/gather/gather-r02-01.png
+gather-r02-02,창고뜰 약초,gather,assets/inventory-icons/gather/gather-r02-02.png
+gather-r02-03,남문 갈대순,gather,assets/inventory-icons/gather/gather-r02-03.png
+gather-r02-04,약속정원 꽃송이,gather,assets/inventory-icons/gather/gather-r02-04.png
+gather-r02-05,담장흔들꽃,gather,assets/inventory-icons/gather/gather-r02-05.png
+ore-r02-01,성벽 첨정석,ore,assets/inventory-icons/ore/ore-r02-01.png
+ore-r02-02,적새 인장석,ore,assets/inventory-icons/ore/ore-r02-02.png
+fish-r02-01,성문비단잉어,fish,assets/inventory-icons/fish/fish-r02-01.png
+fish-r02-02,장밋빛 성어,fish,assets/inventory-icons/fish/fish-r02-02.png
+fish-r02-03,남벽점무늬어,fish,assets/inventory-icons/fish/fish-r02-03.png
+gather-r03-01,파도흰꽃,gather,assets/inventory-icons/gather/gather-r03-01.png
+gather-r03-02,조개분홍꽃,gather,assets/inventory-icons/gather/gather-r03-02.png
+gather-r03-03,조수리본풀,gather,assets/inventory-icons/gather/gather-r03-03.png
+gather-r03-04,유리비늘해초,gather,assets/inventory-icons/gather/gather-r03-04.png
+gather-r03-05,잔물결 고사리,gather,assets/inventory-icons/gather/gather-r03-05.png
+gather-r03-06,파도에 밀려온 산호편,gather,assets/inventory-icons/gather/gather-r03-06.png
+ore-r03-01,파도뿔 청정,ore,assets/inventory-icons/ore/ore-r03-01.png
+ore-r03-02,푸른층 갯돌,ore,assets/inventory-icons/ore/ore-r03-02.png
+fish-r03-01,바람등 고등어,fish,assets/inventory-icons/fish/fish-r03-01.png
+fish-r03-02,장창꼬치고기,fish,assets/inventory-icons/fish/fish-r03-02.png
+fish-r03-03,귤빛 줄무늬어,fish,assets/inventory-icons/fish/fish-r03-03.png
+fish-r03-04,돛지느러미 해안어,fish,assets/inventory-icons/fish/fish-r03-04.png
+fish-r03-05,날개비늘 만새기,fish,assets/inventory-icons/fish/fish-r03-05.png
+fish-r03-06,먼바다 점대구,fish,assets/inventory-icons/fish/fish-r03-06.png
+gather-elf-01,옛집창문 넝쿨,gather,assets/inventory-icons/gather/gather-elf-01.png
+gather-elf-02,풀린담 덩굴,gather,assets/inventory-icons/gather/gather-elf-02.png
+gather-elf-03,이사길 꽃가지,gather,assets/inventory-icons/gather/gather-elf-03.png
+gather-elf-04,그늘쟁반버섯,gather,assets/inventory-icons/gather/gather-elf-04.png
+gather-elf-05,빈터 이끼,gather,assets/inventory-icons/gather/gather-elf-05.png
+ore-elf-01,유리 폐석,ore,assets/inventory-icons/ore/ore-elf-01.png
+ore-elf-02,옛뿌리 계문석,ore,assets/inventory-icons/ore/ore-elf-02.png
+fish-elf-01,옛집날개 나비고기,fish,assets/inventory-icons/fish/fish-elf-01.png
+fish-elf-02,네눈 여밭어,fish,assets/inventory-icons/fish/fish-elf-02.png
+fish-elf-03,옛항로 흰기어,fish,assets/inventory-icons/fish/fish-elf-03.png
+gather-jgl-01,비바늘고사리,gather,assets/inventory-icons/gather/gather-jgl-01.png
+gather-jgl-02,빗등고사리,gather,assets/inventory-icons/gather/gather-jgl-02.png
+gather-jgl-03,지붕부채잎,gather,assets/inventory-icons/gather/gather-jgl-03.png
+gather-jgl-04,젖은골 풀섬유,gather,assets/inventory-icons/gather/gather-jgl-04.png
+gather-jgl-05,심장덩굴잎,gather,assets/inventory-icons/gather/gather-jgl-05.png
+gather-jgl-06,우림굴곡뿌리,gather,assets/inventory-icons/gather/gather-jgl-06.png
+gather-jgl-07,우레자국버섯,gather,assets/inventory-icons/gather/gather-jgl-07.png
+ore-jgl-01,비갈래 정석,ore,assets/inventory-icons/ore/ore-jgl-01.png
+ore-jgl-02,고사리 옥맥,ore,assets/inventory-icons/ore/ore-jgl-02.png
+ore-jgl-03,우림 적갈정,ore,assets/inventory-icons/ore/ore-jgl-03.png
+fish-jgl-01,붉은등 거구어,fish,assets/inventory-icons/fish/fish-jgl-01.png
+fish-jgl-02,빗물칼니,fish,assets/inventory-icons/fish/fish-jgl-02.png
+fish-jgl-03,공작눈 정글농어,fish,assets/inventory-icons/fish/fish-jgl-03.png
+fish-jgl-04,먹구름 메기,fish,assets/inventory-icons/fish/fish-jgl-04.png
+fish-jgl-05,붉은원판어,fish,assets/inventory-icons/fish/fish-jgl-05.png
+gather-r04-01,진우골 새잎,gather,assets/inventory-icons/gather/gather-r04-01.png
+gather-r04-02,청깃 수풀순,gather,assets/inventory-icons/gather/gather-r04-02.png
+gather-r04-03,계곡벼이삭,gather,assets/inventory-icons/gather/gather-r04-03.png
+gather-r04-04,초행 매듭꽃,gather,assets/inventory-icons/gather/gather-r04-04.png
+gather-r04-05,혼례담 꽃가지,gather,assets/inventory-icons/gather/gather-r04-05.png
+gather-r04-06,매흔버섯,gather,assets/inventory-icons/gather/gather-r04-06.png
+ore-r04-01,골짜기 첨옥,ore,assets/inventory-icons/ore/ore-r04-01.png
+ore-r04-02,검집 마디광,ore,assets/inventory-icons/ore/ore-r04-02.png
+fish-r04-01,청관 바위어,fish,assets/inventory-icons/fish/fish-r04-01.png
+fish-r04-02,돌점 호위어,fish,assets/inventory-icons/fish/fish-r04-02.png
+fish-r04-03,먹비늘 원판어,fish,assets/inventory-icons/fish/fish-r04-03.png
+gather-snw-01,눈턱 솔단,gather,assets/inventory-icons/gather/gather-snw-01.png
+gather-snw-02,동짓길 열매덤불,gather,assets/inventory-icons/gather/gather-snw-02.png
+gather-snw-03,서릿종꽃,gather,assets/inventory-icons/gather/gather-snw-03.png
+gather-snw-04,백설 흰꽃,gather,assets/inventory-icons/gather/gather-snw-04.png
+gather-snw-05,잔서리버섯,gather,assets/inventory-icons/gather/gather-snw-05.png
+gather-snw-06,잿눈곁 버섯,gather,assets/inventory-icons/gather/gather-snw-06.png
+ore-snw-01,눈쐐기 빙정,ore,assets/inventory-icons/ore/ore-snw-01.png
+ore-snw-02,황맥 눈꽃석,ore,assets/inventory-icons/ore/ore-snw-02.png
+ore-snw-03,고개벽 푸른정,ore,assets/inventory-icons/ore/ore-snw-03.png
+fish-snw-01,서릿점 송어,fish,assets/inventory-icons/fish/fish-snw-01.png
+fish-snw-02,설원길 연어,fish,assets/inventory-icons/fish/fish-snw-02.png
+fish-snw-03,얼음그늘 창어,fish,assets/inventory-icons/fish/fish-snw-03.png
+gather-final-01,봉석 녹빛담쟁이,gather,assets/inventory-icons/gather/gather-final-01.png
+gather-final-02,등불골 균사꽃,gather,assets/inventory-icons/gather/gather-final-02.png
+gather-final-03,바깥문 뿌리편,gather,assets/inventory-icons/gather/gather-final-03.png
+ore-final-01,봉석 적흠광,ore,assets/inventory-icons/ore/ore-final-01.png
+ore-final-02,닫힌문 심층석,ore,assets/inventory-icons/ore/ore-final-02.png
+crop-r01-01,산골 밀,crop,assets/inventory-icons/crop/crop-r01-01.png
+crop-r01-01-seed,산골 밀 씨앗,seed,assets/inventory-icons/seed/crop-r01-01-seed.png
+crop-r01-02,고랑 딸기,crop,assets/inventory-icons/crop/crop-r01-02.png
+crop-r01-02-seed,고랑 딸기 씨앗,seed,assets/inventory-icons/seed/crop-r01-02-seed.png
+crop-farm-01,들녘 당근,crop,assets/inventory-icons/crop/crop-farm-01.png
+crop-farm-01-seed,들녘 당근 씨앗,seed,assets/inventory-icons/seed/crop-farm-01-seed.png
+crop-farm-02,밭둑 비트,crop,assets/inventory-icons/crop/crop-farm-02.png
+crop-farm-02-seed,밭둑 비트 씨앗,seed,assets/inventory-icons/seed/crop-farm-02-seed.png
+crop-r02-01,영지 토마토,crop,assets/inventory-icons/crop/crop-r02-01.png
+crop-r02-01-seed,영지 토마토 씨앗,seed,assets/inventory-icons/seed/crop-r02-01-seed.png
+crop-r02-02,성벽 해바라기,crop,assets/inventory-icons/crop/crop-r02-02.png
+crop-r02-02-seed,성벽 해바라기 씨앗,seed,assets/inventory-icons/seed/crop-r02-02-seed.png
+crop-r03-01,바닷볕 수박,crop,assets/inventory-icons/crop/crop-r03-01.png
+crop-r03-01-seed,바닷볕 수박 씨앗,seed,assets/inventory-icons/seed/crop-r03-01-seed.png
+crop-elf-01,옛집 유채,crop,assets/inventory-icons/crop/crop-elf-01.png
+crop-elf-01-seed,옛집 유채 씨앗,seed,assets/inventory-icons/seed/crop-elf-01-seed.png
+crop-jgl-01,우기호박,crop,assets/inventory-icons/crop/crop-jgl-01.png
+crop-jgl-01-seed,우기호박 씨앗,seed,assets/inventory-icons/seed/crop-jgl-01-seed.png
+crop-r04-01,계곡무,crop,assets/inventory-icons/crop/crop-r04-01.png
+crop-r04-01-seed,계곡무 씨앗,seed,assets/inventory-icons/seed/crop-r04-01-seed.png
+crop-snw-01,눈밭감자,crop,assets/inventory-icons/crop/crop-snw-01.png
+crop-snw-01-seed,눈밭감자 씨앗,seed,assets/inventory-icons/seed/crop-snw-01-seed.png
+ranch-r01-r04-01,닭,ranch,assets/inventory-icons/ranch/ranch-r01-r04-01.png
+ranch-farm-01,소,ranch,assets/inventory-icons/ranch/ranch-farm-01.png
+ranch-r04-01,돼지,ranch,assets/inventory-icons/ranch/ranch-r04-01.png
+ranch-snw-01,양,ranch,assets/inventory-icons/ranch/ranch-snw-01.png
+SWORD-01,들길 장검,weapon,assets/inventory-icons/weapon/sword-01.png
+SWORD-02,영지 호위검,weapon,assets/inventory-icons/weapon/sword-02.png
+SWORD-03,무림 직검,weapon,assets/inventory-icons/weapon/sword-03.png
+SWORD-04,고갯길 외날도,weapon,assets/inventory-icons/weapon/sword-04.png
+SWORD-05,문장식 장검,weapon,assets/inventory-icons/weapon/sword-05.png
+SWORD-06,여로의 장검,weapon,assets/inventory-icons/weapon/sword-06.png
+SWORD-07,봉석 그림자도,weapon,assets/inventory-icons/weapon/sword-07.png
+SWORD-08,옛 해안검,weapon,assets/inventory-icons/weapon/sword-08.png
+SWORD-09,서리턱 대검,weapon,assets/inventory-icons/weapon/sword-09.png
+SWORD-10,회랑 세검,weapon,assets/inventory-icons/weapon/sword-10.png
+BOW-01,산골 짧은활,weapon,assets/inventory-icons/weapon/bow-01.png
+BOW-02,이랑 누름활,weapon,assets/inventory-icons/weapon/bow-02.png
+BOW-03,연무장 활,weapon,assets/inventory-icons/weapon/bow-03.png
+BOW-04,초소나뭇결 활,weapon,assets/inventory-icons/weapon/bow-04.png
+BOW-05,물결 짧은활,weapon,assets/inventory-icons/weapon/bow-05.png
+BOW-06,성문 사수활,weapon,assets/inventory-icons/weapon/bow-06.png
+BOW-07,리조트 유선궁,weapon,assets/inventory-icons/weapon/bow-07.png
+BOW-08,정글 매듭궁,weapon,assets/inventory-icons/weapon/bow-08.png
+BOW-09,수정 깃궁,weapon,assets/inventory-icons/weapon/bow-09.png
+BOW-10,설빙 각궁,weapon,assets/inventory-icons/weapon/bow-10.png
+STAFF-01,별가루 홀,weapon,assets/inventory-icons/weapon/staff-01.png
+STAFF-02,반달 초점봉,weapon,assets/inventory-icons/weapon/staff-02.png
+STAFF-03,비축전 지팡이,weapon,assets/inventory-icons/weapon/staff-03.png
+STAFF-04,길찾기 지팡이,weapon,assets/inventory-icons/weapon/staff-04.png
+STAFF-05,옛가지 술봉,weapon,assets/inventory-icons/weapon/staff-05.png
+STAFF-06,불씨 방랑봉,weapon,assets/inventory-icons/weapon/staff-06.png
+STAFF-07,새뼈 각인봉,weapon,assets/inventory-icons/weapon/staff-07.png
+STAFF-08,서릿결 촉매봉,weapon,assets/inventory-icons/weapon/staff-08.png
+STAFF-09,검은별 시전봉,weapon,assets/inventory-icons/weapon/staff-09.png
+STAFF-10,봉용전 그늘봉,weapon,assets/inventory-icons/weapon/staff-10.png
+WAND-01,따뜻한해 의식봉,weapon,assets/inventory-icons/weapon/wand-01.png
+WAND-02,손돌 치유봉,weapon,assets/inventory-icons/weapon/wand-02.png
+WAND-03,바다매듭 치유봉,weapon,assets/inventory-icons/weapon/wand-03.png
+WAND-04,빛장식 물결봉,weapon,assets/inventory-icons/weapon/wand-04.png
+WAND-05,심홍 침상봉,weapon,assets/inventory-icons/weapon/wand-05.png
+WAND-06,산뜻한수정 봉,weapon,assets/inventory-icons/weapon/wand-06.png
+WAND-07,쉼터 순환봉,weapon,assets/inventory-icons/weapon/wand-07.png
+WAND-08,긴숨 의식봉,weapon,assets/inventory-icons/weapon/wand-08.png
+WAND-09,새벽날개 봉,weapon,assets/inventory-icons/weapon/wand-09.png
+WAND-10,성벽 장례의식봉,weapon,assets/inventory-icons/weapon/wand-10.png
+ITEM-01,단단한 나무살,recipe,assets/inventory-icons/recipe/item-01.png
+ITEM-02,엮은 풀실,recipe,assets/inventory-icons/recipe/item-02.png
+ITEM-03,금맥 연마편,recipe,assets/inventory-icons/recipe/item-03.png
+ITEM-04,따뜻한 산골 식빵,recipe,assets/inventory-icons/recipe/item-04.png
+ITEM-05,해질풀 차,recipe,assets/inventory-icons/recipe/item-05.png
+ITEM-06,고랑 딸기 과자,recipe,assets/inventory-icons/recipe/item-06.png
+ITEM-07,첫 무기 +1 연마,recipe,assets/inventory-icons/recipe/item-07.png
+ITEM-08,출하 보존빵,recipe,assets/inventory-icons/recipe/item-08.png
+ITEM-09,비트 반죽 구움과자,recipe,assets/inventory-icons/recipe/item-09.png
+ITEM-10,곡물 운반 보따리,recipe,assets/inventory-icons/recipe/item-10.png
+ITEM-11,영지 연마제,recipe,assets/inventory-icons/recipe/item-11.png
+ITEM-12,성문 응급약,recipe,assets/inventory-icons/recipe/item-12.png
+ITEM-13,영지 무기 +3 연마,recipe,assets/inventory-icons/recipe/item-13.png
+ITEM-14,해안 방수사,recipe,assets/inventory-icons/recipe/item-14.png
+ITEM-15,바닷길 생선 꾸러미,recipe,assets/inventory-icons/recipe/item-15.png
+ITEM-16,수박 과즙,recipe,assets/inventory-icons/recipe/item-16.png
+ITEM-17,폐허 보존끈,recipe,assets/inventory-icons/recipe/item-17.png
+ITEM-18,유채 윤활병,recipe,assets/inventory-icons/recipe/item-18.png
+ITEM-19,우림 직조끈,recipe,assets/inventory-icons/recipe/item-19.png
+ITEM-20,우기 화물 포장,recipe,assets/inventory-icons/recipe/item-20.png
+ITEM-21,우림 호박과자,recipe,assets/inventory-icons/recipe/item-21.png
+ITEM-22,정글 약초 물병,recipe,assets/inventory-icons/recipe/item-22.png
+ITEM-23,무림 가죽감개,recipe,assets/inventory-icons/recipe/item-23.png
+ITEM-24,계곡무 장아찌,recipe,assets/inventory-icons/recipe/item-24.png
+ITEM-25,혼례복 수선 꾸러미,recipe,assets/inventory-icons/recipe/item-25.png
+ITEM-26,문중 무기 +5 연마,recipe,assets/inventory-icons/recipe/item-26.png
+ITEM-27,눈길 보온끈,recipe,assets/inventory-icons/recipe/item-27.png
+ITEM-28,설원 강철편,recipe,assets/inventory-icons/recipe/item-28.png
+ITEM-29,설원 감자 구움빵,recipe,assets/inventory-icons/recipe/item-29.png
+ITEM-30,설원 무기 +7 연마,recipe,assets/inventory-icons/recipe/item-30.png
+ITEM-31,봉돌 수리편,recipe,assets/inventory-icons/recipe/item-31.png
+ITEM-32,봉용전 무기 +9 연마,recipe,assets/inventory-icons/recipe/item-32.png
+GIFT-01,용사의 아침 식빵,recipe,assets/inventory-icons/recipe/gift-01.png
+GIFT-02,영애의 장미 과자,recipe,assets/inventory-icons/recipe/gift-02.png
+GIFT-03,엘프의 세계수 과즙,recipe,assets/inventory-icons/recipe/gift-03.png
+GIFT-04,소가주의 따뜻한 차,recipe,assets/inventory-icons/recipe/gift-04.png
+material-01,목공 자투리,material,assets/inventory-icons/material/material-01.png
+material-02,음용수,material,assets/inventory-icons/material/material-02.png
+material-03,조리용 소금,material,assets/inventory-icons/material/material-03.png
+material-04,꼬마룡 비늘,material,assets/inventory-icons/material/material-04.png
+material-05,실사룡 비늘,material,assets/inventory-icons/material/material-05.png
+material-06,공동 축사 가죽 조각,material,assets/inventory-icons/material/material-06.png
+material-07,설원 양털,material,assets/inventory-icons/material/material-07.png
+ranch-product-01,달걀,ranch-product,assets/inventory-icons/ranch-product/ranch-product-01.png
+ranch-product-02,우유,ranch-product,assets/inventory-icons/ranch-product/ranch-product-02.png
+ranch-product-03,돼지고기,ranch-product,assets/inventory-icons/ranch-product/ranch-product-03.png
+ranch-product-04,양털,ranch-product,assets/inventory-icons/ranch-product/ranch-product-04.png
+ranch-product-05,닭고기,ranch-product,assets/inventory-icons/ranch-product/ranch-product-05.png
+R01-DR1-essence,고운밀 용 정수,essence,assets/inventory-icons/essence/r01-dr1-essence.png
+R01-DR2-essence,숲단추 용 정수,essence,assets/inventory-icons/essence/r01-dr2-essence.png
+R01-DR3-essence,자줏잎 용 정수,essence,assets/inventory-icons/essence/r01-dr3-essence.png
+R01-DR4-essence,나무구슬 용 정수,essence,assets/inventory-icons/essence/r01-dr4-essence.png
+R01-DR5-essence,들꽃눈 용 정수,essence,assets/inventory-icons/essence/r01-dr5-essence.png
+FARM-DR1-essence,여문이삭 용 정수,essence,assets/inventory-icons/essence/farm-dr1-essence.png
+FARM-DR2-essence,볕자리 용 정수,essence,assets/inventory-icons/essence/farm-dr2-essence.png
+FARM-DR3-essence,초록씨앗 용 정수,essence,assets/inventory-icons/essence/farm-dr3-essence.png
+FARM-DR4-essence,삽머리 용 정수,essence,assets/inventory-icons/essence/farm-dr4-essence.png
+FARM-DR5-essence,흙낟알 용 정수,essence,assets/inventory-icons/essence/farm-dr5-essence.png
+R02-DR1-essence,창고인장 용 정수,essence,assets/inventory-icons/essence/r02-dr1-essence.png
+R02-DR2-essence,검은망루 용 정수,essence,assets/inventory-icons/essence/r02-dr2-essence.png
+R02-DR3-essence,붉은밀랍 용 정수,essence,assets/inventory-icons/essence/r02-dr3-essence.png
+R02-DR4-essence,문장발굽 용 정수,essence,assets/inventory-icons/essence/r02-dr4-essence.png
+R02-DR5-essence,금장 용 정수,essence,assets/inventory-icons/essence/r02-dr5-essence.png
+R03-DR1-essence,파란돛 용 정수,essence,assets/inventory-icons/essence/r03-dr1-essence.png
+R03-DR2-essence,물비늘 용 정수,essence,assets/inventory-icons/essence/r03-dr2-essence.png
+R03-DR3-essence,빛물살 용 정수,essence,assets/inventory-icons/essence/r03-dr3-essence.png
+R03-DR4-essence,물결귀 용 정수,essence,assets/inventory-icons/essence/r03-dr4-essence.png
+R03-DR5-essence,귤머리 용 정수,essence,assets/inventory-icons/essence/r03-dr5-essence.png
+ELF-DR1-essence,잿잎 유령용 정수,essence,assets/inventory-icons/essence/elf-dr1-essence.png
+ELF-DR2-essence,빈대문 뿔용 정수,essence,assets/inventory-icons/essence/elf-dr2-essence.png
+ELF-DR3-essence,유물눈 용 정수,essence,assets/inventory-icons/essence/elf-dr3-essence.png
+ELF-DR4-essence,이끼무늬 용 정수,essence,assets/inventory-icons/essence/elf-dr4-essence.png
+ELF-DR5-essence,작은열쇠 용 정수,essence,assets/inventory-icons/essence/elf-dr5-essence.png
+JGL-DR1-essence,빗잎 용 정수,essence,assets/inventory-icons/essence/jgl-dr1-essence.png
+JGL-DR2-essence,풀빛창끝 용 정수,essence,assets/inventory-icons/essence/jgl-dr2-essence.png
+JGL-DR3-essence,수풀가면 용 정수,essence,assets/inventory-icons/essence/jgl-dr3-essence.png
+JGL-DR4-essence,우기눈 용 정수,essence,assets/inventory-icons/essence/jgl-dr4-essence.png
+JGL-DR5-essence,고목뿔 용 정수,essence,assets/inventory-icons/essence/jgl-dr5-essence.png
+R04-DR1-essence,먹검 용 정수,essence,assets/inventory-icons/essence/r04-dr1-essence.png
+R04-DR2-essence,자오뿔 용 정수,essence,assets/inventory-icons/essence/r04-dr2-essence.png
+R04-DR3-essence,흰검집 용 정수,essence,assets/inventory-icons/essence/r04-dr3-essence.png
+R04-DR4-essence,쌍매듭 용 정수,essence,assets/inventory-icons/essence/r04-dr4-essence.png
+R04-DR5-essence,벼린끝 용 정수,essence,assets/inventory-icons/essence/r04-dr5-essence.png
+SNW-DR1-essence,고드름날개 용 정수,essence,assets/inventory-icons/essence/snw-dr1-essence.png
+SNW-DR2-essence,눈감개 용 정수,essence,assets/inventory-icons/essence/snw-dr2-essence.png
+SNW-DR3-essence,청서리뿔 용 정수,essence,assets/inventory-icons/essence/snw-dr3-essence.png
+SNW-DR4-essence,얼음고리 용 정수,essence,assets/inventory-icons/essence/snw-dr4-essence.png
+SNW-DR5-essence,하얀고갯길 용 정수,essence,assets/inventory-icons/essence/snw-dr5-essence.png
+FINAL-DR1-essence,봉석 먹빛용 정수,essence,assets/inventory-icons/essence/final-dr1-essence.png
+FINAL-DR2-essence,밤바위 용 정수,essence,assets/inventory-icons/essence/final-dr2-essence.png
+FINAL-DR3-essence,구리뿔 용 정수,essence,assets/inventory-icons/essence/final-dr3-essence.png
+FINAL-DR4-essence,봉등뱀날개 용 정수,essence,assets/inventory-icons/essence/final-dr4-essence.png
+FINAL-DR5-essence,어둠고리 용 정수,essence,assets/inventory-icons/essence/final-dr5-essence.png
+BOSS-01-essence,성벽의 폭군 정수,essence,assets/inventory-icons/essence/boss-01-essence.png
+BOSS-02-essence,외해의 악몽 정수,essence,assets/inventory-icons/essence/boss-02-essence.png
+BOSS-03-essence,우기의 공포룡 정수,essence,assets/inventory-icons/essence/boss-03-essence.png
+BOSS-04-essence,검은골의 포식룡 정수,essence,assets/inventory-icons/essence/boss-04-essence.png
+BOSS-05-essence,광룡 · 검정 팔레트 정수,essence,assets/inventory-icons/essence/boss-05-essence.png
+growth-book-01,초급 성장의 서,growth,assets/inventory-icons/growth/growth-book-01.png
+growth-book-02,중급 성장의 서,growth,assets/inventory-icons/growth/growth-book-02.png
+growth-book-03,고급 성장의 서,growth,assets/inventory-icons/growth/growth-book-03.png

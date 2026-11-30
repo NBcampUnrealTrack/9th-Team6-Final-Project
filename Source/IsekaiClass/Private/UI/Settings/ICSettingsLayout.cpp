@@ -29,7 +29,7 @@ FText ICSettingsLayout::ControllerHelp(int32 Layout)
 
 const TArray<FText>& ICSettingsLayout::Tabs()
 {
-    static const TArray<FText> Values={LOCTEXT("TabCombat","전투"),LOCTEXT("TabControls","조작 · 키 설정"),LOCTEXT("TabGraphics","그래픽 · 화면"),LOCTEXT("TabAudio","오디오"),LOCTEXT("TabOther","기타")};return Values;
+    static const TArray<FText> Values={LOCTEXT("TabCombat","전투"),LOCTEXT("TabControls","조작 · 키 설정"),LOCTEXT("TabGraphics","그래픽 · 화면"),LOCTEXT("TabAudio","오디오"),LOCTEXT("TabOther","언어 · 기타")};return Values;
 }
 const TArray<FICSettingSpec>& ICSettingsLayout::Specs()
 {
@@ -84,9 +84,10 @@ const TArray<FICSettingSpec>& ICSettingsLayout::Specs()
         Slider(TEXT("VoiceVolume"),3,LOCTEXT("VoiceVolume","음성"),LOCTEXT("VoiceVolumeHelp","음성 사운드 클래스의 음량입니다."),0,1,.01);
         Slider(TEXT("UIVolume"),3,LOCTEXT("UIVolume","UI 효과음"),LOCTEXT("UIVolumeHelp","메뉴 선택과 버튼 사운드의 음량입니다."),0,1,.01);
         Toggle(TEXT("bMuteUnfocused"),3,LOCTEXT("MuteUnfocused","백그라운드에서 음소거"),LOCTEXT("MuteUnfocusedHelp","다른 창으로 전환하면 게임 소리를 끕니다."));
+        Choice(TEXT("LanguageIndex"),4,LOCTEXT("Language","언어"),LOCTEXT("LanguageHelp","한국어, 영어, 일본어 표시를 전환합니다."),
+            {FText::AsCultureInvariant(TEXT("한국어")),FText::AsCultureInvariant(TEXT("English")),FText::AsCultureInvariant(TEXT("日本語"))},{0,1,2});
         Slider(TEXT("UIScale"),4,LOCTEXT("UIScale","HUD · 메뉴 글자 크기"),LOCTEXT("UIScaleHelp","HUD와 메뉴 안내 문구를 75%~130% 크기로 조절합니다."),.75,1.3,.05);
         Toggle(TEXT("bShowFPS"),4,LOCTEXT("FPS","FPS 표시"),LOCTEXT("FPSHelp","현재 렌더링 프레임 수를 표시합니다."));
-        Choice(TEXT("LanguageIndex"),4,LOCTEXT("Language","언어"),LOCTEXT("LanguageHelp","한국어와 영어 표시를 전환합니다."),{LOCTEXT("Korean","한국어"),LOCTEXT("English","English")},{0,1});
         Choice(TEXT("InputDeviceMode"),1,LOCTEXT("InputDevice","조작 장치 표시"),LOCTEXT("InputDeviceHelp","자동 전환 또는 키보드/컨트롤러 안내를 선택합니다."),{LOCTEXT("AutoInput","자동"),LOCTEXT("KeyboardMouse","키보드 / 마우스"),LOCTEXT("GamepadInput","컨트롤러")},{0,1,2});
         Choice(TEXT("GamepadLayout"),1,LOCTEXT("GamepadLayout","컨트롤러 버튼 배치"),LOCTEXT("GamepadLayoutHelpXbox","기본 Xbox 배치 또는 Nintendo 배치를 선택합니다."),{FText::FromString(TEXT("Xbox")),FText::FromString(TEXT("Nintendo"))},{1,0});
         return Out;

@@ -53,4 +53,6 @@ private:
     int32 PresentedStage=INDEX_NONE;
     UFUNCTION() void GameTimeJumped(double From,double To);
     void EnsureNaturalCrop();
+protected:
+    double PlantingGroundOffset = 0;
 };

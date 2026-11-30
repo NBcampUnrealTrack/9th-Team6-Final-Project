@@ -46,7 +46,6 @@ private:
     UPROPERTY(Transient) TObjectPtr<AICCraftingStation> Workstation;
     TArray<FName> Recipes;
     bool bOpen=false;
-    bool bEnhancing=false;
     float RefreshAt=0;
     void RefreshList();
     void RefreshDetails();

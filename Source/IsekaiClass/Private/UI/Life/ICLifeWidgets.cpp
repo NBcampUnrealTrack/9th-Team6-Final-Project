@@ -20,11 +20,14 @@
 #include "Codex/ICCodexSubsystem.h"
 #include "Life/World/ICLifeActor.h"
 #include "Life/Production/ICGatheringSubsystem.h"
+#include "Life/Production/ICPlayerLifeComponent.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Data/Text/ICLocalization.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "TimerManager.h"
+#include "HAL/PlatformTime.h"
 
 namespace ICExpandedLifeUI
 {
@@ -54,6 +57,66 @@ void UICLifeChoiceButton::Configure(int32 Index,FText Caption)
 bool UICSleepFadeWidget::BuildLayout(UWidgetTree* Tree)
 {auto* Black=Tree->ConstructWidget<UBorder>();Black->SetBrushColor(FLinearColor::Black);Tree->RootWidget=Black;return true;}
 void UICSleepFadeWidget::NativeOnInitialized(){Super::NativeOnInitialized();}
+
+void UICSleepSummaryWidget::NativeOnInitialized()
+{
+    Super::NativeOnInitialized();
+    using namespace ICExpandedLifeUI;
+    auto* Root = WidgetTree->ConstructWidget<UOverlay>();
+    WidgetTree->RootWidget = Root;
+    auto* Card = WidgetTree->ConstructWidget<UBorder>();
+    Card->SetPadding(FMargin(32, 15));
+    Card->SetBrushColor(FLinearColor(.026f, .04f, .062f, .96f));
+    auto* Placement = Root->AddChildToOverlay(Card);
+    Placement->SetHorizontalAlignment(HAlign_Center);
+    Placement->SetVerticalAlignment(VAlign_Top);
+    Placement->SetPadding(FMargin(0, 56, 0, 0));
+    auto* Lines = WidgetTree->ConstructWidget<UVerticalBox>();
+    Card->SetContent(Lines);
+    auto* Clock = LifeLabel(WidgetTree, TEXT("TXT_SleepTimeRange"), FText::GetEmpty(), 30);
+    auto* Duration = LifeLabel(WidgetTree, TEXT("TXT_SleepDuration"), FText::GetEmpty(), 16);
+    auto* Recovery = LifeLabel(WidgetTree, TEXT("TXT_SleepRecovery"), FText::GetEmpty(), 18);
+    for (auto* Label : {Clock, Duration, Recovery})
+    {
+        Label->SetJustification(ETextJustify::Center);
+        Label->SetAutoWrapText(false);
+        LifeRow(Lines, Label, Label == Recovery ? 0 : 5);
+    }
+    Clock->SetFont(ICFrontendLayout::Font(30, true));
+    Duration->SetColorAndOpacity(FLinearColor(.74f, .82f, .90f));
+    Recovery->SetColorAndOpacity(FLinearColor(.56f, .89f, .74f));
+    SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+UICSleepSummaryWidget* UICSleepSummaryWidget::Show(AICPlayerController& Player, const FICSleepSummary& Summary)
+{
+    auto* Widget = CreateWidget<UICSleepSummaryWidget>(&Player, StaticClass());
+    if (!Widget) return nullptr;
+    const auto TimeOfDay = [](double GameMinute)
+    {
+        const int32 Minute = FMath::FloorToInt(FMath::Fmod(FMath::Max(0., GameMinute), 1440.));
+        return FText::AsCultureInvariant(FString::Printf(TEXT("%02d:%02d"), Minute / 60, Minute % 60));
+    };
+    using namespace ICExpandedLifeUI;
+    LifeCaption(Widget, TEXT("TXT_SleepTimeRange"),
+        FText::Format(INVTEXT("{0} → {1}"), TimeOfDay(Summary.StartGameMinute), TimeOfDay(Summary.EndGameMinute)));
+    const int64 SleptMinutes = FMath::RoundToInt64(FMath::Max(0., Summary.EndGameMinute - Summary.StartGameMinute));
+    LifeCaption(Widget, TEXT("TXT_SleepDuration"), FText::Format(
+        ICLocalization::Localize(NSLOCTEXT("ICSleepSummary", "Duration", "수면 {0}시간 {1}분")),
+        FText::AsNumber(SleptMinutes / 60), FText::AsNumber(SleptMinutes % 60)));
+    const FNumberFormattingOptions RecoveryFormat = FNumberFormattingOptions().SetMaximumFractionalDigits(1);
+    LifeCaption(Widget, TEXT("TXT_SleepRecovery"), FText::Format(
+        ICLocalization::Localize(NSLOCTEXT("ICSleepSummary", "Recovery", "HP {0} 증가   ·   SP {1} 증가")),
+        FText::AsNumber(Summary.RecoveredHP, &RecoveryFormat), FText::AsNumber(Summary.RecoveredSP, &RecoveryFormat)));
+    Widget->DismissAt = FPlatformTime::Seconds() + 3.;
+    return Widget->AddToPlayerScreen(99) ? Widget : nullptr;
+}
+
+void UICSleepSummaryWidget::NativeTick(const FGeometry& Geometry, float DeltaSeconds)
+{
+    Super::NativeTick(Geometry, DeltaSeconds);
+    if (DismissAt > 0 && FPlatformTime::Seconds() >= DismissAt) RemoveFromParent();
+}
 
 bool UICSeedPickerWidget::BuildLayout(UWidgetTree* Tree)
 {

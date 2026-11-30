@@ -8,6 +8,7 @@
 class UWidgetTree;
 class AICPlayerController;
 class AICLifeActor;
+struct FICSleepSummary;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FICLifeChoice,int32,Index);
 
 UCLASS()
@@ -26,6 +27,19 @@ class ISEKAICLASS_API UICSleepFadeWidget : public UUserWidget
     GENERATED_BODY()
 public: static bool BuildLayout(UWidgetTree* Tree);
 protected: virtual void NativeOnInitialized() override;
+};
+
+UCLASS()
+class ISEKAICLASS_API UICSleepSummaryWidget : public UUserWidget
+{
+    GENERATED_BODY()
+public:
+    static UICSleepSummaryWidget* Show(AICPlayerController& Player, const FICSleepSummary& Summary);
+protected:
+    virtual void NativeOnInitialized() override;
+    virtual void NativeTick(const FGeometry& Geometry, float DeltaSeconds) override;
+private:
+    double DismissAt = 0;
 };
 UCLASS(Blueprintable)
 class ISEKAICLASS_API UICSeedPickerWidget : public UUserWidget

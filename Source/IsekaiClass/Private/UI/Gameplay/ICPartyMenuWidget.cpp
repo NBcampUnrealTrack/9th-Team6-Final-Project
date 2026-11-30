@@ -1,4 +1,7 @@
 #include "UI/Gameplay/ICPartyMenuWidget.h"
+#include "UI/Codex/ICPetActivitiesWidget.h"
+#include "Data/Text/ICLocalization.h"
+#include "Components/WidgetSwitcher.h"
 #include "Codex/ICCodexSubsystem.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "Data/Rows/Character/ICCharacterProfileRow.h"
@@ -65,7 +68,22 @@ bool UICPartyPortraitWidget::BuildLayout(UWidgetTree* Tree)
 void UICPartyPortraitWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
-    if(auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Select"))))Button->OnClicked.AddUniqueDynamic(this,&ThisClass::Pick);
+    if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_Select"))))
+    {
+        Button->OnClicked.AddUniqueDynamic(this, &ThisClass::Pick);
+        if (auto* Image = Cast<UImage>(Button->GetContent()))
+        {
+            Button->RemoveChild(Image);
+            auto* Content = WidgetTree->ConstructWidget<UHorizontalBox>();
+            Content->AddChildToHorizontalBox(Sized(WidgetTree, Image, 42, 42))->SetPadding(FMargin(5, 3, 10, 3));
+            auto* Name = Text(WidgetTree, TEXT("MemberCaption"), FText::GetEmpty(), 16);
+            Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+            auto* Label = Content->AddChildToHorizontalBox(Name);
+            Label->SetVerticalAlignment(VAlign_Center);
+            Label->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+            CastChecked<UButtonSlot>(Button->SetContent(Content))->SetHorizontalAlignment(HAlign_Fill);
+        }
+    }
 }
 void UICPartyPortraitWidget::Present(int32 Index,FName ID,UTexture2D* Portrait,bool Selected)
 {
@@ -73,9 +91,14 @@ void UICPartyPortraitWidget::Present(int32 Index,FName ID,UTexture2D* Portrait,b
     if(auto* Image=Cast<UImage>(GetWidgetFromName(TEXT("IMG_Portrait"))))
     {Image->SetBrushFromTexture(Portrait);Image->SetVisibility(Portrait?ESlateVisibility::HitTestInvisible:ESlateVisibility::Hidden);}
     if(auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Select"))))
-        Button->SetBackgroundColor(Selected?FLinearColor(1,.74f,.3f):FLinearColor(.16f,.21f,.3f));
+        Button->SetBackgroundColor(Selected?FLinearColor(.93f,.72f,.34f):FLinearColor(.12f,.18f,.25f));
+    if (auto* Label = Cast<UTextBlock>(GetWidgetFromName(TEXT("MemberCaption"))); Label && GetGameInstance())
+    {
+        Label->SetText(GetGameInstance()->GetSubsystem<UICCodexSubsystem>()->CharacterName(ID));
+        Label->SetColorAndOpacity(Selected ? FLinearColor(.07f, .06f, .045f) : FLinearColor(.91f, .93f, .97f));
+    }
     if(auto* Box=Cast<USizeBox>(GetParent()))
-    {Box->SetWidthOverride(Selected?104:80);Box->SetHeightOverride(Selected?104:80);}
+    {Box->SetWidthOverride(Selected?216:204);Box->SetHeightOverride(Selected?56:52);}
 }
 void UICPartyPortraitWidget::Pick(){OnPicked.Broadcast(MemberIndex);}
 
@@ -143,9 +166,58 @@ UICPartyMenuWidget::UICPartyMenuWidget(const FObjectInitializer& Initializer):Su
 void UICPartyMenuWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
+    if (auto* Original = WidgetTree->RootWidget.Get(); Original && GetOwningPlayer())
+    {
+        if (auto* Roster = Cast<UVerticalBox>(GetWidgetFromName(TEXT("PortraitList"))))
+        {
+            if (auto* Width = Cast<USizeBox>(Roster->GetParent())) Width->SetWidthOverride(226);
+            auto* Heading = Text(WidgetTree, NAME_None, ICLocalization::Localize(FText::FromString(TEXT("파티원"))), 17);
+            Roster->InsertChildAt(0, Heading);
+        }
+        auto* Shell = WidgetTree->ConstructWidget<UVerticalBox>();
+        WidgetTree->RootWidget = Shell;
+        auto* Tabs = WidgetTree->ConstructWidget<UHorizontalBox>();
+        Add(Shell, Tabs, 9);
+        const TCHAR* Captions[] = {TEXT("편성"), TEXT("스킬"), TEXT("추적")};
+        const FName Functions[] = {GET_FUNCTION_NAME_CHECKED(ThisClass, OpenFormation),
+            GET_FUNCTION_NAME_CHECKED(ThisClass, OpenSkills), GET_FUNCTION_NAME_CHECKED(ThisClass, OpenTracking)};
+        for (int32 Index = 0; Index < 3; ++Index)
+        {
+            auto* Tab = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), FName(*FString::Printf(TEXT("PartyPage%d"), Index)));
+            Tab->SetContent(Text(WidgetTree, NAME_None, ICLocalization::Localize(FText::FromString(Captions[Index])), 18));
+            auto* TabSlot = Tabs->AddChildToHorizontalBox(Tab);
+            TabSlot->SetPadding(FMargin(0, 0, 8, 0));
+            TabSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+            FScriptDelegate Handler;
+            Handler.BindUFunction(this, Functions[Index]);
+            Tab->OnClicked.AddUnique(Handler);
+        }
+        PartyPages = WidgetTree->ConstructWidget<UWidgetSwitcher>();
+        Shell->AddChildToVerticalBox(PartyPages)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        PartyPages->AddChild(Original);
+        PlayerSkills = UICPetActivitiesWidget::Create(GetOwningPlayer(), EICPetPanel::Skills);
+        PetTracking = UICPetActivitiesWidget::Create(GetOwningPlayer(), EICPetPanel::Tracking);
+        PetEquipment = UICPetActivitiesWidget::Create(GetOwningPlayer(), EICPetPanel::Equipment);
+        if (PlayerSkills) PartyPages->AddChild(PlayerSkills);
+        if (PetTracking) PartyPages->AddChild(PetTracking);
+        if (PetEquipment)
+            if (auto* Panel = Cast<UVerticalBox>(GetWidgetFromName(TEXT("CharacterDetails")))) Add(Panel, PetEquipment, 0);
+        OpenFormation();
+    }
     for(int32 Index=0;Index<4;++Index)if(auto* Card=Cast<UICPartyPortraitWidget>(GetWidgetFromName(FName(*FString::Printf(TEXT("Member%d"),Index)))))
         Card->OnPicked.AddUniqueDynamic(this,&ThisClass::PortraitPicked);
     RefreshParty();
+}
+void UICPartyMenuWidget::OpenFormation(){SelectPartyPage(0);if(PetEquipment)PetEquipment->RefreshChoices();}
+void UICPartyMenuWidget::OpenSkills(){SelectPartyPage(1);if(PlayerSkills)PlayerSkills->RefreshChoices();}
+void UICPartyMenuWidget::OpenTracking(){SelectPartyPage(2);if(PetTracking)PetTracking->RefreshChoices();}
+void UICPartyMenuWidget::SelectPartyPage(int32 Index)
+{
+    if (!PartyPages || Index >= PartyPages->GetNumWidgets()) return;
+    PartyPages->SetActiveWidgetIndex(Index);
+    for (int32 I = 0; I < 3; ++I)
+        if (auto* Tab = Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("PartyPage%d"), I)))))
+            Tab->SetBackgroundColor(I == Index ? FLinearColor(.79f, .60f, .26f) : FLinearColor(.16f, .24f, .33f));
 }
 void UICPartyMenuWidget::NativeConstruct()
 {
@@ -201,12 +273,13 @@ void UICPartyMenuWidget::ScrollStory(float Amount)
 {if(auto* Story=Cast<UScrollBox>(GetWidgetFromName(TEXT("StoryScroll"))))Story->SetScrollOffset(FMath::Clamp(Story->GetScrollOffset()+Amount,0.f,Story->GetScrollOffsetOfEnd()));}
 void UICPartyMenuWidget::RefreshDetails()
 {
+    if (PetEquipment) PetEquipment->SetCompanion(SelectedCharacter);
     auto* GI=GetGameInstance();auto* State=GI?GI->GetSubsystem<UICWorldStateSubsystem>():nullptr;auto* D=GI?GI->GetSubsystem<UICDefinitionSubsystem>():nullptr;
     const bool HasCharacter=State&&!SelectedCharacter.IsNone()&&State->GetStoredCharacter(SelectedCharacter);
     if(auto* Details=GetWidgetFromName(TEXT("CharacterDetails")))Details->SetVisibility(HasCharacter?ESlateVisibility::Visible:ESlateVisibility::Hidden);
     if(!HasCharacter)return;
     const bool Player=SelectedCharacter==UICWorldStateSubsystem::PlayerId();const auto Data=State->ExportState();const auto Snapshot=State->GetSnapshot(SelectedCharacter);
-    FText Name=FText::FromString(Data.PlayerName);FICDefinitionResult R;
+    FText Name=FText::AsCultureInvariant(Data.PlayerName);FICDefinitionResult R;
     if(!Player)
     {
         const auto* NPC=D?D->Find<FICNPCRow>(SelectedCharacter,R):nullptr;

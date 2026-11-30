@@ -6,6 +6,7 @@
 
 class AICPlayerController;
 class AICPlayerCharacter;
+class USceneComponent;
 
 /** A world interaction actor that unlocks its WarpID when first used. */
 UCLASS(Blueprintable)
@@ -19,10 +20,17 @@ public:
     /** Stable endpoint ID authored in DT_IC_Warp. */
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category="IC|Warp", meta=(ExposeOnSpawn="true")) FName WarpID;
 
+    /** Assign R01–R17 on new atlas portals. The matching atlas DT row supplies the WarpID. */
+    UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category="IC|Warp", meta=(GetOptions="GetAtlasRegionOptions")) FName AtlasRegionID;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="IC|Warp") TObjectPtr<USceneComponent> ArrivalPoint;
+
     /** Global warp fee. Keep the same value on every stone while prices are region-independent. */
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category="IC|Warp", meta=(ClampMin="0")) int32 CostGold = 500;
 
     virtual bool TryInteract_Implementation(AICPlayerController* Controller) override;
+    UFUNCTION(BlueprintPure, Category="IC|Warp") FName GetEffectiveWarpID() const;
+    UFUNCTION() TArray<FString> GetAtlasRegionOptions() const;
 
     UFUNCTION(BlueprintPure, Category="IC|Warp")
     TArray<FName> GetUnlockedDestinations(AICPlayerCharacter* Player) const;

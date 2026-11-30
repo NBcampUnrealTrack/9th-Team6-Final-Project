@@ -47,6 +47,7 @@ public:
     void StopHomeBehaviorMove();
     void FaceHomeBehavior(const FRotator& Facing);
     bool TryRecoverCompanion(bool bPathFailure=false);
+    bool RequestDirectCompanionMove(AICNPCBase* NPC,const FVector& Goal);
     /** Used by every non-companion AI path request. Companions intentionally retain the default filter. */
     TSubclassOf<UNavigationQueryFilter> GetNonCompanionNavigationFilter() const;
     UFUNCTION(BlueprintCallable,Category="IC|Party") void OrderAttack(AICCharacterBase* Enemy);
@@ -67,7 +68,6 @@ private:
     FVector LastFollowProgressPosition=FVector::ZeroVector,LastFollowRequestGoal=FVector::ZeroVector;
     void ResetCompanionFollow();
     void DecideCompanionFollow(AICNPCBase* NPC);
-    bool RequestDirectCompanionMove(AICNPCBase* NPC,const FVector& Goal);
     bool DecideCompanionCombat(AICNPCBase* NPC);
     void Decide();
 };

@@ -145,6 +145,7 @@ struct ISEKAICLASS_API FICSkillHitDefinition
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hit", meta=(ClampMin="0")) double RadiusCm = 0.0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hit", meta=(ClampMin="0", ClampMax="360")) double ConeAngleDegrees = 0.0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hit") FVector BoxHalfExtentCm = FVector::ZeroVector;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hit") double BoxCenterForwardCm = 0.0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hit", meta=(ClampMin="1")) int32 MaximumTargets = 1;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hit") bool bPierceTargets = false;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hit") bool bStopAtWorldCollision = true;

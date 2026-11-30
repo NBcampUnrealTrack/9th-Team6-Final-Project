@@ -272,6 +272,19 @@ bool UICAbilitySystemComponent::BeginRequestedAction(UICGameplayAbility* Ability
         Character->GetCharacterMovement()->StopMovementImmediately();
     }
     if(RequestedAction==TEXT("Attack")&&!Primary){FICSkillHitDefinition Hit;Hit.Shape=EICHitShape::Direct;Hit.StartOffsetPlaySeconds=.2;Skill.Hits={Hit};Skill.CastPlaySeconds=.2;Skill.RecoveryPlaySeconds=.6;}
+    // A recruited NPC's skill may also be cast by the player on a different skeleton.
+    if (RequestedAction==TEXT("Skill")&&!Skill.Montage.IsNull())
+    {
+        const auto* Montage=Skill.Montage.LoadSynchronous();
+        const auto* Mesh=Character->GetMesh()->GetSkeletalMeshAsset();
+        if(!Montage||!Mesh||Montage->GetSkeleton()!=Mesh->GetSkeleton())
+        {
+            Skill.Montage.Reset();
+            if(Mesh)for(const auto& Variant:Skill.AlternateMontages)
+                if(auto* Loaded=Variant.LoadSynchronous();Loaded&&Loaded->GetSkeleton()==Mesh->GetSkeleton())
+                {Skill.Montage=Variant;break;}
+        }
+    }
     // Authored skill/stage montages take priority; character profiles supply the fallback.
     if (Skill.Montage.IsNull())
         if (auto* Montage = Character->ResolveActionMontage(RequestedAction)) { Skill.Montage = Montage; Skill.CastSection = NAME_None; }
@@ -547,6 +560,22 @@ bool UICAbilitySystemComponent::EmitHit(int32 Index,bool ContinueTrace)
     else Effect=Definitions()?Definitions()->Find<FICSkillEffectRow>(Hit->EffectID,R):nullptr;
     if(!Effect)return false;
     auto* C=Cast<AICCharacterBase>(GetAvatarActor());if(!C)return false;
+    if (!ContinueTrace && RequestedAction==TEXT("Skill"))
+    {
+        const auto* VFX=ICCombatVFX::Resolve(Skill.Presentation);
+        if (VFX && !VFX->ReleaseSound.IsNull() && UICBGMSubsystem::CanPlayEffects(C->GetWorld()))
+        {
+            if (auto* Sound=VFX->ReleaseSound.LoadSynchronous())
+                UGameplayStatics::PlaySoundAtLocation(C,Sound,C->GetActorLocation(),.66f);
+            if (Hit->Shape!=EICHitShape::Projectile && VFX->Slash.bEnabled && !VFX->Slash.System.IsNull())
+                AICAttackEffect::SpawnSlash(C,Hit->RadiusCm,Hit->ConeAngleDegrees,Index,Skill.Presentation);
+            if (Hit->Shape!=EICHitShape::Projectile && VFX->Range.bEnabled && !VFX->Range.System.IsNull())
+            {
+                const auto Origin=C->EquippedWeaponActor?C->EquippedWeaponActor->GetMuzzleLocation():C->GetActorLocation();
+                ICCombatVFX::Spawn(C->GetWorld(),FTransform(C->GetActorRotation(),Origin),VFX->Range,.38f);
+            }
+        }
+    }
     if(Hit->Shape==EICHitShape::Projectile)
     {
         if(!CommitFirstEffect())return false;UClass* Type=Hit->ProjectileClass.IsNull()?AICProjectile::StaticClass():Hit->ProjectileClass.LoadSynchronous();if(!Type||!Type->IsChildOf(AICProjectile::StaticClass()))return false;
@@ -608,7 +637,7 @@ bool UICAbilitySystemComponent::EmitHit(int32 Index,bool ContinueTrace)
             ?FMath::Max(50.f,C->EquippedWeaponActor->GetMeleeReachCm()):Hit->RadiusCm>0?Hit->RadiusCm:150;
         bool Inside=Delta.SizeSquared()<=FMath::Square(Radius);
         if(Hit->Shape==EICHitShape::Cone)Inside&=FVector::DotProduct(Delta.GetSafeNormal(),C->GetActorForwardVector())>=FMath::Cos(FMath::DegreesToRadians(Hit->ConeAngleDegrees*.5));
-        if(Hit->Shape==EICHitShape::Box){const FVector Local=C->GetActorTransform().InverseTransformPosition(T->GetActorLocation());Inside=FMath::Abs(Local.X)<=Hit->BoxHalfExtentCm.X&&FMath::Abs(Local.Y)<=Hit->BoxHalfExtentCm.Y&&FMath::Abs(Local.Z)<=Hit->BoxHalfExtentCm.Z;}
+        if(Hit->Shape==EICHitShape::Box){const FVector Local=C->GetActorTransform().InverseTransformPosition(T->GetActorLocation());Inside=FMath::Abs(Local.X-Hit->BoxCenterForwardCm)<=Hit->BoxHalfExtentCm.X&&FMath::Abs(Local.Y)<=Hit->BoxHalfExtentCm.Y&&FMath::Abs(Local.Z)<=Hit->BoxHalfExtentCm.Z;}
         if(Inside)Targets.Add(T);
     }
     int32 Applied=0;const FString Prefix=FString::Printf(TEXT("%d:"),Index);int32 Previous=0;for(const auto& Receipt:HitReceipts)if(Receipt.StartsWith(Prefix))++Previous;

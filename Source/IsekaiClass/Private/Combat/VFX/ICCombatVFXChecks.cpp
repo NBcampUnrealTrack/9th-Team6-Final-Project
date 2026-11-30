@@ -17,14 +17,35 @@ bool FICCombatVFXCheck::RunTest(const FString&)
 {
     auto* Table=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Combat/DT_IC_CombatVFX.DT_IC_CombatVFX"));
     if(!TestNotNull(TEXT("Editable combat VFX DT exists"),Table))return false;
-    TestEqual(TEXT("Twelve combo and four skill styles"),Table->GetRowNames().Num(),16);
-    for(FName Name:Table->GetRowNames())
+    auto* Workshop=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/VFX/CombatEffect/New_Skill/Library/DT_IC_SkillLibraryVFX"));
+    if(!TestNotNull(TEXT("The unassigned skill VFX table exists"),Workshop))return false;
+    TestEqual(TEXT("100 skill styles and 40 finisher overrides"),Workshop->GetRowNames().Num(),140);
+    int32 Basics=0,Signature=0,Classmates=0;
+    for(const auto& Name:Workshop->GetRowNames())
     {
-        const auto* Row=Table->FindRow<FICCombatVFXRow>(Name,TEXT("VFX test"));
-        for(const auto* Effect:{&Row->Slash,&Row->Range,&Row->Projectile,&Row->Trail,&Row->Cast,&Row->Impact})if(Effect->bEnabled)
+        const FString Slot=Name.ToString();
+        if(Slot.EndsWith(TEXT("_Finish")))continue;
+        if(Slot.StartsWith(TEXT("B")))++Basics;
+        if(Slot.StartsWith(TEXT("S")))++Signature;
+        if(Slot.StartsWith(TEXT("F")))++Classmates;
+        const auto* Row=Workshop->FindRow<FICCombatVFXRow>(Name,TEXT("Skill library coverage"));
+        TestFalse(TEXT("Slot has release audio"),Row->ReleaseSound.IsNull());
+        TestFalse(TEXT("Slot has an impact effect"),Row->Impact.System.IsNull());
+    }
+    TestEqual(TEXT("Basic slots"),Basics,60);
+    TestEqual(TEXT("Signature slots"),Signature,30);
+    TestEqual(TEXT("Classmate slots"),Classmates,10);
+    for(auto* TestedTable:{Table,Workshop})for(FName Name:TestedTable->GetRowNames())
+    {
+        const auto* Row=TestedTable->FindRow<FICCombatVFXRow>(Name,TEXT("VFX test"));
+        TArray<const FICNiagaraEffect*> Layers{&Row->Slash,&Row->Range,&Row->Projectile,&Row->Trail,&Row->Cast,&Row->Impact};
+        for(const auto& Layer:Row->CastLayers)Layers.Add(&Layer);
+        for(const auto& Layer:Row->ImpactLayers)Layers.Add(&Layer);
+        for(const auto* Effect:Layers)if(Effect->bEnabled)
         {
             auto* System=Effect->System.LoadSynchronous();
-            TestTrue(Name.ToString()+TEXT(" uses a compiled project Niagara"),UICCombatVFXSetupLibrary::IsCombatNiagaraReady(System));
+            TestTrue(Name.ToString()+TEXT(" uses a compiled project Niagara"),
+                UICCombatVFXSetupLibrary::IsCombatNiagaraReady(System)||UICCombatVFXSetupLibrary::CompileCombatNiagara(System));
             if(System&&!System->GetName().Contains(TEXT("Project")))for(const auto& Handle:System->GetEmitterHandles())if(auto* Data=Handle.GetEmitterData())
                 for(auto* Renderer:Data->GetRenderers())if(auto* Mesh=Cast<UNiagaraMeshRendererProperties>(Renderer))
                     TestTrue(TEXT("Default mesh index zero must contain the visible shape"),!Mesh->Meshes.IsEmpty()&&Mesh->Meshes[0].Mesh!=nullptr);

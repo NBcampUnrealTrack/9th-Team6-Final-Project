@@ -8,7 +8,11 @@ class ISEKAICLASS_API AICFarmPlot : public AICLifeActor
     GENERATED_BODY()
 public:
     AICFarmPlot();
+    void ConfigureBuiltPlot(double Width, double GroundZ);
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly) TObjectPtr<UStaticMeshComponent> Soil;
+private:
+    UPROPERTY() TObjectPtr<UStaticMesh> FurrowMesh;
+    UPROPERTY() TObjectPtr<class UMaterialInterface> FarmSoilMaterial;
 };
 UCLASS(Blueprintable)
 class ISEKAICLASS_API AICPlayerBed : public AICInteractionActor

@@ -1,0 +1,17 @@
+﻿---,ID,Items,Gold,Affinity,UnlockRecipeIDs,Overflow,NameKey,DescriptionKey,Tags,DataVersion,bDeprecated,bTestOnly
+RWD_CHEST_A01,RWD_CHEST_A01,"((ItemID=""ITM_R01_ORE_01"",Count=2))",0,(),(),RejectAll,,,(GameplayTags=),1,False,False
+RWD_CHEST_A02,RWD_CHEST_A02,"((ItemID=""ITM_R01_ORE_02"",Count=2))",0,(),(),RejectAll,,,(GameplayTags=),1,False,False
+RWD_CHEST_A03,RWD_CHEST_A03,"((ItemID=""ITM_R01_PLANT_03"",Count=3))",0,(),(),RejectAll,,,(GameplayTags=),1,False,False
+RWD_CHEST_A04,RWD_CHEST_A04,"((ItemID=""ITM_R01_CROP_01"",Count=3))",0,(),(),RejectAll,,,(GameplayTags=),1,False,False
+RWD_CHEST_A05,RWD_CHEST_A05,"((ItemID=""ITM_CONS_001"",Count=1))",0,(),(),RejectAll,,,(GameplayTags=),1,False,False
+RWD_CHEST_B01,RWD_CHEST_B01,(),0,(),"(""RCP_TREASURE_COOK_01"")",RejectAll,,,(GameplayTags=),1,False,False
+RWD_CHEST_B02,RWD_CHEST_B02,(),0,(),"(""RCP_TREASURE_CRAFT_01"")",RejectAll,,,(GameplayTags=),1,False,False
+RWD_CHEST_B03,RWD_CHEST_B03,(),0,(),"(""RCP_COOK_001"")",RejectAll,,,(GameplayTags=),1,False,False
+RWD_CHEST_B04,RWD_CHEST_B04,(),0,(),"(""RCP_CRAFT_001"")",RejectAll,,,(GameplayTags=),1,False,False
+RWD_CHEST_B05,RWD_CHEST_B05,(),0,(),"(""RCP_CRAFT_BOW_001"")",RejectAll,,,(GameplayTags=),1,False,False
+RWD_CHEST_C01,RWD_CHEST_C01,"((ItemID=""ITM_TREASURE_DRAGON_ESSENCE"",Count=1))",0,(),(),RejectAll,,,(GameplayTags=),1,False,False
+RWD_CHEST_D01,RWD_CHEST_D01,"((ItemID=""ITM_TREASURE_BOOK_STR"",Count=1))",0,(),(),RejectAll,,,(GameplayTags=),1,False,False
+RWD_CHEST_D02,RWD_CHEST_D02,"((ItemID=""ITM_TREASURE_BOOK_DEX"",Count=1))",0,(),(),RejectAll,,,(GameplayTags=),1,False,False
+RWD_CHEST_D03,RWD_CHEST_D03,"((ItemID=""ITM_TREASURE_BOOK_INT"",Count=1))",0,(),(),RejectAll,,,(GameplayTags=),1,False,False
+RWD_CHEST_D04,RWD_CHEST_D04,"((ItemID=""ITM_TREASURE_BOOK_CON"",Count=1))",0,(),(),RejectAll,,,(GameplayTags=),1,False,False
+RWD_CHEST_D05,RWD_CHEST_D05,"((ItemID=""ITM_TREASURE_BOOK_LUK"",Count=1))",0,(),(),RejectAll,,,(GameplayTags=),1,False,False

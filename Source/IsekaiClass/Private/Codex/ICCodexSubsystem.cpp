@@ -1,4 +1,6 @@
 #include "Codex/ICCodexSubsystem.h"
+#include "Codex/ICPetActivitySubsystem.h"
+#include "Data/Text/ICLocalization.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Data/Text/ICTextLibrary.h"
 #include "World/State/ICWorldStateSubsystem.h"
@@ -21,10 +23,14 @@ FText UICCodexSubsystem::ItemName(FName ID) const
 {FICDefinitionResult R;const auto* Item=Definitions()->Find<FICItemRow>(ID,R);return Item&&!Item->DisplayName.IsEmpty()?Item->DisplayName:DefinitionText(Item?Item->NameKey:FString(),ID);}
 int32 UICCodexSubsystem::GetPetEssence(int32 Index) const
 {return Index>=0?GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState().Codex.PetEssence.FindRef(Index):0;}
-bool UICCodexSubsystem::IsPetUnlocked(int32 Index) const{return FindPet(Index)&&GetPetEssence(Index)>=EssenceRequired;}
+bool UICCodexSubsystem::IsPetUnlocked(int32 Index) const
+{
+    if (Index >= 1000) return GetGameInstance()->GetSubsystem<UICPetActivitySubsystem>()->IsPetAlive(Index) && FindPet(Index);
+    return GetPetEssence(Index)>=EssenceRequired && FindPet(Index);
+}
 bool UICCodexSubsystem::AddPetEssence(int32 Index,int32 Amount)
 {
-    if(!FindPet(Index)||Amount<=0)return false;auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();auto Next=State->ExportState();
+    if(Index>=1000||!FindPet(Index)||Amount<=0)return false;auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();auto Next=State->ExportState();
     if(!Next.bPlayerCreated)return false;
     auto& Count=Next.Codex.PetEssence.FindOrAdd(Index);Count=static_cast<int32>(FMath::Min<int64>(MAX_int32,int64(Count)+Amount));
     return State->CommitGameplayTransaction(Next,FGuid::NewGuid());
@@ -37,6 +43,20 @@ TArray<const FICMonsterRow*> UICCodexSubsystem::PetDefinitions() const
 {
     TArray<const FICMonsterRow*> Pets;TArray<FName> IDs;Definitions()->GetDefinitionIDs(EICDefinitionType::Monster,IDs);IDs.Sort(FNameLexicalLess());FICDefinitionResult R;
     for(FName ID:IDs)if(const auto* Row=Definitions()->Find<FICMonsterRow>(ID,R);Row&&Row->PetCodexIndex>=0&&!Row->bDeprecated)Pets.Add(Row);
+    const auto World = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
+    for (const auto& Pair : World.Codex.Individuals)
+    {
+        const auto* Template = Definitions()->Find<FICMonsterRow>(Pair.Value.Monster, R);
+        if (!Template) continue;
+        auto& Cached = IndividualRows.FindOrAdd(Pair.Key);
+        if (!Cached) Cached = MakeUnique<FICMonsterRow>();
+        *Cached = *Template;
+        Cached->ID = FName(*FString::Printf(TEXT("PET_INDIVIDUAL_%d"), Pair.Key));
+        Cached->PetCodexIndex = Pair.Key;
+        Cached->PetName = FText::AsCultureInvariant(Pair.Value.Name);
+        GetGameInstance()->GetSubsystem<UICPetActivitySubsystem>()->BuildIndividual(Pair.Value, *Cached);
+        Pets.Add(Cached.Get());
+    }
     Pets.Sort([](const FICMonsterRow& A,const FICMonsterRow& B){return A.PetCodexIndex<B.PetCodexIndex;});
     return Pets;
 }
@@ -67,7 +87,7 @@ TArray<FName> UICCodexSubsystem::GetPartyMembers() const
 }
 FText UICCodexSubsystem::CharacterName(FName ID) const
 {
-    if(ID==UICWorldStateSubsystem::PlayerId())return FText::FromString(GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState().PlayerName);
+    if(ID==UICWorldStateSubsystem::PlayerId())return FText::AsCultureInvariant(GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState().PlayerName);
     FICDefinitionResult R;const auto* NPC=Definitions()->Find<FICNPCRow>(ID,R);return DefinitionText(NPC?NPC->NameKey:FString(),ID);
 }
 UTexture2D* UICCodexSubsystem::CharacterPortrait(FName ID) const
@@ -84,7 +104,21 @@ bool UICCodexSubsystem::EquipPet(int32 Index,FName ID)
 {
     if(!IsPetUnlocked(Index)||!GetPartyMembers().Contains(ID))return false;
     auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();if(!State->FlushParticipants())return false;
-    auto Next=State->ExportState();Next.Codex.CharacterPets.Add(ID,Index);return State->CommitGameplayTransaction(Next,FGuid::NewGuid());
+    auto Next=State->ExportState();
+    if (Index==Next.Codex.Tracking.Pet) return false;
+    for (const auto& Pair : Next.Codex.Breeding)
+        if (Pair.Value.ParentA==Index || Pair.Value.ParentB==Index) return false;
+    if (Index>=1000) for (const auto& Pair : Next.Codex.CharacterPets)
+        if (Pair.Value==Index && Pair.Key!=ID) return false;
+    Next.Codex.CharacterPets.Add(ID,Index);return State->CommitGameplayTransaction(Next,FGuid::NewGuid());
+}
+bool UICCodexSubsystem::UnequipPet(FName ID)
+{
+    auto* State = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
+    if (!State->FlushParticipants()) return false;
+    auto Next = State->ExportState();
+    if (!Next.Codex.CharacterPets.Remove(ID)) return false;
+    return State->CommitGameplayTransaction(Next, FGuid::NewGuid());
 }
 bool UICCodexSubsystem::HasAcquiredItem(FName ID) const
 {return GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState().Codex.AcquiredItemIDs.Contains(ID);}
@@ -148,13 +182,8 @@ TArray<FName> UICCodexSubsystem::ProductItems(int32 Category) const
 TArray<FName> UICCodexSubsystem::Recipes(int32 Category) const
 {
     TArray<FName> IDs,Result;Definitions()->GetDefinitionIDs(EICDefinitionType::Recipe,IDs);FICDefinitionResult R;
-    for(FName ID:IDs)if(const auto* Recipe=Definitions()->Find<FICRecipeRow>(ID,R))
-    {
-        int32 Kind=Recipe->Type==EPlayerRecipeType::Cook?1:INDEX_NONE;auto Results=Recipe->Results;
-        if(Results.IsEmpty())if(const auto* P=Definitions()->Find<FICProductionRow>(Recipe->ProductionID,R))Results=P->Results;
-        if(Kind==INDEX_NONE)for(const auto& Yield:Results)if(const auto* Item=Definitions()->Find<FICItemRow>(Yield.ItemID,R);Item&&Item->EquipSlot==EPlayerEquipSlot::Weapon){Kind=0;break;}
-        if(Kind==Category)Result.Add(ID);
-    }
+    for(FName ID:IDs)if(const auto* Recipe=Definitions()->Find<FICRecipeRow>(ID,R);Recipe&&!Recipe->bDeprecated&&!Recipe->bTestOnly)
+        if((Recipe->Type==EPlayerRecipeType::Cook?1:0)==Category)Result.Add(ID);
     Result.Sort(FNameLexicalLess());return Result;
 }
 FText UICCodexSubsystem::SkillDescription(FName ID) const

@@ -1,0 +1,20 @@
+{
+ "id": "R03-17",
+ "sha256VRM": "27e485f1fee7c21a452ead267645defab9ecbbb586a5898dd94cb316a8ce86de",
+ "poses": [
+  "기본",
+  "팔 뻗기",
+  "걷기",
+  "앉기",
+  "뒤돌기"
+ ],
+ "angles": [
+  "앞",
+  "뒤",
+  "옆"
+ ],
+ "columns": 61,
+ "rows": 106,
+ "bodyHeightMetres": 1.7650755877116353,
+ "contacts": []
+}

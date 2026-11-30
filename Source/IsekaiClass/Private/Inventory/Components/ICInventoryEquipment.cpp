@@ -64,32 +64,32 @@ bool UICInventoryComponent::RollRandomOptions(FPlayerItemInstance& Item,const FI
     return true;
 }
 
-bool UICInventoryComponent::EnhanceEquipment(int32 BagIndex,int32& Gold)
+bool UICInventoryComponent::EnhanceEquipment(int32, int32&)
 {
-    IC_TRACE_FUNCTION();
-    UE_LOG(LogICInventory, Verbose, TEXT("[Equipment.Enhance.Request] BagSlot=%d"),BagIndex);
-    if(!WorldState || !WorldState->FlushParticipants())return Fail(*ICText::Get(TEXT("Native_48f0aa8f5fa0")).ToString());
-    FICWorldState Next=WorldState->ExportState();
-    if(!Next.Inventory.Bag.Slots.IsValidIndex(BagIndex))return false;
-    auto& Item=Next.Inventory.Bag.Slots[BagIndex];const auto* D=Find(Item.ItemID);
-    auto* Service=GetDefinitions();FICDefinitionResult R;
-    const auto* Gear=D&&Service?Service->Find<FICEquipmentRow>(D->EquipmentID,R):nullptr;
-    const auto* Rules=Gear?Service->Find<FICEnhancementRow>(Gear->EnhancementID,R):nullptr;
-    if(!D || !Gear || !Rules || D->Kind!=EPlayerItemKind::Equipment || Item.bLocked)return Fail(*ICText::Get(TEXT("Native_d12d9f957dd8")).ToString());
-    if(Item.Upgrade>=Rules->MaximumLevel)return Fail(*ICText::Get(TEXT("Native_c8da42429422")).ToString());
-    const auto* Step=Rules->Steps.FindByPredicate([&](const auto& S){ IC_TRACE_FUNCTION();return S.TargetLevel==Item.Upgrade+1;});
-    if(!Step || Step->GoldCost<0 || !FMath::IsFinite(Step->SuccessProbability) || Step->SuccessProbability<0 || Step->SuccessProbability>1)
-        return Fail(*ICText::Get(TEXT("Native_930a1862fa32")).ToString());
-    if(Next.Gold<Step->GoldCost)return Fail(*ICText::Get(TEXT("Native_da8a3c82decd")).ToString());
-    const bool Success=FMath::FRand()<Step->SuccessProbability;
-    if(Success)++Item.Upgrade;Next.Gold-=Step->GoldCost;
-    if(!ValidateSnapshot(Next.Inventory) || !WorldState->CommitGameplayTransaction(Next,FGuid::NewGuid()))
-        return Fail(*ICText::Get(TEXT("Native_302208c1b443")).ToString());
-    Gold=Next.Gold;
-    UE_LOG(LogICInventory, Log, TEXT("[Equipment.Enhanced] Item=%s Instance=%s Success=%d Level=%d GoldCost=%d RemainingGold=%d"),*Item.ItemID.ToString(),*Item.InstanceID.ToString(),Success,Item.Upgrade,Step->GoldCost,Gold);
-    const FString Message=Success?ICText::Format(TEXT("Native_c643b185d2cc"),Item.Upgrade,Step->GoldCost):ICText::Format(TEXT("Native_02f174a22410"),Item.Upgrade,Step->GoldCost);
-    OnMessage.Broadcast(FText::FromString(Message));
-    return Success;
+    return false;
+}
+
+bool UICInventoryComponent::GetFixedEquipmentModifiers(FName ItemID, int32 Upgrade, TArray<FICStatModifier>& Out) const
+{
+    Out.Reset();
+    auto* Service=GetDefinitions();
+    const auto* Item=Find(ItemID);
+    FICDefinitionResult Result;
+    const auto* Gear=Service&&Item?Service->Find<FICEquipmentRow>(Item->EquipmentID,Result):nullptr;
+    const auto* Rules=Gear?Service->Find<FICEnhancementRow>(Gear->EnhancementID,Result):nullptr;
+    if(!Rules||Upgrade<0||Upgrade>Rules->MaximumLevel)return false;
+
+    double Bonus=0;
+    for(int32 Level=1;Level<=Upgrade;++Level)
+    {
+        const auto* Step=Rules->Steps.FindByPredicate([Level](const auto& Candidate){return Candidate.TargetLevel==Level;});
+        if(!Step)return false;
+        Bonus+=Step->OriginalBaseBonusRatio;
+    }
+    Out=Gear->BaseModifiers;
+    for(auto& Modifier:Out)
+        if(Rules->EnhancedStats.Contains(Modifier.Stat))Modifier.Flat*=1+Bonus;
+    return true;
 }
 
 FPlayerEquipmentStats UICInventoryComponent::GetEquipmentStats() const
@@ -111,17 +111,11 @@ FPlayerEquipmentStats UICInventoryComponent::GetEquipmentStats() const
     TMap<EICStat,double> Flat,Percent;FICDefinitionResult R;
     for(const auto& Item:GetSnapshot().Equipment)
     {
-        if(Item.IsEmpty())continue;const auto* D=Find(Item.ItemID);
-        const auto* Gear=D?Service->Find<FICEquipmentRow>(D->EquipmentID,R):nullptr;if(!Gear)return FPlayerEquipmentStats();
-        const auto* Rules=Service->Find<FICEnhancementRow>(Gear->EnhancementID,R);if(!Rules)return FPlayerEquipmentStats();
-        double Bonus=0;
-        for(int32 Level=1;Level<=Item.Upgrade;++Level)
-        {
-            const auto* Step=Rules->Steps.FindByPredicate([&](const auto& S){ IC_TRACE_FUNCTION();return S.TargetLevel==Level;});if(!Step)return FPlayerEquipmentStats();
-            Bonus+=Step->OriginalBaseBonusRatio;
-        }
-        for(const auto& M:Gear->BaseModifiers)
-        {Flat.FindOrAdd(M.Stat)+=M.Flat*(Rules->EnhancedStats.Contains(M.Stat)?1+Bonus:1);Percent.FindOrAdd(M.Stat)+=M.Percent;}
+        if(Item.IsEmpty())continue;
+        TArray<FICStatModifier> Fixed;
+        if(!GetFixedEquipmentModifiers(Item.ItemID,Item.Upgrade,Fixed))return FPlayerEquipmentStats();
+        for(const auto& M:Fixed)
+        {Flat.FindOrAdd(M.Stat)+=M.Flat;Percent.FindOrAdd(M.Stat)+=M.Percent;}
         for(const auto& O:Item.Options)
         {
             const auto* Rule=Service->Find<FICOptionRow>(O.Key,R);if(!Rule)return FPlayerEquipmentStats();

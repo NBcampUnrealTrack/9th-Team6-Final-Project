@@ -56,6 +56,12 @@ public:
     UFUNCTION(BlueprintPure, Category="IC|State") double GetProductionRemainingSeconds(FGuid JobID, double PlaySecond) const;
     static bool ValidateInventoryShape(const FICInventoryState& Inventory, TSet<FGuid>* ExistingIDs = nullptr);
     bool ApplyWorldProgress(const FICWorldState& Candidate);
+    const FICHouseBuildState& GetPlayerHouse() const { return State.PlayerHouse; }
+    const FICCodexState& GetCodexState() const { return State.Codex; }
+    bool HasOpenedTreasure(FName ID) const { return State.Codex.OpenedTreasureIDs.Contains(ID); }
+    bool HasCropAt(FName Point) const { return State.Crops.Contains(Point); }
+    const FICCropState* GetCropAt(FName Point) const { return State.Crops.Find(Point); }
+    bool SetPlayerHouse(const FICHouseBuildState& House);
 private:
     bool bRestoringState=false;
     static void RecordAcquiredItems(FICWorldState& World);

@@ -6,6 +6,7 @@
 #include "ICMapWidget.generated.h"
 
 class AICWarpStone;
+class UICAtlasMapView;
 class AActor;
 class UTextBlock;
 class UWidgetTree;
@@ -25,6 +26,7 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Map") TSoftObjectPtr<UDataTable> LevelMapTable = TSoftObjectPtr<UDataTable>(FSoftObjectPath(TEXT("/Game/IsekaiClass/UI/Map/DT_IC_LevelMap.DT_IC_LevelMap")));
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Map") TSoftObjectPtr<UDataTable> PresentationTable;
     UFUNCTION(BlueprintCallable,Category="Map") bool RequestTravel(FName WarpID);
+    void SetSourcePortal(FName ID) { SourcePortal = ID; }
     UFUNCTION(BlueprintPure,Category="Map") bool IsTraveling() const{return bTraveling;}
     UFUNCTION(BlueprintPure,Category="Map") bool IsConfirmingTravel() const{return bConfirming;}
     UFUNCTION(BlueprintPure,Category="Map") FVector2D WorldToMapUV(FVector Position) const;
@@ -56,6 +58,10 @@ private:
     UPROPERTY(Transient) TMap<TObjectPtr<AActor>,TObjectPtr<UTextBlock>> WorldActorMarkers;
     FICMapLayerDefinition Layer;
     FICMapPresentationRow Rules;
+    UPROPERTY(Transient) TObjectPtr<UICAtlasMapView> AtlasView;
+    FName SourcePortal;
+    void MountAtlasView();
+    void ChooseAtlasPortal(FName ID);
     FVector2D MinimapCenterUV=FVector2D(.5,.5);
     double MapMinimumZoom=1.,MapMaximumZoom=4.;
     TArray<TWeakObjectPtr<AICWarpStone>> Portals;

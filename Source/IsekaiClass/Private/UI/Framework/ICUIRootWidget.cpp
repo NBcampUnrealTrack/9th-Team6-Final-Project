@@ -44,6 +44,12 @@ void UICUIRootWidget::SetPointerUIVisible(bool Visible)
     if(auto* Hint=GetWidgetFromName(TEXT("IC_InputHintLayer")))Hint->SetVisibility(Visible?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
 }
 
+void UICUIRootWidget::SetHUDVisible(bool bVisible)
+{
+    if (HUDLayer)
+        HUDLayer->SetVisibility(bVisible ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+}
+
 void UICUIRootWidget::Mount(UUserWidget* Widget, int32 ZOrder)
 {
     if (!Widget)

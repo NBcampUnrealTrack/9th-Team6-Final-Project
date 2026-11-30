@@ -78,19 +78,34 @@ void AICPlayerController::SetupInputComponent()
 }
 
 bool AICPlayerController::CanHandleGameplayInput() const
-{ IC_TRACE_FUNCTION();const auto* C=Cast<AICPlayerCharacter>(GetPawn());return IsLocalController()&&bCreated&&!bDead&&Menu.IsEmpty()&&!IsPaused()&&GetPawn()&&(!C||!C->LifeActions||!C->LifeActions->IsSleeping()); }
+{
+    return Menu.IsEmpty() && CanMoveAndLook();
+}
+
+bool AICPlayerController::CanMoveAndLook() const
+{
+    const auto* PlayerCharacter = Cast<AICPlayerCharacter>(GetPawn());
+    return IsLocalController() && bCreated && !bDead && Menu.IsEmpty() &&
+        !IsPaused() && GetPawn() && (!PlayerCharacter || !PlayerCharacter->LifeActions || !PlayerCharacter->LifeActions->IsSleeping());
+}
 
 void AICPlayerController::FlushPressedKeys()
 {
     IC_TRACE_FUNCTION();
     ResetHeldInput();
+    HouseCameraPan = FVector2D::ZeroVector;
     Super::FlushPressedKeys();
 }
 
 void AICPlayerController::Move(const FInputActionValue& Value)
 {
     IC_TRACE_FUNCTION();
-    if (!CanHandleGameplayInput()) return;
+    if (IsAimingHouseBuild())
+    {
+        MoveDuringHouseBuild(Value.Get<FVector2D>());
+        return;
+    }
+    if (!CanMoveAndLook()) return;
     if (auto* TargetCharacter=Cast<AICPlayerCharacter>(GetPawn()))
     {
         const FVector2D Axis=Value.Get<FVector2D>().GetClampedToMaxSize(1.f);
@@ -121,6 +136,7 @@ void AICPlayerController::Move(const FInputActionValue& Value)
 
 void AICPlayerController::StopMove(const FInputActionValue& Value)
 {
+    if (IsAimingHouseBuild()) MoveDuringHouseBuild(FVector2D::ZeroVector);
     bTargetStickLatched=false;
     if(auto* MoveCharacter=Cast<AICPlayerCharacter>(GetPawn()))MoveCharacter->MovementIntent=FVector::ZeroVector;
 }
@@ -129,10 +145,15 @@ void AICPlayerController::Look(const FInputActionValue& Value)
 {
     IC_TRACE_FUNCTION();
     if (!CanHandleGameplayInput()) return;
+    FVector2D Axis = Value.Get<FVector2D>();
+    if (bLastInputGamepad) Axis *= GetWorld()->GetDeltaSeconds() * 90.f;
+    ApplyLookInput(Axis);
+}
+
+void AICPlayerController::ApplyLookInput(const FVector2D& Axis)
+{
     if (const auto* TargetCharacter=Cast<AICPlayerCharacter>(GetPawn()))
     {
-        FVector2D Axis=Value.Get<FVector2D>();
-        if(bLastInputGamepad)Axis*=GetWorld()->GetDeltaSeconds()*90.f;
         if(!Axis.IsNearlyZero())bCameraLockOn=false;
         FRotator Rotation=GetControlRotation();
         const auto* Preferences=UICGameUserSettings::Get();
@@ -157,8 +178,9 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
     TryInitializeGameplay();
     UpdateNPCDialogue(DeltaSeconds);
     SyncSaveSafety();
-    if (!CanHandleGameplayInput()) ResetHeldInput();
+    if (!CanMoveAndLook()) ResetHeldInput();
     if (bDirty) { bDirty=false; UpdateScreens(); }
+    if (IsAimingHouseBuild()) UpdateHouseCamera(DeltaSeconds);
     const TArray<AActor*> Choices = CanHandleGameplayInput() ? GetInteractionChoices() : TArray<AActor*>();
     if (!bInteractionPinned || !Choices.Contains(SelectedInteraction.Get()))
     {
@@ -237,10 +259,10 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
         if(!Facing.IsNearlyZero())C->SetActorRotation(FMath::RInterpTo(C->GetActorRotation(),FRotator(0,Facing.Rotation().Yaw,0),DeltaSeconds,12.f));
     }
     if(!CombatTarget.IsValid()){bCameraLockOn=false;bExplicitCombatTarget=false;}
-    if(CanHandleGameplayInput())
+    if(CanMoveAndLook())
     {
         C->UpdateCameraDistance(DeltaSeconds);
-        if(bCameraLockOn&&CombatTarget.IsValid())
+        if(CanHandleGameplayInput()&&bCameraLockOn&&CombatTarget.IsValid())
         {
             const FVector Direction=CombatTarget->GetActorLocation()-C->Camera->GetComponentLocation();
             if(!Direction.IsNearlyZero())
@@ -253,7 +275,7 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
         }
     }
     C->GetCharacterMovement()->MaxWalkSpeed=ASC->Stat(EICStat::MoveSpeed)*(Survival.IsExhausted()?ExhaustedMoveSpeedMultiplier:1.f)*(C->IsSprinting()?C->SprintSpeedMultiplier:1.f);
-    if(!CanHandleGameplayInput()||!ASC->CanAcceptMovementInput())
+    if(!CanMoveAndLook()||!ASC->CanAcceptMovementInput())
     {
         C->ConsumeMovementInputVector();
         C->GetCharacterMovement()->MaxWalkSpeed=0;
@@ -297,6 +319,11 @@ void AICPlayerController::HandleInputCommand(EICInputCommand Command,int32 Slot)
 {
     if(const auto* C=Cast<AICPlayerCharacter>(GetPawn());C&&C->LifeActions&&C->LifeActions->IsSleeping())return;
     if (!IsLocalController() || Slot<0 || Slot>3) return;
+    if (Menu == TEXT("PlayerHouse"))
+    {
+        if (Command == EICInputCommand::Menu) SetMenu(TEXT(""));
+        return;
+    }
     if (Command==EICInputCommand::CompanionSkill && Slot>=3) return;
     if (Command==EICInputCommand::Skill && Slot!=0) return;
     if (Command==EICInputCommand::Block || Command==EICInputCommand::Fishing) return;
