@@ -36,7 +36,7 @@ public:
     bool IsReturning() const { return bReturning; }
     FVector GetOrigin() const { return OriginTransform.GetLocation(); }
     void PlayHitReaction();
-    UFUNCTION(BlueprintPure,Category="IC|UI") bool ShouldShowHealthBar() const;
+    UFUNCTION(BlueprintPure,Category="IC|UI") virtual bool ShouldShowHealthBar() const;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="IC|UI") TObjectPtr<class UWidgetComponent> HealthBar;
 private:
     FICMonsterRow Definition;

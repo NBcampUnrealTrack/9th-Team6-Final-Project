@@ -14,6 +14,8 @@ class ISEKAICLASS_API UICRecipeChoiceButton : public UICActionButtonWidget
     GENERATED_BODY()
 public:
     FName RecipeID;
+    FName IngredientID;
+    FGuid QueuedJobID;
     TWeakObjectPtr<UICCraftingStationWidget> StationUI;
     UFUNCTION() void Choose();
 };
@@ -30,6 +32,11 @@ public:
     UFUNCTION(BlueprintCallable) void SelectRecipe(FName RecipeID);
     UFUNCTION(BlueprintCallable) void ShowRecipeList();
     UFUNCTION(BlueprintCallable) void MakeRecipe();
+    void SelectQueuedJob(FGuid JobID);
+    void AddExperimentIngredient(FName IngredientID);
+    UFUNCTION() void OpenExperiment();
+    UFUNCTION() void ResetExperiment();
+    UFUNCTION() void SubmitExperiment();
     UFUNCTION(BlueprintCallable) void CloseStation();
     UFUNCTION(BlueprintCallable) void CraftTab();
     UFUNCTION(BlueprintCallable) void EnhanceTab();
@@ -45,11 +52,14 @@ protected:
 private:
     UPROPERTY(Transient) TObjectPtr<AICCraftingStation> Workstation;
     TArray<FName> Recipes;
+    TArray<FName> ExperimentIngredients;
+    bool bExperimentPage=false;
     bool bOpen=false;
     float RefreshAt=0;
     void RefreshList();
     void RefreshDetails();
     void RefreshProgress();
+    void RefreshExperiment();
     void SetPage(int32 Page);
     void Highlight(int32 Index);
 };

@@ -96,6 +96,7 @@ void UICCraftingStationWidget::BuildLayout(UWidgetTree* T)
     auto* Scroll=T->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("RecipeScroll"));Scroll->SetAlwaysShowScrollbar(true);
     auto* ScrollSlot=List->AddChildToVerticalBox(Scroll);ScrollSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     Add(List,Caption(T,TEXT("TXT_Empty"),FText::GetEmpty(),18),8);
+    Add(List,ActionButton(T,TEXT("BTN_Experiment"),NSLOCTEXT("ICCraft","Experiment","재료 실험")),8);
     Add(List,Caption(T,NAME_None,NSLOCTEXT("ICCraft","Keys","W / S · ↑ / ↓ 선택     Enter 상세 보기     Esc 닫기"),16),0);
     auto* Detail=T->ConstructWidget<UVerticalBox>();Pages->AddChild(Detail);
     auto* DetailScroll=T->ConstructWidget<UScrollBox>();auto* DS=Detail->AddChildToVerticalBox(DetailScroll);DS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -113,6 +114,14 @@ void UICCraftingStationWidget::BuildLayout(UWidgetTree* T)
     Add(Progress,Caption(T,TEXT("TXT_WorkTime"),FText::GetEmpty(),23));
     Add(Progress,Caption(T,NAME_None,NSLOCTEXT("ICCraft","Continue","창을 닫아도 제작은 계속됩니다."),17));
     Add(Progress,ActionButton(T,TEXT("BTN_Collect"),NSLOCTEXT("ICCraft","Retry","완료 아이템 다시 받기")));
+    Add(Progress,ActionButton(T,TEXT("BTN_ProgressBack"),NSLOCTEXT("ICCraft","QueueBack","제작 목록으로")));
+    auto* Experiment=T->ConstructWidget<UVerticalBox>();Pages->AddChild(Experiment);
+    Add(Experiment,Caption(T,TEXT("TXT_ExperimentIngredients"),FText::GetEmpty(),18),8);
+    auto* Supplies=T->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("ExperimentScroll"));
+    Experiment->AddChildToVerticalBox(Supplies)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    Add(Experiment,ActionButton(T,TEXT("BTN_SubmitExperiment"),NSLOCTEXT("ICCraft","ExperimentSubmit","조합 시도")),6);
+    Add(Experiment,ActionButton(T,TEXT("BTN_ClearExperiment"),NSLOCTEXT("ICCraft","ExperimentClear","재료 비우기")),6);
+    Add(Experiment,ActionButton(T,TEXT("BTN_ExperimentBack"),NSLOCTEXT("ICCraft","QueueBack","제작 목록으로")),6);
     Add(Body,Caption(T,TEXT("TXT_Error"),FText::GetEmpty(),18),8);
     Add(Body,ActionButton(T,TEXT("BTN_CloseStation"),NSLOCTEXT("ICCraft","Close","닫기")),0);
 }
@@ -121,6 +130,11 @@ void UICCraftingStationWidget::NativeConstruct()
     Super::NativeConstruct();
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Make"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::MakeRecipe);
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Back"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::ShowRecipeList);
+    if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_ProgressBack"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::ShowRecipeList);
+    if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Experiment"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::OpenExperiment);
+    if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_SubmitExperiment"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::SubmitExperiment);
+    if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_ClearExperiment"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::ResetExperiment);
+    if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_ExperimentBack"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::ShowRecipeList);
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_CloseStation"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::CloseStation);
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Collect"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::MakeRecipe);
 }
@@ -134,14 +148,12 @@ void UICCraftingStationWidget::OpenStation(AICCraftingStation* Station)
     if(!Manager||!Manager->OpenScreen(this,false,500)){bOpen=false;PC->SetMenu(TEXT(""));return;}
     // Gameplay commands use PC.Menu, while this screen deliberately leaves the play clock running.
     Manager->SetMenuContext(PC,this,false);ShowRecipeList();
-    if(auto* State=PC->GetWorldState())for(const auto& Pair:State->ExportState().ProductionJobs)
-        if(Pair.Value.OwnerCharacterID==UICWorldStateSubsystem::PlayerId()&&Pair.Value.WorkAnchorID==Station->WorkAnchorID&&(Pair.Value.Status==EICProductionJobStatus::Running||Pair.Value.Status==EICProductionJobStatus::Ready))
-        {ActiveJob=Pair.Key;SelectedRecipe=Pair.Value.RecipeID;SetPage(2);RefreshProgress();break;}
     SetKeyboardFocus();
 }
 void UICCraftingStationWidget::SetPage(int32 Page)
 {
     bDetails=Page==1;
+    bExperimentPage=Page==3;
     if(auto* W=Cast<UWidgetSwitcher>(GetWidgetFromName(TEXT("StationPages"))))W->SetActiveWidgetIndex(Page);
 }
 void UICCraftingStationWidget::CraftTab(){if(ActiveJob.IsValid())SetPage(2);else ShowRecipeList();}
@@ -151,8 +163,31 @@ void UICCraftingStationWidget::RefreshList()
     using namespace ICCraftingLayout;auto* PC=Cast<AICPlayerController>(GetOwningPlayer());if(!PC||!Workstation||!PC->GetCrafting())return;
     Recipes=PC->GetCrafting()->GetRecipes(Workstation->RecipeType);
     const auto State=PC->GetWorldState()->ExportState();
-    Recipes.RemoveAll([&](FName ID){const auto* R=PC->GetCrafting()->Find(ID);return !R||(R->ResultKind!=EICProductionResultKind::BagItems&&R->ResultKind!=EICProductionResultKind::InstallStorage)||(!R->bUnlockedByDefault&&!State.UnlockedRecipeIDs.Contains(ID));});
+    Recipes.RemoveAll([&](FName ID){
+        const auto* R=PC->GetCrafting()->Find(ID);
+        if(!R || (R->ResultKind!=EICProductionResultKind::BagItems&&R->ResultKind!=EICProductionResultKind::InstallStorage)
+            || (!R->bUnlockedByDefault&&!State.UnlockedRecipeIDs.Contains(ID))
+            || (!R->RequiredDiscoveredItem.IsNone()&&!State.Codex.AcquiredItemIDs.Contains(R->RequiredDiscoveredItem))) return true;
+        if (R->MasteryTrack.IsNone()) return !Workstation->StationTrack.IsNone();
+        if (R->StationTier > Workstation->StationTier) return true;
+        const FName Track = R->MasteryTrack == TEXT("alchemy") ? FName(TEXT("cook")) : R->MasteryTrack;
+        return !Workstation->StationTrack.IsNone() && Track != Workstation->StationTrack;
+    });
     auto* Scroll=Cast<UScrollBox>(GetWidgetFromName(TEXT("RecipeScroll")));if(!Scroll)return;Scroll->ClearChildren();
+    for (const auto& Pair:State.ProductionJobs)
+    {
+        const auto& Job = Pair.Value;
+        if (Job.WorkAnchorID != Workstation->WorkAnchorID ||
+            (Job.Status != EICProductionJobStatus::Running && Job.Status != EICProductionJobStatus::Ready)) continue;
+        const auto* Definition = PC->GetCrafting()->Find(Job.RecipeID);
+        if (!Definition) continue;
+        auto* Button = ICWidgetTemplates::Create<UICRecipeChoiceButton>(this,TEXT("WBP_IC_RecipeChoice"));
+        Button->QueuedJobID=Pair.Key;Button->StationUI=this;
+        Button->SetCaption(FText::Format(Job.Status==EICProductionJobStatus::Ready
+            ? NSLOCTEXT("ICCraft","ReadyJobLabel","수령 · {0}") : NSLOCTEXT("ICCraft","RunningJobLabel","대기열 · {0}"),Definition->DisplayName));
+        Button->OnClicked.AddDynamic(Button,&UICRecipeChoiceButton::Choose);
+        Scroll->AddChild(Button);
+    }
     for(FName ID:Recipes)
     {
         auto* B=ICWidgetTemplates::Create<UICRecipeChoiceButton>(this,TEXT("WBP_IC_RecipeChoice"));B->RecipeID=ID;B->StationUI=this;B->OnClicked.AddDynamic(B,&UICRecipeChoiceButton::Choose);
@@ -166,18 +201,105 @@ void UICCraftingStationWidget::Highlight(int32 Index)
     if(!Recipes.IsValidIndex(Index))return;SelectedRecipe=Recipes[Index];
     if(auto* Scroll=Cast<UScrollBox>(GetWidgetFromName(TEXT("RecipeScroll"))))
     {
-        for(int32 I=0;I<Scroll->GetChildrenCount();++I)if(auto* B=Cast<UICActionButtonWidget>(Scroll->GetChildAt(I)))B->SetSelected(I==Index);
-        Scroll->ScrollWidgetIntoView(Scroll->GetChildAt(Index),true,EDescendantScrollDestination::IntoView);
+        for(int32 I=0;I<Scroll->GetChildrenCount();++I)
+            if(auto* B=Cast<UICRecipeChoiceButton>(Scroll->GetChildAt(I)))
+            {
+                B->SetSelected(B->RecipeID==SelectedRecipe);
+                if (B->RecipeID==SelectedRecipe) Scroll->ScrollWidgetIntoView(B,true,EDescendantScrollDestination::IntoView);
+            }
     }
 }
-void UICRecipeChoiceButton::Choose(){if(StationUI.IsValid())StationUI->SelectRecipe(RecipeID);}
+void UICRecipeChoiceButton::Choose()
+{
+    if (!StationUI.IsValid()) return;
+    if (QueuedJobID.IsValid()) StationUI->SelectQueuedJob(QueuedJobID);
+    else if (!IngredientID.IsNone()) StationUI->AddExperimentIngredient(IngredientID);
+    else StationUI->SelectRecipe(RecipeID);
+}
 void UICCraftingStationWidget::SelectRecipe(FName RecipeID)
 {if(ActiveJob.IsValid()||!Recipes.Contains(RecipeID))return;SelectedRecipe=RecipeID;SetPage(1);RefreshDetails();SetKeyboardFocus();}
 void UICCraftingStationWidget::ShowRecipeList()
 {
-    if(ActiveJob.IsValid())return;SetPage(0);RefreshList();
+    ActiveJob.Invalidate();SetPage(0);RefreshList();
     ICCraftingLayout::Text(this,TEXT("TXT_StationTitle"),Workstation&&Workstation->RecipeType==EPlayerRecipeType::Cook?NSLOCTEXT("ICCraft","CookingRecipes","주방 · 요리 레시피"):NSLOCTEXT("ICCraft","CraftRecipes","제작대 · 만들 수 있는 레시피"));
     ICCraftingLayout::Text(this,TEXT("TXT_Error"),FText::GetEmpty());SetKeyboardFocus();
+}
+
+void UICCraftingStationWidget::SelectQueuedJob(FGuid JobID)
+{
+    auto* PC = Cast<AICPlayerController>(GetOwningPlayer());
+    if (!PC || !PC->GetWorldState() || !Workstation) return;
+    const auto State = PC->GetWorldState()->ExportState();
+    const auto* Job = State.ProductionJobs.Find(JobID);
+    if (!Job || Job->WorkAnchorID != Workstation->WorkAnchorID) return;
+    ActiveJob = JobID;
+    SetPage(2);
+    RefreshProgress();
+}
+
+void UICCraftingStationWidget::OpenExperiment()
+{
+    if (!Workstation) return;
+    SetPage(3);
+    ResetExperiment();
+}
+
+void UICCraftingStationWidget::ResetExperiment()
+{
+    ExperimentIngredients.Reset();
+    RefreshExperiment();
+}
+
+void UICCraftingStationWidget::AddExperimentIngredient(FName IngredientID)
+{
+    auto* PC = Cast<AICPlayerController>(GetOwningPlayer());
+    if (!PC || !PC->GetInventory() || ExperimentIngredients.Num() >= 5) return;
+    const int32 Picked = ExperimentIngredients.FilterByPredicate([IngredientID](FName Value){return Value==IngredientID;}).Num();
+    if (PC->GetInventory()->CountItem(IngredientID) <= Picked) return;
+    ExperimentIngredients.Add(IngredientID);
+    RefreshExperiment();
+}
+
+void UICCraftingStationWidget::RefreshExperiment()
+{
+    auto* PC = Cast<AICPlayerController>(GetOwningPlayer());
+    auto* Scroll = Cast<UScrollBox>(GetWidgetFromName(TEXT("ExperimentScroll")));
+    if (!PC || !PC->GetInventory() || !Scroll) return;
+    TArray<FString> Labels;
+    for (FName ID:ExperimentIngredients) Labels.Add(ICCraftingLayout::ItemName(PC,ID).ToString());
+    ICCraftingLayout::Text(this,TEXT("TXT_ExperimentIngredients"),FText::Format(
+        NSLOCTEXT("ICCraft","ExperimentItems","재료 {0}/5   {1}"),FText::AsNumber(Labels.Num()),
+        FText::FromString(FString::Join(Labels,TEXT(" · ")))));
+    Scroll->ClearChildren();
+    TSet<FName> Seen;
+    for (const auto& Item:PC->GetInventory()->GetSnapshot().Bag.Slots)
+    {
+        if (Item.IsEmpty() || Item.bLocked || Seen.Contains(Item.ItemID)) continue;
+        const auto* Definition = PC->GetInventory()->Find(Item.ItemID);
+        if (!Definition || Definition->Kind == EPlayerItemKind::Quest || Definition->EquipSlot != EPlayerEquipSlot::None) continue;
+        Seen.Add(Item.ItemID);
+        auto* Button = ICWidgetTemplates::Create<UICRecipeChoiceButton>(this,TEXT("WBP_IC_RecipeChoice"));
+        Button->IngredientID=Item.ItemID;Button->StationUI=this;
+        Button->SetCaption(FText::Format(NSLOCTEXT("ICCraft","ExperimentItemChoice","{0} ×{1}"),Definition->DisplayName,
+            FText::AsNumber(PC->GetInventory()->CountItem(Item.ItemID))));
+        Button->OnClicked.AddDynamic(Button,&UICRecipeChoiceButton::Choose);
+        Scroll->AddChild(Button);
+    }
+}
+
+void UICCraftingStationWidget::SubmitExperiment()
+{
+    auto* PC = Cast<AICPlayerController>(GetOwningPlayer());
+    if (!PC || !Workstation || ExperimentIngredients.IsEmpty()) return;
+    FString Message;
+    FGuid JobID;
+    if (GetGameInstance()->GetSubsystem<UICProductionSubsystem>()->StartExperiment(ExperimentIngredients,
+        Workstation->RecipeType,Workstation->WorkAnchorID,PC->GetInventory(),JobID,Message))
+    {
+        ExperimentIngredients.Reset();
+        ShowRecipeList();
+    }
+    ICCraftingLayout::Text(this,TEXT("TXT_Error"),FText::FromString(Message));
 }
 void UICCraftingStationWidget::RefreshDetails()
 {
@@ -217,7 +339,7 @@ void UICCraftingStationWidget::MakeRecipe()
     using namespace ICCraftingLayout;auto* PC=Cast<AICPlayerController>(GetOwningPlayer());if(!PC||!Workstation||PC->IsDead()||PC->bInCombat||PC->bInEvent||PC->bInDialogue)return;
     FString Reason;
     if(ActiveJob.IsValid())
-    {auto* Production=GetGameInstance()->GetSubsystem<UICProductionSubsystem>();if(Production->CompleteJob(ActiveJob,PC->GetInventory(),Reason))CloseStation();else Text(this,TEXT("TXT_Error"),FText::FromString(Reason));return;}
+    {auto* Production=GetGameInstance()->GetSubsystem<UICProductionSubsystem>();if(Production->CompleteJob(ActiveJob,PC->GetInventory(),Reason))ShowRecipeList();else Text(this,TEXT("TXT_Error"),FText::FromString(Reason));return;}
     if(!Recipes.Contains(SelectedRecipe))return;
     if(!PC->GetCrafting()->StartCraft(SelectedRecipe,Workstation->WorkAnchorID,PC->GetInventory(),ActiveJob,Reason))
     {Text(this,TEXT("TXT_Error"),FText::FromString(Reason));RefreshDetails();return;}
@@ -255,10 +377,10 @@ FReply UICCraftingStationWidget::NativeOnPreviewKeyDown(const FGeometry& Geometr
 bool UICCraftingStationWidget::HandleStationKey(FKey Key)
 {
     if(!bOpen)return false;
-    if(Key==EKeys::Escape){if(bDetails)ShowRecipeList();else CloseStation();return true;}
+    if(Key==EKeys::Escape){if(bDetails||bExperimentPage||ActiveJob.IsValid())ShowRecipeList();else CloseStation();return true;}
     if(bDetails&&(Key==EKeys::G||Key==EKeys::F||Key==EKeys::Enter))
     {if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Make")));B&&B->GetIsEnabled())MakeRecipe();return true;}
-    if(!ActiveJob.IsValid()&&!bDetails)
+    if(!ActiveJob.IsValid()&&!bDetails&&!bExperimentPage)
     {
         if(Key==EKeys::W||Key==EKeys::Up||Key==EKeys::S||Key==EKeys::Down){const int32 Step=Key==EKeys::W||Key==EKeys::Up?-1:1;Highlight(FMath::Clamp(Recipes.IndexOfByKey(SelectedRecipe)+Step,0,Recipes.Num()-1));return true;}
         if((Key==EKeys::G||Key==EKeys::F||Key==EKeys::Enter)){SelectRecipe(SelectedRecipe);return true;}

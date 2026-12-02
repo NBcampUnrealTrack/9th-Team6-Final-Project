@@ -4,6 +4,7 @@
 #include "Codex/ICPetActivityRows.h"
 #include "Codex/ICPetActivitySubsystem.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Life/Production/ICLifeMasterySubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Kismet/GameplayStatics.h"
@@ -46,7 +47,10 @@ bool FICPetActivityCheck::RunTest(const FString&)
 
     const auto* Rule = Activity->Rules(TEXT("R01"));
     if (!TestNotNull(TEXT("Imported pet tracking table"), Rule)) return false;
-    TestEqual(TEXT("Tracking loot has common, rare and very rare rows"), Rule->Tracking.Num(), 3);
+    TestTrue(TEXT("Tracking has several rewards including a 20-minute result"),
+        Rule->Tracking.Num() >= 3 && Rule->Tracking.ContainsByPredicate([](const auto& Entry) {
+            return Entry.Weight > 0 && FMath::IsNearlyEqual(Entry.DurationSeconds, 1200.);
+        }));
     TestEqual(TEXT("Breeding lasts seven game days"), Rule->BreedMinutes, 10080.);
     TestEqual(TEXT("One in ten thousand regional boss hatch chance"), Rule->RegionalBossChance, .0001);
 
@@ -72,8 +76,13 @@ bool FICPetActivityCheck::RunTest(const FString&)
     Later = Clock->GetClock();
     Later.GameMinute = State->GetCodexState().Breeding.FindChecked(Fence.ID).ReadyAtMinute;
     Clock->RestoreClock(Later);
+    auto* Mastery = Game->GetSubsystem<UICLifeMasterySubsystem>();
+    const int32 BeforeHatchXP = Mastery->GetExperience(TEXT("breed"));
+    const int32 HatchXP = Mastery->GetMastery(TEXT("breed")).GrantedXP;
     TestTrue(TEXT("Claim a named newborn once"), Activity->ClaimHatch(Fence.ID, TEXT("달별")));
     TestFalse(TEXT("Cannot claim the hatch twice"), Activity->ClaimHatch(Fence.ID, TEXT("두번째")));
+    TestTrue(TEXT("The named hatch grants exactly one DT award"), HatchXP > 0 &&
+        Mastery->GetExperience(TEXT("breed")) == BeforeHatchXP + HatchXP);
     TestTrue(TEXT("The individual pet can be used through the codex"), Codex->IsPetUnlocked(1000));
     TestEqual(TEXT("Its player-entered Korean name is preserved"), Codex->PetName(1000).ToString(), FString(TEXT("달별")));
     TestTrue(TEXT("Equip the new pet"), Codex->EquipPet(1000, Player.CharacterId));
@@ -85,7 +94,7 @@ bool FICPetActivityCheck::RunTest(const FString&)
     const auto* Last = Definitions->Find<FICMonsterRow>(TEXT("MON_R17_001"), Result);
     TestTrue(TEXT("The regional rise is applied in the real monster DT"), First && Last && Last->CombatStats.MaxHP > 40 * First->CombatStats.MaxHP);
     TestTrue(TEXT("The final stage sword can be found in the real weapon DT"),
-        Definitions->Find<FICEquipmentRow>(TEXT("EQU_WPN_SWORD_010"), Result) != nullptr);
+        Definitions->Find<FICEquipmentRow>(TEXT("EQU_NEW_SWORD_10"), Result) != nullptr);
     return !HasAnyErrors();
 }
 #endif

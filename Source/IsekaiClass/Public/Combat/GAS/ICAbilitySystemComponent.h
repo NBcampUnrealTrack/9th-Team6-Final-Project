@@ -74,6 +74,7 @@ public:
     bool CanAcceptInteractionInput() const;
     UFUNCTION(BlueprintCallable, Category="IC|Combat") bool NotifyCombatEvent(FGuid ActionID, FName Event, int32 HitIndex);
     UFUNCTION(BlueprintPure, Category="IC|Combat") FGuid GetActionID() const;
+    AICCharacterBase* GetActionTarget() const;
     UFUNCTION(BlueprintCallable, Category="IC|Combat") bool ApplyStatus(FName EffectID, UICAbilitySystemComponent* Source);
     bool CanApplyStatus(FName EffectID,UICAbilitySystemComponent* Source) const;
     UFUNCTION(BlueprintCallable, Category="IC|Combat") bool RemoveStatus(FGuid InstanceID);
@@ -99,6 +100,7 @@ public:
     void SetOrdinaryStaggerImmunity(bool Immune) { bOrdinaryStaggerImmune=Immune; }
     UPROPERTY(BlueprintAssignable) FICGASStateChanged OnStateChanged;
 private:
+    double AppliedMaxHealthMultiplier = 1.;
     UPROPERTY(Transient) TObjectPtr<UICCombatAttributeSet> Combat;
     UPROPERTY(Transient) TObjectPtr<UICPrimaryAttributeSet> Primary;
     UPROPERTY(Transient) TObjectPtr<UICSurvivalAttributeSet> Survival;

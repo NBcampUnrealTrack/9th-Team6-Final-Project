@@ -36,6 +36,7 @@ struct FICWorldState
     UPROPERTY(BlueprintReadOnly, SaveGame) TMap<FName, double> ResourceReadyAtGameMinute;
     UPROPERTY(BlueprintReadOnly, SaveGame) TMap<FName,FICRanchAnimalState> RanchAnimals;
     UPROPERTY(BlueprintReadOnly,SaveGame) TMap<FName,double> FurnitureLootReadyAt;
+    UPROPERTY(SaveGame) int64 NPCStorageSettledMinute = -1;
     UPROPERTY(BlueprintReadOnly, SaveGame) TArray<FICDropState> Drops;
 
     UPROPERTY(BlueprintReadOnly, SaveGame) TMap<FGuid, FICProductionJobState> ProductionJobs;

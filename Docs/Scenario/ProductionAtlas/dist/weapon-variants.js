@@ -397,7 +397,7 @@ window.WEAPON_VARIANTS = {
     },
     "EQP_WPN_STAFF_007": {
       "id": "EQP_WPN_STAFF_007",
-      "name": "반달 초점봉",
+      "name": "석류관 지팡이",
       "family": "Staff",
       "tier": 2,
       "attack": 33,
@@ -408,7 +408,7 @@ window.WEAPON_VARIANTS = {
       "requiredValue": 10,
       "recipe": {
         "id": "RCP_WPN_STAFF_007",
-        "name": "반달 초점봉 제작",
+        "name": "석류관 지팡이 제작",
         "time": 5.0,
         "sp": 0.0,
         "unlocked": true,
@@ -428,7 +428,7 @@ window.WEAPON_VARIANTS = {
     },
     "EQP_WPN_STAFF_008": {
       "id": "EQP_WPN_STAFF_008",
-      "name": "길찾기 지팡이",
+      "name": "자개나비 지팡이",
       "family": "Staff",
       "tier": 3,
       "attack": 67,
@@ -439,7 +439,7 @@ window.WEAPON_VARIANTS = {
       "requiredValue": 20,
       "recipe": {
         "id": "RCP_WPN_STAFF_008",
-        "name": "길찾기 지팡이 제작",
+        "name": "자개나비 지팡이 제작",
         "time": 5.0,
         "sp": 0.0,
         "unlocked": true,
@@ -929,11 +929,11 @@ window.WEAPON_VARIANTS = {
     },
     "STAFF-01": {
       "item": "EQP_WPN_STAFF_001",
-      "name": "별가루 홀",
-      "look": "짧은 홀의 머리 장식이 밝게 구분됨",
+      "name": "빙하꽃 지팡이",
+      "look": "푸른 빙정 꽃잎 다섯 장과 은빛 받침",
       "image": {
-        "src": "assets/catalog/sm_staff_01-610dace7.webp",
-        "source": "/Game/IsekaiClass/Items/Weapons/MagicStaves/Stylized_Magic_Staffs__FREE__-_RPG___Fantasy_Game_Assets/SM_Staff_01"
+        "src": "assets/staff-meshy/staff-01-1.webp",
+        "source": "/Game/IsekaiClass/Items/Meshy/StaffCollection/01_GlacierBloom/SM_Staff_01_GlacierBloom"
       },
       "icon": "assets/inventory-icons/weapon/staff-01.png"
     },
@@ -949,21 +949,21 @@ window.WEAPON_VARIANTS = {
     },
     "STAFF-03": {
       "item": "EQP_WPN_STAFF_002",
-      "name": "비축전 지팡이",
-      "look": "길게 잇댄 봉과 뚜렷한 끝 장식",
+      "name": "산호눈 지팡이",
+      "look": "유백색 진주를 품은 분홍 산호와 옅은 청록색 자루",
       "image": {
-        "src": "assets/catalog/sm_staff_03-20e6a167.webp",
-        "source": "/Game/IsekaiClass/Items/Weapons/MagicStaves/Stylized_Magic_Staffs__FREE__-_RPG___Fantasy_Game_Assets/SM_Staff_03"
+        "src": "assets/staff-meshy/staff-03-1.webp",
+        "source": "/Game/IsekaiClass/Items/Meshy/StaffCollection/03_CoralEye/SM_Staff_03_CoralEye"
       },
       "icon": "assets/inventory-icons/weapon/staff-03.png"
     },
     "STAFF-02": {
       "item": "EQP_WPN_STAFF_007",
-      "name": "반달 초점봉",
-      "look": "반달 계열 초점 장식과 가는 손잡이",
+      "name": "석류관 지팡이",
+      "look": "석류석을 감싼 황동 왕관과 자주색 자루",
       "image": {
-        "src": "assets/catalog/sm_staff_02-a9603f55.webp",
-        "source": "/Game/IsekaiClass/Items/Weapons/MagicStaves/Stylized_Magic_Staffs__FREE__-_RPG___Fantasy_Game_Assets/SM_Staff_02"
+        "src": "assets/staff-meshy/staff-02-1.webp",
+        "source": "/Game/IsekaiClass/Items/Meshy/StaffCollection/02_GarnetCrown/SM_Staff_02_GarnetCrown"
       },
       "icon": "assets/inventory-icons/weapon/staff-02.png"
     },
@@ -979,11 +979,11 @@ window.WEAPON_VARIANTS = {
     },
     "STAFF-04": {
       "item": "EQP_WPN_STAFF_008",
-      "name": "길찾기 지팡이",
-      "look": "장거리 휴대가 쉬운 얇은 봉",
+      "name": "자개나비 지팡이",
+      "look": "청록 보석을 가운데 둔 자개 날개와 따뜻한 목재 자루",
       "image": {
-        "src": "assets/catalog/sm_staff_04-72f0eeb9.webp",
-        "source": "/Game/IsekaiClass/Items/Weapons/MagicStaves/Stylized_Magic_Staffs__FREE__-_RPG___Fantasy_Game_Assets/SM_Staff_04"
+        "src": "assets/staff-meshy/staff-04-1.webp",
+        "source": "/Game/IsekaiClass/Items/Meshy/StaffCollection/04_Pearlwing/SM_Staff_04_Pearlwing"
       },
       "icon": "assets/inventory-icons/weapon/staff-04.png"
     },

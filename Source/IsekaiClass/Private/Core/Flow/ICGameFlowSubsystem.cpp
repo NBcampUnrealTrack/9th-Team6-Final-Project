@@ -83,7 +83,8 @@ bool UICGameFlowSubsystem::BeginNewGame(AICPlayerController* Controller)
     if (!Controller || !Answers.IsComplete() || bPendingNewGame)
         return false;
     const auto* Reward = FindOption(3, Answers.Music);
-    if (!Reward || Reward->WeaponItemID.IsNone() || Reward->SkillID.IsNone())
+    if (GetDefault<UICGameFlowSettings>()->bUseScenarioPrologue
+        && (!Reward || Reward->WeaponItemID.IsNone() || Reward->SkillID.IsNone()))
     {
         Fail(*ICText::Get(TEXT("Native_7cfd365c9376")).ToString());
         return false;

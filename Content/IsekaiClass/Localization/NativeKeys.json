@@ -186,13 +186,13 @@
   },
   {
     "namespace": "ICInteraction",
-    "key": "AnimalChoice",
-    "source": "닭 잡기"
+    "key": "AnimalHarvestChoice",
+    "source": "목축 수확"
   },
   {
     "namespace": "ICFishing",
-    "key": "InteractionChoice",
-    "source": "낚시 · 20초"
+    "key": "InteractionChoiceNew",
+    "source": "낚시 가능"
   },
   {
     "namespace": "ICInteraction",
@@ -208,6 +208,21 @@
     "namespace": "ICFishing",
     "key": "BlockedCast",
     "source": "낚시를 시작할 수 없습니다. 전투·행동 상태, 장애물과 낚시 구역을 확인하세요."
+  },
+  {
+    "namespace": "ICGems",
+    "key": "NoWeapon",
+    "source": "보석을 끼울 무기를 장착하세요."
+  },
+  {
+    "namespace": "ICGems",
+    "key": "AlreadySocketed",
+    "source": "이 무기에는 이미 보석이 고정되어 있습니다."
+  },
+  {
+    "namespace": "ICGems",
+    "key": "GemSocketed",
+    "source": "장착 중인 무기에 보석을 고정했습니다."
   },
   {
     "namespace": "ICInventory",
@@ -228,6 +243,11 @@
     "namespace": "ICEnhance",
     "key": "CraftReplacement",
     "source": "제작대에서 상위 무기를 새로 만들 수 있습니다."
+  },
+  {
+    "namespace": "ICTraining",
+    "key": "TrainingDummy",
+    "source": "전투용 허수아비"
   },
   {
     "namespace": "ICInteraction",
@@ -268,6 +288,11 @@
     "namespace": "ICStorage",
     "key": "Changed",
     "source": "아이템 상태가 변경되었습니다. 다시 선택하세요."
+  },
+  {
+    "namespace": "ICFurniture",
+    "key": "EmptyHint",
+    "source": "가구 · 비어 있음"
   },
   {
     "namespace": "ICEquipment",
@@ -346,6 +371,11 @@
   },
   {
     "namespace": "ICFishing",
+    "key": "ClosedFishingPoint",
+    "source": "지금은 이곳에서 물고기가 활동하지 않는 시간입니다."
+  },
+  {
+    "namespace": "ICFishing",
     "key": "NeedRod",
     "source": "낚싯대가 필요합니다."
   },
@@ -360,9 +390,64 @@
     "source": "이동 / F / ESC  낚시 취소"
   },
   {
+    "namespace": "ICFishing",
+    "key": "LateDirection",
+    "source": "물고기가 줄을 놓쳤습니다."
+  },
+  {
+    "namespace": "ICFishing",
+    "key": "WaitingBite",
+    "source": "입질을 기다리는 중"
+  },
+  {
+    "namespace": "ICFishing",
+    "key": "WrongDirection",
+    "source": "반대쪽으로 줄이 풀렸습니다."
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "TierUnavailable",
+    "source": "상위 단계의 제작대가 필요합니다."
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "QueueFull",
+    "source": "이 제작대의 대기열이 가득 찼습니다."
+  },
+  {
     "namespace": "ICCraft",
     "key": "GroupMissing",
     "source": "{0} 재료가 부족합니다. 합계 {1}개가 필요합니다."
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "ExperimentNeedsStation",
+    "source": "이 조합에 맞는 제작대 또는 상위 단계가 필요합니다."
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "ExperimentNotEnough",
+    "source": "가방에 재료가 부족합니다."
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "ExperimentUnavailable",
+    "source": "가방의 빈 공간과 예약된 재료를 확인하세요."
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "ExperimentFailed",
+    "source": "등록된 조합법과 일치하지 않았습니다."
+  },
+  {
+    "namespace": "ICAquarium",
+    "key": "CycleFish",
+    "source": "어항 · 물고기 바꾸기"
+  },
+  {
+    "namespace": "ICAquarium",
+    "key": "NeedFish",
+    "source": "가방에 낚아 온 물고기가 필요합니다."
   },
   {
     "namespace": "ICFarm",
@@ -420,9 +505,14 @@
     "source": "플레이어 집 · 건축"
   },
   {
-    "namespace": "ICPets",
-    "key": "FenceNeedItem",
-    "source": "제작대에서 펫 울타리를 만든 뒤 설치할 수 있습니다."
+    "namespace": "ICHouse",
+    "key": "BuildNeedItem",
+    "source": "설치할 물건을 제작하거나 가방에 넣어 주세요."
+  },
+  {
+    "namespace": "ICRanch",
+    "key": "UntilReady",
+    "source": "다음 수확까지 {0} 게임 시간"
   },
   {
     "namespace": "ICGift",
@@ -516,8 +606,28 @@
   },
   {
     "namespace": "ICLifeObject",
+    "key": "InUseByNPC",
+    "source": "다른 사람이 사용 중입니다."
+  },
+  {
+    "namespace": "ICLifeObject",
     "key": "BedAffinity",
     "source": "아직 이 침대를 사용할 수 없습니다."
+  },
+  {
+    "namespace": "ICLifeObject",
+    "key": "SeatStand",
+    "source": "일어나기"
+  },
+  {
+    "namespace": "ICLifeObject",
+    "key": "SeatBusy",
+    "source": "의자 · 사용 중"
+  },
+  {
+    "namespace": "ICLifeObject",
+    "key": "SeatSit",
+    "source": "의자 · 앉기"
   },
   {
     "namespace": "ICLifeObject",
@@ -540,11 +650,6 @@
     "source": "다른 사람이 사용 중인 침대입니다."
   },
   {
-    "namespace": "ICLifeObject",
-    "key": "InUseByNPC",
-    "source": "다른 사람이 사용 중입니다."
-  },
-  {
     "namespace": "ICNPCContainer",
     "key": "Interaction",
     "source": "개인 보관함 열기"
@@ -558,11 +663,6 @@
     "namespace": "ICFurniture",
     "key": "Empty",
     "source": "이미 확인한 가구입니다."
-  },
-  {
-    "namespace": "ICFurniture",
-    "key": "EmptyHint",
-    "source": "가구 · 비어 있음"
   },
   {
     "namespace": "ICSettings",
@@ -580,6 +680,11 @@
     "source": "이 플랫폼에서는 모니터 주사율을 변경할 수 없습니다."
   },
   {
+    "namespace": "ICAchievements",
+    "key": "Claimed",
+    "source": "수령 완료"
+  },
+  {
     "namespace": "ICCodex",
     "key": "NPCGridAffinity",
     "source": "호감도 {0}"
@@ -588,6 +693,26 @@
     "namespace": "ICCodex",
     "key": "PetDetailProgress",
     "source": "{0}\n\n정수 {1}/100\n{2}"
+  },
+  {
+    "namespace": "ICAchievements",
+    "key": "Detail",
+    "source": "진행 {0}/{1} · 보상 {2} G"
+  },
+  {
+    "namespace": "ICAchievements",
+    "key": "Claim",
+    "source": "보상 받기"
+  },
+  {
+    "namespace": "ICAchievements",
+    "key": "BagFull",
+    "source": "가방에 빈 공간이 필요합니다."
+  },
+  {
+    "namespace": "ICAchievements",
+    "key": "RewardClaimed",
+    "source": "업적 보상을 받았습니다."
   },
   {
     "namespace": "ICCodex",
@@ -1291,6 +1416,11 @@
   },
   {
     "namespace": "ICCraft",
+    "key": "Experiment",
+    "source": "재료 실험"
+  },
+  {
+    "namespace": "ICCraft",
     "key": "Make",
     "source": "만들기"
   },
@@ -1311,8 +1441,33 @@
   },
   {
     "namespace": "ICCraft",
+    "key": "QueueBack",
+    "source": "제작 목록으로"
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "ExperimentSubmit",
+    "source": "조합 시도"
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "ExperimentClear",
+    "source": "재료 비우기"
+  },
+  {
+    "namespace": "ICCraft",
     "key": "Close",
     "source": "닫기"
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "ReadyJobLabel",
+    "source": "수령 · {0}"
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "RunningJobLabel",
+    "source": "대기열 · {0}"
   },
   {
     "namespace": "ICCraft",
@@ -1328,6 +1483,11 @@
     "namespace": "ICCraft",
     "key": "CraftRecipes",
     "source": "제작대 · 만들 수 있는 레시피"
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "ExperimentItems",
+    "source": "재료 {0}/5   {1}"
   },
   {
     "namespace": "ICCraft",
@@ -1611,11 +1771,6 @@
   },
   {
     "namespace": "ICAtlas",
-    "key": "Current",
-    "source": "{0} · 현재 위치"
-  },
-  {
-    "namespace": "ICAtlas",
     "key": "BackToAtlas",
     "source": "‹ 전체 보기"
   },
@@ -1683,11 +1838,6 @@
     "namespace": "ICAtlas",
     "key": "ReadHelp",
     "source": "지역 이름이나 지형을 눌러 확대하세요."
-  },
-  {
-    "namespace": "ICAtlas",
-    "key": "TravelHelp",
-    "source": "지역 확대 후 ◆ 목적지를 다시 눌러 이동 · {0}G"
   },
   {
     "namespace": "ICMap",
@@ -2536,6 +2686,16 @@
   },
   {
     "namespace": "ICSettings",
+    "key": "CouponHint",
+    "source": "쿠폰 코드"
+  },
+  {
+    "namespace": "ICSettings",
+    "key": "CouponRedeem",
+    "source": "쿠폰 입력"
+  },
+  {
+    "namespace": "ICSettings",
     "key": "NavigationHelp",
     "source": "W / S   항목 이동\nA / D   값 변경\nF / G   선택 · 전환\nESC     돌아가기"
   },
@@ -2573,6 +2733,36 @@
     "namespace": "ICSettings",
     "key": "Ready",
     "source": "변경 후 적용 · 저장을 눌러주세요. 닫으면 미적용 변경 사항은 취소됩니다."
+  },
+  {
+    "namespace": "ICSettings",
+    "key": "CouponPlayOnly",
+    "source": "게임에 들어간 뒤 쿠폰을 사용할 수 있습니다."
+  },
+  {
+    "namespace": "ICSettings",
+    "key": "CouponEnterCode",
+    "source": "쿠폰 코드를 입력하세요."
+  },
+  {
+    "namespace": "ICSettings",
+    "key": "CouponUsed",
+    "source": "이미 받은 쿠폰입니다."
+  },
+  {
+    "namespace": "ICSettings",
+    "key": "CouponNoRoom",
+    "source": "가방에 공간이 부족합니다."
+  },
+  {
+    "namespace": "ICSettings",
+    "key": "CouponSuccess",
+    "source": "쿠폰 보상을 지급했습니다."
+  },
+  {
+    "namespace": "ICSettings",
+    "key": "CouponNotFound",
+    "source": "사용 가능한 쿠폰을 찾지 못했습니다."
   },
   {
     "namespace": "ICSettings",

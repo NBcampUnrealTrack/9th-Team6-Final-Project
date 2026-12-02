@@ -19,6 +19,8 @@
 세계지도 · 버전 3 · 지역 이름 표시	World Map · Version 3 · Region Names
 ‹ 전체 보기	‹ World Map
 {0} · 현재 위치	{0} · You are here
+현재 위치	You are here
+지역을 확대한 뒤 포탈 표식을 눌러 이동 · {0}G	Zoom in and select a portal marker to travel · {0}G
 지역 이름이나 지형을 눌러 확대하세요.	Select a region or its name to zoom in.
 지역 확대 후 ◆ 목적지를 다시 눌러 이동 · {0}G	Zoom in, then select the ◆ destination again · {0}G
 {0}{1} 이동하겠습니까?\n\n이동 비용: {2}G · 보유 {3}G	Travel to {0}{1}?\n\nTravel cost: {2}G · Balance: {3}G

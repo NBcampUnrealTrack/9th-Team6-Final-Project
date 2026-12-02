@@ -20,6 +20,7 @@
   .map-frame[data-interactive] img { cursor: zoom-in; }
   @media (prefers-reduced-motion: reduce) { .map-frame { transition: none; } }
   img { width: 100%; height: auto; display: block; }
+  img[hidden] { display: none; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .names { position: absolute; inset: 0; pointer-events: none; }
   .names button { position: absolute; transform: translate(-50%, 100%); padding: 3px 6px; font-size: clamp(7px, 1vw, 13px); line-height: 1.2; white-space: nowrap; pointer-events: auto; border: 1px solid #8f694d; border-radius: 3px; background: #fff1cc; color: #36261b; }
@@ -60,7 +61,7 @@
 <script>
 const themes = [
   ["그림 지도", "Settlement_Contour_Western_Layout.png"],
-  ["언리얼 실측", "Survey.png"]
+  ["언리얼 실측", null]
 ];
 const nav = document.getElementById("themes");
 const frame = document.getElementById("map-frame");
@@ -168,8 +169,10 @@ function containsPoint(region, x, y) {
 
 function show(index) {
   const [name, source] = themes[index];
-  isSurvey = source === "Survey.png";
-  map.src = source;
+  isSurvey = source === null;
+  map.hidden = isSurvey;
+  if (source) map.src = source;
+  else map.removeAttribute("src");
   map.alt = `L_NewOpenWorld ${name}`;
   frame.toggleAttribute("data-interactive", !isSurvey);
   showNames.disabled = isSurvey;

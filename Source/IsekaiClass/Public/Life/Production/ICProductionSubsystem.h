@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "Life/Crafting/ICCraftingComponent.h"
 #include "ICProductionSubsystem.generated.h"
 class UICDefinitionSubsystem;
 class UICWorldStateSubsystem;
@@ -18,10 +19,14 @@ public:
     void ConfigureServices(UICDefinitionSubsystem* Definitions,UICWorldStateSubsystem* State,UICTimeSubsystem* Clock);
     UPROPERTY(BlueprintAssignable) FICProductionChanged OnProductionChanged;
     UFUNCTION(BlueprintCallable,Category="IC|Production") bool StartRecipe(FName RecipeID,FName WorkAnchorID,UICInventoryComponent* Inventory,FGuid& JobID,FString& Reason);
+    UFUNCTION(BlueprintCallable,Category="IC|Production") bool StartExperiment(const TArray<FName>& Ingredients,
+        EPlayerRecipeType Type,FName WorkAnchorID,UICInventoryComponent* Inventory,FGuid& JobID,FString& Reason);
     UFUNCTION(BlueprintCallable,Category="IC|Production") bool CompleteJob(FGuid JobID,UICInventoryComponent* Inventory,FString& Reason);
     UFUNCTION(BlueprintCallable,Category="IC|Production") bool CancelJob(FGuid JobID);
     UFUNCTION() void PlaySecondsAdvanced(double Seconds);
 private:
+    bool StartRecipeInternal(FName RecipeID,FName WorkAnchorID,UICInventoryComponent* Inventory,
+        FGuid& JobID,FString& Reason,bool bExperiment);
     UPROPERTY() TObjectPtr<UICDefinitionSubsystem> Definitions;
     UPROPERTY() TObjectPtr<UICWorldStateSubsystem> State;
     UPROPERTY() TObjectPtr<UICTimeSubsystem> Clock;

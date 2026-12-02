@@ -43,6 +43,7 @@ bool UICWorldStateSubsystem::ValidateAdditionalState(const FICWorldState& S, FSt
     Reason.Reset();
     auto Fail = [&Reason](const FString& Field) { IC_TRACE_FUNCTION(); Reason = Field + TEXT(": invalid value or inconsistent reference.");UE_LOG(LogICWorldState, Verbose, TEXT("[State.Validation.Rejected] %s"),*Reason); return false; };
     if (!S.PlayerHouse.IsValid()) return Fail(TEXT("PlayerHouse"));
+    if (S.NPCStorageSettledMinute < -1) return Fail(TEXT("NPCStorageSettledMinute"));
     for (const auto& Pair : S.Characters)
     {
         const auto& C = Pair.Value;
@@ -191,6 +192,7 @@ bool UICWorldStateSubsystem::ValidateStateClock(const FICWorldState& S, const FI
 {
     IC_TRACE_FUNCTION();
     if (!Clock.IsValid()) return false;
+    if (S.NPCStorageSettledMinute < -1 || S.NPCStorageSettledMinute > Clock.GameMinute) return false;
     for (const auto& Pair : S.Characters)
         if (Pair.Value.LastSimGameMinute > Clock.GameMinute || Pair.Value.LastSimPlaySecond > Clock.PlaySecond || Pair.Value.Combat.LastCapturedPlaySecond > Clock.PlaySecond) return false;
     for (const auto& Pair : S.ProductionJobs) if (Pair.Value.StartedAtPlaySecond > Clock.PlaySecond) return false;

@@ -61,13 +61,31 @@ bool FICLifePrototypeCheck::RunTest(const FString&)
         }
     }
     for(auto* Plot:Plots)
-    {FText Reason;TestTrue(TEXT("Ripe crop grants its actual yield at work completion"),Plot->CompletePlayerAction(PC,NAME_None,Reason));TestEqual(TEXT("Harvest hides the crop during regrowth"),Plot->GetGrowthStage(),INDEX_NONE);TestFalse(TEXT("Cooldown cannot grant duplicate harvest"),Plot->CompletePlayerAction(PC,NAME_None,Reason));TestNull(TEXT("Harvested crop has no visible mesh"),Plot->VisualMesh->GetStaticMesh().Get());}
-    const auto Dormant=State->ExportState();
-    TestTrue(TEXT("A harvested crop state can be saved"),UICWorldStateSubsystem::ValidateStateClock(Dormant,Time->GetClock()));
-    TestTrue(TEXT("119 calendar minutes elapse"),Time->JumpGameMinutes(119));
-    for(auto* Plot:Plots)TestEqual(TEXT("Regrowth never happens before two game hours"),Plot->GetGrowthStage(),INDEX_NONE);
-    TestTrue(TEXT("One more calendar minute elapses"),Time->JumpGameMinutes(1));
-    for(auto* Plot:Plots){Plot->RefreshLife();TestEqual(TEXT("Two game hours restarts at stage one"),Plot->GetGrowthStage(),0);TestFalse(TEXT("A regenerated crop is not mature"),Plot->IsHarvestable());Plot->Destroy();}
+    {
+        FText Reason;
+        TestTrue(TEXT("Ripe crop grants its actual yield at work completion"),Plot->CompletePlayerAction(PC,NAME_None,Reason));
+        TestEqual(TEXT("Harvest removes the crop stage"),Plot->GetGrowthStage(),INDEX_NONE);
+        TestFalse(TEXT("A harvested crop cannot grant a duplicate harvest"),Plot->CompletePlayerAction(PC,NAME_None,Reason));
+        TestNull(TEXT("Harvested crop has no visible mesh"),Plot->VisualMesh->GetStaticMesh().Get());
+    }
+    auto* HarvestSave=NewObject<UICSaveGame>();
+    HarvestSave->WorldState=State->ExportState();
+    HarvestSave->Clock=Time->GetClock();
+    TArray<uint8> HarvestBytes;
+    TestTrue(TEXT("Harvested natural crops serialize"),UICSaveGame::EncodeForFile(HarvestSave,HarvestBytes));
+    if(auto* Loaded=UICSaveGame::DecodeFile(HarvestBytes))
+        TestTrue(TEXT("Harvested natural crops restore"),State->RestoreState(Loaded->WorldState));
+    else
+        AddError(TEXT("The harvested crop save could not be decoded"));
+    TestTrue(TEXT("A full growth cycle elapses"),Time->JumpGameMinutes(8*1440));
+    for(auto* Plot:Plots)
+    {
+        Plot->RefreshLife();
+        TestFalse(TEXT("A harvested natural crop stays gone after loading"),Plot->IsHarvestable());
+        TestTrue(TEXT("A harvested natural crop has no interaction prompt"),Plot->GetInteractionText().IsEmpty());
+        TestNull(TEXT("A harvested natural crop does not respawn"),Plot->VisualMesh->GetStaticMesh().Get());
+        Plot->Destroy();
+    }
     for(int32 Index=1;Index<=10;++Index)
     {
         const auto* Row=D->Find<FICResourceRow>(FName(*FString::Printf(TEXT("RES_R01_GATHER_%02d"),Index)),R);

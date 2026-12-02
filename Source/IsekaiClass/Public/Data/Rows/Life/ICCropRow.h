@@ -27,6 +27,9 @@ struct ISEKAICLASS_API FICCropStageDefinition
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Presentation")
     FSoftObjectPath StageVFX;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Presentation", meta=(ClampMin="0.01"))
+    float WorldScale = 1.f;
 };
 
 
@@ -37,10 +40,21 @@ struct ISEKAICLASS_API FICCropRow : public FICDefinitionRow
 
     /** Wild/test-map crops start growing without consuming a seed. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crop") bool bGrowsNaturally=false;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crop", meta=(ClampMin="0",Units="min")) double RegrowthGameMinutes=120;
+    /** Legacy data columns retained for existing DataTables. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crop", meta=(ClampMin="0",Units="min")) double RegrowthGameMinutes=0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crop") bool bKeepPlantAfterHarvest=false;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crop")
     FName SeedItemID;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crop")
+    FName NextGradeSeedItemID;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crop", meta=(ClampMin="0.0", ClampMax="1.0"))
+    double SeedDropChance = 0.0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crop", meta=(ClampMin="0.0", ClampMax="1.0"))
+    double NextGradeSeedChance = 0.0;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Presentation") TSoftClassPtr<AActor> CropActorClass;
 

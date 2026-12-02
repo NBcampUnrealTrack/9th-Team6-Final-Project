@@ -1,0 +1,63 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
+#include "ICRoyalCityLandscape.generated.h"
+
+class ALandscape;
+class ULevel;
+class ULandscapeLayerInfoObject;
+class UStaticMesh;
+
+USTRUCT(BlueprintType)
+struct FICRoyalCityParcel
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FVector2D> Boundary;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FVector GradeOrigin = FVector::ZeroVector;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FVector2D GradeSlope = FVector2D::ZeroVector;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) double GradeBlendCm = 860;
+};
+
+UCLASS()
+class ISEKAICLASS_API UICRoyalCityLandscape : public UBlueprintFunctionLibrary
+{
+    GENERATED_BODY()
+
+public:
+    UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
+    static ULandscapeLayerInfoObject* CreateCityLayerInfo(const FString& PackagePath, FName LayerName);
+
+    UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
+    static FString ExportTerrainSamples(ALandscape* Landscape, const FString& OutputDirectory);
+
+    UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
+    static int32 PrepareCityParcels(ALandscape* Landscape, ULandscapeLayerInfoObject* Paving, const TArray<FICRoyalCityParcel>& Parcels);
+
+    UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
+    static bool UpdateCityGrading(ALandscape* Landscape, const FString& OriginalHeightFile, const FString& GradedHeightFile,
+        FName EditLayerName = NAME_None);
+
+    UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
+    static int32 UpdateCityPaving(ALandscape* Landscape, ULandscapeLayerInfoObject* Paving, const FString& PavingFile,
+        const TArray<FICRoyalCityParcel>& AdditionalFoliageClearance, FName EditLayerName = NAME_None);
+
+    UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
+    static int32 AddCityTrees(ALandscape* Landscape, FName TreeMeshName, const TArray<FTransform>& Placements);
+
+    UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
+    static bool BuildCityNavigation(UWorld* World, ULevel* DistrictLevel, FVector Center, FVector Extent);
+
+    UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
+    static void FinishCityAssetCompilation();
+
+    UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
+    static bool RefreshCityLandscape(ALandscape* Landscape);
+
+    UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
+    static bool FitMeadowMeshCollision(UStaticMesh* Mesh, bool bTree);
+
+    UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
+    static FString RefineMeadowCollision(ULevel* Level, const TMap<UStaticMesh*, UStaticMesh*>& Replacements);
+};

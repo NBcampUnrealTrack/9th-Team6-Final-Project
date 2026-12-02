@@ -3,7 +3,7 @@
   "captured_local_date": "2026-11-28",
   "visible_streaming_sublevels": 18,
   "survey": {
-    "image": "Survey.png",
+    "image": null,
     "resolution_px": [
       2040,
       1360
@@ -21,14 +21,7 @@
   },
   "art": [
     "Settlement_Contour_Western_Layout.png",
-    "Settlement_Contour_Western_Layout_No_Borders.png",
-    "Settlement_Contour_Grassland.png",
-    "Settlement_Contour_Grassland_No_Borders.png",
-    "Settlement_Contour_North_Inlet.png",
-    "Settlement_Contour_Highlands.png",
-    "Settlement_Contour_Winter.png",
-    "Settlement_Contour.png",
-    "Selected_Contour.png"
+    "Settlement_Contour_Western_Layout_No_Borders.png"
   ],
   "projection": {
     "world_origin_cm_xy": [

@@ -1,4 +1,5 @@
 #include "UI/Settings/ICSettingsLayout.h"
+#include "Components/EditableTextBox.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -172,14 +173,27 @@ void ICSettingsLayout::Build(UWidgetTree* Tree)
     Help->AddChildToVerticalBox(SettingsText(Tree,TEXT("TXT_SelectedSetting"),LOCTEXT("SettingDetail","설정 안내"),29,FLinearColor(.55f,.9f,1.f)))->SetPadding(FMargin(0,8,0,24));
     auto* Explanation=SettingsText(Tree,TEXT("TXT_SelectedSettingHelp"),LOCTEXT("SelectedHelp","왼쪽에서 항목을 고르면 자세한 설명이 표시됩니다."),20,FLinearColor(.72f,.82f,.87f));Explanation->SetWrapTextAt(510);Help->AddChildToVerticalBox(Explanation);
     auto* Space=Tree->ConstructWidget<USpacer>();Help->AddChildToVerticalBox(Space)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    auto* Coupon=Tree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(),TEXT("Edit_Coupon"));
+    Coupon->SetHintText(LOCTEXT("CouponHint","쿠폰 코드"));
+    Help->AddChildToVerticalBox(Coupon)->SetPadding(FMargin(0,8,0,8));
+    Help->AddChildToVerticalBox(SettingsButton(Tree,TEXT("BTN_Coupon"),LOCTEXT("CouponRedeem","쿠폰 입력")));
     Help->AddChildToVerticalBox(SettingsText(Tree,NAME_None,LOCTEXT("NavigationHelp","W / S   항목 이동\nA / D   값 변경\nF / G   선택 · 전환\nESC     돌아가기"),18,FLinearColor(.35f,.7f,.8f)))->SetPadding(FMargin(0,24,0,24));
     Main->AddChildToVerticalBox(SettingsText(Tree,TEXT("TXT_SettingsStatus"),FText::GetEmpty(),16,FLinearColor(.45f,.75f,.85f)))->SetPadding(FMargin(0,18,0,14));
     auto* FooterPanel=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SettingsFooterPanel"));FooterPanel->SetBrushColor(FLinearColor(.007f,.045f,.065f));FooterPanel->SetPadding(FMargin(18,12));Main->AddChildToVerticalBox(FooterPanel);
     auto* Footer=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("SettingsFooter"));FooterPanel->SetContent(Footer);
-    const FName Names[]={TEXT("BTN_Reset"),TEXT("BTN_Apply"),TEXT("BTN_KeepDisplay"),TEXT("BTN_RevertDisplay"),TEXT("BTN_Close")};
-    const FText Labels[]={LOCTEXT("Reset","기본값"),LOCTEXT("Apply","적용 · 저장"),LOCTEXT("Keep","변경 유지"),LOCTEXT("Revert","되돌리기"),LOCTEXT("Close","닫기")};
-    for(int32 I=0;I<5;++I)
-    {auto* S=Tree->ConstructWidget<USizeBox>();S->SetHeightOverride(48);S->SetWidthOverride(I==1?220:160);S->SetContent(SettingsButton(Tree,Names[I],Labels[I]));Footer->AddChildToHorizontalBox(S)->SetPadding(FMargin(0,0,12,0));}
+    const FName Names[]={TEXT("BTN_Reset"),TEXT("BTN_Apply"),TEXT("BTN_KeepDisplay"),TEXT("BTN_RevertDisplay"),TEXT("BTN_Unstuck"),TEXT("BTN_Close")};
+    const FText Labels[]={LOCTEXT("Reset","기본값"),LOCTEXT("Apply","적용 · 저장"),LOCTEXT("Keep","변경 유지"),LOCTEXT("Revert","되돌리기"),ICFrontendLayout::Text(TEXT("Unstuck")),LOCTEXT("Close","닫기")};
+    for(int32 I=0;I<UE_ARRAY_COUNT(Names);++I)
+    {
+        auto* S=Tree->ConstructWidget<USizeBox>();S->SetHeightOverride(48);S->SetWidthOverride(I==1?220:160);
+        auto* Button=SettingsButton(Tree,Names[I],Labels[I]);S->SetContent(Button);
+        if(Names[I]==TEXT("BTN_Unstuck"))
+        {
+            Button->SetToolTipText(ICFrontendLayout::Text(TEXT("UnstuckHelp")));
+            S->SetVisibility(ESlateVisibility::Collapsed);
+        }
+        Footer->AddChildToHorizontalBox(S)->SetPadding(FMargin(0,0,12,0));
+    }
     Main->AddChildToVerticalBox(SettingsText(Tree,TEXT("TXT_SettingsKeys"),LOCTEXT("KeyboardHelpMorpheus","상단: A/D 분류   ·   목록: W/S 이동, A/D 변경   ·   하단: A/D 이동, F 확인"),14,FLinearColor(.38f,.6f,.69f)))->SetPadding(FMargin(0,12,0,0));
     ICUITheme::Apply(Tree);
 }

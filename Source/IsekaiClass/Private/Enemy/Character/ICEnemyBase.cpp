@@ -14,6 +14,7 @@
 #include "Engine/World.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Debug/ICLog.h"
 #include "Quest/ICQuestSubsystem.h"
@@ -88,7 +89,8 @@ bool AICEnemyBase::InitializeEnemy(FName SpawnerID,const FICSpawnSlotDefinition&
     const bool bRestore=bRestoreSavedSlot&&Saved&&!Saved->bDefeated&&Saved->MonsterID==Definition.ID;
     if(bRestore)
     {
-        State.HP=FMath::Clamp(Saved->HP,0.f,State.MaxHP);State.MP=FMath::Clamp(Saved->MP,0.f,State.MaxMP);
+        const float HealthFraction = Saved->MaxHP > 0.f ? FMath::Clamp(Saved->HP / Saved->MaxHP, 0.f, 1.f) : 1.f;
+        State.HP=State.MaxHP * HealthFraction;State.MP=FMath::Clamp(Saved->MP,0.f,State.MaxMP);
         State.Combat=Saved->Combat;State.LastSimPlaySecond=Saved->LastSimPlaySecond;
         // Resume at the authored origin; stale chase positions can be obstructed
         // after streaming or terrain edits. HP, effects and identity are retained.
@@ -104,6 +106,7 @@ bool AICEnemyBase::InitializeEnemy(FName SpawnerID,const FICSpawnSlotDefinition&
             GetMesh()->EmptyOverrideMaterials();
         GetMesh()->SetSkeletalMesh(CharacterMesh);
     }
+    ICMonsterPresentation::ApplyMaterialOverrides(*GetMesh(), Definition);
     if(auto* Anim=Definition.AnimationClass.LoadSynchronous())GetMesh()->SetAnimInstanceClass(Anim);
     bEnemyInitialized=true;
     GetMesh()->SetRelativeScale3D(GetMesh()->GetRelativeScale3D()*FMath::Max(.01f,Definition.VisualScaleMultiplier));

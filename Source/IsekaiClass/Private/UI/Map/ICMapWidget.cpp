@@ -341,7 +341,7 @@ void UICMapWidget::RefreshLabels()
             Title->SetText(NSLOCTEXT("ICAtlas", "NamedVersion", "세계지도 · 버전 3 · 지역 이름 표시"));
         if (auto* Help = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MapHelp"))))
             Help->SetText(SourcePortal.IsNone() ? NSLOCTEXT("ICAtlas", "ReadHelp", "지역 이름이나 지형을 눌러 확대하세요.") :
-                FText::Format(Local(NSLOCTEXT("ICAtlas", "TravelHelp", "지역 확대 후 ◆ 목적지를 다시 눌러 이동 · {0}G")), Rules.TravelCostGold));
+                FText::Format(Local(ICFrontendLayout::Text(TEXT("Atlas_TravelHelp"))), Rules.TravelCostGold));
     }
     for(const auto* Name:{TEXT("TXT_MapStatus"),TEXT("TXT_WarpConfirmError")})
         if(auto* T=Cast<UTextBlock>(GetWidgetFromName(Name)))T->SetText(Status);

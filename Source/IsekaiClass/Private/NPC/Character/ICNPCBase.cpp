@@ -238,7 +238,7 @@ void AICNPCBase::StoredCharacterChanged(FName ID)
     if(ID==CharacterID&&AbilitySystem){const auto Current=AbilitySystem->Capture();if(Previous.Mode!=Current.Mode||Previous.LifeState!=Current.LifeState)RefreshExecution();}
 }
 void AICNPCBase::RestoreFromWorldState_Implementation(const FICWorldState& Candidate)
-{ IC_TRACE_FUNCTION();if(LifeObjectUser)LifeObjectUser->ReleaseAll(TEXT("Load"));Super::RestoreFromWorldState_Implementation(Candidate);RefreshExecution(); }
+{ IC_TRACE_FUNCTION();EndInteraction();if(LifeObjectUser)LifeObjectUser->ReleaseAll(TEXT("Load"));Super::RestoreFromWorldState_Implementation(Candidate);RefreshExecution(); }
 TArray<FName> AICNPCBase::GetAvailableServices() const
 {
     IC_TRACE_FUNCTION();
@@ -248,8 +248,8 @@ TArray<FName> AICNPCBase::GetAvailableServices() const
     if (State.Mode != EICCharacterMode::Scheduled || State.IsDowned()) return {};
     auto* D=GetGameInstance()?GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>():nullptr;auto* T=GetGameInstance()?GetGameInstance()->GetSubsystem<UICTimeSubsystem>():nullptr;FICDefinitionResult R;
     const auto* Schedule=D?D->Find<FICScheduleRow>(Definition.ScheduleID,R):nullptr;if(!Schedule||!T)return {};
-    const int32 Minute=int32(FMath::FloorToDouble(T->GetClock().GameMinute))%1440;
-    for(const auto& Segment:Schedule->Segments)if(Minute>=Segment.StartGameMinute&&Minute<Segment.EndGameMinute&&Segment.Activity==EICScheduleActivity::Work)return Segment.ServiceIDs;
+    const auto* Segment = UICNPCScheduleLibrary::FindActiveSegment(*Schedule, T->GetClock().GameMinute);
+    if (Segment && Segment->Activity == EICScheduleActivity::Work) return Segment->ServiceIDs;
     return {};
 }
 bool AICNPCBase::TryInteract(AICPlayerController* Requester)
@@ -266,9 +266,9 @@ bool AICNPCBase::TryInteract(AICPlayerController* Requester)
     const TArray<FName> Services=GetAvailableServices();
     const FName ServiceID=Services.Num()>0?Services[0]:NAME_None;
     bInteracting=true;
-    // 대화를 시작하면 생활 행동과 오브젝트 점유를 즉시 해제한다.
-    if(LifeObjectUser)LifeObjectUser->ReleaseAll(TEXT("Dialogue"));
-    if(auto* AI=Cast<AICAIController>(GetController()))AI->SetInteractionHold(true,Requester->GetPawn());
+    if (LifeObjectUser) LifeObjectUser->SetDialoguePaused(true);
+    const bool bKeepSlotFacing = LifeObjectUser && LifeObjectUser->IsUsing();
+    if(auto* AI=Cast<AICAIController>(GetController()))AI->SetInteractionHold(true,bKeepSlotFacing ? nullptr : Requester->GetPawn());
     UE_LOG(LogICInteraction,Log,TEXT("[NPC.Interact] NPC=%s Service=%s"),*CharacterID.ToString(),*ServiceID.ToString());
     OnInteractionStarted.Broadcast(this,Requester,ServiceID);
     return true;
@@ -283,13 +283,8 @@ void AICNPCBase::EndInteraction()
     }
     if(!bInteracting)return;
     bInteracting=false;
-    if(auto* AI=Cast<AICAIController>(GetController()))
-    {
-        AI->SetInteractionHold(false,nullptr);
-        AI->RestoreScheduleFacing();
-    }
-    // 대화가 끝나면 현재 GameClock 기준 일과를 다시 계산해 복귀한다.
-    if(LifeObjectUser)LifeObjectUser->RequestReschedule(TEXT("DialogueEnded"));
+    if (LifeObjectUser) LifeObjectUser->SetDialoguePaused(false);
+    if(auto* AI=Cast<AICAIController>(GetController())) AI->SetInteractionHold(false,nullptr);
     UE_LOG(LogICInteraction,Log,TEXT("[NPC.InteractEnd] NPC=%s"),*CharacterID.ToString());
 }
 bool AICNPCBase::TryGiveGift(AICPlayerController* Requester, FName ItemID)

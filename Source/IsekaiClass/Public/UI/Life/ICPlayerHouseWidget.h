@@ -38,13 +38,17 @@ protected:
     UFUNCTION() virtual void GoBack() override;
 
 private:
-    enum class ETool : uint8 { Place, Remove, Move, Bed, Farm };
+    enum class ETool : uint8 { Place, Remove, Move, Bed, WallFinish };
 
     void ApplyAtAim(const FVector2D& PointerPosition);
     bool IsOverTools(const FVector2D& ScreenPoint);
     UFUNCTION() void Rotate();
     UFUNCTION() void ChangeTool(FString Value, ESelectInfo::Type SelectInfo);
     UFUNCTION() void ChangePiece(FString Value, ESelectInfo::Type SelectInfo);
+    UFUNCTION() void ChangeStorey(FString Value, ESelectInfo::Type SelectInfo);
+    UFUNCTION() void ChangeTheme(FString Value, ESelectInfo::Type SelectInfo);
+    UFUNCTION() void ChangeVariant(FString Value, ESelectInfo::Type SelectInfo);
+    void UpdateVariants();
     UFUNCTION() void PreviewTierTwo();
     UFUNCTION() void PreviewTierThree();
     UFUNCTION() void ReturnToActualPlot();
@@ -57,6 +61,9 @@ private:
     UPROPERTY(meta=(BindWidget)) TObjectPtr<UButton> CloseButton;
     UPROPERTY(meta=(BindWidget)) TObjectPtr<UComboBoxString> ToolPicker;
     UPROPERTY(meta=(BindWidget)) TObjectPtr<UComboBoxString> PiecePicker;
+    UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UComboBoxString> StoreyPicker;
+    UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UComboBoxString> ThemePicker;
+    UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UComboBoxString> VariantPicker;
     UPROPERTY(meta=(BindWidget)) TObjectPtr<UComboBoxString> BedPicker;
     UPROPERTY(meta=(BindWidget)) TObjectPtr<UTextBlock> HouseStatus;
     UPROPERTY(meta=(BindWidget)) TObjectPtr<UTextBlock> HouseHint;
@@ -65,10 +72,15 @@ private:
     UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UButton> PreviewTierThreeButton;
     UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UButton> ActualPlotButton;
     TArray<FName> NPCOptions;
+    TArray<FName> VariantOptions;
+    TArray<FName> ThemeOptions;
     FGuid Moving;
     ETool Tool = ETool::Place;
     EICHousePiece Kind = EICHousePiece::Floor;
     uint8 Rotation = 0;
+    uint8 Storey = 0;
+    FName Variant;
+    FName Theme;
     int32 ShownPlotTier = 0;
     bool bDraggingCamera = false;
     bool bSentKeyboardMovement = false;

@@ -6,6 +6,7 @@
 
 class UAnimMontage;
 class UAnimSequenceBase;
+class UAnimSequence;
 class USkeletalMesh;
 
 USTRUCT(BlueprintType)
@@ -24,6 +25,10 @@ class ISEKAICLASS_API UICSkillPresentationSetupLibrary : public UBlueprintFuncti
 {
     GENERATED_BODY()
 public:
+    UFUNCTION(BlueprintCallable, Category="IC|Editor")
+    static bool BakeSkillMotion(UAnimSequence* Output, USkeletalMesh* PreviewMesh,
+        const TArray<FICSkillMontageClip>& Clips);
+
     UFUNCTION(BlueprintCallable, Category="IC|Editor")
     static bool AuthorSkillMontage(UAnimMontage* Montage, USkeletalMesh* PreviewMesh,
         const TArray<FICSkillMontageClip>& Clips, const TArray<FICSkillPresentationBeat>& Beats);

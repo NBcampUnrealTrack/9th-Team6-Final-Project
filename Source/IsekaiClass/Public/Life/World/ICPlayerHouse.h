@@ -55,30 +55,19 @@ public:
     bool CanDemolish(FGuid ID) const;
     bool Place(FICHousePiece Piece, AICPlayerController& Controller, FGuid Moving = FGuid());
     bool Demolish(FGuid ID, AICPlayerController& Controller);
+    bool ReplaceWall(FGuid ID, EICHousePiece Kind, FName Variant, AICPlayerController& Controller);
     bool AssignBed(FGuid ID, FName NPC, AICPlayerController& Controller);
-    bool AssignFarm(FGuid ID, FName NPC, AICPlayerController& Controller);
     void Preview(const FICHousePiece* Piece, FLinearColor Tint = FLinearColor::White, bool bHighlightExisting = false);
     bool TryCompanionRoutine(AICNPCBase& NPC, AAIController& AI, const APawn& Player, bool bAllowRest);
-    bool TryCompanionFarm(AICNPCBase& NPC, AICAIController& AI, AICPlayerController& Player);
-    void CancelCompanionFarm(AICNPCBase& NPC);
 
 private:
+    friend class UICCharacterSetupLibrary;
     struct FHomeVisit
     {
         FGuid PieceID;
         double Deadline = 0;
         double RetryAt = 0;
         uint8 NextActivity = 0;
-    };
-    struct FFarmJob
-    {
-        FGuid Plot;
-        FName SeedCrop;
-        FVector StandAt = FVector::ZeroVector;
-        double FinishAt = 0;
-        double RetryAt = 0;
-        bool bWorking = false;
-        TWeakObjectPtr<UAnimMontage> Montage;
     };
     struct FPlotPlant
     {
@@ -135,5 +124,4 @@ private:
     TArray<FPlotPlant> PlotPlants;
     TArray<FPlotFoliageInstance> PlotFoliage;
     TMap<FName, FHomeVisit> Visits;
-    TMap<FName, FFarmJob> FarmJobs;
 };

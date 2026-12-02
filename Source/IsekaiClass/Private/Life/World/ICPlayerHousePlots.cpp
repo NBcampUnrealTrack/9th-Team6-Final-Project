@@ -42,7 +42,7 @@ void AICPlayerHouse::FindPlotPlants(ULevel* Level, UWorld* World)
 
     for (AActor* Actor : Level->Actors)
     {
-        if (!IsValid(Actor) || Actor == this || Actor == HousePoint) continue;
+        if (!IsValid(Actor) || Actor == this || Actor == HousePoint || Actor->IsOwnedBy(this)) continue;
 
         const bool bTagged = Actor->ActorHasTag(ClearWithPlot);
         const FVector Root = Actor->GetActorLocation();

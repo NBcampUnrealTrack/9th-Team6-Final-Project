@@ -127,6 +127,7 @@ void AICPlayerController::OnPossess(APawn* InPawn)
 void AICPlayerController::OnUnPossess()
 {
     IC_TRACE_FUNCTION();
+    UpdateInteractionGlow(nullptr);
     FlushWorldState();
     ResetHeldInput();
     ReleaseInputCommand(EICInputCommand::Jump);
@@ -459,6 +460,12 @@ void AICPlayerController::UpdateScreens()
 void AICPlayerController::EndPlay(const EEndPlayReason::Type Reason)
 {
     IC_TRACE_FUNCTION();
+    if (bPhotoMode)
+    {
+        SetPause(false);
+        if (IsValid(PhotoCamera)) PhotoCamera->Destroy();
+    }
+    UpdateInteractionGlow(nullptr);
     EndNPCDialogueCamera();
     if (IsValid(ActiveHouse)) ActiveHouse->EndEditing(*this);
     EndHouseCamera();
@@ -575,6 +582,12 @@ void AICPlayerController::SaveFinished(int32 Slot,bool bSuccess,const FString& M
 
 void AICPlayerController::OpenPortalMap(FName WarpID)
 {
+    if (const auto* Quests = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICQuestSubsystem>() : nullptr;
+        Quests && !Quests->GetActiveTradeQuest().IsNone())
+    {
+        ShowLocalized(ICText::Get(TEXT("Trade_PortalsLocked")));
+        return;
+    }
     PortalMapSource = WarpID;
     SetMenu(TEXT("Map"));
     if (Menu != TEXT("Map")) PortalMapSource = NAME_None;
@@ -610,6 +623,7 @@ void AICPlayerController::SetMenu(const FString& RequestedMenu)
     if (Menu != TEXT("Map")) PortalMapSource = NAME_None;
     if(auto* Saves=GetSaves())Saves->SetAutoSaveSuspended(bDead||NewMenu==TEXT("MainMenu")||NewMenu==TEXT("Loading")||NewMenu==TEXT("Prologue")||NewMenu==TEXT("Create")||NewMenu==TEXT("Save")||NewMenu==TEXT("Quit")||NewMenu==TEXT("Confirm")||bInitialSavePending||bSessionClosing);
     UpdateScreens();
+    if (!NewMenu.IsEmpty()) UpdateInteractionGlow(nullptr);
     InteractionHint.Empty();bShowMouseCursor=!NewMenu.IsEmpty();
     if(auto* Time=GetTime()){Time->SetRunning(bCreated&&!bDead);Time->SetMenuPaused(false);}
     UUserWidget* Focus=HouseScreen?static_cast<UUserWidget*>(HouseScreen.Get()):LoadingScreen?static_cast<UUserWidget*>(LoadingScreen.Get()):MapScreen?static_cast<UUserWidget*>(MapScreen.Get()):SettingsScreen?static_cast<UUserWidget*>(SettingsScreen.Get()):SessionSaveLoadScreen?static_cast<UUserWidget*>(SessionSaveLoadScreen.Get()):DeathScreen?static_cast<UUserWidget*>(DeathScreen.Get()):CharacterCreateScreen&&CharacterCreateScreen->IsActivated()?static_cast<UUserWidget*>(CharacterCreateScreen.Get()):IsMainMenuLevel()?static_cast<UUserWidget*>(MainMenuWidget.Get()):static_cast<UUserWidget*>(Screen.Get());

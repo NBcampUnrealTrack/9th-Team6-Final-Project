@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Tickable.h"
+#include "InputCoreTypes.h"
 #include "ICGatheringSubsystem.generated.h"
 
 class AICLifeActor;
@@ -30,6 +31,7 @@ public:
     UFUNCTION(BlueprintPure, Category="IC|Life") bool IsGathering() const { return ActiveResource.IsValid(); }
     UFUNCTION(BlueprintPure, Category="IC|Life") float GetProgress() const;
     UFUNCTION(BlueprintPure, Category="IC|Life") UICGatherProgressWidget* GetProgressWidget() const { return ProgressWidget; }
+    bool HandleFishingKey(const FKey& Key, bool Pressed);
 private:
     bool StartAction(AICLifeActor* Resource,AICPlayerController* Player,FName CropID,const FVector* FishingLanding=nullptr);
     FName PendingCrop;
@@ -44,4 +46,12 @@ private:
     FName GatheringPoint;
     double StartedAt = 0;
     double Duration = 5;
+    int32 DirectionsRemaining = 0;
+    int32 DirectionsTotal = 0;
+    int32 DirectionIndex = INDEX_NONE;
+    float DirectionSeconds = 2.5f;
+    double DirectionEndsAt = 0;
+    bool bSavedMouseCursor = false;
+    void NextFishingDirection(double Now);
+    void FinishActiveAction();
 };

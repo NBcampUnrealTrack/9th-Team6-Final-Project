@@ -144,6 +144,12 @@ def region_catalog():
     offsets_text = (ROOT / "Docs/Scenario/ProductionAtlas/dist/world-map-interaction.js").read_text(encoding="utf-8-sig")
     offsets_block = re.search(r"const atlasLabelOffsets = \{(.*?)\};", offsets_text, flags=re.S).group(1)
     offsets = {int(number): (int(x), int(y)) for number, x, y in re.findall(r"R(\d+):\[(-?\d+),\s*(-?\d+)\]", offsets_block)}
+    separations_block = re.search(r"const atlasFogSeparations = \[(.*?)\];", offsets_text, flags=re.S).group(1)
+    separations = {}
+    for first, second in re.findall(r"\['R(\d+)', 'R(\d+)'\]", separations_block):
+        a, b = int(first), int(second)
+        separations.setdefault(a, []).append(b)
+        separations.setdefault(b, []).append(a)
     rows = []
     for number, name, feature, area in re.findall(r'id:"R(\d+)",name:"([^"]+)".*?feature_uv:(\[[^\]]+\]),area_uv:(\[\[.*?\]\])', features):
         number = int(number)
@@ -153,7 +159,9 @@ def region_catalog():
         vector = lambda a, b: f"(X={a:.6f},Y={b:.6f})"
         rows.append({"---": id_, "RegionID": id_, "DisplayName": name, "Order": number,
                      "WarpID": f"WRP_ATLAS_{id_}", "LabelUV": vector(x + dx / 1536, y + dy / 1024),
-                     "AreaUV": "(" + ",".join(vector(*point) for point in json.loads(area)) + ")"})
+                     "AreaUV": "(" + ",".join(vector(*point) for point in json.loads(area)) + ")",
+                     "FeatureUV": vector(x, y),
+                     "FogSeparations": "(" + ",".join(f'"R{neighbor:02d}"' for neighbor in separations.get(number, [])) + ")"})
     assert [row["Order"] for row in rows] == list(range(1, 18)), rows
     blanks("World/DT_IC_AtlasRegion", "ICAtlasRegionRow", list(rows[0]), rows)
     return rows
@@ -237,28 +245,29 @@ def placeable_assets():
     save(portal)
 
 
-def artwork_and_fog():
-    texture = u.load_asset(MAP_ASSETS + "/T_IC_AtlasV3")
-    if not texture:
-        task = u.AssetImportTask()
-        task.set_editor_properties(dict(filename=str(MAP_SOURCE / "Settlement_Contour_Western_Layout_No_Borders.png"),
-                                        destination_path=MAP_ASSETS, destination_name="T_IC_AtlasV3", automated=True, save=False))
-        TOOLS.import_asset_tasks([task])
-        texture = u.load_asset(MAP_ASSETS + "/T_IC_AtlasV3")
-        assert texture, list(task.get_editor_property("imported_object_paths"))
-        texture.set_editor_properties(dict(lod_group=u.TextureGroup.TEXTUREGROUP_UI,
-                                           compression_settings=u.TextureCompressionSettings.TC_EDITOR_ICON,
-                                           compression_no_alpha=True, mip_gen_settings=u.TextureMipGenSettings.TMGS_NO_MIPMAPS,
-                                           srgb=True, never_stream=True,
-                                           address_x=u.TextureAddress.TA_CLAMP, address_y=u.TextureAddress.TA_CLAMP))
-        save(texture)
+def import_map_texture(name, source, replace=False):
+    if not replace and u.EditorAssetLibrary.does_asset_exist(f"{MAP_ASSETS}/{name}"):
+        return
+    task = u.AssetImportTask()
+    task.set_editor_properties(dict(filename=str(MAP_SOURCE / source), destination_path=MAP_ASSETS,
+                                    destination_name=name, automated=True, save=False,
+                                    replace_existing=replace, replace_existing_settings=replace))
+    TOOLS.import_asset_tasks([task])
+    assert task.get_editor_property("imported_object_paths"), (name, source)
+    texture = u.load_asset(f"{MAP_ASSETS}/{name}")
+    assert texture, name
+    texture.set_editor_properties(dict(lod_group=u.TextureGroup.TEXTUREGROUP_UI,
+                                       compression_settings=u.TextureCompressionSettings.TC_EDITOR_ICON,
+                                       compression_no_alpha=True, mip_gen_settings=u.TextureMipGenSettings.TMGS_NO_MIPMAPS,
+                                       srgb=True, never_stream=True, max_texture_size=0,
+                                       filter=u.TextureFilter.TF_BILINEAR,
+                                       address_x=u.TextureAddress.TA_CLAMP, address_y=u.TextureAddress.TA_CLAMP))
+    save(texture)
 
-    fog = u.load_asset(MAP_ASSETS + "/T_IC_AtlasV3_Fog")
-    if not fog:
-        fog = u.EditorAssetLibrary.duplicate_asset(MAP_ASSETS + "/T_IC_AtlasV3", MAP_ASSETS + "/T_IC_AtlasV3_Fog")
-        assert fog
-        fog.set_editor_properties(dict(max_texture_size=256, filter=u.TextureFilter.TF_BILINEAR))
-        save(fog)
+
+def artwork_and_fog():
+    import_map_texture("T_IC_AtlasV3", "Settlement_Contour_Western_Layout_No_Borders.png")
+    import_map_texture("T_IC_AtlasV3_Fog", "Settlement_Contour_Western_Layout_Fog.png", replace=True)
 
 
 def codex_widget():
@@ -270,9 +279,10 @@ def codex_widget():
     save(asset)
 
 
-artwork_and_fog()
-regions = region_catalog()
-treasure_catalog(regions, *document_assets())
-placeable_assets()
-codex_widget()
-u.log("IC_ATLAS_TREASURE_READY")
+if __name__ == "__main__":
+    artwork_and_fog()
+    regions = region_catalog()
+    treasure_catalog(regions, *document_assets())
+    placeable_assets()
+    codex_widget()
+    u.log("IC_ATLAS_TREASURE_READY")

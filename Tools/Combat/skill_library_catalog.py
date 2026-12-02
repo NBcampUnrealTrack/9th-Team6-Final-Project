@@ -1,9 +1,12 @@
 """Source choreography and effect vocabulary for unassigned combat skills."""
 
+import csv
 import json
-from pathlib import Path
 
-from build_npc_skill_catalog import FX, ROOT, CONTENT
+from build_npc_skill_catalog import ROOT, CONTENT
+from skill_motion_recipes import motion_recipe
+from skill_status_design import read_statuses
+from skill_vfx_source_pool import distribute
 
 
 LIBRARY = "/Game/IsekaiClass/VFX/CombatEffect/New_Skill/Library"
@@ -18,31 +21,40 @@ ATTACK_DIR = {
 }
 
 
-# Each row describes motion type, color, charge/trail/contact/finisher/afterglow,
-# sound character, and the intended footprint of the finish.
+# Palette, finisher sound, and the intended vertical placement of the kit.
 STYLES = {
-    "ember": ("ff8c46", "fire", "slash2", "slashHit", "ground", "lightningAura", "melee", "ground"),
-    "gold": ("fbcf61", "circle2", "slash1", "sunHit", "shock", "holyCircle", "boss", "ground"),
-    "storm": ("7bb9ff", "lightningAura", "lightning", "lightHit", "shock", "lightningAura", "combo", "ground"),
-    "ice": ("9deaff", "circle2", "ice", "iceHit", "iceShield", "softIce", "clone", "target"),
-    "wind": ("b6f9fb", "air", "wind", "windHit", "shock", "air", "swirl", "target"),
-    "forest": ("8be668", "air", "magicArrow", "magicArrowHit", "windHit", "air", "nature", "target"),
-    "moon": ("c2a1ff", "mana", "star", "starHit", "yinHit", "holyCircle", "clone", "target"),
-    "void": ("bc78f4", "soul", "yin", "yinHit", "spiralHit", "mana", "laser", "target"),
-    "sunbeam": ("ffd88a", "circle1", "magicLine", "lightHit", "sunHit", "shock", "laser", "target"),
-    "prism": ("f1aaff", "circle2", "cube", "cubeHit", "starHit", "holyCircle", "aura", "target"),
-    "water": ("7adbdc", "holyCircle", "waterShield", "orbHit", "healAura", "waterShield", "blessing", "ally"),
-    "dawn": ("ffdb98", "holyCircle", "holyShield", "healBuff", "healAura", "holyCircle", "blessing", "ally"),
-    "shield": ("8fc9ff", "mana", "sacredShield", "softWand", "sacredShield", "lightningAura", "buffs", "ally"),
-    "spring": ("a1ffc4", "healAura", "healBuff", "softWand", "waterShield", "healAura", "nature", "ally"),
-    "ward": ("f3b893", "circle1", "rockShield", "softRock", "holyShield", "soul", "buffs", "ally"),
-    "bell": ("faefba", "holyCircle", "healAura", "softWand", "healBuff", "waterShield", "blessing", "ally"),
+    "ember": ("ff8c46", "melee", "ground"),
+    "gold": ("fbcf61", "boss", "ground"),
+    "storm": ("7bb9ff", "combo", "ground"),
+    "ice": ("9deaff", "clone", "target"),
+    "wind": ("b6f9fb", "swirl", "target"),
+    "forest": ("8be668", "nature", "target"),
+    "moon": ("c2a1ff", "clone", "target"),
+    "void": ("bc78f4", "laser", "target"),
+    "sunbeam": ("ffd88a", "laser", "target"),
+    "prism": ("f1aaff", "aura", "target"),
+    "water": ("7adbdc", "blessing", "ally"),
+    "dawn": ("ffdb98", "blessing", "ally"),
+    "shield": ("8fc9ff", "buffs", "ally"),
+    "spring": ("a1ffc4", "nature", "ally"),
+    "ward": ("f3b893", "buffs", "ally"),
+    "bell": ("faefba", "blessing", "ally"),
 }
-SWORD_EDGE = {"ember": "slash2", "gold": "slash1", "storm": "slash2", "ice": "slash1",
-              "wind": "slash2", "moon": "slash2", "void": "slash1", "sunbeam": "slash2"}
-ARROW_TRAIL = {"ember": "spiral", "gold": "star", "sunbeam": "magicArrow", "prism": "cube"}
-PHASES = ("Charge", "Motion", "Impact", "Finish", "Afterglow")
 GROUPS = {"B": "Basic", "S": "Signature", "F": "Classmates"}
+PLAYER_MOTION = "/Game/IsekaiClass/Animation/Player/MainFemale"
+BUFF_MOTION = {
+    "Sword": f"{PLAYER_MOTION}/Sword_Animations/RT_Sword_Animations_Idle_To_Idle_Combat_Seq",
+    "Bow": f"{PLAYER_MOTION}/Archer/RT_Archer_AS_Idle_to_Idle_Combat_Seq",
+    "Staff": f"{PLAYER_MOTION}/Mage/RT_Mage_AS_Idle_to_Idle_Combat_Seq",
+    "Wand": f"{PLAYER_MOTION}/Mage/RT_Mage_AS_Idle_to_Idle_Combat_Seq",
+}
+UTILITY_COLOR = {"농사": "94d77a", "채집": "c4df79", "채광": "e3b57e", "낚시": "74d6d8", "요리": "efb06e",
+                 "제작": "daaf89", "이동": "aaddf7", "탐색": "e0cc86", "배송": "ddae82", "지원": "bcdfaf"}
+
+
+def design_rows(name):
+    with (ROOT / "Data/Combat" / name).open(encoding="utf-8-sig", newline="") as source:
+        return {item["SlotID"]: item for item in csv.DictReader(source)}
 
 
 def path_index():
@@ -54,16 +66,10 @@ def path_index():
             if file.stem in matches:
                 raise ValueError(f"Ambiguous source {pack}/{file.stem}")
             matches[file.stem] = "/Game/" + file.relative_to(CONTENT).with_suffix("").as_posix()
+        for file in (folder.parent / "08_Hit").rglob("*Block*_Seq.uasset"):
+            matches[file.stem] = "/Game/" + file.relative_to(CONTENT).with_suffix("").as_posix()
         animations[pack] = matches
-    visuals = {}
-    wanted = set(FX.values())
-    for path in (CONTENT / "IsekaiClass/VFX/SampleVFX").rglob("*.uasset"):
-        if path.stem not in wanted:
-            continue
-        if path.stem in visuals:
-            raise ValueError(f"Ambiguous VFX source {path.stem}")
-        visuals[path.stem] = "/Game/" + path.relative_to(CONTENT).with_suffix("").as_posix()
-    return animations, visuals
+    return animations
 
 
 def pattern_names(family, pattern):
@@ -83,43 +89,60 @@ def load_catalog():
     directions = json.loads((ROOT / "Data/Combat/SkillShortsDirections.json").read_text(encoding="utf-8"))
     references = {key: {**value, "url": f"https://www.youtube.com/shorts/{value['short']}"}
                   for key, value in directions["references"].items()}
-    animations, sources = path_index()
+    utility = design_rows("SkillUtilityDesigns.csv")
+    featured = design_rows("SkillFeaturedDesigns.csv")
+    statuses = read_statuses()
+    animations = path_index()
     rows, counters = [], dict(B=0, S=0, F=0)
 
     def row(group, family, title, pattern, style, window, marks):
         counters[group] += 1
         ident = f"{group}{counters[group]:02}"
         root = f"{LIBRARY}/{GROUPS[group]}/{ident}"
+        details = (utility if group == "B" else featured)[ident]
+        shape = details["VfxShape"]
+        variant = counters[group]
         names = pattern_names(family, pattern)
         source_animations = [animations[PACKS[family]][name] for name in names]
-        roles = "Guard" if style in ("shield", "ward") else "Heal" if family == "Wand" else "Damage"
-        color, cast, motion, hit, finish, afterglow, audio_theme, anchor = STYLES[style]
-        if family == "Sword":
-            motion = SWORD_EDGE[style]
-        if family == "Bow":
-            motion = ARROW_TRAIL.get(style, motion)
-        if family == "Staff" and anchor == "ground" and motion.startswith("slash"):
-            motion = "magicLine"
+        color, audio_theme, anchor = STYLES[style]
+        life_buff = group == "B" and details["Mode"] == "LifeBuff"
+        roles = "LifeBuff" if life_buff else details["Role"]
         if group == "B":
-            phase_sources = {"Impact": {"Sword": "slashHit", "Bow": "magicArrowHit", "Staff": "softMagic", "Wand": "softWand"}[family]}
+            title = details["Title"]
+            if life_buff:
+                source_animations = [BUFF_MOTION[family]]
+                color = UTILITY_COLOR[details["Category"]]
         else:
-            phase_sources = dict(zip(PHASES, (cast, motion, hit, finish, afterglow), strict=True))
-            phase_sources["Reference"] = references[ident]["source"]
             color = references[ident]["color"]
-        family_sound = {"Sword": "Slash", "Bow": "Arrow", "Staff": "Magic", "Wand": "Healing"}[family]
+            title = details.get("Title") or title
+            if ident == "F10":
+                color = "ed899d"
+        family_sound = {"Sword": "Slash", "Bow": "Arrow", "Staff": "Magic", "Wand": "Healing", "Life": "Healing"}[family]
         release = f"{AUDIO}/S_IC_{family_sound}"
-        impact = f"{AUDIO}/S_IC_{'Impact' if roles == 'Damage' else 'Shield' if roles == 'Guard' else 'Healing'}"
+        offense = not life_buff and family != "Wand" or roles == "Damage"
+        main_buffs = {"S21": ("레온", "결의의 불꽃"), "S26": ("비올레트", "흠 없는 증언"),
+                      "S09": ("레나", "만선의 계약"), "S05": ("남궁진우", "무흔보")}
+        if ident in main_buffs:
+            npc, title = main_buffs[ident]
+            offense = False
+            details = {**details, "NPC": npc}
+        impact = f"{AUDIO}/S_IC_{'Impact' if offense else 'Shield' if roles == 'Shield' else 'Healing'}"
         audio = {"Release": release, "Impact": impact}
         if group != "B":
-            audio.update(Charge=f"{AUDIO}/S_IC_{'Shield' if roles=='Guard' else 'Healing' if roles=='Heal' else 'Magic'}",
+            audio.update(Charge=f"{AUDIO}/S_IC_{'Shield' if roles=='Shield' else 'Magic' if offense else 'Healing'}",
                          Finish=f"{LIBRARY}/SFX/S_{ident}_{audio_theme}")
+        core_name = f"NS_{ident}_Core" if group != "B" or life_buff else f"NS_{ident}_TacticCore"
+        effects = {"Core": {"source": f"IC Niagara / {shape}", "asset": f"{root}/Rework/{core_name}"}}
+        custom_shape = {"S25": "SpringBloom", "S30": "DawnLantern"}.get(ident)
+        if custom_shape:
+            effects["Core"] = {"source": f"IC Niagara / {custom_shape}", "shape": custom_shape,
+                               "asset": f"{root}/Rework/NS_{ident}_{custom_shape}"}
         return {"id": ident, "group": group, "family": family, "role": roles, "title": title, "pattern": pattern,
                 "style": style, "color": color, "reference": ident if group != "B" else None,
-                "audioTheme": audio_theme, "anchor": anchor,
+                "audioTheme": audio_theme, "anchor": anchor, "offense": offense, "lifeBuff": life_buff, "design": details, "variant": variant,
                 "sourceAnimations": source_animations, "window": window, "marks": marks, "package": root,
-                "montage": f"{root}/AM_{ident}", "audio": audio,
-                "effects": {phase: {"source": sources[FX[alias]], "asset": f"{root}/NS_{ident}_{phase}"}
-                            for phase, alias in phase_sources.items()}}
+                "statuses": statuses.get(ident, []),
+                "montage": f"{root}/AM_{ident}", "audio": audio, "effects": effects}
 
     for family, basics in design["basic"].items():
         for title, clip in basics:
@@ -131,11 +154,18 @@ def load_catalog():
         raise ValueError(f"Unexpected counts: {counters}")
     if len({item["title"] for item in rows}) != 100:
         raise ValueError("Each skill needs a distinct designation")
+    for item in rows:
+        item["motionRecipe"] = motion_recipe(item, animations[PACKS[item["family"]]])
+        item["sourceAnimations"] = list(dict.fromkeys(part[1] for part in item["motionRecipe"]))
+        for path in item["sourceAnimations"]:
+            if not (CONTENT / (path.removeprefix("/Game/") + ".uasset")).is_file():
+                raise FileNotFoundError(path)
     if set(references) != {item["id"] for item in rows if item["group"] != "B"}:
         raise ValueError("Each featured skill requires one individual reference")
     if len({ref["short"] for ref in references.values()}) != len(references):
         raise ValueError("Featured skills cannot share a source Short")
-    return {"root": LIBRARY, "table": TABLE, "counts": counters, "skills": rows,
+    coverage = distribute(rows, CONTENT)
+    return {"sequenceRevision": "authored-skill-motion", "sourceCoverage": coverage, "root": LIBRARY, "table": TABLE, "counts": counters, "skills": rows,
             "references": references, "referenceChannel": directions["channel"]}
 
 

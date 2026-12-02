@@ -41,6 +41,9 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|State") bool CommitInventoryState(const FICInventoryState& Inventory);
     bool CommitCharacterAndInventory(const FICCharacterState& Character, const FICInventoryState& Inventory);
     bool CommitGameplayTransaction(const FICWorldState& Candidate, FGuid TransactionID);
+    int64 GetNPCStorageSettledMinute() const { return State.NPCStorageSettledMinute; }
+    bool HasCreatedPlayer() const { return State.bPlayerCreated; }
+    bool CommitNPCStorageProduction(FICInventoryState&& Inventory, int64 SettledMinute, bool bInventoryChanged);
     UFUNCTION(BlueprintCallable, Category="IC|State") bool SetPlayerTransform(FVector Position, FRotator Rotation);
     UFUNCTION(BlueprintCallable, Category="IC|State") bool RegisterStateParticipant(FName ID, UObject* Participant);
     UFUNCTION(BlueprintCallable, Category="IC|State") void UnregisterStateParticipant(FName ID, UObject* Participant);
@@ -57,10 +60,18 @@ public:
     static bool ValidateInventoryShape(const FICInventoryState& Inventory, TSet<FGuid>* ExistingIDs = nullptr);
     bool ApplyWorldProgress(const FICWorldState& Candidate);
     const FICHouseBuildState& GetPlayerHouse() const { return State.PlayerHouse; }
+    const TMap<FName, FICQuestState>& GetQuestStates() const { return State.Quests; }
     const FICCodexState& GetCodexState() const { return State.Codex; }
     bool HasOpenedTreasure(FName ID) const { return State.Codex.OpenedTreasureIDs.Contains(ID); }
-    bool HasCropAt(FName Point) const { return State.Crops.Contains(Point); }
-    const FICCropState* GetCropAt(FName Point) const { return State.Crops.Find(Point); }
+    const double* GetResourceReadyAtGameMinute(FName Point) const { return State.ResourceReadyAtGameMinute.Find(Point); }
+    double GetResourceReadyAtPlaySecond(FName Point) const { return State.ResourceReadyAt.FindRef(Point); }
+    const FICCropState* GetCropRecord(FName Point) const { return State.Crops.Find(Point); }
+    bool HasCropAt(FName Point) const { return GetCropAt(Point) != nullptr; }
+    const FICCropState* GetCropAt(FName Point) const
+    {
+        const FICCropState* Crop = GetCropRecord(Point);
+        return Crop && !Crop->IsHarvested() ? Crop : nullptr;
+    }
     bool SetPlayerHouse(const FICHouseBuildState& House);
 private:
     bool bRestoringState=false;

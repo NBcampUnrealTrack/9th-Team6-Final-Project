@@ -54,11 +54,11 @@
   const mineTiers=[12,18,26,38,54];
   const create=(kind,groups)=>groups.flatMap((group,regionIndex)=>group.map(([name,place,reference],i)=>{
     const region=regions[regionIndex].id,tier=tierByRegion[regionIndex];
-    const result={id:region+'-'+kind+'-'+String(i+1).padStart(2,'0'),region,kind,name,place,tier,
-      frame:originalById.get(reference).frames[0]};
+    const frames=originalById.get(reference).frames;
+    const result={id:region+'-'+kind+'-'+String(i+1).padStart(2,'0'),region,kind,name,place,tier,frame:frames[0]};
     return kind==='fish'?{...result,weight:{1:[100],2:[65,35],3:[55,30,15]}[group.length][i],
       bait:i===0?'기본 떡밥':i===1?'현지 향미 떡밥':'심층 미끼',value:foodTiers[tier-1]+i*4}:
-      {...result,drops:i===0?2:1,value:mineTiers[tier-1]+i*6};
+      {...result,frames,drops:i===0?2:1,value:mineTiers[tier-1]+i*6};
   }));
   const rows=[...create('fish',fish),...create('ore',ore),...farms];
   const of=(region,kind)=>rows.filter(item=>item.kind===kind&&item.region===region);

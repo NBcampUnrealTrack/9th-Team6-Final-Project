@@ -1,4 +1,5 @@
 #include "UI/Map/ICAtlasMapView.h"
+#include "UI/Map/ICAtlasMapMask.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
@@ -12,38 +13,21 @@
 #include "Fonts/FontMeasure.h"
 #include "Settings/ICGameUserSettings.h"
 #include "Styling/CoreStyle.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "World/State/ICWorldStateSubsystem.h"
 
 namespace
 {
-constexpr int32 MaskWidth = 128;
-constexpr int32 MaskHeight = 86;
-const FLinearColor Ink(.17f, .095f, .044f);
-
-double SignedDistance(FVector2D Point, const TArray<FVector2D>& Polygon)
-{
-    if (Polygon.Num() < 3) return -1;
-    bool bInside = false;
-    double Distance = 10;
-    for (int32 I = 0, J = Polygon.Num() - 1; I < Polygon.Num(); J = I++)
-    {
-        const FVector2D A = Polygon[J], B = Polygon[I];
-        const FVector2D Segment = B - A;
-        const double Ratio = FMath::Clamp(FVector2D::DotProduct(Point - A, Segment) / FMath::Max(1.e-10, Segment.SizeSquared()), 0., 1.);
-        Distance = FMath::Min(Distance, FVector2D::DistSquared(Point, A + Segment * Ratio));
-        if ((A.Y > Point.Y) != (B.Y > Point.Y) && Point.X < A.X + (B.X - A.X) * (Point.Y - A.Y) / (B.Y - A.Y))
-            bInside = !bInside;
-    }
-    return FMath::Sqrt(Distance) * (bInside ? 1. : -1.);
-}
-
-FBox2D Bounds(const FICAtlasRegionRow& Region)
-{
-    FBox2D Box(ForceInit);
-    for (const FVector2D& Point : Region.AreaUV) Box += Point;
-    return Box;
-}
+constexpr int32 MaskWidth = ICAtlasMapMask::Width;
+constexpr int32 MaskHeight = ICAtlasMapMask::Height;
+const FLinearColor Ink = FLinearColor::FromSRGBColor(FColor(77, 53, 31));
+const FLinearColor PaperOutline = FLinearColor::FromSRGBColor(FColor(248, 232, 194));
+const FLinearColor BrightOutline = FLinearColor::FromSRGBColor(FColor(255, 250, 242));
+const FLinearColor PinOutline = FLinearColor::FromSRGBColor(FColor(50, 39, 25));
+const FLinearColor PortalGold = FLinearColor::FromSRGBColor(FColor(245, 220, 158));
+const FLinearColor PortalGreen = FLinearColor::FromSRGBColor(FColor(211, 239, 177));
+const FBox2D BackButton({14, 14}, {144, 48});
 
 void DrawMasked(FSlateWindowElementList& Elements, const FGeometry& Geometry, int32 Layer, const FBox2D& Rect,
     const FSlateBrush& Brush, const TArray<uint8>& Alpha, FColor Color)
@@ -78,19 +62,6 @@ void DrawMasked(FSlateWindowElementList& Elements, const FGeometry& Geometry, in
         Vertices, Indices, nullptr, 0, 0);
 }
 
-template <typename Function>
-void RasterRegion(const FICAtlasRegionRow& Region, double Margin, Function Pixel)
-{
-    const auto Box = Bounds(Region);
-    if (!Box.bIsValid) return;
-    const int32 StartX = FMath::Max(0, FMath::FloorToInt32((Box.Min.X - Margin) * MaskWidth));
-    const int32 StartY = FMath::Max(0, FMath::FloorToInt32((Box.Min.Y - Margin) * MaskHeight));
-    const int32 EndX = FMath::Min(MaskWidth, FMath::CeilToInt32((Box.Max.X + Margin) * MaskWidth));
-    const int32 EndY = FMath::Min(MaskHeight, FMath::CeilToInt32((Box.Max.Y + Margin) * MaskHeight));
-    for (int32 Y = StartY; Y < EndY; ++Y)
-        for (int32 X = StartX; X < EndX; ++X)
-            Pixel(Y * MaskWidth + X, SignedDistance({double(X) / (MaskWidth - 1), double(Y) / (MaskHeight - 1)}, Region.AreaUV));
-}
 }
 
 void UICAtlasMapView::NativeOnInitialized()
@@ -139,88 +110,112 @@ void UICAtlasMapView::RefreshDiscovery()
 
 void UICAtlasMapView::BuildFog()
 {
-    FogAlpha.Reset();
-    if (Known.Num() == Regions.Num()) return;
-    FogAlpha.Init(FogArtwork ? 255 : 158, MaskWidth * MaskHeight);
-    for (const auto& Region : Regions)
-        if (Known.Contains(Region.RegionID)) RasterRegion(Region, .022, [this](int32 Index, double Distance)
-        {
-            const uint8 Fog = uint8((FogArtwork ? 255 : 158) * (1. - FMath::SmoothStep(-.018, .004, Distance)));
-            FogAlpha[Index] = FMath::Min(Fog, FogAlpha[Index]);
-        });
+    FogAlpha = ICAtlasMapMask::Fog(Regions, Known);
+}
+
+FBox2D UICAtlasMapView::FrameRect(const FGeometry& Geometry) const
+{
+    const FVector2D View = Geometry.GetLocalSize();
+    const double Scale = FMath::Max(.001, FMath::Min(View.X / ICAtlasMapMask::ArtSize.X, View.Y / ICAtlasMapMask::ArtSize.Y));
+    const FVector2D Size = ICAtlasMapMask::ArtSize * Scale;
+    const FVector2D Min = (View - Size) * .5;
+    return {Min, Min + Size};
 }
 
 FBox2D UICAtlasMapView::ArtRect(const FGeometry& Geometry) const
 {
-    const FVector2D View = Geometry.GetLocalSize();
-    const double Height = FMath::Max(1., FMath::Min(View.Y, View.X / 1.5));
-    FVector2D Size(Height * 1.5, Height);
-    FVector2D Center(.5, .5);
-    if (Regions.IsValidIndex(Selected))
-    {
-        auto Box = Bounds(Regions[Selected]);
-        Box += Regions[Selected].LabelUV;
-        const FVector2D Diameter = Box.GetSize() + FVector2D(.075, .105);
-        Size *= FMath::Clamp(FMath::Min(View.X / (Size.X * Diameter.X), View.Y / (Size.Y * Diameter.Y)), 1.0, 5.6);
-        Center = Box.GetCenter();
-    }
-    FVector2D Min = View * .5 - Center * Size;
-    if (Size.X > View.X) Min.X = FMath::Clamp(Min.X, View.X - Size.X, 0.);
-    if (Size.Y > View.Y) Min.Y = FMath::Clamp(Min.Y, View.Y - Size.Y, 0.);
+    const FBox2D Frame = FrameRect(Geometry);
+    if (!Regions.IsValidIndex(Selected)) return Frame;
+    const FBox2D Area = ICAtlasMapMask::Bounds(Regions[Selected].AreaUV);
+    if (!Area.bIsValid) return Frame;
+    const FVector2D Visible = Area.GetSize() + (FogAlpha.IsEmpty() ? FVector2D::ZeroVector : FVector2D(.045, .12));
+    const double Zoom = FMath::Clamp(1.02 / FMath::Max3(Visible.X, Visible.Y, .01), 1., 5.6);
+    const FVector2D Size = Frame.GetSize() * Zoom;
+    const FVector2D Wanted = Frame.GetCenter() - Area.GetCenter() * Size;
+    const FVector2D Min(FMath::Clamp(Wanted.X, Frame.Max.X - Size.X, Frame.Min.X),
+                        FMath::Clamp(Wanted.Y, Frame.Max.Y - Size.Y, Frame.Min.Y));
     return {Min, Min + Size};
+}
+
+FBox2D UICAtlasMapView::CaptionRect(int32 Index, const FBox2D& Frame, const FBox2D& Art, FSlateFontInfo& Font) const
+{
+    const auto Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+    const FText Label = Regions[Index].GetDisplayName();
+    const double Scale = Art.GetSize().X / ICAtlasMapMask::ArtSize.X;
+    Font = ICFrontendLayout::Font(FMath::Max(6, FMath::RoundToInt32(23. * .75 * Scale)), true);
+    Font.OutlineSettings.OutlineSize = FMath::Max(1, FMath::RoundToInt32(2.5 * Scale));
+    Font.OutlineSettings.OutlineColor = Index == Hovered ? BrightOutline : PaperOutline;
+    FVector2D Size(Measure->Measure(Label, Font));
+    if (Size.X > Frame.GetSize().X * .45)
+    {
+        Font.Size = FMath::Max(6., Font.Size * Frame.GetSize().X * .45 / Size.X);
+        Size = FVector2D(Measure->Measure(Label, Font));
+    }
+    const FVector2D Anchor = Art.Min + Regions[Index].LabelUV * Art.GetSize();
+    const FVector2D At(FMath::Clamp(Anchor.X - Size.X * .5, Frame.Min.X, FMath::Max(Frame.Min.X, Frame.Max.X - Size.X)),
+                        Anchor.Y - Size.Y - Measure->GetBaseline(Font));
+    return {At, At + Size};
 }
 
 int32 UICAtlasMapView::NativePaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& CullingRect,
     FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const
 {
     Layer = Super::NativePaint(Args, Geometry, CullingRect, Elements, Layer, Style, bParentEnabled);
-    const auto Rect = ArtRect(Geometry);
     if (!Artwork) return Layer;
-    const auto Paint = Geometry.ToPaintGeometry(Rect.GetSize(), FSlateLayoutTransform(Rect.Min));
-    Elements.PushClip(FSlateClippingZone(Geometry));
-    FSlateDrawElement::MakeBox(Elements, ++Layer, Paint, &ArtBrush);
+    const auto Frame = FrameRect(Geometry);
+    const auto Art = ArtRect(Geometry);
+    const auto Paint = Geometry.ToPaintGeometry(Art.GetSize(), FSlateLayoutTransform(Art.Min));
+    Elements.PushClip(FSlateClippingZone(Geometry.MakeChild(Frame.GetSize(), FSlateLayoutTransform(Frame.Min))));
     const auto* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
-    DrawMasked(Elements, Geometry, ++Layer, Rect, FogArtwork ? FogBrush : *White, FogAlpha,
-        FogArtwork ? FColor(121, 110, 94) : FColor(39, 28, 21));
-    if (Selected == INDEX_NONE) DrawMasked(Elements, Geometry, ++Layer, Rect, *White, HoverAlpha, FColor::White);
+    FSlateDrawElement::MakeBox(Elements, ++Layer, Paint, &ArtBrush);
+    if (Selected == INDEX_NONE) DrawMasked(Elements, Geometry, ++Layer, Art, *White, HoverAlpha, FColor::White);
+    DrawMasked(Elements, Geometry, ++Layer, Art, FogArtwork ? FogBrush : *White, FogAlpha,
+        FogArtwork ? FColor::White : FColor(102, 86, 68));
 
-    const int32 LabelSize = FMath::Clamp(FMath::RoundToInt32(Rect.GetSize().X / 57.), 11, 18);
-    auto Font = ICFrontendLayout::Font(LabelSize, true);
-    Font.OutlineSettings.OutlineSize = 1;
-    Font.OutlineSettings.OutlineColor = FLinearColor(.99f, .87f, .62f);
     const auto Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-    ++Layer;
+    const double Scale = Art.GetSize().X / ICAtlasMapMask::ArtSize.X;
     for (int32 Index = 0; Index < Regions.Num(); ++Index)
     {
         const auto& Region = Regions[Index];
         if (!Known.Contains(Region.RegionID) || (Selected != INDEX_NONE && Selected != Index)) continue;
-        FText Label = Region.GetDisplayName();
-        if (SourceWarp == Region.WarpID)
-            Label = FText::Format(ICLocalization::Localize(NSLOCTEXT("ICAtlas", "Current", "{0} · 현재 위치")), Label);
-        else if (MayTravel(Index))
-            Label = FText::Format(NSLOCTEXT("ICAtlas", "Destination", "{0} ◆"), Label);
-        auto CaptionFont = Font;
-        FVector2D CaptionSize(Measure->Measure(Label, CaptionFont));
-        const double MaxWidth = FMath::Max(48., Geometry.GetLocalSize().X * (Selected == INDEX_NONE ? .145 : .65));
-        if (CaptionSize.X > MaxWidth)
+        FSlateFontInfo Font;
+        const FBox2D Caption = CaptionRect(Index, Frame, Art, Font);
+        const bool bOrigin = SourceWarp == Region.WarpID;
+        if (bOrigin || MayTravel(Index))
         {
-            CaptionFont.Size = FMath::Max(8., CaptionFont.Size * MaxWidth / CaptionSize.X);
-            CaptionSize = FVector2D(Measure->Measure(Label, CaptionFont));
+            const FVector2D Pin = Art.Min + Region.FeatureUV * Art.GetSize();
+            const double Radius = FMath::Max(3., 10. * Scale);
+            const FSlateRoundedBoxBrush PinBrush(FLinearColor::White, PinOutline,
+                Selected == INDEX_NONE ? float(FMath::Max(1., 1.5 * Scale)) : 0.f);
+            const FVector2D PinSize(Radius * 2., Radius * 2.);
+            FSlateDrawElement::MakeBox(Elements, Layer + 1,
+                Geometry.ToPaintGeometry(PinSize, FSlateLayoutTransform(Pin - PinSize * .5)), &PinBrush,
+                ESlateDrawEffect::None, bOrigin ? PortalGreen : PortalGold);
+            if (bOrigin)
+            {
+                const FText Origin = ICLocalization::Localize(ICFrontendLayout::Text(TEXT("Atlas_YouAreHere")));
+                auto OriginFont = Font;
+                OriginFont.OutlineSettings.OutlineColor = PinOutline;
+                const FVector2D Size(Measure->Measure(Origin, OriginFont));
+                const FVector2D At = Pin + FVector2D(-Size.X * .5, 32. * Scale - Size.Y);
+                FSlateDrawElement::MakeText(Elements, Layer + 2, Geometry.ToPaintGeometry(Size, FSlateLayoutTransform(At)),
+                    Origin, OriginFont, ESlateDrawEffect::None, PortalGreen);
+            }
         }
-        const FVector2D Center = Rect.Min + Region.LabelUV * Rect.GetSize();
-        const FVector2D At(FMath::Clamp(Center.X - CaptionSize.X * .5, 2., FMath::Max(2., Geometry.GetLocalSize().X - CaptionSize.X - 2.)),
-            Center.Y - CaptionSize.Y * .5);
-        const FLinearColor Color = Index == Hovered || Index == KeyboardRegion ? FLinearColor(.33f, .16f, .044f) : Ink;
-        FSlateDrawElement::MakeText(Elements, Layer, Geometry.ToPaintGeometry(CaptionSize, FSlateLayoutTransform(At)), Label,
-            CaptionFont, ESlateDrawEffect::None, Color);
+        FSlateDrawElement::MakeText(Elements, Layer + 2,
+            Geometry.ToPaintGeometry(Caption.GetSize(), FSlateLayoutTransform(Caption.Min)),
+            Region.GetDisplayName(), Font, ESlateDrawEffect::None, Ink);
     }
+    Layer += 2;
     if (Selected != INDEX_NONE)
     {
         const FText Back = ICLocalization::Localize(NSLOCTEXT("ICAtlas", "BackToAtlas", "‹ 전체 보기"));
-        const double ButtonWidth = FMath::Max(126., Measure->Measure(Back, Font).X + 22.);
-        FSlateDrawElement::MakeBox(Elements, ++Layer, Geometry.ToPaintGeometry(FVector2D(ButtonWidth, 34), FSlateLayoutTransform(FVector2D(14, 14))),
-            FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")), ESlateDrawEffect::None, FLinearColor(.91f, .77f, .52f));
-        FSlateDrawElement::MakeText(Elements, ++Layer, Geometry.ToPaintGeometry(FVector2D(ButtonWidth - 14, 24), FSlateLayoutTransform(FVector2D(25, 21))),
+        const auto Font = ICFrontendLayout::Font(12, true);
+        FSlateDrawElement::MakeBox(Elements, ++Layer,
+            Geometry.ToPaintGeometry(BackButton.GetSize(), FSlateLayoutTransform(Frame.Min + BackButton.Min)),
+            White, ESlateDrawEffect::None, PaperOutline);
+        FSlateDrawElement::MakeText(Elements, ++Layer,
+            Geometry.ToPaintGeometry(BackButton.GetSize(), FSlateLayoutTransform(Frame.Min + BackButton.Min + FVector2D(11, 7))),
             Back, Font, ESlateDrawEffect::None, Ink);
     }
     Elements.PopClip();
@@ -229,19 +224,23 @@ int32 UICAtlasMapView::NativePaint(const FPaintArgs& Args, const FGeometry& Geom
 
 int32 UICAtlasMapView::RegionAt(const FGeometry& Geometry, FVector2D Position) const
 {
-    const auto Rect = ArtRect(Geometry);
-    if (!Rect.IsInsideOrOn(Position)) return INDEX_NONE;
-    const FVector2D UV = (Position - Rect.Min) / Rect.GetSize();
+    const auto Frame = FrameRect(Geometry);
+    if (!Frame.IsInsideOrOn(Position)) return INDEX_NONE;
+    const auto Art = ArtRect(Geometry);
+    const FVector2D UV = (Position - Art.Min) / Art.GetSize();
+    const double PinHitRadius = FMath::Max(8., 12. * Art.GetSize().X / ICAtlasMapMask::ArtSize.X);
     for (int32 Index = 0; Index < Regions.Num(); ++Index)
     {
         const auto& Region = Regions[Index];
         if (!Known.Contains(Region.RegionID) || (Selected != INDEX_NONE && Selected != Index)) continue;
-        const FVector2D LabelDelta = (Region.LabelUV - UV) * Rect.GetSize();
-        if (FMath::Abs(LabelDelta.X) <= 62 && FMath::Abs(LabelDelta.Y) <= 13) return Index;
+        FSlateFontInfo Font;
+        if (CaptionRect(Index, Frame, Art, Font).ExpandBy(3.).IsInsideOrOn(Position)) return Index;
+        if ((SourceWarp == Region.WarpID || MayTravel(Index)) &&
+            ((UV - Region.FeatureUV) * Art.GetSize()).SizeSquared() <= FMath::Square(PinHitRadius)) return Index;
     }
     for (int32 Index = 0; Index < Regions.Num(); ++Index)
         if ((Selected == INDEX_NONE || Selected == Index) && Known.Contains(Regions[Index].RegionID) &&
-            SignedDistance(UV, Regions[Index].AreaUV) >= 0) return Index;
+            ICAtlasMapMask::SignedDistance(UV, Regions[Index].AreaUV) >= 0) return Index;
     return INDEX_NONE;
 }
 
@@ -265,14 +264,7 @@ void UICAtlasMapView::UpdateHover(int32 Index)
     if (Index == Hovered) return;
     Hovered = Index;
     HoverAlpha.Reset();
-    if (Regions.IsValidIndex(Index) && Selected == INDEX_NONE)
-    {
-        HoverAlpha.Init(0, MaskWidth * MaskHeight);
-        RasterRegion(Regions[Index], .004, [this](int32 Pixel, double Distance)
-        {
-            HoverAlpha[Pixel] = uint8(146 * FMath::SmoothStep(0., .018, Distance));
-        });
-    }
+    if (Regions.IsValidIndex(Index) && Selected == INDEX_NONE) HoverAlpha = ICAtlasMapMask::Hover(Regions[Index]);
     InvalidateLayoutAndVolatility();
 }
 
@@ -286,7 +278,7 @@ FReply UICAtlasMapView::NativeOnMouseButtonDown(const FGeometry& Geometry, const
 {
     if (Event.GetEffectingButton() != EKeys::LeftMouseButton) return FReply::Unhandled();
     const FVector2D At = Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition());
-    if (Selected != INDEX_NONE && FBox2D({14, 14}, {140, 48}).IsInsideOrOn(At))
+    if (Selected != INDEX_NONE && BackButton.IsInsideOrOn(At - FrameRect(Geometry).Min))
     {
         Select(INDEX_NONE);
         return FReply::Handled();

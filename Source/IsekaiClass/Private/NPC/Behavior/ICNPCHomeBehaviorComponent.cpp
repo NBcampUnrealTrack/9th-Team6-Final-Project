@@ -106,9 +106,7 @@ bool UICNPCHomeBehaviorComponent::TickBehavior(AICAIController& Controller)
         return false;
     }
 
-    const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
-    const UICTimeSubsystem* Time = GameInstance ? GameInstance->GetSubsystem<UICTimeSubsystem>() : nullptr;
-    const double Now = Time ? Time->GetClock().PlaySecond : GetWorld()->GetTimeSeconds();
+    const double Now = GetPlaySecond();
     UpdateStationaryWatch(Now);
     if (bHomeObjectRetryRequested) return true;
     if (!bActive || Now >= NextDecisionAt) StartNextAction(Controller, HomeTransform, Now);
@@ -127,6 +125,8 @@ void UICNPCHomeBehaviorComponent::StopBehavior(AICAIController* Controller)
 
 double UICNPCHomeBehaviorComponent::GetPlaySecond() const
 {
+    if (const auto* NPC = GetNPC())
+        if (const auto* User = NPC->GetLifeObjectUser()) return User->GetPlaySecond();
     const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     if (const UICTimeSubsystem* Time = GameInstance ? GameInstance->GetSubsystem<UICTimeSubsystem>() : nullptr)
         return Time->GetClock().PlaySecond;

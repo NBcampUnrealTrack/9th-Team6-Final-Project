@@ -33,34 +33,60 @@
 #include "Misc/Parse.h"
 #include "RenderingThread.h"
 #include "Slate/WidgetRenderer.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/SWindow.h"
 #include "UI/Map/ICAtlasMapView.h"
+#include "UI/Map/ICAtlasMapMask.h"
 #include "World/ICTreasureChest.h"
 #include "World/Warp/ICPartyWarpComponent.h"
 #include "World/Warp/ICWarpStone.h"
 
 namespace
 {
-bool CaptureAtlasCategory(UICCodexMenuWidget& Codex, const FString& Directory, const TCHAR* Name)
+bool SaveCapture(TArray<FColor>& Pixels, FIntPoint Size, const FString& Directory, const TCHAR* Name)
+{
+    for (auto& Pixel : Pixels) Pixel.A = 255;
+    TArray64<uint8> PNG;
+    FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Pixels, PNG);
+    return FFileHelper::SaveArrayToFile(PNG, *(Directory / FString(Name)));
+}
+
+bool CaptureWidget(const TSharedRef<SWidget>& Screen, FVector2D Size, const FString& Directory, const TCHAR* Name)
 {
     FAssetCompilingManager::Get().FinishAllCompilation();
     FlushRenderingCommands();
     FWidgetRenderer Renderer(false);
-    const FVector2D Size(1140, 620);
-    const TSharedRef<SWidget> Screen = SNew(SBorder).Padding(18)
-        .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
-        .BorderBackgroundColor(FLinearColor(.028f, .042f, .067f))[Codex.TakeWidget()];
     auto* Target = Renderer.DrawWidget(Screen, Size);
     if (!Target) return false;
     Renderer.DrawWidget(Target, Screen, Size, .1f);
     FlushRenderingCommands();
     TArray<FColor> Pixels;
-    if (!Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels)) return false;
-    for (auto& Pixel : Pixels) Pixel.A = 255;
-    TArray64<uint8> PNG;
-    FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Pixels, PNG);
-    return FFileHelper::SaveArrayToFile(PNG, *(Directory / FString(Name)));
+    return Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels) &&
+        SaveCapture(Pixels, FIntPoint(FMath::FloorToInt32(Size.X), FMath::FloorToInt32(Size.Y)), Directory, Name);
+}
+
+bool CaptureSlateMap(const TSharedRef<SWidget>& Screen, FVector2D Size, const FString& Directory, const TCHAR* Name)
+{
+    auto& Slate = FSlateApplication::Get();
+    const auto Window = SNew(SWindow).ClientSize(Size).SizingRule(ESizingRule::FixedSize)
+        .CreateTitleBar(false).FocusWhenFirstShown(false).AutoCenter(EAutoCenter::None)[Screen];
+    Slate.AddWindow(Window);
+    TArray<FColor> Pixels;
+    FIntVector CaptureSize;
+    const bool bCaptured = Slate.TakeScreenshot(Screen, Pixels, CaptureSize);
+    Slate.DestroyWindowImmediately(Window);
+    return bCaptured && SaveCapture(Pixels, FIntPoint(CaptureSize.X, CaptureSize.Y), Directory, Name);
+}
+
+bool CaptureAtlasCategory(UICCodexMenuWidget& Codex, bool bMap, const FString& Directory, const TCHAR* Name)
+{
+    const auto Screen = SNew(SBorder).Padding(18)
+        .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+        .BorderBackgroundColor(FLinearColor(.028f, .042f, .067f))[Codex.TakeWidget()];
+    return bMap ? CaptureSlateMap(Screen, {1140, 620}, Directory, Name)
+                : CaptureWidget(Screen, {1140, 620}, Directory, Name);
 }
 }
 
@@ -167,6 +193,26 @@ bool FICCodexMenuCheck::RunTest(const FString&)
             TestTrue(TEXT("Cycle discovered regions"), Atlas->HandleNavigation(EKeys::Right));
             TestTrue(TEXT("Zoom into a discovered region"), Atlas->HandleNavigation(EKeys::Enter));
             TestTrue(TEXT("Return from a region to the full atlas"), Atlas->HandleNavigation(EKeys::Escape));
+
+            TArray<FICAtlasRegionRow> Regions;
+            const auto IDs = ICAtlas::RegionIDs();
+            for (FName ID : IDs) if (const auto* Row = ICAtlas::Region(ID)) Regions.Add(*Row);
+            TestEqual(TEXT("All authored regions are available"), Regions.Num(), 17);
+            if (const auto* OuterFarm = ICAtlas::Region(TEXT("R03")))
+            {
+                const auto Sample = [](const TArray<uint8>& Alpha, FVector2D UV)
+                {
+                    const int32 X = FMath::RoundToInt32(UV.X * (ICAtlasMapMask::Width - 1));
+                    const int32 Y = FMath::RoundToInt32(UV.Y * (ICAtlasMapMask::Height - 1));
+                    return Alpha.IsValidIndex(Y * ICAtlasMapMask::Width + X) ? Alpha[Y * ICAtlasMapMask::Width + X] : 255;
+                };
+                TestTrue(TEXT("R2 and R3 have an authored fog boundary"), OuterFarm->FogSeparations.Contains(TEXT("R02")));
+                const TArray<uint8> Locked = ICAtlasMapMask::Fog(Regions, {TEXT("R01"), TEXT("R02")});
+                const TArray<uint8> Open = ICAtlasMapMask::Fog(Regions, {TEXT("R01"), TEXT("R02"), TEXT("R03")});
+                TestTrue(TEXT("R3 stays under fog when only neighboring R2 opens"), Sample(Locked, OuterFarm->FeatureUV) > 245);
+                TestTrue(TEXT("R3 clears when it opens"), Sample(Open, OuterFarm->FeatureUV) < 10);
+                TestTrue(TEXT("All regions visible clears the full overlay"), ICAtlasMapMask::Fog(Regions, TSet<FName>(IDs)).IsEmpty());
+            }
         }
 
         auto* Floor = World->SpawnActor<AStaticMeshActor>(FVector(500, 0, -10), FRotator::ZeroRotator);
@@ -208,7 +254,32 @@ bool FICCodexMenuCheck::RunTest(const FString&)
             for (int32 Index = 0; Index < UE_ARRAY_COUNT(Categories); ++Index)
             {
                 UI->SelectCategory(Categories[Index]);
-                TestTrue(TEXT("Render an actual codex page"), CaptureAtlasCategory(*UI, CaptureDirectory, Names[Index]));
+                TestTrue(TEXT("Render an actual codex page"), CaptureAtlasCategory(*UI, Categories[Index] == 7, CaptureDirectory, Names[Index]));
+            }
+            if (auto* Atlas = AtlasHost ? Cast<UICAtlasMapView>(AtlasHost->GetContent()) : nullptr)
+            {
+                const FICWorldState Original = State->ExportState();
+                FICWorldState Preview = Original;
+                Preview.DiscoveredRegionIDs.Reset();
+                Preview.UnlockedWarps = {TEXT("WRP_ATLAS_R01"), TEXT("WRP_ATLAS_R02")};
+                TestTrue(TEXT("Prepare matching R1 and R2 state"), State->RestoreState(Preview));
+                const auto Capture = [&](const TCHAR* Name)
+                {
+                    TestTrue(Name, CaptureSlateMap(Atlas->TakeWidget(), {960, 640}, CaptureDirectory, Name));
+                };
+                Atlas->Configure();
+                Capture(TEXT("05-map-r01-r02.png"));
+                Atlas->Configure(TEXT("WRP_ATLAS_R01"), {TEXT("WRP_ATLAS_R01"), TEXT("WRP_ATLAS_R02")});
+                Capture(TEXT("06-portal-r01-r02.png"));
+                Atlas->HandleNavigation(EKeys::Right);
+                Atlas->HandleNavigation(EKeys::Right);
+                Atlas->HandleNavigation(EKeys::Enter);
+                Capture(TEXT("07-portal-r02-zoom.png"));
+                for (FName ID : ICAtlas::RegionIDs()) Preview.UnlockedWarps.Add(ICAtlas::Region(ID)->WarpID);
+                TestTrue(TEXT("Prepare all seventeen portals open"), State->RestoreState(Preview));
+                Atlas->Configure();
+                Capture(TEXT("08-map-all-open.png"));
+                State->RestoreState(Original);
             }
         }
         HUD->ReleaseSlateResources(true);

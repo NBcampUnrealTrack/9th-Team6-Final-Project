@@ -43,6 +43,17 @@ bool FICNPCScheduleResolutionCheck::RunTest(const FString&)
     TestEqual(TEXT("Next day wraps to sleep"), AtNight.SegmentID, FName(TEXT("Sleep")));
     const FICNPCScheduleResolution Missing = UICNPCScheduleLibrary::ResolveSchedule(FICScheduleRow(), 480.0);
     TestFalse(TEXT("Empty schedule has no active segment"), Missing.bFound);
+
+    Schedule.SegmentsB = Schedule.Segments;
+    Schedule.SegmentsC = Schedule.Segments;
+    Schedule.SegmentsB[1].DestinationAnchorID = TEXT("ANC_WORK_B");
+    Schedule.SegmentsC[1].DestinationAnchorID = TEXT("ANC_WORK_C");
+    TestEqual(TEXT("The opening day uses A"), UICNPCScheduleLibrary::ResolveSchedule(Schedule, 480).DestinationAnchorID, Work.DestinationAnchorID);
+    TestEqual(TEXT("The second day uses B"), UICNPCScheduleLibrary::ResolveSchedule(Schedule, 1920).DestinationAnchorID, FName(TEXT("ANC_WORK_B")));
+    TestEqual(TEXT("The third day uses C"), UICNPCScheduleLibrary::ResolveSchedule(Schedule, 3360).DestinationAnchorID, FName(TEXT("ANC_WORK_C")));
+    Schedule.DayVariantOffset = 1;
+    TestEqual(TEXT("Residents can use different variants on the same day"),
+        UICNPCScheduleLibrary::ResolveSchedule(Schedule, 1920).DestinationAnchorID, FName(TEXT("ANC_WORK_C")));
     return true;
 }
 

@@ -1,10 +1,12 @@
 #include "Codex/ICPetActivitySubsystem.h"
+#include "Life/Production/ICLifeMasterySubsystem.h"
 
 #include "Codex/ICCodexSubsystem.h"
 #include "Codex/ICPetActivityRows.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Data/Rows/Rewards/ICRewardRows.h"
 #include "Data/Text/ICLocalization.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/Texture2D.h"
@@ -195,7 +197,8 @@ FICPetIndividual UICPetActivitySubsystem::Generate(const FICPetIndividual& A, co
     Child.Monster = (FMath::RandBool() ? A : B).Monster;
     Child.Genes = FIntVector(FMath::RandBool() ? A.Genes.X : B.Genes.X,
         FMath::RandBool() ? A.Genes.Y : B.Genes.Y, FMath::RandBool() ? A.Genes.Z : B.Genes.Z);
-    if (FMath::FRand() < Rule.MutationChance)
+    const double Bonus = GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>()->GetMastery(TEXT("breed")).RareHatchBonus;
+    if (FMath::FRand() < FMath::Clamp(Rule.MutationChance+Bonus,0.0,1.0))
     {
         TArray<int32> Possible;
         for (int32 Axis = 0; Axis < 3; ++Axis)
@@ -256,7 +259,21 @@ bool UICPetActivitySubsystem::ClaimHatch(FGuid Fence, const FString& Name)
     Baby.ExpiresAtMinute = GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute + Job->LifeMinutes;
     World.Codex.Individuals.Add(World.Codex.NextIndividualID++, MoveTemp(Baby));
     World.Codex.Breeding.Remove(Fence);
+    GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>()->Award(World, TEXT("breed"));
+    auto* Definitions = GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
+    const FName HatchMaterials(TEXT("DRP_LIFE_HATCH_MATERIAL"));
+    FICDefinitionResult Result;
+    TArray<FICItemAmount> Received;
+    if (Definitions->Find<FICDropTableRow>(HatchMaterials, Result))
+    {
+        const auto* Player = World.Characters.Find(UICWorldStateSubsystem::PlayerId());
+        const double PlaySecond = GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond;
+        FString Reason;
+        if (!Player || !FICRewardService::PrepareLifeLoot(World, HatchMaterials, FGuid::NewGuid(), Definitions,
+                Player->Position, PlaySecond, Received, Reason)) return false;
+    }
     if (!State->CommitGameplayTransaction(World, FGuid::NewGuid())) return false;
+    if (!Received.IsEmpty()) State->OnItemsReceived.Broadcast(Received);
     AnnouncedHatches.Remove(Fence);
     return true;
 }

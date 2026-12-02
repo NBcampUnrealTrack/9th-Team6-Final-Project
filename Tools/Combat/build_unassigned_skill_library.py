@@ -12,8 +12,9 @@ import unreal as u
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_new_skill_presentation import asset_path, characters, clip
+from build_new_skill_presentation import characters, clip
 from build_new_skill_vfx import rgb, style as csv_style
+from import_skill_flower_geometry import import_flower
 from new_skill_audio import import_accents
 from skill_library_catalog import LIBRARY, PACKS, REPORT, ROOT, TABLE, load_catalog
 
@@ -34,7 +35,8 @@ FAMILY_MOVEMENT = {
 def prepare_clips(rows, mesh, rig):
     ready = {}
     for pack in set(PACKS.values()):
-        paths = sorted({source for row in rows if PACKS[row["family"]] == pack for source in row["sourceAnimations"]})
+        paths = sorted({source for row in rows if PACKS[row["family"]] == pack
+                        for source in row["sourceAnimations"] if "/SampleAnimation/" in source})
         if not paths:
             continue
         sequences = {path: characters.asset(path) for path in paths}
@@ -92,60 +94,28 @@ def landmark(animation, family, center, window):
 
 
 def source_timeline(row, animations):
-    sources = row["sourceAnimations"]
-    clips = [animations[path] for path in sources]
-    family = row["family"]
-    if row["pattern"].startswith("Charge:"):
-        windup, loop, release = clips
-        beginning = windup.get_play_length()
-        hold = {"Sword": .35, "Bow": .40, "Staff": .37, "Wand": .48}[family]
-        held = min(hold, loop.get_play_length())
-        tail = release.get_play_length()
-        first_frac = row["marks"][0]
-        first, source = landmark(characters.asset(sources[-1]), family, first_frac,
-                                 .045 if family == "Bow" else .084)
-        # A single authored release leads to sound/visual echoes without adding hand releases.
-        end = max(first + .72, tail * .86)
-        base = beginning + held
-        spacing = .16 if family == "Bow" else .20
-        hits = [(base + first, source, first), (base + first + spacing, "echo after release", None),
-                (base + first + spacing * 2.29, "echo after release", None)]
-        if end <= tail:
-            release_edit = [clip(release, 0, end, end)]
-        else:
-            release_edit = [clip(release, 0, tail, tail), clip(release, max(0., tail - .055), tail, end - tail)]
-        return [clip(windup, 0, beginning, beginning), clip(loop, 0, held, held), *release_edit], hits
-
-    motion = clips[0]
-    raw = characters.asset(sources[0])
-    length = motion.get_play_length()
-    first, last = row["window"]
-    start, stop = first * length, last * length
-    hints = row["marks"]
-    if row["group"] == "B":
-        centers = {"Sword": .37, "Bow": .40, "Staff": .48, "Wand": .52}
-        center = centers[family]
-        if "Run_Attack" in row["pattern"]:
-            center += .12
-        value, method = landmark(raw, family, center, .18)
-        start = max(0., value - .36)
-        stop = min(length, value + (.53 if family == "Wand" else .45))
-        return [clip(motion, start, stop, stop - start)], [(value - start, method, value)]
-    hits = []
-    for index, center in enumerate(hints):
-        gap = min(center - hints[index - 1] if index else center - first,
-                  hints[index + 1] - center if index + 1 < len(hints) else last - center)
-        value, method = landmark(raw, family, center, min(.073, gap * .38))
-        hits.append((value - start, method, value))
-    return [clip(motion, start, stop, stop - start)], hits
+    clips, hits, parts = [], [], []
+    cursor = 0.
+    for action, path, start_fraction, stop_fraction, seconds, mark in row["motionRecipe"]:
+        motion = animations[path]
+        length = motion.get_play_length()
+        start, stop = start_fraction * length, stop_fraction * length
+        duration = max(1, round(seconds * 30)) / 30
+        clips.append(clip(motion, start, stop, duration))
+        parts.append({"stage": action, "source": path, "start": round(cursor, 3),
+                      "end": round(cursor + duration, 3), "sourceIn": round(start, 3),
+                      "sourceOut": round(stop, 3)})
+        if mark is not None:
+            value, method = landmark(motion, row["family"], mark, .13)
+            ratio = max(.26, min(.85, (value - start) / (stop - start)))
+            hits.append((cursor + duration * ratio, method, value))
+        cursor += duration
+    return clips, hits, parts
 
 
 def look(row, phase):
-    if phase == "Reference":
-        direction = row["direction"]
-        return row["color"], direction["size"], direction["lifetime"], 1.24, 0
     short = row["group"] == "B"
-    support = row["role"] != "Damage"
+    support = not row["offense"]
     big = 1.14 if row["group"] == "F" else 1.
     table = {
         "Charge": (row["color"], .49 * big, .48, .94, -55),
@@ -153,40 +123,71 @@ def look(row, phase):
         "Impact": (row["color"], (.49 if not short else .27) * big, .26 if not short else .20, 1.18 if not short else .77, 10),
         "Finish": (row["color"], (.95 if row["anchor"] == "ground" else .89) * big, .63 if support else .52, 1.36, -58 if support or row["anchor"] == "ground" else 16),
         "Afterglow": (row["color"], .58 * big, .67 if support else .55, .67, -62),
+        "Core": (row["color"], .49 if short else .93 * big, .47 if short else .79, 1.06 if short else 1.38, 0),
+        "Accent": (row["color"], .67 * big, .72 if support else .48, 1.05, 0),
+        "Warning": (row["color"], .54 if short else .78, .55, .85, 0),
+        "CastFlash": (row["color"], .37 if short else .58, .23, .92, 0),
+        "Boon": (row["color"], .30 if short else .45, .79, .84, 0),
+        "Ward": (row["color"], .47 if short else .86, .90, .98, 0),
+        "Residue": (row["color"], .39 if short else .65, .84, .77, 0),
+        "Path": (row["color"], .96 * big, 1.03 if support else .89, 1.18, 0),
+        "Fragments": (row["color"], .19 if short else .29, .23, .75, 0),
     }
-    return table[phase]
+    code, scale, lifetime, brightness, height = table[phase]
+    part = row["effects"].get(phase, {})
+    pack, source = part.get("pack", ""), part.get("source", "").rsplit("/", 1)[-1]
+    if pack.startswith("Toon"):
+        height = 0
+        scale *= .79 if phase in ("Finish", "Accent") else .94
+        brightness *= .82
+        if "Nuke" in source or "BigExplosion" in source:
+            scale *= .45
+        if short:
+            scale *= .59
+        if "Anticipation" in source:
+            lifetime = .70
+    if pack in ("ProtectionFX", "StylizedShieldsVol1"):
+        height = 0
+    if row["id"] == "S03" and phase == "Finish":
+        scale *= .57
+        brightness *= .74
+    return code, scale, lifetime, brightness, height
 
 
-def build_systems(rows, references_only=False):
+def build_systems(rows):
     sources = {}
     for index, row in enumerate(rows, 1):
         for phase, effect in row["effects"].items():
-            if references_only and phase != "Reference":
-                continue
             path = effect["asset"]
             source = effect["source"]
+            code, _, duration, _, _ = look(row, phase)
+            tint = u.LinearColor(*rgb(code), 1.)
             if ASSETS.does_asset_exist(path):
                 system = characters.asset(path)
+                if (ASSETS.get_metadata_tag(system, "IC.SkillPalette") == code
+                        and ASSETS.get_metadata_tag(system, "IC.SourcePath") == source):
+                    if not EFFECTS.is_combat_niagara_ready(system) and not EFFECTS.compile_combat_niagara(system):
+                        raise RuntimeError(f"Could not compile {path}")
+                    continue
+            elif phase == "Core":
+                seed = ((row["variant"] * 37 + 11 * ord(row["group"])) % 97) / 96
+                system = EFFECTS.create_skill_choreography_layer(path, effect.get("shape", row["design"]["VfxShape"]), seed, tint, duration)
             elif source in sources:
                 system = ASSETS.duplicate_asset(sources[source], path)
             else:
                 system = EFFECTS.duplicate_combat_niagara(path, characters.asset(source))
             if not isinstance(system, u.NiagaraSystem) or not (EFFECTS.is_combat_niagara_ready(system) or EFFECTS.compile_combat_niagara(system)):
                 raise RuntimeError(f"Could not compile {path}")
-            sources.setdefault(source, path)
-            code, _, duration, _, _ = look(row, phase)
-            tint = u.LinearColor(*rgb(code), 1.)
             if not EFFECTS.set_combat_niagara_preview_defaults(system, tint, duration):
                 raise RuntimeError(f"Preview defaults were not applied: {path}")
-            painted = EFFECTS.apply_skill_niagara_palette(system, tint)
-            if painted <= 0:
-                raise RuntimeError(f"No palette-aware renderer in {path}")
+            if phase != "Core":
+                sources.setdefault(source, path)
+                if EFFECTS.apply_skill_niagara_palette(system, tint) <= 0:
+                    raise RuntimeError(f"No palette-aware renderer in {path}")
             ASSETS.set_metadata_tag(system, "IC.SkillSlot", row["id"])
             ASSETS.set_metadata_tag(system, "IC.Stage", phase)
             ASSETS.set_metadata_tag(system, "IC.SourcePath", source)
             ASSETS.set_metadata_tag(system, "IC.SkillPalette", code)
-            if phase == "Reference":
-                ASSETS.set_metadata_tag(system, "IC.ShortsReference", row["direction"]["url"])
             characters.save(system)
         if index == len(rows) or index % 10 == 0:
             u.log(f"IC_ANON_SKILL_VFX {index}/{len(rows)} kits compiled and saved")
@@ -198,149 +199,146 @@ def build_systems(rows, references_only=False):
 def visual(row, phase, size=1., lifetime=None, yaw=0., contrast=1., pitch=0.):
     code, scale, duration, intensity, height = look(row, phase)
     asset = characters.asset(row["effects"][phase]["asset"])
-    return u.ICNiagaraEffect(system=asset, scale=u.Vector(scale * size, scale * size, scale * size),
+    return u.ICNiagaraEffect(system=asset, scale=u.Vector(scale * size, scale * size, scale * size * (.63 if phase == "Boon" else 1.)),
                              duration=lifetime or duration, intensity=intensity * contrast,
                              offset=u.Vector(0, 0, height), color=u.LinearColor(*rgb(code), 1.),
-                             rotation=u.Rotator(yaw=yaw, pitch=pitch), use_component_scale=True)
-
-
-def reference_beats(row, contact, impact, finish, distance, height, length, beat):
-    """Place the extra system relative to the last motion rather than adding a damage hit."""
-    layout = row["direction"]["layout"]
-    family = row["family"]
-    socket = "weapon_l" if family == "Bow" else "weapon_r"
-    release = max(.02, contact - .048)
-
-    def place(at, x, y, z, size=1., yaw=0., pitch=0., attach="None", travel=0., travel_time=0.):
-        beat("Reference", min(at, length - .01), [visual(row, "Reference", size=size, yaw=yaw, pitch=pitch)],
-             offset=u.Vector(x, y, z), socket=attach, travel=travel, travel_time=travel_time)
-
-    if layout == "weapon":
-        place(release - .018, 16, 0, 3, .71, -12, attach=socket)
-        if family != "Bow":
-            place(impact + .034, distance - 19, 0, height - 8, 1., 17)
-    elif layout == "line":
-        angle = {"S11": -17., "F01": -32.}.get(row["id"], -4.)
-        travel = distance - 50 if family == "Bow" else 60.
-        place(release, 19, 0, 12, 1., 0, angle, socket, travel, .17 if family == "Bow" else .10)
-    elif layout == "ground":
-        place(finish, distance - 17, 0, 14, .92)
-        place(finish + .084, distance + 25, 17, 9, .65, 22)
-    elif layout == "fork":
-        span = 95 if family in ("Bow", "Staff") else 67
-        place(impact + .015, distance - 19, -span, 20, .83, -34)
-        place(finish + .072, distance + 23, span, 18, 1., 33)
-    elif layout == "flank":
-        side_of_caster = row["id"] in ("S05", "S22")
-        x = 26 if side_of_caster else distance
-        z = 172 if row["id"] == "S15" else 115 if side_of_caster else height
-        place(impact - .02, x - 13, -88, z, .73, -21)
-        place(finish + .072, x + 27, 93, z - 13, .89, 22)
-    elif layout == "lift":
-        pitch = -77. if row["direction"]["source"] == "magicLine" else -19.
-        low = 32 if row["id"] == "S16" else 116
-        place(impact + (.09 if row["id"] == "S16" else .027), distance, -17, low, .77, -15, pitch)
-        place(finish + .091, distance - 18, 19, low + 62, .60, 14, pitch)
-    elif layout == "columns":
-        pitch = -88. if row["direction"]["source"] == "magicLine" else 0.
-        place(impact + .021, distance, 0, 164, .71, 0, pitch)
-        place(finish + .047, distance + 21, -79, 101, .82, -21, pitch)
-        place(finish + .102, distance + 5, 82, 122, .74, 24, pitch)
-    elif layout == "warning":
-        z = 108 if row["id"] == "F06" else 11
-        place(release - .066, distance - 42, -87, z, .77, -17)
-        place(release - .024, distance + 25, 83, z + (19 if z > 20 else 0), .90, 30)
-    elif layout == "guard":
-        place(impact, distance - 18, 0, 37, .90)
-        place(finish + .067, distance + 38, 27, 46, .63, 26)
-    elif layout == "orbit":
-        low = row["id"] == "F10"
-        place(impact, distance - 32, -14, 14 if low else 55, .81, -39, -8)
-        place(finish + .06, distance + 24, 19, 19 if low else 79, 1., 39, 11)
-        if low:
-            place(finish + .117, distance, 0, 32, 1.09, 0, -9)
-    elif layout == "ring":
-        place(impact + .024, distance, 0, 8, .70)
-        place(finish + .081, distance, 0, 18, 1.06, 31)
-    elif layout == "sweep":
-        place(impact + .031, distance - 25, -11, 37, 1., -27, 4)
-        place(finish + .076, distance + 33, 26, 46, .78, 20, 4)
-    elif layout == "collapse":
-        place(impact + .04, distance, 0, height, .95, 0)
-        place(finish + .093, distance, 0, height + 11, .49, 35)
-    elif layout == "burst":
-        place(impact, distance, 0, height + 10, 1.08)
-        place(finish + .064, distance + 6, 0, height + 32, .49, 37)
-    elif layout == "wake":
-        place(release, 17, 0, -34, .82, 0, 0, socket, distance - 38, .17)
-        place(impact + .089, distance - 12, 0, 25, .70)
-    elif layout == "handoff":
-        place(release, 20, 0, 7, .61, attach=socket)
-        place(impact + .047, distance, 0, 57, 1.04, 13)
-    else:
-        raise ValueError(f"Unknown reference placement: {layout}")
+                             rotation=u.Rotator(yaw=yaw, pitch=pitch), use_component_scale=phase != "Core")
 
 
 def choreography(row, timeline, length):
     family, role = row["family"], row["role"]
-    featured = row["group"] != "B"
-    charge_combo = row["pattern"].startswith("Charge:")
+    effects = row["effects"]
     audio = {phase: characters.asset(path) for phase, path in row["audio"].items()}
-    base = 125 if family == "Sword" else 325 if family in ("Bow", "Staff") else 135
-    flight = .17 if family == "Bow" else .105 if family == "Staff" else .035
     events = []
+    offense = row["offense"]
+    floor = 9
+    centered = row["id"] in ("S25", "S30")
 
-    def beat(name, t, effects, sound=None, volume=0., pitch=1., offset=None, socket="None", travel=0., travel_time=0.):
-        if not .006 <= t < length - .006:
-            return
-        events.append(u.ICSkillPresentationBeat(label=name, time=t, socket=socket, offset=offset or u.Vector(),
-                      effects=effects, sound=audio.get(sound), volume=volume, pitch=pitch,
-                      travel_distance=travel, travel_seconds=travel_time))
+    def layer(phase, *args, **kwargs):
+        return [visual(row, phase, *args, **kwargs)] if phase in effects else []
 
-    if featured:
-        lead = timeline[0][0]
-        beat("Charge", .025, [visual(row, "Charge", lifetime=min(1.1, lead + .12))], "Charge", .43, .95, u.Vector(0, 0, 78))
-        if charge_combo:
-            beat("Gather", max(.14, lead - .36), [visual(row, "Afterglow", .74, lifetime=.28)], None, offset=u.Vector(0, 0, 75))
+    def beat(name, t, particles, sound=None, volume=0., pitch=1., offset=None, socket="None", travel=0., travel_time=0.):
+        if (particles or sound) and .006 <= t < length - .006:
+            events.append(u.ICSkillPresentationBeat(label=name, time=t, socket=socket, offset=offset or u.Vector(),
+                          effects=particles, sound=audio.get(sound), volume=volume, pitch=pitch,
+                          travel_distance=travel, travel_seconds=travel_time,
+                          play_during_gameplay=name.startswith("Release ") or name == "CastFlash"))
+
+    if row["lifeBuff"]:
+        contact = timeline[0][0]
+        beat("Release", max(.02, contact - .17), layer("Charge", .77), "Release", .19, .85, u.Vector(0, 0, 62))
+        beat("Buff", contact, layer("Boon", 1.24) + layer("Core", .46, .36, yaw=row["variant"] * 23 % 180, contrast=.64),
+             "Impact", .32, .91 + (row["variant"] % 7) * .044, u.Vector(0, 0, floor))
+        beat("Ward", min(length - .016, contact + .09), layer("Ward"), offset=u.Vector(0, 0, 75))
+        return sorted(events, key=lambda item: item.time)
+
+    featured = row["group"] != "B"
+    shape = row["design"]["VfxShape"]
+    layout = row.get("direction", {}).get("layout", "")
+    socket = "weapon_l" if family == "Bow" else "weapon_r"
+    distance = {"Sword": 144, "Bow": 328, "Staff": 270, "Wand": 102}[family]
+    if not offense:
+        distance = 0
+    flight = {"Sword": .028, "Bow": .17, "Staff": .097, "Wand": .060}[family]
+    lead = timeline[0][0]
+    caster = u.Vector(0, 0, 72)
+    beat("Charge", .025, layer("Charge", lifetime=min(1.2, lead + .18)),
+         "Charge" if featured else None, .44, .93, caster)
+    beat("Warning", max(.027, lead - (.25 if featured else .15)), layer("Warning"),
+         offset=u.Vector(distance, 0, floor + 5))
     for index, (contact, method, _) in enumerate(timeline):
         terminal = index == len(timeline) - 1
         echo = method.startswith("echo")
-        distance = base + (32 * index if echo and role == "Damage" else 0)
-        cast_heading = -17. if index % 2 == 0 else 19.
-        height = 87 if role != "Damage" else (119 if "Air" in row["pattern"] else 80)
-        endpoint = u.Vector(distance, (-1 if index % 2 else 1) * (0 if terminal or role != "Damage" else 26), height)
-        if featured and not echo:
-            motion = visual(row, "Motion", size=.75 + index * .15, yaw=cast_heading if family == "Sword" else 0.)
-            travel = max(0, distance - 40) if family == "Bow" else 0
-            beat(f"Release {index + 1}", max(.02, contact - (.047 if family == "Sword" else .014)), [motion], "Release",
-                 .53 + index * .043, .91 + index * .057, u.Vector(32 if family == "Sword" else 8, 0, 0),
-                 "weapon_l" if family == "Bow" or role != "Damage" else "weapon_r", travel, flight if travel else 0.)
-        if not featured:
-            beat("Release", max(.02, contact - .034), [], "Release", .52, .98,
-                 u.Vector(0, 0, 60), "weapon_r")
-        impact_at = min(length - .045, contact + (flight if family == "Bow" else .032 if role != "Damage" else .055 if family == "Staff" else .025))
-        layers = [visual(row, "Impact", size=(.90 if terminal else .69 + index * .08) if featured else 1.,
-                         contrast=1.08 if terminal and featured else 1.)]
-        beat(f"Impact {index + 1}", impact_at, layers, "Impact", .49 if featured else .55, 1.04 - index * .045, endpoint)
-        if terminal and featured:
-            final = min(length - .035, impact_at + .047)
-            beat("Finisher", final, [visual(row, "Finish")], "Finish", .78 if role != "Damage" else .94, 1., endpoint)
-            beat("Afterglow", min(length - .016, final + .105), [visual(row, "Afterglow")], offset=endpoint)
-            reference_beats(row, contact, impact_at, final, distance, height, length, beat)
+        polarity = -1 if index % 2 == 0 else 1
+        side = 0 if terminal or not offense else polarity * (43 if layout in ("fork", "flank", "columns") else 24)
+        forward = distance + (22 * index if echo and offense else 0)
+        body = 120 if "Air" in row["pattern"] else 76
+        if layout in ("lift", "columns"):
+            body += 24 + 14 * index
+        endpoint = u.Vector(forward, side, body if offense else 74)
+        ground = u.Vector(forward, side, floor)
+        release = max(.020, contact - (.045 if family == "Sword" else .034))
+        if not echo:
+            if index == 0:
+                beat("CastFlash", max(.021, release - .035), layer("CastFlash"), offset=u.Vector(9, 0, 5), socket=socket)
+            travel = max(0, forward - 44) if family in ("Bow", "Staff", "Wand") and offense else 0
+            source = effects.get("Motion", {}).get("source", "").lower()
+            if family == "Sword" and not any(word in source for word in ("slash", "line")) and offense:
+                travel = 84
+            motion = layer("Motion", .73 + index * .10, yaw=polarity * 15 if family == "Sword" else 0.)
+            if featured and not motion:
+                motion = layer("Core", .28 + .06 * index, .19 + .025 * index, yaw=polarity * 15, contrast=.55)
+            beat(f"Release {index + 1}", release, motion,
+                 "Release", .44 + index * .053, .88 + index * .064, u.Vector(23 if family == "Sword" else 8, 0, 0),
+                 socket, travel, flight + .039 if travel else 0.)
+        impact = min(length - .060, contact + flight)
+        hit_fx = layer("Impact", (1.10 if terminal else .64 + index * .10))
+        if not hit_fx:
+            # Early contacts sketch in the effect, leaving the biggest silhouette for the finish.
+            hit_fx = layer("Core", (.44 + .09 * index) if featured else .76, .35 if centered else .25,
+                           yaw=polarity * index * 14, contrast=.62 + .08 * index)
+        beat(f"Impact {index + 1}", impact, hit_fx, "Impact",
+             .58 if terminal else .43 + .045 * index, .94 if terminal else 1.09 - index * .055,
+             endpoint if offense else ground)
+        if not terminal:
+            continue
+
+        finish = min(length - .050, impact + (.016 if featured else .049))
+        yaw = (row["variant"] * 23) % 97 - 48
+        steep = shape in ("Lance", "Shear", "Feather", "Needle")
+        finish_path = effects.get("Finish", {}).get("source", "")
+        aerial = "ExplosionAir" in finish_path
+        origin = endpoint if aerial or (steep and not finish_path) else ground
+        pitch = 48 if shape == "Lance" and not finish_path else 0
+        primary = layer("Finish", yaw=yaw)
+        if featured:
+            primary.extend(layer("Core", (.64 if primary else 1.07 if centered else .95),
+                                 .91 if centered else .56, yaw=yaw, pitch=pitch,
+                                 contrast=.77 if primary else 1.03))
+        if featured:
+            beat("Finisher", finish, primary, "Finish", .88 if offense else .76, 1., origin if offense else ground)
+        elif "Finish" in effects:
+            beat("Finisher", finish, primary, offset=origin)
+
+        if "Path" in effects:
+            beat("Path", max(.019, release - .06) if offense else min(length - .043, finish + .027),
+                 layer("Path", yaw=yaw*.57), offset=u.Vector(forward*.24, -12 if offense else 0, floor + (48 if not offense else 25)))
+        beat("Ward", min(length - .037, finish + .047), layer("Ward"),
+             offset=u.Vector(forward*.55, 0, 58))
+        beat("Boon", min(length - .031, finish + .068), layer("Boon", .77 if offense else 1.),
+             offset=u.Vector(forward*.46, 0, floor))
+        accent = min(length - .026, finish + (.12 if featured else .075))
+        accent_source = effects.get("Accent", {}).get("source", "")
+        accent_origin = endpoint if "Air" in accent_source else u.Vector(forward + (31 if offense else 0), -side*.31, floor+8)
+        beat("Accent", accent, layer("Accent", yaw=-yaw), offset=accent_origin)
+        beat("Afterglow", min(length - .019, accent + .058), layer("Afterglow", yaw=yaw*.48),
+             offset=u.Vector(forward, 0, 71 if not offense else floor + 12))
+        beat("Fragments", min(length - .017, accent + .084), layer("Fragments", yaw=yaw+36, pitch=-19),
+             offset=endpoint + u.Vector(12 if offense else 0, -21 if offense else 0, -20))
+        beat("Residue", min(length - .013, accent + .132), layer("Residue", yaw=-yaw*.40),
+             offset=u.Vector(forward + (25 if offense else 0), 27 if offense else 0, floor + 8))
     return sorted(events, key=lambda item: item.time)
 
 
 def build_montage(row, animations, mesh):
-    clips, timeline = source_timeline(row, animations)
+    clips, timeline, parts = source_timeline(row, animations)
     length = sum(segment.duration for segment in clips)
     beats = choreography(row, timeline, length)
     if len(timeline) > 1 and any(b[0] - a[0] < .08 for a, b in zip(timeline, timeline[1:])):
         raise RuntimeError(f"Contacts are too close for a readable combo: {row['id']}")
+    motion_factory = u.AnimSequenceFactory()
+    motion_factory.set_editor_property("target_skeleton", mesh.get_editor_property("skeleton"))
+    performance = characters.create(f"{row['package']}/Motion/AS_{row['id']}_Performance", u.AnimSequence, motion_factory)
+    if not MONTAGES.bake_skill_motion(performance, mesh, clips):
+        raise RuntimeError(f"Animation bake failed: {row['id']}")
+    assert abs(performance.get_play_length() - length) <= .002, row["id"]
+    ASSETS.set_metadata_tag(performance, "IC.AnimationSources", " | ".join(row["sourceAnimations"]))
+    characters.save(performance)
     factory = u.AnimMontageFactory()
-    factory.set_editor_property("source_animation", clips[0].animation)
+    factory.set_editor_property("source_animation", performance)
     factory.set_editor_property("target_skeleton", mesh.get_editor_property("skeleton"))
     montage = characters.create(row["montage"], u.AnimMontage, factory)
-    if not MONTAGES.author_skill_montage(montage, mesh, clips, beats):
+    if not MONTAGES.author_skill_montage(montage, mesh, [clip(performance, 0, performance.get_play_length(), length)], beats):
         raise RuntimeError(f"Montage rejected: {row['id']}")
     ASSETS.set_metadata_tag(montage, "IC.SkillSlot", row["id"])
     ASSETS.set_metadata_tag(montage, "IC.SkillTitle", row["title"])
@@ -350,30 +348,71 @@ def build_montage(row, animations, mesh):
     stamps = [u.AnimationLibrary.get_anim_notify_event_trigger_time(event) for event in stored]
     assert abs(montage.get_play_length() - length) <= .002 and len(stamps) == len(beats)
     assert all(abs(time - beat.time) <= .002 for time, beat in zip(stamps, beats))
+    effect_names = {part["asset"]: phase for phase, part in row["effects"].items()}
+    recorded = []
+    for event, stamp in zip(stored, stamps, strict=True):
+        beat = event.get_editor_property("notify").get_editor_property("beat")
+        phases = []
+        for effect in beat.effects:
+            reference = str(effect.system)
+            phase = next((name for asset, name in effect_names.items() if asset in reference), None)
+            if not phase:
+                raise RuntimeError(f"Unexpected montage effect {row['id']}: {reference}")
+            phases.append(phase)
+        recorded.append({"label": str(beat.label), "time": round(stamp, 3), "phases": phases,
+                         "socket": str(beat.socket), "offset": [round(a, 2) for a in (beat.offset.x, beat.offset.y, beat.offset.z)],
+                         "gameplayRelease": beat.play_during_gameplay})
+    mounted = {phase for beat in recorded for phase in beat["phases"]}
+    missing = [phase for phase, part in row["effects"].items() if part.get("pack") and phase not in mounted]
+    if missing:
+        raise RuntimeError(f"Sample effects missing from {row['id']}: {missing}")
     return {"duration": round(length, 3), "previewMesh": mesh.get_path_name(),
             "clips": list(dict.fromkeys(segment.animation.get_path_name() for segment in clips)),
+            "performance": performance.get_path_name(), "motionParts": parts,
             "markers": [{"time": round(time, 3), "method": method, "sourceSecond": round(source, 3) if source is not None else None}
                         for time, method, source in timeline],
-            "beats": [{"label": str(beat.label), "time": round(beat.time, 3)} for beat in beats]}
+            "beats": recorded}
 
 
 def create_vfx_table(rows):
     data = []
     for row in rows:
-        effects = {phase: csv_style(item, *look(row, phase)) for phase, item in row["effects"].items()}
+        support = not row["offense"]
+        centered = row["id"] in ("S25", "S30")
+        effects = {}
+        for phase, item in row["effects"].items():
+            code, scale, duration, intensity, height = look(row, phase)
+            if support and phase in ("Core", "Boon", "Ward", "Afterglow"):
+                height = {"Core": 9, "Boon": 9, "Ward": 58, "Afterglow": 71}[phase]
+            effects[phase] = csv_style(item, code, scale, duration, intensity, height)
+        effects["Core"] = effects["Core"].replace("bUseComponentScale=True", "bUseComponentScale=False")
         disabled = csv_style()
-        damage = row["role"] == "Damage"
+        damage = row["offense"]
         family = row["family"]
         motion = effects.get("Motion", disabled)
+        def layers(*phases):
+            return "(" + ",".join(effects[phase] for phase in phases if phase in effects) + ")"
+
+        core = effects["Core"]
+        pulse = core
+        if centered:
+            code, scale, _, _, _ = look(row, "Core")
+            pulse = csv_style(row["effects"]["Core"], code, scale*.64, .36, .73, 9)
+            pulse = pulse.replace("bUseComponentScale=True", "bUseComponentScale=False")
         data.append({"---": row["id"], "Description": row["title"], "Slash": motion if family == "Sword" else disabled,
                      "Range": motion if family == "Staff" else disabled, "Projectile": motion if family == "Bow" else disabled,
-                     "Trail": disabled, "Cast": effects.get("Charge", disabled), "Impact": effects["Impact"],
-                     "CastLayers": f"({motion})" if not damage else "()", "ImpactLayers": "()",
-                     "bCastAtTarget": "False", "bImpactFollowsTarget": str(not damage), "ReleaseSound": asset_path(row["audio"]["Release"]),
+                     "Trail": disabled, "Cast": effects.get("Charge", disabled), "Impact": effects.get("Impact", pulse),
+                     "CastLayers": layers("Warning"), "ImpactLayers": layers("Boon", "Ward") if row["lifeBuff"] else layers("Accent"),
+                     "bCastAtTarget": "False", "bImpactFollowsTarget": str(not damage), "bImpactAtFeet": str(support),
+                     "bCompactNearbyImpact": str(damage),
+                     "ReleaseSound": "None",
                      "bFollowWeaponSwing": str(family == "Sword"), "bLegacyMeshFallback": "False"})
-        if "Finish" in effects:
+        if row["group"] != "B":
+            final_layers = ["Finish", "Path", "Boon", "Ward", "Accent", "Afterglow", "Residue"]
+            if not centered and "Finish" not in effects and "Impact" in effects:
+                final_layers.insert(0, "Core")
             data.append({**data[-1], "---": row["id"] + "_Finish", "Description": row["title"] + " · 마무리",
-                         "ImpactLayers": f"({effects['Finish']},{effects['Afterglow']},{effects['Reference']})"})
+                         "Impact": core if centered else data[-1]["Impact"], "ImpactLayers": layers(*final_layers)})
     factory = u.DataTableFactory()
     factory.set_editor_property("struct", u.load_object(None, "/Script/IsekaiClass.ICCombatVFXRow"))
     table = characters.create(TABLE, u.DataTable, factory)
@@ -395,13 +434,21 @@ def main():
     for row in rows:
         if row["reference"]:
             row["direction"] = catalog["references"][row["reference"]]
+    if not rows:
+        raise RuntimeError("The requested skill slots were not found")
     motions = prepare_clips(rows, mesh, rig)
+    for path in {path for row in rows for path in row["sourceAnimations"] if "/SampleAnimation/" not in path}:
+        motion = characters.asset(path)
+        if motion.get_editor_property("skeleton") != mesh.get_editor_property("skeleton"):
+            raise RuntimeError(f"The buff activation animation requires retargeting: {path}")
+        motions[path] = motion
     if not os.environ.get("IC_ANON_PRESENTATION_ONLY"):
-        references_only = os.environ.get("IC_ANON_REFS_ONLY") == "1"
-        if not references_only and not os.environ.get("IC_ANON_PALETTE_UPDATE"):
-            import_accents(ROOT, f"{LIBRARY}/SFX", [(row["audio"]["Finish"].rsplit("/", 1)[-1], row["audioTheme"], row["id"])
-                                                    for row in rows if row["group"] != "B"])
-        build_systems(rows, references_only=references_only)
+        if any(row["id"] == "S25" for row in rows):
+            import_flower()
+        import_accents(ROOT, f"{LIBRARY}/SFX", [(row["audio"]["Finish"].rsplit("/", 1)[-1], row["audioTheme"], row["id"])
+                                                for row in rows if row["group"] != "B"
+                                                and not ASSETS.does_asset_exist(row["audio"]["Finish"])])
+        build_systems(rows)
     for index, row in enumerate(rows, 1):
         row.update(build_montage(row, motions, mesh))
         if index == len(rows) or index % 10 == 0:

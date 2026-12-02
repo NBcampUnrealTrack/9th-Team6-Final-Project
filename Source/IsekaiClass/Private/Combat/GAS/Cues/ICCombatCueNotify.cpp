@@ -7,6 +7,8 @@
 #include "NiagaraComponent.h"
 #include "TimerManager.h"
 #include "Engine/World.h"
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/Character.h"
 
 bool UICCombatCueNotify::OnExecute_Implementation(AActor* MyTarget, const FGameplayCueParameters& Parameters) const
 {
@@ -20,10 +22,37 @@ bool UICCombatCueNotify::OnExecute_Implementation(AActor* MyTarget, const FGamep
     if(const auto* Config=ICCombatVFX::Resolve(Payload->Presentation))
     {
         auto* Follow=Payload->bImpact&&Config->bImpactFollowsTarget?MyTarget->GetRootComponent():nullptr;
-        const FTransform Transform(MyTarget->GetActorRotation(),Location);
-        ICCombatVFX::Spawn(MyTarget->GetWorld(),Transform,Payload->bImpact?Config->Impact:Config->Cast,.5f,Follow);
+        FVector VisualLocation=Location;
+        if (Payload->bImpact && Config->bImpactAtFeet)
+        {
+            VisualLocation=MyTarget->GetActorLocation();
+            if (const auto* Character=Cast<ACharacter>(MyTarget))
+            {
+                if (const auto* Capsule=Character->GetCapsuleComponent())
+                    VisualLocation.Z-=Capsule->GetScaledCapsuleHalfHeight();
+            }
+        }
+        FRotator VisualRotation=MyTarget->GetActorRotation();
+        float CompactScale=1.f;
+        if (Payload->bImpact && Config->bCompactNearbyImpact)
+        {
+            if (const auto* Source=Parameters.Instigator.Get(); Source && Source!=MyTarget)
+            {
+                const FVector Separation=VisualLocation-Source->GetActorLocation();
+                CompactScale=FMath::GetMappedRangeValueClamped(FVector2D(65.,300.),FVector2D(.60,1.),Separation.Size2D());
+                if (!Separation.IsNearlyZero()) VisualRotation=FRotator(0,Separation.Rotation().Yaw,0);
+            }
+        }
+        const FTransform Transform(VisualRotation,VisualLocation);
+        const auto Spawn=[&](const FICNiagaraEffect& Authored)
+        {
+            FICNiagaraEffect Layer=Authored;
+            Layer.Scale*=CompactScale;
+            ICCombatVFX::Spawn(MyTarget->GetWorld(),Transform,Layer,.5f,Follow);
+        };
+        Spawn(Payload->bImpact?Config->Impact:Config->Cast);
         const auto& Layers=Payload->bImpact?Config->ImpactLayers:Config->CastLayers;
-        for(const auto& Layer:Layers)ICCombatVFX::Spawn(MyTarget->GetWorld(),Transform,Layer,.5f,Follow);
+        for(const auto& Layer:Layers)Spawn(Layer);
     }
     else if (auto* System = Visual.LoadSynchronous())
     {

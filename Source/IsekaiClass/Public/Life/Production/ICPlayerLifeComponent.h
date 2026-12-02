@@ -30,12 +30,16 @@ public:
     UICPlayerLifeComponent();
     virtual void TickComponent(float DeltaTime,ELevelTick TickType,FActorComponentTickFunction* Tick) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
-    bool BeginWork(EICLifeActivity Activity,const FICProductionRow* Production,AActor* Focus);
+    bool BeginWork(EICLifeActivity Activity,const FICProductionRow* Production,AActor* Focus,UAnimMontage* SpecificMontage=nullptr);
     UFUNCTION(BlueprintCallable) void EndWork();
     UFUNCTION(BlueprintCallable) bool BeginSleep(AActor* Bed);
     UFUNCTION(BlueprintPure) bool IsWorking() const {return bWorking;}
     UFUNCTION(BlueprintPure) bool IsSleeping() const {return bSleeping;}
     UFUNCTION(BlueprintPure) bool IsSleepPoseActive() const{return bSleeping&&bSleepPoseActive;}
+    bool BeginSeat(AICLifeObjectActor& Seat);
+    void RequestStandFromSeat();
+    bool IsSeated() const { return SeatMontage != nullptr; }
+    AICLifeObjectActor* GetActiveSeat() const { return ActiveSeat.Get(); }
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Sleep") TSoftObjectPtr<UDataTable> SleepPresentationTable;
     UFUNCTION(BlueprintPure,Category="Fishing") AICLifeActor* ResolveFishingCast(FVector& Landing) const;
     UFUNCTION(BlueprintPure,Category="Fishing") AICFishingLine* GetFishingLine() const {return FishingLine;}
@@ -57,6 +61,13 @@ private:
     FRotator WakeRotation;
     FVector WakePosition;
     TWeakObjectPtr<AICLifeObjectActor> SleepingLifeBed;
+    TWeakObjectPtr<AICLifeObjectActor> ActiveSeat;
+    UPROPERTY(Transient) TObjectPtr<UAnimMontage> SeatMontage;
+    FVector SeatStartPosition = FVector::ZeroVector;
+    FVector SeatEntryPosition = FVector::ZeroVector;
+    bool bSeatStanding = false;
+    float SeatStandSecondsRemaining = 0.f;
+    void FinishSeat(bool bUseExit);
     UPROPERTY(Transient) TObjectPtr<UAnimMontage> WorkMontage;
     UPROPERTY(Transient) TObjectPtr<AActor> Tool;
     UPROPERTY(Transient) TObjectPtr<UUserWidget> Fade;

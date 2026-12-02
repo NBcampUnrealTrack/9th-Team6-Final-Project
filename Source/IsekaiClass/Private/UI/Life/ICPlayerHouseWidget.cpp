@@ -23,6 +23,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Internationalization/StringTable.h"
 #include "Life/World/ICPlayerHouse.h"
+#include "Life/World/ICHouseStyleRow.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "Settings/ICGameUserSettings.h"
 #include "UObject/UnrealType.h"
@@ -211,6 +212,14 @@ void UICPlayerHouseWidget::BuildLayout(UWidgetTree& Tree)
     Add(Picker(TEXT("ToolPicker")), 10);
     Add(Label(Tree, TEXT("PieceLabel"), TEXT("부품 · 숫자 1–7"), 13, Accent), 4);
     Add(Picker(TEXT("PiecePicker")), 10);
+    Add(Label(Tree,TEXT("StoreyLabel"),TEXT("층"),13,Accent),4);
+    Add(Picker(TEXT("StoreyPicker")),8);
+    auto* ThemeLabel = Label(Tree,TEXT("ThemeLabel"),TEXT(""),13,Accent);
+    ThemeLabel->SetText(BuildHint(TEXT("HouseThemeLabel")));
+    Add(ThemeLabel,4);
+    Add(Picker(TEXT("ThemePicker")),8);
+    Add(Label(Tree,TEXT("VariantLabel"),TEXT("부품 외형"),13,Accent),4);
+    Add(Picker(TEXT("VariantPicker")),8);
     Add(Label(Tree, TEXT("BedLabel"), TEXT("침대에 지정할 동료"), 13, Accent), 4);
     Add(Picker(TEXT("BedPicker")), 9);
 
@@ -218,7 +227,7 @@ void UICPlayerHouseWidget::BuildLayout(UWidgetTree& Tree)
     UsePointerFocus(*RotateTool, TEXT("IsFocusable"));
     RotateTool->AddChild(Label(Tree, TEXT("RotateLabel"), TEXT("회전 · R"), 15, Body));
     Add(RotateTool, 10);
-    Add(Label(Tree, TEXT("BuildControls"), TEXT("WASD 시점 이동 · 우클릭 드래그로 회전\n휠 확대·축소 · X 철거 · 8 텃밭 배정"), 14, Body), 9);
+    Add(Label(Tree, TEXT("BuildControls"), TEXT("WASD 시점 이동 · 우클릭 드래그로 회전\n휠 확대·축소 · X 철거"), 14, Body), 9);
     Add(Label(Tree, TEXT("HouseHint"), TEXT(""), 14, Body), 5);
     Add(Label(Tree, TEXT("AimLabel"), TEXT(""), 14, Accent), 4);
     Add(Label(Tree, TEXT("HouseStatus"), TEXT(""), 13, Body), 0);
@@ -240,11 +249,18 @@ void UICPlayerHouseWidget::NativeOnInitialized()
         });
     SetIsFocusable(true);
     if (auto* Controls = Cast<UTextBlock>(GetWidgetFromName(TEXT("BuildControls"))))
-        Controls->SetText(Notice(TEXT("WASD 시점 이동 · 우클릭 드래그로 회전\n휠 확대·축소 · X 철거 · 8 텃밭 배정")));
-    for (const TCHAR* Value : {TEXT("설치"), TEXT("철거"), TEXT("가구 이동"), TEXT("침대 지정"), TEXT("텃밭 담당 지정")})
+        Controls->SetText(ICLocalization::Localize(Notice(TEXT("WASD 시점 이동 · 우클릭 드래그로 회전\n휠 확대·축소 · X 철거"))));
+    for (const TCHAR* Value : {TEXT("설치"), TEXT("철거"), TEXT("가구 이동"), TEXT("침대 지정"), TEXT("벽지·문 바꾸기")})
         ToolPicker->AddOption(Value);
-    for (const TCHAR* Value : {TEXT("바닥"), TEXT("벽"), TEXT("문틀"), TEXT("NPC 침대"), TEXT("의자"), TEXT("주방"), TEXT("텃밭"), TEXT("펫 울타리")})
-        PiecePicker->AddOption(Value);
+    for (const TCHAR* Value : {TEXT("바닥"), TEXT("벽"), TEXT("문틀"), TEXT("NPC 침대"), TEXT("의자"), TEXT("주방"), TEXT("텃밭"), TEXT("펫 울타리"),
+        TEXT("물고기 어항"),TEXT("제작대 I"),TEXT("제작대 II"),TEXT("제작대 III"),TEXT("재봉틀 I"),TEXT("재봉틀 II"),TEXT("재봉틀 III"),
+        TEXT("주방 I"),TEXT("주방 II"),TEXT("주방 III"),TEXT("목공대 I"),TEXT("목공대 II"),TEXT("공예대"),
+        TEXT("창문"),TEXT("지붕"),TEXT("계단"),TEXT("소파"),TEXT("서랍장"),TEXT("책장"),TEXT("옷장"),
+        TEXT("책상"),TEXT("커튼"),TEXT("장식"),TEXT("지지 보")})
+        PiecePicker->AddOption(ICLocalization::Localize(Notice(Value)).ToString());
+    PiecePicker->AddOption(BuildHint(TEXT("HouseRailing")).ToString());
+    for (const TCHAR* Key : {TEXT("HousePieceLamp"),TEXT("HousePieceDoll"),TEXT("HousePieceBath")})
+        PiecePicker->AddOption(BuildHint(Key).ToString());
     ToolPicker->SetSelectedIndex(0);
     PiecePicker->SetSelectedIndex(0);
     RotateButton->OnClicked.AddDynamic(this, &ThisClass::Rotate);
@@ -259,6 +275,37 @@ void UICPlayerHouseWidget::NativeOnInitialized()
 #endif
     ToolPicker->OnSelectionChanged.AddDynamic(this, &ThisClass::ChangeTool);
     PiecePicker->OnSelectionChanged.AddDynamic(this, &ThisClass::ChangePiece);
+    if (StoreyPicker)
+    {
+        StoreyPicker->AddOption(ICLocalization::Localize(Notice(TEXT("1층"))).ToString());
+        StoreyPicker->AddOption(ICLocalization::Localize(Notice(TEXT("2층"))).ToString());
+        StoreyPicker->SetSelectedIndex(0);
+        StoreyPicker->OnSelectionChanged.AddDynamic(this,&ThisClass::ChangeStorey);
+    }
+    if (ThemePicker)
+    {
+        ThemeOptions.Add(NAME_None);
+        ThemePicker->AddOption(BuildHint(TEXT("HouseThemeAll")).ToString());
+        if (const auto* Table = FICHouseStyleRow::GetTable())
+        {
+            auto Rows = Table->GetRowNames();
+            Rows.Sort(FNameLexicalLess());
+            for (FName Row : Rows)
+            {
+                const auto* Style = Table->FindRow<FICHouseStyleRow>(Row,TEXT("House theme picker"),false);
+                if (!Style || ThemeOptions.Contains(Style->Theme)) continue;
+                const FString Full = ICLocalization::Localize(Style->DisplayName).ToString();
+                FString Title = Full.Left(Full.Find(TEXT(" · ")) == INDEX_NONE ? Full.Len() : Full.Find(TEXT(" · ")));
+                if (Style->Theme == TEXT("Original")) Title = BuildHint(TEXT("HouseThemeOriginal")).ToString();
+                ThemeOptions.Add(Style->Theme);
+                ThemePicker->AddOption(Title);
+            }
+        }
+        ThemePicker->SetSelectedIndex(0);
+        ThemePicker->OnSelectionChanged.AddDynamic(this,&ThisClass::ChangeTheme);
+    }
+    if (VariantPicker) VariantPicker->OnSelectionChanged.AddDynamic(this,&ThisClass::ChangeVariant);
+    UpdateVariants();
     UpdateHint();
 }
 
@@ -368,7 +415,9 @@ void UICPlayerHouseWidget::SelectPlotPreview(int32 Tier)
 
 void UICPlayerHouseWidget::ChangeTool(FString Value, ESelectInfo::Type SelectInfo)
 {
-    Tool = static_cast<ETool>(FMath::Clamp(ToolPicker->GetSelectedIndex(), 0, static_cast<int32>(ETool::Farm)));
+    Tool = static_cast<ETool>(FMath::Clamp(ToolPicker->GetSelectedIndex(), 0, static_cast<int32>(ETool::WallFinish)));
+    if (Tool == ETool::WallFinish && Kind != EICHousePiece::Wall && Kind != EICHousePiece::Doorway && Kind != EICHousePiece::Window)
+        PiecePicker->SetSelectedIndex(static_cast<int32>(EICHousePiece::Wall));
     Moving.Invalidate();
     HouseStatus->SetText(FText::GetEmpty());
     UpdateHint();
@@ -376,24 +425,79 @@ void UICPlayerHouseWidget::ChangeTool(FString Value, ESelectInfo::Type SelectInf
 
 void UICPlayerHouseWidget::ChangePiece(FString Value, ESelectInfo::Type SelectInfo)
 {
-    Kind = static_cast<EICHousePiece>(FMath::Clamp(PiecePicker->GetSelectedIndex(), 0, static_cast<int32>(EICHousePiece::PetFence)));
-    if (Tool != ETool::Place)
+    Kind = static_cast<EICHousePiece>(FMath::Clamp(PiecePicker->GetSelectedIndex(), 0, static_cast<int32>(EICHousePiece::Bath)));
+    if (Tool != ETool::Place && Tool != ETool::WallFinish)
         ToolPicker->SetSelectedIndex(0);
+    UpdateVariants();
     UpdateHint();
+}
+
+void UICPlayerHouseWidget::ChangeStorey(FString, ESelectInfo::Type)
+{
+    Storey = static_cast<uint8>(FMath::Clamp(StoreyPicker->GetSelectedIndex(),0,1));
+    UpdateHint();
+}
+
+void UICPlayerHouseWidget::ChangeVariant(FString, ESelectInfo::Type)
+{
+    const int32 Index = VariantPicker->GetSelectedIndex();
+    Variant = VariantOptions.IsValidIndex(Index) ? VariantOptions[Index] : NAME_None;
+}
+
+void UICPlayerHouseWidget::ChangeTheme(FString, ESelectInfo::Type)
+{
+    const int32 Index = ThemePicker->GetSelectedIndex();
+    Theme = ThemeOptions.IsValidIndex(Index) ? ThemeOptions[Index] : NAME_None;
+    UpdateVariants();
+    UpdateHint();
+}
+
+void UICPlayerHouseWidget::UpdateVariants()
+{
+    if (!VariantPicker) return;
+    Variant = NAME_None;
+    VariantOptions.Reset();
+    VariantPicker->ClearOptions();
+    if (const auto* Table = FICHouseStyleRow::GetTable())
+    {
+        auto Names = Table->GetRowNames();
+        Names.Sort([](FName Left,FName Right)
+        {
+            const bool bLeftMeshy = Left.ToString().StartsWith(TEXT("MX_"));
+            const bool bRightMeshy = Right.ToString().StartsWith(TEXT("MX_"));
+            return bLeftMeshy != bRightMeshy ? bLeftMeshy : FNameLexicalLess()(Left,Right);
+        });
+        for (FName Name : Names)
+        {
+            const auto* Style = Table->FindRow<FICHouseStyleRow>(Name,TEXT("House picker"),false);
+            if (!Style || Style->Kind != Kind || (!Theme.IsNone() && Style->Theme != Theme)) continue;
+            VariantOptions.Add(Name);
+            VariantPicker->AddOption(ICLocalization::Localize(Style->DisplayName).ToString());
+        }
+    }
+    const auto PickerVisibility = VariantOptions.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible;
+    VariantPicker->SetVisibility(PickerVisibility);
+    if (auto* LabelWidget = GetWidgetFromName(TEXT("VariantLabel"))) LabelWidget->SetVisibility(PickerVisibility);
+    if (!VariantOptions.IsEmpty())
+    {
+        VariantPicker->SetSelectedIndex(0);
+        Variant = VariantOptions[0];
+    }
 }
 
 void UICPlayerHouseWidget::UpdateHint()
 {
     if (!HouseHint)
         return;
-    const bool bAssign = Tool == ETool::Bed || Tool == ETool::Farm;
+    const bool bAssign = Tool == ETool::Bed;
     BedPicker->SetVisibility(bAssign ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     if (auto* BedLabel = Cast<UTextBlock>(GetWidgetFromName(TEXT("BedLabel"))))
     {
         BedLabel->SetVisibility(bAssign ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-        BedLabel->SetText(Tool == ETool::Farm ? Notice(TEXT("텃밭을 돌볼 동료")) : Notice(TEXT("침대에 지정할 동료")));
     }
-    const bool bWallTool = Kind == EICHousePiece::Wall || Kind == EICHousePiece::Doorway;
+    FICHousePiece SelectedPiece;
+    SelectedPiece.Kind = Kind;
+    const bool bWallTool = SelectedPiece.UsesFloorEdge();
     RotateButton->SetVisibility((Tool == ETool::Place && !bWallTool) || (Tool == ETool::Move && Moving.IsValid()) ?
         ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     FText Hint;
@@ -416,8 +520,8 @@ void UICPlayerHouseWidget::UpdateHint()
         case ETool::Bed:
             Hint = Notice(TEXT("동료를 고른 뒤 침대에 조준 후 좌클릭"));
             break;
-        case ETool::Farm:
-            Hint = Notice(TEXT("동료를 고른 뒤 설치한 텃밭 좌클릭\n보유 씨앗을 심고 수확물을 가져와요."));
+        case ETool::WallFinish:
+            Hint = Notice(TEXT("벽·문틀·창문 외형을 고른 뒤 바꿀 벽을 클릭하세요."));
             break;
     }
     HouseHint->SetText(Hint);
@@ -452,13 +556,16 @@ void UICPlayerHouseWidget::NativeTick(const FGeometry& Geometry, float DeltaTime
     const bool bPlacing = Tool == ETool::Place || (Tool == ETool::Move && Moving.IsValid());
     if (bPlacing)
     {
+        const auto* Layout = House->GetHouseState();
+        Candidate.Storey = Storey;
+        Candidate.Variant = Variant;
+        if (const auto* Source = Layout ? Layout->Find(Moving) : nullptr) Candidate.Variant = Source->Variant;
         if (House->AimPiece(*PC, Screen, Kind, Rotation, Candidate))
         {
             const bool bAllowed = House->CanPlace(Candidate, Moving);
-            const auto* Layout = House->GetHouseState();
             const bool bAlreadyBuilt = !bAllowed && Layout && Layout->Pieces.ContainsByPredicate([&Candidate](const FICHousePiece& Piece)
             {
-                return Piece.Kind == Candidate.Kind && Piece.Cell == Candidate.Cell &&
+                return Piece.Kind == Candidate.Kind && Piece.Storey == Candidate.Storey && Piece.Cell == Candidate.Cell &&
                     (!Piece.IsWall() || Piece.Rotation == Candidate.Rotation);
             });
             if (!bAlreadyBuilt) Preview = &Candidate;
@@ -483,17 +590,13 @@ void UICPlayerHouseWidget::NativeTick(const FGeometry& Geometry, float DeltaTime
             Status = bAllowed ? Notice(TEXT("철거 대상")) : Target->Kind == EICHousePiece::FarmPlot
                 ? Notice(TEXT("작물을 수확한 뒤 철거하세요.")) : Notice(TEXT("바닥에 캐릭터가 있어요."));
         }
-        else if (Target && ((Tool == ETool::Move && Target->IsFurniture()) ||
-            (Tool == ETool::Bed && Target->Kind == EICHousePiece::Bed) ||
-            (Tool == ETool::Farm && Target->Kind == EICHousePiece::FarmPlot)))
+        else if (Target && ((Tool == ETool::WallFinish && Target->IsWall()) ||
+            (Tool == ETool::Move && Target->IsFurniture()) ||
+            (Tool == ETool::Bed && Target->Kind == EICHousePiece::Bed)))
         {
             Preview = Target;
             Tint = ReadyTint;
-            const FName Worker = Tool == ETool::Farm ? Layout->FarmWorkers.FindRef(Target->ID) : NAME_None;
-            const int32 Index = NPCOptions.IndexOfByKey(Worker);
-            Status = Worker.IsNone() ? Notice(TEXT("선택 가능")) : Index >= 0
-                ? FText::Format(Notice(TEXT("담당 동료 · {0}")), FText::FromString(BedPicker->GetOptionAtIndex(Index)))
-                : Notice(TEXT("담당 동료 배정됨"));
+            Status = Notice(TEXT("선택 가능"));
         }
     }
     House->Preview(Preview, Tint, !bPlacing);
@@ -519,6 +622,9 @@ void UICPlayerHouseWidget::ApplyAtAim(const FVector2D& PointerPosition)
     if (Tool == ETool::Place || (Tool == ETool::Move && Moving.IsValid()))
     {
         FICHousePiece Piece;
+        Piece.Storey = Storey;
+        Piece.Variant = Variant;
+        if (const auto* Source = Layout->Find(Moving)) Piece.Variant = Source->Variant;
         const bool bAimed = House->AimPiece(*PC, Screen, Kind, Rotation, Piece);
         if (bAimed && House->Place(Piece, *PC, Moving))
         {
@@ -546,11 +652,16 @@ void UICPlayerHouseWidget::ApplyAtAim(const FVector2D& PointerPosition)
         const FText Failure = bFarm ? Notice(TEXT("작물을 수확한 뒤 철거하세요.")) : Notice(TEXT("누군가 바닥 위에 있어요."));
         HouseStatus->SetText(House->Demolish(Selected, *PC) ? Notice(TEXT("회수했습니다.")) : Failure);
     }
+    else if (Tool == ETool::WallFinish)
+        HouseStatus->SetText(House->ReplaceWall(Selected,Kind,Variant,*PC) ? Notice(TEXT("벽 외형을 변경했습니다.")) :
+            Notice(TEXT("벽과 필요한 부품을 확인하세요.")));
     else if (Tool == ETool::Move && Piece->IsFurniture())
     {
         Moving = Selected;
         Kind = Piece->Kind;
         Rotation = Piece->Rotation;
+        Storey = Piece->Storey;
+        if (StoreyPicker) StoreyPicker->SetSelectedIndex(Storey);
         UpdateHint();
     }
     else if (Tool == ETool::Bed)
@@ -559,20 +670,15 @@ void UICPlayerHouseWidget::ApplyAtAim(const FVector2D& PointerPosition)
         const bool bAssigned = NPCOptions.IsValidIndex(Index) && House->AssignBed(Selected, NPCOptions[Index], *PC);
         HouseStatus->SetText(bAssigned ? Notice(TEXT("침대 배정을 변경했습니다.")) : Notice(TEXT("동료용 침대를 선택하세요.")));
     }
-    else if (Tool == ETool::Farm)
-    {
-        const int32 Index = BedPicker->GetSelectedIndex();
-        const bool bAssigned = NPCOptions.IsValidIndex(Index) && House->AssignFarm(Selected, NPCOptions[Index], *PC);
-        HouseStatus->SetText(bAssigned ? Notice(Index == 0 ? TEXT("텃밭 담당을 해제했습니다.") : TEXT("동료에게 텃밭을 맡겼습니다."))
-            : Notice(TEXT("설치한 텃밭과 동행 NPC를 선택하세요.")));
-    }
     else
         HouseStatus->SetText(Notice(TEXT("옮길 가구를 선택하세요.")));
 }
 
 void UICPlayerHouseWidget::Rotate()
 {
-    if (Tool == ETool::Place && (Kind == EICHousePiece::Wall || Kind == EICHousePiece::Doorway)) return;
+    FICHousePiece Piece;
+    Piece.Kind = Kind;
+    if (Tool == ETool::Place && Piece.UsesFloorEdge()) return;
     Rotation = (Rotation + 1) % 4;
     UpdateHint();
 }
@@ -581,6 +687,7 @@ bool UICPlayerHouseWidget::IsOverTools(const FVector2D& ScreenPoint)
 {
     const auto* Panel = GetWidgetFromName(TEXT("HousePanel"));
     return ToolPicker->IsOpen() || PiecePicker->IsOpen() || BedPicker->IsOpen() ||
+        (StoreyPicker && StoreyPicker->IsOpen()) || (VariantPicker && VariantPicker->IsOpen()) ||
         (Panel && Panel->GetCachedGeometry().IsUnderLocation(ScreenPoint)) ||
         (CloseButton && CloseButton->GetCachedGeometry().IsUnderLocation(ScreenPoint));
 }
@@ -589,7 +696,6 @@ bool UICPlayerHouseWidget::HandleBuildKey(const FKey& Key)
 {
     if (Key == EKeys::Escape || UICGameUserSettings::IsGamepadBackKey(Key)) GoBack();
     else if (Key == EKeys::R) Rotate();
-    else if (Key == EKeys::Eight) ToolPicker->SetSelectedIndex(static_cast<int32>(ETool::Farm));
     else if (Key == EKeys::X)
         ToolPicker->SetSelectedIndex(Tool == ETool::Remove ? 0 : 1);
     else if (UICGameUserSettings::IsGamepadAcceptKey(Key))

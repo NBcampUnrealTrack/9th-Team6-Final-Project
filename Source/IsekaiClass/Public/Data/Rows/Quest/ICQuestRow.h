@@ -25,7 +25,8 @@ enum class EICQuestObjectiveType : uint8
     Affinity ,
     Stat ,
     Visit ,
-    PossessItem
+    PossessItem ,
+    DeliverCargo
 };
 
 UENUM(BlueprintType)
@@ -147,6 +148,9 @@ struct ISEKAICLASS_API FICQuestRow : public FICDefinitionRow
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Acceptance")
     TArray<FICItemAmount> AcceptanceQuestItems;
+
+    /** Optional overland cargo carried from OfferNPCID to TurnInNPCID until delivery. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Trade") TSoftObjectPtr<class UStaticMesh> TradeCargo;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Objectives")
     EICConditionPolicy ObjectiveGroupPolicy = EICConditionPolicy::All;

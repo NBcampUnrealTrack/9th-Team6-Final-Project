@@ -424,6 +424,10 @@ bool UICAbilitySystemComponent::CommitFirstEffect()
     bCommitted=true;UE_LOG(LogICCore, Verbose,TEXT("[Combat.Commit] ID=%s MP=%d CD=%.2f"),*CurrentID.ToString(),Skill.MPCost,Skill.CooldownPlaySeconds);return true;
 }
 FGuid UICAbilitySystemComponent::GetActionID() const { IC_TRACE_FUNCTION();return CurrentID; }
+AICCharacterBase* UICAbilitySystemComponent::GetActionTarget() const
+{
+    return CurrentID.IsValid() ? TargetActor.Get() : nullptr;
+}
 void UICAbilitySystemComponent::SetGuarding(bool Guarding)
 { IC_TRACE_FUNCTION();bGuarding=Guarding;SetLooseGameplayTagCount(ICTags::Guarding,Guarding?1:0);if(Guarding)ComboIndex=0;OnStateChanged.Broadcast(); }
 void UICAbilitySystemComponent::ClearActionTags()

@@ -368,6 +368,20 @@ bool UICWorldStateSubsystem::CommitGameplayTransaction(const FICWorldState& Cand
     return true;
 }
 
+bool UICWorldStateSubsystem::CommitNPCStorageProduction(FICInventoryState&& Inventory, int64 SettledMinute, bool bInventoryChanged)
+{
+    if (bRestoringState || !State.bPlayerCreated || SettledMinute <= State.NPCStorageSettledMinute) return false;
+    if (bInventoryChanged && !ValidateInventoryShape(Inventory)) return false;
+
+    State.NPCStorageSettledMinute = SettledMinute;
+    if (bInventoryChanged)
+    {
+        State.Inventory = MoveTemp(Inventory);
+        OnInventoryChanged.Broadcast();
+    }
+    return true;
+}
+
 bool UICWorldStateSubsystem::RegisterStateParticipant(FName ID, UObject* Participant)
 {
     IC_TRACE_FUNCTION();

@@ -724,7 +724,7 @@ window.REGIONAL_PROGRESSION = {
     },
     "EQP_WPN_STAFF_001": {
       "id": "EQP_WPN_STAFF_001",
-      "name": "초보자 마법스태프",
+      "name": "빙하꽃 지팡이",
       "family": "Staff",
       "tier": 1,
       "region": "R01",
@@ -734,7 +734,7 @@ window.REGIONAL_PROGRESSION = {
       "bonus": {},
       "recipe": {
         "id": "RCP_CRAFT_STAFF_001",
-        "name": "초보자 마법스태프",
+        "name": "빙하꽃 지팡이",
         "ingredients": [
           {
             "name": "광석4",
@@ -762,7 +762,7 @@ window.REGIONAL_PROGRESSION = {
     },
     "EQP_WPN_STAFF_002": {
       "id": "EQP_WPN_STAFF_002",
-      "name": "시골 마을 마법스태프",
+      "name": "산호눈 지팡이",
       "family": "Staff",
       "tier": 2,
       "region": "R01",
@@ -774,7 +774,7 @@ window.REGIONAL_PROGRESSION = {
       },
       "recipe": {
         "id": "RCP_WPN_STAFF_002",
-        "name": "시골 마을 마법스태프 제작",
+        "name": "산호눈 지팡이 제작",
         "ingredients": [
           {
             "name": "시골마을 용비늘",
@@ -942,7 +942,7 @@ window.REGIONAL_PROGRESSION = {
     },
     "EQP_WPN_STAFF_007": {
       "id": "EQP_WPN_STAFF_007",
-      "name": "반달 초점봉",
+      "name": "석류관 지팡이",
       "family": "Staff",
       "tier": 7,
       "region": "R10",
@@ -954,7 +954,7 @@ window.REGIONAL_PROGRESSION = {
       },
       "recipe": {
         "id": "RCP_WPN_STAFF_007",
-        "name": "반달 초점봉 제작",
+        "name": "석류관 지팡이 제작",
         "ingredients": [
           {
             "name": "산등성이 용비늘",
@@ -978,7 +978,7 @@ window.REGIONAL_PROGRESSION = {
     },
     "EQP_WPN_STAFF_008": {
       "id": "EQP_WPN_STAFF_008",
-      "name": "길찾기 지팡이",
+      "name": "자개나비 지팡이",
       "family": "Staff",
       "tier": 8,
       "region": "R11",
@@ -990,7 +990,7 @@ window.REGIONAL_PROGRESSION = {
       },
       "recipe": {
         "id": "RCP_WPN_STAFF_008",
-        "name": "길찾기 지팡이 제작",
+        "name": "자개나비 지팡이 제작",
         "ingredients": [
           {
             "name": "열대 숲 용비늘",

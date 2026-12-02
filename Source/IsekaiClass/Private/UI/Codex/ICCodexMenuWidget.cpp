@@ -1,4 +1,7 @@
 #include "UI/Codex/ICCodexMenuWidget.h"
+#include "Data/Rows/Life/ICLifeAchievementRow.h"
+#include "Core/Controller/ICPlayerController.h"
+#include "Inventory/Components/ICInventoryComponent.h"
 #include "Settings/ICGameUserSettings.h"
 #include "Codex/ICCodexSubsystem.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
@@ -77,7 +80,35 @@ bool Left(FKey K){return K==EKeys::A||K==EKeys::Left||K==EKeys::Gamepad_DPad_Lef
 bool Right(FKey K){return K==EKeys::D||K==EKeys::Right||K==EKeys::Gamepad_DPad_Right;}
 bool Accept(FKey K){return (K==EKeys::G||K==EKeys::F||K==EKeys::Enter)||K==EKeys::SpaceBar||UICGameUserSettings::IsGamepadAcceptKey(K);}
 bool BackKey(FKey K){return K==EKeys::Escape||K==EKeys::Equals||UICGameUserSettings::IsGamepadBackKey(K);}
-const TCHAR* Categories[]={TEXT("스킬"),TEXT("펫"),TEXT("생산물"),TEXT("아이템 제작법"),TEXT("NPC"),TEXT("요리 제작법"),TEXT("보물상자"),TEXT("세계지도")};
+const TCHAR* Categories[]={TEXT("스킬"),TEXT("펫"),TEXT("생산물"),TEXT("아이템 제작법"),TEXT("NPC"),TEXT("요리 제작법"),TEXT("보물상자"),TEXT("세계지도"),TEXT("업적")};
+const UDataTable* AchievementTable()
+{
+    return LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Life/DT_IC_LifeAchievement.DT_IC_LifeAchievement"));
+}
+
+const FICLifeAchievementRow* Achievement(FName ID)
+{
+    const auto* Table = AchievementTable();
+    return Table ? Table->FindRow<FICLifeAchievementRow>(ID,TEXT("Life achievement"),false) : nullptr;
+}
+
+FName AchievementClaimKey(FName ID)
+{
+    return FName(*(TEXT("Achievement.") + ID.ToString()));
+}
+
+FIntPoint AchievementProgress(const FICLifeAchievementRow& Row,const FICWorldState& State)
+{
+    int32 Current=0;
+    if (!Row.Track.IsNone() && Row.TargetActions > 0)
+    {
+        const FName Key(*(TEXT("Life.Actions.") + Row.Track.ToString()));
+        Current = FMath::Min(Row.TargetActions,State.ProgressionStages.FindRef(Key));
+    }
+    for (FName ID:Row.NeededItems) Current += State.Codex.AcquiredItemIDs.Contains(ID) ? 1 : 0;
+    for (FName ID:Row.NeededRecipes) Current += State.UnlockedRecipeIDs.Contains(ID) ? 1 : 0;
+    return FIntPoint(Current,Row.TargetActions+Row.NeededItems.Num()+Row.NeededRecipes.Num());
+}
 const TCHAR* Products[]={TEXT("채집"),TEXT("농사"),TEXT("낚시"),TEXT("채광"),TEXT("목축")};
 
 FText TreasureProgress(const FICWorldState& State, FName RegionID, const TArray<FName>& IDs)
@@ -214,6 +245,7 @@ void UICCodexMenuWidget::NativeOnInitialized()
     if(auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Category5"))))Button->OnClicked.AddUniqueDynamic(this,&ThisClass::Category5);
     if(auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Category6"))))Button->OnClicked.AddUniqueDynamic(this,&ThisClass::Category6);
     if(auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Category7"))))Button->OnClicked.AddUniqueDynamic(this,&ThisClass::Category7);
+    if(auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Category8"))))Button->OnClicked.AddUniqueDynamic(this,&ThisClass::Category8);
     const FName TabActions[]={TEXT("Tab0"),TEXT("Tab1"),TEXT("Tab2"),TEXT("Tab3"),TEXT("Tab4")};
     for(int32 I=0;I<5;++I){FScriptDelegate D;D.BindUFunction(this,TabActions[I]);CastChecked<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Tab%d"),I))))->OnClicked.AddUnique(D);}
     auto* Detail=CastChecked<UICCodexPopupWidget>(GetWidgetFromName(TEXT("DetailPopup")));Detail->OnPrimary.AddUniqueDynamic(this,&ThisClass::DetailAction);Detail->OnBack.AddUniqueDynamic(this,&ThisClass::ClosePopup);
@@ -268,6 +300,7 @@ void UICCodexMenuWidget::RefreshCodex()
     }
     if(Category==2)for(int32 I=0;I<5;++I){auto* B=CastChecked<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Tab%d"),I))));B->SetVisibility(ESlateVisibility::Visible);Text(this,*FString::Printf(TEXT("BTN_Tab%d_Text"),I),Txt(Products[I]));B->SetBackgroundColor(I==SubTab?FLinearColor(.51f,.39f,.17f):CodexButton);}
     Cells=Category==0?C->SkillCells():Category==1?C->GetPetIDs():Category==2?C->ProductItems(SubTab):Category==3?C->Recipes(0):Category==4?C->GetNPCIDs():Category==5?C->Recipes(1):Category==6?ICAtlas::RegionIDs():TArray<FName>();
+    if (Category==8) if (const auto* Table = AchievementTable()) Cells = Table->GetRowNames();
     SelectedCell=FMath::Clamp(SelectedCell,0,FMath::Max(0,Cells.Num()-1));RefreshGrid();
     GetWidgetFromName(TEXT("TXT_Empty"))->SetVisibility(Category>=0&&Category!=7&&Cells.IsEmpty()?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
     GetWidgetFromName(TEXT("DetailPopup"))->SetVisibility(Popup>0?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
@@ -291,6 +324,17 @@ void UICCodexMenuWidget::RefreshGrid()
         if(Category==0){const auto* Player=World.Characters.Find(UICWorldStateSubsystem::PlayerId());Unknown=Cells[I].IsNone()||!Player||!Player->UnlockedSkillIDs.Contains(Cells[I]);if(!Unknown)if(const auto* S=D->Find<FICSkillRow>(Cells[I],R)){Name=C->DefinitionText(S->NameKey,S->ID);Icon=S->Presentation.Icon.LoadSynchronous();}}
         else if(Category==1){const auto* M=Pets[I];const int32 Count=C->GetPetEssence(M->PetCodexIndex);const bool Bred=M->PetCodexIndex>=1000;Unknown=!Bred&&Count<100;Progress=Bred?Txt(C->IsPetUnlocked(M->PetCodexIndex)?TEXT("부화한 펫"):TEXT("수명 종료")):FText::Format(Txt(TEXT("{0}/100")),FText::AsNumber(Count));const auto Used=C->PetUsageText(M->PetCodexIndex);if(!Used.IsEmpty())Progress=Used;Name=C->PetName(M->PetCodexIndex);Icon=M->Portrait.LoadSynchronous();}
         else if(Category==2){Unknown=!World.Codex.AcquiredItemIDs.Contains(Cells[I]);if(!Unknown){Name=C->ItemName(Cells[I]);if(const auto* Item=D->Find<FICItemRow>(Cells[I],R))Icon=Item->Icon.LoadSynchronous();}}
+        else if(Category==8)
+        {
+            if (const auto* Entry=Achievement(Cells[I]))
+            {
+                Name=Entry->Title;
+                const auto Counts=AchievementProgress(*Entry,World);
+                Progress=World.ProgressionStages.Contains(AchievementClaimKey(Cells[I]))
+                    ? NSLOCTEXT("ICAchievements","Claimed","수령 완료")
+                    : FText::Format(NSLOCTEXT("ICAchievements","Progress","{0}/{1}"),FText::AsNumber(Counts.X),FText::AsNumber(Counts.Y));
+            }
+        }
         else if(Category==4){Name=C->CharacterName(Cells[I]);Icon=C->CharacterPortrait(Cells[I]);Progress=FText::Format(NSLOCTEXT("ICCodex","NPCGridAffinity","호감도 {0}"),FText::AsNumber(C->NPCAffinity(Cells[I])));}
         else if(Category==6){if(const auto* Region=ICAtlas::Region(Cells[I]))Name=Region->GetDisplayName();Progress=TreasureProgress(World,Cells[I],ICAtlas::ChestIDs(Cells[I]));}
         else{if(const auto* Recipe=D->Find<FICRecipeRow>(Cells[I],R)){Unknown=!Recipe->bUnlockedByDefault&&!World.UnlockedRecipeIDs.Contains(Cells[I]);if(!Unknown){Name=C->DefinitionText(Recipe->NameKey,Recipe->ID);auto Results=Recipe->Results;if(Results.IsEmpty())if(const auto* P=D->Find<FICProductionRow>(Recipe->ProductionID,R))Results=P->Results;if(!Results.IsEmpty())if(const auto* Item=D->Find<FICItemRow>(Results[0].ItemID,R))Icon=Item->Icon.LoadSynchronous();}}}
@@ -319,6 +363,19 @@ void UICCodexMenuWidget::RefreshDetail()
     else if(Category==1){Name=C->PetName(DetailPet);Description=DetailPet>=1000?C->PetBuffText(DetailPet):FText::Format(NSLOCTEXT("ICCodex","PetDetailProgress","{0}\n\n정수 {1}/100\n{2}"),C->PetBuffText(DetailPet),FText::AsNumber(C->GetPetEssence(DetailPet)),C->PetUsageText(DetailPet));if(C->IsPetUnlocked(DetailPet))Action=Txt(TEXT("펫 설정"));if(const auto* M=C->FindPet(DetailPet))Icon=M->Portrait.LoadSynchronous();}
     else if(Category==2){Name=C->ItemName(DetailID);if(const auto* Item=D->Find<FICItemRow>(DetailID,R)){Description=C->DefinitionText(Item->DescriptionKey);Icon=Item->Icon.LoadSynchronous();}}
     else if(Category==4){Name=C->CharacterName(DetailID);Description=C->NPCDescription(DetailID);Icon=C->CharacterPortrait(DetailID);}
+    else if (Category==8)
+    {
+        if (const auto* Entry=Achievement(DetailID))
+        {
+            Name=Entry->Title;
+            const auto World=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
+            const auto Counts=AchievementProgress(*Entry,World);
+            Description=FText::Format(NSLOCTEXT("ICAchievements","Detail","진행 {0}/{1} · 보상 {2} G"),
+                FText::AsNumber(Counts.X),FText::AsNumber(Counts.Y),FText::AsNumber(Entry->Gold));
+            if (Counts.Y > 0 && Counts.X >= Counts.Y && !World.ProgressionStages.Contains(AchievementClaimKey(DetailID)))
+                Action = NSLOCTEXT("ICAchievements","Claim","보상 받기");
+        }
+    }
     else if(Category==6)
     {
         const auto* Region=ICAtlas::Region(DetailID);
@@ -341,7 +398,7 @@ void UICCodexMenuWidget::RefreshDetail()
         Description=FText::FromString(List.TrimEnd());
     }
     else{if(const auto* Recipe=D->Find<FICRecipeRow>(DetailID,R))Name=C->DefinitionText(Recipe->NameKey,Recipe->ID);Description=C->RecipeDescription(DetailID);}
-    CastChecked<UICCodexPopupWidget>(GetWidgetFromName(TEXT("DetailPopup")))->Present(Name,Description,Icon,Action,Txt(TEXT("뒤로가기")),Category<2,true);
+    CastChecked<UICCodexPopupWidget>(GetWidgetFromName(TEXT("DetailPopup")))->Present(Name,Description,Icon,Action,Txt(TEXT("뒤로가기")),Category<2||(Category==8&&!Action.IsEmpty()),true);
 }
 void UICCodexMenuWidget::ClosePopup()
 {if(bNoticeOpen){DismissNotice();return;}if(Popup==3){CancelPet();return;}Popup=Popup==2?1:0;RefreshCodex();NotifyNavigation();}
@@ -353,6 +410,36 @@ void UICCodexMenuWidget::DetailAction()
     if(Popup!=1||bNoticeOpen)return;
     if(Category==0){const bool Removing=Codex()->IsPlayerSkillEquipped(DetailID);FText Error;const bool Done=Removing?Codex()->UnsetPlayerSkill(DetailID):Codex()->SetPlayerSkill(DetailID,Error);if(!Done)ShowNotice(Error.IsEmpty()?Txt(TEXT("스킬을 설정할 수 없습니다.")):Error);else{RefreshDetail();RefreshCodex();ShowNotice(Txt(Removing?TEXT("스킬을 해제했습니다."):TEXT("스킬을 설정했습니다.")));}}
     else if(Category==1){Popup=2;CastChecked<UICCodexTargetsWidget>(GetWidgetFromName(TEXT("TargetPopup")))->Present(Codex());RefreshCodex();NotifyNavigation();}
+    else if (Category==8)
+    {
+        const auto* Entry=Achievement(DetailID);
+        auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
+        auto* PC=Cast<AICPlayerController>(GetOwningPlayer());
+        auto* Inventory=PC?PC->GetInventory():nullptr;
+        if (!Entry || !Inventory || !State || !State->FlushParticipants()) return;
+        auto Next=State->ExportState();
+        const auto Counts=AchievementProgress(*Entry,Next);
+        const auto ClaimKey=AchievementClaimKey(DetailID);
+        if (Counts.Y<=0 || Counts.X<Counts.Y || Next.ProgressionStages.Contains(ClaimKey)
+            || Entry->Gold<0 || int64(Next.Gold)+Entry->Gold>MAX_int32) return;
+        auto* Staging=NewObject<UICInventoryComponent>();
+        Staging->BeginStaging(Inventory->GetDefinitions(),Next.Job);
+        if (!Staging->ApplySnapshot(Next.Inventory)) return;
+        for (const auto& Item:Entry->Rewards)
+            if (Item.Count<=0 || !Staging->AddItem(Item.ItemID,Item.Count,false))
+            {
+                ShowNotice(NSLOCTEXT("ICAchievements","BagFull","가방에 빈 공간이 필요합니다."));
+                return;
+            }
+        Next.Inventory=Staging->GetSnapshot();
+        Next.Gold+=Entry->Gold;
+        Next.ProgressionStages.Add(ClaimKey,1);
+        if (!State->CommitGameplayTransaction(Next,FGuid::NewGuid())) return;
+        State->OnItemsReceived.Broadcast(Entry->Rewards);
+        RefreshDetail();
+        RefreshCodex();
+        ShowNotice(NSLOCTEXT("ICAchievements","RewardClaimed","업적 보상을 받았습니다."));
+    }
 }
 void UICCodexMenuWidget::MemberPicked(int32 Index)
 {
@@ -380,6 +467,7 @@ void UICCodexMenuWidget::Category4(){SelectCategory(4);}
 void UICCodexMenuWidget::Category5(){SelectCategory(5);}
 void UICCodexMenuWidget::Category6(){SelectCategory(6);}
 void UICCodexMenuWidget::Category7(){SelectCategory(7);}
+void UICCodexMenuWidget::Category8(){SelectCategory(8);}
 void UICCodexMenuWidget::Tab0(){SelectSubTab(0);}void UICCodexMenuWidget::Tab1(){SelectSubTab(1);}void UICCodexMenuWidget::Tab2(){SelectSubTab(2);}void UICCodexMenuWidget::Tab3(){SelectSubTab(3);}void UICCodexMenuWidget::Tab4(){SelectSubTab(4);}
 FText UICCodexMenuWidget::NavigationHint(bool Gamepad) const
 {

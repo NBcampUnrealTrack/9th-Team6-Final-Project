@@ -52,6 +52,32 @@ struct ISEKAICLASS_API FICFishingPointRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fishing", meta=(ClampMin="0.0", ClampMax="1.0"))
     double SuccessChance = 1.0;
 
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fishing", meta=(ClampMin="0", ClampMax="1439"))
+    int32 OpensAtMinute = 0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fishing", meta=(ClampMin="0", ClampMax="1439"))
+    int32 ClosesAtMinute = 0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fishing", meta=(ClampMin="0.0", ClampMax="1.0"))
+    double RegionalItemChance = 0.0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fishing")
+    TArray<FICItemAmount> RegionalItems;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fishing", meta=(ClampMin="0", ClampMax="12"))
+    int32 DirectionCount = 0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fishing", meta=(ClampMin="0.5"))
+    float DirectionSeconds = 2.5f;
+
+    bool IsOpen(double GameMinute) const
+    {
+        const double Minute = FMath::Fmod(GameMinute, 1440.0);
+        if (OpensAtMinute == ClosesAtMinute) return true;
+        if (OpensAtMinute < ClosesAtMinute) return Minute >= OpensAtMinute && Minute < ClosesAtMinute;
+        return Minute >= OpensAtMinute || Minute < ClosesAtMinute;
+    }
+
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fishing")
     TArray<FICFishingSelectionEntry> FishSelections;
 

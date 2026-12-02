@@ -50,6 +50,13 @@ private:
     FName PointKey() const;
     void GetFishingRegions(TArray<class UStaticMeshComponent*>& Regions) const;
     FTimerHandle RefreshTimer;
+    FTimerHandle TreeFallTimer;
+    FTransform TreeRestTransform;
+    FVector TreeFallAxis;
+    FVector TreeHinge;
+    double TreeFallStart = 0.0;
+    void StartTreeFall(const FVector& PlayerLocation);
+    void AnimateTreeFall();
     int32 PresentedStage=INDEX_NONE;
     UFUNCTION() void GameTimeJumped(double From,double To);
     void EnsureNaturalCrop();

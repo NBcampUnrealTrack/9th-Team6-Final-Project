@@ -31,8 +31,7 @@ bool UICInventoryComponent::RollRandomOptions(FPlayerItemInstance& Item,const FI
     auto* Service=GetDefinitions();FICDefinitionResult R;
     const auto* Gear=Service?Service->Find<FICEquipmentRow>(Definition.EquipmentID,R):nullptr;
     if(!Gear || Gear->ItemID!=Definition.ID || Gear->Slot!=Definition.EquipSlot)return false;
-    const auto* Enhancement=Service->Find<FICEnhancementRow>(Gear->EnhancementID,R);
-    if(!Enhancement)return false;
+    if (!Gear->EnhancementID.IsNone() && !Service->Find<FICEnhancementRow>(Gear->EnhancementID,R)) return false;
     Item.Grade=static_cast<int32>(Gear->DefaultGrade);Item.Options.Reset();
     if(Gear->OptionPoolID.IsNone())return true;
     const auto* Pool=Service->Find<FICOptionPoolRow>(Gear->OptionPoolID,R);if(!Pool||Pool->bAllowDuplicateOptions)return false;
@@ -76,6 +75,13 @@ bool UICInventoryComponent::GetFixedEquipmentModifiers(FName ItemID, int32 Upgra
     const auto* Item=Find(ItemID);
     FICDefinitionResult Result;
     const auto* Gear=Service&&Item?Service->Find<FICEquipmentRow>(Item->EquipmentID,Result):nullptr;
+    if (!Gear || Upgrade < 0) return false;
+    if (Gear->EnhancementID.IsNone())
+    {
+        if (Upgrade != 0) return false;
+        Out = Gear->BaseModifiers;
+        return true;
+    }
     const auto* Rules=Gear?Service->Find<FICEnhancementRow>(Gear->EnhancementID,Result):nullptr;
     if(!Rules||Upgrade<0||Upgrade>Rules->MaximumLevel)return false;
 
@@ -116,6 +122,9 @@ FPlayerEquipmentStats UICInventoryComponent::GetEquipmentStats() const
         if(!GetFixedEquipmentModifiers(Item.ItemID,Item.Upgrade,Fixed))return FPlayerEquipmentStats();
         for(const auto& M:Fixed)
         {Flat.FindOrAdd(M.Stat)+=M.Flat;Percent.FindOrAdd(M.Stat)+=M.Percent;}
+        if (const auto* Gem = Item.SocketedGemID.IsNone() ? nullptr : Find(Item.SocketedGemID);
+            Gem && Gem->SocketStat != EICStat::None && Gem->SocketAmount > 0)
+            Flat.FindOrAdd(Gem->SocketStat) += Gem->SocketAmount;
         for(const auto& O:Item.Options)
         {
             const auto* Rule=Service->Find<FICOptionRow>(O.Key,R);if(!Rule)return FPlayerEquipmentStats();

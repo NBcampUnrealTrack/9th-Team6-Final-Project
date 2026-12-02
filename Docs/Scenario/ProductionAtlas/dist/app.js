@@ -4,8 +4,12 @@
   const art=window.ATLAS_ART??{};
   const modelArt=window.ATLAS_VROID??{characters:{},templates:{}};
   const catalog=window.ATLAS_CATALOG;
-  const uiExamples=window.ATLAS_GAME_UI??[];
-  const overview=window.ATLAS_PROJECT_OVERVIEW;
+  const assetReview=window.ATLAS_ASSET_REVIEW;
+  const photographedWeapons=new Map((assetReview?.weapon??[]).map(row=>[row.item,row]));
+  const photographedCrops=new Map((assetReview?.crop??[]).map(row=>[row.id,row]));
+  if(assetReview)for(const row of catalog.production.filter(row=>row.kind==='crop')){
+    row.frames=row.frames.map(frame=>({...frame,src:assetReview.stagePhotos[frame.source]??frame.src}));
+  }
   const view=document.querySelector('#view');
   const dialog=document.querySelector('#detail');
   const modal=document.querySelector('#modal-body');
@@ -27,11 +31,15 @@
   const questBook=window.WORLD_QUESTS;
   const weaponDesigns=window.WEAPON_VARIANTS.designs;
   const progression=window.REGIONAL_PROGRESSION;
+  const fieldRoster=window.COMBAT_FIELD_ROSTER;
+  const fieldMonsters=new Map(Object.values(fieldRoster.areas).flatMap(area=>area.species).map(monster=>[monster.id,monster]));
   const regionBalance=id=>progression.areas['R'+id.slice(1).padStart(2,'0')];
   const projectWeapons=progression.weapons;
   const designByWeapon=new Map(Object.values(weaponDesigns).map(design=>[design.item,design]));
   const skillPlan=window.SKILL_LIBRARY;
   const skillsById=new Map(skillPlan.skills.map(skill=>[skill.id,skill]));
+  const skillVideos=new Map((window.SKILL_VIDEO_REVIEW||[]).map(skill=>[skill.id,skill]));
+  const skillPlayback='../../../../Saved/SkillVideoReview/스킬_100개_재생목차.html';
   const storyFile='../../메인스토리_전면개편_기준.md';
   const questsFile='../../개편_퀘스트와_시네마틱.md';
   const rosterFile='../../NPC_최종명단.md';
@@ -60,41 +68,34 @@
   const recipes=new Map(craftingRecipes.map(r=>[r.id,r]));
   const resources=new Map(catalog.production.map(r=>[r.id,r]));
   const monsters=new Map([...d.monsters,...d.bosses].map(m=>[m.id,m]));
-  const overviewViews={initial:'초기 기획',current:'현재 기획',project:'프로젝트 반영'};
-  const titles={overview:'기획·반영',plan:'진행 기준',npc:'NPC',romance:'로맨스 본편',story:'시나리오',world:'제작·배치',combat:'몬스터·성장',production:'생산',recipes:'아이템 제작법',skills:'스킬 라이브러리',icons:'인벤토리 아이콘','game-ui':'게임 UI 구조 시안'};
-  const categoryFor={overview:'overview',world:'world',plan:'story',story:'story',romance:'story',npc:'characters','game-ui':'interface',
+  const titles={'content-plan':'콘텐츠 추가',plan:'진행 기준',npc:'NPC',romance:'로맨스 본편',story:'시나리오',world:'제작·배치',combat:'몬스터·성장',production:'생산',recipes:'아이템 제작법',skills:'스킬 라이브러리',icons:'인벤토리 아이콘','game-ui':'게임 UI 구조 시안'};
+  const categoryFor={'content-plan':'content-plan',world:'world',plan:'story',story:'story',romance:'story',npc:'characters','game-ui':'interface',
     production:'life',recipes:'life',icons:'life',combat:'combat',skills:'combat'};
   const categoryMenus={
-    overview:[['overview','한눈에 비교'],...Object.entries(overviewViews).map(([key,label])=>[`overview/${key}`,label])],
-    world:[['world','전체 지도'],['world/candidates','후보 검토'],['world/ending','진엔딩 입구']],
-    story:[['plan','진행 기준'],['story/questbook','전체 퀘스트'],['story/quests/cinematics','시네마틱'],
-      ['romance','로맨스'],['story/companions','레온 일행']],
-    characters:[['npc','NPC'],['npc/classmates','반친구'],['npc/designs','외형 제작'],['npc/candidates','캐릭터 후보']],
-    interface:[['game-ui/systems','시스템 추천'],['game-ui','기존 화면 시안']],
-    life:[['production/gather','채집물'],['production/crop','작물'],['production/fish','물고기'],
-      ['production/ore','광물'],['production/ranch','고용 농장'],['recipes/craft','제작품'],
-      ['recipes/food','음식'],['icons','아이콘']],
-    combat:[['combat/field','지역 난이도'],['world/dragons','일반 몬스터'],['combat/boss','보스'],
-      ['combat/stats','스탯'],['combat/weapons','제작 무기'],['combat/pets','펫'],
-      ['combat/growth','성장 보상'],['skills','스킬']]
+    'content-plan':[['content-plan','전체'],...window.ATLAS_CONTENT_PLAN.groups.map(({id,label})=>[`content-plan/${id}`,label])],
+    world:[['world','전체 지도']],
+    story:[['plan','스토리']],
+    characters:[['npc','캐릭터']],
+    interface:[['game-ui','시안']],
+    life:[['production/grades','등급 기준'],...Object.entries(window.ATLAS_LIFE_REBUILD.tracks).map(([id,{name}])=>[`production/${id}`,name]),['production/build','건축']],
+    combat:[['combat/field','지역 난이도'],['combat/monsters','일반 몬스터'],['combat/boss','보스'],
+      ['combat/stats','스탯'],['combat/weapons','제작 무기'],['combat/pets','펫'],['skills','스킬']]
   };
   const sceneTypes={main:'메인',friend:'반친구 연계',side:'독립 서브',cin:'시네마틱'};
   const labels={gate:'시작·재생 조건',place:'장소·접수',item:'보호 의뢰품',objective:'목표',npcLine:'NPC 대사',playerLine:'플레이어 대사',result:'완료·보상',plot:'사건·후속',completion:'완료 대사',direction:'현장 연출',video:'연결 시네마틱'};
   const filters={
-    overview:{q:'',area:'',state:''},
     npc:{q:'',region:'',job:'',role:'',page:0,table:false,reference:false},
     campaign:{chapter:'',q:''},
     quests:{area:'',kind:'',line:'',q:'',page:0},
     romance:{player:'female',partner:''},
     world:{region:'R01',terrain:'R1',category:'',mode:'view'},
     review:{area:'',kind:'',status:'',q:'',page:0},
-    combat:{region:'R1',mode:'field',power:24,size:4,family:'Sword',weaponId:'',petRegion:'',petWearer:'player',petBefore:'',petAfter:''},
+    combat:{region:'R01',mode:'field',power:fieldRoster.areas.R01.power,size:1,family:'Sword',weaponId:'',petRegion:'',petWearer:'player',petBefore:'',petAfter:''},
     production:{q:'',region:'R01',terrain:'',kind:'gather',page:0},
     recipes:{q:'',region:'',kind:'',job:'',page:0},
     economy:{q:'',area:'',kind:'craft',page:0},
-    skills:{q:'',region:'',job:'',mode:'signature',page:0},
+    skills:{q:'',region:'',job:'',mode:'',page:0},
     icons:{q:'',kind:'',page:0},
-    'game-ui':{screen:'title'},
   };
   const dragonState={point:'',wild:null,family:'mini',parents:['',''],mix:[0,1,0],hatch:null,entries:[]};
   const playerChoice=()=>story.players[filters.romance.player];
@@ -128,57 +129,6 @@
     return `<div class="pager"><button class="ghost" data-action="page" data-id="-1" ${page<=0?'disabled':''}>이전</button><span aria-live="polite">${page+1} / ${count}</span><button class="ghost" data-action="page" data-id="1" ${page+1>=count?'disabled':''}>다음</button></div>`;
   }
   function noResults(){return '<div class="empty">조건에 맞는 항목이 없습니다.</div>';}
-  const overviewStatusTones={connected:'solid',partial:'warm',assets:'',planned:'neutral',paused:'neutral'};
-  const overviewStatus=key=>tag(overview.states[key],overviewStatusTones[key]);
-
-  function overviewLinks(refs,atlas){
-    const links=refs.map(id=>overview.sources[id]);
-    if(atlas)links.push([atlas[1],`#${atlas[0]}`]);
-    return `<div class="overview-links">${links.map(([label,url])=>
-      `<a href="${clean(url)}">${clean(label)}</a>`).join('')}</div>`;
-  }
-  function projectOverviewCard(item,mode){
-    const columns=mode?[[mode,overviewViews[mode]]]:Object.entries(overviewViews);
-    return `<article class="box overview-card">
-      <header><h4>${clean(item.title)}</h4>${overviewStatus(item.state)}</header>
-      <dl class="overview-columns${mode?' overview-single':''}">${columns.map(([key,label])=>
-        `<div><dt>${clean(label)}</dt><dd>${clean(item[key])}</dd></div>`).join('')}</dl>
-      <details><summary>남은 작업과 근거</summary><p>${clean(item.next)}</p>${overviewLinks(item.refs,item.atlas)}</details>
-    </article>`;
-  }
-  function updateProjectOverview(mode){
-    const {q,area,state}=filters.overview;
-    const matching=overview.rows.filter(item=>(!area||item.area===area)&&(!state||item.state===state)
-      &&textIncludes(q,item.title,item.initial,item.current,item.project,item.next,overview.areas[item.area],overview.states[item.state]));
-    el('overview-count').textContent=`${n(matching.length)}개 항목`;
-    el('overview-results').innerHTML=matching.length?Object.entries(overview.areas).map(([key,label])=>{
-      const ordered=matching.filter(item=>item.area===key);
-      return ordered.length?`<section class="overview-group"><h3>${clean(label)}</h3>${ordered.map(item=>projectOverviewCard(item,mode)).join('')}</section>`:'';
-    }).join(''):noResults();
-  }
-  function showProjectOverview(detail){
-    const mode=Object.hasOwn(overviewViews,detail)?detail:null;
-    const f=filters.overview;
-    view.innerHTML=section(mode?overviewViews[mode]:'프로젝트 기획과 반영 현황',`${overview.date} 기준 · 초기 목표부터 현재 게임에 연결된 범위까지`)
-      +`<div class="overview-timeline">${overview.eras.map(era=>`<article class="box"><h3>${clean(era.title)}</h3><p>${clean(era.text)}</p>${overviewLinks(era.refs)}</article>`).join('')}</div>
-      <details class="overview-guide"><summary>비교 기준과 상태 표시</summary>
-        <p>초기 기획 원본은 찾지 못해 팀 중간발표의 목표와 저장소 기록을 가장 이른 비교 기준으로 삼았습니다. 현재 기획은 이후 개정 문서와 아틀라스, 프로젝트 반영은 코드·게임 데이터·에셋·기존 검증 기록을 기준으로 확인했습니다. 이번 정리에서 새 빌드와 전체 플레이는 검수하지 않았습니다.</p>
-        <dl>${Object.entries({connected:'해당 기본 흐름의 코드와 등록 데이터를 확인했습니다.',partial:'기존 기능이나 데이터는 있고 확장 또는 추가 연결 작업이 남았습니다.',assets:'모델·애니메이션 등 콘텐츠가 준비됐고 실제 사용처를 확인해야 합니다.',planned:'문서나 아틀라스 시안에서 확인했습니다.',paused:'작업 중지 요청을 기록했습니다.'}).map(([key,label])=>
-          `<div><dt>${overviewStatus(key)}</dt><dd>${label}</dd></div>`).join('')}</dl>
-      </details>
-      <div class="filters">
-        <label class="field grow"><span class="search-mark" aria-hidden="true">⌕</span><input type="search" id="overview-query" aria-label="기획 비교 검색" placeholder="지역, 시스템 또는 키워드 검색" value="${clean(f.q)}"></label>
-        ${select('overview-area',f.area,[['','모든 분야'],...Object.entries(overview.areas)],'분야')}
-        ${select('overview-state',f.state,[['','모든 상태'],...Object.entries(overview.states)],'반영 상태')}
-      </div>
-      <p class="countline" id="overview-count" aria-live="polite"></p><div id="overview-results"></div>`;
-    el('overview-query').addEventListener('input',e=>{f.q=e.target.value;updateProjectOverview(mode);});
-    for(const key of ['area','state'])el(`overview-${key}`).addEventListener('change',e=>{
-      f[key]=e.target.value;
-      updateProjectOverview(mode);
-    });
-    updateProjectOverview(mode);
-  }
   const iconLabels={gather:'채집',ore:'광물',fish:'어류',crop:'작물',seed:'씨앗',ranch:'가축',weapon:'무기',recipe:'제작 결과물',material:'부재료','ranch-product':'축산물',essence:'정수',growth:'성장의 서'};
   function inventoryIcon(src,name){
     if(!src)return '';
@@ -394,6 +344,10 @@
   const worldFile='../../../World/L_NewOpenWorld_지역_기획.md';
   const worldMapAssets='../../../../Content/IsekaiClass/UI/Map/Source/L_NewOpenWorld/';
   const gatePair=gate=>`${gate.from}–${gate.to}`;
+  function terrainPhoto(zone){
+    const photo=window.ATLAS_NPC_ROUTES?.[zone.id.replace(/^R([1-9])$/, 'R0$1')]?.photo;
+    return photo?`<a href="${clean(photo)}" target="_blank" rel="noopener"><img class="world-terrain-image" src="${clean(photo)}" alt="${clean(zone.name)} 항공샷"></a>`:'';
+  }
   function terrainNav(active,mode='map'){
     return `<div class="region-nav" aria-label="완성 지형 선택">${terrain.regions.map(zone=>
       `<a class="ghost" href="#world/${mode}/${zone.id}"${zone.id===active?' aria-current="location"':''}>${clean(zone.name)}</a>`).join('')}</div>`;
@@ -411,7 +365,6 @@
       return `<a class="terrain-pin" href="#world/map/${id}" style="left:${u*100}%;top:${v*100}%" aria-label="${name}" title="${name}"${id===active?' aria-current="location"':''}>${id}</a>`;
     }).join('');
     return `<div class="terrain-map-scroll"><div class="terrain-map" aria-label="L_NewOpenWorld 지면 조사 지도">
-      <img src="${worldMapAssets}Survey.png" width="${width}" height="${height}" alt="언리얼 오픈월드 항공 캡처">
       <svg viewBox="0 0 ${width} ${height}" aria-hidden="true">${boundaries}${routes}</svg>${locations}</div></div>`;
   }
   function gateCards(){
@@ -421,14 +374,21 @@
       <a class="box world-gate-card" href="#world/ending"><strong>별도 레벨 · 진엔딩 보스</strong><span>R1 시골마을 빈방 문</span></a></div>`;
   }
   function showTerrainWorld(){
-    const gateId=location.hash.split('/')[2];
-    const gate=location.hash.startsWith('#world/gates/')?terrain.gates.find(item=>item.id===gateId):null;
-    const zone=dragons.zoneById.get(gate?.to??filters.world.terrain);
-    view.innerHTML=section('L_NewOpenWorld · 세계지도','지도 위 마을을 누르면 확대되고, 확인 목록에 표시됩니다.',
-      `<a class="ghost" href="${worldFile}">지역 기획 문서</a>`)
-      +`<div class="world-map-detail"><section class="box"><h3>세계지도</h3><div id="atlas-world-map"></div>
-        <details><summary>수문장과 보스</summary>${gateCards()}</details></section>
-      <article class="box" id="atlas-map-detail">${terrainDetails(zone,gate)}</article></div>`;
+    const zone=dragons.zoneById.get(filters.world.terrain);
+    const lifeRegionHTML=id=>{
+      const area=window.ATLAS_LIFE_REBUILD.regions.find(entry=>entry.id===id.replace(/^R(\d)$/,'R0$1'));
+      if(!area)return '';
+      return `<h3>${clean(area.name)}</h3><p>${clean(area.terrain)}</p><div class="actions">
+        <a class="ghost" href="#production/gather/${area.id}">채집 ${area.resources.length}종</a>
+        <a class="ghost" href="#production/mine/${area.id}">채광 ${area.minerals.length}종</a>
+        <a class="ghost" href="#production/farm/${area.id}">작물 ${area.growth.length}종</a>
+        <a class="ghost" href="#production/cook/${area.id}">요리 ${area.foods.length}종</a>
+        ${area.fishing?`<a class="ghost" href="#production/fish/${area.id}">낚시 1곳</a>`:''}
+        </div>`;
+    };
+    view.innerHTML=section('L_NewOpenWorld · 세계지도','지도 위 마을을 누르면 해당 지역의 생활 콘텐츠를 볼 수 있습니다.','')
+      +`<div class="world-map-detail"><section class="box"><h3>세계지도</h3><div id="atlas-world-map"></div></section>
+      <article class="box" id="atlas-map-detail">${lifeRegionHTML(zone.id)}</article></div>`;
     mountAtlasWorldMap(el('atlas-world-map'),{
       artworks:{
         bordered:`${worldMapAssets}Settlement_Contour_Western_Layout.png`,
@@ -438,7 +398,7 @@
       onSelect(id){
         filters.world.terrain=id;
         history.replaceState(null,'',`#world/map/${id}`);
-        el('atlas-map-detail').innerHTML=terrainDetails(dragons.zoneById.get(id));
+        el('atlas-map-detail').innerHTML=lifeRegionHTML(id);
       }
     });
   }
@@ -447,12 +407,12 @@
     return `<h3>${clean(gate?gate.label+' · '+gatePair(gate):zone.name)}</h3>
         ${gate?`<p>${clean(gate.purpose)}</p><p>${clean(gate.pattern)}</p>
           ${dragonPetSummary(dragonBosses.byId.get(gate.id))}${btn('보스 외형 상세','dragon-species',gate.id)}`:
-          `<a href="${zone.image}" target="_blank" rel="noopener"><img class="world-terrain-image" src="${zone.image}" alt="${clean(zone.name)} 실제 지형 캡처"></a>
+          `${terrainPhoto(zone)}
           <p>${clean(zone.land)}</p><p><strong>주요 플레이</strong> ${clean(zone.role)}</p>
           <p>${shared?`${clean(terrain.byId.get(zone.pool).name)}의 몬스터 ${zone.species.length}종 공유 · 외곽 저밀도 출현`:`고유 드래곤 ${zone.species.length}종`}</p>
           <p><strong>진행상 인접 지역</strong> ${terrain.neighbors(zone.id).map(id=>`<a class="link-btn" href="#world/map/${id}">${clean(terrain.byId.get(id).name)}</a>`).join(' · ')}</p>
           ${zone.id==='R17'?`<h4>최종 보스 광룡 · PBR</h4><p>${clean(terrain.finalBoss.pattern)}</p>`:''}
-          ${zone.id==='R1'?'<p><a class="link-btn" href="#world/ending">빈방 문과 진엔딩 보스</a></p>':''}`}
+          ${zone.id==='R1'?'<p><a class="link-btn" href="#npc/routines/R01">주민 일과·동선</a> · <a class="link-btn" href="#world/ending">빈방 문과 진엔딩 보스</a></p>':''}`}
         ${gate?'':`<div class="actions"><a class="ghost" href="#world/dragons/${zone.id}">몬스터 출현표</a>
           <a class="ghost" href="#world/candidates/${zone.id}">지역 후보 검토</a>
           <a class="ghost" href="#story/questbook/all/${zone.id}">지역 퀘스트</a>
@@ -713,7 +673,7 @@
       +terrainNav(zone.id,'dragons')+`
       <div class="dragon-layout">
         <section class="box dragon-map"><h3>${clean(zone.name)} 배치도</h3>
-          <p>${clean(zone.land)}</p><img class="world-terrain-image" src="${zone.image}" alt="${clean(zone.name)} 지형 원본" loading="lazy">
+          <p>${clean(zone.land)}</p>${terrainPhoto(zone)}
           <div class="actions">${zone.points.map(point=>`<button type="button" class="ghost" id="dragon-${point.id}" data-action="dragon-point" data-id="${point.id}" aria-pressed="false">${clean(point.place)}</button>`).join('')}</div>
         </section>
         <section class="box"><div id="dragon-point-detail"></div><p class="ref">출현 확률은 종을 결정합니다. 같은 야생종의 세 형질과 스탯은 고정입니다.</p>
@@ -774,12 +734,13 @@
   function productionCard(item){
     const frames=item.kind==='crop'?item.frames:[item.frames[0]];
     const grid=frames.length>1?'growth-frames':'';
-    return `<article class="box production-card"><div class="tags">${tag(region(item.region),'neutral')}${item.marker?tag(item.marker,'warm'):''}</div><div class="item-head">${inventoryIcon(item.inventoryIcon,item.name)}<h3>${clean(item.name)}</h3></div><div class="${grid}">${frames.map(frame=>`<figure>${catalogArt(frame,item.name)}${frames.length>1?`<figcaption>${clean(frame.label)}</figcaption>`:''}</figure>`).join('')}</div><p>${clean(item.place)}</p>${btn('획득 방법과 원본','resource',item.id)}</article>`;
+    const photos=photographedCrops.get(item.id);
+    return `<article class="box production-card"><div class="tags">${tag(region(item.region),'neutral')}${item.marker?tag(item.marker,'warm'):''}</div><div class="item-head">${inventoryIcon(item.inventoryIcon,item.name)}<h3>${clean(item.name)}</h3></div>${photos?window.atlasReviewPictures(photos,clean):''}<div class="${grid}">${frames.map(frame=>`<figure>${catalogArt(frame,item.name)}${frames.length>1?`<figcaption>${clean(frame.label)}</figcaption>`:''}</figure>`).join('')}</div><p>${clean(item.place)}</p>${btn('획득 방법과 원본','resource',item.id)}</article>`;
   }
   function showProduction(){
     const f=filters.production;
     const crops=f.kind==='crop';
-    view.innerHTML=section(productionKinds[f.kind],lifeNotes[f.kind],crops?download('기존 성장 외형 목록','production-catalog.csv'):'')
+    view.innerHTML=section(productionKinds[f.kind],lifeNotes[f.kind],crops?'<a class="ghost" href="#production/assets/crop">작물 외형 검수</a>':f.kind==='gather'?'<a class="ghost" href="#production/assets/gather">전체 채집 에셋</a>':'')
       +`<div class="filters">${search(f.q,'이름, 장소, 재료 검색')}${crops
         ?select('region',f.region,regionOpts().filter(([id])=>id!=='전역'),'작물 지역')
         :select('production-terrain',f.terrain,terrainOptions,'생산 지역')}</div><div id="result"></div>`;
@@ -806,8 +767,11 @@
       ranch:[['농장 관리인',item.manager],['최초 고용비',item.hireFee+'G'],['사료',item.feed+' 1개 / 회차'],['게임 시간',item.hours+'시간'],
         ['수확',item.product+' ×'+item.yieldCount],['관리',item.care]]
     };
+    const images=item.kind==='ore'&&item.frames?.length?`<div class="asset-review-views">${item.frames.map(frame=>
+      `<figure>${catalogArt(frame,item.name)}<figcaption>${clean(frame.label)}</figcaption></figure>`).join('')}</div>`:
+      item.frame?catalogArt(item.frame,item.name):'';
     return `<article class="box production-card"><a class="link-btn" href="#world/map/${item.region}">${clean(terrain.byId.get(item.region).name)}</a>
-      <h3>${clean(item.name)}</h3>${item.frame?catalogArt(item.frame,item.name):''}<p>${clean(item.text)}</p>
+      <h3>${clean(item.name)}</h3>${images}<p>${clean(item.text)}</p>
       ${details[item.kind]?defs(details[item.kind].map(([label,value])=>[label,clean(value)])):''}
       ${economyUses.length?`<details><summary>이 재료를 쓰는 조합 ${economyUses.length}개</summary><div class="tags">
         ${economyUses.map(recipe=>btn(recipe.name,'economy-item',recipe.id)).join('')}</div></details>`:''}</article>`;
@@ -869,10 +833,14 @@
         return `<article class="box recipe-card"><div class="recipe-head">${inventoryIcon(r.inventoryIcon,r.name)}<div><div class="tags">${tag(r.job||r.type,'warm')}${tag(weapon?`${weapon.tier}단계`:region(r.region),'neutral')}</div><h3>${clean(r.name)}</h3></div></div><p>${ingredients.map(m=>`${clean(m.name)} ×${m.count??m.quantity}`).join(' · ')}</p><p class="ref">${weapon?`${attackNames[combat.weapons[weapon.family].attackStat]} ${signed(weaponAttack(weapon))} · 제작대`:clean(r.place)}</p>${btn(weapon?'무기 성능과 제작법':'조합과 재료 획득처','recipe',r.id)}</article>`;
       }).join('')}</div>`:noResults())+paginate(found.length,f.page,limit);
   }
-  const skillGroup = {B:'기본기', S:'전용 콤보', F:'반친구 후보'};
-  const skillFamily = {Sword:'검사', Bow:'궁수', Staff:'마법사', Wand:'힐러'};
-  const skillIntent = {Damage:'공격', Heal:'회복', Guard:'보호'};
-  const skillPhases = {Charge:'준비', Gather:'집중', Release:'발사·동작', Impact:'타격·적용', Finish:'마무리', Finisher:'마무리', Afterglow:'잔향', Reference:'쇼츠 적용 연출'};
+  const skillGroup = {B:'일반기', S:'전용 콤보', F:'반친구 후보'};
+  const skillFamily = {Sword:'검사', Bow:'궁수', Staff:'마법사', Wand:'힐러', Life:'생활'};
+  const skillIntent = {Damage:'공격', Debuff:'약화', DamageOverTime:'지속 피해', Buff:'강화', Shield:'보호막', Heal:'회복',
+    HealOverTime:'지속 회복', HealBuff:'회복 + 강화', Dispel:'상태 해제', LifeBuff:'생활 버프'};
+  const skillPhases = {Charge:'준비', Prepare:'준비', Gather:'집중', Release:'발사·동작', Impact:'타격·적용', Finish:'마무리', Finisher:'마무리',
+    Afterglow:'잔향', Warning:'바닥 예고', Prelude:'응집', Core:'보조 입자', Accent:'후속 연출', Buff:'생활 버프',
+    CastFlash:'발사 섬광', Path:'곡선 궤적', Ward:'보호막', Boon:'버프의 빛', Fragments:'비산 파편', Residue:'잔류 연출',
+    Recover:'자세 회복', Activate:'버프 발동'};
   function showSkills(){
     const f=filters.skills;
     const counts=skillPlan.counts;
@@ -881,59 +849,104 @@
       `<a href="${clean(ref.url)}" target="_blank" rel="noopener">${clean(ref.title)}</a>`,
       clean(ref.observed),clean(ref.use),
     ]);
-    const videoReview='<a class="link-btn" href="../../../../Saved/SkillVideoReview/스킬_100개_재생목차.html">스킬 100개 영상</a>';
-    view.innerHTML=section('미배정 스킬 라이브러리','콘텐츠 드로어의 New_Skill/Library에서 번호별 AM 몽타주를 재생합니다.',videoReview+download('스킬 100종 목록 CSV','skill-library.csv'))
-      +`<p class="note">기본기 ${counts.B}개 · 전용 콤보 ${counts.S}개 · 반친구 후보 ${counts.F}개. 각 몽타주에 모션과 Niagara, 효과음 타임라인을 함께 저장했습니다.</p>`
-      +`<details class="box chapter-development asset-reference"><summary>FXAcademy 원본 쇼츠 ${references.length}개와 제작 적용점</summary><p>전용기 ${counts.S}개와 반친구용 ${counts.F}개에 서로 다른 쇼츠를 하나씩 적용했습니다.</p><p><a class="link-btn" href="${clean(skillPlan.referenceChannel)}" target="_blank" rel="noopener">이펙트아카데미 쇼츠 목록</a></p>${rows(['스킬','원본 쇼츠','원본에서 본 연출','언리얼 적용'],references)}</details>`
-      +`<div class="filters">${search(f.q,'스킬명, 에셋 번호, 원본 모션 검색')}${select('job',f.job,[['','전투 계열 전체'],...Object.entries(skillFamily)],'전투 계열')}${select('skill-mode',f.mode,[['','전체 연출'],...Object.entries(skillGroup)],'연출 구분')}</div><div id="result"></div>`;
+    const protagonistBuffs=skillPlan.skills.filter(s=>s.design.NPC);
+    const coverage=skillPlan.sourceCoverage;
+    const playback=skillVideos.size?`<a class="link-btn" href="${skillPlayback}">스킬 100개 영상</a>`:'';
+    view.innerHTML=section('스킬 라이브러리','콘텐츠 드로어의 New_Skill/Library에서 번호별 AM 몽타주를 재생합니다.',playback+download('스킬 100종 목록 CSV','skill-library.csv'))
+      +`<p class="note">생활 버프 40개 · 일반 공격 20개 · 전용기 ${counts.S}개 · 반친구 전용기 ${counts.F}개. 플레이어는 계열에 맞는 검·활·마법봉·완드를 장착하고 Q로 시전합니다.</p>`
+      +`<p class="note">전용기 및 반친구 콤보 중 30개는 강화·약화·회복을 적용합니다. 순수 공격기는 10개입니다.</p>`
+      +`<p class="note">파티 회복·강화의 마무리 효과는 실제 적용 대상마다 표시됩니다. 발밑 문양과 지속 효과는 각 대상의 위치를 기준으로 재생됩니다.</p>`
+      +(coverage?`<details class="box chapter-development" open><summary>SampleVFX 원본 ${coverage.assignments}종 배치</summary>
+        ${rows(['VFX 팩','연결한 원본 수'],Object.entries(coverage.packs).map(([name,count])=>[clean(name),n(count)]))}
+        <p>${download('원본별 스킬·재생 시점 CSV','skill-vfx-sources.csv')}</p></details>`:'')
+      +`<details class="box chapter-development" open><summary>메인 NPC 전용 버프 4종</summary>${rows(['NPC','전용기','효과','재사용 대기'],protagonistBuffs.map(s=>[
+        clean(s.design.NPC),actionLink(s.title,'skill',s.id),clean(s.design.Rule.split(' · ').slice(1).join(' · ')),`${n(s.design.CooldownPlaySeconds)}초`
+      ]))}</details>`
+      +`<details class="box chapter-development asset-reference"><summary>FXAcademy 쇼츠 참고 목록 ${references.length}개</summary><p><a class="link-btn" href="${clean(skillPlan.referenceChannel)}" target="_blank" rel="noopener">이펙트아카데미 쇼츠 목록</a></p>${rows(['스킬','원본 쇼츠','기존 연출 메모','기존 적용 메모'],references)}</details>`
+      +`<div class="filters">${search(f.q,'스킬명, 효과, 에셋 번호 검색')}${select('job',f.job,[['','계열 전체'],...Object.entries(skillFamily)],'계열')}${select('skill-mode',f.mode,[['','전체 스킬'],['life','생활 버프'],['ordinary','일반 공격'],['S',skillGroup.S],['F',skillGroup.F]],'스킬 구분')}</div><div id="result"></div>`;
     updateSkills();
   }
   function updateSkills(){
     const f=filters.skills,limit=20;
-    const found=skillPlan.skills.filter(s=>(!f.mode||s.group===f.mode)&&(!f.job||s.family===f.job)
-      &&textIncludes(f.q,s.id,s.title,skillFamily[s.family],skillGroup[s.group],...s.sourceAnimations));
+    const matchesGroup=s=>!f.mode||s.group===f.mode||(s.group==='B'&&(s.lifeBuff?f.mode==='life':f.mode==='ordinary'));
+    const found=skillPlan.skills.filter(s=>matchesGroup(s)&&(!f.job||s.family===f.job)
+      &&textIncludes(f.q,s.id,s.title,skillFamily[s.family],skillGroup[s.group],skillIntent[s.role],s.design.Rule,s.design.Category,...s.sourceAnimations));
     f.page=Math.max(0,Math.min(f.page,Math.ceil(found.length/limit)-1));
     el('result').innerHTML=`<div class="countline" aria-live="polite">${found.length}개</div>`
-      +(found.length?rows(['번호','스킬','전투 계열','적용 구간','재생 시간'],found.slice(f.page*limit,(f.page+1)*limit).map(s=>[
+      +(found.length?rows(['번호','스킬','계열','효과','재사용 대기'],found.slice(f.page*limit,(f.page+1)*limit).map(s=>[
         `<code>${clean(s.id)}</code> ${tag(skillGroup[s.group],s.group==='B'?'neutral':'warm')}`,
-        actionLink(s.title,'skill',s.id),clean(skillFamily[s.family]),`${skillIntent[s.role]} · ${s.markers.length}회`,`${n(s.duration)}초`
+        (skillVideos.has(s.id)?`<img src="skill-icons/${clean(s.id)}.png" alt="" width="30" height="30" style="vertical-align:middle;margin-right:8px">`:'')+actionLink(s.title,'skill',s.id),clean(s.design.Category||skillFamily[s.family]),clean(skillIntent[s.role]),`${n(s.design.CooldownPlaySeconds)}초`
       ])):noResults())+paginate(found.length,f.page,limit);
   }
   function openSkill(id){
     const s=skillsById.get(id);
     if(!s)return;
     const reference=skillPlan.references[s.reference];
+    const video=skillVideos.get(id);
     const paths=arr=>arr.map(path=>`<code>${clean(path)}</code>`).join('<br>');
     const palette=`<span aria-hidden="true" style="color:#${clean(s.color)}">●</span> <code>#${clean(s.color)}</code>`;
     const trackName=label=>label.replace(/^[^ ]+/,part=>skillPhases[part]||part);
-    const markerMethod=method=>method==='echo after release'?'발사 뒤 이어지는 잔향':method==='source window'?'원본 클립의 구간 기준':'원본 손과 팔의 자세 변화';
-    const detail=`<div class="tags">${tag(s.id,'solid')}${tag(skillGroup[s.group],'warm')}${tag(skillFamily[s.family])}</div><h2 class="detail-title">${clean(s.title)}</h2>`;
-    modalOpen('스킬 라이브러리',detail+defs([
-      ['새 몽타주',paths([s.montage])],['원본 전투 시퀀스',paths(s.sourceAnimations)],
+    const markerMethod=method=>method==='echo after release'?'발사 뒤 이어지는 잔향':method==='source window'?'원본 클립 구간':method==='buff activation'?'버프 발동 시점':'원본 손과 팔의 자세 변화';
+    const d=s.design, combatRule=s.group!=='B', status=Number(d.StatusPlaySeconds??d.DurationPlaySeconds);
+    const timing=[['지속 시간',clean(video?.duration||(status>0?`${n(status)}초`:'즉시'))],['재사용 대기',`${n(d.CooldownPlaySeconds)}초`]];
+    if(video)timing.push(['적용 대상',clean(video.target)]);
+    if(d.NPC)timing.push(['대상 NPC',clean(d.NPC)],['게임 데이터',d.NPC==='레온'?'현재 레온 스킬에 연결':'버프 및 스킬 템플릿 준비']);
+    else timing.push(['게임플레이', s.lifeBuff?'미배정 생활 버프 기획':'미배정 전투 DT']);
+    if(combatRule)timing.push(['타격별 계수',clean(d.HitCoefficients)],['최대 대상',clean(d.MaximumTargets)],['사거리',`${n(Number(d.RangeCm)/100)}m`]);
+    else if(d.HitCoefficients)timing.push(['공격력 계수',clean(d.HitCoefficients)]);
+    if(Number(d.TickPlaySeconds)>0)timing.push(['지속 효과 간격',`${n(d.TickPlaySeconds)}초`]);
+    const thumbnail=video?`<img src="skill-icons/${clean(id)}.png" alt="" width="52" height="52" style="vertical-align:middle;margin-right:10px">`:'';
+    const playback=video?`<p><a class="link-btn" href="${skillPlayback}#${clean(id)}">이 스킬 영상 재생</a></p>`:'';
+    const detail=`<div class="tags">${tag(s.id,'solid')}${tag(skillGroup[s.group],'warm')}${tag(skillFamily[s.family])}</div><h2 class="detail-title">${thumbnail}${clean(s.title)}</h2>${playback}`;
+    modalOpen('스킬 라이브러리',detail+`<p>${clean(d.Rule)}</p>`+defs(timing)+defs([
+      ['새 몽타주',paths([s.montage])],['원본 시퀀스',paths(s.sourceAnimations)],
       ['재생 위치',paths([s.package])],['재생 시간',`${n(s.duration)}초`],['스킬 색상',palette]
     ])
+      +(s.motionParts?`<h3 class="table-title">몽타주를 구성하는 동작</h3>${rows(['단계','몽타주 구간','원본 시퀀스','원본 구간'],s.motionParts.map(part=>[
+        clean(skillPhases[part.stage]||part.stage),`${n(part.start)}–${n(part.end)}초`,paths([part.source]),`${n(part.sourceIn)}–${n(part.sourceOut)}초`
+      ]))}`:'')
+      +(video?.status.length?`<h3 class="table-title">상태 아이콘과 적용 조건</h3>${rows(['효과','종류','적용','지속'],video.status.map(status=>[
+        `<img src="status-icons/${clean(status.icon)}.png" alt="" width="30" height="30" style="vertical-align:middle;margin-right:8px">${clean(status.name)}`,
+        clean(status.tag),clean(status.detail),clean(status.time)
+      ]))}`:s.statuses?.length?`<h3 class="table-title">상태 아이콘과 적용 조건</h3>${rows(['상태','대상','적용','지속','최대 중첩'],s.statuses.map(status=>[
+        `<img src="status-icons/${clean(status.Icon)}.png" alt="" width="30" height="30" style="vertical-align:middle;margin-right:8px">${clean(status.Name)}`,
+        {Hostile:'적',Party:'아군',Player:'플레이어'}[status.Side],
+        status.Hits==='All'?'타격마다':'마무리',`${n(status.Seconds)}초`,n(status.MaxStacks)
+      ]))}`:'')
       +`<h3 class="table-title">모션의 타격·발사 기준</h3>${rows(['몽타주 시점','원본 시점','판단 기준'],s.markers.map(marker=>[`${n(marker.time)}초`,marker.sourceSecond===null?'—':`${n(marker.sourceSecond)}초`,markerMethod(marker.method)]))}`
-      +`<h3 class="table-title">VFX와 효과음 재생 타임라인</h3>${rows(['시점','트랙'],s.beats.map(beat=>[`${n(beat.time)}초`,trackName(beat.label)]))}`
-      +`<h3 class="table-title">Niagara 에셋</h3>${rows(['구간','제작 에셋','샘플 소스'],Object.entries(s.effects).map(([phase,part])=>[skillPhases[phase],paths([part.asset]),paths([part.source])]),'skill-assets-table')}`
+      +`<h3 class="table-title">VFX와 효과음 재생 타임라인</h3>${rows(['시점','트랙','사용한 효과','기준 위치'],s.beats.map(beat=>[
+        `${n(beat.time)}초`,trackName(beat.label),clean((beat.phases||[]).map(phase=>skillPhases[phase]||phase).join(' · ')),
+        beat.socket==='weapon_l'?'왼손 무기':beat.socket==='weapon_r'?'오른손 무기':beat.offset?clean(beat.offset.join(', ')+' cm'):'—'
+      ]))}`
+      +`<h3 class="table-title">Niagara 에셋</h3>${rows(['구간','제작 에셋','원본 Niagara'],Object.entries(s.effects)
+        .filter(([phase])=>s.beats.every(beat=>!beat.phases)||s.beats.some(beat=>beat.phases?.includes(phase)))
+        .map(([phase,part])=>[skillPhases[phase],paths([part.asset]),paths([part.source])]),'skill-assets-table')}`
       +`<h3 class="table-title">효과음 에셋</h3>${rows(['구간','사운드 에셋'],Object.entries(s.audio).map(([phase,asset])=>[skillPhases[phase],paths([asset])]))}`
       +(reference?`<h3 class="table-title">FXAcademy 원본과 적용점</h3>${defs([['원본에서 본 연출',clean(reference.observed)],['언리얼 적용',clean(reference.use)]])}<a class="link-btn" href="${clean(reference.url)}" target="_blank" rel="noopener">${clean(reference.title)} · 원본 쇼츠</a>`:''));
   }
-  const mockupKinds={title:'메인 화면',save:'저장 화면',hud:'HUD',menu:'메뉴 화면'};
-  function showGameUi(){
-    const active=filters['game-ui'].screen;
-    const current=uiExamples.filter(example=>example.screen===active);
-    const gallery=examples=>`<div class="ui-comparison">${examples.map(ex=>`<figure class="box ui-mockup"><a href="${clean(ex.original)}" target="_blank" rel="noopener"><img src="${clean(ex.preview)}" alt="${clean(ex.name)} · ${clean(ex.theme)} 구조도" width="1000" height="563" loading="lazy"></a><figcaption><h3>${clean(ex.theme)}</h3><p>${clean(ex.note)}</p><p class="ui-flow"><span>조작 흐름</span> ${clean(ex.flow)}</p></figcaption></figure>`).join('')}</div>`;
-    view.innerHTML=section('게임 UI 구조 시안','메인·저장·HUD·메뉴마다 10장씩, 총 40장의 정보 배치와 조작 흐름을 비교합니다. 이미지를 누르면 원본 PNG가 열립니다.',
-      '<a class="ghost" href="#game-ui/systems">건설·메인 메뉴 추천 60안</a>'+download('구조 비교표 CSV','game-ui-index.csv'))
-      +`<div class="subnav">${Object.entries(mockupKinds).map(([id,name])=>`<button class="ghost" data-action="game-ui-screen" data-id="${id}" aria-pressed="${active===id}">${clean(name)}</button>`).join('')}${btn('추가 시안 5장 바로 보기','ui-new','')}</div>`
-      +(active==='title'?'<p class="note">새 게임에서는 여성 또는 남성 플레이어를 선택한 뒤 이름을 입력합니다. <a class="link-btn" href="#romance">플레이어별 연애 대상 보기</a></p>':'')
-      +gallery(current.slice(0,5))
-      +'<h3 class="table-title" id="new-ui-examples" tabindex="-1">추가 시안 5장</h3>'
-      +gallery(current.slice(5));
+  const legacyUi={title:'main-screen',save:'save-screen',hud:'hud-screen',menu:'menu-screen',settings:'settings-screen'};
+  function showUiShowcase(detail, group, topic, entry){
+    let screen='main-screen', choice;
+    if(detail==='systems'){
+      screen='system-'+(group??'house');
+      choice=topic;
+    }else if(detail==='extra'){
+      if(group==='screens')screen=legacyUi[topic]??'main-screen';
+      else if(group==='systems'){
+        screen='system-'+(topic??'house');
+        choice=entry;
+      }else if(group){
+        screen=group;
+        choice=topic;
+      }
+    }else if(Object.hasOwn(legacyUi,detail)){
+      screen=legacyUi[detail];
+    }
+    window.renderAtlasExtraUi(view,screen,choice,clean);
   }
   const range=v=>v.map(n).join('–');
   const combatColumns=['최대 HP','물리 공격력','마법 공격력','방어력'];
-  const combatModes={field:'지역 난이도',boss:'보스',stats:'기본·파생 스탯',weapons:'무기 제작·교체',growth:'성장 보상',pets:'펫 장착'};
+  const combatModes={field:'지역 난이도',monsters:'일반 몬스터',boss:'보스',stats:'기본·파생 스탯',weapons:'무기 제작·교체',pets:'펫 장착'};
   const combatRegion=id=>combat.regions.find(zone=>zone.id===id);
   const percent=value=>n(Math.round(value*10000)/100)+'%';
   const extraStatNames={Defense:'방어력',CriticalChance:'치명타 확률',MaxHP:'최대 HP',MaxMP:'최대 MP'};
@@ -991,7 +1004,7 @@
   }
   function showWeaponProgression(){
     const f=filters.combat;
-    return '<div class="note">검·활·스태프·완드는 각각 1~10단계입니다. 사냥한 지역의 용비늘을 모아 새 무기를 제작합니다. 현재 무기를 골라 교체 차이를 확인하세요.</div>'
+    return '<div class="note">검·활·스태프·완드는 각각 1~10단계입니다. 사냥한 지역의 용비늘을 모아 새 무기를 제작합니다. 현재 무기를 골라 교체 차이를 확인하세요.</div><p><a class="ghost" href="#production/assets/weapon">무기 외형 사진</a> <a class="ghost" href="#production/assets/weapon/meshy">Meshy 스태프 4종</a></p>'
       +`<div class="filters"><div>${select('weapon-family',f.family,Object.entries(weaponNames),'무기 계열')}</div><div id="weapon-controls"></div></div>`
       +'<div id="weapon-comparison" aria-live="polite"></div>'
       +`<h3 class="table-title">단계별 제작 목표</h3>${rows(['단계','재료 획득 지역','제작 재료'],weaponByFamily.Sword.map(item=>[
@@ -1022,8 +1035,10 @@
     const paired=weaponByFamily[item.family].find(candidate=>candidate.tier===item.tier-1);
     const back=fromQuest?`<div class="actions">${btn('퀘스트 상세로 돌아가기','campaign-entry',fromQuest)}</div>`:'';
     const design=designByWeapon.get(id);
-    modalOpen('게임 무기 제작',`<h2 class="detail-title">${clean(item.name)}</h2>${back}`+defs([
+    const photos=photographedWeapons.get(id);
+    modalOpen('게임 무기 제작',`<h2 class="detail-title">${clean(item.name)}</h2>${back}`+(photos?window.atlasReviewPictures(photos,clean):'')+defs([
       ['아틀라스 외형 이름',clean(design?.name)],
+      ['외형 에셋',clean(design?.image?.source)],
       ['완성 시 고정 능력치',`${attack} ${signed(weaponAttack(item))}${weaponExtras(item)?' · '+weaponExtras(item):''}`],
       ['직전 단계에서 교체',paired?`${btn(paired.name,'craft-weapon',paired.id)} <small>${attack} ${signed(weaponAttack(item)-weaponAttack(paired))}${weaponSwapExtras(paired,item)?' · '+weaponSwapExtras(paired,item):''}</small>`:''],
       ['제작법',`${clean(recipe.name)} · ${clean(recipe.id)}`],
@@ -1043,7 +1058,10 @@
     }).join('')}</div>`;
   }
   const petStatLabels={...attackNames,...extraStatNames};
-  const allPets=[...combat.actualPets,...combat.plannedPets].filter(p=>p.id!=='BOSS-06');
+  const allPets=[...combat.actualPets,...combat.plannedPets].filter(p=>p.id!=='BOSS-06').map(pet=>{
+    const field=fieldMonsters.get(pet.monster??pet.id);
+    return field?{...pet,name:field.name}:pet;
+  });
   function updatePetList(){
     const active=filters.combat.petRegion;
     const all=allPets.filter(p=>!active||p.region===active);
@@ -1077,52 +1095,93 @@
       +`<h3 class="table-title">장착·교체로 얼마나 달라지나요?</h3><div class="filters"><label>장착자 ${select('pet-wearer',f.petWearer,[['player','플레이어'],['npc','파티 NPC']],'장착자')}</label><label>현재 펫 ${select('pet-before',f.petBefore,options,'현재 펫')}</label><label>교체할 펫 ${select('pet-after',f.petAfter,options,'교체할 펫')}</label></div><div id="pet-comparison" aria-live="polite"></div>`
       +`<h3 class="table-title">펫별 장착 효과</h3><div class="filters">${select('pet-region',filters.combat.petRegion,[['','모든 지역'],...combat.regions.map(area=>[area.id,area.name])],'펫 지역')}${download('펫 장착 능력치 CSV','dragon-pets.csv')}<a class="ghost" href="${progressionFile}">펫 성장 기준 문서</a></div><div id="pet-results"></div>`;
   }
+  function combatMonsterCard(monster,placement){
+    return `<article class="box combat-monster-card">
+      <a href="${clean(monster.photo)}" target="_blank" rel="noopener" aria-label="${clean(monster.name)} 사진 확대">
+        <img loading="lazy" src="${clean(monster.photo)}" alt="${clean(monster.name)}의 언리얼 실제 외형">
+      </a>
+      <div class="combat-monster-info">
+        <p class="ref">${clean(placement)}</p>
+        <h3>${clean(monster.name)}</h3>
+        ${monster.palette ? `<p class="dragon-point-name"><span class="dragon-swatch" style="--dragon-color:${clean(monster.hex)}" aria-hidden="true"></span>${clean(monster.palette)}</p>` : ''}
+        <dl class="combat-stat-grid">${combatColumns.map((label,index)=>`<div><dt>${label}</dt><dd>${n(monster.stats[index])}</dd></div>`).join('')}</dl>
+        ${monster.face ? `<p class="ref">${clean([monster.body,monster.color,monster.face].join(' · '))}</p>` : ''}
+        <p class="ref">${clean(monster.id)}</p>
+      </div>
+    </article>`;
+  }
+
   function showCombatView(){
     const f=filters.combat;
-    let html=section(combatModes[f.mode],'지역 난이도와 장비 성장 기준을 확인합니다.');
+    const area=fieldRoster.areas[f.region];
+    const title=combatModes[f.mode];
+    if(f.mode==='weapons'){
+      window.renderAtlasRebuildCombat(view,'weapons');
+      return;
+    }
     if(f.mode==='pets'){
-      view.innerHTML=html+showPets();
+      view.innerHTML=section(title,'개체별 장착 보너스와 교체 전후 효과를 비교합니다.',
+        '<a class="ghost" href="#world/dragons">포획·번식 조합 보기</a>')+showPets();
       updatePetList();
       updatePetComparison();
       return;
     }
-    if(f.mode==='stats'||f.mode==='weapons'){
-      view.innerHTML=html+(f.mode==='stats'?showStatFormulas():showWeaponProgression());
-      if(f.mode==='weapons')updateWeaponComparison(true);
-      return;
-    }
-    if(f.mode==='growth'){
-      view.innerHTML=html+`<div class="note">아래 성장의 서는 제작 후보입니다. 지역별 권장 무기는 지역 난이도에서 확인합니다.</div>`
-        +rows(['지역','초급 +1','중급 +3','고급 +5','스탯 포인트 합계'],d.encounter.fixed.map((v,i)=>[clean(d.regions[i].title),...v.map(n),n(v[0]+v[1]*3+v[2]*5)]))
-        +`<h3 class="table-title">가챠 · 성장의 서</h3>`
-        +rows(['등급','권당 증가','1회 확률','주 확정 획득처'],d.encounter.books.map(b=>[clean(b.tier),`+${b.value}`,`${b.gacha}%`,clean(b.first)]));
+    if(f.mode==='stats'){
+      view.innerHTML=section(title,'기본 스탯이 전투 능력으로 어떻게 계산되는지 확인합니다.')+showStatFormulas();
       return;
     }
     if(f.mode==='boss'){
-      view.innerHTML=html+gateCards()+rows(['몬스터','구간',...combatColumns],progression.bosses.map(boss=>[
-        clean(boss.name),clean(progression.areas[boss.source].name)+(boss.destination?' → '+clean(progression.areas[boss.destination].name):''),...boss.stats.map(n)
-      ]))
-        +`<p><a class="ghost" href="#world/dragons/${f.region}">지역·최종 보스 교배 보기</a></p>`;
+      const bosses=fieldRoster.bosses;
+      const cards=bosses.map((boss,i)=>{
+        const source=fieldRoster.areas[boss.source].name;
+        const location=boss.destination ? `지역 보스 ${i+1} · ${source} → ${fieldRoster.areas[boss.destination].name}` : `최종 보스 · ${source} 봉인 터`;
+        return combatMonsterCard(boss,location);
+      });
+      view.innerHTML=section(title,'7개 관문과 용암 협곡 최종 보스의 메시와 머티리얼을 Unreal에서 촬영했습니다.')
+        +`<p class="note">지역 보스 HP는 첫 관문의 ${n(bosses[0].stats[0])}에서 마지막 관문의 ${n(bosses.at(-2).stats[0])}까지 증가합니다. 용암 협곡 최종 보스는 ${n(bosses.at(-1).stats[0])}입니다.</p>
+          <div class="combat-monster-gallery">${cards.join('')}</div>`;
       return;
     }
-    const zone=dragons.zoneById.get(f.region);
-    view.innerHTML=html
-      +`<div class="note">몬스터와 제작 수치는 게임 DT 기준입니다. R2 이후 몬스터는 스폰 배치가 필요합니다. 농사마을·해양도시·정글 마을은 인접 지역의 몬스터를 공유합니다.</div>`
-      +rows(['지역','권장 무기',...combatColumns,'출현 구성'],dragons.zones.map(sector=>[
-        actionLink(sector.name,'combat-region',sector.id),`제작 ${regionBalance(sector.id).rank}단계`,...regionBalance(sector.id).field.map(n),
-        typeof sector.pool==='string'?`${sector.pool}의 ${sector.species.length}종 공유`:`고유 ${sector.species.length}종`
+    const nav=`<nav class="life-rebuild-regions" aria-label="전투 지역">${Object.entries(fieldRoster.areas).map(([id,entry])=>
+      `<a href="#combat/${f.mode}/${id}"${id===f.region?' aria-current="page"':''}>${id} ${clean(entry.name)}</a>`).join('')}</nav>`;
+    const shared=area.source===f.region?'':`<p class="note">${clean(area.name)}은 ${clean(fieldRoster.areas[area.source].name)}과 같은 드래곤 3종이 드물게 등장하고, HP는 이 지역 수치가 적용됩니다.</p>`;
+    if(f.mode==='monsters'){
+      view.innerHTML=section(title,'17개 지역의 출현 목록과 42종의 실제 외형을 확인합니다.')+nav+shared
+        +`<h3 class="table-title">${f.region} ${clean(area.name)}</h3><div class="combat-monster-gallery">
+          ${area.species.map(m=>combatMonsterCard(m,m.zone+' · '+m.location)).join('')}</div>`;
+      return;
+    }
+    const local=`<h3 class="table-title">${f.region} ${clean(area.name)}</h3>`;
+    const bossesByRegion=new Map(fieldRoster.bosses.map(boss=>[boss.source,boss]));
+    view.innerHTML=section(title,'지역이 깊어질수록 공격과 내구도가 함께 올라갑니다.')+nav
+      +`<p class="note">다음 지역의 외곽 HP는 이전 지역의 심부 HP보다 높습니다. 보스 HP는 관문 순서에 따라 크게 올라갑니다.</p>`
+      +rows(['지역','기준 장비','외곽 HP','사냥터 HP','심부 HP','보스 HP','사냥터 평타'],Object.entries(fieldRoster.areas).map(([id,region])=>[
+        `<a class="link-btn" href="#combat/field/${id}">${id} ${clean(region.name)}</a>`,
+        `제작 검 ${region.rank}단계`, ...region.species.map(monster=>n(monster.stats[0])),
+        bossesByRegion.has(id)?`<strong title="${clean(bossesByRegion.get(id).name)}">${n(bossesByRegion.get(id).stats[0])}</strong>`:'—',
+        n(region.species[1].hits)+'타'
       ]))
-      +rows(['이 지역의 몬스터',...combatColumns],regionBalance(zone.id).species.map(enemy=>[clean(enemy.name),...enemy.stats.map(n)]))
-      +`<h3 class="table-title">${clean(zone.name)} · 일반 타격 비교</h3><article class="box"><div class="sim"><label>1인 공격력<input id="power" type="number" min="1" max="5000" value="${f.power}"></label><label>공격 인원<select id="party-size" aria-label="공격 인원">${[1,2,3,4].map(k=>`<option value="${k}"${k===f.size?' selected':''}>${k}명</option>`).join('')}</select></label><label>방어 적용 타격 피해<output id="sequence"></output></label></div><div class="readout" id="simulation" aria-live="polite"></div><p class="ref">공격 계수 1의 동일한 공격을 각 인원이 한 번씩 맞히는 비교입니다. 콤보, 치명타, 가드, 스킬, 동료 AI는 계산에서 제외합니다.</p></article>`
-      +`<p><a class="ghost" href="#world/dragons/${zone.id}">${clean(zone.title)} 몬스터 출현표</a></p>`
-      ;
+      +local+shared
+      +rows(['몬스터','출현 범위',...combatColumns],area.species.map(monster=>[clean(monster.name),clean(monster.location),...monster.stats.map(n)]))
+      +`<article class="box"><h3>일반 공격 비교</h3>
+        <p class="ref">기준은 제작 검 ${area.rank}단계·힘 ${area.strength}입니다. 계수 1.0, 비치명타, 1인 기준이며 콤보와 스킬은 제외합니다.</p>
+        <div class="sim"><label>1인 공격력<input id="power" type="number" min="1" max="100000" value="${f.power}"></label>
+        <label>공격 인원<select id="party-size" aria-label="공격 인원">${[1,2,3,4].map(k=>`<option value="${k}"${k===f.size?' selected':''}>${k}명</option>`).join('')}</select></label></div>
+        <div class="readout" id="simulation" aria-live="polite"></div></article>
+        <p><a class="ghost" href="#combat/monsters/${f.region}">이 지역 몬스터 외형</a></p>`;
     updateSim();
   }
+
   function updateSim(){
-    const f=filters.combat,[hp,,,defense]=regionBalance(f.region).field;
-    const hit=Math.max(1,Math.round(f.power*combat.defenseK/(combat.defenseK+defense)));
-    el('sequence').textContent=n(hit);
-    el('simulation').innerHTML=`<div>혼자 적중 수<b>${n(Math.ceil(hp/hit))}타</b></div><div>${f.size}인 · 동시 적중 횟수<b>${n(Math.ceil(hp/(hit*f.size)))}회</b></div><div>기준 HP<b>${n(hp)}</b></div><div>방어력<b>${n(defense)}</b></div>`;
+    const f=filters.combat;
+    const target=el('simulation');
+    if(!target)return;
+    const k=fieldRoster.defenseK;
+    target.innerHTML=fieldRoster.areas[f.region].species.map(monster=>{
+      const [hp,,,defense]=monster.stats;
+      const damage=Math.max(1,Math.round(f.power*k/(k+defense)));
+      return `<div>${clean(monster.zone)} · 타격당 ${n(damage)} 피해<b>${n(Math.ceil(hp/(f.size*damage)))}${f.size===1?'타':'회'}</b></div>`;
+    }).join('');
   }
   function modalOpen(label,content){
     el('modal-label').textContent=label;modal.innerHTML=content;
@@ -1245,6 +1304,11 @@ return `<section class="box cut-reference"><h3>의상·신발 제작 참고</h3>
     modalOpen('시나리오 상세',content);
   }
   function openMonster(id){
+    const field=fieldMonsters.get(id);
+    if(field){
+      modalOpen('몬스터 배치 상세',combatMonsterCard(field,field.zone+' · '+field.location));
+      return;
+    }
     const m=monsters.get(id);
     if(!m)return;
     const visual=catalog.monsterVisuals[id];
@@ -1257,7 +1321,7 @@ return `<section class="box cut-reference"><h3>의상·신발 제작 참고</h3>
     const r=resources.get(id);
     if(!r)return;
     const used=craftingRecipes.filter(recipe=>recipe.materials.some(m=>m.resource===r.id));
-    modalOpen('생산물 상세',`<div class="tags">${tag(r.category,'solid')}${tag(r.fields.map(region).join(' · '),'neutral')}</div><div class="item-head">${inventoryIcon(r.inventoryIcon,r.name)}<h2 class="detail-title">${clean(r.name)}</h2></div><div class="catalog-figures">${r.frames.map(f=>`<figure>${catalogArt(f,r.name)}<figcaption>${clean(f.label)}</figcaption></figure>`).join('')}</div>${defs([['획득 위치',clean(r.place)],['방법',clean(r.method)],['씨앗 아이콘',inventoryIcon(r.seedIcon,r.name+' 씨앗')],['형상 구분',clean(r.marker)],['원본 에셋',r.frames.map(f=>clean(f.source)).join('<br>')],['이 재료를 쓰는 제작법',used.map(x=>btn(x.name,'recipe',x.id)).join(' ')]])}`);
+    modalOpen('생산물 상세',`<div class="tags">${tag(r.category,'solid')}${tag(r.fields.map(region).join(' · '),'neutral')}</div><div class="item-head">${inventoryIcon(r.inventoryIcon,r.name)}<h2 class="detail-title">${clean(r.name)}</h2></div><div class="catalog-figures">${r.frames.map(f=>`<figure>${catalogArt(f,r.name)}<figcaption>${clean(f.label)}</figcaption></figure>`).join('')}</div>${defs([['획득 위치',clean(r.place)],['방법',clean(r.method)],['씨앗 아이콘',inventoryIcon(r.seedIcon,r.name+' 씨앗')],['형상 구분',clean(r.marker)],['원본 에셋',[...new Set(r.frames.map(f=>f.source))].map(clean).join('<br>')],['적용 재질',clean(r.material)],['이 재료를 쓰는 제작법',used.map(x=>btn(x.name,'recipe',x.id)).join(' ')]])}`);
   }
   function openRecipe(id){
     if(weaponDesigns[id]){openCraftWeapon(weaponDesigns[id].item);return;}
@@ -1272,7 +1336,7 @@ return `<section class="box cut-reference"><h3>의상·신발 제작 참고</h3>
     return Object.hasOwn(titles,key)?key:'world';
   }
   function setAtlasNavigation(which,detail,active){
-    const group=which==='world'&&detail==='dragons'?'combat':categoryFor[which];
+    const group=(which==='world'&&detail==='dragons'||active==='production/assets/dragon')?'combat':categoryFor[which];
     for(const link of document.querySelectorAll('.topbar [data-group]')){
       if(link.dataset.group===group)link.setAttribute('aria-current','page');
       else link.removeAttribute('aria-current');
@@ -1283,21 +1347,38 @@ return `<section class="box cut-reference"><h3>의상·신발 제작 참고</h3>
   function show(){
     const which=tab();
     const [,detail,zone,topic,entry]=location.hash.slice(1).split('/');
+    if(['production','recipes','icons'].includes(which)){
+      const legacy={crop:'farm',ore:'mine',assets:'gather'};
+      const track=which==='recipes'?(detail==='food'?'cook':'craft'):
+        which==='icons'?'craft':legacy[detail]??detail??'farm';
+      const id=['build','grades'].includes(track)||Object.hasOwn(window.ATLAS_LIFE_REBUILD.tracks,track)?track:'farm';
+      setAtlasNavigation('production',id,`production/${id}`);
+      window.renderAtlasLifeRebuild(view,id,zone?.replace(/^R(\d)$/,'R0$1'));
+      return;
+    }
+    if(['plan','story','romance','npc'].includes(which)){
+      setAtlasNavigation(which,detail,which==='npc'?'npc':'plan');
+      window.renderAtlasRebuildStory(view,which==='npc');
+      return;
+    }
     const cinema=which==='story'&&detail==='quests'&&zone==='cinematics';
     const questView=which==='story'&&(detail==='questbook'||detail==='quests'&&!cinema);
     const localRecipes=which==='recipes'&&detail!=='legacy';
     let active=which;
-    if(which==='overview'&&Object.hasOwn(overviewViews,detail))active=`overview/${detail}`;
+    if(which==='content-plan'&&window.ATLAS_CONTENT_PLAN.groups.some(group=>group.id===detail))active=`content-plan/${detail}`;
     if(which==='npc'&&(detail==='designs'||detail==='model'))Object.assign(filters.npc,{region:'',q:'',role:'',job:'',page:0});
     if(which==='npc'&&['classmates','designs','model'].includes(detail))active=detail==='model'?'npc/designs':`npc/${detail}`;
     if(which==='npc'&&detail==='candidates')active='npc/candidates';
+    if(which==='npc'&&detail==='routines')active='npc/routines';
     if(questView){
       Object.assign(filters.quests,{area:terrain.canonical(topic)??'',kind:Object.hasOwn(questBook.labels,zone)?zone:zone==='leon'?'side':'',
         line:zone==='leon'?'레온 일행':'',page:0});
       active='story/questbook';
     }else if(cinema)active='story/quests/cinematics';
     else if(which==='story')active=['travel','companions'].includes(detail)?'story/companions':'plan';
-    if(which==='production'){
+    if(which==='production'&&detail==='assets'){
+      active=`production/assets/${zone==='dragon'?'dragon':'gather'}`;
+    }else if(which==='production'){
       const f=filters.production;
       f.kind=Object.hasOwn(productionKinds,detail)?detail:'gather';
       f.terrain=terrain.canonical(zone)??'';
@@ -1311,25 +1392,36 @@ return `<section class="box cut-reference"><h3>의상·신발 제작 참고</h3>
         active=`recipes/${f.kind}`;
       }else active='recipes/craft';
     }
-    if(which==='game-ui'&&Object.hasOwn(mockupKinds,detail)) filters['game-ui'].screen=detail;
-    if(which==='game-ui'&&detail==='systems')active='game-ui/systems';
+    if(which==='game-ui')active='game-ui';
     if(which==='world'){
       const mapped=terrain.canonical(zone??detail);
       if(mapped)filters.world.terrain=mapped;
       if(detail==='legacy'&&d.regions.some(r=>r.id===zone))filters.world.region=zone;
       if(detail==='candidates')Object.assign(filters.review,{area:mapped??'',kind:Object.hasOwn(candidateLabels,topic)?topic:'',page:0});
-      if(['candidates','ending','dragons'].includes(detail))active=`world/${detail}`;
+      if(['candidates','ending','dragons'].includes(detail))active=detail==='dragons'?'combat/pets':`world/${detail}`;
     }
-    if(which==='combat'&&Object.hasOwn(combatModes,detail)) filters.combat.mode=detail;
-    if(which==='combat')active=`combat/${filters.combat.mode}`;
+    if(which==='combat'){
+      const f=filters.combat;
+      f.mode=Object.hasOwn(combatModes,detail)?detail:'field';
+      const requestedRegion=zone?.replace(/^R(\d)$/,'R0$1');
+      if(Object.hasOwn(fieldRoster.areas,requestedRegion)&&requestedRegion!==f.region){
+        f.region=requestedRegion;
+        f.power=fieldRoster.areas[requestedRegion].power;
+      }
+      active=`combat/${f.mode}`;
+    }
     if(which==='npc'&&npcRegionOpts().some(([id])=>id===detail)) Object.assign(filters.npc,{region:detail,q:'',role:'',job:'',page:0});
     setAtlasNavigation(which,detail,active);
+    if(which==='npc'&&detail==='routines'){
+      window.renderAtlasNPCRoutes(view,zone,topic);
+      return;
+    }
     const worldView={dragons:showDragonWorld,candidates:showWorldCandidates,ending:showTrueEnding,legacy:showWorldView};
-    ({overview:()=>showProjectOverview(detail),plan:showPlan,npc:detail==='candidates'?()=>window.renderAtlasCastCandidates(view,modalOpen,zone,topic,entry):detail==='classmates'?showClassmateArt:showNpcView,romance:showRomance,
+    ({'content-plan':()=>window.renderAtlasContentPlan(view,detail,clean),plan:showPlan,npc:detail==='candidates'?()=>window.renderAtlasCastCandidates(view,modalOpen,zone,topic,entry):detail==='classmates'?showClassmateArt:showNpcView,romance:showRomance,
       story:questView?showQuestBook:cinema?showCampaignView:['travel','companions'].includes(detail)?showTravelView:showPlan,
       world:worldView[detail]??showTerrainWorld,combat:showCombatView,
-      production:showProduction,recipes:localRecipes?showEconomy:showRecipes,skills:showSkills,icons:showIcons,
-      'game-ui':detail==='systems'?()=>window.renderAtlasUiOptions(view,zone,topic,clean):showGameUi})[which]();
+      production:detail==='assets'&&assetReview?()=>window.renderAtlasAssetReview(view,modalOpen,zone,clean,topic):showProduction,recipes:localRecipes?showEconomy:showRecipes,skills:showSkills,icons:showIcons,
+      'game-ui':()=>showUiShowcase(detail,zone,topic,entry)})[which]();
     if(which==='npc'&&detail==='model'&&modelArt.characters[zone])openNpc(zone);
   }
   const listUpdates={npc:updateNpc,production:updateProduction,recipes:updateRecipes,skills:updateSkills,icons:updateIcons,
@@ -1426,17 +1518,6 @@ return `<section class="box cut-reference"><h3>의상·신발 제작 참고</h3>
       dragonState.hatch=action==='dragon-rare'?dragons.rareHatch(...parents):dragons.breed(...parents);
       dragonLabResult();
     }
-    else if(action==='combat-region'){filters.combat.region=id;showCombatView();el('power')?.focus();}
-    else if(action==='game-ui-screen'){
-      filters['game-ui'].screen=id;
-      history.replaceState(null,'',`#game-ui/${id}`);
-      showGameUi();
-    }
-    else if(action==='ui-new'){
-      const heading=el('new-ui-examples');
-      heading.focus({preventScroll:true});
-      heading.scrollIntoView({block:'start'});
-    }
     else if(action==='region-story')jump('story');
     else if(action==='region-combat'){filters.combat.region=terrain.canonical(id)??'R1';jump('combat/field');}
     else if(action==='region-recipes'){Object.assign(filters.recipes,{region:id,page:0,kind:'',job:'',q:''});jump('recipes/legacy');}
@@ -1449,7 +1530,7 @@ return `<section class="box cut-reference"><h3>의상·신발 제작 참고</h3>
       if(location.hash.startsWith('#story/quests/cinematics')){filters.campaign.q=e.target.value;updateCampaignList();return;}
       const k=activeList();filters[k].q=e.target.value;filters[k].page=0;
       listUpdates[k]?.();
-    } else if(e.target.id==='power'&&e.target.valueAsNumber>=1&&e.target.valueAsNumber<=2000){
+    } else if(e.target.id==='power'&&e.target.valueAsNumber>=1&&e.target.valueAsNumber<=100000){
       filters.combat.power=e.target.valueAsNumber;updateSim();
     }
   });
@@ -1507,6 +1588,7 @@ return `<section class="box cut-reference"><h3>의상·신발 제작 참고</h3>
   addEventListener('hashchange',()=>{
     if(dialog.open)dialog.close();
     show();
+    if(tab()==='game-ui')return;
     const main=el('main');
     if(window.scrollY>main.offsetTop)main.scrollIntoView({block:'start'});
   });

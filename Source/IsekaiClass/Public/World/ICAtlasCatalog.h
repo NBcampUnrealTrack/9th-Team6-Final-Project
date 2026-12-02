@@ -21,6 +21,8 @@ struct ISEKAICLASS_API FICAtlasRegionRow : public FTableRowBase
     UPROPERTY(EditAnywhere, BlueprintReadOnly) FName WarpID;
     UPROPERTY(EditAnywhere, BlueprintReadOnly) FVector2D LabelUV = FVector2D::ZeroVector;
     UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FVector2D> AreaUV;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly) FVector2D FeatureUV = FVector2D::ZeroVector;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FName> FogSeparations;
 
     FText GetDisplayName() const;
 };

@@ -1,4 +1,5 @@
 #include "Character/Animation/ICCharacterAnimInstance.h"
+#include "NPC/Schedule/ICNPCScheduleLibrary.h"
 #include "Character/Animation/ICCharacterAnimationProfile.h"
 #include "Character/Base/ICCharacterBase.h"
 #include "Player/Character/ICPlayerCharacter.h"
@@ -257,18 +258,13 @@ void UICCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
         FICDefinitionResult Result;
         if (Definitions && Time && Stored && Stored->Mode == EICCharacterMode::Scheduled)
             if (const auto* Schedule = Definitions->Find<FICScheduleRow>(NPC->GetNPCDefinition().ScheduleID, Result))
-                for (const auto& Segment : Schedule->Segments)
+                if (const auto* Segment = UICNPCScheduleLibrary::FindActiveSegment(*Schedule, Time->GetClock().GameMinute))
                 {
-                    const int32 Minute = int32(Time->GetClock().GameMinute) % 1440;
-                    if (Minute >= Segment.StartGameMinute && Minute < Segment.EndGameMinute)
-                    {
-                        FTransform Destination;auto* Spawns=Character->GetWorld()->GetSubsystem<UICSpawnSubsystem>();
-                        bSleeping = Segment.Activity == EICScheduleActivity::Sleep && Speed < 5.f && !bAirborne
-                            && Spawns && Spawns->ResolveLoadedAnchor(Segment.DestinationAnchorID,Destination)
-                            && FVector::DistSquared2D(Position,Destination.GetLocation())<=FMath::Square(150.f);
-                        if(bSleeping)BedAnchor=Destination;
-                        break;
-                    }
+                    FTransform Destination;auto* Spawns=Character->GetWorld()->GetSubsystem<UICSpawnSubsystem>();
+                    bSleeping = !NPC->IsInteracting() && Segment->Activity == EICScheduleActivity::Sleep && Speed < 5.f && !bAirborne
+                        && Spawns && Spawns->ResolveLoadedAnchor(Segment->DestinationAnchorID,Destination)
+                        && FVector::DistSquared2D(Position,Destination.GetLocation())<=FMath::Square(150.f);
+                    if(bSleeping)BedAnchor=Destination;
                 }
     }
     const bool PlayerInBed=Player&&Player->LifeActions&&Player->LifeActions->IsSleeping();

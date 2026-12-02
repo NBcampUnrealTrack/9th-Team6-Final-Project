@@ -28,7 +28,9 @@ protected:
     virtual void NativeOnMouseLeave(const FPointerEvent& Event) override;
 
 private:
+    FBox2D FrameRect(const FGeometry& Geometry) const;
     FBox2D ArtRect(const FGeometry& Geometry) const;
+    FBox2D CaptionRect(int32 Index, const FBox2D& Frame, const FBox2D& Art, FSlateFontInfo& Font) const;
     int32 RegionAt(const FGeometry& Geometry, FVector2D Position) const;
     void Select(int32 Index);
     void UpdateHover(int32 Index);

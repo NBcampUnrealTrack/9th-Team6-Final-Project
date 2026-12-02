@@ -66,6 +66,7 @@ void AICPetFence::PresentPet(int32 Slot, const FICMonsterRow* Pet)
             if (Mesh == Source->GetSkeletalMeshAsset() || Pet->Kind == EICMonsterKind::Normal)
                 for (int32 Index = 0; Index < Source->GetNumMaterials(); ++Index) Visual->SetMaterial(Index, Source->GetMaterial(Index));
         }
+    if (Pet->Kind == EICMonsterKind::Normal) ICMonsterPresentation::ApplyMaterialOverrides(*Visual, *Pet);
     if (auto* Animation = Pet->IdleAnimation.LoadSynchronous()) Visual->PlayAnimation(Animation, true);
     ICMonsterPresentation::FitHeight(Visual, Slot == 2 ? 62. : 98.);
     ICMonsterPresentation::SetFeetHeight(Visual, GetActorLocation().Z + 3);

@@ -9,6 +9,8 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/Character/ICPlayerCharacter.h"
+#include "Quest/ICQuestSubsystem.h"
+#include "UI/Framework/ICText.h"
 #include "World/Spawn/ICSpawnSubsystem.h"
 #include "World/ICAtlasCatalog.h"
 #include "World/Warp/ICWarpStone.h"
@@ -152,6 +154,14 @@ bool UICPartyWarpComponent::IsWarpUnlocked(FName WarpID) const
 
 bool UICPartyWarpComponent::CanWarp(FName DestinationWarpID, int32 CostGold, FString& OutReason) const
 {
+    const auto* Carrier = GetPlayerCharacter();
+    const auto* Instance = Carrier ? Carrier->GetGameInstance() : nullptr;
+    const auto* Quests = Instance ? Instance->GetSubsystem<UICQuestSubsystem>() : nullptr;
+    if (Quests && !Quests->GetActiveTradeQuest().IsNone())
+    {
+        OutReason = ICText::Get(TEXT("Trade_PortalsLocked")).ToString();
+        return false;
+    }
     if (CostGold < 0) { OutReason = TEXT("워프 비용은 0 이상이어야 합니다."); return false; }
     FICWarpRow Destination;
     if (!ResolveWarp(DestinationWarpID, Destination, OutReason)) return false;
@@ -172,6 +182,16 @@ bool UICPartyWarpComponent::CanWarp(FName DestinationWarpID, int32 CostGold, FSt
 
 bool UICPartyWarpComponent::WarpParty(FName DestinationWarpID, int32 CostGold, FString& OutReason)
 {
+    return WarpPartyInternal(DestinationWarpID, CostGold, OutReason, false);
+}
+
+bool UICPartyWarpComponent::RecoverToHome(FString& OutReason)
+{
+    return WarpPartyInternal(TEXT("WRP_OW_01_HOME"), 0, OutReason, true);
+}
+
+bool UICPartyWarpComponent::WarpPartyInternal(FName DestinationWarpID, int32 CostGold, FString& OutReason, bool bRecoveringHome)
+{
     if (!CanWarp(DestinationWarpID, CostGold, OutReason)) return false;
 
     FICWarpRow Destination;
@@ -185,6 +205,23 @@ bool UICPartyWarpComponent::WarpParty(FName DestinationWarpID, int32 CostGold, F
     {
         OutReason = TEXT("워프 도착 지점을 준비할 수 없습니다.");
         return false;
+    }
+    if (bRecoveringHome)
+    {
+        const FVector At = ArrivalTransform.GetLocation();
+        const auto* Capsule = Player->GetCapsuleComponent();
+        const float HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
+        FHitResult Ground;
+        const FCollisionQueryParams Query(SCENE_QUERY_STAT(UnstuckHomeGround), false, Player);
+        const FCollisionObjectQueryParams GroundObjects(ECC_WorldStatic);
+        if (!Player->GetWorld()->LineTraceSingleByObjectType(Ground, At, At - FVector(0, 0, HalfHeight + 120), GroundObjects, Query) ||
+            !Player->GetCharacterMovement()->IsWalkable(Ground))
+        {
+            OutReason = TEXT("The home arrival anchor has no walkable ground.");
+            return false;
+        }
+        const float Clearance = Capsule->GetScaledCapsuleRadius() * (1.f / Ground.ImpactNormal.Z - 1.f) + 3.f;
+        ArrivalTransform.SetLocation(Ground.ImpactPoint + FVector(0, 0, HalfHeight + Clearance));
     }
 
     const FICWorldState Snapshot = State->ExportState();
@@ -208,6 +245,7 @@ bool UICPartyWarpComponent::WarpParty(FName DestinationWarpID, int32 CostGold, F
         const FTransform CompanionBefore = Companion ? FTransform(Companion->GetActorRotation(), Companion->GetActorLocation()) : FTransform::Identity;
         if (!Companion || !Spawns->FindSafePartyPlacement(Pair.Key, Placement) || !Companion->TeleportTo(Placement.GetLocation(), Placement.Rotator()))
         {
+            if (bRecoveringHome) continue;
             for (const FMovedCompanion& Moved : MovedCompanions)
                 if (IsValid(Moved.Character)) Moved.Character->TeleportTo(Moved.Before.GetLocation(), Moved.Before.Rotator());
             Player->TeleportTo(PlayerBefore.GetLocation(), PlayerBefore.Rotator());
@@ -218,7 +256,7 @@ bool UICPartyWarpComponent::WarpParty(FName DestinationWarpID, int32 CostGold, F
         MovedCompanions.Add({Companion, CompanionBefore});
     }
 
-    // Positions are persisted only after every actor reached the destination.
+    // Record the destination after actors have been placed.
     if (!State->SetPlayerTransform(Player->GetActorLocation(), Player->GetActorRotation()))
     {
         OutReason = TEXT("플레이어 위치를 저장하지 못했습니다.");
@@ -227,7 +265,7 @@ bool UICPartyWarpComponent::WarpParty(FName DestinationWarpID, int32 CostGold, F
     for (const FMovedCompanion& Moved : MovedCompanions)
         if (IsValid(Moved.Character)) IICStateParticipant::Execute_FlushToWorldState(Moved.Character, State);
 
-    if (!State->SetPlayerGold(Snapshot.Gold - CostGold))
+    if (!bRecoveringHome && !State->SetPlayerGold(Snapshot.Gold - CostGold))
     {
         OutReason = TEXT("워프 비용을 처리하지 못했습니다.");
         return false;

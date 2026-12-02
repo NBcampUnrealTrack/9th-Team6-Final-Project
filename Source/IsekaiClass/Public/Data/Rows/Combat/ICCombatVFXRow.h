@@ -44,6 +44,8 @@ struct ISEKAICLASS_API FICCombatVFXRow : public FTableRowBase
     UPROPERTY(EditAnywhere,BlueprintReadWrite) TSoftObjectPtr<USoundBase> ReleaseSound;
     UPROPERTY(EditAnywhere,BlueprintReadWrite) bool bCastAtTarget=false;
     UPROPERTY(EditAnywhere,BlueprintReadWrite) bool bImpactFollowsTarget=false;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite) bool bImpactAtFeet=false;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite) bool bCompactNearbyImpact=false;
     UPROPERTY(EditAnywhere,BlueprintReadWrite) float SlashSlope=.22f;
     /** Normal sword afterimages follow the live blade instead of drawing a fixed damage cone. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite) bool bFollowWeaponSwing=false;

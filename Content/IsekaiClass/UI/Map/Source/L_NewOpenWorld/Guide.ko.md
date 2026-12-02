@@ -4,7 +4,7 @@
 
 [독립 미리보기](Preview.html)에서 [양피지 세계지도](Settlement_Contour_Western_Layout.png)의 17개 지역을 눌러 확대할 수 있다. 전체 지도 버튼 또는 Esc로 돌아간다. 언리얼 실측 탭에서는 이동 범위와 표시한 길을 켤 수 있다. [길 표시](Routes.js)는 실측 사진에 그린 빨간 경로와 분기점을 같은 좌표계에서 추출한 결과다.
 
-[Survey.png](Survey.png)는 언리얼에서 `L_NewOpenWorld`의 서브레벨 18개를 연 상태로 찍은 탑다운 캡처다. 지형 전체를 담은 2,040 × 1,360 PNG이며 길 표시에 사용할 수 있다. [Projection.json](Projection.json)의 월드 좌표와 UV는 이 캡처 기준이다.
+[Projection.json](Projection.json)은 `L_NewOpenWorld` 서브레벨 18개를 기준으로 만든 2,040 × 1,360 실측 좌표를 담는다. 실측 탭에서는 이 좌표를 사용해 지역 경계와 이동 경로를 표시한다. 시골마을 항공샷은 [아틀라스의 NPC 일과·동선](../../../../../../Docs/Scenario/ProductionAtlas/NPC_일과_동선.html)에서 볼 수 있다.
 
 [지역별 이동 범위](WalkableAreas.js)는 실측 좌표에서 지면 충돌과 경사를 25m 간격으로 확인한 뒤 연결된 구역이다. 미리보기의 실측 탭과 제작 아틀라스가 함께 사용한다. 좁은 다리와 단차의 실제 통과 여부는 플레이에서 확인한다.
 

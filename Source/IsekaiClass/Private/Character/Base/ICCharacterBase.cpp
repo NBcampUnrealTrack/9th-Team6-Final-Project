@@ -39,7 +39,7 @@ void AICCharacterBase::UpdatePresentationTransform(float GroundOffsetCm, const F
         bSleepPresentation=Sleeping;
     }
     const auto* Life=FindComponentByClass<UICPlayerLifeComponent>();
-    const bool HideWeapon=Sleeping||bWeaponSheathed||(Life&&Life->IsWorking());
+    const bool HideWeapon=Sleeping||bWeaponSheathed||(Life&&(Life->IsWorking()||Life->IsSeated()));
     if(EquippedWeaponActor&&EquippedWeaponActor->IsHidden()!=HideWeapon)EquippedWeaponActor->SetActorHiddenInGame(HideWeapon);
 }
 AICCharacterBase::AICCharacterBase()

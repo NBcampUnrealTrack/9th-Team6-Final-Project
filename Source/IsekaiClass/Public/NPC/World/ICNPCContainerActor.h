@@ -51,6 +51,7 @@ public:
 
     UFUNCTION(BlueprintPure, Category="IC|NPC Container")
     bool CanAccessContainer(const AICPlayerController* Requester) const;
+    bool CollectStock(AICPlayerController* Controller);
 
     virtual bool TryInteract_Implementation(AICPlayerController* Controller) override;
 };

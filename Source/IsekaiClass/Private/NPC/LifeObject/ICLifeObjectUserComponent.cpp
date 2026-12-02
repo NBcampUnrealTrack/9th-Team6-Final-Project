@@ -14,9 +14,11 @@
 #include "Time/ICTimeSubsystem.h"
 #include "SmartObjectSubsystem.h"
 #include "Animation/AnimMontage.h"
+#include "Animation/AnimInstance.h"
 #include "AIController.h"
 #include "GameFramework/Character.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -82,11 +84,34 @@ bool UICLifeObjectUserComponent::ResolveAnchor(FName AnchorID, FTransform& OutTr
     return Spawns && !AnchorID.IsNone() && Spawns->ResolveLoadedAnchor(AnchorID, OutTransform);
 }
 
-double UICLifeObjectUserComponent::GetPlaySecond() const
+double UICLifeObjectUserComponent::GetClockPlaySecond() const
 {
     const UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     if (const UICTimeSubsystem* Time = GI ? GI->GetSubsystem<UICTimeSubsystem>() : nullptr) return Time->GetClock().PlaySecond;
     return GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+}
+
+double UICLifeObjectUserComponent::GetPlaySecond() const
+{
+    return (DialogueStartedAt >= 0.0 ? DialogueStartedAt : GetClockPlaySecond()) - DialogueSeconds;
+}
+
+void UICLifeObjectUserComponent::SetDialoguePaused(bool bPaused)
+{
+    if (bPaused == (DialogueStartedAt >= 0.0)) return;
+    if (bPaused) DialogueStartedAt = GetClockPlaySecond();
+    else
+    {
+        DialogueSeconds += FMath::Max(0.0, GetClockPlaySecond() - DialogueStartedAt);
+        DialogueStartedAt = -1.0;
+    }
+
+    const ACharacter* Character = Cast<ACharacter>(GetOwner());
+    UAnimInstance* Anim = Character ? Character->GetMesh()->GetAnimInstance() : nullptr;
+    UAnimMontage* Montage = PlayingMontage.Get();
+    if (!Anim || !Montage) return;
+    if (bPaused) Anim->Montage_Pause(Montage);
+    else Anim->Montage_Resume(Montage);
 }
 
 void UICLifeObjectUserComponent::Say(const FString& Message, const FColor& /*Color*/) const
@@ -334,6 +359,13 @@ bool UICLifeObjectUserComponent::PlayPresentation()
     AICLifeObjectActor* Object = ClaimedObject.Get();
     ACharacter* Character = Cast<ACharacter>(GetOwner());
     if (!bUsing || !Object || !Character) return false;
+
+    if (auto* SeatMontage = Object->ResolveSeatMontage(*Character);
+        SeatMontage && Character->PlayAnimMontage(SeatMontage) > 0.f)
+    {
+        PlayingMontage = SeatMontage;
+        return true;
+    }
 
     const FICLifeSlotPresentation* Presentation = Object->FindActorPresentation(ClaimedSlotIndex);
     if (!Presentation)

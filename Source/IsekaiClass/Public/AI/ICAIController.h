@@ -60,6 +60,7 @@ protected:
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="IC|AI") TObjectPtr<UStateTreeAIComponent> ScheduleRunner;
 private:
     bool bExecutionReady=false,bUsesAuthoredTree=false,bInteractionHold=false;
+    FAIRequestID DialogueMoveRequest;
     double NextDecisionAt=0,NextMonsterActionAt=0;
     TWeakObjectPtr<class AICCharacterBase> Target;
     TWeakObjectPtr<AICCharacterBase> OrderedTarget;

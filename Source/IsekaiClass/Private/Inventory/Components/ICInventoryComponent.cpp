@@ -75,7 +75,8 @@ int32 UICInventoryComponent::Insert(FPlayerContainer& C, FName ID, int32 Count, 
     const int32 Limit = D->Kind == EPlayerItemKind::Equipment ? 1 : FMath::Clamp(D->StackLimit, 1, 99);
     int32 Left = Count;
     if (Limit > 1) for (auto& S : C.Slots) if (S.ItemID == ID && !S.bLocked && S.Count < Limit
-        &&(!Original||(S.Grade==Original->Grade&&S.Upgrade==Original->Upgrade&&S.OwnerID==Original->OwnerID&&S.Options.OrderIndependentCompareEqual(Original->Options))))
+        && (Original ? S.Grade==Original->Grade&&S.Upgrade==Original->Upgrade&&S.OwnerID==Original->OwnerID&&S.Options.OrderIndependentCompareEqual(Original->Options)
+                     : S.Grade==static_cast<int32>(D->DefaultGrade)))
     { const int32 N = FMath::Min(Left, Limit - S.Count); S.Count += N; Left -= N; if (!Left) return Count; }
     for (auto& S : C.Slots) if (S.IsEmpty())
     {
@@ -126,6 +127,17 @@ bool UICInventoryComponent::AddItem(FName ID, int32 Count, bool bAllowPartial)
     if (Added != Count) return Fail(*ICText::Get(TEXT("Native_d90ee7cd79e4")).ToString());
     if (!Commit(Next)) return false;
     UE_LOG(LogICInventory, Log, TEXT("[Inventory.Added] Item=%s Count=%d"),*ID.ToString(),Count);OnLootResult.Broadcast(ID, Count, 0); return true;
+}
+
+bool UICInventoryComponent::AddGradedMaterial(FName ID,int32 Count,EPlayerItemGrade Grade)
+{
+    const auto* Definition = Find(ID);
+    if (!Definition || Definition->Kind != EPlayerItemKind::Material || Count <= 0) return false;
+    FPlayerItemInstance Material;
+    Material.ItemID = ID;
+    Material.Grade = static_cast<int32>(Grade);
+    auto Next = GetSnapshot();
+    return Insert(Next.Bag,ID,Count,&Material) == Count && Commit(Next);
 }
 
 int32 UICInventoryComponent::CountItem(FName ID) const
@@ -535,6 +547,54 @@ bool UICInventoryComponent::TransferAmount(FName ID,int32 Index,int32 Count,bool
     for(auto& Quick:Next.QuickSlots)if(!Quick.IsNone()&&!Next.Bag.Slots.ContainsByPredicate([&](const auto& Value){return Value.ItemID==Quick&&!Value.IsEmpty();}))Quick=NAME_None;
     if(!Commit(Next)){Reason=NSLOCTEXT("ICStorage","Changed","아이템 상태가 변경되었습니다. 다시 선택하세요.");return false;}return true;
 }
+
+bool UICInventoryComponent::CollectStorageContents(FName ContainerID, TArray<FICItemAmount>& Received, FText& Reason)
+{
+    Received.Reset();
+    Reason = FText::GetEmpty();
+    if (WorldState && !WorldState->FlushParticipants()) return false;
+    auto Next = GetSnapshot();
+    auto* Box = Next.Storage.Find(ContainerID);
+    bool bHasItems = false;
+    if (Box)
+    {
+        for (auto& Slot : Box->Slots)
+        {
+            if (Slot.IsEmpty() || Slot.bLocked) continue;
+            const auto* Definition = Find(Slot.ItemID);
+            if (!Definition || Definition->Kind == EPlayerItemKind::Quest) continue;
+            bHasItems = true;
+            const int32 Added = Insert(Next.Bag, Slot.ItemID, Slot.Count, &Slot);
+            if (Added <= 0) continue;
+
+            if (auto* Existing = Received.FindByPredicate([ID = Slot.ItemID](const FICItemAmount& Amount)
+                { return Amount.ItemID == ID; }))
+                Existing->Count += Added;
+            else
+            {
+                auto& Amount = Received.AddDefaulted_GetRef();
+                Amount.ItemID = Slot.ItemID;
+                Amount.Count = Added;
+            }
+
+            Slot.Count -= Added;
+            if (Slot.Count == 0) Slot = FPlayerItemInstance();
+            else if (auto* Split = Next.Bag.Slots.FindByPredicate([InstanceID = Slot.InstanceID](const FPlayerItemInstance& Item)
+                { return Item.InstanceID == InstanceID; }))
+                Split->InstanceID = FGuid::NewGuid();
+        }
+    }
+    if (Received.IsEmpty())
+    {
+        Reason = bHasItems ? ICText::Get(TEXT("Life_BagFull")) : NSLOCTEXT("ICFurniture", "EmptyHint", "가구 · 비어 있음");
+        return false;
+    }
+    if (Commit(Next)) return true;
+    Received.Reset();
+    Reason = NSLOCTEXT("ICStorage", "Changed", "아이템 상태가 변경되었습니다. 다시 선택하세요.");
+    return false;
+}
+
 bool UICInventoryComponent::SetHomeStorageStage(int32 Stage)
 {return Stage==1&&GetSnapshot().Storage.Contains(TEXT("PlayerHome"))&&GetSnapshot().Storage.FindChecked(TEXT("PlayerHome")).Slots.Num()==40;}
 
@@ -561,8 +621,16 @@ bool UICInventoryComponent::ValidateSnapshot(const FICInventoryState& Snapshot) 
         if(D->Kind==EPlayerItemKind::Equipment)
         {
             const auto* Gear=Service?Service->Find<FICEquipmentRow>(D->EquipmentID,R):nullptr;
-            const auto* Rules=Gear?Service->Find<FICEnhancementRow>(Gear->EnhancementID,R):nullptr;
-            if(!Gear || !Rules || Gear->ItemID!=D->ID || Gear->Slot!=D->EquipSlot || Item.Upgrade>Rules->MaximumLevel)return false;
+            if (!Gear || Gear->ItemID != D->ID || Gear->Slot != D->EquipSlot) return false;
+            if (Gear->EnhancementID.IsNone())
+            {
+                if (Item.Upgrade != 0) return false;
+            }
+            else
+            {
+                const auto* Rules = Service->Find<FICEnhancementRow>(Gear->EnhancementID,R);
+                if (!Rules || Item.Upgrade > Rules->MaximumLevel) return false;
+            }
             for(const auto& O:Item.Options)
             {
                 const auto* Rule=Service->Find<FICOptionRow>(O.Key,R);

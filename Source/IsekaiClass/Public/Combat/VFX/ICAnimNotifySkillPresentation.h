@@ -21,10 +21,11 @@ struct FICSkillPresentationBeat
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TSoftObjectPtr<USoundBase> Sound;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float Volume = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float Pitch = 1.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bPlayDuringGameplay = false;
 };
 
-/** The montage preview has its own presentation. Gameplay uses combat cues and confirmed hits. */
-UCLASS(meta=(DisplayName="IC Skill Presentation Preview"))
+/** Motion effects use montage timing. Impact effects use the gameplay cue on the affected actor. */
+UCLASS(meta=(DisplayName="IC Skill Presentation"))
 class ISEKAICLASS_API UICAnimNotifySkillPresentation : public UAnimNotify
 {
     GENERATED_BODY()

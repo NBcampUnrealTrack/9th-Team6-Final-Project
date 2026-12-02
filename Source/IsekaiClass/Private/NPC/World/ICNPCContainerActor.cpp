@@ -1,9 +1,11 @@
 #include "NPC/World/ICNPCContainerActor.h"
+#include "NPC/World/ICNPCStorageProductionSubsystem.h"
 
 #include "Core/Controller/ICPlayerController.h"
 #include "Debug/ICLog.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Inventory/Actors/ICChestPresentationComponent.h"
+#include "Inventory/Components/ICInventoryComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Inventory/Rewards/ICRewardService.h"
@@ -44,7 +46,8 @@ bool AICNPCContainerActor::TryInteract_Implementation(AICPlayerController* Contr
 
     // The generic inventory layer owns item movement and persistence. It receives
     // only this container's stable ID; NPC access policy stays in this actor.
-    if(!bPickupOnly)return ChestPresentation->OpenForPlayer(Controller,ContainerID,false);
+    if (!bPickupOnly)
+        return ChestPresentation->OpenForPlayer(Controller, ContainerID, false, true);
     if(!IsFurnitureLootAvailable()){Controller->ShowLocalized(NSLOCTEXT("ICFurniture","Empty","이미 확인한 가구입니다."));return true;}
     auto* Table=FurnitureLootTable.LoadSynchronous();const auto* Row=Table?Table->FindRow<FICFurnitureLootRow>(FurnitureLootRow,TEXT("Furniture"),false):nullptr;
     auto* State=Controller->GetWorldState();auto* GI=GetGameInstance();if(!Row||!State||!GI||!State->FlushParticipants())return false;
@@ -55,6 +58,21 @@ bool AICNPCContainerActor::TryInteract_Implementation(AICPlayerController* Contr
     Next.FurnitureLootReadyAt.Add(Key,Row->RefillGameMinutes>0?Clock->GetClock().GameMinute+Row->RefillGameMinutes:-1.);
     if(!State->CommitGameplayTransaction(Next,Receipt))return false;
     if(!Received.IsEmpty())State->OnItemsReceived.Broadcast(Received);return true;
+}
+
+bool AICNPCContainerActor::CollectStock(AICPlayerController* Controller)
+{
+    if (!CanAccessContainer(Controller) || !Controller->GetInventory()) return false;
+    GetGameInstance()->GetSubsystem<UICNPCStorageProductionSubsystem>()->SettleCurrentMinute();
+    TArray<FICItemAmount> Received;
+    FText Reason;
+    if (Controller->GetInventory()->CollectStorageContents(ContainerID, Received, Reason))
+    {
+        Controller->GetWorldState()->OnItemsReceived.Broadcast(Received);
+        return true;
+    }
+    if (!Reason.IsEmpty()) Controller->ShowLocalized(Reason);
+    return false;
 }
 bool AICNPCContainerActor::IsFurnitureLootAvailable() const
 {

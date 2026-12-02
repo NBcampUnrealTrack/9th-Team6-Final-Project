@@ -2,8 +2,11 @@
 #include "UI/Framework/ICInputPresentation.h"
 #include "UI/Framework/ICWidgetTemplates.h"
 #include "UI/Settings/ICSettingsLayout.h"
+#include "UI/Settings/ICUnstuckWidget.h"
+#include "UI/Management/ICUIManagerSubsystem.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Framework/ICUITheme.h"
+#include "UI/Framework/ICText.h"
 #include "Components/Border.h"
 #include "Components/ScrollBox.h"
 #include "Settings/ICGameUserSettings.h"
@@ -24,8 +27,13 @@
 #include "Components/SizeBox.h"
 #include "InputMappingContext.h"
 #include "InputAction.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "HAL/PlatformTime.h"
+#include "Components/EditableTextBox.h"
+#include "Data/Rows/Settings/ICCouponRow.h"
+#include "Inventory/Components/ICInventoryComponent.h"
+#include "World/State/ICWorldStateSubsystem.h"
 #define LOCTEXT_NAMESPACE "ICSettings"
 
 void UICSettingBinding::SliderChanged(float Value){if(Owner)Owner->ChangeOption(ID,Value);}
@@ -40,6 +48,7 @@ void UICSettingBinding::Clicked()
     else if(ID==TEXT("Reset"))Owner->ResetOptions();
     else if(ID==TEXT("KeepDisplay"))Owner->KeepDisplay();
     else if(ID==TEXT("RevertDisplay"))Owner->RevertDisplay();
+    else if(ID==TEXT("Unstuck"))Owner->OpenUnstuck();
     else if(ID==TEXT("Close"))Owner->Close();
 }
 UICSettingBinding* UICSettingsWidget::Bind(UWidget* Control,FName ID)
@@ -61,9 +70,11 @@ void UICSettingsWidget::NativeOnInitialized()
     for(int32 I=0;I<ICSettingsLayout::Tabs().Num();++I)
         if(auto* Button=Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_SettingsTab_%d"),I)))))
         {auto* Binding=Bind(Button,TEXT("Tab"));Binding->Tab=I;Button->OnClicked.AddDynamic(Binding,&UICSettingBinding::Clicked);}
-    for(const TCHAR* ID:{TEXT("Apply"),TEXT("Reset"),TEXT("KeepDisplay"),TEXT("RevertDisplay"),TEXT("Close")})
+    for(const TCHAR* ID:{TEXT("Apply"),TEXT("Reset"),TEXT("KeepDisplay"),TEXT("RevertDisplay"),TEXT("Unstuck"),TEXT("Close")})
         if(auto* Button=Cast<UButton>(GetWidgetFromName(FName(*(FString(TEXT("BTN_"))+ID)))))
         {auto* Binding=Bind(Button,ID);Button->OnClicked.AddDynamic(Binding,&UICSettingBinding::Clicked);}
+    if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_Coupon"))))
+        Button->OnClicked.AddUniqueDynamic(this,&ThisClass::RedeemCoupon);
 }
 void UICSettingsWidget::NativeConstruct()
 {
@@ -84,6 +95,78 @@ void UICSettingsWidget::ReadCurrent()
     BeforeMonitor=Displays.IsValidIndex(MonitorIndex)?Displays[MonitorIndex].Device:Settings->MonitorDevice;
     RefreshHz=Settings->MonitorRefreshRate>0?Settings->MonitorRefreshRate:Displays.IsValidIndex(MonitorIndex)?Displays[MonitorIndex].Current.Hz:60;
     BeforeHz=RefreshHz;
+}
+
+void UICSettingsWidget::RedeemCoupon()
+{
+    auto* PC = Cast<AICPlayerController>(GetOwningPlayer());
+    auto* Field = Cast<UEditableTextBox>(GetWidgetFromName(TEXT("Edit_Coupon")));
+    if (!PC || !Field || bPreview || !PC->bCreated || PC->IsMainMenuLevel() || !PC->GetInventory() || !PC->GetWorldState())
+    {
+        Status(LOCTEXT("CouponPlayOnly","게임에 들어간 뒤 쿠폰을 사용할 수 있습니다."));
+        return;
+    }
+    const FString Code = Field->GetText().ToString().TrimStartAndEnd();
+    if (Code.IsEmpty() || Code.Len() > 40)
+    {
+        Status(LOCTEXT("CouponEnterCode","쿠폰 코드를 입력하세요."));
+        return;
+    }
+    const auto* Table = LoadObject<UDataTable>(nullptr,
+        TEXT("/Game/IsekaiClass/Data/DataTable/Settings/DT_IC_Coupon.DT_IC_Coupon"));
+    if (!Table || Table->GetRowStruct() != FICCouponRow::StaticStruct()) return;
+    auto* State = PC->GetWorldState();
+    auto* Inventory = PC->GetInventory();
+    if (!State->FlushParticipants()) return;
+    auto Next = State->ExportState();
+    for (const auto& Entry:Table->GetRowMap())
+    {
+        const auto* Rule = reinterpret_cast<const FICCouponRow*>(Entry.Value);
+        if (!Rule || !Rule->bEnabled || !Rule->Code.Equals(Code,ESearchCase::IgnoreCase)) continue;
+        const FString Expiration = Rule->ExpiresAtUtc.TrimStartAndEnd();
+        if (!Expiration.IsEmpty())
+        {
+            FDateTime ExpiresAt;
+            if (!Expiration.EndsWith(TEXT("Z"), ESearchCase::CaseSensitive) ||
+                !FDateTime::ParseIso8601(*Expiration, ExpiresAt))
+            {
+                Status(ICText::Get(TEXT("CouponInvalidExpiry")));
+                return;
+            }
+            if (FDateTime::UtcNow() >= ExpiresAt)
+            {
+                Status(ICText::Get(TEXT("CouponExpired")));
+                return;
+            }
+        }
+        const FName ClaimKey(*(TEXT("Coupon.") + Entry.Key.ToString()));
+        if (Next.ProgressionStages.Contains(ClaimKey))
+        {
+            Status(LOCTEXT("CouponUsed","이미 받은 쿠폰입니다."));
+            return;
+        }
+        auto* Staging = NewObject<UICInventoryComponent>();
+        Staging->BeginStaging(Inventory->GetDefinitions(),Next.Job);
+        if (!Staging->ApplySnapshot(Next.Inventory)) return;
+        for (const auto& Item:Rule->Items)
+            if (Item.Count <= 0 || !Staging->AddItem(Item.ItemID,Item.Count,false))
+            {
+                Status(LOCTEXT("CouponNoRoom","가방에 공간이 부족합니다."));
+                return;
+            }
+        Next.Inventory = Staging->GetSnapshot();
+        if (Rule->Gold < 0 || int64(Next.Gold)+Rule->Gold > MAX_int32) return;
+        Next.Gold += Rule->Gold;
+        Next.ProgressionStages.Add(ClaimKey,1);
+        if (State->CommitGameplayTransaction(Next,FGuid::NewGuid()))
+        {
+            Field->SetText(FText::GetEmpty());
+            State->OnItemsReceived.Broadcast(Rule->Items);
+            Status(LOCTEXT("CouponSuccess","쿠폰 보상을 지급했습니다."));
+        }
+        return;
+    }
+    Status(LOCTEXT("CouponNotFound","사용 가능한 쿠폰을 찾지 못했습니다."));
 }
 void UICSettingsWidget::SelectTab(int32 Index)
 {
@@ -155,6 +238,12 @@ void UICSettingsWidget::RefreshControls()
     {const FString* Override=DraftKeys.Find(Binding->KeyID);Key->SetSelectedKey(FInputChord(Override?FKey(**Override):Binding->DefaultKey));}
     for(const TCHAR* Name:{TEXT("BTN_KeepDisplay"),TEXT("BTN_RevertDisplay")})if(auto* Button=GetWidgetFromName(Name))if(auto* Parent=Button->GetParent())Parent->SetVisibility(bPreview?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
     for(const TCHAR* Name:{TEXT("BTN_Apply"),TEXT("BTN_Reset")})if(auto* Button=GetWidgetFromName(Name))Button->SetIsEnabled(!bPreview);
+    if (auto* Button = GetWidgetFromName(TEXT("BTN_Unstuck")))
+    {
+        const auto* PC = Cast<AICPlayerController>(GetOwningPlayer());
+        const bool bInPlay = PC && PC->bCreated && PC->GetPawn() && !PC->IsMainMenuLevel() && !PC->IsDead();
+        if (auto* Frame = Button->GetParent()) Frame->SetVisibility(bInPlay && !bPreview ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    }
     if(auto* Body=GetWidgetFromName(TEXT("SettingsBody")))Body->SetIsEnabled(!bPreview);
     RefreshNavigation();
 }
@@ -315,6 +404,20 @@ void UICSettingsWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
 }
 void UICSettingsWidget::NativeDestruct(){if(bPreview)RevertDisplay();Super::NativeDestruct();}
 void UICSettingsWidget::Close(){if(bPreview)RevertDisplay();if(auto* PC=Cast<AICPlayerController>(GetOwningPlayer()))PC->CloseSessionMenu();}
+
+void UICSettingsWidget::OpenUnstuck()
+{
+    auto* PC = Cast<AICPlayerController>(GetOwningPlayer());
+    if (bPreview || !PC || PC->Menu != TEXT("Settings") || !PC->bCreated || !PC->GetPawn() ||
+        PC->IsMainMenuLevel() || PC->IsDead() || PC->bInEvent || (UnstuckScreen.IsValid() && UnstuckScreen->GetParent())) return;
+
+    auto* LocalPlayer = GetOwningLocalPlayer();
+    auto* UI = LocalPlayer ? LocalPlayer->GetSubsystem<UICUIManagerSubsystem>() : nullptr;
+    if (!UI) return;
+    if (auto* Screen = ICWidgetTemplates::Create<UICUnstuckWidget>(this, TEXT("WBP_IC_Unstuck")); Screen && UI->OpenScreen(Screen, true, 1050))
+        UnstuckScreen = Screen;
+}
+
 FReply UICSettingsWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event)
 {
     for(const auto& Binding:KeyBindings)if(const auto* Key=Cast<UInputKeySelector>(Binding->Control);Key&&Key->GetIsSelectingKey())return Super::NativeOnPreviewKeyDown(Geometry,Event);
@@ -336,7 +439,7 @@ namespace
 TArray<UButton*> SettingsFooter(UICSettingsWidget* Widget)
 {
     TArray<UButton*> Out;
-    for(const auto* Name:{TEXT("BTN_Reset"),TEXT("BTN_Apply"),TEXT("BTN_KeepDisplay"),TEXT("BTN_RevertDisplay"),TEXT("BTN_Close")})
+    for(const auto* Name:{TEXT("BTN_Reset"),TEXT("BTN_Apply"),TEXT("BTN_KeepDisplay"),TEXT("BTN_RevertDisplay"),TEXT("BTN_Unstuck"),TEXT("BTN_Close")})
         if(auto* Button=Cast<UButton>(Widget->GetWidgetFromName(Name));Button&&Button->IsVisible()&&Button->GetIsEnabled()&&(!Button->GetParent()||Button->GetParent()->IsVisible()))Out.Add(Button);
     return Out;
 }

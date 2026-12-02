@@ -4,6 +4,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Player/Character/ICPlayerCharacter.h"
+#include "Engine/GameInstance.h"
+#include "Quest/ICQuestSubsystem.h"
+#include "UI/Framework/ICText.h"
 #include "World/Warp/ICPartyWarpComponent.h"
 #include "World/ICAtlasCatalog.h"
 
@@ -32,6 +35,12 @@ TArray<FString> AICWarpStone::GetAtlasRegionOptions() const
 
 bool AICWarpStone::TryInteract_Implementation(AICPlayerController* Controller)
 {
+    if (const auto* Quests = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICQuestSubsystem>() : nullptr;
+        Controller && Quests && !Quests->GetActiveTradeQuest().IsNone())
+    {
+        Controller->ShowLocalized(ICText::Get(TEXT("Trade_PortalsLocked")));
+        return true;
+    }
     FString Reason;
     AICPlayerCharacter* Player = Controller ? Cast<AICPlayerCharacter>(Controller->GetPawn()) : nullptr;
     const FName DestinationID = GetEffectiveWarpID();

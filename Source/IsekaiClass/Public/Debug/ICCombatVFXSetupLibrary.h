@@ -18,6 +18,8 @@ public:
     UFUNCTION(BlueprintCallable,Category="IC|Editor")
     static UNiagaraSystem* DuplicateCombatNiagara(const FString& Path,UNiagaraSystem* Source);
     UFUNCTION(BlueprintCallable,Category="IC|Editor")
+    static UNiagaraSystem* CreateSkillChoreographyLayer(const FString& Path, FName Shape, float Variant, FLinearColor Color, float Duration);
+    UFUNCTION(BlueprintCallable,Category="IC|Editor")
     static UNiagaraSystem* CreateSimpleSwordSlash(const FString& Path,UNiagaraSystem* Source,UStaticMesh* SlashMesh,UMaterialInterface* Material);
     UFUNCTION(BlueprintPure,Category="IC|Editor")
     static bool IsCombatNiagaraReady(UNiagaraSystem* System);

@@ -3,36 +3,50 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="이세계클래스 NPC 설정, VRoid 정면 외형, 시나리오 출연, 지역 제작과 몬스터 밸런스">
+  <meta name="description" content="이세계클래스 세계지도와 새 생활·제작 콘텐츠">
   <title>이세계클래스 제작 아틀라스</title>
-  <link rel="stylesheet" href="style.css?v=project-overview">
-  <link rel="stylesheet" href="ui-system-options.css">
+  <link rel="stylesheet" href="style.css?v=field-combat">
+  <link rel="stylesheet" href="ui-system-options.css?v=feature-directory">
+  <link rel="stylesheet" href="ui-game-stills.css">
   <link rel="stylesheet" href="cast-candidates.css">
-  <script defer src="atlas-data.js?v=player-choice"></script>
+  <link rel="stylesheet" href="asset-review.css?v=meshy-staves">
+  <link rel="stylesheet" href="npc-routes.css">
+  <link rel="stylesheet" href="content-plan.css">
+  <link rel="stylesheet" href="life-rebuild.css">
+  <script defer src="atlas-data.js?v=player-choice-meshy"></script>
   <script defer src="story-revision.js?v=player-choice"></script>
   <script defer src="campaign-quests.js?v=world-quests"></script>
   <script defer src="leon-companions.js"></script>
   <script defer src="combat-progression.js?v=pet-balance"></script>
-  <script defer src="regional-progression.js"></script>
+  <script defer src="regional-progression.js?v=meshy-staves"></script>
+  <script defer src="combat-field-roster.js?v=regional-looks"></script>
   <script defer src="world-layout.js?v=meadow"></script>
   <script defer src="../../../../Content/IsekaiClass/UI/Map/Source/L_NewOpenWorld/Routes.js"></script>
   <script defer src="../../../../Content/IsekaiClass/UI/Map/Source/L_NewOpenWorld/WalkableAreas.js"></script>
   <script defer src="../../../../Content/IsekaiClass/UI/Map/Source/L_NewOpenWorld/RegionFeatures.js?v=western-layout"></script>
   <script defer src="world-candidates.js?v=meadow"></script>
   <script defer src="dragon-bosses.js?v=terrain17"></script>
-  <script defer src="dragon-encounters.js?v=region3"></script>
-  <script defer src="weapon-variants.js"></script>
-  <script defer src="skill-library.js?v=shorts40-palette"></script>
+  <script defer src="dragon-encounters.js?v=regional-looks"></script>
+  <script defer src="weapon-variants.js?v=meshy-staves"></script>
+  <script defer src="skill-library.js?v=sample-vfx-360"></script>
+  <script defer src="skill-video-review.js?v=skill-showcase"></script>
   <script defer src="art-data.js?v=interregion-story"></script>
   <script defer src="vroid-design.js?v=yunseo"></script>
-  <script defer src="atlas-catalog.js?v=yunseo"></script>
-  <script defer src="world-life.js?v=1"></script>
+  <script defer src="atlas-catalog.js?v=yunseo-meshy"></script>
+  <script defer src="ore-photos.js"></script>
+  <script defer src="world-life.js?v=ore-photos"></script>
   <script defer src="world-economy.js?v=1"></script>
   <script defer src="world-quest-arcs.js?v=1"></script>
   <script defer src="world-quests.js?v=1"></script>
-  <script defer src="game-ui-data.js"></script>
+  <script defer src="game-ui-data.js?v=settings-screens"></script>
   <script defer src="ui-system-options.js"></script>
-  <script defer src="ui-system-preview.js"></script>
+  <script defer src="ui-game-stills.js"></script>
+  <script defer src="ui-system-game-preview.js"></script>
+  <script defer src="ui-extra-data.js"></script>
+  <script defer src="ui-title-themes.js?v=game-stills"></script>
+  <script defer src="ui-title-simple-themes.js"></script>
+  <script defer src="ui-progression-data.js"></script>
+  <script defer src="ui-extra-view.js?v=game-stills"></script>
   <script defer src="cast-classmates.js"></script>
   <script defer src="cast-main-npcs.js"></script>
   <script defer src="cast-regional-npcs.js"></script>
@@ -40,8 +54,26 @@
   <script defer src="cast-research.js"></script>
   <script defer src="cast-candidate-view.js"></script>
   <script defer src="world-map-interaction.js?v=atlas-fog-zoom-label"></script>
-  <script defer src="project-overview.js?v=ui-systems"></script>
-  <script defer src="app.js?v=cast-candidates"></script>
+  <script defer src="asset-review-data.js?v=meshy-staves"></script>
+  <script defer src="life-rebuild-regions.js"></script>
+  <script defer src="life-region-revision.js"></script>
+  <script defer src="life-expansion-crops.js"></script>
+  <script defer src="life-field-crops.js"></script>
+  <script defer src="life-expansion-housing.js"></script>
+  <script defer src="life-expansion-recipes.js"></script>
+  <script defer src="life-rebuild.js"></script>
+  <script defer src="life-quality-plan.js"></script>
+  <script defer src="house-mesh-gallery.js"></script>
+  <script defer src="woodcutting-gallery.js"></script>
+  <script defer src="workshop-balance.js?v=regional-joinery"></script>
+  <script defer src="workshop-build-photos.js"></script>
+  <script defer src="life-rebuild-view.js?v=quality-plan"></script>
+  <script defer src="asset-review.js?v=meshy-staves"></script>
+  <script defer src="assets/npc-routes/catalog.js"></script>
+  <script defer src="npc-routes.js"></script>
+  <script defer src="content-plan-data.js?v=play-review"></script>
+  <script defer src="content-plan.js"></script>
+  <script defer src="app.js?v=feature-directory"></script>
 </head>
 <body>
   <a href="#main" class="skip" id="skip-content">본문으로</a>
@@ -49,12 +81,12 @@
     <div class="wrap header-inner">
       <a class="brand" href="#world" aria-label="이세계클래스 제작 아틀라스"><span class="symbol" aria-hidden="true">✧</span><span>이세계클래스<small>ISEKAI CLASS</small></span></a>
       <nav aria-label="제작 메뉴">
-        <a href="#overview" data-group="overview">기획·반영</a>
+        <a href="#content-plan" data-group="content-plan">콘텐츠 추가</a>
         <a href="#world" data-group="world">지도</a>
         <a href="#plan" data-group="story">스토리</a>
         <a href="#npc" data-group="characters">캐릭터</a>
-        <a href="#game-ui/systems" data-group="interface">UI</a>
-        <a href="#production/gather" data-group="life">생활·제작</a>
+        <a href="#game-ui" data-group="interface">UI</a>
+        <a href="#production/farm" data-group="life">생활·제작</a>
         <a href="#combat/field" data-group="combat">전투·성장</a>
       </nav>
     </div>
@@ -70,7 +102,7 @@
     <main id="main" tabindex="-1">
       <div id="view"></div>
     </main>
-    <footer><span>ISEKAI CLASS</span><span>메인 스토리 개편 기준 · 수치와 앵커는 제작 참고</span></footer>
+    <footer><span>ISEKAI CLASS</span><span>L_NewOpenWorld · 생활·제작 개편</span></footer>
   </div>
 
   <dialog id="detail" aria-label="상세 보기">

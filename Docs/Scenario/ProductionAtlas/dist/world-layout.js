@@ -22,7 +22,7 @@
   ];
   const regions=originals.map(([title,x,y,land,role,legacy,pool],i)=>{
     const id='R'+(i+1);
-    return {id,title,name:id+'_'+title,x,y,land,role,legacy,pool,image:'assets/world-terrain/'+id+'.png'};
+    return {id,title,name:id+'_'+title,x,y,land,role,legacy,pool};
   });
   const byId=new Map(regions.map(r=>[r.id,r]));
   const legacyIds={R01:'R1',ELF:'R2',FARM:'R4',R02:'R5',R03:'R9',JGL:'R12',R04:'R14',SNW:'R15',FINAL:'R17'};

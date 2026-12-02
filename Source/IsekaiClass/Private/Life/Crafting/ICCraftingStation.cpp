@@ -2,6 +2,7 @@
 #include "UI/Life/ICCraftingStationWidget.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/ChildActorComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
 
@@ -12,6 +13,24 @@ AICCraftingStation::AICCraftingStation()
     Shape->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
     Shape->SetRelativeScale3D(FVector(1.6,1.1,.8));
     Label->SetText(FText::FromString(TEXT("CRAFT [F]")));
+    VisualChild=CreateDefaultSubobject<UChildActorComponent>(TEXT("StationVisual"));
+    VisualChild->SetupAttachment(GetRootComponent());
+}
+void AICCraftingStation::OnConstruction(const FTransform& Transform)
+{
+    Super::OnConstruction(Transform);
+    if (VisualBlueprint.IsNull()) return;
+    if (UClass* Class = VisualBlueprint.LoadSynchronous())
+    {
+        VisualChild->SetChildActorClass(Class);
+        Shape->SetVisibility(false,false);
+        if (auto* Actor = VisualChild->GetChildActor())
+        {
+            FVector Center, Extent;
+            Actor->GetActorBounds(false,Center,Extent);
+            VisualChild->AddWorldOffset(FVector(0,0,GetActorLocation().Z-(Center.Z-Extent.Z)));
+        }
+    }
 }
 bool AICCraftingStation::TryInteract_Implementation(AICPlayerController* Controller)
 {

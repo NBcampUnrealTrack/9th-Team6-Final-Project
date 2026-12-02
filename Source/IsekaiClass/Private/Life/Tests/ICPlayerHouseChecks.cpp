@@ -243,7 +243,7 @@ public:
             if (FPlatformTime::Seconds() < NextCaptureAt) return false;
             if (!bFarmVerified)
             {
-                if (!VerifyFarmWorker(*PC, House, State, *Widget)) return false;
+                VerifyManualFarm(*PC, House, State, *Widget);
                 bFarmVerified = true;
             }
             if (!VerifyPlotPreview(*PC, House, *Widget)) return false;
@@ -554,77 +554,29 @@ private:
         return true;
     }
 
-    bool VerifyFarmWorker(AICPlayerController& PC, AICPlayerHouse& House, UICWorldStateSubsystem& State, UICPlayerHouseWidget& Widget)
+    void VerifyManualFarm(AICPlayerController& PC, AICPlayerHouse& House, UICWorldStateSubsystem& State, UICPlayerHouseWidget& Widget)
     {
-        const FName NPCId(TEXT("NPC_R01_001"));
-        if (FarmPhase == 0)
-        {
-            for (TActorIterator<AICFarmPlot> It(PC.GetWorld()); It; ++It)
-                if (It->GetOwner() == &House) { WorkerPlot = *It; break; }
-            for (TActorIterator<AICNPCBase> It(PC.GetWorld()); It; ++It)
-                if (It->GetCharacterID() == NPCId) { WorkerNPC = *It; break; }
-            if (!Test.TestTrue(TEXT("Find the installed plot and recruited worker"), WorkerPlot.IsValid() && WorkerNPC.IsValid())) return true;
-            const auto* Soil = WorkerPlot->Soil->GetMaterial(0);
-            Test.TestTrue(TEXT("The installed plot reuses the village NPC soil"), Soil && Soil->GetFName() == TEXT("MI_soil_01_Inst"));
-            if (!CaptureDirectory.IsEmpty()) Capture(PC, TEXT("03-farm-plot"));
-            WorkerNPC->SpawnDefaultController();
-            if (!Test.TestNotNull(TEXT("The farm worker has the companion AI controller"), Cast<AICAIController>(WorkerNPC->GetController()))) return true;
-            Widget.Configure(&House);
-            Press(EKeys::Eight);
-            const FVector At = WorkerPlot->Soil->GetComponentLocation() + FVector(0, 0, 12);
-            AimAt(PC, At);
-            PointAt(PC, At);
-            ClickWorld(PC);
-            if (!Test.TestEqual(TEXT("Select the recruited worker with the build UI and click the field"),
-                State.GetPlayerHouse().FarmWorkers.FindRef(FarmID), NPCId)) return true;
-            auto* Save = NewObject<UICSaveGame>();
-            Save->WorldState = State.ExportState();
-            Save->Clock = PC.GetTime()->GetClock();
-            TArray<uint8> Bytes;
-            if (Test.TestTrue(TEXT("Encode the farm assignment"), UICSaveGame::EncodeForFile(Save, Bytes)))
-            {
-                const auto* Restored = UICSaveGame::DecodeFile(Bytes);
-                Test.TestTrue(TEXT("Persist the worker and plot relationship"), Restored && Restored->WorldState.PlayerHouse.FarmWorkers.FindRef(FarmID) == NPCId);
-            }
-            PC.GetInventory()->AddItem(TEXT("ITM_R01_SEED_01"), 1);
-            if (!Test.TestTrue(TEXT("Assigning a worker keeps the live crop plot and NPC"), WorkerPlot.IsValid() && WorkerNPC.IsValid()))
-                return true;
-            Test.TestTrue(TEXT("Start the recruited worker outside the planting row"),
-                WorkerNPC->SetActorLocation(At + WorkerPlot->GetActorRightVector() * 365 + FVector(0, 0, 67)));
-            FarmDeadline = FPlatformTime::Seconds() + 20;
-            ++FarmPhase;
-            return false;
-        }
-        if (!Test.TestTrue(TEXT("The same planted plot remains loaded when assigned"), WorkerPlot.IsValid())) return true;
-        if (FPlatformTime::Seconds() > FarmDeadline)
-        {
-            Test.AddError(FString::Printf(TEXT("The assigned companion did not finish farm phase %d"), FarmPhase));
-            return true;
-        }
-        if (FarmPhase == 1)
-        {
-            bWorkerReachedPlot |= WorkerNPC.IsValid() &&
-                FVector::DistSquared2D(WorkerNPC->GetActorLocation(), WorkerPlot->GetActorLocation()) < FMath::Square(320.0);
-            const auto* Crop = State.GetCropAt(WorkerPlot->PointID);
-            if (!Crop) return false;
-            Test.TestTrue(TEXT("The worker walks up to the field before planting"), bWorkerReachedPlot);
-            const auto* Definitions = PC.GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
-            FICDefinitionResult Result;
-            const auto* Row = Definitions->Find<FICCropRow>(Crop->CropID, Result);
-            if (!Test.TestTrue(TEXT("The worker planted a defined crop"), Row && !Row->HarvestYields.IsEmpty())) return true;
-            HarvestItem = Row->HarvestYields[0].ItemID;
-            HarvestCount = PC.GetInventory()->CountItem(HarvestItem) + Row->HarvestYields[0].Count;
-            Test.TestFalse(TEXT("Demolition preserves a planted crop"), House.CanDemolish(FarmID));
-            if (!CaptureDirectory.IsEmpty()) Capture(PC, TEXT("04-farm-worker"));
-            PC.GetTime()->JumpGameMinutes(200 + Crop->HarvestableAtGameMinute - PC.GetTime()->GetClock().GameMinute);
-            FarmDeadline = FPlatformTime::Seconds() + 20;
-            ++FarmPhase;
-            return false;
-        }
-        if (State.HasCropAt(WorkerPlot->PointID) || PC.GetInventory()->CountItem(HarvestItem) < HarvestCount) return false;
-        Test.TestTrue(TEXT("Harvest frees the farm plot and puts the yields in the player inventory"), House.CanDemolish(FarmID));
-        Test.TestTrue(TEXT("Remove the farm worker assignment"), House.AssignFarm(FarmID, NAME_None, PC));
-        return true;
+        const auto* Tools = Cast<UComboBoxString>(Widget.GetWidgetFromName(TEXT("ToolPicker")));
+        Test.TestTrue(TEXT("Construction tools offer no companion farm assignment"), Tools && Tools->GetOptionCount() == 4);
+        AICFarmPlot* Plot = nullptr;
+        for (TActorIterator<AICFarmPlot> It(PC.GetWorld()); It; ++It)
+            if (It->GetOwner() == &House) { Plot = *It; break; }
+        if (!Test.TestNotNull(TEXT("The installed farm plot still exists"), Plot)) return;
+
+        const auto* Soil = Plot->Soil->GetMaterial(0);
+        Test.TestTrue(TEXT("The installed plot reuses the village soil"), Soil && Soil->GetFName() == TEXT("MI_soil_01_Inst"));
+        if (!CaptureDirectory.IsEmpty()) Capture(PC, TEXT("03-farm-plot"));
+        if (!Test.TestTrue(TEXT("Provide a seed for manual planting"), PC.GetInventory()->AddItem(TEXT("ITM_R01_SEED_01"), 1))) return;
+
+        FText Failure;
+        const FName CropID(TEXT("CRP_R01_01"));
+        if (!Test.TestTrue(TEXT("The player can still plant their own crop"), Plot->CompletePlayerAction(&PC, CropID, Failure))) return;
+        const auto* Crop = State.GetCropAt(Plot->PointID);
+        if (!Test.TestNotNull(TEXT("Manual planting persists the crop"), Crop)) return;
+        Test.TestFalse(TEXT("Demolition preserves a planted crop"), House.CanDemolish(FarmID));
+        PC.GetTime()->JumpGameMinutes(FMath::Max(0.0, Crop->HarvestableAtGameMinute - PC.GetTime()->GetClock().GameMinute) + 1.0);
+        Test.TestTrue(TEXT("The player can still harvest the mature crop"), Plot->CompletePlayerAction(&PC, NAME_None, Failure));
+        Test.TestTrue(TEXT("Harvest frees the farm plot"), House.CanDemolish(FarmID));
     }
 
     bool PlaceFarm(AICPlayerController& PC, AICPlayerHouse& House, UICWorldStateSubsystem& State, UUserWidget& Widget)
@@ -946,13 +898,6 @@ private:
     FVector BuildAnchor = FVector::ZeroVector;
     int32 ZoomPhase = 0;
     double PreviousZoom = 0;
-    int32 FarmPhase = 0;
-    double FarmDeadline = 0;
-    bool bWorkerReachedPlot = false;
-    TWeakObjectPtr<AICFarmPlot> WorkerPlot;
-    TWeakObjectPtr<AICNPCBase> WorkerNPC;
-    FName HarvestItem;
-    int32 HarvestCount = 0;
     FGuid BedID;
     FGuid WallID;
     FGuid FarmID;
@@ -1038,6 +983,64 @@ bool FICHouseGridCompatibilityCheck::RunTest(const FString&)
     Plot.Remove(FloorID);
     TestTrue(TEXT("Demolition removes attached walls and beds while retaining the neighboring tile and field"),
         !Plot.Find(WallID) && !Plot.Find(BedID) && Plot.Find(FarmID) && Plot.Find(NewFloor.ID) && Plot.IsValid());
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICHouseUpperFloorCheck, "IC.House.UpperFloorAndFinishes",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FICHouseUpperFloorCheck::RunTest(const FString&)
+{
+    auto* Save = NewObject<UICSaveGame>();
+    auto& House = Save->WorldState.PlayerHouse;
+    const auto Piece = [](EICHousePiece Kind, FIntPoint Cell, uint8 Storey = 0, uint8 Rotation = 0)
+    {
+        FICHousePiece Part;
+        Part.ID = FGuid::NewGuid();
+        Part.Kind = Kind;
+        Part.Cell = Cell;
+        Part.Storey = Storey;
+        Part.Rotation = Rotation;
+        Part.SetPlacementSize();
+        return Part;
+    };
+    const auto Add = [this,&House](const FICHousePiece& Part)
+    {
+        if (!TestTrue(TEXT("Piece snaps into a valid grid location"),House.CanPlace(Part))) return;
+        House.Pieces.Add(Part);
+    };
+    const auto Upper = Piece(EICHousePiece::Floor,{24,-8},1);
+    TestFalse(TEXT("Second storey requires a solid edge below"),House.CanPlace(Upper));
+    for (int32 Column = 20; Column <= 24; ++Column)
+        Add(Piece(EICHousePiece::Floor,{Column,-8}));
+    const auto Stairs = Piece(EICHousePiece::Stairs,{21,-8});
+    Add(Stairs);
+    const auto Support = Piece(EICHousePiece::Wall,{24,-8},0,1);
+    Add(Support);
+    Add(Upper);
+    auto Window = Piece(EICHousePiece::Window,{24,-8},1,0);
+    Window.Variant = TEXT("House01Country_Window");
+    Window.WallFinish = TEXT("House01Country_Wall");
+    Add(Window);
+    Add(Piece(EICHousePiece::Curtain,{24,-8},1,0));
+    Add(Piece(EICHousePiece::Railing,{24,-8},1,1));
+    TestFalse(TEXT("Railings and walls cannot share an edge"),
+        House.CanPlace(Piece(EICHousePiece::Railing,{24,-8},1,0)));
+    TestFalse(TEXT("Railings cannot support a second storey"),
+        House.CanPlace(Piece(EICHousePiece::Floor,{23,-8},1)));
+    auto AfterRemoval = House;
+    AfterRemoval.Remove(Support.ID);
+    TestFalse(TEXT("Removing the only support leaves an invalid structure"),AfterRemoval.IsValid());
+    TestTrue(TEXT("The assembled house is valid"), House.IsValid());
+    TArray<uint8> Bytes;
+    if (!TestTrue(TEXT("The assembled house can be saved"), UICSaveGame::EncodeForFile(Save,Bytes))) return false;
+    const auto* Loaded = UICSaveGame::DecodeFile(Bytes);
+    if (!TestNotNull(TEXT("The assembled house loads"),Loaded)) return false;
+    const auto* LoadedWindow = Loaded->WorldState.PlayerHouse.Find(Window.ID);
+    if (!TestNotNull(TEXT("The upstairs window remains installed"),LoadedWindow)) return false;
+    TestEqual(TEXT("The upstairs window retains the selected exterior"),LoadedWindow->Variant,Window.Variant);
+    TestEqual(TEXT("The upstairs window retains the interior finish"),LoadedWindow->WallFinish,Window.WallFinish);
+    TestEqual(TEXT("The upstairs window retains its level"),LoadedWindow->Storey,uint8(1));
     return !HasAnyErrors();
 }
 

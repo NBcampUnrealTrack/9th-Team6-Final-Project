@@ -17,6 +17,9 @@
 
 namespace
 {
+const FKey FishingKeys[] = {EKeys::W, EKeys::D, EKeys::S, EKeys::A};
+const TCHAR* FishingDirections[] = {TEXT("↑  W"), TEXT("→  D"), TEXT("↓  S"), TEXT("←  A")};
+
 bool IsInCombatForGathering(const AICPlayerController& Player, const AICPlayerCharacter* Character)
 {
     const auto* AbilitySystem = Character ? Character->GetICAbilitySystem() : nullptr;
@@ -99,16 +102,23 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
         if(CropID.IsNone()){if(!Resource->IsHarvestable())return false;ProductionID=Row->HarvestProductionID;Activity=EICLifeActivity::Harvesting;}
         else
         {
-            const auto State=GI->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
-            if(!Resource->bPlantingPlot||State.Crops.Contains(Resource->PointKey())||Player->GetInventory()->CountItem(Row->SeedItemID)<1)return false;
+            const auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();
+            if(!Resource->bPlantingPlot||State->HasCropAt(Resource->PointKey())||Player->GetInventory()->CountItem(Row->SeedItemID)<1)return false;
             ProductionID=Row->PlantingProductionID;Activity=EICLifeActivity::Planting;
         }
     }
     else if(Resource->LifeType==EICDefinitionType::FishingPoint)
     {
         const auto* Row=Definitions->Find<FICFishingPointRow>(Resource->DefinitionID,Result);if(!Row||Row->FishSelections.IsEmpty())return false;
+        if (!Row->IsOpen(Clock->GetClock().GameMinute))
+        {
+            Player->ShowLocalized(NSLOCTEXT("ICFishing","ClosedFishingPoint","지금은 이곳에서 물고기가 활동하지 않는 시간입니다."));
+            return false;
+        }
         if(!Row->FishingRodItemID.IsNone()&&Player->GetInventory()->CountItem(Row->FishingRodItemID)<1){Player->ShowLocalized(NSLOCTEXT("ICFishing","NeedRod","낚싯대가 필요합니다."));return false;}
         ProductionID=Row->ProductionID;Activity=EICLifeActivity::Fishing;
+        DirectionsTotal = FMath::Clamp(Row->DirectionCount,0,12);
+        DirectionSeconds = FMath::Max(.5f,Row->DirectionSeconds);
     }
     else return false;
     const auto* Production=ProductionID.IsNone()?nullptr:Definitions->Find<FICProductionRow>(ProductionID,Result);
@@ -125,6 +135,11 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
     ActiveResource = Resource; Controller = Player; GatheringPawn = Player->GetPawn();
     GatheringDefinition = Resource->DefinitionID; GatheringPoint = Resource->PointKey();
     StartLocation = GatheringPawn->GetActorLocation(); StartedAt = Clock->GetClock().PlaySecond;
+    if (DirectionsTotal > 0)
+    {
+        bSavedMouseCursor = Player->bShowMouseCursor;
+        Player->bShowMouseCursor = true;
+    }
     if (auto* GatheringCharacter = Cast<ACharacter>(GatheringPawn.Get())) GatheringCharacter->GetCharacterMovement()->StopMovementImmediately();
     UClass* WidgetType = ProgressWidgetClass ? ProgressWidgetClass.Get() : UICGatherProgressWidget::StaticClass();
     ProgressWidget = CreateWidget<UICGatherProgressWidget>(Player, WidgetType);
@@ -143,6 +158,9 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
 
 void UICGatheringSubsystem::CancelGather()
 {
+    if (DirectionsTotal > 0 && Controller.IsValid()) Controller->bShowMouseCursor = bSavedMouseCursor;
+    DirectionsRemaining = DirectionsTotal = 0;
+    DirectionIndex = INDEX_NONE;
     if(auto* Player=Cast<AICPlayerCharacter>(GatheringPawn.Get());Player&&Player->LifeActions)Player->LifeActions->EndWork();
     if (ProgressWidget) ProgressWidget->RemoveFromParent();
     ProgressWidget = nullptr; ActiveResource.Reset(); Controller.Reset(); GatheringPawn.Reset();PendingCrop=NAME_None;
@@ -180,13 +198,74 @@ void UICGatheringSubsystem::Tick(float DeltaTime)
         const auto* Line=Character&&Character->LifeActions?Character->LifeActions->GetFishingLine():nullptr;
         if(!IsValid(Line)||!Line->HasValidLanding()){CancelGather();return;}
     }
+    if (DirectionsTotal > 0)
+    {
+        const double Now = GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond;
+        if (DirectionIndex == INDEX_NONE && GetProgress() >= 1.f)
+        {
+            DirectionsRemaining = DirectionsTotal;
+            NextFishingDirection(Now);
+        }
+        if (DirectionIndex != INDEX_NONE)
+        {
+            if (Now >= DirectionEndsAt)
+            {
+                Controller->ShowLocalized(NSLOCTEXT("ICFishing","LateDirection","물고기가 줄을 놓쳤습니다."));
+                CancelGather();
+                return;
+            }
+            if (ProgressWidget)
+                ProgressWidget->SetGatherProgress(FText::Format(
+                    NSLOCTEXT("ICFishing","DirectionHint","{0}   {1}/{2}"),
+                    FText::FromString(FishingDirections[DirectionIndex]),
+                    FText::AsNumber(DirectionsTotal-DirectionsRemaining+1),FText::AsNumber(DirectionsTotal)),
+                    FMath::Clamp((DirectionEndsAt-Now)/DirectionSeconds,0.,1.));
+            return;
+        }
+        if (ProgressWidget)
+            ProgressWidget->SetGatherProgress(NSLOCTEXT("ICFishing","WaitingBite","입질을 기다리는 중"),GetProgress());
+        return;
+    }
     const float Progress = GetProgress();
     if (ProgressWidget) ProgressWidget->SetGatherProgress(ActiveResource->GetInteractionText(), Progress);
     if (Progress < 1) return;
+    FinishActiveAction();
+}
+
+void UICGatheringSubsystem::FinishActiveAction()
+{
     auto* Resource = ActiveResource.Get(); auto* Player = Controller.Get();const FName Crop=PendingCrop;
     CancelGather(); // Clear first: completion events cannot commit the same action twice.
     FText Failure;
-    if (!Resource->CompletePlayerAction(Player,Crop,Failure) && !Failure.IsEmpty()) Player->ShowLocalized(Failure);
+    if (Resource && Player && !Resource->CompletePlayerAction(Player,Crop,Failure) && !Failure.IsEmpty()) Player->ShowLocalized(Failure);
+}
+
+void UICGatheringSubsystem::NextFishingDirection(double Now)
+{
+    DirectionIndex = FMath::RandRange(0,UE_ARRAY_COUNT(FishingKeys)-1);
+    DirectionEndsAt = Now + DirectionSeconds;
+}
+
+bool UICGatheringSubsystem::HandleFishingKey(const FKey& Key,bool Pressed)
+{
+    if (!IsGathering() || DirectionsTotal <= 0) return false;
+    for (int32 Index=0;Index<UE_ARRAY_COUNT(FishingKeys);++Index)
+    {
+        if (Key != FishingKeys[Index]) continue;
+        if (Pressed && DirectionIndex != INDEX_NONE)
+        {
+            if (DirectionIndex != Index)
+            {
+                if (Controller.IsValid())
+                    Controller->ShowLocalized(NSLOCTEXT("ICFishing","WrongDirection","반대쪽으로 줄이 풀렸습니다."));
+                CancelGather();
+            }
+            else if (--DirectionsRemaining == 0) FinishActiveAction();
+            else NextFishingDirection(GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond);
+        }
+        return true;
+    }
+    return false;
 }
 
 void UICGatheringSubsystem::OnDamaged(AActor* Victim, float Amount)

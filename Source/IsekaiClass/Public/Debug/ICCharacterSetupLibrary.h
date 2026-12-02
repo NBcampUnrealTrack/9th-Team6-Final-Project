@@ -11,6 +11,8 @@ class USkeletalMesh;
 class UWorld;
 class UICCharacterAnimationProfile;
 class AICEnemyBase;
+class AICPlayerHouse;
+class UStaticMesh;
 
 UCLASS()
 class ISEKAICLASS_API UICCharacterSetupLibrary : public UBlueprintFunctionLibrary
@@ -44,6 +46,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool CalibrateImportedNPC(USkeletalMesh* Mesh, UICCharacterAnimationProfile* Profile);
     /** Start a PIE-only visual review with an isolated save namespace. */
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool PrepareLiveCharacterReview(UWorld* World);
+    UFUNCTION(BlueprintCallable, Category="IC|Editor",meta=(DevelopmentOnly)) static AICPlayerHouse* PrepareHousingWalkthrough(UWorld* World,FName Theme);
+    UFUNCTION(BlueprintPure, Category="IC|Editor",meta=(DevelopmentOnly)) static AActor* GetHousingReviewPiece(AICPlayerHouse* House,FName Kind);
+    UFUNCTION(BlueprintPure, Category="IC|Editor",meta=(DevelopmentOnly)) static FVector MeasureHousingStair(UStaticMesh* Mesh);
+    UFUNCTION(BlueprintCallable, Category="IC|Editor",meta=(DevelopmentOnly)) static bool PreserveHousingSourceMesh(UStaticMesh* Mesh);
     /** Spawn a normal monster at an isolated PIE review origin without saving map assets. */
     UFUNCTION(BlueprintCallable, Category="IC|Editor",meta=(DevelopmentOnly)) static AICEnemyBase* SpawnLiveReviewEnemy(UWorld* World,FVector Origin);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool BeginMonsterTestReview();

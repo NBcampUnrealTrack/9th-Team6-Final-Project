@@ -23,9 +23,11 @@
 #include "Components/BoxComponent.h"
 #include "InputMappingContext.h"
 #include "Inventory/Actors/ICChestPresentationComponent.h"
+#include "NPC/World/ICNPCContainerActor.h"
 #include "NPC/LifeObject/ICLifeObjectActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "UI/Dialogue/ICNPCDialogueWidget.h"
+#include "UI/Framework/ICInputPresentation.h"
 #include "Editor.h"
 #include "EngineUtils.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
@@ -247,6 +249,52 @@ bool FICFurnitureCollisionCheck::RunTest(const FString&)
         }
         Chest->Destroy();
     }
+    return !HasAnyErrors();
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICResidentChestPickupCheck, "IC.Life.ResidentChest.PickupAndGlow",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICResidentChestPickupCheck::RunTest(const FString&)
+{
+    ICFishingChecks::FSession F;
+    auto* Class = LoadClass<AICNPCContainerActor>(nullptr,
+        TEXT("/Game/IsekaiClass/NPC/Blueprints/Containers/BP_IC_NPCChest.BP_IC_NPCChest_C"));
+    if (!TestNotNull(TEXT("Load the placed chest class"), Class)) return false;
+    auto* Chest = F.World->SpawnActor<AICNPCContainerActor>(Class, FVector(180, 0, 0), FRotator::ZeroRotator);
+    if (!TestNotNull(TEXT("Spawn the resident chest"), Chest)) return false;
+    const FName Item(TEXT("ITM_R01_SEED_01"));
+    Chest->ContainerID = TEXT("CHEST_PICKUP_TEST");
+    Chest->OwnerNPCID = TEXT("NPC_R01_004");
+    auto* State = F.PC->GetWorldState();
+    if (!TestTrue(TEXT("Create the owner state"), State->EnsureCharacter(Chest->OwnerNPCID, EICCharacterKind::Recruitable))) return false;
+    TestFalse(TEXT("Low affinity still blocks the chest"), Chest->CanAccessContainer(F.PC));
+    TestTrue(TEXT("Set the required affinity"), State->SetAffinity(Chest->OwnerNPCID, 200));
+    auto* Inventory = F.Pawn->Inventory.Get();
+    auto Stock = State->GetInventorySnapshot();
+    TestTrue(TEXT("Seed a real storage entry"), Inventory->AddItemToStorage(Stock, Chest->ContainerID, Item, 3));
+    TestTrue(TEXT("Commit the initial stock"), State->CommitInventoryState(Stock));
+
+    F.Pawn->SetActorLocation(FVector(0, 0, 96));
+    F.Pawn->Camera->SetWorldLocationAndRotation(FVector(-100, 0, 145), FRotator(-15, 0, 0));
+    F.PC->SetControlRotation(FRotator::ZeroRotator);
+    F.PC->PlayerTick(.016f);
+    const FString InteractHint = FString::Printf(TEXT("[%s]"), *ICInputPresentation::CommandLabel(F.PC, EICInputCommand::Interact).ToString());
+    TestTrue(TEXT("Nearby chest gets the mapped interaction prompt"), F.PC->InteractionHint.Contains(InteractHint));
+    TestNotNull(TEXT("The highlighted chest gets a surface overlay"), Chest->Shape->GetOverlayMaterial());
+    F.PC->HandleInputCommand(EICInputCommand::Interact, 0);
+    auto* Hinge = Chest->ChestPresentation.Get();
+    Hinge->TickComponent(.1f, LEVELTICK_All, nullptr);
+    TestTrue(TEXT("The original lid animates"), Hinge->GetOpenAmount() > 0.f);
+    TestEqual(TEXT("Wait for the lid before collecting"), Inventory->CountItem(Item), 0);
+    Hinge->TickComponent(.26f, LEVELTICK_All, nullptr);
+    TestTrue(TEXT("Loot does not open an inventory menu"), F.PC->Menu.IsEmpty());
+    TestEqual(TEXT("The stock goes into the bag"), Inventory->CountItem(Item), 3);
+    Hinge->TickComponent(.36f, LEVELTICK_All, nullptr);
+    TestEqual(TEXT("The lid closes automatically"), Hinge->GetOpenAmount(), 0.f);
+    TestFalse(TEXT("An empty box cannot grant the same stock again"), Chest->CollectStock(F.PC));
+    F.Pawn->SetActorLocation(FVector(-500, 0, 96));
+    F.PC->PlayerTick(.016f);
+    TestTrue(TEXT("The prompt disappears out of reach"), F.PC->InteractionHint.IsEmpty());
+    TestNull(TEXT("The glow disappears out of reach"), Chest->Shape->GetOverlayMaterial());
     return !HasAnyErrors();
 }
 #endif

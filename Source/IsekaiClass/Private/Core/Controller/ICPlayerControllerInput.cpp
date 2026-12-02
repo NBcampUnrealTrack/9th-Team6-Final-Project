@@ -35,6 +35,8 @@
 #include "Life/World/ICRanchAnimal.h"
 #include "Life/Crafting/ICCraftingStation.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/MeshComponent.h"
+#include "Materials/MaterialInterface.h"
 
 void AICPlayerController::SetupInputComponent()
 {
@@ -94,6 +96,7 @@ void AICPlayerController::FlushPressedKeys()
     IC_TRACE_FUNCTION();
     ResetHeldInput();
     HouseCameraPan = FVector2D::ZeroVector;
+    PhotoHeldKeys.Reset();
     Super::FlushPressedKeys();
 }
 
@@ -109,6 +112,11 @@ void AICPlayerController::Move(const FInputActionValue& Value)
     if (auto* TargetCharacter=Cast<AICPlayerCharacter>(GetPawn()))
     {
         const FVector2D Axis=Value.Get<FVector2D>().GetClampedToMaxSize(1.f);
+        if (TargetCharacter->LifeActions && TargetCharacter->LifeActions->IsSeated())
+        {
+            if (Axis.SizeSquared() > .04f) TargetCharacter->LifeActions->RequestStandFromSeat();
+            return;
+        }
         if(HasTargetSelection()&&bLastInputGamepad)
         {
             if(Axis.Size()<.4f){bTargetStickLatched=false;return;}
@@ -174,6 +182,11 @@ void AICPlayerController::ZoomCamera(const FInputActionValue& Value)
 void AICPlayerController::PlayerTick(float DeltaSeconds)
 {
     Super::PlayerTick(DeltaSeconds);
+    if (bPhotoMode)
+    {
+        UpdatePhotoCamera();
+        return;
+    }
     if (!IsLocalController() || IsMainMenuLevel()) return;
     TryInitializeGameplay();
     UpdateNPCDialogue(DeltaSeconds);
@@ -187,6 +200,7 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
         SelectedInteraction = Choices.IsEmpty() ? nullptr : Choices[0];
         bInteractionPinned = false;
     }
+    UpdateInteractionGlow(SelectedInteraction.Get());
     FString Hint;
     for (AActor* Choice : Choices)
     {
@@ -204,14 +218,19 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
                 Name, NSLOCTEXT("ICInteraction", "NPCTalkAction", "대화하기")).ToString();
         }
         else if (Cast<AICRanchAnimal>(Choice))
-            Label = NSLOCTEXT("ICInteraction","AnimalChoice","닭 잡기").ToString();
+            Label = NSLOCTEXT("ICInteraction","AnimalHarvestChoice","목축 수확").ToString();
         else if (auto* Zone = Cast<AICLifeActor>(Choice); Zone && Zone->LifeType == EICDefinitionType::FishingPoint)
-            Label = NSLOCTEXT("ICFishing","InteractionChoice","낚시 · 20초").ToString();
+            Label = NSLOCTEXT("ICFishing","InteractionChoiceNew","낚시 가능").ToString();
         else if (auto* Object = Cast<AICInteractionActor>(Choice))
             Label = Object->GetInteractionText().ToString();
         if (!Hint.IsEmpty()) Hint += TEXT("\n");
         if (SelectedInteraction.Get() == Choice)
-            Hint += Choices.Num() > 1 ? TEXT("▶ [F] ") : TEXT("[F] ");
+        {
+            if (const auto* Zone = Cast<AICLifeActor>(Choice); Zone && Zone->LifeType == EICDefinitionType::FishingPoint)
+                Hint += Choices.Num() > 1 ? TEXT("▶ [H] ") : TEXT("[H] ");
+            else
+                Hint += Choices.Num() > 1 ? TEXT("▶ [F] ") : TEXT("[F] ");
+        }
         Hint += Label;
     }
     if (Choices.Num() > 1)
@@ -319,6 +338,13 @@ void AICPlayerController::HandleInputCommand(EICInputCommand Command,int32 Slot)
 {
     if(const auto* C=Cast<AICPlayerCharacter>(GetPawn());C&&C->LifeActions&&C->LifeActions->IsSleeping())return;
     if (!IsLocalController() || Slot<0 || Slot>3) return;
+    if (const auto* SeatedPlayer = Cast<AICPlayerCharacter>(GetPawn());
+        SeatedPlayer && SeatedPlayer->LifeActions && SeatedPlayer->LifeActions->IsSeated())
+    {
+        if (Menu.IsEmpty() && Command == EICInputCommand::Interact)
+            SeatedPlayer->LifeActions->RequestStandFromSeat();
+        return;
+    }
     if (Menu == TEXT("PlayerHouse"))
     {
         if (Command == EICInputCommand::Menu) SetMenu(TEXT(""));
@@ -442,6 +468,35 @@ void AICPlayerController::HandleInputCommand(EICInputCommand Command,int32 Slot)
     if(!Action.IsNone()) { ExecuteCombatInput(Action,Slot); OnCombatRequest.Broadcast(Action,Slot); }
 }
 
+void AICPlayerController::UpdateInteractionGlow(AActor* Target)
+{
+    if (!Cast<AICInteractionActor>(Target) && !Cast<AICDroppedItem>(Target)) Target = nullptr;
+    if (GlowTarget.Get() == Target && (Target || GlowMeshes.IsEmpty())) return;
+
+    for (const auto& Previous : GlowMeshes)
+        if (auto* Mesh = Previous.Get(); Mesh && Mesh->GetOverlayMaterial() == InteractionGlowMaterial)
+            Mesh->SetOverlayMaterial(nullptr);
+    GlowMeshes.Reset();
+    GlowTarget = Target;
+    if (!Target) return;
+
+    if (!bTriedInteractionGlowMaterial)
+    {
+        bTriedInteractionGlowMaterial = true;
+        InteractionGlowMaterial = LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/IsekaiClass/UI/Materials/M_ICInteractionRim.M_ICInteractionRim"));
+    }
+    if (!InteractionGlowMaterial) return;
+
+    TInlineComponentArray<UMeshComponent*> Meshes(Target);
+    for (auto* Mesh : Meshes)
+    {
+        if (!Mesh->IsRegistered() || !Mesh->IsVisible() || Mesh->bHiddenInGame || Mesh->GetOverlayMaterial()) continue;
+        Mesh->SetOverlayMaterial(InteractionGlowMaterial);
+        GlowMeshes.Add(Mesh);
+    }
+}
+
 AICInteractionActor* AICPlayerController::FindInteractionTarget(TArray<AActor*>* Candidates) const
 {
     IC_TRACE_FUNCTION();
@@ -561,6 +616,11 @@ TArray<AActor*> AICPlayerController::GetInteractionChoices() const
     TArray<AActor*> Choices;
     const auto* PlayerCharacter = Cast<AICPlayerCharacter>(GetPawn());
     if (!PlayerCharacter || !GetWorld()) return Choices;
+    if (PlayerCharacter->LifeActions && PlayerCharacter->LifeActions->IsSeated())
+    {
+        if (auto* Seat = PlayerCharacter->LifeActions->GetActiveSeat()) Choices.Add(Seat);
+        return Choices;
+    }
 
     FCollisionQueryParams Query;
     Query.AddIgnoredActor(PlayerCharacter);
@@ -751,6 +811,8 @@ void AICPlayerController::ExecuteCombatInput(FName Action,int32 Slot)
         FICDefinitionResult Result;
         const auto* Skill=ASC->Definitions()?ASC->Definitions()->Find<FICSkillRow>(SkillID,Result):nullptr;
         if(!Skill) { Show(Result.Reason); return; }
+        if(Skill->TargetRules.Target==EICCombatTarget::LivingParty&&!Skill->TargetRules.bRequiresTarget)
+        { const auto Cast=ASC->RequestAction(Action,SkillID,nullptr); if(!Cast.bSuccess)Show(Cast.Reason); return; }
         if(Skill->Purpose!=EICSkillPurpose::Attack&&Skill->Purpose!=EICSkillPurpose::Utility)
         { BeginSkillTarget(Caster,SkillID); return; }
         if(Skill->TargetRules.Target==EICCombatTarget::Self)

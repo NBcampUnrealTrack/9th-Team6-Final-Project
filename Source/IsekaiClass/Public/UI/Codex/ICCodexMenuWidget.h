@@ -120,6 +120,7 @@ private:
     UFUNCTION() void Category5();
     UFUNCTION() void Category6();
     UFUNCTION() void Category7();
+    UFUNCTION() void Category8();
     UFUNCTION() void Tab0();
     UFUNCTION() void Tab1();
     UFUNCTION() void Tab2();

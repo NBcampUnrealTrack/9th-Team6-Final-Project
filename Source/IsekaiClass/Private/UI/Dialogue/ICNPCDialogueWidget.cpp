@@ -3,6 +3,7 @@
 
 #include "UI/Dialogue/ICDialogueEntryWidget.h"
 #include "UI/Dialogue/ICNPCGiftWidget.h"
+#include "UI/Framework/ICText.h"
 #include "UI/Life/ICLifeWidgets.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "Engine/LocalPlayer.h"
@@ -548,8 +549,17 @@ void UICNPCDialogueWidget::HandleEntry(FName EntryID)
     UICQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UICQuestSubsystem>();
     if (EntryID == DialogueAcceptEntry || EntryID == DialogueTurnInEntry)
     {
-        if (Quests && (EntryID == DialogueAcceptEntry ? Quests->AcceptQuest(SelectedQuestID)
-            : Quests->TurnInQuest(SelectedQuestID, NPC->GetNPCDefinition().ID))) ShowQuestList();
+        const FName NPCID = NPC->GetNPCDefinition().ID;
+        const bool bTaking = EntryID == DialogueAcceptEntry;
+        if (Quests && (bTaking ? Quests->AcceptQuestFromNPC(SelectedQuestID, NPCID)
+            : Quests->TurnInQuest(SelectedQuestID, NPCID)))
+        {
+            FICQuestRow Definition;
+            if (Definitions && Definitions->GetQuest(SelectedQuestID, Definition).bSuccess && !Definition.TradeCargo.IsNull())
+                if (auto* PC = Cast<AICPlayerController>(GetOwningPlayer()))
+                    PC->ShowLocalized(ICText::Get(bTaking ? TEXT("Trade_PickedUp") : TEXT("Trade_Delivered")));
+            ShowQuestList();
+        }
         return;
     }
 

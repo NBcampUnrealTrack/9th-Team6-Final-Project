@@ -26,6 +26,28 @@ void AICPlayerController::BeginItem(FName ID,int32 Quick)
     if(bItemTransactionInProgress||bDead)return;
     auto* Inventory=GetInventory();const auto* Definition=Inventory?Inventory->Find(ID):nullptr;
     if(!Definition||Inventory->CountItem(ID)<=0){ShowLocalized(ICText::Get(TEXT("Native_5d5993cc77fe")));return;}
+    if (Definition->SocketStat != EICStat::None && Definition->SocketAmount > 0)
+    {
+        auto* State = GetWorldState();
+        if (!State || !State->FlushParticipants()) return;
+        auto Next = State->ExportState();
+        if (!Next.Inventory.Equipment.IsValidIndex(0) || Next.Inventory.Equipment[0].IsEmpty())
+        {
+            ShowLocalized(NSLOCTEXT("ICGems","NoWeapon","보석을 끼울 무기를 장착하세요."));
+            return;
+        }
+        auto& Weapon = Next.Inventory.Equipment[0];
+        if (!Weapon.SocketedGemID.IsNone())
+        {
+            ShowLocalized(NSLOCTEXT("ICGems","AlreadySocketed","이 무기에는 이미 보석이 고정되어 있습니다."));
+            return;
+        }
+        if (!Inventory->BuildConsumption(ID,1,Next.Inventory)) return;
+        Next.Inventory.Equipment[0].SocketedGemID = ID;
+        if (State->CommitGameplayTransaction(Next,FGuid::NewGuid()))
+            ShowLocalized(NSLOCTEXT("ICGems","GemSocketed","장착 중인 무기에 보석을 고정했습니다."));
+        return;
+    }
     if(Definition->Kind==EPlayerItemKind::Expansion){Inventory->ExpandUsingTicket();return;}
     if(Definition->Kind!=EPlayerItemKind::Consumable){ShowLocalized(ICText::Get(TEXT("Native_76b3f1a3cd82")));return;}
     if(GetItemCooldown(ID)>KINDA_SMALL_NUMBER)

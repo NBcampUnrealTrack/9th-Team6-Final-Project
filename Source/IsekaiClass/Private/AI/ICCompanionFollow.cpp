@@ -59,18 +59,6 @@ void AICAIController::DecideCompanionFollow(AICNPCBase* NPC)
     // Reissuing MoveTo while a smart/simple link is in progress can cancel traversal.
     if(Path&&(Path->IsFollowingNavLink()||Path->GetCurrentCustomLinkOb()))
     {LastFollowProgressAt=Now;LastFollowProgressPosition=NPC->GetActorLocation();return;}
-    if (auto* PC = Cast<AICPlayerController>(Player->GetController()))
-        for (TActorIterator<AICPlayerHouse> It(GetWorld()); It; ++It)
-        {
-            const bool bCanFarm = ASC->CanAcceptMovementInput() && !ASC->HasRecentCombat() &&
-                !Target.IsValid() && !OrderedTarget.IsValid();
-            if (bCanFarm && It->TryCompanionFarm(*NPC, *this, *PC))
-            {
-                ResetCompanionFollow();
-                return;
-            }
-            if (!bCanFarm) It->CancelCompanionFarm(*NPC);
-        }
     if(TryRecoverCompanion())return;
     const double PlayerDistance=FVector::Dist2D(NPC->GetActorLocation(),Player->GetActorLocation());
     if(PlayerDistance>Rules->ChaseDistanceCm)

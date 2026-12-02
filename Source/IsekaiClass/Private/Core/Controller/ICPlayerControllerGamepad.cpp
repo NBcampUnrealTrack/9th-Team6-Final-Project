@@ -7,6 +7,12 @@
 #include "UI/Gameplay/ICGameplayWidget.h"
 #include "UI/Life/ICPlayerHouseWidget.h"
 #include "UI/Framework/ICInputPresentation.h"
+#include "Life/Production/ICGatheringSubsystem.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/GameInstance.h"
 
 namespace
 {
@@ -40,6 +46,34 @@ bool AICPlayerController::RouteGameplayGamepadKey(FKey Key,bool Pressed)
 }
 bool AICPlayerController::InputKey(const FInputKeyEventArgs& Args)
 {
+    const bool Pressed = Args.Event == IE_Pressed;
+    if (bPhotoMode)
+    {
+        if (Pressed && (Args.Key == EKeys::K || Args.Key == EKeys::Escape)) TogglePhotoMode();
+        else if (Pressed && Args.Key == EKeys::Enter) FScreenshotRequest::RequestScreenshot(false);
+        else if (Args.Key == EKeys::W || Args.Key == EKeys::A || Args.Key == EKeys::S ||
+                 Args.Key == EKeys::D || Args.Key == EKeys::Q || Args.Key == EKeys::E)
+        {
+            if (Pressed) PhotoHeldKeys.Add(Args.Key);
+            else if (Args.Event == IE_Released) PhotoHeldKeys.Remove(Args.Key);
+        }
+        return true;
+    }
+    if (CanHandleGameplayInput() && !(Screen && Screen->IsControlGuideVisible()))
+    {
+        auto* Gathering = GetGameInstance()->GetSubsystem<UICGatheringSubsystem>();
+        if (Gathering && Gathering->HandleFishingKey(Args.Key,Pressed)) return true;
+        if (Pressed)
+        {
+            if (Args.Key == EKeys::K) return TogglePhotoMode();
+            if (Args.Key == EKeys::H) { RequestFishing(); return true; }
+            if (Args.Key == EKeys::Escape) { HandleInputCommand(EICInputCommand::Settings); return true; }
+            if (Args.Key == EKeys::U) { HandleInputCommand(EICInputCommand::Party); return true; }
+            if (Args.Key == EKeys::I) { HandleInputCommand(EICInputCommand::Inventory); return true; }
+            if (Args.Key == EKeys::O) { HandleInputCommand(EICInputCommand::Quest); return true; }
+            if (Args.Key == EKeys::P) { HandleInputCommand(EICInputCommand::Codex); return true; }
+        }
+    }
     if (Menu == TEXT("PlayerHouse") && HouseScreen)
     {
         if (Args.Key.IsGamepadKey() &&
@@ -78,12 +112,77 @@ bool AICPlayerController::InputKey(const FInputKeyEventArgs& Args)
         if(Args.Event!=IE_Axis||FMath::Abs(Args.AmountDepressed)>.15f||Args.AmountDepressed2D.SizeSquared()>.0225f)bLastInputGamepad=true;
         if(Args.Event==IE_Pressed||Args.Event==IE_Released||Args.Event==IE_Axis)
         {
-            const bool Pressed=Args.Event==IE_Axis?Args.AmountDepressed>.5f:Args.Event==IE_Pressed;
-            if(RouteGamepadButton(Args.Key,Pressed))return true;
+            const bool GamepadPressed=Args.Event==IE_Axis?Args.AmountDepressed>.5f:Args.Event==IE_Pressed;
+            if(RouteGamepadButton(Args.Key,GamepadPressed))return true;
         }
     }
     else if(Args.Event==IE_Pressed||(Args.Event==IE_Axis&&(FMath::Abs(Args.AmountDepressed)>.001f||!Args.AmountDepressed2D.IsNearlyZero())))bLastInputGamepad=false;
     return Super::InputKey(Args);
+}
+
+bool AICPlayerController::TogglePhotoMode()
+{
+    if (bPhotoMode)
+    {
+        if (!SetPause(false)) return true;
+        bPhotoMode = false;
+        bShouldPerformFullTickWhenPaused = bPhotoPreviousPausedTick;
+        PhotoHeldKeys.Reset();
+        if (AActor* Previous = PhotoPreviousView.IsValid() ? PhotoPreviousView.Get() : GetPawn())
+            SetViewTarget(Previous);
+        PhotoPreviousView.Reset();
+        if (IsValid(PhotoCamera)) PhotoCamera->Destroy();
+        PhotoCamera = nullptr;
+        ResetHeldInput();
+        if (Screen) Screen->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+        return true;
+    }
+    if (bInCombat || bInDialogue || bInEvent || IsDead() || !Menu.IsEmpty()) return false;
+    auto* Gathering = GetGameInstance()->GetSubsystem<UICGatheringSubsystem>();
+    if ((Gathering && Gathering->IsGathering()) || IsPaused() || !PlayerCameraManager || !PlayerState) return false;
+    FActorSpawnParameters Spawn;
+    Spawn.Owner = this;
+    Spawn.ObjectFlags = RF_Transient;
+    Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    PhotoCamera = GetWorld()->SpawnActor<ACameraActor>(PlayerCameraManager->GetCameraLocation(),
+        PlayerCameraManager->GetCameraRotation(), Spawn);
+    if (!PhotoCamera) return false;
+    if (!SetPause(true))
+    {
+        PhotoCamera->Destroy();
+        PhotoCamera = nullptr;
+        return false;
+    }
+    PhotoCamera->GetCameraComponent()->SetFieldOfView(PlayerCameraManager->GetFOVAngle());
+    PhotoPreviousView = GetViewTarget();
+    bPhotoPreviousPausedTick = bShouldPerformFullTickWhenPaused;
+    bShouldPerformFullTickWhenPaused = true;
+    PhotoLastUpdate = FPlatformTime::Seconds();
+    PhotoHeldKeys.Reset();
+    SetViewTarget(PhotoCamera);
+    PlayerCameraManager->UpdateCamera(0.f);
+    bPhotoMode = true;
+    if (Screen) Screen->SetVisibility(ESlateVisibility::Collapsed);
+    return true;
+}
+
+void AICPlayerController::UpdatePhotoCamera()
+{
+    if (!IsValid(PhotoCamera) || !PlayerCameraManager) return;
+    const double Now = FPlatformTime::Seconds();
+    const double Seconds = FMath::Clamp(Now - PhotoLastUpdate, 0.0, 0.05);
+    PhotoLastUpdate = Now;
+    if (PhotoHeldKeys.IsEmpty()) return;
+
+    const int32 Vertical = int32(PhotoHeldKeys.Contains(EKeys::W)) - int32(PhotoHeldKeys.Contains(EKeys::S));
+    const int32 Sideways = int32(PhotoHeldKeys.Contains(EKeys::D)) - int32(PhotoHeldKeys.Contains(EKeys::A));
+    const int32 Rotation = int32(PhotoHeldKeys.Contains(EKeys::E)) - int32(PhotoHeldKeys.Contains(EKeys::Q));
+    FRotator Angle = PhotoCamera->GetActorRotation();
+    Angle.Yaw = FRotator::NormalizeAxis(Angle.Yaw + Rotation * 70.0 * Seconds);
+    const FVector Right = FRotator(0, Angle.Yaw, 0).RotateVector(FVector::RightVector);
+    const FVector Direction = (FVector::UpVector * Vertical + Right * Sideways).GetClampedToMaxSize(1.0);
+    PhotoCamera->SetActorLocationAndRotation(PhotoCamera->GetActorLocation() + Direction * (450.0 * Seconds), Angle);
+    PlayerCameraManager->UpdateCamera(0.f);
 }
 bool AICPlayerController::RouteGamepadButton(FKey Key,bool Pressed)
 {
