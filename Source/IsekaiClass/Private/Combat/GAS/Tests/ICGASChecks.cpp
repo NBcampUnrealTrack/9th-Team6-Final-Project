@@ -1172,7 +1172,7 @@ bool FICNormalCameraAimCheck::RunTest(const FString&)
             // A distant weapon tip must not become the source of spell or arrow.
             auto* Weapon=F.World->SpawnActor<AICWeaponActor>();Weapon->SetActorLocation(FVector(0,0,800));
             F.Player->EquippedWeaponActor=Weapon;
-            F.Player->Camera->SetWorldLocationAndRotation(ViewLocation,FRotator::ZeroRotator);
+            F.Player->Camera->SetWorldLocationAndRotation(ViewLocation,Family == EICWeaponFamily::Bow ? FRotator(-45,90,0) : FRotator::ZeroRotator);
             const float Before=Target->GetICAbilitySystem()->Capture().HP;
             const auto Action=F.ASC->RequestAction(TEXT("Attack"),NAME_None,Selected);
             TestTrue(TEXT("Normal attack accepts an off-centre selected target"),Action.bSuccess);
@@ -1188,10 +1188,12 @@ bool FICNormalCameraAimCheck::RunTest(const FString&)
                 *Shot->GetActorLocation().ToString(),*Movement->Velocity.ToString(),*Target->GetActorLocation().ToString(),*GetNameSafe(F.Player->GetController())));
             TestTrue(TEXT("Projectile starts within 9cm of the animated hand"),FVector::Distance(Shot->GetActorLocation(),Palm)<9);
             TestTrue(TEXT("Projectile does not start at the weapon tip"),FVector::Distance(Shot->GetActorLocation(),Weapon->GetMuzzleLocation())>300);
-            TestTrue(TEXT("Shot converges on the elevated screen-centre target"),FVector::DotProduct(Movement->Velocity.GetSafeNormal(),(AimCentre-Shot->GetActorLocation()).GetSafeNormal())>.999);
+            if (Family == EICWeaponFamily::Bow) TestTrue(TEXT("Arrow flies horizontally despite camera motion"),Movement->Velocity.GetSafeNormal().Equals(F.Player->GetActorForwardVector().GetSafeNormal2D(), .001));
+            else TestTrue(TEXT("Shot converges on the elevated screen-centre target"),FVector::DotProduct(Movement->Velocity.GetSafeNormal(),(AimCentre-Shot->GetActorLocation()).GetSafeNormal())>.999);
             for(int32 I=0;I<120&&!Shot->IsActorBeingDestroyed();++I)
             {Shot->Tick(.01f);if(!Shot->IsActorBeingDestroyed())Movement->TickComponent(.01f,LEVELTICK_All,nullptr);}
-            TestTrue(TEXT("The enemy under the crosshair takes damage"),Target->GetICAbilitySystem()->Capture().HP<Before);
+            if (Family == EICWeaponFamily::Bow) TestEqual(TEXT("Horizontal arrow misses elevated target"),Target->GetICAbilitySystem()->Capture().HP,Before);
+            else TestTrue(TEXT("The enemy under the crosshair takes damage"),Target->GetICAbilitySystem()->Capture().HP<Before);
             TestEqual(TEXT("Off-centre selected enemy is not auto-hit"),Selected->GetICAbilitySystem()->Capture().HP,SelectedBefore);
             Shot->Destroy();F.ASC->CancelAction();F.Step(1.);
             F.Player->EquippedWeaponActor=nullptr;Weapon->Destroy();

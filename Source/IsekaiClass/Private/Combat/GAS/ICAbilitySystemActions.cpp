@@ -1,4 +1,5 @@
 #include "Combat/GAS/ICAbilitySystemComponent.h"
+#include "Components/SphereComponent.h"
 #include "UI/Framework/ICText.h"
 #include "Combat/Actors/ICWeaponActor.h"
 #include "World/Spawn/ICSpawnSubsystem.h"
@@ -48,10 +49,16 @@ void ICPlayerScreenCentreShot(AICPlayerCharacter* Player,double Range,FVector& O
     FVector ViewLocation;FRotator ViewRotation;ICPlayerAttackView(Player,ViewLocation,ViewRotation);
     const FVector Forward=ViewRotation.Vector();
     Origin=Player->GetActorLocation()+FVector(0,0,30)+Forward*35;
-    // Both magic jobs cast with the free left palm; the bow's left grip is
-    // its arrow rest, not the tip of either bow limb.
-    for(FName Hand:{FName(TEXT("weapon_l")),FName(TEXT("J_Bip_L_Hand")),FName(TEXT("hand_l"))})
-        if(Player->GetMesh()->DoesSocketExist(Hand)){Origin=Player->GetMesh()->GetSocketLocation(Hand)+Forward*8;break;}
+    const auto* Weapon = Player->EquippedWeaponActor.Get();
+    if (!Weapon || !Weapon->TryGetArrowRest(Origin))
+    {
+        for (FName Hand : {FName(TEXT("weapon_l")), FName(TEXT("J_Bip_L_Hand")), FName(TEXT("hand_l"))})
+        {
+            if (!Player->GetMesh()->DoesSocketExist(Hand)) continue;
+            Origin = Player->GetMesh()->GetSocketLocation(Hand) + Forward * 8;
+            break;
+        }
+    }
     if(const auto* PC=Cast<AICPlayerController>(Player->GetController()))if(const auto* Locked=PC->GetLockedCombatTarget())
     {Direction=(Locked->GetActorLocation()-Origin).GetSafeNormal();return;}
     const double Near=FMath::Max(0.,FVector::DotProduct(Origin-ViewLocation,Forward));
@@ -267,7 +274,22 @@ bool UICAbilitySystemComponent::BeginRequestedAction(UICGameplayAbility* Ability
         Skill.RecoveryPlaySeconds=FMath::Max(.3,LastSwing+Stage.Hit.TraceDurationPlaySeconds+.2);Skill.FirstEffectOffsetPlaySeconds=Stage.Hit.StartOffsetPlaySeconds;
         FVector Facing=TargetActor.IsValid()?TargetActor->GetActorLocation()-Character->GetActorLocation():Character->GetActorForwardVector();
         if(const auto* Player=Cast<AICPlayerCharacter>(Character))
-        {FVector ViewLocation;FRotator ViewRotation;ICPlayerAttackView(Player,ViewLocation,ViewRotation);Facing=ViewRotation.Vector();}
+        {
+            Facing = Player->GetActorForwardVector();
+            if (Family == EICWeaponFamily::Bow)
+            {
+                const auto* Controller = Cast<AICPlayerController>(Player->GetController());
+                if (const auto* Locked = Controller ? Controller->GetLockedCombatTarget() : nullptr)
+                    Facing = (Locked->GetActorLocation() - Player->GetActorLocation()).GetSafeNormal2D();
+            }
+            else
+            {
+                FVector ViewLocation;
+                FRotator ViewRotation;
+                ICPlayerAttackView(Player, ViewLocation, ViewRotation);
+                Facing = ViewRotation.Vector();
+            }
+        }
         if(!Facing.IsNearlyZero())Character->SetActorRotation(FRotator(0,Facing.Rotation().Yaw,0));
         Character->GetCharacterMovement()->StopMovementImmediately();
     }
@@ -589,7 +611,27 @@ bool UICAbilitySystemComponent::EmitHit(int32 Index,bool ContinueTrace)
         if(auto* Player=Cast<AICPlayerCharacter>(C))
         {
             const double Range=Hit->ProjectileMaxDistanceCm>0?Hit->ProjectileMaxDistanceCm:Hit->ProjectileSpeedCmPerSecond*Hit->ProjectileLifetimePlaySeconds;
-            ICPlayerScreenCentreShot(Player,Range,Origin,Direction);
+            if (RequestedAction == TEXT("Attack") && GetEquippedWeaponFamily() == EICWeaponFamily::Bow)
+            {
+                Direction = Player->GetActorForwardVector().GetSafeNormal2D();
+                const auto* Bow = Player->EquippedWeaponActor.Get();
+                if (!Bow || !Bow->TryGetArrowRest(Origin))
+                {
+                    const auto* Mesh = Player->GetMesh();
+                    Origin = Mesh->DoesSocketExist(TEXT("weapon_l")) ? Mesh->GetSocketLocation(TEXT("weapon_l"))
+                        : Player->GetActorLocation() + FVector::UpVector * 30.;
+                    Origin += Direction * 8.;
+                }
+                // The last combo recoils sideways. Use the character heading for free fire,
+                // and sample the live lock at release after resolving the arrow origin.
+                const auto* Controller = Cast<AICPlayerController>(Player->GetController());
+                if (const auto* Locked = Controller ? Controller->GetLockedCombatTarget() : nullptr)
+                    Direction = (Locked->GetActorLocation() - Origin).GetSafeNormal(UE_SMALL_NUMBER, Direction);
+            }
+            else
+            {
+                ICPlayerScreenCentreShot(Player,Range,Origin,Direction);
+            }
         }
         else if(TargetActor.IsValid()&&TargetActor->GetICAbilitySystem()&&TargetActor->GetICAbilitySystem()->IsAlive())
         {
@@ -598,7 +640,19 @@ bool UICAbilitySystemComponent::EmitHit(int32 Index,bool ContinueTrace)
         }
         FHitResult Wall;FCollisionQueryParams Q;Q.AddIgnoredActor(C);if(C->EquippedWeaponActor)Q.AddIgnoredActor(C->EquippedWeaponActor);if(GetWorld()->LineTraceSingleByChannel(Wall,C->GetActorLocation(),Origin,ECC_Visibility,Q))return true;
         auto* P=GetWorld()->SpawnActorDeferred<AICProjectile>(Type,FTransform(Direction.Rotation(),Origin),C,C,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-        if(!P)return false;P->InitializeShot(this,*Effect,*Hit,CaptureAttack(Effect->Magnitude,Effect->DamageType,RequestedAction!=TEXT("Attack")),Direction,Skill.Presentation);P->FinishSpawning(FTransform(Direction.Rotation(),Origin));return true;
+        if(!P)return false;P->InitializeShot(this,*Effect,*Hit,CaptureAttack(Effect->Magnitude,Effect->DamageType,RequestedAction!=TEXT("Attack")),Direction,Skill.Presentation);
+        if (RequestedAction == TEXT("Attack") && GetEquippedWeaponFamily() == EICWeaponFamily::Bow && Cast<AICPlayerCharacter>(C))
+        {
+            // Render the same swept sphere that decides arrow hits.
+            if (USphereComponent* HitSphere = Cast<USphereComponent>(P->GetRootComponent()))
+            {
+                HitSphere->ShapeColor = AICAttackEffect::FamilyColor(EICWeaponFamily::Bow).ToFColor(true);
+                HitSphere->SetLineThickness(1.5f);
+                HitSphere->bDrawOnlyIfSelected = false;
+                HitSphere->SetHiddenInGame(false);
+            }
+        }
+        P->FinishSpawning(FTransform(Direction.Rotation(),Origin));return true;
     }
     if(!ContinueTrace&&RequestedAction==TEXT("Attack")&&Primary&&Hit->Shape==EICHitShape::Cone)
     {
