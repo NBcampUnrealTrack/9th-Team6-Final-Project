@@ -216,7 +216,7 @@ public:
     UFUNCTION(BlueprintCallable,Category="IC|Input") void ReleaseInputCommand(EICInputCommand Command,int32 Slot=0);
     UFUNCTION(BlueprintCallable,Category="IC|UI") void ExecuteUI(const FString& Command,int32 Index=0);
     UFUNCTION(BlueprintCallable,Category="IC|UI") void SetMenu(const FString& NewMenu);
-    void OpenPortalMap(FName WarpID);
+    void OpenPortalMap(FName WarpID, bool bRevealDiscovery=false);
     UFUNCTION(BlueprintCallable, Category="IC|House") bool OpenPlayerHouse(AICPlayerHouse* House);
     bool IsAimingHouseBuild() const;
     void RotateHouseCamera(const FVector2D& MouseDelta);
@@ -268,6 +268,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UICLoadingWidget> LoadingScreen;
     UPROPERTY(Transient) TObjectPtr<UICMapWidget> MapScreen;
     FName PortalMapSource;
+    bool bRevealPortalDiscovery=false;
     FString SaveReturnMenu;
     FString SettingsReturnMenu;
     FString LoadReturnMenu=TEXT("Create");

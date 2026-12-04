@@ -14,13 +14,17 @@ class ISEKAICLASS_API UICAtlasMapView : public UUserWidget
     GENERATED_BODY()
 
 public:
-    void Configure(FName CurrentWarp = NAME_None, const TArray<FName>& LoadedWarps = {});
+    void Configure(FName CurrentWarp = NAME_None, const TArray<FName>& LoadedWarps = {}, bool bRevealDiscovery=false);
     void RefreshDiscovery();
+    void ShowWorldMap();
+    FName SelectedRegion() const;
     bool HandleNavigation(FKey Key, bool bRepeat = false);
     FICAtlasTravel OnTravel;
+    FSimpleDelegate OnRegionChanged;
 
 protected:
     virtual void NativeOnInitialized() override;
+    virtual void NativeTick(const FGeometry& Geometry, float Delta) override;
     virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& CullingRect,
         FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const override;
     virtual FReply NativeOnMouseMove(const FGeometry& Geometry, const FPointerEvent& Event) override;
@@ -42,6 +46,8 @@ private:
     FSlateBrush ArtBrush;
     FSlateBrush FogBrush;
     TArray<uint8> FogAlpha;
+    TArray<uint8> DiscoveryFogFrom, DiscoveryFogBlend;
+    float DiscoveryElapsed=0.f;
     TArray<uint8> HoverAlpha;
     TArray<FICAtlasRegionRow> Regions;
     TSet<FName> Known;

@@ -443,6 +443,29 @@ bool UICWorldStateSubsystem::RestoreState(const FICWorldState& Candidate)
 {
     IC_TRACE_FUNCTION();
     FICWorldState Normalized=Candidate;ICSaveDataMigration::NormalizeInventoryIDs(Normalized);
+    auto& Inventory=Normalized.Inventory;
+    if (Inventory.Bag.Slots.Num()>40)
+    {
+        TSet<FGuid> Reserved;
+        for (const auto& Entry : Normalized.ProductionJobs)
+            if (Entry.Value.Status==EICProductionJobStatus::Running || Entry.Value.Status==EICProductionJobStatus::Ready)
+                for (const auto& Cost : Entry.Value.Materials) Reserved.Add(Cost.ItemInstanceID);
+        auto& Slots=Inventory.Bag.Slots;
+        Slots.RemoveAll([](const auto& Item){return Item.IsEmpty();});
+        Slots.StableSort([&Reserved](const auto& A,const auto& B)
+        { return Reserved.Contains(A.InstanceID) && !Reserved.Contains(B.InstanceID); });
+        int32 Number=1;
+        for (int32 Index=40; Index<Slots.Num();)
+        {
+            const FName Overflow(*FString::Printf(TEXT("PlayerBagOverflow_%d"),Number++));
+            if (Inventory.Storage.Contains(Overflow)) continue;
+            auto& Page=Inventory.Storage.Add(Overflow).Slots;
+            Page.SetNum(40);
+            for (int32 Slot=0; Slot<40 && Index<Slots.Num(); ++Slot,++Index) Page[Slot]=MoveTemp(Slots[Index]);
+        }
+        Slots.SetNum(40);
+    }
+    else Inventory.Bag.Slots.SetNum(40);
     if (!Normalized.PlayerHouse.UpgradeLegacyCells()) return false;
     if (!CanRestoreState(Normalized)){UE_LOG(LogICWorldState, Verbose, TEXT("[State.Restore.Rejected] Characters=%d Jobs=%d Gold=%d: 규격/활성 참여자 검사 실패"),Candidate.Characters.Num(),Candidate.ProductionJobs.Num(),Candidate.Gold);return false;}
     TGuardValue<bool> RestoringGuard(bRestoringState,true);

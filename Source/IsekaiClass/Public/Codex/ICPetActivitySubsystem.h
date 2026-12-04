@@ -29,6 +29,8 @@ public:
     bool BreedReady(const FICPetBreedJob& Job) const;
     bool TrackingReady(const FICPetTrackJob& Job) const;
     bool IsPetAlive(int32 Index) const;
+    bool CareForPet(FGuid Fence, int32 Pet);
+    bool AssignFarmPet(int32 Pet);
     void BuildIndividual(const FICPetIndividual& Individual, FICMonsterRow& Out) const;
     void ApplyAppearance(USkeletalMeshComponent& Visual, int32 Index) const;
     void ApplyAppearance(USkeletalMeshComponent& Visual, const FICPetIndividual& Pet) const;
@@ -41,6 +43,7 @@ private:
     FICPetIndividual Parent(int32 Index, const FICWorldState& World) const;
     FICPetIndividual Generate(const FICPetIndividual& A, const FICPetIndividual& B, const FICPetActivityRow& Rule, FName Region) const;
     void AnnounceReadiness();
+    void TendFarm();
 
     TSet<FGuid> AnnouncedHatches;
     FGuid AnnouncedTracking;

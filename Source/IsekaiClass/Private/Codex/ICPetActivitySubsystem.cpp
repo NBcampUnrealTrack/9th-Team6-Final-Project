@@ -10,6 +10,8 @@
 #include "Data/Text/ICLocalization.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/Texture2D.h"
+#include "EngineUtils.h"
+#include "Life/World/ICPlayerHomeActors.h"
 #include "Inventory/Rewards/ICRewardService.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Time/ICTimeSubsystem.h"
@@ -79,6 +81,7 @@ TArray<int32> UICPetActivitySubsystem::IdlePets() const
     TSet<int32> Busy;
     for (const auto& Pair : World.Codex.CharacterPets) Busy.Add(Pair.Value);
     if (World.Codex.Tracking.ID.IsValid()) Busy.Add(World.Codex.Tracking.Pet);
+    if (World.Codex.FarmPet != INDEX_NONE) Busy.Add(World.Codex.FarmPet);
     for (const auto& Pair : World.Codex.Breeding)
     {
         Busy.Add(Pair.Value.ParentA);
@@ -89,6 +92,54 @@ TArray<int32> UICPetActivitySubsystem::IdlePets() const
         if (!Busy.Contains(Pet->PetCodexIndex) && Codex->IsPetUnlocked(Pet->PetCodexIndex))
             Result.Add(Pet->PetCodexIndex);
     return Result;
+}
+
+bool UICPetActivitySubsystem::CareForPet(FGuid Fence, int32 Pet)
+{
+    auto* State = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
+    if (!State->FlushParticipants()) return false;
+    auto World = State->ExportState();
+    const auto* Piece = World.PlayerHouse.Find(Fence);
+    if (!Piece || Piece->Kind != EICHousePiece::PetFence || World.PlayerHouse.PlotTier < 2 ||
+        World.Codex.Breeding.Contains(Fence) || (!IdlePets().Contains(Pet) && World.Codex.FarmPet != Pet)) return false;
+    const int32 Day = FMath::FloorToInt(GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute / 1440.);
+    const int32* LastDay = World.Codex.PetLastCareDay.Find(Pet);
+    if (LastDay && *LastDay >= Day) return false;
+    World.Codex.PetLastCareDay.Add(Pet, Day);
+    World.Codex.FenceCarePets.Add(Fence, Pet);
+    if (auto* Individual = World.Codex.Individuals.Find(Pet))
+        Individual->ExpiresAtMinute += 1440.;
+    return State->CommitGameplayTransaction(World, FGuid::NewGuid());
+}
+
+bool UICPetActivitySubsystem::AssignFarmPet(int32 Pet)
+{
+    auto* State = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
+    if (!State->FlushParticipants()) return false;
+    auto World = State->ExportState();
+    if (World.PlayerHouse.PlotTier < 3 || (Pet != INDEX_NONE && !IdlePets().Contains(Pet))) return false;
+    World.Codex.FarmPet = Pet;
+    return State->CommitGameplayTransaction(World, FGuid::NewGuid());
+}
+
+void UICPetActivitySubsystem::TendFarm()
+{
+    auto* World = GetWorld();
+    auto* Player = World ? Cast<AICPlayerController>(World->GetFirstPlayerController()) : nullptr;
+    if (!Player || !Player->bCreated || Player->IsDead() || Player->bInCombat || Player->bInDialogue || Player->bInEvent) return;
+    auto* State = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
+    const auto& Pets = State->GetCodexState();
+    const int32 Pet = Pets.FarmPet;
+    const int32 Day = FMath::FloorToInt(GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute / 1440.);
+    if (State->GetPlayerHouse().PlotTier < 3 || Pet == INDEX_NONE || Pets.FarmLastWorkDay == Day ||
+        !GetGameInstance()->GetSubsystem<UICCodexSubsystem>()->IsPetUnlocked(Pet)) return;
+    for (TActorIterator<AICFarmPlot> Plot(World); Plot; ++Plot)
+        if (Plot->PointID.ToString().StartsWith(TEXT("HOUSE_FIELD_")) && Plot->IsHarvestable())
+        {
+            FText Failure;
+            Plot->CompletePlayerAction(Player, NAME_None, Failure, Day);
+            return;
+        }
 }
 
 bool UICPetActivitySubsystem::StartTracking(int32 Pet, FName Region)
@@ -368,6 +419,7 @@ void UICPetActivitySubsystem::OnPlay(double Seconds)
     {
         NextCheckAt = Now + 1;
         AnnounceReadiness();
+        TendFarm();
     }
 }
 

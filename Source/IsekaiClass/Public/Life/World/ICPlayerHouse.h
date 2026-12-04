@@ -46,17 +46,22 @@ public:
     int32 GetDisplayedPlotTier() const;
     FIntRect GetBuildBounds() const;
     UFUNCTION(BlueprintCallable, Category="House") bool AdvancePlotTier();
+    bool PurchasePlotTier(AICPlayerController& Player);
+    static constexpr int32 PlotExpansionGold = 100000;
     bool PreviewPlotTier(AICPlayerController& Controller, int32 Tier);
     bool BeginEditing(AICPlayerController& Controller);
     void EndEditing(AICPlayerController& Controller);
+    void SetBuildCutaway(int32 Storey);
+    UStaticMesh* GetPieceMesh(const FICHousePiece& Piece) const;
     bool AimPiece(AICPlayerController& Controller, const FVector2D& Screen, EICHousePiece Kind, uint8 Rotation, FICHousePiece& Out) const;
-    FGuid AimExisting(AICPlayerController& Controller, const FVector2D& Screen) const;
+    FGuid AimExisting(AICPlayerController& Controller, const FVector2D& Screen, bool bPreferFoundation = false) const;
     bool CanPlace(const FICHousePiece& Piece, FGuid Moving = FGuid()) const;
     bool CanDemolish(FGuid ID) const;
     bool Place(FICHousePiece Piece, AICPlayerController& Controller, FGuid Moving = FGuid());
     bool Demolish(FGuid ID, AICPlayerController& Controller);
     bool ReplaceWall(FGuid ID, EICHousePiece Kind, FName Variant, AICPlayerController& Controller);
     bool AssignBed(FGuid ID, FName NPC, AICPlayerController& Controller);
+    bool SetLightEnabled(FGuid ID, bool bEnabled, AICPlayerController& Controller);
     void Preview(const FICHousePiece* Piece, FLinearColor Tint = FLinearColor::White, bool bHighlightExisting = false);
     bool TryCompanionRoutine(AICNPCBase& NPC, AAIController& AI, const APawn& Player, bool bAllowRest);
 
@@ -91,12 +96,11 @@ private:
     UICWorldStateSubsystem* WorldState() const;
     FVector GridOrigin() const;
     FVector PieceCenter(const FICHousePiece& Piece) const;
-    bool GroundSupports(const FICHousePiece& Piece) const;
+    bool GroundSupports(const FICHousePiece& Piece, double* GroundZ = nullptr) const;
     bool IsInPlot(const FVector& Position, double Margin = 0) const;
     FTransform PieceTransform(const FICHousePiece& Piece) const;
     FTransform PlacedTransform(const FICHousePiece& Piece, const UStaticMesh& Mesh) const;
     FTransform MeshTransform(const FICHousePiece& Piece, const UStaticMesh& Mesh) const;
-    UStaticMesh* GetPieceMesh(const FICHousePiece& Piece) const;
     TSubclassOf<AICLifeObjectActor> GetFurnitureClass(EICHousePiece Kind) const;
     AActor* SpawnPiece(const FICHousePiece& Piece);
     bool Apply(const FICHouseBuildState& Next, AICPlayerController& Controller);
@@ -112,6 +116,7 @@ private:
 
     UPROPERTY() TMap<FGuid, TObjectPtr<AActor>> Placed;
     TWeakObjectPtr<AICPlayerController> Builder;
+    int32 BuildCutaway = INDEX_NONE;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Ghost;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PlotOutline;
     UPROPERTY() TObjectPtr<UMaterialParameterCollection> PlotLandscapeParameters;

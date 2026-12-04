@@ -79,7 +79,7 @@ void UICAtlasMapView::NativeOnInitialized()
         if (const auto* Region = ICAtlas::Region(ID)) Regions.Add(*Region);
 }
 
-void UICAtlasMapView::Configure(FName CurrentWarp, const TArray<FName>& LoadedWarps)
+void UICAtlasMapView::Configure(FName CurrentWarp, const TArray<FName>& LoadedWarps, bool bRevealDiscovery)
 {
     SourceWarp = CurrentWarp;
     Destinations.Reset();
@@ -87,6 +87,33 @@ void UICAtlasMapView::Configure(FName CurrentWarp, const TArray<FName>& LoadedWa
     Selected = KeyboardRegion = INDEX_NONE;
     UpdateHover(INDEX_NONE);
     RefreshDiscovery();
+    if (bRevealDiscovery)
+        if (const auto* Region=ICAtlas::RegionForWarp(CurrentWarp))
+        {
+            auto Previous=Known;
+            Previous.Remove(Region->RegionID);
+            DiscoveryFogFrom=ICAtlasMapMask::Fog(Regions,Previous);
+            DiscoveryFogBlend=DiscoveryFogFrom;
+            DiscoveryElapsed=0.f;
+        }
+}
+
+void UICAtlasMapView::NativeTick(const FGeometry& Geometry, float Delta)
+{
+    Super::NativeTick(Geometry,Delta);
+    if (DiscoveryFogFrom.IsEmpty()) return;
+    DiscoveryElapsed+=Delta;
+    const float Blend=FMath::SmoothStep(.06f,.85f,DiscoveryElapsed);
+    if (Blend>=1.f)
+    {
+        DiscoveryFogFrom.Reset();
+        DiscoveryFogBlend.Reset();
+    }
+    else
+        for (int32 I=0;I<DiscoveryFogBlend.Num();++I)
+            DiscoveryFogBlend[I]=FMath::RoundToInt(FMath::Lerp(float(DiscoveryFogFrom[I]),
+                FogAlpha.IsValidIndex(I)?float(FogAlpha[I]):0.f,Blend));
+    InvalidateLayoutAndVolatility();
 }
 
 void UICAtlasMapView::RefreshDiscovery()
@@ -169,7 +196,7 @@ int32 UICAtlasMapView::NativePaint(const FPaintArgs& Args, const FGeometry& Geom
     const auto* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
     FSlateDrawElement::MakeBox(Elements, ++Layer, Paint, &ArtBrush);
     if (Selected == INDEX_NONE) DrawMasked(Elements, Geometry, ++Layer, Art, *White, HoverAlpha, FColor::White);
-    DrawMasked(Elements, Geometry, ++Layer, Art, FogArtwork ? FogBrush : *White, FogAlpha,
+    DrawMasked(Elements, Geometry, ++Layer, Art, FogArtwork ? FogBrush : *White, DiscoveryFogBlend.IsEmpty()?FogAlpha:DiscoveryFogBlend,
         FogArtwork ? FColor::White : FColor(102, 86, 68));
 
     const auto Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
@@ -253,10 +280,23 @@ bool UICAtlasMapView::MayTravel(int32 Index) const
 
 void UICAtlasMapView::Select(int32 Index)
 {
-    if (Selected == Index && MayTravel(Index)) OnTravel.ExecuteIfBound(Regions[Index].WarpID);
-    else Selected = Index;
+    const bool bChanged = Selected != Index;
+    Selected = Index;
     UpdateHover(INDEX_NONE);
     InvalidateLayoutAndVolatility();
+    if (bChanged) OnRegionChanged.ExecuteIfBound();
+    if (MayTravel(Index)) OnTravel.ExecuteIfBound(Regions[Index].WarpID);
+}
+
+FName UICAtlasMapView::SelectedRegion() const
+{
+    return Regions.IsValidIndex(Selected) && Known.Contains(Regions[Selected].RegionID)
+        ? Regions[Selected].RegionID : NAME_None;
+}
+
+void UICAtlasMapView::ShowWorldMap()
+{
+    Select(INDEX_NONE);
 }
 
 void UICAtlasMapView::UpdateHover(int32 Index)

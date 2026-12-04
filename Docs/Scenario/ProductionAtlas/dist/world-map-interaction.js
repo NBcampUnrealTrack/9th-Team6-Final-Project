@@ -30,7 +30,7 @@ function clipAtlasTerrain(points, [axisX, axisY], edge) {
   return result;
 }
 
-function mountAtlasWorldMap(root, {artworks, activeId, renderSurvey, onSelect}) {
+function mountAtlasWorldMap(root, {artworks, activeId, renderSurvey, onSelect, startWithSurvey = false}) {
   const regions = new Map(REGION_FEATURES.map(region => [region.id, region]));
   function readCheckedRegions(key) {
     try {
@@ -189,7 +189,7 @@ function mountAtlasWorldMap(root, {artworks, activeId, renderSurvey, onSelect}) 
   }
 
   function renderSurveyView() {
-    survey.innerHTML = renderSurvey(selectedId) + '<p class="terrain-legend"><span>지면·경사 표본 경계</span><span>표시한 길</span></p>';
+    survey.innerHTML = renderSurvey(selectedId) + '<p class="terrain-legend"><span>지형 경계</span><span>퀘스트 안내 경로</span><span class="terrain-legend-water">낚시 수역 · 첨부 지도의 색과 수역 문자로 표시</span></p>';
   }
 
   function syncHighlight() {
@@ -378,5 +378,5 @@ function mountAtlasWorldMap(root, {artworks, activeId, renderSurvey, onSelect}) 
     open.focus({preventScroll:true});
   });
 
-  setMode('art');
+  setMode(startWithSurvey ? 'survey' : 'art');
 }

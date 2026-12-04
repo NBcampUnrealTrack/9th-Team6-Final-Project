@@ -1,2 +1,99 @@
 바닥의 원하는 변을 좌클릭하면 벽 방향이 자동으로 맞춰져요.	Left-click a floor edge to align the wall automatically.
 침대는 이어진 바닥 두 칸이 필요해요. R 키로 회전하세요.	A bed needs two adjoining floor tiles. Press R to rotate.
+시작 주택 · 넓은 나무 바닥	Starter cottage · Wide wood floor
+시작 주택 · 나무 바닥	Starter cottage · Wood floor
+시작 주택 · 외벽	Starter cottage · Exterior wall
+시작 주택 · 현관문	Starter cottage · Front door
+시작 주택 · 창문 벽	Starter cottage · Window wall
+시작 주택 · 박공지붕	Starter cottage · Gabled roof
+시작 주택 · 나무 계단	Starter cottage · Wood stairs
+정원 나무 · 둑길 느릅나무	Garden tree · Bankside elm
+정원 나무 · 돌담 굽은나무	Garden tree · Crooked stonewall tree
+정원 나무 · 농로 참나무	Garden tree · Farm lane oak
+정원 나무 · 이랑 너른나무	Garden tree · Broad field tree
+정원 나무 · 성벽 풍치목	Garden tree · Castle wall tree
+정원 나무 · 빈뜰 고목	Garden tree · Old courtyard tree
+정원 나무 · 붉은줄기 소나무	Garden tree · Red-trunk pine
+정원 나무 · 초원 바오밥	Garden tree · Grassland baobab
+정원 나무 · 해풍 야자	Garden tree · Seabreeze palm
+정원 나무 · 바람고개 소나무	Garden tree · Windpass pine
+정원 나무 · 우림 카폭	Garden tree · Rainforest kapok
+정원 나무 · 수문 그늘나무	Garden tree · Sluice shade tree
+정원 나무 · 논둑 금목서	Garden tree · Paddy osmanthus
+정원 나무 · 다리 옆 늙은나무	Garden tree · Old bridge tree
+정원 나무 · 눈마을 전나무	Garden tree · Snow village fir
+정원 나무 · 설산 눈전나무	Garden tree · Alpine snow fir
+정원 나무 · 용암 협곡 그을린 나무	Garden tree · Lava ravine scorched tree
+정원 나무	Garden trees
+지역 정원 가구	Regional garden furniture
+시작 주택	Starter cottage
+시작 주택의 건축 부품을 불러오지 못했어요.	Could not load the starter cottage parts.
+지지하는 부품이나 주변의 캐릭터를 확인하세요.	Check supported parts and nearby characters.
+설치할 물건을 제작하거나 가방에 넣어 주세요.	Craft or obtain the item before placing it.
+시골의 아침 · 테마바닥2	Country Morning · Theme floor 2
+구름 고래 관측소 · 테마바닥2	Cloud Whale Observatory · Theme floor 2
+영주성 장미관 · 테마바닥2	Rose Manor · Theme floor 2
+설원 난롯가 · 테마바닥2	Snow Hearth · Theme floor 2
+초원 염색공방 · 테마바닥2	Prairie Dyehouse · Theme floor 2
+해양도시 조개등 · 테마바닥2	Harbor Shell Lanterns · Theme floor 2
+정글 빗소리 숙소 · 테마바닥2	Canopy Rain Lodge · Theme floor 2
+무림 죽림 서재 · 테마바닥2	Bamboo Study · Theme floor 2
+옛 엘프 정원관 · 테마바닥2	Elven Garden Hall · Theme floor 2
+폐허 지구 복원가 · 테마바닥2	Restored Ruin House · Theme floor 2
+용암 협곡 흑요 작업실 · 테마바닥2	Obsidian Studio · Theme floor 2
+버섯 우체국 · 테마바닥2	Mushroom Post Office · Theme floor 2
+은월 점성술사의 방 · 테마바닥2	Silver Moon Astrologer · Theme floor 2
+밀랍 시계방 · 테마바닥2	Amber Clockroom · Theme floor 2
+심해 산호 도서관 · 테마바닥2	Coral Library · Theme floor 2
+유리 온실 연구실 · 테마바닥2	Glasshouse Lab · Theme floor 2
+종이달 서점 · 테마바닥2	Paper Moon Bookshop · Theme floor 2
+꼬마 용 사육사의 집 · 테마바닥2	Drake Keeper Home · Theme floor 2
+비구름 찻집 · 테마바닥2	Raincloud Teahouse · Theme floor 2
+새벽 열차 여관 · 테마바닥2	Dawn Train Inn · Theme floor 2
+지붕 · 앞 왼쪽	Roof · Front left
+지붕 · 앞 왼쪽 · 변형	Roof · Front left · Alternate
+지붕 · 앞 가운데	Roof · Front center
+지붕 · 앞 가운데 · 변형	Roof · Front center · Alternate
+지붕 · 앞 오른쪽	Roof · Front right
+지붕 · 앞 오른쪽 · 변형	Roof · Front right · Alternate
+지붕 · 뒤 왼쪽	Roof · Rear left
+지붕 · 뒤 왼쪽 · 변형	Roof · Rear left · Alternate
+지붕 · 뒤 가운데	Roof · Rear center
+지붕 · 뒤 가운데 · 변형	Roof · Rear center · Alternate
+지붕 · 뒤 오른쪽	Roof · Rear right
+지붕 · 뒤 오른쪽 · 변형	Roof · Rear right · Alternate
+시작 주택 · 모서리 기둥	Starter cottage · Corner post
+시작 주택 · 천장 랜턴	Starter cottage · Ceiling lantern
+천장 조명 · 샹들리에	Ceiling light · Chandelier
+천장 조명 · 농가등	Ceiling light · Farmhouse light
+시작 주택 · 벽 랜턴	Starter cottage · Wall lantern
+벽 조명 · 벽걸이등	Wall light · Sconce
+바닥 조명 · 장스탠드	Floor light · Standing lamp
+건설 부품	Build catalogue
+구조	Structure
+가구	Furniture
+조명	Lighting
+정원	Garden
+이전	Previous
+다음	Next
+이 테마에 해당하는 부품이 없어요.	No parts in this theme.
+전체 보기	Show whole house
+선택한 층 내부 보기	Show selected floor interior
+바닥 조명	Floor lights
+벽 조명	Wall lights
+천장 조명	Ceiling lights
+모서리 기둥	Corner posts
+조명을 달 천장 아래의 칸을 클릭하세요.	Click the tile under the ceiling to hang the light.
+좌클릭 철거 · 지지대가 사라진 부품도 철거돼요.	Click to demolish. Unsupported parts are also removed.
+벽·지붕 외형	Wall and roof finishes
+외형을 고른 뒤 바꿀 벽이나 지붕을 클릭하세요.	Select a finish and click the wall or roof section.
+외형을 변경했습니다.	Finish changed.
+같은 크기와 형태의 부품을 선택하세요.	Choose a part with a compatible shape and size.
+돌 지반	Stone foundation
+시작 주택 · 넓은 돌 지반	Starter cottage · Wide stone foundation
+평평한 나무 바닥	Flat wooden floor
+구조 전체	All structure
+지반	Foundation
+평평한 바닥	Flat floors
+지붕	Roof
+지반을 철거할 칸을 좌클릭하세요. 바닥 위에서도 고를 수 있어요.	Click a tile to remove its foundation. You can select it through the floor.

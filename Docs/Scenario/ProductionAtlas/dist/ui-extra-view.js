@@ -12,7 +12,12 @@
       note:entry.note,action:entry.flow,original:entry.original,preview:entry.preview}))}));
   const systems = Object.entries(window.ATLAS_UI_OPTIONS).map(([id,group]) => ({id:'system-'+id,title:group.label+' 시스템 추천',
     category:'시스템 추천',system:id,context:[],options:group.options}));
-  const titleThemes = window.ATLAS_SIMPLE_TITLE_THEMES ?? window.ATLAS_TITLE_THEME_GALLERIES ?? [];
+  const titleThemes = [
+    ...(window.ATLAS_SIMPLE_TITLE_THEMES ?? window.ATLAS_TITLE_THEME_GALLERIES ?? [])
+      .map(group => window.ATLAS_SCENE_TITLE?.[group.id]?.length
+        ? {...group,options:window.ATLAS_SCENE_TITLE[group.id],sceneReady:true} : {...group,sceneReady:false}),
+    ...(window.ATLAS_SCENE_TITLE_EXTRA ?? []).map(group=>({...group,sceneReady:true})),
+  ];
   const aliases = {'item-action':'menu-screen','combat-status':'hud-screen'};
   const features = new Map(window.ATLAS_UI_EXTRA.filter(screen=>!Object.hasOwn(aliases,screen.id)).map(screen => [screen.id,screen]));
   for (const screen of window.ATLAS_UI_COVERAGE ?? []) features.set(screen.id,screen);
@@ -24,7 +29,7 @@
   const groups = Object.groupBy(screens, screen => screen.category);
   const standardGroups = ['시작·복귀','메뉴·설정','시스템 추천','생활·제작','전투·성장','지도·탐색','대화·관계','펫·기록'];
   const href = (id,choice) => '#game-ui/extra/' + id + (choice ? '/'+choice : '');
-  const sourceRoot = '../../../../Source/IsekaiClass/Private/';
+  const sourceRoot = 'file:///C:/Users/20ori/Desktop/IsekaiClass/Source/IsekaiClass/Private/';
 
   window.renderAtlasExtraUi = (view, screenId, choice, escape) => {
     const current = routes.get(aliases[screenId] ?? screenId) ?? screens[0];
@@ -32,7 +37,13 @@
     const previousOption = view.contains(document.activeElement) && document.activeElement.matches('.ui-system-concept-link, .ui-system-choices a, .ui-system-mobile-choice select');
     const main = current.id==='main-screen' && titleThemes.length;
     const selectedTheme = main ? titleThemes.find(group=>group.id===choice)??titleThemes[0] : null;
-    const options = selectedTheme?.options ?? current.options;
+    const sceneGroups = !main && current.options.length ? current.options.map(option=>({
+      id:option.id, title:option.title, options:window.ATLAS_SCENE_SCREENS?.[current.id]?.[option.id] ?? [], previous:option,
+    })) : [];
+    const selectedSceneGroup = sceneGroups.find(group=>group.id===choice) ?? sceneGroups[0];
+    const sceneReady = selectedSceneGroup?.options.length > 0;
+    const options = selectedTheme?.options ?? (sceneReady ? selectedSceneGroup.options : current.options);
+    const archived = window.ATLAS_SCENE_ARCHIVE?.[current.id] ?? [];
     const categories = standardGroups.filter(group=>groups[group]).map(group => `
       <details class="ui-extra-category"${group === current.category ? ' open' : ''}>
         <summary><span>${escape(group)}</span><span>${groups[group].length}개</span></summary>
@@ -40,7 +51,7 @@
           <li><a href="${href(screen.id)}" data-ui-extra-screen="${screen.id}"${screen === current ? ' aria-current="page"' : ''}>${escape(screen.title)}</a></li>
         `).join('')}</ul>
       </details>`).join('');
-    const figures = current.system ? '' : options.map((option, index) => `
+    const figures = current.system && !sceneReady ? '' : options.map((option, index) => `
       <figure class="box ui-mockup">
         <a href="${escape(option.original)}${main?'?v=game-stills':''}" target="_blank" rel="noopener" aria-label="${escape(option.title)} 원본 PNG 보기">
           <img src="${escape(option.preview)}${main?'?v=game-stills':''}" width="1000" height="563" alt="${escape(current.title + ' · ' + option.title)}"${index > 1 ? ' loading="lazy"' : ''}>
@@ -76,8 +87,11 @@
               `<div><dt>${escape(term)}</dt><dd>${escape(description)}</dd></div>`).join('')}</dl>` : ''}
             ${main ? `<nav class="subnav ui-screen-filters" aria-label="메인 화면 배치">
               ${titleThemes.map(group=>`<a class="ghost" href="${href(current.id,group.id)}"${selectedTheme===group?' aria-current="page"':''}>${escape(group.title)} · ${group.options.length}안</a>`).join('')}</nav>
-              <p>${escape(selectedTheme.summary)}</p>` : ''}
-            ${current.system ? '<div class="atlas-ui-system-embedded"></div>' : `<div class="ui-comparison ui-game-stills">${figures}</div>`}
+              <p>${escape(selectedTheme.summary)}${selectedTheme.sceneReady ? '' : ' (이전 시안 · 장면형으로 교체 예정)'}</p>
+              ${options.length ? '' : '<p>이 배치의 새 장면형 시안을 제작 중입니다.</p>'}` : ''}
+            ${!main && sceneGroups.length ? `<nav class="subnav ui-screen-filters" aria-label="화면 배치">${sceneGroups.map(group=>`<a class="ghost" href="${href(current.id,group.id)}"${selectedSceneGroup===group?' aria-current="page"':''}>${escape(group.title)} · ${group.options.length}/10안</a>`).join('')}</nav>${sceneReady?'':'<p>새 장면형 시안 제작 전입니다. 아래는 기존 시안입니다.</p>'}` : ''}
+            ${current.system && !sceneReady ? '<div class="atlas-ui-system-embedded"></div>' : `<div class="ui-comparison ui-game-stills">${figures}</div>${current.system ? '<details><summary>기존 시스템 추천과 동작 미리보기</summary><div class="atlas-ui-system-embedded"></div></details>' : ''}`}
+            ${archived.length ? `<details class="ui-scene-archive"><summary>이전 시안 보관함 · ${archived.length}안</summary><p>이전 시안을 보존했습니다. 규칙 수정 전인 이미지는 제목에 표시했습니다.</p><div class="ui-comparison ui-game-stills">${archived.map(option=>`<figure class="box ui-mockup"><a href="${escape(option.original)}" target="_blank" rel="noopener"><img src="${escape(option.preview)}" loading="lazy" alt="${escape(option.title)}"></a><figcaption><h3>${escape(option.title)}</h3></figcaption></figure>`).join('')}</div></details>` : ''}
           </section>
         </div>
       </section>`;

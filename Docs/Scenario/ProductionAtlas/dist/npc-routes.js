@@ -44,10 +44,10 @@
       '<li>NPCStorageProduction DT에 보관함 ID, 지급 분(0~1439), 품목, 수량, 상한을 입력하세요. ',
       'DT와 레벨을 저장한 뒤 열린 언리얼 에디터의 Python 콘솔에서 내보내기 스크립트를 실행하세요. ',
       '출력 로그에 <code>NPC_ATLAS_EXPORT_OK</code>가 나오면 아틀라스를 새로고침하세요.</li></ol>',
-      '<div class="actions"><a class="ghost" href="../../../../Data/NPC/DT_IC_NPC.csv">NPC CSV</a>',
-      '<a class="ghost" href="../../../../Data/NPC/DT_IC_Schedule.csv">시간표 CSV</a>',
-      '<a class="ghost" href="../../../../Data/NPC/DT_IC_NPCStorageProduction.csv">창고 생산 CSV</a>',
-      '<a class="ghost" href="../../../../Tools/Scenario/export_npc_routine_atlas.py">언리얼 내보내기 스크립트</a></div></details>',
+      '<div class="actions"><a class="ghost" href="file:///C:/Users/20ori/Desktop/IsekaiClass/Data/NPC/DT_IC_NPC.csv">NPC CSV</a>',
+      '<a class="ghost" href="file:///C:/Users/20ori/Desktop/IsekaiClass/Data/NPC/DT_IC_Schedule.csv">시간표 CSV</a>',
+      '<a class="ghost" href="file:///C:/Users/20ori/Desktop/IsekaiClass/Data/NPC/DT_IC_NPCStorageProduction.csv">창고 생산 CSV</a>',
+      '<a class="ghost" href="file:///C:/Users/20ori/Desktop/IsekaiClass/Tools/Scenario/export_npc_routine_atlas.py">언리얼 내보내기 스크립트</a></div></details>',
     ].join('');
     const element = key => view.querySelector('[data-routine="' + key + '"]');
     const chosenNPC = () => regions[region].npcs.find(npc => npc.id === selected);

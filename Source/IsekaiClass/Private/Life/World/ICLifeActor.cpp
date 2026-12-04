@@ -1,4 +1,5 @@
 #include "Life/World/ICLifeActor.h"
+#include "Life/World/ICFishingCatch.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"
 #include "Life/World/ICLifeTargetSubsystem.h"
 #include "Life/Production/ICGatheringSubsystem.h"
@@ -310,7 +311,7 @@ bool AICLifeActor::ContainsFishingLanding(FVector Point) const
     for(const auto* Surface:Regions)if(InsideFishingSurface(Surface,Point))return true;
     return false;
 }
-bool AICLifeActor::CompletePlayerAction(AICPlayerController* Controller,FName CropToPlant,FText& Failure)
+bool AICLifeActor::CompletePlayerAction(AICPlayerController* Controller,FName CropToPlant,FText& Failure,int32 FarmWorkDay)
 {
     if(!Controller||!GetGameInstance())return false;
     if(LifeType==EICDefinitionType::Resource)return CompleteResourceGather(Controller,Failure);
@@ -321,34 +322,11 @@ bool AICLifeActor::CompletePlayerAction(AICPlayerController* Controller,FName Cr
         if(!Done){RefreshLife();Failure=NSLOCTEXT("ICFarm","PlantFailed","씨앗을 심지 못했습니다. 밭과 씨앗을 확인하고 다시 시도해 주세요.");}
         return Done;
     }
-    if(LifeType==EICDefinitionType::FishingPoint)
+    if (LifeType==EICDefinitionType::FishingPoint)
     {
-        auto* GI=GetGameInstance();auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();auto* D=GI->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;
-        const auto* Point=D->Find<FICFishingPointRow>(DefinitionID,R);if(!Point||!State->FlushParticipants())return false;
-        auto Next=State->ExportState();auto* Inventory=NewObject<UICInventoryComponent>();Inventory->BeginStaging(D,Next.Job);if(!Inventory->ApplySnapshot(Next.Inventory))return false;
-        double Weight=0;for(const auto& Fish:Point->FishSelections)Weight+=FMath::Max(0.,Fish.Weight);if(Weight<=0)return false;
-        const FGuid Receipt=FGuid::NewGuid();FRandomStream Random(GetTypeHash(Receipt));
-        if(Random.FRand()>FMath::Clamp(Point->SuccessChance,0.,1.)){Controller->ShowLocalized(NSLOCTEXT("ICFishing","NoCatch","아무것도 낚지 못했습니다. 다시 시도할 수 있습니다."));return true;}
-        FICItemAmount Reward;
-        auto* Mastery = GI->GetSubsystem<UICLifeMasterySubsystem>();
-        if (!Point->RegionalItems.IsEmpty() && Random.FRand() < Point->RegionalItemChance)
-        {
-            Reward = Point->RegionalItems[Random.RandRange(0,Point->RegionalItems.Num()-1)];
-        }
-        else
-        {
-            double Choice=Random.FRand()*Weight;const FICFishingSelectionEntry* Selected=nullptr;
-            for(const auto& Fish:Point->FishSelections){Choice-=FMath::Max(0.,Fish.Weight);if(Choice<=0){Selected=&Fish;break;}}
-            if(!Selected)return false;const auto* Fish=D->Find<FICFishRow>(Selected->FishID,R);
-            if(!Fish||Selected->CatchCount<=0)return false;
-            Reward.ItemID=Fish->ItemID;
-            Reward.Count=Selected->CatchCount;
-            if (Random.FRand() < Mastery->Resolve(Next,TEXT("fish")).ExtraYieldChance) ++Reward.Count;
-        }
-        if (!Inventory->AddItem(Reward.ItemID,Reward.Count,false)){Failure=ICText::Get(TEXT("Life_BagFull"));return false;}
-        Mastery->Award(Next,TEXT("fish"));
-        Next.Inventory=Inventory->GetSnapshot();if(!State->CommitGameplayTransaction(Next,Receipt))return false;
-        State->OnItemsReceived.Broadcast({Reward});return true;
+        FICFishingCatch Catch;
+        return SelectFishingCatch(*Controller,Catch) &&
+            (!Catch.Receipt.IsValid() || GrantFishingCatch(Catch,Failure));
     }
     if(LifeType!=EICDefinitionType::Crop)return false;
     auto* GI=GetGameInstance();auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();auto* D=GI->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;
@@ -383,9 +361,74 @@ bool AICLifeActor::CompletePlayerAction(AICPlayerController* Controller,FName Cr
     if (FMath::FRand() < Mastery->Resolve(Next,TEXT("farm")).ExtraYieldChance) ++Yields[0].Count;
     for(const auto& Item:Yields)if(!Staging->AddItem(Item.ItemID,Item.Count,false))return false;
     Mastery->Award(Next,TEXT("farm"));
+    if (FarmWorkDay != INDEX_NONE) Next.Codex.FarmLastWorkDay = FarmWorkDay;
     Next.Inventory=Staging->GetSnapshot();const bool Success=State->CommitGameplayTransaction(Next,FGuid::NewGuid());
     if(Success)State->OnItemsReceived.Broadcast(Yields);
     RefreshLife();return Success;
+}
+
+bool AICLifeActor::SelectFishingCatch(AICPlayerController& Controller, FICFishingCatch& Catch) const
+{
+    auto* GI=GetGameInstance();
+    auto* Definitions=GI->GetSubsystem<UICDefinitionSubsystem>();
+    FICDefinitionResult Result;
+    const auto* Point=Definitions->Find<FICFishingPointRow>(DefinitionID,Result);
+    if (!Point) return false;
+    const double Minute=GI->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute;
+    double Weight=0.;
+    for (const auto& Entry : Point->FishSelections) Weight+=Entry.ActiveWeight(Minute);
+    const FGuid Receipt=FGuid::NewGuid();
+    FRandomStream Random(GetTypeHash(Receipt));
+    if (Weight<=0. || !Point->IsOpen(Minute) || Random.FRand()>FMath::Clamp(Point->SuccessChance,0.,1.))
+    {
+        Controller.ShowLocalized(NSLOCTEXT("ICFishing","NoCatch","아무것도 낚지 못했습니다. 다시 시도할 수 있습니다."));
+        return true;
+    }
+    if (!Point->RegionalItems.IsEmpty() && Random.FRand()<Point->RegionalItemChance)
+    {
+        Catch.Reward=Point->RegionalItems[Random.RandRange(0,Point->RegionalItems.Num()-1)];
+        Catch.Receipt=Receipt;
+        return true;
+    }
+    double Choice=Random.FRand()*Weight;
+    for (const auto& Entry : Point->FishSelections)
+    {
+        const double ActiveWeight=Entry.ActiveWeight(Minute);
+        if (ActiveWeight<=0.) continue;
+        Choice-=ActiveWeight;
+        if (Choice>0.) continue;
+        const auto* Fish=Definitions->Find<FICFishRow>(Entry.FishID,Result);
+        if (!Fish || Entry.CatchCount<=0) return false;
+        Catch.FishID=Entry.FishID;
+        Catch.Reward={Fish->ItemID,Entry.CatchCount};
+        const auto* Mastery=GI->GetSubsystem<UICLifeMasterySubsystem>();
+        const auto State=GI->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
+        if (Random.FRand()<Mastery->Resolve(State,TEXT("fish")).ExtraYieldChance) ++Catch.Reward.Count;
+        Catch.Receipt=Receipt;
+        return true;
+    }
+    return false;
+}
+
+bool AICLifeActor::GrantFishingCatch(const FICFishingCatch& Catch, FText& Failure) const
+{
+    auto* GI=GetGameInstance();
+    auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();
+    if (!Catch.Receipt.IsValid() || !State->FlushParticipants()) return false;
+    auto Next=State->ExportState();
+    auto* Inventory=NewObject<UICInventoryComponent>();
+    Inventory->BeginStaging(GI->GetSubsystem<UICDefinitionSubsystem>(),Next.Job);
+    if (!Inventory->ApplySnapshot(Next.Inventory)) return false;
+    if (!Inventory->AddItem(Catch.Reward.ItemID,Catch.Reward.Count,false))
+    {
+        Failure=ICText::Get(TEXT("Life_BagFull"));
+        return false;
+    }
+    GI->GetSubsystem<UICLifeMasterySubsystem>()->Award(Next,TEXT("fish"));
+    Next.Inventory=Inventory->GetSnapshot();
+    if (!State->CommitGameplayTransaction(Next,Catch.Receipt)) return false;
+    State->OnItemsReceived.Broadcast({Catch.Reward});
+    return true;
 }
 
 bool AICLifeActor::CompleteResourceGather(AICPlayerController* Controller, FText& Failure)

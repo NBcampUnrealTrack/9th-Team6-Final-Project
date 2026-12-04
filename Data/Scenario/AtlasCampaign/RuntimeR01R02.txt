@@ -1,0 +1,51 @@
+# ID|English title|Japanese title|Korean objective|English objective|Japanese objective
+M001|On the Way to Repay the Loan|貸し付けを返しに行く道|밭 울타리 갈림길을 지나 이장 집 앞마당으로 가기|Follow the fork by the field fence to the village chief’s yard|畑の柵の分かれ道を通って村長宅の前庭へ行く
+M002|My Friends Are in This World Too?|友達も異世界に来たって本当？|용사와 마법사에게 친구들이 온 일을 알리기|Tell the hero and the mage that your friends arrived|友達が来たことを勇者と魔法使いに伝える
+M003|Back to the Chief and My Friends|村長と友達のところへ戻る|이장 집 객방 바깥으로 돌아가기|Return to the guest room entrance at the chief’s house|村長宅の客間の入口へ戻る
+M004|Helping My Friends Settle In|友達の異世界生活を手伝う|밤갓버섯 둑길에서 밤갓버섯을 채집하기|Gather a nightcap mushroom on the embankment|土手道で夜傘キノコを採集する
+M005|Names on Two Seed Packets|二つの種袋に書く名前|집 앞 빈 밭의 씨앗 팻말 자리 확인하기|Find the seed marker site by the empty home plot|家の前の空いた畑で種の札を立てる場所を確認する
+M006|Seeds Can’t Take a Hint|種は気を利かせない|밭의 물주기 자리로 가기|Go to the watering spot by the field|畑の水やり場所へ行く
+M007|A Handle for the Guest Room|客間の扉の取っ手|공용 목공대에서 손잡이 제작하기|Craft a handle at the communal woodworking bench|共同の木工作業台で取っ手を作る
+M008|Blankets and Roofs|布団代と屋根代|마을 정산대에서 두 장부의 자리 확인하기|Find where the two ledgers are kept at the village accounts desk|村の精算台で二冊の帳簿の置き場所を確認する
+M009|The First Sprout’s Reply|最初の芽からの返事|밭의 성장 기록 팻말 자리로 돌아가기|Return to the growth marker at the field|畑の成長記録の札がある場所へ戻る
+M010|Can I Turn Out the Light?|明かりを消してもいいか|이장 집의 저녁 문지방으로 가기|Go to the chief’s doorstep for the evening scene|夕方の場面のため村長宅の戸口へ行く
+M011|The Ledger That Fell|落ちた帳簿|상점 뒤 영수증과 판매 장부가 놓인 작업대로 가기|Go to the worktable behind the shop where the receipt and sales ledger are kept|店の裏で領収書と売上帳が置かれた作業台へ行く
+M012|Reeds for the Market|市に出すアシ|말린 갈대 세 묶음을 채집해 상인 여동생에게 전달하기|Gather three bundles of dried reeds and deliver them to the merchant’s sister|乾いたアシを三束採集し、商人の妹へ届ける
+M013|Ore for a Single Nail|釘一本分の鉱石|황동빛 황철석을 채광하기|Mine brass-colored pyrite|黄銅色の黄鉄鉱を採掘する
+M014|A Shelf Built by Three|三人で作った棚|상점 작업장의 선반 설치 자리 확인하기|Find the shelf installation site in the shop workshop|店の作業場で棚を設置する場所を確認する
+M015|Three Ways to Pay the Debt|借金を返す三つの方法|이장 집 바깥의 상환 장부 자리 확인하기|Find the repayment ledger outside the chief’s house|村長宅の外で返済帳の置き場所を確認する
+M016|When the Target Falls|標的が倒れるとき|경비 훈련장 입구의 표적 자리로 가기|Go to the target area at the guard training ground|衛兵の訓練場の入口にある標的の場所へ行く
+M017|The First Weapon in My Hands|この手に持つ最初の武器|공용 제작대의 초급 무기 작업 자리 확인하기|Find the starter weapon station at the communal workbench|共同作業台で初級武器を作る場所を確認する
+M018|The Grass Moved First|先に草が動いた|울타리 바깥의 새싹볏용 세 마리를 처치하기|Defeat three sproutcrest dragons outside the fence|柵の外の若芽冠竜を三体倒す
+M019|Little Feet Coming Back|戻ってくる小さな足音|새싹볏용 도감과 펫 일감 확인 지점으로 가기|Go to the spot for checking the sproutcrest codex and pet work|若芽冠竜の図鑑とペットの仕事を確認する場所へ行く
+M020|What We Earned Today|今日稼いだお金|이장에게 일당을 확인할 정산대로 가기|Go to the chief’s accounts desk to check the day’s wages|日当を確かめるため村長の精算台へ行く
+M021|Hands Before the Harvest|畑より先に手を|레온의 밭문 근처에서 닳은 괭이 자루를 살필 자리로 가기|Go to Leon’s field gate to inspect the worn hoe handle|レオンの畑の門へ行き、すり減ったクワの柄を調べる場所を探す
+M022|The Princess’s Bundle of Nails|王女の釘の包み|울타리 못에 쓸 황동빛 황철석을 채광하기|Mine brass-colored pyrite for the fence nails|柵の釘に使う黄銅色の黄鉄鉱を採掘する
+M023|A Handle Fitted to His Palm|手のひらに合う柄|미레아의 목공대에서 손잡이 제작하기|Craft a handle at Mirea’s woodworking bench|ミレアの木工作業台で取っ手を作る
+M024|A Bowl After the Clinic|診療のあとの一杯|세실의 진료소 앞 배식 자리로 가기|Go to the serving spot outside Cecile’s clinic|セシルの診療所の前にある配膳場所へ行く
+M025|A Walk Without Guards|護衛のいない散歩|복숭아귀용을 처치해 이벨의 산책길을 확보하기|Defeat a peach-eared dragon to clear Yvel’s walking route|桃耳竜を倒してイベルの散歩道を確保する
+M026|Adeline, Not Your Majesty|陛下ではなくアデリン|아델린에게 장날 초대장 이야기 듣기|Talk to Adeline about the market invitation|アデリンから市の招待状について話を聞く
+M027|The Day I Can Hold Your Hand|手をつないでもいい日|레온의 손목 보호대를 맞춰 볼 자리로 가기|Go to the spot where Leon’s wrist guard will be fitted|レオンの手首当てを合わせる場所へ行く
+M028|Even With Someone You Like|好きな人にだって|용사와 동료의 관계 이야기 자리로 가기|Go to the conversation spot for the hero and his companions|勇者と仲間たちとの関係について話す場所へ行く
+M029|The House Number in the Old Ledger|古い帳簿の家番号|폐허 마을의 옛 지번을 확인할 이장 집 쪽으로 가기|Go to the chief’s house to check the ruined village’s old address|廃墟の村の昔の地番を確かめるため、村長宅へ行く
+M030|Someone Who Knows the Same Road|同じ道を知っている人|친구들과 이야기할 밭 물꼬 쪽으로 가기|Go to the irrigation gate where you are to talk with your friends|友達と話をする畑の水の取り入れ口へ行く
+M031|The Red Stone Wall Road|赤い石垣の道|폐허 마을 입구의 남쪽 돌문까지 이동하기|Travel to the south stone arch at the ruined village entrance|廃墟の村の入口にある南の石門まで移動する
+M032|Through the Narrow Gate|狭い門を突破する|폐허 돌문을 지나는 일반룡을 처치하기|Defeat a common dragon on the ruined gate route|廃墟の石門の道を通る小竜を倒す
+M033|It Might Break If I Lift It|持ち上げたら切れそう|서쪽 담 아래에서 빛바랜 목걸이를 회수하기|Recover the faded necklace beneath the west wall|西の壁の下で色あせた首飾りを回収する
+M034|A White Flower Between Shards|ガラスの隙間の白い花|흰꽃 옆 타다 남은 지번 표지에 도착하기|Reach the charred address sign beside the white flowers|白い花のそばにある焼け残った地番の札へ行く
+M035|A Name Two People Shared|二人で使った名前|이장 집에서 옛 거주 기록을 확인할 자리로 가기|Go to the chief’s house to check the former residents’ record|村長宅で昔の住民記録を確かめる場所へ行く
+M036|Just One New Cord|紐だけ新しく|공용 작업터에서 목걸이의 임시 끈에 쓸 갈대실 만들기|Craft reed thread at the communal workshop for the necklace’s temporary cord|共同作業場で首飾りの仮紐に使うアシ糸を作る
+M037|Until the Words Get Through|言葉が届くまで|레온에게 빛바랜 목걸이를 전달하기|Deliver the faded necklace to Leon|色あせた首飾りをレオンへ届ける
+M038|The Red Mark That Remained|残っていた赤い跡|폐허 경계의 녹비늘 문지기를 처치하기|Defeat the Greenscale Gatekeeper on the outskirts of the ruins|廃墟の境界にいる緑鱗の門番を倒す
+M039|A Ledger Without Anyone’s Name|名前を記さない帳簿|폐허에서 집 번호를 정리할 장부 자리로 가기|Go to the ledger spot in the ruins to record the house number|廃墟で家番号を整理する帳簿の場所へ行く
+M040|Thank You for Bringing Me This Far|ここまで連れてきてくれて|폐허 마을 돌담을 나와 농로에 도착하기|Leave the ruined village’s stone wall and reach the farm road|廃墟の村の石垣を出て農道にたどり着く
+M004_FRIEND|Show Friend 1 the Mushroom|友達1にキノコを見せる|친구 1에게 채집한 밤갓버섯 이야기하기|Talk to Friend 1 about the nightcap mushroom you gathered|採集した夜傘キノコについて友達1に話す
+M004_SHOP|Ask the Village Merchant|村の商人に聞く|마을 상인에게 밤갓버섯 시세 묻기|Ask the village merchant about the nightcap mushroom’s price|村の商人に夜傘キノコの相場を聞く
+M004_EXPLAIN|Tell Friend 2 the Price|友達2に相場を伝える|친구 2에게 시장에서 확인한 가격 알려 주기|Tell Friend 2 the price you checked at the market|市場で確認した値段を友達2に伝える
+M004_KITCHEN|Back to the Kitchen|台所へ戻る|플레이어 집 주방으로 가기|Go to the kitchen at the player’s house|プレイヤーの家の台所へ行く
+M004_SERVE|A Taste for My Friends|友達に味見をしてもらう|친구들이 시식할 이장 집 바깥 자리로 가기|Go to the tasting spot outside the chief’s house|友達の味見の場となる村長宅の前へ行く
+M004_GIFT|A Portion for the Chief|村長の分も忘れずに|이장 집 선물 전달 자리로 가기|Go to the gift handover spot at the chief’s house|村長宅で贈り物を渡す場所へ行く
+ALT_M002_MIREA|Ask Mirea how to return home|ミレアに元の世界へ戻る方法を聞く|미레아에게 돌아갈 방법 물어보기|Ask Mirea how to return home|ミレアに元の世界へ戻る方法を聞く
+ALT_M001_GATE|Follow the field fence|畑の柵に沿って進む|밭 울타리 갈림길로 가기|Go to the fork by the field fence|畑の柵の分かれ道へ行く
+ALT_M002_LEON|Tell the hero about your friends|友達のことを勇者に伝える|레온에게 친구들이 온 일을 알리기|Tell Leon that your friends arrived|レオンに友達が来たことを伝える
+ALT_M012_DELIVERY|Deliver three reed bundles|アシを三束届ける|상인 여동생에게 말린 갈대 세 묶음 전달하기|Deliver three bundles of dried reeds to the merchant’s sister|商人の妹に乾いたアシを三束届ける

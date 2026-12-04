@@ -8,8 +8,10 @@
 #include "Data/Text/ICLocalization.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "UI/Framework/ICFrontendLayout.h"
+#include "UI/Framework/ICText.h"
 #include "UI/Map/ICAtlasMapView.h"
 #include "Blueprint/WidgetTree.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
@@ -31,7 +33,7 @@
 
 namespace
 {
-const FLinearColor CodexGold(1,.76f,.3f),CodexButton(.12f,.18f,.27f);
+const FLinearColor CodexGold(.95f,.73f,.35f), CodexButton(.09f,.17f,.13f), CodexSelected(.33f,.29f,.14f);
 FText Txt(const TCHAR* Value){return ICLocalization::Localize(FText::FromString(Value));}
 FText CellCaption(FText Value,float Width)
 {
@@ -143,7 +145,15 @@ void UICCodexCellWidget::Present(int32 Index,FText Name,FText Progress,UTexture2
     auto* ProgressBounds=CastChecked<USizeBox>(GetWidgetFromName(TEXT("ProgressBounds")));ProgressBounds->SetWidthOverride(Width-20);ProgressBounds->SetVisibility(Progress.IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::HitTestInvisible);
     GetWidgetFromName(TEXT("TXT_Unknown"))->SetVisibility(Unknown?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
     auto* Image=CastChecked<UImage>(GetWidgetFromName(TEXT("IMG_Icon")));Image->SetBrushFromTexture(Unknown?nullptr:Icon);Image->SetVisibility(!Unknown&&Icon?ESlateVisibility::HitTestInvisible:ESlateVisibility::Hidden);
-    CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Cell")))->SetBackgroundColor(Selected?FLinearColor(.51f,.39f,.17f):CodexButton);
+    auto* Cell=CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Cell")));
+    auto Style=Cell->GetStyle();
+    const FLinearColor Outline=Selected?CodexGold:FLinearColor(.16f,.28f,.21f);
+    const FLinearColor FillColor=Selected?FLinearColor(.19f,.17f,.075f):FLinearColor(.045f,.095f,.067f);
+    Style.Normal=FSlateRoundedBoxBrush(FillColor,7.f,Outline,1.f);
+    Style.Hovered=FSlateRoundedBoxBrush(FLinearColor(.083f,.16f,.11f),7.f,CodexGold,1.f);
+    Style.Pressed=FSlateRoundedBoxBrush(FLinearColor(.15f,.14f,.075f),7.f,CodexGold,1.f);
+    Cell->SetStyle(Style);
+    Cell->SetBackgroundColor(FLinearColor::White);
 }
 void UICCodexCellWidget::Pick(){OnPicked.Broadcast(CellIndex);}
 
@@ -211,25 +221,37 @@ void UICCodexTargetsWidget::Back(){OnBack.Broadcast();}
 bool UICCodexMenuWidget::BuildLayout(UWidgetTree* T)
 {
     auto* Root=T->ConstructWidget<UOverlay>();T->RootWidget=Root;
+    auto* Backdrop=T->ConstructWidget<UBorder>();
+    Backdrop->SetBrushColor(FLinearColor(.028f,.056f,.039f));
+    Fill(Root,Backdrop);
     auto* Body=T->ConstructWidget<UHorizontalBox>();Fill(Root,Body);
-    auto* Column=T->ConstructWidget<UVerticalBox>();auto* ContentPlacement=Body->AddChildToHorizontalBox(Column);ContentPlacement->SetSize(FSlateChildSize(ESlateSizeRule::Fill));ContentPlacement->SetPadding(FMargin(0,0,18,0));
-    Row(Column,Label(T,TEXT("TXT_Heading"),Txt(TEXT("도감")),26),10);
+    auto* Column=T->ConstructWidget<UVerticalBox>();
+    auto* ContentPlacement=Body->AddChildToHorizontalBox(Column);
+    ContentPlacement->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    ContentPlacement->SetPadding(FMargin(18,14,14,12));
+    auto* Heading=Label(T,TEXT("TXT_Heading"),Txt(TEXT("도감")),26);
+    Heading->SetColorAndOpacity(CodexGold);
+    Row(Column,Heading,10);
     Row(Column,Label(T,TEXT("TXT_Home"),Txt(TEXT("오른쪽에서 분류를 선택하세요."))),0);
     auto* Equipment=T->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("EquippedSkills"));Row(Column,Equipment,8);
     for(int32 I=0;I<4;++I){auto* W=T->ConstructWidget<UICCodexCellWidget>(WClass(TEXT("WBP_IC_CodexCell"),UICCodexCellWidget::StaticClass()),FName(*FString::Printf(TEXT("Equipped%d"),I)));Equipment->AddChildToHorizontalBox(W)->SetPadding(FMargin(2));}
     auto* Tabs=T->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("SubTabs"));Row(Column,Tabs,10);
-    for(int32 I=0;I<5;++I){auto* Placement=Tabs->AddChildToHorizontalBox(Button(T,FName(*FString::Printf(TEXT("BTN_Tab%d"),I)),FText::GetEmpty()));Placement->SetSize(FSlateChildSize(ESlateSizeRule::Fill));Placement->SetPadding(FMargin(2,0));}
+    for(int32 I=0;I<UE_ARRAY_COUNT(Products)+1;++I){auto* Placement=Tabs->AddChildToHorizontalBox(Button(T,FName(*FString::Printf(TEXT("BTN_Tab%d"),I)),FText::GetEmpty()));Placement->SetSize(FSlateChildSize(ESlateSizeRule::Fill));Placement->SetPadding(FMargin(2,0));}
     auto* Families=T->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("SkillFamilies"));Row(Column,Families,4);
     for(const TCHAR* Name:{TEXT("검"),TEXT("활"),TEXT("지팡이"),TEXT("완드")}){auto* L=Label(T,NAME_None,Txt(Name),14);L->SetJustification(ETextJustify::Center);Families->AddChildToHorizontalBox(L)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));}
     Row(Column,Label(T,TEXT("TXT_Empty"),Txt(TEXT("등록된 항목이 없습니다."))),0);
     auto* Scroll=T->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("GridScroll"));Column->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     auto* Grid=T->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(),TEXT("CellsGrid"));Grid->SetSlotPadding(FMargin(3));Scroll->AddChild(Grid);
-    Row(Column,Label(T,TEXT("AtlasCaption"),Txt(TEXT("버전 3 · 지역 이름 표시")),16),6);
+    Row(Column,Label(T,TEXT("AtlasCaption"),ICText::Get(TEXT("AtlasCodexMapPrompt")),16),6);
+    auto* TreasureLink=Button(T,TEXT("BTN_AtlasTreasure"),FText::GetEmpty());
+    TreasureLink->SetVisibility(ESlateVisibility::Collapsed);
+    Row(Column,TreasureLink,6);
     auto* AtlasHost=T->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("AtlasHost"));
     AtlasHost->SetClipping(EWidgetClipping::ClipToBoundsAlways);
     Column->AddChildToVerticalBox(AtlasHost)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     auto* CategoriesColumn=T->ConstructWidget<UVerticalBox>();auto* RightSize=T->ConstructWidget<USizeBox>();RightSize->SetWidthOverride(154);
-    auto* CategoryScroll=T->ConstructWidget<UScrollBox>();CategoryScroll->AddChild(CategoriesColumn);RightSize->SetContent(CategoryScroll);Body->AddChild(RightSize);
+    auto* CategoryScroll=T->ConstructWidget<UScrollBox>();CategoryScroll->AddChild(CategoriesColumn);RightSize->SetContent(CategoryScroll);
+    Body->AddChildToHorizontalBox(RightSize)->SetPadding(FMargin(0,14,12,12));
     for(int32 I=0;I<UE_ARRAY_COUNT(Categories);++I){auto* S=T->ConstructWidget<USizeBox>();S->SetHeightOverride(49);S->SetContent(Button(T,FName(*FString::Printf(TEXT("BTN_Category%d"),I)),Txt(Categories[I])));Row(CategoriesColumn,S,6);}
     auto* Detail=T->ConstructWidget<UICCodexPopupWidget>(WClass(TEXT("WBP_IC_CodexPopup"),UICCodexPopupWidget::StaticClass()),TEXT("DetailPopup"));Fill(Root,Detail);Detail->SetVisibility(ESlateVisibility::Collapsed);
     auto* Targets=T->ConstructWidget<UICCodexTargetsWidget>(WClass(TEXT("WBP_IC_CodexTargets"),UICCodexTargetsWidget::StaticClass()),TEXT("TargetPopup"));Fill(Root,Targets);Targets->SetVisibility(ESlateVisibility::Collapsed);
@@ -246,8 +268,10 @@ void UICCodexMenuWidget::NativeOnInitialized()
     if(auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Category6"))))Button->OnClicked.AddUniqueDynamic(this,&ThisClass::Category6);
     if(auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Category7"))))Button->OnClicked.AddUniqueDynamic(this,&ThisClass::Category7);
     if(auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Category8"))))Button->OnClicked.AddUniqueDynamic(this,&ThisClass::Category8);
-    const FName TabActions[]={TEXT("Tab0"),TEXT("Tab1"),TEXT("Tab2"),TEXT("Tab3"),TEXT("Tab4")};
-    for(int32 I=0;I<5;++I){FScriptDelegate D;D.BindUFunction(this,TabActions[I]);CastChecked<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Tab%d"),I))))->OnClicked.AddUnique(D);}
+    const FName TabActions[]={TEXT("Tab0"),TEXT("Tab1"),TEXT("Tab2"),TEXT("Tab3"),TEXT("Tab4"),TEXT("Tab5")};
+    for(int32 I=0;I<ProductTabCount();++I){FScriptDelegate D;D.BindUFunction(this,TabActions[I]);CastChecked<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Tab%d"),I))))->OnClicked.AddUnique(D);}
+    if(auto* Link=Cast<UButton>(GetWidgetFromName(TEXT("BTN_AtlasTreasure"))))
+        Link->OnClicked.AddUniqueDynamic(this,&ThisClass::OpenAtlasTreasure);
     auto* Detail=CastChecked<UICCodexPopupWidget>(GetWidgetFromName(TEXT("DetailPopup")));Detail->OnPrimary.AddUniqueDynamic(this,&ThisClass::DetailAction);Detail->OnBack.AddUniqueDynamic(this,&ThisClass::ClosePopup);
     auto* Targets=CastChecked<UICCodexTargetsWidget>(GetWidgetFromName(TEXT("TargetPopup")));Targets->OnPicked.AddUniqueDynamic(this,&ThisClass::MemberPicked);Targets->OnBack.AddUniqueDynamic(this,&ThisClass::ClosePopup);
     auto* Confirm=CastChecked<UICCodexPopupWidget>(GetWidgetFromName(TEXT("ConfirmPopup")));Confirm->OnPrimary.AddUniqueDynamic(this,&ThisClass::ConfirmPet);Confirm->OnBack.AddUniqueDynamic(this,&ThisClass::CancelPet);
@@ -267,12 +291,43 @@ void UICCodexMenuWidget::Activate(){Popup=0;bNoticeOpen=false;NavigationArea=0;R
 void UICCodexMenuWidget::SelectCategory(int32 Index)
 {if(IsModalOpen()||Index<0||Index>=UE_ARRAY_COUNT(Categories))return;Category=CategoryFocus=Index;SubTab=0;SelectedCell=0;NavigationArea=Category==0||Category==2?1:2;RefreshCodex();CastChecked<UScrollBox>(GetWidgetFromName(TEXT("GridScroll")))->SetScrollOffset(0);NotifyNavigation();}
 void UICCodexMenuWidget::SelectSubTab(int32 Index)
-{if(IsModalOpen()||Category!=2||Index<0||Index>=5)return;SubTab=Index;SelectedCell=0;NavigationArea=1;RefreshCodex();CastChecked<UScrollBox>(GetWidgetFromName(TEXT("GridScroll")))->SetScrollOffset(0);NotifyNavigation();}
+{if(IsModalOpen()||Category!=2||Index<0||Index>=ProductTabCount())return;SubTab=Index;SelectedCell=0;NavigationArea=1;RefreshCodex();CastChecked<UScrollBox>(GetWidgetFromName(TEXT("GridScroll")))->SetScrollOffset(0);NotifyNavigation();}
+
+int32 UICCodexMenuWidget::ProductTabCount() const
+{
+    return UE_ARRAY_COUNT(Products)+(GetWidgetFromName(TEXT("BTN_Tab5"))?1:0);
+}
+
+void UICCodexMenuWidget::RefreshAtlasTreasureLink()
+{
+    auto* Link=GetWidgetFromName(TEXT("BTN_AtlasTreasure"));
+    if(!Link) return;
+    const FName RegionID=Category==7&&AtlasView?AtlasView->SelectedRegion():NAME_None;
+    const auto* Region=ICAtlas::Region(RegionID);
+    auto* State=GetGameInstance()?GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>():nullptr;
+    if(!Region||!State)
+    {
+        Link->SetVisibility(ESlateVisibility::Collapsed);
+        return;
+    }
+    Link->SetVisibility(ESlateVisibility::Visible);
+    Text(this,TEXT("BTN_AtlasTreasure_Text"),ICText::FormatText(TEXT("AtlasCodexRegionTreasure"),
+        Region->GetDisplayName(),TreasureProgress(State->ExportState(),RegionID,ICAtlas::ChestIDs(RegionID))));
+}
+
+void UICCodexMenuWidget::OpenAtlasTreasure()
+{
+    if(Category!=7||!AtlasView||IsModalOpen()) return;
+    const FName RegionID=AtlasView->SelectedRegion();
+    if(RegionID.IsNone()) return;
+    SelectCategory(6);
+    OpenCell(Cells.IndexOfByKey(RegionID));
+}
 int32 UICCodexMenuWidget::Columns() const{return Category==6?3:Category==0?6:Category==1||Category==3||Category==4||Category==5?5:7;}
 void UICCodexMenuWidget::RefreshCodex()
 {
     if(bRefreshing)return;TGuardValue<bool> Guard(bRefreshing,true);auto* C=Codex();if(!C)return;
-    for(int32 I=0;I<UE_ARRAY_COUNT(Categories);++I)if(auto* Button=Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Category%d"),I)))))Button->SetBackgroundColor((NavigationArea==0?CategoryFocus:Category)==I?FLinearColor(.51f,.39f,.17f):CodexButton);
+    for(int32 I=0;I<UE_ARRAY_COUNT(Categories);++I)if(auto* Button=Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Category%d"),I)))))Button->SetBackgroundColor((NavigationArea==0?CategoryFocus:Category)==I?CodexSelected:CodexButton);
     Text(this,TEXT("TXT_Heading"),Txt(Category>=0?Categories[Category]:TEXT("도감")));
     GetWidgetFromName(TEXT("TXT_Home"))->SetVisibility(Category<0?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
     GetWidgetFromName(TEXT("EquippedSkills"))->SetVisibility(Category==0?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
@@ -288,17 +343,29 @@ void UICCodexMenuWidget::RefreshCodex()
             if(!AtlasView && GetOwningPlayer())
             {
                 AtlasView=CreateWidget<UICAtlasMapView>(GetOwningPlayer(),UICAtlasMapView::StaticClass());
-                if(AtlasView){Host->SetContent(AtlasView);AtlasView->Configure();}
+                if(AtlasView)
+                {
+                    Host->SetContent(AtlasView);
+                    AtlasView->OnRegionChanged.BindUObject(this,&ThisClass::RefreshAtlasTreasureLink);
+                    AtlasView->Configure();
+                }
             }
             if(AtlasView)AtlasView->RefreshDiscovery();
         }
     }
+    RefreshAtlasTreasureLink();
     if(Category==0)
     {
         const auto Equipped=C->EquippedSkills();auto* D=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;
         for(int32 I=0;I<4;++I){const auto* S=D->Find<FICSkillRow>(Equipped[I],R);CastChecked<UICCodexCellWidget>(GetWidgetFromName(FName(*FString::Printf(TEXT("Equipped%d"),I))))->Present(1000+I,FText::Format(Txt(TEXT("스킬 {0}")),FText::AsNumber(I+1)),S?C->DefinitionText(S->NameKey,S->ID):Txt(TEXT("미설정")),S?S->Presentation.Icon.LoadSynchronous():nullptr,false,NavigationArea==1&&EquippedIndex==I,165,64);}
     }
-    if(Category==2)for(int32 I=0;I<5;++I){auto* B=CastChecked<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Tab%d"),I))));B->SetVisibility(ESlateVisibility::Visible);Text(this,*FString::Printf(TEXT("BTN_Tab%d_Text"),I),Txt(Products[I]));B->SetBackgroundColor(I==SubTab?FLinearColor(.51f,.39f,.17f):CodexButton);}
+    if(Category==2)for(int32 I=0;I<ProductTabCount();++I)
+    {
+        auto* B=CastChecked<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Tab%d"),I))));
+        B->SetVisibility(ESlateVisibility::Visible);
+        Text(this,*FString::Printf(TEXT("BTN_Tab%d_Text"),I),I<UE_ARRAY_COUNT(Products)?Txt(Products[I]):ICText::Get(TEXT("AtlasCodexTimber")));
+        B->SetBackgroundColor(I==SubTab?CodexSelected:CodexButton);
+    }
     Cells=Category==0?C->SkillCells():Category==1?C->GetPetIDs():Category==2?C->ProductItems(SubTab):Category==3?C->Recipes(0):Category==4?C->GetNPCIDs():Category==5?C->Recipes(1):Category==6?ICAtlas::RegionIDs():TArray<FName>();
     if (Category==8) if (const auto* Table = AchievementTable()) Cells = Table->GetRowNames();
     SelectedCell=FMath::Clamp(SelectedCell,0,FMath::Max(0,Cells.Num()-1));RefreshGrid();
@@ -361,7 +428,26 @@ void UICCodexMenuWidget::RefreshDetail()
     auto* C=Codex();auto* D=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;FText Name,Description,Action;UTexture2D* Icon=nullptr;
     if(Category==0){if(const auto* S=D->Find<FICSkillRow>(DetailID,R)){Name=C->DefinitionText(S->NameKey,S->ID);Description=C->SkillDescription(DetailID);Icon=S->Presentation.Icon.LoadSynchronous();Action=Txt(C->IsPlayerSkillEquipped(DetailID)?TEXT("스킬 해제하기"):TEXT("스킬 설정하기"));}}
     else if(Category==1){Name=C->PetName(DetailPet);Description=DetailPet>=1000?C->PetBuffText(DetailPet):FText::Format(NSLOCTEXT("ICCodex","PetDetailProgress","{0}\n\n정수 {1}/100\n{2}"),C->PetBuffText(DetailPet),FText::AsNumber(C->GetPetEssence(DetailPet)),C->PetUsageText(DetailPet));if(C->IsPetUnlocked(DetailPet))Action=Txt(TEXT("펫 설정"));if(const auto* M=C->FindPet(DetailPet))Icon=M->Portrait.LoadSynchronous();}
-    else if(Category==2){Name=C->ItemName(DetailID);if(const auto* Item=D->Find<FICItemRow>(DetailID,R)){Description=C->DefinitionText(Item->DescriptionKey);Icon=Item->Icon.LoadSynchronous();}}
+    else if(Category==2)
+    {
+        Name=C->ItemName(DetailID);
+        if(const auto* Item=D->Find<FICItemRow>(DetailID,R))
+        {
+            Description=C->DefinitionText(Item->DescriptionKey);
+            if(Item->bCanSell&&Item->SellPrice>0)
+            {
+                const FText Sale=ICText::FormatText(TEXT("AtlasCodexSale"),FText::AsNumber(Item->SellPrice));
+                Description=Description.IsEmpty()?Sale:FText::Format(FText::FromString(TEXT("{0}\n\n{1}")),Description,Sale);
+            }
+            if(SubTab==2)
+            {
+                const FText Waters=C->FishingProductDescription(DetailID);
+                if(!Waters.IsEmpty())
+                    Description=Description.IsEmpty()?Waters:FText::Format(FText::FromString(TEXT("{0}\n\n{1}")),Description,Waters);
+            }
+            Icon=Item->Icon.LoadSynchronous();
+        }
+    }
     else if(Category==4){Name=C->CharacterName(DetailID);Description=C->NPCDescription(DetailID);Icon=C->CharacterPortrait(DetailID);}
     else if (Category==8)
     {
@@ -382,20 +468,33 @@ void UICCodexMenuWidget::RefreshDetail()
         const auto World=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
         const auto IDs=ICAtlas::ChestIDs(DetailID);
         if(Region)Name=FText::Format(NSLOCTEXT("ICTreasure","RegionTitle","{0} · {1}"),Region->GetDisplayName(),TreasureProgress(World,DetailID,IDs));
-        FString List;
-        for(FName ID:IDs)if(const auto* Chest=ICAtlas::Chest(ID))
+        TArray<FText> Entries;
+        int32 Totals[4]={};
+        int32 OpenedTotals[4]={};
+        for(FName ID:IDs)
         {
+            const auto* Chest=ICAtlas::Chest(ID);
+            if(!Chest) continue;
             const bool Opened=World.Codex.OpenedTreasureIDs.Contains(ID);
-            List+=FString::Printf(TEXT("%02d  %s\n"),Chest->DisplayOrder,Opened?*ICAtlas::ChestTypeName(Chest->Type).ToString():TEXT("???"));
+            ++Totals[int32(Chest->Type)];
+            OpenedTotals[int32(Chest->Type)]+=Opened;
+            Entries.Add(FText::FromString(FString::Printf(TEXT("%02d    %s"),Chest->DisplayOrder,
+                Opened?*ICAtlas::ChestTypeName(Chest->Type).ToString():TEXT("???"))));
             if(!Opened)continue;
             if(const auto* Reward=ICAtlas::ChestReward(Chest->RewardID))
             {
-                for(const auto& Item:Reward->Items)List+=FString::Printf(TEXT("      %s × %d\n"),*C->ItemName(Item.ItemID).ToString(),Item.Count);
+                for(const auto& Item:Reward->Items)
+                    Entries.Add(FText::Format(FText::FromString(TEXT("       {0} × {1}")),
+                        C->ItemName(Item.ItemID),FText::AsNumber(Item.Count)));
                 for(FName RecipeID:Reward->UnlockRecipeIDs)if(const auto* Recipe=D->Find<FICRecipeRow>(RecipeID,R))
-                    List+=FString::Printf(TEXT("      %s\n"),*C->DefinitionText(Recipe->NameKey,RecipeID).ToString());
+                    Entries.Add(FText::Format(FText::FromString(TEXT("       {0}")),
+                        ICText::FormatText(TEXT("AtlasCodexTreasureRecipe"),C->DefinitionText(Recipe->NameKey,RecipeID))));
             }
         }
-        Description=FText::FromString(List.TrimEnd());
+        if(ICAtlas::IsRegionKnown(DetailID,World))
+            Entries.Insert(FText::Format(FText::FromString(TEXT("A  {0}/{1}    B  {2}/{3}    C  {4}/{5}    D  {6}/{7}\n")),
+                OpenedTotals[0],Totals[0],OpenedTotals[1],Totals[1],OpenedTotals[2],Totals[2],OpenedTotals[3],Totals[3]),0);
+        Description=FText::Join(FText::FromString(TEXT("\n")),Entries);
     }
     else{if(const auto* Recipe=D->Find<FICRecipeRow>(DetailID,R))Name=C->DefinitionText(Recipe->NameKey,Recipe->ID);Description=C->RecipeDescription(DetailID);}
     CastChecked<UICCodexPopupWidget>(GetWidgetFromName(TEXT("DetailPopup")))->Present(Name,Description,Icon,Action,Txt(TEXT("뒤로가기")),Category<2||(Category==8&&!Action.IsEmpty()),true);
@@ -469,6 +568,7 @@ void UICCodexMenuWidget::Category6(){SelectCategory(6);}
 void UICCodexMenuWidget::Category7(){SelectCategory(7);}
 void UICCodexMenuWidget::Category8(){SelectCategory(8);}
 void UICCodexMenuWidget::Tab0(){SelectSubTab(0);}void UICCodexMenuWidget::Tab1(){SelectSubTab(1);}void UICCodexMenuWidget::Tab2(){SelectSubTab(2);}void UICCodexMenuWidget::Tab3(){SelectSubTab(3);}void UICCodexMenuWidget::Tab4(){SelectSubTab(4);}
+void UICCodexMenuWidget::Tab5(){SelectSubTab(5);}
 FText UICCodexMenuWidget::NavigationHint(bool Gamepad) const
 {
     if(Gamepad)
@@ -486,7 +586,15 @@ bool UICCodexMenuWidget::HandleMenuKey(FKey K,bool Repeat)
     if(Popup==3)return CastChecked<UICCodexPopupWidget>(GetWidgetFromName(TEXT("ConfirmPopup")))->HandleKey(K,Repeat);
     if(Popup==2)return CastChecked<UICCodexTargetsWidget>(GetWidgetFromName(TEXT("TargetPopup")))->HandleKey(K,Repeat);
     if(Popup==1)return CastChecked<UICCodexPopupWidget>(GetWidgetFromName(TEXT("DetailPopup")))->HandleKey(K,Repeat);
-    if(Category==7&&NavigationArea==2&&AtlasView&&AtlasView->HandleNavigation(K,Repeat))return true;
+    if(Category==7&&NavigationArea==2&&AtlasView)
+    {
+        if(Accept(K)&&!AtlasView->SelectedRegion().IsNone())
+        {
+            if(!Repeat) OpenAtlasTreasure();
+            return true;
+        }
+        if(AtlasView->HandleNavigation(K,Repeat))return true;
+    }
     if(!Up(K)&&!Down(K)&&!Left(K)&&!Right(K)&&!Accept(K))return false;
     if(NavigationArea==0)
     {
@@ -498,7 +606,11 @@ bool UICCodexMenuWidget::HandleMenuKey(FKey K,bool Repeat)
     {
         if(Up(K))return false;
         if(Category==0){if(Left(K)||Right(K))EquippedIndex=FMath::Clamp(EquippedIndex+(Right(K)?1:-1),0,3);else if(Accept(K)&&!Repeat)OpenCell(1000+EquippedIndex);}
-        else if(Category==2&&(Left(K)||Right(K)))SelectSubTab((SubTab+(Right(K)?1:4))%5);
+        else if(Category==2&&(Left(K)||Right(K)))
+        {
+            const int32 Count=ProductTabCount();
+            SelectSubTab((SubTab+(Right(K)?1:Count-1))%Count);
+        }
         if(Down(K))NavigationArea=Cells.IsEmpty()?0:2;
     }
     else

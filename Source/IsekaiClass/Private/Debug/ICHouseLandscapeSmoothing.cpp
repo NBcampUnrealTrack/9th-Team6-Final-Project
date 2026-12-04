@@ -7,6 +7,7 @@
 #include "LandscapeEdit.h"
 #include "LandscapeEditLayer.h"
 #include "LandscapeInfo.h"
+#include "LandscapeLayerInfoObject.h"
 #include "Life/World/ICPlayerHouse.h"
 #endif
 
@@ -128,6 +129,93 @@ bool UICBlueprintMaintenanceLibrary::SmoothHousePlotEdges(AICPlayerHouse* House)
         UE_LOG(LogTemp, Display, TEXT("IC_HOUSE_SMOOTH_HEIGHTS Changed=%d PreservedBuildVertices=%d MaxShiftCm=%.1f"),
             Adjusted, FlatVertices, LandscapeDataAccess::GetLocalHeight(uint16(Neutral + MaxSculptDelta)) * Ground.GetScale3D().Z);
         return FlatVertices > 0;
+    }
+#endif
+    return false;
+}
+
+bool UICBlueprintMaintenanceLibrary::RestoreLandscapeLawn(AICPlayerHouse* House, FVector Center,
+    FVector2D HalfExtent, double EdgeBlend, FName GrassLayer)
+{
+#if WITH_EDITOR
+    if (!IsValid(House) || House->GetWorld()->WorldType != EWorldType::Editor ||
+        HalfExtent.X <= 0 || HalfExtent.Y <= 0 || EdgeBlend <= 0 || GrassLayer.IsNone()) return false;
+
+    const FTransform Plot = House->GetPlotTransform();
+    const auto PlotCells = FICHouseBuildState::GetBuildBoundsForTier(FICHouseBuildState::MaxPlotTier);
+    const FBox2D PlotBounds(FVector2D(PlotCells.Min)*FICHouseBuildState::CellSize,
+        FVector2D(PlotCells.Max)*FICHouseBuildState::CellSize);
+    constexpr int32 Neutral = 32768;
+    const FName EditName(TEXT("Former House Lawn"));
+    for (TActorIterator<ALandscape> It(House->GetWorld()); It; ++It)
+    {
+        ALandscape& Landscape = **It;
+        auto* Info = Landscape.GetLandscapeInfo();
+        FIntRect Extent;
+        if (!Info || !Landscape.HasLayersContent() || !Info->GetLandscapeExtent(Extent)) continue;
+        const FTransform Ground = Landscape.LandscapeActorToWorld();
+        const FVector2D Patch = HalfExtent+FVector2D(EdgeBlend);
+        FBox Scan(ForceInit);
+        for (const double X : {-Patch.X, Patch.X})
+            for (const double Y : {-Patch.Y, Patch.Y})
+                Scan += Ground.InverseTransformPosition(Center + FVector(X,Y,0));
+        const FIntPoint Min(FMath::FloorToInt(Scan.Min.X), FMath::FloorToInt(Scan.Min.Y));
+        const FIntPoint Max(FMath::CeilToInt(Scan.Max.X), FMath::CeilToInt(Scan.Max.Y));
+        if (Min.X < Extent.Min.X || Min.Y < Extent.Min.Y || Max.X > Extent.Max.X || Max.Y > Extent.Max.Y) continue;
+
+        TArray<ULandscapeLayerInfoObject*> OtherLayers;
+        ULandscapeLayerInfoObject* Grass = nullptr;
+        for (const auto& Entry : Info->Layers)
+        {
+            auto* Layer = Entry.LayerInfoObj.Get();
+            if (!Layer || Layer == ALandscape::VisibilityLayer) continue;
+            if (Layer->GetLayerName() == GrassLayer) Grass = Layer;
+            else if (Layer->GetBlendMethod() == ELandscapeTargetLayerBlendMethod::FinalWeightBlending) OtherLayers.Add(Layer);
+        }
+        if (!Grass) continue;
+        auto* Layer = Landscape.GetEditLayer(EditName);
+        if (!Layer) Layer = Landscape.GetEditLayer(Landscape.CreateLayer(EditName));
+        if (!Layer) return false;
+        const int32 Stride = Max.X-Min.X+1;
+        const int32 Count = Stride*(Max.Y-Min.Y+1);
+        FLandscapeEditDataInterface Read(Info, FGuid());
+        FLandscapeEditDataInterface Edit(Info, Layer->GetGuid());
+        TMap<FIntPoint, uint16> Before, OldDelta;
+        Read.GetHeightDataFast(Min.X, Min.Y, Max.X, Max.Y, Before);
+        Edit.GetHeightDataFast(Min.X, Min.Y, Max.X, Max.Y, OldDelta);
+        if (Before.Num() != Count || OldDelta.Num() != Count) return false;
+
+        const int32 Target = LandscapeDataAccess::GetTexHeight(Ground.InverseTransformPosition(Center).Z);
+        TArray<uint16> Heights;
+        TArray<uint8> Paint;
+        Heights.Reserve(Count);
+        Paint.Reserve(Count);
+        for (int32 Y = Min.Y; Y <= Max.Y; ++Y)
+            for (int32 X = Min.X; X <= Max.X; ++X)
+            {
+                const FVector At = Ground.TransformPosition({double(X),double(Y),0});
+                const FIntPoint Vertex(X,Y);
+                const FVector2D Offset((At-Center).GetAbs());
+                const double Edge = FMath::Max(Offset.X-HalfExtent.X, Offset.Y-HalfExtent.Y);
+                const FVector2D PlotPoint(Plot.InverseTransformPosition(At));
+                const double PlotGap = FVector2D::Distance(PlotBounds.GetClosestPointTo(PlotPoint),PlotPoint);
+                const double Strength = (1.-FMath::SmoothStep(0.,EdgeBlend,Edge))*FMath::SmoothStep(20.,220.,PlotGap);
+                Heights.Add(uint16(FMath::Clamp(int32(OldDelta.FindChecked(Vertex))+
+                    FMath::RoundToInt((Target-int32(Before.FindChecked(Vertex)))*Strength), 0, 65535)));
+                Paint.Add(uint8(FMath::RoundToInt(255.*Strength)));
+            }
+        Edit.SetHeightData(Min.X, Min.Y, Max.X, Max.Y, Heights.GetData(), Stride, true);
+        for (auto* Other : OtherLayers)
+        {
+            Layer->AddOrUpdateWeightmapAllocationLayerBlend(Other, true, true);
+            Edit.SetAlphaData(Other, Min.X, Min.Y, Max.X, Max.Y, Paint.GetData(), Stride);
+        }
+        Edit.SetAlphaData(Grass, Min.X, Min.Y, Max.X, Max.Y, Paint.GetData(), Stride);
+        Edit.Flush();
+        Landscape.RequestLayersContentUpdateForceAll();
+        Landscape.ForceUpdateLayersContent();
+        Landscape.MarkPackageDirty();
+        return true;
     }
 #endif
     return false;

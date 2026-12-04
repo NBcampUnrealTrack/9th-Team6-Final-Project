@@ -112,6 +112,11 @@ void AICPlayerController::CreatePlayer()
         { ReportCreationFailure(*ICText::Get(TEXT("Native_b322167a84ef")).ToString()); return; }
 
         FICWorldState Initial;
+        if (!Initial.PlayerHouse.SetStarterLayout())
+        {
+            ReportCreationFailure(ICText::Get(TEXT("HouseStarterUnavailable")).ToString());
+            return;
+        }
         Initial.bPlayerCreated = true;
         Initial.PlayerName = PlayerName.TrimStartAndEnd();
         Initial.Preset = Preset;

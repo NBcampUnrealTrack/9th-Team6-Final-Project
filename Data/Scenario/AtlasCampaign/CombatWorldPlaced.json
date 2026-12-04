@@ -1,0 +1,2446 @@
+{
+  "map": "/Game/IsekaiClass/World/Maps/L_NewOpenWorld",
+  "removed": {
+    "actor": "BP_R01_Boss_DragonTheUsurper",
+    "definition": "MON_R01_BOSS_001",
+    "cm": [
+      -17375.0,
+      487075.0,
+      -3795.0
+    ]
+  },
+  "encounters": [
+    {
+      "monster": "MON_R01_BOSS_001",
+      "region": "R01",
+      "kind": "RegionalBoss",
+      "name": "R01 보스",
+      "cm": [
+        -51823.5,
+        624925.5,
+        -5121.3
+      ],
+      "members": [
+        [
+          -51823.5,
+          624925.5,
+          -5121.3
+        ]
+      ],
+      "heightCm": 1280,
+      "anchors": [
+        "ANC_FIELD_R01_BOSS_001_01"
+      ],
+      "spawner": "SPN_FIELD_R01_BOSS_001",
+      "navPathChecks": 0
+    },
+    {
+      "monster": "MON_R02_BOSS_001",
+      "region": "R02",
+      "kind": "RegionalBoss",
+      "name": "녹비늘 문지기",
+      "cm": [
+        -16655.0,
+        487075.0,
+        -4328.6
+      ],
+      "members": [
+        [
+          -16655.0,
+          487075.0,
+          -4328.6
+        ]
+      ],
+      "heightCm": 1280,
+      "anchors": [
+        "ANC_FIELD_R02_BOSS_001_01"
+      ],
+      "spawner": "SPN_FIELD_R02_BOSS_001",
+      "navPathChecks": 0
+    },
+    {
+      "monster": "MON_R03_BOSS_001",
+      "region": "R03",
+      "kind": "RegionalBoss",
+      "name": "누런 둑의 공포룡",
+      "cm": [
+        -7099.9,
+        425536.0,
+        1316.2
+      ],
+      "members": [
+        [
+          -7099.9,
+          425536.0,
+          1316.2
+        ]
+      ],
+      "heightCm": 1280,
+      "anchors": [
+        "ANC_FIELD_R03_BOSS_001_01"
+      ],
+      "spawner": "SPN_FIELD_R03_BOSS_001",
+      "navPathChecks": 0
+    },
+    {
+      "monster": "MON_R04_BOSS_001",
+      "region": "R04",
+      "kind": "RegionalBoss",
+      "name": "빈집의 재빛 포식룡",
+      "cm": [
+        -25873.8,
+        307541.8,
+        50.8
+      ],
+      "members": [
+        [
+          -25873.8,
+          307541.8,
+          50.8
+        ]
+      ],
+      "heightCm": 1280,
+      "anchors": [
+        "ANC_FIELD_R04_BOSS_001_01"
+      ],
+      "spawner": "SPN_FIELD_R04_BOSS_001",
+      "navPathChecks": 0
+    },
+    {
+      "monster": "MON_R07_BOSS_001",
+      "region": "R07",
+      "kind": "RegionalBoss",
+      "name": "푸른 목책 파쇄룡",
+      "cm": [
+        3932.8,
+        112971.8,
+        1452.5
+      ],
+      "members": [
+        [
+          3932.8,
+          112971.8,
+          1452.5
+        ]
+      ],
+      "heightCm": 1280,
+      "anchors": [
+        "ANC_FIELD_R07_BOSS_001_01"
+      ],
+      "spawner": "SPN_FIELD_R07_BOSS_001",
+      "navPathChecks": 0
+    },
+    {
+      "monster": "MON_R05_BOSS_001",
+      "region": "R05",
+      "kind": "RegionalBoss",
+      "name": "짙은 푸른빛 능선룡",
+      "cm": [
+        92449.4,
+        260429.6,
+        -37.3
+      ],
+      "members": [
+        [
+          92449.4,
+          260429.6,
+          -37.3
+        ]
+      ],
+      "heightCm": 1280,
+      "anchors": [
+        "ANC_FIELD_R05_BOSS_001_01"
+      ],
+      "spawner": "SPN_FIELD_R05_BOSS_001",
+      "navPathChecks": 0
+    },
+    {
+      "monster": "MON_R12_BOSS_001",
+      "region": "R12",
+      "kind": "RegionalBoss",
+      "name": "초록 수문 사냥룡",
+      "cm": [
+        298656.1,
+        255563.9,
+        3525.6
+      ],
+      "members": [
+        [
+          298656.1,
+          255563.9,
+          3525.6
+        ]
+      ],
+      "heightCm": 1280,
+      "anchors": [
+        "ANC_FIELD_R12_BOSS_001_01"
+      ],
+      "spawner": "SPN_FIELD_R12_BOSS_001",
+      "navPathChecks": 0
+    },
+    {
+      "monster": "MON_R14_BOSS_001",
+      "region": "R14",
+      "kind": "RegionalBoss",
+      "name": "흰 서리 관문룡",
+      "cm": [
+        261609.5,
+        132462.8,
+        3496.6
+      ],
+      "members": [
+        [
+          261609.5,
+          132462.8,
+          3496.6
+        ]
+      ],
+      "heightCm": 1280,
+      "anchors": [
+        "ANC_FIELD_R14_BOSS_001_01"
+      ],
+      "spawner": "SPN_FIELD_R14_BOSS_001",
+      "navPathChecks": 0
+    },
+    {
+      "monster": "MON_R17_BOSS_001",
+      "region": "R17",
+      "kind": "FinalBoss",
+      "name": "용암 협곡의 광룡",
+      "cm": [
+        4792.4,
+        -364983.3,
+        3224.8
+      ],
+      "members": [
+        [
+          4792.4,
+          -364983.3,
+          3224.8
+        ]
+      ],
+      "heightCm": 1280,
+      "anchors": [
+        "ANC_FIELD_R17_BOSS_001_01"
+      ],
+      "spawner": "SPN_FIELD_R17_BOSS_001",
+      "navPathChecks": 0
+    },
+    {
+      "monster": "MON_R01_001",
+      "region": "R01",
+      "kind": "Normal",
+      "name": "진초록 새싹볏용",
+      "location": "울타리 바깥 풀밭",
+      "color": "#216e3e",
+      "cm": [
+        -54503.6,
+        627290.5,
+        -5193.5
+      ],
+      "members": [
+        [
+          -54503.6,
+          627290.5,
+          -5193.5
+        ],
+        [
+          -54108.6,
+          627290.5,
+          -5150.8
+        ],
+        [
+          -54224.3,
+          627569.8,
+          -5162.9
+        ],
+        [
+          -54782.9,
+          627011.2,
+          -5226.9
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R01_001_01",
+        "ANC_FIELD_R01_001_02",
+        "ANC_FIELD_R01_001_03",
+        "ANC_FIELD_R01_001_04"
+      ],
+      "spawner": "SPN_FIELD_R01_001",
+      "navPathChecks": 3
+    },
+    {
+      "monster": "MON_R01_002",
+      "region": "R01",
+      "kind": "Normal",
+      "name": "분홍 복숭아귀용",
+      "location": "밭과 개울 사이",
+      "color": "#e8659e",
+      "cm": [
+        -55400.0,
+        625640.0,
+        -5415.2
+      ],
+      "members": [
+        [
+          -55400.0,
+          625640.0,
+          -5415.2
+        ],
+        [
+          -55005.0,
+          625640.0,
+          -5352.9
+        ],
+        [
+          -55120.7,
+          625919.3,
+          -5338.1
+        ],
+        [
+          -55400.0,
+          626035.0,
+          -5364.6
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R01_002_01",
+        "ANC_FIELD_R01_002_02",
+        "ANC_FIELD_R01_002_03",
+        "ANC_FIELD_R01_002_04"
+      ],
+      "spawner": "SPN_FIELD_R01_002",
+      "navPathChecks": 3
+    },
+    {
+      "monster": "MON_R01_003",
+      "region": "R01",
+      "kind": "Normal",
+      "name": "크림밀날개",
+      "location": "마을 뒤 바위 둔덕",
+      "color": "#f4d488",
+      "cm": [
+        -57450.0,
+        627760.0,
+        -5559.1
+      ],
+      "members": [
+        [
+          -57450.0,
+          627760.0,
+          -5559.1
+        ],
+        [
+          -57170.7,
+          628039.3,
+          -5506.3
+        ],
+        [
+          -57450.0,
+          628155.0,
+          -5571.4
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R01_003_01",
+        "ANC_FIELD_R01_003_02",
+        "ANC_FIELD_R01_003_03"
+      ],
+      "spawner": "SPN_FIELD_R01_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R01_004",
+      "region": "R01",
+      "kind": "Normal",
+      "name": "DragonSD_153",
+      "location": null,
+      "color": null,
+      "cm": [
+        -53676.1,
+        631071.6,
+        -5238.4
+      ],
+      "members": [
+        [
+          -53676.1,
+          631071.6,
+          -5238.4
+        ],
+        [
+          -53281.1,
+          631071.6,
+          -5236.6
+        ],
+        [
+          -53396.8,
+          631350.9,
+          -5284.0
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R01_004_01",
+        "ANC_FIELD_R01_004_02",
+        "ANC_FIELD_R01_004_03"
+      ],
+      "spawner": "SPN_FIELD_R01_004",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R01_005",
+      "region": "R01",
+      "kind": "Normal",
+      "name": "DragonSD_150",
+      "location": null,
+      "color": null,
+      "cm": [
+        -51365.2,
+        628186.9,
+        -5121.3
+      ],
+      "members": [
+        [
+          -51365.2,
+          628186.9,
+          -5121.3
+        ],
+        [
+          -50970.2,
+          628186.9,
+          -5121.3
+        ],
+        [
+          -51085.9,
+          628466.2,
+          -5121.3
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R01_005_01",
+        "ANC_FIELD_R01_005_02",
+        "ANC_FIELD_R01_005_03"
+      ],
+      "spawner": "SPN_FIELD_R01_005",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R01_006",
+      "region": "R01",
+      "kind": "Normal",
+      "name": "DragonSD_114",
+      "location": null,
+      "color": null,
+      "cm": [
+        -55669.1,
+        624165.5,
+        -5585.8
+      ],
+      "members": [
+        [
+          -55669.1,
+          624165.5,
+          -5585.8
+        ],
+        [
+          -55274.1,
+          624165.5,
+          -5563.9
+        ],
+        [
+          -55389.8,
+          624444.8,
+          -5550.6
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R01_006_01",
+        "ANC_FIELD_R01_006_02",
+        "ANC_FIELD_R01_006_03"
+      ],
+      "spawner": "SPN_FIELD_R01_006",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R01_007",
+      "region": "R01",
+      "kind": "Normal",
+      "name": "DragonSD_107",
+      "location": null,
+      "color": null,
+      "cm": [
+        -49698.6,
+        627290.5,
+        -5121.3
+      ],
+      "members": [
+        [
+          -49698.6,
+          627290.5,
+          -5121.3
+        ],
+        [
+          -49303.6,
+          627290.5,
+          -5121.3
+        ],
+        [
+          -49419.3,
+          627569.8,
+          -5121.3
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R01_007_01",
+        "ANC_FIELD_R01_007_02",
+        "ANC_FIELD_R01_007_03"
+      ],
+      "spawner": "SPN_FIELD_R01_007",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R01_008",
+      "region": "R01",
+      "kind": "Normal",
+      "name": "DragonSD_10",
+      "location": null,
+      "color": null,
+      "cm": [
+        -57035.0,
+        626258.1,
+        -5585.3
+      ],
+      "members": [
+        [
+          -57035.0,
+          626258.1,
+          -5585.3
+        ],
+        [
+          -56755.7,
+          626537.4,
+          -5518.6
+        ],
+        [
+          -57314.3,
+          626537.4,
+          -5599.4
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R01_008_01",
+        "ANC_FIELD_R01_008_02",
+        "ANC_FIELD_R01_008_03"
+      ],
+      "spawner": "SPN_FIELD_R01_008",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R01_009",
+      "region": "R01",
+      "kind": "Normal",
+      "name": "DragonSD_38",
+      "location": null,
+      "color": null,
+      "cm": [
+        -50256.7,
+        629296.9,
+        -5121.3
+      ],
+      "members": [
+        [
+          -50256.7,
+          629296.9,
+          -5121.3
+        ],
+        [
+          -49861.7,
+          629296.9,
+          -5120.7
+        ],
+        [
+          -49977.3,
+          629576.2,
+          -5119.0
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R01_009_01",
+        "ANC_FIELD_R01_009_02",
+        "ANC_FIELD_R01_009_03"
+      ],
+      "spawner": "SPN_FIELD_R01_009",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R01_010",
+      "region": "R01",
+      "kind": "Normal",
+      "name": "DragonSD_08",
+      "location": null,
+      "color": null,
+      "cm": [
+        -48303.8,
+        624717.3,
+        -5121.3
+      ],
+      "members": [
+        [
+          -48303.8,
+          624717.3,
+          -5121.3
+        ],
+        [
+          -47908.8,
+          624717.3,
+          -5121.3
+        ],
+        [
+          -48024.5,
+          624996.6,
+          -5121.3
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R01_010_01",
+        "ANC_FIELD_R01_010_02",
+        "ANC_FIELD_R01_010_03"
+      ],
+      "spawner": "SPN_FIELD_R01_010",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R02_001",
+      "region": "R02",
+      "kind": "Normal",
+      "name": "석회자국용",
+      "location": "무너진 울타리",
+      "color": "#acada6",
+      "cm": [
+        -52905.7,
+        537296.5,
+        -6326.6
+      ],
+      "members": [
+        [
+          -52905.7,
+          537296.5,
+          -6326.6
+        ],
+        [
+          -52510.7,
+          537296.5,
+          -6314.6
+        ],
+        [
+          -52626.4,
+          537575.8,
+          -6343.1
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R02_001_01",
+        "ANC_FIELD_R02_001_02",
+        "ANC_FIELD_R02_001_03"
+      ],
+      "spawner": "SPN_FIELD_R02_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R02_002",
+      "region": "R02",
+      "kind": "Normal",
+      "name": "자색기와용",
+      "location": "옛집 사이 공터",
+      "color": "#9e7182",
+      "cm": [
+        -65405.7,
+        534796.5,
+        -6344.0
+      ],
+      "members": [
+        [
+          -65405.7,
+          534796.5,
+          -6344.0
+        ],
+        [
+          -65126.4,
+          535075.8,
+          -6331.2
+        ],
+        [
+          -65405.7,
+          535191.5,
+          -6298.1
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R02_002_01",
+        "ANC_FIELD_R02_002_02",
+        "ANC_FIELD_R02_002_03"
+      ],
+      "spawner": "SPN_FIELD_R02_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R02_003",
+      "region": "R02",
+      "kind": "Normal",
+      "name": "올리브돌턱",
+      "location": "돌기둥 안쪽",
+      "color": "#8f8267",
+      "cm": [
+        -55640.7,
+        535203.5,
+        -6102.4
+      ],
+      "members": [
+        [
+          -55640.7,
+          535203.5,
+          -6102.4
+        ],
+        [
+          -55640.7,
+          535598.5,
+          -6221.1
+        ],
+        [
+          -55920.0,
+          534924.2,
+          -6165.1
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R02_003_01",
+        "ANC_FIELD_R02_003_02",
+        "ANC_FIELD_R02_003_03"
+      ],
+      "spawner": "SPN_FIELD_R02_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R03_001",
+      "region": "R03",
+      "kind": "Normal",
+      "name": "여린보리용",
+      "location": "외곽 밭 가장자리",
+      "color": "#bcc875",
+      "cm": [
+        -3217.6,
+        428392.5,
+        1808.6
+      ],
+      "members": [
+        [
+          -3217.6,
+          428392.5,
+          1808.6
+        ],
+        [
+          -2822.6,
+          428392.5,
+          1812.5
+        ],
+        [
+          -2938.3,
+          428671.8,
+          1812.5
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R03_001_01",
+        "ANC_FIELD_R03_001_02",
+        "ANC_FIELD_R03_001_03"
+      ],
+      "spawner": "SPN_FIELD_R03_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R03_002",
+      "region": "R03",
+      "kind": "Normal",
+      "name": "호박둑용",
+      "location": "농수로 건널목",
+      "color": "#d38747",
+      "cm": [
+        -7161.2,
+        429749.3,
+        1622.3
+      ],
+      "members": [
+        [
+          -7161.2,
+          429749.3,
+          1622.3
+        ],
+        [
+          -6766.2,
+          429749.3,
+          1691.1
+        ],
+        [
+          -7161.2,
+          430144.3,
+          1602.2
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R03_002_01",
+        "ANC_FIELD_R03_002_02",
+        "ANC_FIELD_R03_002_03"
+      ],
+      "spawner": "SPN_FIELD_R03_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R03_003",
+      "region": "R03",
+      "kind": "Normal",
+      "name": "진흙물골용",
+      "location": "외곽 높은 밭둑",
+      "color": "#bdb66f",
+      "cm": [
+        -4324.8,
+        427433.1,
+        1680.4
+      ],
+      "members": [
+        [
+          -4324.8,
+          427433.1,
+          1680.4
+        ],
+        [
+          -3929.8,
+          427433.1,
+          1692.2
+        ],
+        [
+          -4045.5,
+          427712.4,
+          1735.9
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R03_003_01",
+        "ANC_FIELD_R03_003_02",
+        "ANC_FIELD_R03_003_03"
+      ],
+      "spawner": "SPN_FIELD_R03_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R04_001",
+      "region": "R04",
+      "kind": "Normal",
+      "name": "여린보리용",
+      "location": "마을 옆 울타리",
+      "color": "#bcc875",
+      "cm": [
+        -18991.0,
+        319191.3,
+        -537.9
+      ],
+      "members": [
+        [
+          -18991.0,
+          319191.3,
+          -537.9
+        ],
+        [
+          -18596.0,
+          319191.3,
+          -566.9
+        ],
+        [
+          -18711.7,
+          319470.6,
+          -562.4
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R04_001_01",
+        "ANC_FIELD_R04_001_02",
+        "ANC_FIELD_R04_001_03"
+      ],
+      "spawner": "SPN_FIELD_R04_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R04_002",
+      "region": "R04",
+      "kind": "Normal",
+      "name": "호박둑용",
+      "location": "수로 변두리",
+      "color": "#d38747",
+      "cm": [
+        -33718.7,
+        317467.6,
+        469.1
+      ],
+      "members": [
+        [
+          -33718.7,
+          317467.6,
+          469.1
+        ],
+        [
+          -34113.7,
+          317467.6,
+          469.1
+        ],
+        [
+          -33998.0,
+          317188.3,
+          469.1
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R04_002_01",
+        "ANC_FIELD_R04_002_02",
+        "ANC_FIELD_R04_002_03"
+      ],
+      "spawner": "SPN_FIELD_R04_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R04_003",
+      "region": "R04",
+      "kind": "Normal",
+      "name": "진흙물골용",
+      "location": "농사마을에서 빈 마을로 가는 길",
+      "color": "#bdb66f",
+      "cm": [
+        -33996.8,
+        315805.9,
+        469.1
+      ],
+      "members": [
+        [
+          -33996.8,
+          315805.9,
+          469.1
+        ],
+        [
+          -33996.8,
+          316200.9,
+          469.1
+        ],
+        [
+          -34276.1,
+          316085.2,
+          469.1
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R04_003_01",
+        "ANC_FIELD_R04_003_02",
+        "ANC_FIELD_R04_003_03"
+      ],
+      "spawner": "SPN_FIELD_R04_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R05_001",
+      "region": "R05",
+      "kind": "Normal",
+      "name": "청기와비늘",
+      "location": "성문 밖 경사",
+      "color": "#657ed3",
+      "cm": [
+        92006.9,
+        256694.8,
+        -121.2
+      ],
+      "members": [
+        [
+          92006.9,
+          256694.8,
+          -121.2
+        ],
+        [
+          92401.9,
+          256694.8,
+          -87.7
+        ],
+        [
+          91611.9,
+          256694.8,
+          -135.8
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R05_001_01",
+        "ANC_FIELD_R05_001_02",
+        "ANC_FIELD_R05_001_03"
+      ],
+      "spawner": "SPN_FIELD_R05_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R05_002",
+      "region": "R05",
+      "kind": "Normal",
+      "name": "장미문장용",
+      "location": "북문 숲길",
+      "color": "#b65d89",
+      "cm": [
+        88290.8,
+        255053.4,
+        -146.1
+      ],
+      "members": [
+        [
+          88290.8,
+          255053.4,
+          -146.1
+        ],
+        [
+          88685.8,
+          255053.4,
+          -77.8
+        ],
+        [
+          88570.1,
+          255332.7,
+          -126.5
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R05_002_01",
+        "ANC_FIELD_R05_002_02",
+        "ANC_FIELD_R05_002_03"
+      ],
+      "spawner": "SPN_FIELD_R05_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R05_003",
+      "region": "R05",
+      "kind": "Normal",
+      "name": "금테흑동용",
+      "location": "외벽 너머 높은 공터",
+      "color": "#50413c",
+      "cm": [
+        90394.2,
+        255182.4,
+        -1.9
+      ],
+      "members": [
+        [
+          90394.2,
+          255182.4,
+          -1.9
+        ],
+        [
+          90789.2,
+          255182.4,
+          -0.8
+        ],
+        [
+          90673.5,
+          255461.7,
+          -5.5
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R05_003_01",
+        "ANC_FIELD_R05_003_02",
+        "ANC_FIELD_R05_003_03"
+      ],
+      "spawner": "SPN_FIELD_R05_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R06_001",
+      "region": "R06",
+      "kind": "Normal",
+      "name": "이끼서까래용",
+      "location": "버려진 밭",
+      "color": "#64736a",
+      "cm": [
+        -2554.9,
+        187307.8,
+        4817.6
+      ],
+      "members": [
+        [
+          -2554.9,
+          187307.8,
+          4817.6
+        ],
+        [
+          -2159.9,
+          187307.8,
+          4809.0
+        ],
+        [
+          -2275.6,
+          187587.1,
+          4810.5
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R06_001_01",
+        "ANC_FIELD_R06_001_02",
+        "ANC_FIELD_R06_001_03"
+      ],
+      "spawner": "SPN_FIELD_R06_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R06_002",
+      "region": "R06",
+      "kind": "Normal",
+      "name": "등나무유령용",
+      "location": "옛 엘프 집터",
+      "color": "#bb98a5",
+      "cm": [
+        -7161.2,
+        187258.9,
+        4825.0
+      ],
+      "members": [
+        [
+          -7161.2,
+          187258.9,
+          4825.0
+        ],
+        [
+          -6766.2,
+          187258.9,
+          4825.0
+        ],
+        [
+          -6881.9,
+          187538.2,
+          4825.0
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R06_002_01",
+        "ANC_FIELD_R06_002_02",
+        "ANC_FIELD_R06_002_03"
+      ],
+      "spawner": "SPN_FIELD_R06_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R06_003",
+      "region": "R06",
+      "kind": "Normal",
+      "name": "잿빛종꼬리",
+      "location": "낡은 숲 제단 뒤",
+      "color": "#625567",
+      "cm": [
+        -4949.8,
+        183860.2,
+        4863.5
+      ],
+      "members": [
+        [
+          -4949.8,
+          183860.2,
+          4863.5
+        ],
+        [
+          -4554.8,
+          183860.2,
+          4824.0
+        ],
+        [
+          -4670.5,
+          184139.5,
+          4825.3
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R06_003_01",
+        "ANC_FIELD_R06_003_02",
+        "ANC_FIELD_R06_003_03"
+      ],
+      "spawner": "SPN_FIELD_R06_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R07_001",
+      "region": "R07",
+      "kind": "Normal",
+      "name": "참잎비늘용",
+      "location": "숲 입구 햇볕길",
+      "color": "#657a54",
+      "cm": [
+        2008.2,
+        116077.1,
+        981.9
+      ],
+      "members": [
+        [
+          2008.2,
+          116077.1,
+          981.9
+        ],
+        [
+          2403.2,
+          116077.1,
+          1008.3
+        ],
+        [
+          1613.2,
+          116077.1,
+          975.6
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R07_001_01",
+        "ANC_FIELD_R07_001_02",
+        "ANC_FIELD_R07_001_03"
+      ],
+      "spawner": "SPN_FIELD_R07_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R07_002",
+      "region": "R07",
+      "kind": "Normal",
+      "name": "밤톨턱용",
+      "location": "큰 참나무 사이",
+      "color": "#73514b",
+      "cm": [
+        -120.8,
+        114966.8,
+        1233.6
+      ],
+      "members": [
+        [
+          -120.8,
+          114966.8,
+          1233.6
+        ],
+        [
+          274.2,
+          114966.8,
+          1272.7
+        ],
+        [
+          158.5,
+          115246.1,
+          1238.7
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R07_002_01",
+        "ANC_FIELD_R07_002_02",
+        "ANC_FIELD_R07_002_03"
+      ],
+      "spawner": "SPN_FIELD_R07_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R07_003",
+      "region": "R07",
+      "kind": "Normal",
+      "name": "깃이끼용",
+      "location": "깊은 숲의 바위턱",
+      "color": "#7b7549",
+      "cm": [
+        967.4,
+        112001.8,
+        1791.4
+      ],
+      "members": [
+        [
+          967.4,
+          112001.8,
+          1791.4
+        ],
+        [
+          1362.4,
+          112001.8,
+          1786.8
+        ],
+        [
+          1246.7,
+          112281.1,
+          1794.9
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R07_003_01",
+        "ANC_FIELD_R07_003_02",
+        "ANC_FIELD_R07_003_03"
+      ],
+      "spawner": "SPN_FIELD_R07_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R08_001",
+      "region": "R08",
+      "kind": "Normal",
+      "name": "금잔디발용",
+      "location": "목초지 바깥",
+      "color": "#d6bc54",
+      "cm": [
+        -92551.9,
+        19813.8,
+        5750.3
+      ],
+      "members": [
+        [
+          -92551.9,
+          19813.8,
+          5750.3
+        ],
+        [
+          -92272.6,
+          20093.1,
+          5704.6
+        ],
+        [
+          -92551.9,
+          20208.8,
+          5704.2
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R08_001_01",
+        "ANC_FIELD_R08_001_02",
+        "ANC_FIELD_R08_001_03"
+      ],
+      "spawner": "SPN_FIELD_R08_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R08_002",
+      "region": "R08",
+      "kind": "Normal",
+      "name": "흙벽노을용",
+      "location": "바람 부는 구릉",
+      "color": "#d9735b",
+      "cm": [
+        -97158.3,
+        19764.9,
+        6223.4
+      ],
+      "members": [
+        [
+          -97158.3,
+          19764.9,
+          6223.4
+        ],
+        [
+          -96763.3,
+          19764.9,
+          6177.0
+        ],
+        [
+          -96879.0,
+          20044.2,
+          6189.9
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R08_002_01",
+        "ANC_FIELD_R08_002_02",
+        "ANC_FIELD_R08_002_03"
+      ],
+      "spawner": "SPN_FIELD_R08_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R08_003",
+      "region": "R08",
+      "kind": "Normal",
+      "name": "바람씨 날개용",
+      "location": "바다 쪽 바위 등성이",
+      "color": "#749c9b",
+      "cm": [
+        -94946.8,
+        16366.2,
+        6073.5
+      ],
+      "members": [
+        [
+          -94946.8,
+          16366.2,
+          6073.5
+        ],
+        [
+          -94551.8,
+          16366.2,
+          6034.0
+        ],
+        [
+          -94667.5,
+          16645.5,
+          6036.4
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R08_003_01",
+        "ANC_FIELD_R08_003_02",
+        "ANC_FIELD_R08_003_03"
+      ],
+      "spawner": "SPN_FIELD_R08_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R09_001",
+      "region": "R09",
+      "kind": "Normal",
+      "name": "금잔디발용",
+      "location": "도시 외곽 풀밭",
+      "color": "#d6bc54",
+      "cm": [
+        -181650.0,
+        -40182.4,
+        5321.4
+      ],
+      "members": [
+        [
+          -181650.0,
+          -40182.4,
+          5321.4
+        ],
+        [
+          -181929.3,
+          -39903.1,
+          5346.5
+        ],
+        [
+          -182045.0,
+          -40182.4,
+          5376.9
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R09_001_01",
+        "ANC_FIELD_R09_001_02",
+        "ANC_FIELD_R09_001_03"
+      ],
+      "spawner": "SPN_FIELD_R09_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R09_002",
+      "region": "R09",
+      "kind": "Normal",
+      "name": "흙벽노을용",
+      "location": "해안 능선 옆",
+      "color": "#d9735b",
+      "cm": [
+        -183525.0,
+        -41599.9,
+        5464.6
+      ],
+      "members": [
+        [
+          -183525.0,
+          -41599.9,
+          5464.6
+        ],
+        [
+          -183130.0,
+          -41599.9,
+          5444.6
+        ],
+        [
+          -183245.7,
+          -41320.6,
+          5456.2
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R09_002_01",
+        "ANC_FIELD_R09_002_02",
+        "ANC_FIELD_R09_002_03"
+      ],
+      "spawner": "SPN_FIELD_R09_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R09_003",
+      "region": "R09",
+      "kind": "Normal",
+      "name": "바람씨 날개용",
+      "location": "항구 밖 바위 절벽",
+      "color": "#749c9b",
+      "cm": [
+        -187148.0,
+        -36117.3,
+        5411.8
+      ],
+      "members": [
+        [
+          -187148.0,
+          -36117.3,
+          5411.8
+        ],
+        [
+          -186753.0,
+          -36117.3,
+          5423.3
+        ],
+        [
+          -186868.7,
+          -35838.0,
+          5412.6
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R09_003_01",
+        "ANC_FIELD_R09_003_02",
+        "ANC_FIELD_R09_003_03"
+      ],
+      "spawner": "SPN_FIELD_R09_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R10_001",
+      "region": "R10",
+      "kind": "Normal",
+      "name": "고갯바람용",
+      "location": "고개 아래",
+      "color": "#70a7c1",
+      "cm": [
+        141353.3,
+        265466.7,
+        1912.6
+      ],
+      "members": [
+        [
+          141353.3,
+          265466.7,
+          1912.6
+        ],
+        [
+          141748.3,
+          265466.7,
+          1926.5
+        ],
+        [
+          141632.6,
+          265746.0,
+          1925.0
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R10_001_01",
+        "ANC_FIELD_R10_001_02",
+        "ANC_FIELD_R10_001_03"
+      ],
+      "spawner": "SPN_FIELD_R10_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R10_002",
+      "region": "R10",
+      "kind": "Normal",
+      "name": "구름그늘용",
+      "location": "작은 호수 갈림길",
+      "color": "#8e869b",
+      "cm": [
+        147134.6,
+        260466.3,
+        1047.4
+      ],
+      "members": [
+        [
+          147134.6,
+          260466.3,
+          1047.4
+        ],
+        [
+          147529.6,
+          260466.3,
+          1047.5
+        ],
+        [
+          147413.9,
+          260745.6,
+          977.0
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R10_002_01",
+        "ANC_FIELD_R10_002_02",
+        "ANC_FIELD_R10_002_03"
+      ],
+      "spawner": "SPN_FIELD_R10_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R10_003",
+      "region": "R10",
+      "kind": "Normal",
+      "name": "석맥볏용",
+      "location": "산등성이 안쪽 절벽 터",
+      "color": "#a3a293",
+      "cm": [
+        171614.4,
+        266834.3,
+        1931.4
+      ],
+      "members": [
+        [
+          171614.4,
+          266834.3,
+          1931.4
+        ],
+        [
+          172009.4,
+          266834.3,
+          1979.7
+        ],
+        [
+          171893.7,
+          267113.6,
+          1991.7
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R10_003_01",
+        "ANC_FIELD_R10_003_02",
+        "ANC_FIELD_R10_003_03"
+      ],
+      "spawner": "SPN_FIELD_R10_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R11_001",
+      "region": "R11",
+      "kind": "Normal",
+      "name": "비취덩굴용",
+      "location": "숲 외곽의 넓은 잎길",
+      "color": "#01997c",
+      "cm": [
+        260370.5,
+        260520.9,
+        2657.3
+      ],
+      "members": [
+        [
+          260370.5,
+          260520.9,
+          2657.3
+        ],
+        [
+          260765.5,
+          260520.9,
+          2659.9
+        ],
+        [
+          260649.8,
+          260800.2,
+          2691.3
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R11_001_01",
+        "ANC_FIELD_R11_001_02",
+        "ANC_FIELD_R11_001_03"
+      ],
+      "spawner": "SPN_FIELD_R11_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R11_002",
+      "region": "R11",
+      "kind": "Normal",
+      "name": "물방울고사리용",
+      "location": "계곡 옆 밀림길",
+      "color": "#a8c94a",
+      "cm": [
+        259156.4,
+        262881.1,
+        2517.0
+      ],
+      "members": [
+        [
+          259156.4,
+          262881.1,
+          2517.0
+        ],
+        [
+          259551.4,
+          262881.1,
+          2475.6
+        ],
+        [
+          259435.7,
+          263160.4,
+          2432.2
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R11_002_01",
+        "ANC_FIELD_R11_002_02",
+        "ANC_FIELD_R11_002_03"
+      ],
+      "spawner": "SPN_FIELD_R11_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R11_003",
+      "region": "R11",
+      "kind": "Normal",
+      "name": "밤난초볏용",
+      "location": "숲 안쪽 폭포 위",
+      "color": "#8055b7",
+      "cm": [
+        245457.5,
+        265219.2,
+        4512.0
+      ],
+      "members": [
+        [
+          245457.5,
+          265219.2,
+          4512.0
+        ],
+        [
+          245852.5,
+          265219.2,
+          4430.3
+        ],
+        [
+          245178.2,
+          265498.5,
+          4602.4
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R11_003_01",
+        "ANC_FIELD_R11_003_02",
+        "ANC_FIELD_R11_003_03"
+      ],
+      "spawner": "SPN_FIELD_R11_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R12_001",
+      "region": "R12",
+      "kind": "Normal",
+      "name": "비취덩굴용",
+      "location": "마을 외곽의 숲 입구",
+      "color": "#01997c",
+      "cm": [
+        302432.7,
+        254804.9,
+        3422.8
+      ],
+      "members": [
+        [
+          302432.7,
+          254804.9,
+          3422.8
+        ],
+        [
+          302827.7,
+          254804.9,
+          3410.0
+        ],
+        [
+          302712.0,
+          255084.2,
+          3453.6
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R12_001_01",
+        "ANC_FIELD_R12_001_02",
+        "ANC_FIELD_R12_001_03"
+      ],
+      "spawner": "SPN_FIELD_R12_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R12_002",
+      "region": "R12",
+      "kind": "Normal",
+      "name": "물방울고사리용",
+      "location": "돌다리 너머",
+      "color": "#a8c94a",
+      "cm": [
+        298779.3,
+        252332.2,
+        3383.6
+      ],
+      "members": [
+        [
+          298779.3,
+          252332.2,
+          3383.6
+        ],
+        [
+          299174.3,
+          252332.2,
+          3475.6
+        ],
+        [
+          299058.6,
+          252611.5,
+          3439.3
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R12_002_01",
+        "ANC_FIELD_R12_002_02",
+        "ANC_FIELD_R12_002_03"
+      ],
+      "spawner": "SPN_FIELD_R12_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R12_003",
+      "region": "R12",
+      "kind": "Normal",
+      "name": "밤난초볏용",
+      "location": "관개 수문 뒤편",
+      "color": "#8055b7",
+      "cm": [
+        300695.2,
+        251381.1,
+        3375.0
+      ],
+      "members": [
+        [
+          300695.2,
+          251381.1,
+          3375.0
+        ],
+        [
+          301090.2,
+          251381.1,
+          3375.0
+        ],
+        [
+          300974.5,
+          251660.4,
+          3375.0
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R12_003_01",
+        "ANC_FIELD_R12_003_02",
+        "ANC_FIELD_R12_003_03"
+      ],
+      "spawner": "SPN_FIELD_R12_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R13_001",
+      "region": "R13",
+      "kind": "Normal",
+      "name": "연줄기용",
+      "location": "낮은 논둑",
+      "color": "#9cd7c4",
+      "cm": [
+        313450.7,
+        173676.8,
+        796.5
+      ],
+      "members": [
+        [
+          313450.7,
+          173676.8,
+          796.5
+        ],
+        [
+          313845.7,
+          173676.8,
+          803.1
+        ],
+        [
+          313171.4,
+          173956.1,
+          806.6
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R13_001_01",
+        "ANC_FIELD_R13_001_02",
+        "ANC_FIELD_R13_001_03"
+      ],
+      "spawner": "SPN_FIELD_R13_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R13_002",
+      "region": "R13",
+      "kind": "Normal",
+      "name": "잘익은 볏짚용",
+      "location": "수문 뒤 논밭",
+      "color": "#e0ac55",
+      "cm": [
+        315920.0,
+        204950.0,
+        1211.9
+      ],
+      "members": [
+        [
+          315920.0,
+          204950.0,
+          1211.9
+        ],
+        [
+          316315.0,
+          204950.0,
+          1152.7
+        ],
+        [
+          316199.3,
+          205229.3,
+          1166.1
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R13_002_01",
+        "ANC_FIELD_R13_002_02",
+        "ANC_FIELD_R13_002_03"
+      ],
+      "spawner": "SPN_FIELD_R13_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R13_003",
+      "region": "R13",
+      "kind": "Normal",
+      "name": "논둑점박이용",
+      "location": "계단식 논 최상단",
+      "color": "#af9290",
+      "cm": [
+        290737.0,
+        151071.7,
+        2958.9
+      ],
+      "members": [
+        [
+          290737.0,
+          151071.7,
+          2958.9
+        ],
+        [
+          291132.0,
+          151071.7,
+          2853.4
+        ],
+        [
+          291016.3,
+          151351.0,
+          2858.8
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R13_003_01",
+        "ANC_FIELD_R13_003_02",
+        "ANC_FIELD_R13_003_03"
+      ],
+      "spawner": "SPN_FIELD_R13_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R14_001",
+      "region": "R14",
+      "kind": "Normal",
+      "name": "먹죽각용",
+      "location": "마을 밖 대밭",
+      "color": "#25555b",
+      "cm": [
+        267291.2,
+        128556.4,
+        3498.9
+      ],
+      "members": [
+        [
+          267291.2,
+          128556.4,
+          3498.9
+        ],
+        [
+          267686.2,
+          128556.4,
+          3496.6
+        ],
+        [
+          267570.5,
+          128835.7,
+          3496.6
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R14_001_01",
+        "ANC_FIELD_R14_001_02",
+        "ANC_FIELD_R14_001_03"
+      ],
+      "spawner": "SPN_FIELD_R14_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R14_002",
+      "region": "R14",
+      "kind": "Normal",
+      "name": "담매화용",
+      "location": "산문과 죽림 사이",
+      "color": "#d49b9f",
+      "cm": [
+        263989.2,
+        128323.1,
+        3495.5
+      ],
+      "members": [
+        [
+          263989.2,
+          128323.1,
+          3495.5
+        ],
+        [
+          264384.2,
+          128323.1,
+          3496.6
+        ],
+        [
+          264268.5,
+          128602.4,
+          3496.6
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R14_002_01",
+        "ANC_FIELD_R14_002_02",
+        "ANC_FIELD_R14_002_03"
+      ],
+      "spawner": "SPN_FIELD_R14_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R14_003",
+      "region": "R14",
+      "kind": "Normal",
+      "name": "남염검볏",
+      "location": "뒷산 비무터",
+      "color": "#5451a4",
+      "cm": [
+        265118.5,
+        124281.6,
+        3992.7
+      ],
+      "members": [
+        [
+          265118.5,
+          124281.6,
+          3992.7
+        ],
+        [
+          264839.2,
+          124560.9,
+          3990.4
+        ],
+        [
+          264839.2,
+          124002.3,
+          3992.6
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R14_003_01",
+        "ANC_FIELD_R14_003_02",
+        "ANC_FIELD_R14_003_03"
+      ],
+      "spawner": "SPN_FIELD_R14_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R15_001",
+      "region": "R15",
+      "kind": "Normal",
+      "name": "눈그늘용",
+      "location": "마을 외곽 설길",
+      "color": "#bac7ce",
+      "cm": [
+        207436.2,
+        -22684.1,
+        4344.5
+      ],
+      "members": [
+        [
+          207436.2,
+          -22684.1,
+          4344.5
+        ],
+        [
+          207831.2,
+          -22684.1,
+          4361.9
+        ],
+        [
+          207715.5,
+          -22404.8,
+          4387.8
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R15_001_01",
+        "ANC_FIELD_R15_001_02",
+        "ANC_FIELD_R15_001_03"
+      ],
+      "spawner": "SPN_FIELD_R15_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R15_002",
+      "region": "R15",
+      "kind": "Normal",
+      "name": "빙청들보용",
+      "location": "얼음 강변 갈림길",
+      "color": "#5a88cb",
+      "cm": [
+        205799.7,
+        -23440.1,
+        4103.9
+      ],
+      "members": [
+        [
+          205799.7,
+          -23440.1,
+          4103.9
+        ],
+        [
+          206194.7,
+          -23440.1,
+          4126.7
+        ],
+        [
+          206079.0,
+          -23160.8,
+          4174.4
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R15_002_01",
+        "ANC_FIELD_R15_002_02",
+        "ANC_FIELD_R15_002_03"
+      ],
+      "spawner": "SPN_FIELD_R15_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R15_003",
+      "region": "R15",
+      "kind": "Normal",
+      "name": "분홍성에용",
+      "location": "가파른 협곡 초입",
+      "color": "#c299c3",
+      "cm": [
+        205037.7,
+        -25244.6,
+        4049.6
+      ],
+      "members": [
+        [
+          205037.7,
+          -25244.6,
+          4049.6
+        ],
+        [
+          205432.7,
+          -25244.6,
+          4052.7
+        ],
+        [
+          205317.0,
+          -24965.3,
+          4050.8
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R15_003_01",
+        "ANC_FIELD_R15_003_02",
+        "ANC_FIELD_R15_003_03"
+      ],
+      "spawner": "SPN_FIELD_R15_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R16_001",
+      "region": "R16",
+      "kind": "Normal",
+      "name": "빙하거울용",
+      "location": "설산 아래 얼음길",
+      "color": "#bdcfda",
+      "cm": [
+        122040.1,
+        -207428.3,
+        20671.4
+      ],
+      "members": [
+        [
+          122040.1,
+          -207428.3,
+          20671.4
+        ],
+        [
+          122319.4,
+          -207149.0,
+          20711.3
+        ],
+        [
+          122040.1,
+          -207033.3,
+          20571.0
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R16_001_01",
+        "ANC_FIELD_R16_001_02",
+        "ANC_FIELD_R16_001_03"
+      ],
+      "spawner": "SPN_FIELD_R16_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R16_002",
+      "region": "R16",
+      "kind": "Normal",
+      "name": "눈보라솔깃용",
+      "location": "얼어붙은 계곡길",
+      "color": "#8cb0c6",
+      "cm": [
+        121743.0,
+        -202518.5,
+        19885.0
+      ],
+      "members": [
+        [
+          121743.0,
+          -202518.5,
+          19885.0
+        ],
+        [
+          122138.0,
+          -202518.5,
+          19982.4
+        ],
+        [
+          122022.3,
+          -202239.2,
+          19940.6
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R16_002_01",
+        "ANC_FIELD_R16_002_02",
+        "ANC_FIELD_R16_002_03"
+      ],
+      "spawner": "SPN_FIELD_R16_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R16_003",
+      "region": "R16",
+      "kind": "Normal",
+      "name": "옥빛빙벽용",
+      "location": "설산 바람막이 위",
+      "color": "#91d2bc",
+      "cm": [
+        122231.4,
+        -205362.3,
+        20247.2
+      ],
+      "members": [
+        [
+          122231.4,
+          -205362.3,
+          20247.2
+        ],
+        [
+          122626.4,
+          -205362.3,
+          20348.6
+        ],
+        [
+          122510.7,
+          -205083.0,
+          20269.2
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R16_003_01",
+        "ANC_FIELD_R16_003_02",
+        "ANC_FIELD_R16_003_03"
+      ],
+      "spawner": "SPN_FIELD_R16_003",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R17_001",
+      "region": "R17",
+      "kind": "Normal",
+      "name": "숯불가시용",
+      "location": "협곡 초입 식은 암반",
+      "color": "#853f39",
+      "cm": [
+        9550.1,
+        -372252.7,
+        3199.8
+      ],
+      "members": [
+        [
+          9550.1,
+          -372252.7,
+          3199.8
+        ],
+        [
+          9270.8,
+          -372532.0,
+          3130.8
+        ],
+        [
+          9550.1,
+          -372832.7,
+          3332.0
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R17_001_01",
+        "ANC_FIELD_R17_001_02",
+        "ANC_FIELD_R17_001_03"
+      ],
+      "spawner": "SPN_FIELD_R17_001",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R17_002",
+      "region": "R17",
+      "kind": "Normal",
+      "name": "현무암먹비늘",
+      "location": "용암 물줄기 사이",
+      "color": "#383b40",
+      "cm": [
+        10387.1,
+        -373600.0,
+        3884.7
+      ],
+      "members": [
+        [
+          10387.1,
+          -373600.0,
+          3884.7
+        ],
+        [
+          10666.4,
+          -373320.7,
+          3952.7
+        ],
+        [
+          10387.1,
+          -373205.0,
+          3805.1
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R17_002_01",
+        "ANC_FIELD_R17_002_02",
+        "ANC_FIELD_R17_002_03"
+      ],
+      "spawner": "SPN_FIELD_R17_002",
+      "navPathChecks": 2
+    },
+    {
+      "monster": "MON_R17_003",
+      "region": "R17",
+      "kind": "Normal",
+      "name": "황동불결용",
+      "location": "분화구 아래 굳은 용암층",
+      "color": "#d59457",
+      "cm": [
+        -5736.0,
+        -388742.6,
+        3478.3
+      ],
+      "members": [
+        [
+          -5736.0,
+          -388742.6,
+          3478.3
+        ],
+        [
+          -5341.0,
+          -388742.6,
+          3473.7
+        ],
+        [
+          -5456.7,
+          -388463.3,
+          3401.5
+        ]
+      ],
+      "heightCm": 160,
+      "anchors": [
+        "ANC_FIELD_R17_003_01",
+        "ANC_FIELD_R17_003_02",
+        "ANC_FIELD_R17_003_03"
+      ],
+      "spawner": "SPN_FIELD_R17_003",
+      "navPathChecks": 2
+    }
+  ]
+}

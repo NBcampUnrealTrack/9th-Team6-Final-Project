@@ -73,6 +73,10 @@ bool UICWorldStateSubsystem::ValidateAdditionalState(const FICWorldState& S, FSt
     for (const auto& Cooldown:S.Inventory.ItemReadyAtPlaySecond)
         if(Cooldown.Key.IsNone()||!TimeValid(Cooldown.Value))return Fail(TEXT("Inventory.ItemReadyAtPlaySecond"));
     for (const auto& Item : S.Inventory.Bag.Slots) if (!Item.IsEmpty()) BagItems.Add(Item.InstanceID, &Item);
+    for (const auto& Container : S.Inventory.Storage)
+        if (Container.Key.ToString().StartsWith(TEXT("PlayerBagOverflow_")))
+            for (const auto& Item : Container.Value.Slots)
+                if (!Item.IsEmpty()) BagItems.Add(Item.InstanceID, &Item);
     TMap<FGuid, int64> ReservedCounts;
     int64 ReservedGold = 0;
     TSet<FGuid> CompletionIDs;

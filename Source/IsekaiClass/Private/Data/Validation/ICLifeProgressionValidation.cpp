@@ -487,15 +487,15 @@ void ValidateLifeProgression(const TArray<FICDefinitionTable>& Tables, bool bCom
     {
         IC_TRACE_FUNCTION();
         RequireName(Issues, Site, TEXT("RegionID"), Row.RegionID);
-        RequireName(Issues, Site, TEXT("AnchorID"), Row.AnchorID);
+        if (!Row.bWaterArea) RequireName(Issues, Site, TEXT("AnchorID"), Row.AnchorID);
         RequireName(Issues, Site, TEXT("ProductionID"), Row.ProductionID);
         RequireName(Issues, Site, TEXT("FishingRodItemID"), Row.FishingRodItemID);
-        if (Row.AcceptedBaitItemIDs.IsEmpty())
+        if (!Row.bWaterArea && Row.AcceptedBaitItemIDs.IsEmpty())
         {
             AddMissing(Issues, Site, TEXT("AcceptedBaitItemIDs"), TEXT("A fishing point must accept at least one bait item."));
         }
         CheckUniqueNames(Issues, Site, TEXT("AcceptedBaitItemIDs"), Row.AcceptedBaitItemIDs);
-        if (Row.FishSelections.IsEmpty())
+        if (!Row.bWaterArea && Row.FishSelections.IsEmpty())
         {
             AddMissing(Issues, Site, TEXT("FishSelections"), TEXT("A fishing point needs at least one catchable species."));
         }

@@ -12,6 +12,7 @@ class AICLifeActor;
 class AICFishingLine;
 class AICLifeObjectActor;
 struct FICProductionRow;
+struct FICFishRow;
 
 struct FICSleepSummary
 {
@@ -46,6 +47,8 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Fishing",meta=(ClampMin="100")) float FishingCastRangeCm=1200.f;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Fishing") TSoftClassPtr<AICFishingLine> FishingLineClass;
     bool AttachFishingLine(AICLifeActor* Zone,const FVector& Landing);
+    float BeginFishingReel(const FICFishRow* Fish);
+    bool HasWorkHandGrip(bool bLeft) const;
     FTransform GetSleepAnchor() const;
 private:
     bool bWorking=false,bSleeping=false,bSleepCommitted=false;
@@ -69,6 +72,8 @@ private:
     float SeatStandSecondsRemaining = 0.f;
     void FinishSeat(bool bUseExit);
     UPROPERTY(Transient) TObjectPtr<UAnimMontage> WorkMontage;
+    EICLifeActivity WorkActivity = EICLifeActivity::Gathering;
+    void RefreshHeldTool(const AICPlayerCharacter& Player);
     UPROPERTY(Transient) TObjectPtr<AActor> Tool;
     UPROPERTY(Transient) TObjectPtr<UUserWidget> Fade;
     UPROPERTY(Transient) TObjectPtr<AICFishingLine> FishingLine;

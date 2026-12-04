@@ -226,13 +226,20 @@ void UICSpawnSubsystem::RefreshSpawns()
         }
     }
     D->GetDefinitionIDs(EICDefinitionType::Spawner,IDs);TSet<FName> WantedKeys;
+    auto* Player=Cast<AICCharacterBase>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));
     for(FName ID:IDs)if(const auto* Row=D->Find<FICSpawnerRow>(ID,R))for(const auto& Slot:Row->Slots)
     {
         FTransform Origin;if(!ResolveLoadedAnchor(Slot.OriginAnchorID,Origin))continue;const auto* Monster=D->Find<FICMonsterRow>(Slot.MonsterID,R);if(!Monster)continue;
-        if(auto* Player=Cast<AICCharacterBase>(UGameplayStatics::GetPlayerPawn(GetWorld(),0)))if(Player->GetICAbilitySystem()&&!Player->GetICAbilitySystem()->Conditions(Slot.Availability))continue;
-        const FName Key=FName(*(ID.ToString()+TEXT(":")+FString::FromInt(Slot.SpawnSlotIndex)));WantedKeys.Add(Key);
+        if(Player&&Player->GetICAbilitySystem()&&!Player->GetICAbilitySystem()->Conditions(Slot.Availability))continue;
+        const FName Key=FName(*(ID.ToString()+TEXT(":")+FString::FromInt(Slot.SpawnSlotIndex)));
+        if(Row->ActivationRadiusCm>0.)
+        {
+            const double Range=Row->ActivationRadiusCm*(Enemies.FindRef(Key).IsValid()?1.35:1.);
+            if(!Player||FVector::DistSquared2D(Player->GetActorLocation(),Origin.GetLocation())>FMath::Square(Range))continue;
+        }
+        WantedKeys.Add(Key);
         UClass* Type=Monster->PawnClass.IsNull()?AICEnemyBase::StaticClass():Monster->PawnClass.LoadSynchronous();if(!Type||!Type->IsChildOf(AICEnemyBase::StaticClass())){UE_LOG(LogICData,Warning,TEXT("[Spawn.EnemyClassInvalid] %s"),*Slot.MonsterID.ToString());continue;}
-        RefreshEnemySlot(ID,Slot,Origin,Type,false);
+        RefreshEnemySlot(ID,Slot,Origin,Type,false,Row->ActivationRadiusCm>0.);
     }
     for(auto It=PlacedMonsterPoints.CreateIterator();It;++It)
     {
@@ -242,7 +249,7 @@ void UICSpawnSubsystem::RefreshSpawns()
     }
     for(auto It=Enemies.CreateIterator();It;++It)if(!WantedKeys.Contains(It.Key())){if(It.Value().IsValid())It.Value()->Destroy();It.RemoveCurrent();}
 }
-void UICSpawnSubsystem::RefreshEnemySlot(FName ID,const FICSpawnSlotDefinition& Slot,const FTransform& Origin,UClass* Class,bool bPlaced)
+void UICSpawnSubsystem::RefreshEnemySlot(FName ID,const FICSpawnSlotDefinition& Slot,const FTransform& Origin,UClass* Class,bool bPlaced,bool bRestoreOnActivation)
 {
     auto* GI=GetWorld()->GetGameInstance();auto* S=GI->GetSubsystem<UICWorldStateSubsystem>();auto* D=GI->GetSubsystem<UICDefinitionSubsystem>();auto* T=GI->GetSubsystem<UICTimeSubsystem>();FICDefinitionResult R;
     const auto* Monster=D->Find<FICMonsterRow>(Slot.MonsterID,R);if(!Monster||!Class||!Class->IsChildOf(AICEnemyBase::StaticClass()))return;
@@ -264,7 +271,7 @@ void UICSpawnSubsystem::RefreshEnemySlot(FName ID,const FICSpawnSlotDefinition& 
     auto* Actor=Existing?Existing:GetWorld()->SpawnActor<AICEnemyBase>(Class,Origin,Params);
     if(!Actor)return;
     if(bPlaced)if(auto* Point=PlacedMonsterPoints.FindRef(ID).Get())Actor->PlacementGuid=Point->PlacementGuid;
-    if(!Actor->InitializeEnemy(ID,Slot,Origin,bPlaced)){Actor->ReleaseForLoad();Actor->Destroy();Enemies.Remove(Key);return;}
+    if(!Actor->InitializeEnemy(ID,Slot,Origin,bPlaced||bRestoreOnActivation)){Actor->ReleaseForLoad();Actor->Destroy();Enemies.Remove(Key);return;}
     Enemies.Add(Key,Actor);
 }
 bool UICSpawnSubsystem::FlushActors() { IC_TRACE_FUNCTION();auto* GI=GetWorld()->GetGameInstance();auto* S=GI?GI->GetSubsystem<UICWorldStateSubsystem>():nullptr;if(!S)return true;for(const auto& E:Enemies)if(E.Value.IsValid()&&!E.Value->FlushToWorldState_Implementation(S))return false;return true; }

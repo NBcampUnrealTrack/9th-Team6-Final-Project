@@ -23,6 +23,25 @@ struct ISEKAICLASS_API FICFishingSelectionEntry
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fish")
     TArray<FName> AcceptedBaitItemIDs;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fish", meta=(ClampMin="0", ClampMax="1439"))
+    int32 OpensAtMinute = 0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fish", meta=(ClampMin="0", ClampMax="1439"))
+    int32 ClosesAtMinute = 0;
+
+    static bool IsWithinHours(double GameMinute, int32 Opens, int32 Closes)
+    {
+        const double Minute = FMath::Fmod(GameMinute, 1440.0);
+        if (Opens == Closes) return true;
+        if (Opens < Closes) return Minute >= Opens && Minute < Closes;
+        return Minute >= Opens || Minute < Closes;
+    }
+
+    double ActiveWeight(double GameMinute) const
+    {
+        return IsWithinHours(GameMinute, OpensAtMinute, ClosesAtMinute) ? FMath::Max(0., Weight) : 0.;
+    }
 };
 
 
@@ -72,14 +91,18 @@ struct ISEKAICLASS_API FICFishingPointRow : public FICDefinitionRow
 
     bool IsOpen(double GameMinute) const
     {
-        const double Minute = FMath::Fmod(GameMinute, 1440.0);
-        if (OpensAtMinute == ClosesAtMinute) return true;
-        if (OpensAtMinute < ClosesAtMinute) return Minute >= OpensAtMinute && Minute < ClosesAtMinute;
-        return Minute >= OpensAtMinute || Minute < ClosesAtMinute;
+        return FICFishingSelectionEntry::IsWithinHours(GameMinute, OpensAtMinute, ClosesAtMinute);
     }
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fishing")
     TArray<FICFishingSelectionEntry> FishSelections;
+
+    /** Surveyed areas can be placed before an encounter table is authored. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fishing")
+    bool bWaterArea = false;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fishing", meta=(ClampMin="0"))
+    float EnvironmentalDamagePerSecond = 0;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Presentation")
     TSoftClassPtr<AActor> PointActorClass;

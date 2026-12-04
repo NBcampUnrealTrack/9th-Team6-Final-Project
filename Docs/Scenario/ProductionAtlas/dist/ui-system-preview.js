@@ -4,7 +4,7 @@
   const groups = window.ATLAS_UI_OPTIONS;
   const route = (group, option) => `#game-ui/extra/system-${group}${option ? `/${option}` : ''}`;
   const mockup = (group, option, extension) => `assets/ui-system-mockups/${group}/${option.id}.${extension}${group === 'settings' ? '?v=settings-controls' : ''}`;
-  const sourceRoot = '../../../../Source/IsekaiClass/Private/';
+  const sourceRoot = 'file:///C:/Users/20ori/Desktop/IsekaiClass/Source/IsekaiClass/Private/';
   const scopeHints = {
     UI: '기존 동작을 유지하고 표시 방식 변경',
     입력: '새 조작 흐름 또는 선택 방식 추가',

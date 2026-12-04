@@ -25,6 +25,20 @@ bool AICPlayerController::BeginHouseCamera()
     const FVector ToPlot = HouseCameraFocus - PawnCharacter->GetActorLocation();
     HouseCameraRotation = FRotator(-16, ToPlot.Rotation().Yaw, 0);
     HouseCameraZoomTarget = HouseCameraDistance = 1450;
+    const auto* Layout = ActiveHouse->GetHouseState();
+    const auto* Entrance = Layout ? Layout->Pieces.FindByPredicate([](const FICHousePiece& Piece)
+    {
+        return Piece.Storey == 0 && Piece.Variant == TEXT("STARTER_CottageDoor");
+    }) : nullptr;
+    if (Entrance)
+    {
+        const FIntPoint Size = Entrance->FootprintSize();
+        const FRotator Outward(0, Entrance->Rotation*90., 0);
+        const FVector DoorCenter((Entrance->Cell.X+Size.X*.5)*Cell, (Entrance->Cell.Y+Size.Y*.5)*Cell, 560);
+        HouseCameraFocus = Plot.TransformPosition(DoorCenter+Outward.Vector()*(Entrance->Span()*Cell/2+100));
+        HouseCameraRotation = FRotator(-24, Plot.Rotator().Yaw+Outward.Yaw+145, 0);
+        HouseCameraZoomTarget = HouseCameraDistance = 2600;
+    }
     HouseCameraPan = FVector2D::ZeroVector;
 
     HouseCameraPawn = PawnCharacter;

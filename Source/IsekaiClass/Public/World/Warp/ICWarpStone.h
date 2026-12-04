@@ -7,6 +7,8 @@
 class AICPlayerController;
 class AICPlayerCharacter;
 class USceneComponent;
+class USoundBase;
+class UNiagaraSystem;
 
 /** A world interaction actor that unlocks its WarpID when first used. */
 UCLASS(Blueprintable)
@@ -25,8 +27,9 @@ public:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="IC|Warp") TObjectPtr<USceneComponent> ArrivalPoint;
 
-    /** Global warp fee. Keep the same value on every stone while prices are region-independent. */
-    UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category="IC|Warp", meta=(ClampMin="0")) int32 CostGold = 500;
+    UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category="IC|Warp", meta=(ClampMin="0")) int32 CostGold = 0;
+    UPROPERTY(EditDefaultsOnly, Category="IC|Warp|Presentation") TSoftObjectPtr<UNiagaraSystem> DiscoveryEffect;
+    UPROPERTY(EditDefaultsOnly, Category="IC|Warp|Presentation") TSoftObjectPtr<USoundBase> DiscoverySound;
 
     virtual bool TryInteract_Implementation(AICPlayerController* Controller) override;
     UFUNCTION(BlueprintPure, Category="IC|Warp") FName GetEffectiveWarpID() const;
@@ -37,4 +40,6 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="IC|Warp")
     bool WarpToDestination(AICPlayerCharacter* Player, FName DestinationWarpID, FString& OutReason);
+private:
+    FTimerHandle DiscoveryMapTimer;
 };

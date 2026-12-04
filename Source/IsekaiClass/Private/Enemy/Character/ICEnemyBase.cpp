@@ -109,9 +109,9 @@ bool AICEnemyBase::InitializeEnemy(FName SpawnerID,const FICSpawnSlotDefinition&
     ICMonsterPresentation::ApplyMaterialOverrides(*GetMesh(), Definition);
     if(auto* Anim=Definition.AnimationClass.LoadSynchronous())GetMesh()->SetAnimInstanceClass(Anim);
     bEnemyInitialized=true;
-    GetMesh()->SetRelativeScale3D(GetMesh()->GetRelativeScale3D()*FMath::Max(.01f,Definition.VisualScaleMultiplier));
-    if(Definition.Kind==EICMonsterKind::Normal)
-        ICMonsterPresentation::FitHeight(GetMesh(),ICMonsterPresentation::NormalFieldHeightCm*FMath::Max(.01f,Definition.VisualScaleMultiplier));
+    const double FieldHeight=ICMonsterPresentation::NormalFieldHeightCm*FMath::Max(.01f,Definition.VisualScaleMultiplier);
+    if(ICMonsterPresentation::FitHeight(GetMesh(),FieldHeight)&&Definition.Kind!=EICMonsterKind::Normal)
+        ICMonsterPresentation::SetFeetHeight(GetMesh(),GetActorLocation().Z-GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
     PresentAnimation(Definition.IdleAnimation.LoadSynchronous(),true);
     if(auto* WidgetClass=LoadClass<UICMonsterHealthWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_MonsterHealthBar.WBP_IC_MonsterHealthBar_C")))
     {

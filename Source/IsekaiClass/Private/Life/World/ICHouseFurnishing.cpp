@@ -9,6 +9,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/SkeletalMesh.h"
+#include "Life/World/ICPlayerHouse.h"
 #include "Life/Production/ICPlayerLifeComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "Player/Character/ICPlayerCharacter.h"
@@ -19,6 +20,13 @@ namespace
 FText HouseText(const TCHAR* Key)
 {
     return FText::FromStringTable(TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_UI.ST_IC_UI"), Key);
+}
+
+bool IsLight(EICHousePiece Kind)
+{
+    FICHousePiece Piece;
+    Piece.Kind = Kind;
+    return Piece.IsLight();
 }
 }
 
@@ -44,19 +52,23 @@ bool AICHouseFurnishing::Supports(EICHousePiece Value)
         case EICHousePiece::Curtain:
         case EICHousePiece::Decor:
         case EICHousePiece::Lamp:
+        case EICHousePiece::WallLamp:
+        case EICHousePiece::CeilingLamp:
         case EICHousePiece::Doll:
         case EICHousePiece::Bath: return true;
         default: return false;
     }
 }
 
-void AICHouseFurnishing::Configure(EICHousePiece Value, const FTransform& Placement, const FTransform& Appearance)
+void AICHouseFurnishing::Configure(const FICHousePiece& Piece, const FTransform& Placement, const FTransform& Appearance)
 {
-    Kind = Value;
+    Kind = Piece.Kind;
+    PieceID = Piece.ID;
     PlacementPose = Placement;
     InstalledPose = Appearance;
-    if (Kind == EICHousePiece::Lamp)
+    if (IsLight(Kind))
     {
+        bOn = !Piece.bLightOff;
         Light = NewObject<UPointLightComponent>(this);
         AddInstanceComponent(Light);
         Light->SetupAttachment(Shape);
@@ -67,8 +79,11 @@ void AICHouseFurnishing::Configure(EICHousePiece Value, const FTransform& Placem
         Light->SetCastShadows(false);
         Light->SetLightColor(FLinearColor(1.f,.72f,.39f));
         Light->RegisterComponent();
-        Light->SetWorldLocation(Placement.GetLocation()+FVector(0,0,130));
-        Light->SetVisibility(false);
+        const FVector Offset = Kind == EICHousePiece::CeilingLamp ? FVector(0,0,-40) :
+            Kind == EICHousePiece::WallLamp ? FVector(0,0,32) - Placement.GetRotation().GetForwardVector()*22 :
+            FVector(0,0,130);
+        Light->SetWorldLocation(Placement.GetLocation()+Offset);
+        Light->SetVisibility(bOn);
     }
     if (Kind == EICHousePiece::Bath)
     {
@@ -91,11 +106,11 @@ void AICHouseFurnishing::Configure(EICHousePiece Value, const FTransform& Placem
 
 FText AICHouseFurnishing::GetInteractionText() const
 {
+    if (IsLight(Kind)) return HouseText(bOn ? TEXT("HouseUseLampOff") : TEXT("HouseUseLampOn"));
     switch (Kind)
     {
         case EICHousePiece::Window: return HouseText(bOn ? TEXT("HouseUseWindowClose") : TEXT("HouseUseWindowOpen"));
         case EICHousePiece::Curtain: return HouseText(bOn ? TEXT("HouseUseCurtainClose") : TEXT("HouseUseCurtainOpen"));
-        case EICHousePiece::Lamp: return HouseText(bOn ? TEXT("HouseUseLampOff") : TEXT("HouseUseLampOn"));
         case EICHousePiece::Desk:
         case EICHousePiece::Bookcase: return HouseText(TEXT("HouseUseRead"));
         case EICHousePiece::Wardrobe: return HouseText(TEXT("HouseUseWardrobe"));
@@ -111,7 +126,7 @@ FName AICHouseFurnishing::MotionName() const
     if (Kind == EICHousePiece::Desk || Kind == EICHousePiece::Bookcase) return TEXT("Read");
     if (Kind == EICHousePiece::Curtain || Kind == EICHousePiece::Window) return TEXT("Slide");
     if (Kind == EICHousePiece::Bath) return TEXT("Wash");
-    if (Kind == EICHousePiece::Lamp) return TEXT("Switch");
+    if (IsLight(Kind)) return TEXT("Switch");
     return TEXT("Observe");
 }
 
@@ -146,8 +161,11 @@ bool AICHouseFurnishing::TryInteract_Implementation(AICPlayerController* Control
 void AICHouseFurnishing::ApplyInteraction()
 {
     if (!User.IsValid() || !User->LifeActions || !User->LifeActions->IsWorking()) return;
-    if (Kind == EICHousePiece::Lamp)
+    if (IsLight(Kind))
     {
+        auto* House = Cast<AICPlayerHouse>(GetOwner());
+        auto* Controller = Cast<AICPlayerController>(User->GetController());
+        if (!House || !Controller || !House->SetLightEnabled(PieceID, !bOn, *Controller)) return;
         bOn = !bOn;
         if (Light) Light->SetVisibility(bOn);
         return;

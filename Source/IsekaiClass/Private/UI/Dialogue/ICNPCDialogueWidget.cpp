@@ -9,6 +9,8 @@
 #include "Engine/LocalPlayer.h"
 #include "UI/Dialogue/ICAffinityHeartsWidget.h"
 #include "NPC/Character/ICNPCBase.h"
+#include "Life/Gacha/ICGachaMachine.h"
+#include "Life/World/ICPlayerHouse.h"
 #include "Character/Animation/ICFacialAnimationComponent.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Core/Controller/ICPlayerController.h"
@@ -19,6 +21,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Engine/GameInstance.h"
+#include "EngineUtils.h"
 #include "InputCoreTypes.h"
 
 static const FName DialogueQuestsEntry(TEXT("IC.Dialogue.Quests"));
@@ -27,6 +30,12 @@ static const FName DialogueDismissEntry(TEXT("IC.Dialogue.Dismiss"));
 static const FName DialogueTalkEntry(TEXT("IC.Dialogue.Talk"));
 static const FName DialogueGiftEntry(TEXT("IC.Dialogue.Gift"));
 static const FName DialogueTradeEntry(TEXT("IC.Dialogue.Trade"));
+static const FName DialogueGachaEntry(TEXT("IC.Dialogue.Gacha"));
+static const FName GachaHostID(TEXT("NPC_R01_007"));
+static const FName DialogueGachaRule(TEXT("GAC_R01_BASIC_001"));
+static const FName VillageHeadID(TEXT("NPC_R01_010"));
+static const FName DialogueLoanEntry(TEXT("IC.Dialogue.VillageLoan"));
+static const FName DialoguePlotEntry(TEXT("IC.Dialogue.VillagePlot"));
 static const FName DialogueOptionsEntry(TEXT("IC.Dialogue.Options"));
 static const FName DialogueAcceptEntry(TEXT("IC.Dialogue.Accept"));
 static const FName DialogueTurnInEntry(TEXT("IC.Dialogue.TurnIn"));
@@ -55,7 +64,8 @@ void UICNPCDialogueWidget::OpenForNPC(AICNPCBase* InNPC)
 
     const FICNPCRow& Definition = NPC->GetNPCDefinition();
     const FICTextLookupResult Name = UICTextLibrary::ResolveText(NPCStringTable, Definition.NameKey);
-    SpeakerText->SetText(Name.bSuccess ? Name.Text : FText::FromName(Definition.ID));
+    SpeakerText->SetText(Definition.ID == VillageHeadID ? ICText::Get(TEXT("VillageHeadName"))
+        : Name.bSuccess ? Name.Text : FText::FromName(Definition.ID));
     RefreshAffinity();
 
     SelectedQuestID=NAME_None;
@@ -85,6 +95,22 @@ void UICNPCDialogueWidget::ShowInteractionOptions()
             bRecruitEntryShown = !Dismiss;
         }
     AddEntry(DialogueQuestsEntry, QuestsText);
+    if (NPC->GetNPCDefinition().ID == VillageHeadID && BoundState)
+    {
+        const int32 Balance = UICQuestSubsystem::GetVillageLoanBalance(BoundState->ExportState());
+        if (Balance > 0)
+            AddEntry(DialogueLoanEntry, FText::Format(ICText::Get(TEXT("VillageLoanEntry")), FText::AsNumber(1000), FText::AsNumber(Balance)));
+        else if (const int32 Tier = BoundState->GetPlayerHouse().PlotTier; Tier < FICHouseBuildState::MaxPlotTier)
+            AddEntry(DialoguePlotEntry, FText::Format(ICText::Get(Tier == 1 ? TEXT("VillagePlotFenceEntry") : TEXT("VillagePlotFarmEntry")),
+                FText::AsNumber(AICPlayerHouse::PlotExpansionGold)));
+    }
+    if (NPC->GetNPCDefinition().ID == GachaHostID)
+    {
+        FICDefinitionResult Result;
+        const auto* Definitions = GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
+        if (const auto* Rule = Definitions ? Definitions->Find<FICGachaMachineRow>(DialogueGachaRule, Result) : nullptr)
+            AddEntry(DialogueGachaEntry, FText::Format(ICText::Get(TEXT("VillageGachaEntry")), FText::AsNumber(Rule->CostGold)));
+    }
     if(GetGameInstance())
     {auto* Definitions=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;for(FName ServiceID:NPC->GetNPCDefinition().ServiceIDs)if(const auto* Service=Definitions->Find<FICServiceRow>(ServiceID,R);Service&&Service->Type==EICServiceType::Shop){AddEntry(DialogueTradeEntry,NSLOCTEXT("ICShop","DialogueEntry","상점 · 구매 / 판매"));break;}}
     for (const FICNPCInteractionOption& Option : Options)
@@ -510,6 +536,35 @@ bool UICNPCDialogueWidget::TryShowNode(FName DialogueID, FName NodeID)
 
 void UICNPCDialogueWidget::HandleEntry(FName EntryID)
 {
+    if ((EntryID == DialogueLoanEntry || EntryID == DialoguePlotEntry) && NPC && NPC->GetNPCDefinition().ID == VillageHeadID)
+    {
+        if (auto* Player = Cast<AICPlayerController>(GetOwningPlayer()))
+        {
+            if (EntryID == DialogueLoanEntry)
+            {
+                if (auto* Quests = GetGameInstance()->GetSubsystem<UICQuestSubsystem>()) Quests->PayVillageLoan(*Player);
+            }
+            else
+                for (TActorIterator<AICPlayerHouse> House(GetWorld()); House; ++House)
+                {
+                    House->PurchasePlotTier(*Player);
+                    break;
+                }
+            ShowInteractionOptions();
+            DialogueText->SetText(Player->NoticeDisplayText);
+        }
+        return;
+    }
+    if (EntryID == DialogueGachaEntry && NPC && NPC->GetNPCDefinition().ID == GachaHostID)
+    {
+        if (auto* Player = Cast<AICPlayerController>(GetOwningPlayer()))
+        {
+            AICGachaMachine::DrawForPlayer(*Player, DialogueGachaRule, NPC->GetActorLocation());
+            ShowInteractionOptions();
+            DialogueText->SetText(Player->NoticeDisplayText);
+        }
+        return;
+    }
     if(EntryID==DialogueTradeEntry&&NPC)
     {auto* Definitions=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;for(FName ServiceID:NPC->GetNPCDefinition().ServiceIDs)if(const auto* Service=Definitions->Find<FICServiceRow>(ServiceID,R);Service&&Service->Type==EICServiceType::Shop){UICShopWidget::Open(Cast<AICPlayerController>(GetOwningPlayer()),ServiceID);return;}}
     if (EntryID == DialogueDismissEntry)

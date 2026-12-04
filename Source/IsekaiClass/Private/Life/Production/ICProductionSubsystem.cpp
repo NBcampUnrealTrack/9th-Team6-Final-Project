@@ -1,5 +1,6 @@
 #include "Life/Production/ICProductionSubsystem.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"
+#include "Life/Crafting/ICCraftingStation.h"
 #include "UI/Framework/ICText.h"
 #include "Debug/ICLog.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
@@ -9,9 +10,24 @@
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Engine/GameInstance.h"
 #include "Subsystems/SubsystemCollection.h"
 #include "Quest/ICQuestSubsystem.h"
+
+namespace
+{
+FName RecipeAnchor(UWorld* World, FName WorkAnchor)
+{
+    if (World && WorkAnchor.ToString().StartsWith(TEXT("HOUSE_WORK_")))
+    {
+        for (TActorIterator<AICCraftingStation> Station(World); Station; ++Station)
+            if (Station->WorkAnchorID==WorkAnchor) return Station->RecipeAnchorID;
+        return NAME_None;
+    }
+    return WorkAnchor;
+}
+}
 
 void UICProductionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -44,14 +60,15 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
     if(!Definitions||!State||!Clock||!Inventory)return Fail(*ICText::Get(TEXT("Native_1e038cacd7e3")).ToString());
     const auto* Recipe=Definitions->Find<FICRecipeRow>(RecipeID,R);
     const auto* Production=Recipe?Definitions->Find<FICProductionRow>(Recipe->ProductionID,R):nullptr;
-    const auto* Anchor=Definitions->Find<FICAnchorRow>(WorkAnchorID,R);
+    const FName BaseAnchor=RecipeAnchor(GetWorld(),WorkAnchorID);
+    const auto* Anchor=Definitions->Find<FICAnchorRow>(BaseAnchor,R);
     if(!Recipe||!Production||!Anchor)return Fail(*ICText::Get(TEXT("Native_da3541bc00b0")).ToString());
     const bool Storage=Recipe->ResultKind==EICProductionResultKind::InstallStorage;
     if((!Storage&&Recipe->ResultKind!=EICProductionResultKind::BagItems)||Production->ResultKind!=Recipe->ResultKind)
         return Fail(*ICText::Get(TEXT("Native_ed13b90bdcba")).ToString());
     if(!Recipe->UnlockConditions.IsEmpty()||!Production->StartConditions.IsEmpty())
         return Fail(*ICText::Get(TEXT("Native_adde31bc12cb")).ToString());
-    if(!Production->WorkAnchorIDs.IsEmpty()&&!Production->WorkAnchorIDs.Contains(WorkAnchorID))return Fail(*ICText::Get(TEXT("Native_fb46dc569135")).ToString());
+    if(!Production->WorkAnchorIDs.IsEmpty()&&!Production->WorkAnchorIDs.Contains(BaseAnchor))return Fail(*ICText::Get(TEXT("Native_fb46dc569135")).ToString());
     if (Recipe->StationTier > Anchor->WorkshopTier)
         return Fail(*NSLOCTEXT("ICCraft","TierUnavailable","상위 단계의 제작대가 필요합니다.").ToString());
     // Recipe DT owns the duration and SP cost of recipe jobs. Production rows
@@ -84,7 +101,7 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
             if (Material.Timing!=EICProductionMaterialTiming::ConsumeAtStart || !Pending.bCostsCommitted)
                 ReservedCounts.FindOrAdd(Material.ItemInstanceID) += Material.Count;
     }
-    if (Queued >= 3) return Fail(*NSLOCTEXT("ICCraft","QueueFull","이 제작대의 대기열이 가득 찼습니다.").ToString());
+    if (Queued >= 1) return Fail(*NSLOCTEXT("ICCraft","QueueFull","이 제작대의 대기열이 가득 찼습니다.").ToString());
     auto* Player=Next.Characters.Find(UICWorldStateSubsystem::PlayerId());
     if(!Player||Player->HP<=0||Player->IsDowned()||Player->SP<Recipe->SPCost)return Fail(*ICText::Get(TEXT("Native_f17087bb7433")).ToString());
     if(Recipe->RequiredMainStatValue>0&&Player->MainStats.Get(Recipe->RequiredMainStat)<Recipe->RequiredMainStatValue)return Fail(TEXT("제작에 필요한 능력치가 부족합니다."));
@@ -159,6 +176,7 @@ bool UICProductionSubsystem::StartExperiment(const TArray<FName>& Ingredients,EP
     JobID.Invalidate();
     Reason.Reset();
     if (!State || !Definitions || !Inventory || Ingredients.IsEmpty() || Ingredients.Num() > 5) return false;
+    const FName BaseAnchor=RecipeAnchor(GetWorld(),WorkAnchorID);
     TMap<FName,int32> Picked;
     FICDefinitionResult Result;
     for (FName ID:Ingredients)
@@ -176,14 +194,14 @@ bool UICProductionSubsystem::StartExperiment(const TArray<FName>& Ingredients,EP
         if (Row->Ingredients.ContainsByPredicate([&Picked](const FICItemAmount& Item)
             { return Picked.FindRef(Item.ItemID) != Item.Count; })) continue;
         const auto* Production = Definitions->Find<FICProductionRow>(Row->ProductionID,Result);
-        if (!Production || !Production->WorkAnchorIDs.Contains(WorkAnchorID))
+        if (!Production || !Production->WorkAnchorIDs.Contains(BaseAnchor))
         {
             Reason = NSLOCTEXT("ICCraft","ExperimentNeedsStation","이 조합에 맞는 제작대 또는 상위 단계가 필요합니다.").ToString();
             return false;
         }
         return StartRecipeInternal(ID,WorkAnchorID,Inventory,JobID,Reason,true);
     }
-    const auto* Anchor = Definitions->Find<FICAnchorRow>(WorkAnchorID,Result);
+    const auto* Anchor = Definitions->Find<FICAnchorRow>(BaseAnchor,Result);
     if (!Anchor || !State->FlushParticipants()) return false;
     auto Next = State->ExportState();
     if (!Next.bPlayerCreated) return false;
@@ -239,6 +257,10 @@ bool UICProductionSubsystem::CompleteJob(FGuid JobID,UICInventoryComponent* Inve
     {
         if(Reserved.Timing==EICProductionMaterialTiming::ConsumeAtStart&&Job->bCostsCommitted)continue;
         auto* Item=Next.Inventory.Bag.Slots.FindByPredicate([&](const auto& I){ IC_TRACE_FUNCTION();return I.InstanceID==Reserved.ItemInstanceID;});
+        if (!Item)
+            for (auto& Container : Next.Inventory.Storage)
+                if (Container.Key.ToString().StartsWith(TEXT("PlayerBagOverflow_")))
+                    if ((Item=Container.Value.Slots.FindByPredicate([&](const auto& I){return I.InstanceID==Reserved.ItemInstanceID;}))) break;
         if(!Item||Item->ItemID!=Reserved.ItemID||Item->bLocked||Item->Count<Reserved.Count||!Inventory->Find(Item->ItemID))return Fail(*ICText::Get(TEXT("Native_b7bed5bf8b3c")).ToString());
         Item->Count-=Reserved.Count;if(Item->Count==0)*Item=FPlayerItemInstance();
     }

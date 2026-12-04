@@ -8,6 +8,7 @@
 #include "UI/Life/ICLifeWidgets.h"
 #include "Life/World/ICPlayerHomeActors.h"
 #include "Life/World/ICFishingLine.h"
+#include "Life/World/ICFishingWaterArea.h"
 #include "Life/World/ICLifeActor.h"
 #include "NPC/LifeObject/ICLifeObjectActor.h"
 #include "NPC/LifeObject/ICLifeObjectSubsystem.h"
@@ -20,6 +21,7 @@
 #include "Time/ICTimeSubsystem.h"
 #include "Engine/World.h"
 #include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Camera/CameraActor.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/DataTable.h"
@@ -42,6 +44,8 @@ AICLifeActor* UICPlayerLifeComponent::ResolveFishingCast(FVector& Landing) const
     for(TActorIterator<AICLifeActor> It(GetWorld());It;++It)
     {
         if(It->LifeType!=EICDefinitionType::FishingPoint)continue;
+        const auto* Area = Cast<AICFishingWaterArea>(*It);
+        if (Area && !Area->HasCatchTable()) continue;
         FVector Point;if(!It->ResolveFishingLanding(Origin,Direction,Point))continue;
         FHitResult Hit;
         if(GetWorld()->LineTraceSingleByChannel(Hit,Origin,Point,ECC_Visibility,Query))
@@ -51,7 +55,15 @@ AICLifeActor* UICPlayerLifeComponent::ResolveFishingCast(FVector& Landing) const
             if(Hit.ImpactNormal.Z<.5f||!It->ContainsFishingLanding(Hit.ImpactPoint))continue;
             Point=Hit.ImpactPoint;
         }
-        const double Distance=FVector::Distance(Origin,Point);if(Distance>=BestDistance)continue;
+        const double Distance = FVector::Distance(Origin, Point);
+        const auto* BestArea = Cast<AICFishingWaterArea>(Best);
+        if (FMath::IsNearlyEqual(Distance, BestDistance, 20.0))
+        {
+            const int32 Priority = Area ? Area->WaterPriority : -1;
+            const int32 BestPriority = BestArea ? BestArea->WaterPriority : -1;
+            if (Priority < BestPriority || (Priority == BestPriority && Distance >= BestDistance)) continue;
+        }
+        else if (Distance >= BestDistance) continue;
         if(FVector::DistSquared(Player->GetActorLocation(),Point)>FMath::Square(FishingCastRangeCm))continue;
         Best=*It;BestDistance=Distance;Landing=Point;
     }
@@ -64,16 +76,86 @@ bool UICPlayerLifeComponent::AttachFishingLine(AICLifeActor* Zone,const FVector&
     FActorSpawnParameters Params;Params.Owner=GetOwner();Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     FishingLine=GetWorld()->SpawnActor<AICFishingLine>(Type?Type:AICFishingLine::StaticClass(),FTransform::Identity,Params);
     if(!FishingLine)return false;
-    FishingLine->InitializeLine(Rod,Zone,Landing);
+    const int32 StartSection=WorkMontage?WorkMontage->GetSectionIndex(TEXT("Start")):INDEX_NONE;
+    const double ReleaseDelay=StartSection!=INDEX_NONE
+        ? WorkMontage->GetSectionLength(StartSection)*.565/FMath::Max(.01f, WorkMontage->RateScale)
+        : .8;
+    FishingLine->InitializeLine(Rod,Zone,Landing,ReleaseDelay);
     return FishingLine->HasValidLanding();
 }
+
+bool UICPlayerLifeComponent::HasWorkHandGrip(bool bLeft) const
+{
+    return bWorking && IsValid(Tool) && (WorkActivity==EICLifeActivity::Woodcutting
+        || (WorkActivity==EICLifeActivity::Fishing && (!bLeft || (FishingLine && FishingLine->IsReeling()))));
+}
+
+float UICPlayerLifeComponent::BeginFishingReel(const FICFishRow* Fish)
+{
+    auto* Player=Cast<AICPlayerCharacter>(GetOwner());
+    if (!Player || !IsValid(FishingLine) || !FishingLine->HasLanded()) return 0.f;
+    constexpr float Duration=1.7f;
+    const auto* Profile=Player->GetAnimationProfile();
+    if (auto* Anim=Player->GetMesh()->GetAnimInstance(); Anim && Profile && Profile->FishingReel)
+    {
+        if (WorkMontage) Anim->Montage_Stop(.09f,WorkMontage);
+        WorkMontage=Profile->FishingReel;
+        const float Rate=WorkMontage->GetPlayLength()/Duration/FMath::Max(.01f,WorkMontage->RateScale);
+        Anim->Montage_Play(WorkMontage,Rate);
+    }
+    FishingLine->BeginReeling(Fish);
+    return Duration;
+}
+
+void UICPlayerLifeComponent::RefreshHeldTool(const AICPlayerCharacter& Player)
+{
+    if (!HasWorkHandGrip(false)) return;
+    const auto* Mesh=Player.GetMesh();
+    const FTransform Hand=Mesh->GetSocketTransform(TEXT("weapon_r"));
+    const FVector Forward=Player.GetActorForwardVector();
+    FQuat Orientation;
+    if (WorkActivity==EICLifeActivity::Woodcutting)
+    {
+        const FVector SocketAxis=Hand.GetUnitAxis(EAxis::Z);
+        const FVector OtherHand=Mesh->GetSocketLocation(TEXT("weapon_l"))-Hand.GetLocation();
+        const FVector BetweenHands=OtherHand.GetSafeNormal();
+        const double Alignment=FVector::DotProduct(BetweenHands,SocketAxis);
+        const FVector Shaft=BetweenHands*FMath::Sign(Alignment);
+        // Keep the swing stable as the guiding hand slides in toward the grip.
+        const double GuideWeight=FMath::SmoothStep(5.,22.,OtherHand.Length())
+            * FMath::SmoothStep(.1,.6,FMath::Abs(Alignment));
+        const FVector Axis=FMath::Lerp(SocketAxis,Shaft,GuideWeight);
+        Orientation=FRotationMatrix::MakeFromZX(Axis,-Forward).ToQuat();
+    }
+    else
+    {
+        const double Windup=FishingLine?FishingLine->GetWindupProgress():0.;
+        double Pitch=Windup<.86
+            ? FMath::Lerp(14.,110.,FMath::SmoothStep(.43,.86,Windup))
+            : FMath::Lerp(110.,14.,FMath::SmoothStep(.86,1.,Windup));
+        if (FishingLine && FishingLine->IsReeling())
+        {
+            const double Pull=FishingLine->GetReelProgress();
+            Pitch=FMath::Lerp(14.,101.,FMath::SmoothStep(0.,.32,Pull))
+                - FMath::Lerp(0.,45.,FMath::SmoothStep(.38,.92,Pull));
+        }
+        const double Angle=FMath::DegreesToRadians(Pitch);
+        const FVector Axis=Forward*FMath::Cos(Angle)+FVector::UpVector*FMath::Sin(Angle);
+        const FVector ReelUp=FVector::UpVector*FMath::Cos(Angle)-Forward*FMath::Sin(Angle);
+        Orientation=FRotationMatrix::MakeFromZX(Axis,ReelUp).ToQuat();
+    }
+    Tool->SetActorLocationAndRotation(Hand.GetLocation(),Orientation);
+}
+
 bool UICPlayerLifeComponent::BeginWork(EICLifeActivity Activity,const FICProductionRow* Production,AActor* Focus,UAnimMontage* SpecificMontage)
 {
     auto* Player=Cast<AICPlayerCharacter>(GetOwner());if(!Player||bWorking||bSleeping||IsSeated())return false;
     if(auto* ASC=Player->GetICAbilitySystem())ASC->CancelAction();
     Player->CancelWeaponTransition();Player->GetCharacterMovement()->StopMovementImmediately();
     if(Focus){const FVector Direction=(Focus->GetActorLocation()-Player->GetActorLocation()).GetSafeNormal2D();if(!Direction.IsNearlyZero())Player->SetActorRotation(Direction.Rotation());}
+    WorkActivity=Activity;
     bWorking=true;SetComponentTickEnabled(true);
+    AddTickPrerequisiteComponent(Player->GetMesh());
     const auto* Profile=Player->GetAnimationProfile();
     WorkMontage=SpecificMontage;
     if(!WorkMontage&&Profile)WorkMontage=Profile->LifeActions.FindRef(Activity);
@@ -83,7 +165,14 @@ bool UICPlayerLifeComponent::BeginWork(EICLifeActivity Activity,const FICProduct
     {
         FActorSpawnParameters Params;Params.Owner=Player;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
         Tool=GetWorld()->SpawnActor<AActor>(ToolClass,Player->GetActorTransform(),Params);
-        if(Tool){Tool->SetActorEnableCollision(false);Tool->AttachToComponent(Player->GetMesh(),FAttachmentTransformRules::SnapToTargetNotIncludingScale,Production->WorkToolSocket);Tool->SetActorRelativeTransform(Production->WorkToolTransform);}
+        if (Tool)
+        {
+            const FName Socket=HasWorkHandGrip(false)?FName(TEXT("weapon_r")):Production->WorkToolSocket;
+            Tool->SetActorEnableCollision(false);
+            Tool->AttachToComponent(Player->GetMesh(),FAttachmentTransformRules::SnapToTargetNotIncludingScale,Socket);
+            Tool->SetActorRelativeTransform(Production->WorkToolTransform);
+            RefreshHeldTool(*Player);
+        }
     }
     if(Player->EquippedWeaponActor)Player->EquippedWeaponActor->SetActorHiddenInGame(true);
     return true;
@@ -91,6 +180,7 @@ bool UICPlayerLifeComponent::BeginWork(EICLifeActivity Activity,const FICProduct
 void UICPlayerLifeComponent::EndWork()
 {
     auto* Player=Cast<AICPlayerCharacter>(GetOwner());
+    if (Player) RemoveTickPrerequisiteComponent(Player->GetMesh());
     if(Player&&WorkMontage)if(auto* Anim=Player->GetMesh()->GetAnimInstance())Anim->Montage_Stop(.15f,WorkMontage);
     WorkMontage=nullptr;if(Tool)Tool->Destroy();Tool=nullptr;bWorking=false;
     if(FishingLine)FishingLine->Destroy();FishingLine=nullptr;
@@ -332,7 +422,13 @@ void UICPlayerLifeComponent::TickComponent(float Delta,ELevelTick TickType,FActo
             PC->AutoSavePlayer();
         }
     }
-    else if(bWorking&&WorkMontage)if(auto* Anim=Player->GetMesh()->GetAnimInstance();Anim&&!Anim->Montage_IsPlaying(WorkMontage))Anim->Montage_Play(WorkMontage);
+    else if (bWorking)
+    {
+        if (WorkMontage && !(FishingLine && FishingLine->IsReeling()))
+            if (auto* Anim=Player->GetMesh()->GetAnimInstance(); Anim && !Anim->Montage_IsPlaying(WorkMontage))
+                Anim->Montage_Play(WorkMontage);
+        RefreshHeldTool(*Player);
+    }
 }
 void UICPlayerLifeComponent::EndPlay(const EEndPlayReason::Type Reason)
 {

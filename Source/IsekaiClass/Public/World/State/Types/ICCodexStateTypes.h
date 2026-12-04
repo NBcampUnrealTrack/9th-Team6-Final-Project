@@ -49,5 +49,9 @@ struct FICCodexState
     UPROPERTY(SaveGame) FICPetTrackJob Tracking;
     UPROPERTY(SaveGame) TMap<FGuid, FICPetBreedJob> Breeding;
     UPROPERTY(SaveGame) TMap<int32, FICPetIndividual> Individuals;
+    UPROPERTY(SaveGame) TMap<int32, int32> PetLastCareDay;
+    UPROPERTY(SaveGame) TMap<FGuid, int32> FenceCarePets;
+    UPROPERTY(SaveGame) int32 FarmPet = INDEX_NONE;
+    UPROPERTY(SaveGame) int32 FarmLastWorkDay = INDEX_NONE;
     UPROPERTY(SaveGame) int32 NextIndividualID = 1000;
 };

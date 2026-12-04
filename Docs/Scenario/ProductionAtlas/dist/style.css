@@ -223,6 +223,18 @@ tr:hover td{background:#1b2720}
 .terrain-map>svg{pointer-events:none}
 .terrain-boundary{fill:#b4ce9d;fill-opacity:.17;stroke:#bbd0a0;stroke-opacity:.78;stroke-width:1;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .terrain-boundary.selected{fill:#d2efa2;fill-opacity:.37;stroke:#e2f8bf;stroke-opacity:1;stroke-width:1.6}
+.terrain-quest-road{fill:none;stroke:#f6cc8b;stroke-width:1.45;stroke-linecap:round;vector-effect:non-scaling-stroke}
+[data-water-color="빨강"]{--water-color:#ff645b}
+[data-water-color="노랑"]{--water-color:#ffe266}
+[data-water-color="분홍"]{--water-color:#fd9fea}
+[data-water-color="보라"]{--water-color:#c493ff}
+[data-water-color="주황"]{--water-color:#ffaf4f}
+[data-water-color="초록"]{--water-color:#73e5a1}
+[data-water-color="용암"]{--water-color:#ff733a}
+.terrain-water{fill:var(--water-color);fill-opacity:.27;stroke:var(--water-color);stroke-width:1;vector-effect:non-scaling-stroke}
+.terrain-water-pin{position:absolute;z-index:2;transform:translate(-50%,-50%);display:grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid #111;background:var(--water-color);color:#15120d;font-size:11px;font-weight:800;text-decoration:none}
+.terrain-water-pin:focus-visible,.terrain-water-pin:hover{z-index:3;outline:2px solid #fff;outline-offset:2px}
+.terrain-legend .terrain-legend-water:before{height:8px;border:1px solid #73e5a1;background:#265e50}
 .terrain-route{fill:none;stroke:#f6cc8b;stroke-width:1.4;stroke-dasharray:3 3;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .terrain-pin{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;min-width:23px;height:20px;padding:0 3px;border-radius:5px;border:1px solid #839475;background:#14211b;color:#f5f3e1;font-weight:700;font-size:10px;line-height:1;text-decoration:none}
 .terrain-pin:hover,.terrain-pin[aria-current]{z-index:1;background:var(--lime);border-color:var(--lime);color:#162118}

@@ -131,12 +131,12 @@ USTRUCT(BlueprintType)
 struct ISEKAICLASS_API FICInventorySettingsRow : public FICDefinitionRow
 {
     GENERATED_BODY()
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1")) int32 InitialSlots = 20;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1")) int32 ExpansionSlots = 10;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1")) int32 MaximumSlots = 100;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1")) int32 InitialSlots = 40;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) int32 ExpansionSlots = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1")) int32 MaximumSlots = 40;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1")) int32 StackLimit = 99;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1", ClampMax="4")) int32 QuickSlots = 4;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1", ClampMax="3")) int32 MaximumStorageInstallations = 3;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1", ClampMax="10")) int32 MaximumStorageInstallations = 10;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1")) int32 SlotsPerStorage = 40;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) double DropLifetimePlaySeconds = 600;
 };

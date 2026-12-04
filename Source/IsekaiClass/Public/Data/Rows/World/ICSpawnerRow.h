@@ -31,4 +31,5 @@ struct ISEKAICLASS_API FICSpawnerRow : public FICDefinitionRow
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Spawn") FName RegionID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Spawn") TArray<FICSpawnSlotDefinition> Slots;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Spawn", meta=(ClampMin="0", Units="cm")) double ActivationRadiusCm = 0.0;
 };

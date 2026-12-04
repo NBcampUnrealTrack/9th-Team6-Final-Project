@@ -640,12 +640,13 @@ int32 UICRoyalCityLandscape::AddCityTrees(ALandscape* Landscape, FName TreeMeshN
 #endif
 }
 
-bool UICRoyalCityLandscape::BuildCityNavigation(UWorld* World, ULevel* DistrictLevel, FVector Center, FVector Extent)
+bool UICRoyalCityLandscape::BuildCityNavigation(UWorld* World, ULevel* DistrictLevel, FVector Center, FVector Extent,
+    FName VolumeName, FName FolderName, bool bRebuild)
 {
 #if WITH_EDITOR
     auto* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
     if (!Navigation || !DistrictLevel || Extent.GetMin() <= 0.) return false;
-    constexpr wchar_t VolumeLabel[] = TEXT("R05_City_Navigation");
+    const FString VolumeLabel = VolumeName.IsNone() ? TEXT("R05_City_Navigation") : VolumeName.ToString();
     ANavMeshBoundsVolume* Volume = nullptr;
     for (TActorIterator<ANavMeshBoundsVolume> It(World); It; ++It)
     {
@@ -662,14 +663,14 @@ bool UICRoyalCityLandscape::BuildCityNavigation(UWorld* World, ULevel* DistrictL
         Volume = World->SpawnActor<ANavMeshBoundsVolume>(Center, FRotator::ZeroRotator, Parameters);
         if (!Volume) return false;
         Volume->SetActorLabel(VolumeLabel);
-        Volume->SetFolderPath(FName(TEXT("R05 Royal City")));
+        Volume->SetFolderPath(FolderName.IsNone() ? FName(TEXT("R05 Royal City")) : FolderName);
     }
     Volume->Modify();
     Volume->SetActorLocation(Center);
     auto* Bounds = Volume->FindComponentByClass<UBoxComponent>();
     if (!Bounds)
     {
-        Bounds = NewObject<UBoxComponent>(Volume, TEXT("R05DistrictNavigationBounds"), RF_Transactional);
+        Bounds = NewObject<UBoxComponent>(Volume, TEXT("NavigationBounds"), RF_Transactional);
         Volume->AddInstanceComponent(Bounds);
         Bounds->SetupAttachment(Volume->GetRootComponent());
         Bounds->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -681,8 +682,11 @@ bool UICRoyalCityLandscape::BuildCityNavigation(UWorld* World, ULevel* DistrictL
     Volume->PostEditChange();
     Navigation->RemoveNavigationBuildLock(ENavigationBuildLock::AsyncLoadLock, UNavigationSystemV1::ELockRemovalRebuildAction::NoRebuild);
     Navigation->OnNavigationBoundsUpdated(Volume);
-    Navigation->Build();
-    for (TActorIterator<ANavigationData> It(World); It; ++It) It->EnsureBuildCompletion();
+    if (bRebuild)
+    {
+        Navigation->Build();
+        for (TActorIterator<ANavigationData> It(World); It; ++It) It->EnsureBuildCompletion();
+    }
     Volume->MarkPackageDirty();
     return true;
 #else

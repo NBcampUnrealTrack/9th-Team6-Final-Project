@@ -88,12 +88,7 @@ The status of the contributed colleagues is displayed on the left. The colleague
 + {0} {1} 정수 획득,+ {0} Essence x{1} obtained,+ {0} エッセンスX{1} 取得,ICCombatFeedbackWidget.cpp
 + {0} {1}개 획득,+ {0} x{1} obtained,+ {0} x{1} 取得,ICCombatFeedbackWidget.cpp
 + {0} 골드,+ {0} Gold,+ {0} ゴールド,ICCombatFeedbackWidget.cpp
-...대체 무슨 일이 일어나고 있는 거지?,"What is happening, right?",何が起きているんですよね?,DT_IC_Prologue
-...상태창? 3년 동안 한 번도 본 적 없었는데.,I have never seen it for three years.,3年間見たことがない。,DT_IC_Prologue
 "1,000골드, 중급 근력 엘릭서 ITM_ELIXIR_002×1, 전직 용사 호감도 +50.","1,000 gold, middle-class muscle elixir ITM_ELIXIR_002×1, former solver sensitivity +50.",1000 ゴールド、中級筋肉エリキシル ITM_ELIXIR_002×1、元溶剤の敏感性 +50。,ST_IC_Definitions
-1. 내 청춘을 가득 채웠던 노래,1. A song that defined my youth,1.私の若さを定義した歌,ST_IC_UI
-1. 먼치킨 용사의 느긋한 시골 생활,1. The Overpowered Hero's Quiet Country Life,1. 超強力なヒーローの静かな国生活,ST_IC_UI
-1. 무언가를 이뤄냈던 순간,1. When I achieved something,1.何かを達成したとき,ST_IC_UI
 "100골드, 친구3 호감도 +30.","100 gold, friends3 pleasure +30.","100 ゴールド, 友人3 喜び +30",ST_IC_Definitions
 10초 후 시골마을 내 집 앞으로 이동합니다.,Return to your home in the village after 10 seconds.,10秒後に田舎の村の自宅前へ移動します。,ST_IC_UI
 "150골드, 여관주인 호감도 +20.","150 gold, the hostel’s pleasure is +20.",150 ゴールド、ホステルの喜びは +20 です。,ST_IC_Definitions
@@ -102,9 +97,6 @@ The status of the contributed colleagues is displayed on the left. The colleague
 1이면 생활 오브젝트 머리 위에 슬롯별 점유 상태와 사용 NPC ID를 표시합니다.,"If 1 on the head of the life object, the slot-specific occupation status and use NPC ID will be displayed.",ライフ オブジェクトの頭に 1 が表示される場合、スロット特定の雇用状態と使用 NPC ID が表示されます。,ICLifeObjectSubsystem.cpp
 1일차  08:00,1st day 08:00,1日目 08:00,ICLivePresentationChecks.cpp
 1층,1st floor,1階,ICPlayerHouseWidget.cpp
-2. 사랑하는 사람과 함께 듣던 노래,2. A song I shared with someone I loved,2.愛する人と共有した歌,ST_IC_UI
-2. 사랑하는 사람과 함께 했던 순간,2. When I was with someone I loved,2.私が愛する人と一緒にいたとき,ST_IC_UI
-"2. 악영영애, 회귀하다",2. The Villainess Returns,二つ目は、バラバラが戻ってくる。,ST_IC_UI
 "200골드, 엘프 호감도 +40.","200 gold, elves are +40.",金は200円、エルフは40円。,ST_IC_Definitions
 "200골드, 왕녀 호감도 +40.","200 gold, the queen's favourite +40.",200ゴールド、女王のお気に入り+40。,ST_IC_Definitions
 "200골드, 초급 체력 엘릭서 ITM_ELIXIR_010×1, 친구1 호감도 +30.","200 gold, beginner fitness elixir ITM_ELIXIR_010×1, friend1 pleasure +30.",200 ゴールド、初心者フィットネスエリキシル ITM_ELIXIR_010×1、友人1 喜び +30。,ST_IC_Definitions
@@ -121,21 +113,17 @@ The status of the contributed colleagues is displayed on the left. The colleague
 2일차  00:00,2nd day 00:00,2日目 00:00,ICLivePresentationChecks.cpp
 2일차  01:05,2nd day 01:05,2日目 01:05,ICLivePresentationChecks.cpp
 2층,2nd floor,2階,ICPlayerHouseWidget.cpp
-3. 마지막까지 나답게 신나는 노래,3. An upbeat song to stay true to myself,3. 自分に忠実であるようにするためのアップビット歌,ST_IC_UI
-3. 무자본 빙의 개척기 : 0원에서 거부까지,3. Penniless Pioneer: From Nothing to Riches,原題:Penniless Pioneer: From Nothing to Riches,ST_IC_UI
-3. 편안한고 평범했던 일상의 순간,"3. An ordinary, peaceful day",3.平和で平和な一日,ST_IC_UI
 "300골드, 마법사 호감도 +30.","300 gold, magic pleasure +30.",300 ゴールド、魔法の喜び+30,ST_IC_Definitions
 "300골드, 상점주인 호감도 +30.","300 gold, the shop owner’s pleasure is +30.",300 ゴールド、店主の喜びは +30 です。,ST_IC_Definitions
 "300골드, 엘프 호감도 +30.","300 gold, elves +30.",300 ゴールド、エルヴァ +30,ST_IC_Definitions
 "300골드, 여관주인 호감도 +30.","300 gold, the hostel's pleasure is +30.",300 ゴールド、ホステルの喜びは +30 です。,ST_IC_Definitions
 3D 화면의 내부 해상도 비율입니다. 낮추면 성능이 개선되고 화면이 흐려집니다. UI 해상도는 유지됩니다.,Internal 3D rendering resolution. Lower values improve performance but reduce clarity. UI resolution is unchanged.,内部 3D レンダリング解像度 低値はパフォーマンスを向上させますが、明確性を低下させます。,ICSettingsLayout.cpp
 3단계,Three stages,3段階,ICPlayerHouseWidget.cpp
-4. 남김없이 기연 독식 소가주,4. The Young Heir Who Claimed Every Opportunity,4.あらゆる機会を主張した若い相続人,ST_IC_UI
-4. 누군가에게 인정받았건 순간,4. When someone recognized my efforts,4.誰かが私の努力を認識したとき,ST_IC_UI
-4. 어려울 때 마다 듣던 노래,4. A song that got me through hard times,4. 苦しい時期を乗り越えた歌,ST_IC_UI
+40칸 창고,40-slot storage chest,40枠の収納箱,ST_IC_UI
 5 / 5 · 시작 준비,5 / 5 - Ready to Begin,5 / 5 - 始める準備,ST_IC_UI
 "500골드, 여관주인 호감도 +40.","500 gold, the hostel’s pleasure is +40.",500 ゴールド、ホステルの喜びは +40 です。,ST_IC_Definitions
 "500골드, 전직 용사 호감도 +30.","500 gold, former brave pleasure +30.",500 ゴールド、かつての勇敢な喜び +30,ST_IC_Definitions
+7명 중 3명을 무작위로 뽑을 때 지정된 두 사람이 모두 뽑힐 확률은?,Three of seven people are chosen at random. What is the probability that both specified people are chosen?,7人から無作為に3人を選ぶとき、指定した2人がともに選ばれる確率は？,ST_IC_UI
 800골드.,800 of gold.,800円の金。,ST_IC_Definitions
 A / D  대상 선택     Enter  사용     ESC  취소,A / D or Left Stick: Select Target / Enter or A: Use / ESC or B: Cancel,A / D または左のタッチ: ターゲットを選択 / 入力または A: 使用 / ESC または B: キャンセル,ICInventoryMenuWidget.cpp
 A / D  무기 선택     S  퀵슬롯     Enter  무기 해제,A / D: Select Weapon / S: Quick Slots / Enter: Unequip,A / D: 武器を選択 / S: スピード スロット / 入力: 未装備,ICInventoryMenuWidget.cpp
@@ -356,9 +344,6 @@ Y의 단서를 찾기 위해 다음 길을 확인할 때다. 준비가 되면 �
 {4}","[{0}] {1} · {2} stacks · {3}
 {4}","[{0}] {1} · {2} ステッキー {3}
 {4}",ICPartyStatus.cpp
-[사용자 확인 완료.],[User confirmation is completed],[ユーザー確認が完了しました],DT_IC_Prologue
-[상태 정보 동기화 완료.],[Status information synchronization is completed.],[ステータス情報同期が完了します。,DT_IC_Prologue
-[새로운 퀘스트가 등록되었습니다.],[New quests are registered.],(新入社員登録),DT_IC_Prologue
 [생활] %s : %s 애니메이션 미지정 (연출 생략),[Life] %s: %s animation missing (presentation skipped),(人生) %s: %s アニメーションが欠けている(プレゼンテーションが欠けている),ICLifeObjectUserComponent.cpp
 [생활] %s : %s 재생,[Life] %s: Playing %s,(人生) %s■遊び %s,ICLifeObjectUserComponent.cpp
 "[생활] %s → %s 사용 시작 (%s, 슬롯 %d, 활동 %s)","[Life] %s -> %s started (%s, slot %d, activity %s)",(人生) %s -> %s 始まる(%sスロット %d・活動 %s),ICLifeObjectUserComponent.cpp
@@ -368,10 +353,7 @@ Y의 단서를 찾기 위해 다음 길을 확인할 때다. 준비가 되면 �
 [생활] %s 생활 행동 중단(대화/모드 변경),[Life] %s activity interrupted (dialogue/mode change),(人生) %s 活動中断(対話/モード変更),ICLifeStateTreeNodes.cpp
 "[생활] %s 일과: %s (%s, 앵커 %s)","[Life] %s schedule: %s (%s, anchor %s)",(人生) %s スケジュール: %s (%sアンカー %s),ICLifeStateTreeNodes.cpp
 "[생활] %s 점유 해제 (%s, 이유: %s)","[Life] %s released (%s, reason: %s)",(人生) %s リリース(%s理由: %s),ICLifeObjectUserComponent.cpp
-[시스템을 활성화합니다.],Activate the system.],システムを起動する。,DT_IC_Prologue
-[연결이 끊어졌습니다.],[The connection is broken.],(結びつきが壊れてしまいます。,DT_IC_Prologue
 [잠금] {0},[Locked] {0},(ロック) {0},ICInventoryMenuWidget.cpp
-[퀘스트 01. 이세계에 온 친구],[Quest 01: Friends of the World],(質問01:世界の友人),DT_IC_Prologue
 "[파티 버프] {0}
 {1}","[Party buff] {0}
 {1}","(パーティー・バッフ) {0}
@@ -497,6 +479,7 @@ Unreadable Save","{0}
 {0} ×{1} 획득,Received {0} ×{1},{0} ×{1}を入手,ICPetActivitiesWidget.cpp
 {0} 게임 시작 버튼으로 저장을 재시도할 수 있습니다.,{0} Press Start Game to retry saving.,{0} プレッシャー ゲームをスタートしてリトリを節約します。,ST_IC_UI
 {0} 골드,{0} Gold,{0} ゴールド,ICQuestMenuWidget.cpp
+{0} 보물상자 · {1},{0} Treasure Chests · {1},{0}の宝箱 · {1},ST_IC_UI
 {0} 재료가 부족합니다. 합계 {1}개가 필요합니다.,Not enough {0}. A total of {1} is required.,足りない {0}・総合の {1} 必要である。,ICProductionSubsystem.cpp
 {0} 제작 시작,Started crafting {0},キャラクター開始 {0},ST_IC_UI
 {0} 제작법 해금,Unlocked {0} Recipe,オフロック {0} レシピ,ICQuestMenuWidget.cpp
@@ -507,13 +490,7 @@ Unreadable Save","{0}
 NPC·채집물·워프돌 가까이에서 안내 문구를 확인하세요. {1}로 인벤토리를 엽니다. 준비됐다면 {2}를 눌러 안내를 마치세요.","{0}Interaction / Fishing
 Check the guide phrase near NPC. {1}Open the Inventory, if ready. {2}Press them to finish.","{0}釣り / 釣り
 NPC近くのガイドフレーズをチェックします。 {1}準備が整った場合、インベンチャーを開きます。 {2}終わらせるために押す。",ICControlGuide.cpp
-"{0}{1} 이동하겠습니까?
-
-이동 비용: {2}G · 보유 {3}G","Travel to {0}{1}?
-
-Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
-
-移動費：{2}G · 所持金：{3}G",ICMapWidget.cpp
+{0}{1} 이동하겠습니까?,Travel to {0}{1}?,{0}{1}へ移動しますか？,ST_IC_UI
 {0}단계 · {1} × {2} m,{0}Stage · {1} × {2} M,{0}ステージ · {1} × {2} M,ICPlayerHouseWidget.cpp
 {0}단계 미리보기 · {1} × {2} m,{0}Stage Preview {1} × {2} M,{0}ステージプレビュー {1} × {2} M,ICPlayerHouseWidget.cpp
 {0}번 퀵슬롯에 {1}을(를) 넣겠습니까?,{0}by QuickSlot. {1}Will I put it in?,{0}・QuickSlot {1}入れるだろうか?,ICInventoryMenuWidget.cpp
@@ -521,8 +498,8 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 {0}에게는 {1} 펫이 설정되어있습니다. 해제하고 {2} 펫으로 설정하겠습니까?,{0}by {1} Pete is set. discharge {2} Will you set up the pet?,{0}によって {1} ペット 解雇 {2} ペットを作るの?,ICCodexMenuWidget.cpp
 {0}와 {1} · 게임시간 약 {2}시간 남음,{0} and {1} · About {2} in-game hours left,{0}と{1} · ゲーム内で残り約{2}時間,ICPetActivitiesWidget.cpp
 {0}을 {1}에게 선물하시겠습니까?,Give {0} to {1}?,与える {0} へへ {1}?,ICNPCGiftWidget.cpp
-{0}을(를) 사용할 대상,Use {0} on,利用 {0} では、,ICInventoryMenuWidget.cpp
 {0}을(를) 제외하고 {1}을(를) 넣겠습니까?,{0}Except for the {1}Will I put it in?,{0}除いて、The {1}入れるだろうか?,ICInventoryMenuWidget.cpp
+{0}의 수확 임무 해제,Release {0} from harvesting,{0}の収穫担当を解除,ST_IC_UI
 {0}일차  {1}:{2},Day {0}  {1}:{2},日々 {0}  {1}:{2},ICGameplayWidget.cpp
 {0}초,{0} sec,{0}秒,ST_IC_UI
 {Accept} · 다음,{Accept} The next,{Accept} 次へ →,ICPrologueWidget.cpp
@@ -546,6 +523,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 ↑ / ↓ 퀘스트 선택   ·   {Accept} / → 상세 보기   ·   LB / RB 탭 이동   ·   {Back} 닫기,↑ ↓ Quests Choice ·   {Accept} / → View details · LB / RB tab move ·   {Back} Close,↑ ↓ クエスト 選択 ·   {Accept} / → 詳細を見る · LB / RB タブ移動 ·   {Back} 近く,ICQuestMenuWidget.cpp
 ■ 건물  ● NPC  ◆ 적,■ Building ● NPC ◆ Enemy,■ 建設 ● NPC ◆ 敵,ICMapWidget.cpp
 가게 문은 닫아도 네 얘기를 들을 시간은 있어. 무슨 일 생기면 언제든 찾아와.,"The door is closed, but you have time to hear what you are talking about.",ドアは閉まっているが、あなたが何を話しているのか聞く時間がある。,ST_IC_Dialogue
+가구,Furniture,家具,ST_IC_UI
 가구 · 비어 있음,Furniture - Empty,家具 - 空き,ICInventoryComponent.cpp / ICNPCContainerActor.cpp
 가구 이동,Moving the furniture.,家具を移動する。,ICPlayerHouseWidget.cpp
 가방 공간이 부족합니다.,Not enough bag space.,バッグスペースが足りない。,ST_IC_UI
@@ -558,10 +536,9 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 가방에 낚아 온 물고기가 필요합니다.,You need fish in the bag.,バッグに魚が必要です。,ICAquarium.cpp
 가방에 빈 공간이 필요합니다.,We need an empty space in the bag.,バッグの中には空きスペースが必要です。,ICCodexMenuWidget.cpp
 가방에 재료가 부족합니다.,Lack of material in the bag.,バッグに材料が足りない。,ICProductionSubsystem.cpp
+가방은 40칸으로 고정되어 있습니다.,The bag has a fixed capacity of 40 slots.,バッグは40枠固定です。,ST_IC_UI
 가방의 빈 공간과 예약된 재료를 확인하세요.,Check the empty space of the bag and the reserved materials.,バッグの空きスペースと保管材料をチェックします。,ICProductionSubsystem.cpp
-가방이 10칸 늘어났습니다.,Your bag gained 10 slots.,あなたのバッグは10スロットを獲得しました。,ICInventoryMenuWidget.cpp
 가방이 가득 찼습니다.,Your bag is full.,あなたのバッグは満員です。,ST_IC_UI
-가방이 최대 크기이거나 확장권을 사용할 수 없습니다.,The bag is already at its limit or this ticket cannot be used.,バッグはすでにその限界にありますか、このチケットは使用できません。,ICInventoryMenuWidget.cpp
 각 집의 문 옆에 놓는 잎 무늬 작은 우편통입니다.,The leaves next to the door of each house are a small mailbox.,各家のドアの隣にある葉は、小さな郵便箱です。,ST_IC_Definitions
 간접 조명 품질,Global Illumination Quality,グローバル照明品質,ICSettingsLayout.cpp
 갈대,Reed,リード,ST_IC_Definitions
@@ -573,13 +550,12 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 갈대 채집,Reed Gather,リード・ゲーザー,ST_IC_Definitions
 갈대 향이 괜찮으셨나 봐요. 내일은 자기 잔을 가져온다고 하셨어요.,"It’s good, I’m saying you’re going to get your cup tomorrow.",うーん、明日はお酒を飲みに行きますね。,ST_IC_Dialogue
 갈대 홍안어,Going to Honey.,蜂蜜へ行く。,ST_IC_Definitions
+갈대매듭 찌,Reed Knot Float,葦結びの浮き,ST_IC_Definitions
 갈대실,Going Room,部屋へ行く,ST_IC_Definitions
 갈라진 침철광,Divided lighting.,分割照明,ST_IC_Definitions
 감람 결정 · 고급,Decisions · Advanced,決断 · 進歩,ST_IC_Definitions
 감람 결정 · 특급,Specific decision.,具体的な決断,ST_IC_Definitions
 감람 결정 · 희귀,Rare Decision,珍しい決断,ST_IC_Definitions
-"갑자기 나타난 상태창도, Y가 말한 소설도 신경 쓰인다.","Suddenly appeared the story, I was interested in the novel.",突然、物語が現れ、私は小説に興味を持ちました。,DT_IC_Prologue
-갑자기 스마트폰 화면이 꺼졌다.,Suddenly the smartphone is turned off.,突然、スマートフォンがオフになった。,DT_IC_Prologue
 강둑 들꽃,The Thief Flowers,泥棒の花,ST_IC_Definitions
 강둑 토마토 무침,The Thief of Tomato.,トマトの泥棒,ST_IC_Definitions
 강둑 황철석,The thief rope.,泥棒が叫ぶ。,ST_IC_Definitions
@@ -593,6 +569,8 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 강화할 무기가 없습니다.,No weapons available to enhance.,拡大するための武器はありません。,ICEnhancementWidget.cpp
 강화할 무기를 선택하세요. 장착 중인 무기도 강화할 수 있습니다.,Choose a weapon to enhance. Equipped weapons are also available.,装備を強化するための武器を選択します 装備された武器も利用できます。,ICEnhancementWidget.cpp
 같은 광석인데 갈라지는 면이 다르네요. 제일 결이 고운 건 집에 가져가 보여 줄래요.,The same mines are different from the side. the best end is to take it home.,同じ鉱山は側面によって異なりますが、最善の目的はそれを家に持ち帰ることです。,ST_IC_Dialogue
+같은 길을 아는 사람,Someone Who Knows the Same Road,同じ道を知っている人,ST_IC_Quest
+같은 크기와 형태의 부품을 선택하세요.,Choose a part with a compatible shape and size.,形と大きさが合う部品を選んでください。,ST_IC_UI
 같이 쥐어 보고 고치자고 하네. 전투 때도 저런 말은 잘 안 했는데. 이상하게 작업실을 먼저 치우게 된다.,"I'm not going to do it, I'm not going to do it, I'm not going to do it, I'm not going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm","I'm not going to do it, I'm not going to do it, I'm not going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going to do it, I'm going",ST_IC_Dialogue
 개울 갈대싹,Sweated Sweated,スウェーデンスウェーデン,ST_IC_Definitions
 개울 단검,Sweatshirt.,スイーツ,ST_IC_Definitions
@@ -621,6 +599,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 거친 옹이가지,to the rough.,ローズに。,ST_IC_Definitions
 건물,The building,建物,ICMapWidget.cpp
 건설 구역 안의 바닥을 조준하세요.,Fix the floor within the building area.,建物内で床を整える。,ICPlayerHouseWidget.cpp
+건설 부품,Build catalogue,建築カタログ,ST_IC_UI
 건축,Construction,建設,ICPlayerHouseWidget.cpp
 건축 테마,The building theme.,建物のテーマ,ST_IC_UI
 검,Sword,剣,ICCodexMenuWidget.cpp / ICInventoryMenuWidget.cpp
@@ -679,6 +658,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 겹버섯 밀푀유,The Five Mills.,5 ミルク,ST_IC_Definitions
 경로 안내 시작,Track Route,トラックルート,ICQuestMenuWidget.cpp
 경로 안내 중지,Stop Tracking,追跡を止める,ICQuestMenuWidget.cpp
+경비 훈련장 입구의 표적 자리로 가기,Go to the target area at the guard training ground,衛兵の訓練場の入口にある標的の場所へ行く,ST_IC_Quest
 계단,The stairs.,階段です。,ICPlayerHouseWidget.cpp
 계단참,The stairs.,階段です。,ST_IC_Definitions
 계단참 · 기본 1,The Staircase 1,階段 1,ST_IC_Definitions
@@ -716,7 +696,10 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 고목 향우엉 씨앗 교환,exchange of seeds.,種子交換。,ST_IC_Definitions
 고사리 섞은 메기탕,mixed meat.,混合肉,ST_IC_Definitions
 고정 부품,fixed parts.,固定部品,ST_IC_Definitions
+곡물 출하 농사꾼,Grain Shipping Farmer,穀物出荷を担う農夫,ST_IC_Definitions
 곡물 풀,Grain Paste,穀粉のり,ST_IC_Definitions
+곡물을 모아 출하하는 농사꾼,Farmer who gathers grain for shipping.,穀物を集めて出荷する農夫。,ST_IC_Definitions
+곡선 y = x²과 직선 y = 2x로 둘러싸인 부분의 넓이는?,What is the area enclosed by y = x² and y = 2x?,曲線 y = x² と直線 y = 2x で囲まれた部分の面積は？,ST_IC_UI
 곡창 껍질째 꼬리점 잉어 가마찜,"I have a shell, and I have a shell.",私にはシェールがあり、シェールがあります。,ST_IC_Definitions
 곡창 밀랍 봉인 산물지도,"and the wheat, and the wheat.",穀物も、穀物も。,ST_IC_Definitions
 곡창 비바람 서약 인장,The promise of the wire.,電線の約束。,ST_IC_Definitions
@@ -744,12 +727,17 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 공격 취소 가능 구간이 아닙니다.,The attack cannot be cancelled at this point.,この時点で攻撃はキャンセルできない。,ST_IC_UI
 "공격, 피격, 채집 등 게임 효과음의 음량입니다.","Volume of combat, hit, gathering and other game effects.",戦闘、ヒット、収集、その他のゲーム効果の量。,ICSettingsLayout.cpp
 공격력,Attack,攻撃,ST_IC_Definitions
+공방 점원,Workshop Clerk,工房の店員,ST_IC_Definitions
 공백,opened,オープン,ICCharacterCreateWidget.cpp / ICFrontendLayout.cpp
 공손하게 접힌 지도 도안과 지역의 냄새를 담은 표본을 보관합니다.,Keep a fairly attached map pathway and sample with the smell of the area.,適切に接続された地図パスとサンプルを、その領域の匂いとともに保持します。,ST_IC_Definitions
 공예 100회,The 100th.,100番目です。,ST_IC_Definitions
 공예 10회,Artistic 10,アーティスト 10,ST_IC_Definitions
 공예 30회,The 30th.,30番目。,ST_IC_Definitions
 공예대,The craftsmanship,芸術品,ICPlayerHouseWidget.cpp / ST_IC_Definitions
+공용 목공대에서 손잡이 제작하기,Craft a handle at the communal woodworking bench,共同の木工作業台で取っ手を作る,ST_IC_Quest
+공용 작업터에서 목걸이의 임시 끈에 쓸 갈대실 만들기,Craft reed thread at the communal workshop for the necklace’s temporary cord,共同作業場で首飾りの仮紐に使うアシ糸を作る,ST_IC_Quest
+공용 제작대의 초급 무기 작업 자리 확인하기,Find the starter weapon station at the communal workbench,共同作業台で初級武器を作る場所を確認する,ST_IC_Quest
+공작 귀빈,Visiting Duke,来賓の公爵,ST_IC_Definitions
 공허의 균열,Void Rupture,虚空の亀裂,ST_IC_Definitions
 과수원 단감나무,Supplier of the Tree.,木のサプライヤー,ST_IC_Definitions
 과수원 단감나무 A,The Chairman A.,会長A。,ST_IC_Definitions
@@ -768,6 +756,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 관통 화살,Piercing Arrow,パイロット,ST_IC_Definitions
 관통 화살 효과,Piercing Arrow Effect,パイロット効果,ST_IC_Definitions
 관통 화살의 피해·회복·상태 효과 수치입니다.,"Piercing Arrow: damage, healing and status effect values.",Piercing Arrow:損傷、癒し、状態効果の値。,ST_IC_Definitions
+"광룡 때문에 차원이 뒤틀렸고, 돌아갈 수 없다고 했다.",They told me the Radiant Dragon had warped the dimensions and that I couldn't go back.,光竜のせいで次元がゆがみ、元の世界には帰れないと言われた。,ST_IC_UI
 광맥에서 광석1을 세 개 찾으면 가져와 주세요. 종류는 섞지 않아도 됩니다.,"If you find three minerals 1 in the foam, take them. the type should not be mixed.",3つのミネラル1を見つけたら、それらを取ってください。タイプは混ぜるべきではありません。,ST_IC_Dialogue
 광석1,Ore1,時間1,ST_IC_Definitions
 광석1 2개 전달하기,Transmitting 1 to 2 mines.,1～2つの鉱山を送る。,ST_IC_Quest
@@ -807,6 +796,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 구름 고래 관측소 · 책장,Cloud Whale Observatory · Bookcase,雲鯨観測所・本棚,ST_IC_Definitions
 구름 고래 관측소 · 침대,Cloud Whale Observatory · Bed,雲鯨観測所・ベッド,ST_IC_Definitions
 구름 고래 관측소 · 커튼,Cloud Whale Observatory · Curtain,雲鯨観測所・カーテン,ST_IC_Definitions
+구름 고래 관측소 · 테마바닥2,Cloud Whale Observatory · Theme floor 2,雲鯨観測所・床 · テーマ床2,ST_IC_Definitions
 구름 고래 관측소 건축 도안,Cloud Whale Observatory Building Plan,雲鯨観測所の建築図面,ST_IC_Definitions
 구름 우체통 못 없이 맞춘 지도 고리,"Not a cloud, not a cloud.",雲もなく、雲もない。,ST_IC_Definitions
 구름 우체통 반짝비늘 나침반,The clouds are bright.,雲は明るい。,ST_IC_Definitions
@@ -855,10 +845,13 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 구름턱 새순결 · 고급,Cloudledge Bud Gem · Fine,雲棚の若芽晶・上級,ST_IC_Definitions
 구름턱 새순결 · 특급,Cloudledge Bud Gem · Exquisite,雲棚の若芽晶・特級,ST_IC_Definitions
 구름턱 새순결 · 희귀,Cloudledge Bud Gem · Rare,雲棚の若芽晶・希少,ST_IC_Definitions
+구리 물높이표,Copper Watermark Plate,銅製の水位札,ST_IC_Definitions
 구매,Buy,購入,ICLifeWidgets.cpp
 구매하기,Buy Items,商品購入,ICLifeWidgets.cpp
 구운 뿌리 모둠,Roots of darkness.,暗闇の根,ST_IC_Definitions
 구운 잉어와 딸기 소스,Sweat and Sweat Sauce.,SweatとSweat Sauce。,ST_IC_Definitions
+구조,Structure,構造,ST_IC_UI
+구조 전체,All structure,構造すべて,ST_IC_UI
 굳은 용암 알갱이,Strong Algae.,強いアルゴール。,ST_IC_Definitions
 굽은등 농어,burning farming.,農業燃焼,ST_IC_Definitions
 궁수 3인,Three Archers,3 アーカル,ST_IC_Definitions
@@ -872,7 +865,6 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 귀향길 여행 상인 다층 상자,Return to travel box.,旅行ボックスに戻ります。,ST_IC_Definitions
 귀향길 조용한 축음 오르골,The Silent Orgasm.,沈黙のオーガズム,ST_IC_Definitions
 그 사람도 제 일이 끝날 때를 생각해 줬군요. 그럼 제가 먼저 저녁에 찾아갈게요.,"He also thought when my work was over, and then I'm going to go to the evening first.",彼はまた、仕事が終わったときに考えて、その後、私は最初に夕方に行くつもりです。,ST_IC_Dialogue
-"그 순간, 눈앞에 처음 보는 글자가 나타났다.","At that moment, the first letter I saw appeared in front of my eyes.",その瞬間、私が見た最初の手紙が私の目の前に現れました。,DT_IC_Prologue
 그 집에 두고 온 것,I left it in that house.,あの家に残した。,ST_IC_Quest
 그 집에 두고 온 것 · ACTIVE,What I have left in that house · Active,この家に残したもの · アクティブ,ST_IC_Definitions
 그 집에 두고 온 것 · OFFER,What I have left in that house · Offer,この家に残したもの · オファー,ST_IC_Definitions
@@ -893,17 +885,16 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 그늘가는 고사리,The Shadow of Gozari,ゴザリの影,ST_IC_Definitions
 그늘덤불 섬유,The Shadow Fiber,影の繊維,ST_IC_Definitions
 그늘자갈 수정,The Shadow Modified,影の変更,ST_IC_Definitions
-"그들의 도움으로 목숨을 건졌고, 작은 시골 마을에 정착하게 되었다.",With their help they saved their lives and settled in a small rural village.,彼らの助けを借りて、彼らは命を救い、小さな田舎の村に定住した。,DT_IC_Prologue
-그래도 당장은 어쩔 수 없으니까.,"However, it cannot be done right now.",しかし、今のところ行うことはできない。,DT_IC_Prologue
 그래픽 · 화면,Graphics,グラフィック,ICSettingsLayout.cpp
 그래픽 품질,Graphics Quality,グラフィック品質,ST_IC_UI
 그래픽 프리셋,Graphics Preset,グラフィックプレス,ICSettingsLayout.cpp
-"그런데 그날, 3년 동안 꺼져 있던 스마트폰에서 익숙한 알림음이 울렸다.","But that day, a familiar noise sounded out of the smartphone that was off for three years.",しかし、その日、知り合いの騒音が3年間オフだったスマートフォンから聞こえた。,DT_IC_Prologue
-"그렇게 하루가 지나고, 한 달이 지나고...","After a day, after a month...",ある日、ある月、ある日...,DT_IC_Prologue
+그렇게 이장에게 돈을 빌려 이 마을에 집을 마련했다.,So I borrowed money from the village chief and found a home in this village.,そうして村長からお金を借り、この村に家を手に入れた。,ST_IC_UI
 그림자 품질,Shadow Quality,影の品質,ICSettingsLayout.cpp
 그림자 해상도와 표시 거리입니다.,Control shadow resolution and display distance.,影の解像度とディスプレイ距離をコントロールします。,ICSettingsLayout.cpp
 그만하기,Quit,脱出,ICFrontendLayout.cpp / ST_IC_UI
 그을린 무 곁들인 소고기,Gary’s nearby.,ガリーの近く。,ST_IC_Definitions
+그을린 봉인편,Charred Seal Fragment,焦げた封印片,ST_IC_Definitions
+그을린 열쇠조각,Scorched Key Fragment,すすけた鍵の欠片,ST_IC_Definitions
 그을음 가지,Their go.,彼らの行く。,ST_IC_Definitions
 그을음 가지 A,He is a.,彼はAです。,ST_IC_Definitions
 그을음 가지 B,It is B.,それはBです。,ST_IC_Definitions
@@ -922,10 +913,12 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 금테흑동용,Giltbronze Drake,金縁黒銅竜,ST_IC_Definitions
 급할수록 혼자 다 짊어지려고 하지 마. 너랑 함께할 생각으로 여기 있는 거니까.,"The more urgent it is, don't try to get alone, because I'm here to think about being with you.",もっと緊急なことは、ひとりぼっちになろうとしないでください、私がここにいるから、あなたと一緒にいることを考えるためです。,ST_IC_Dialogue
 기다렸어! 오늘은 또 어떤 얘기를 들려줄 거야?,What else will you tell me today?,あなたは今日、何を言いますか?,ST_IC_Dialogue
+기록실 보조,Archive Assistant,記録室の助手,ST_IC_Definitions
 기본 Xbox 배치 또는 Nintendo 배치를 선택합니다.,Choose the default Xbox layout or Nintendo layout.,既定の Xbox レイアウトまたは Nintendo レイアウトを選択します。,ICSettingsLayout.cpp
 기본 능력,Basic Capacity,基本能力,ICPartyMenuWidget.cpp
 기본 체력(CON) 2 이상 달성하기,Basic Fitness (CON) 2 or more.,基本フィットネス(CON) 2 以上,ST_IC_Quest
 기본값,Defaults,欠陥,ICSettingsLayout.cpp
+기사단장,Knight Commander,騎士団長,ST_IC_Definitions
 기왓재 돌개 원석 합성,Ash-Tile Vortex Gem Fusion,瓦灰の旋風原石合成,ST_IC_Definitions
 기왓재 돌개결 · 고급,Ash-Tile Vortex Gem · Fine,瓦灰の旋風晶・上級,ST_IC_Definitions
 기왓재 돌개결 · 특급,Ash-Tile Vortex Gem · Exquisite,瓦灰の旋風晶・特級,ST_IC_Definitions
@@ -956,6 +949,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 긴수염 논미꾸리,Tension to discuss.,議論する緊張。,ST_IC_Definitions
 긴숨 의식봉,the consciousness.,意識です。,ST_IC_Definitions
 긴숨 의식봉 제작,Breathing consciousness.,呼吸意識,ST_IC_Definitions
+길드 서기,Guild Clerk,ギルド書記,ST_IC_Definitions
 길목 두 곳에 있는 첫 번째와 두 번째 일반룡을 각각 한 마리씩 제압해 주세요.,Press the first and the second ordinary dwarfs on each one of the two sides.,1番目と2番目の普通のクジラを両側に押す。,ST_IC_Dialogue
 길을 떠나기 전에 식비와 물품 가격을 알아보자.,Find out the food and goods prices before leaving the road.,道路を離れる前に、食品や商品の価格を調べる。,ST_IC_Quest
 길찾기 지팡이,Finding the Strip.,ストリップを見つける,ST_IC_Definitions
@@ -985,6 +979,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 꼬마 용 사육사의 집 · 책장,Drake Keeper Home · Bookcase,竜育ての家・本棚,ST_IC_Definitions
 꼬마 용 사육사의 집 · 침대,Drake Keeper Home · Bed,竜育ての家・ベッド,ST_IC_Definitions
 꼬마 용 사육사의 집 · 커튼,Drake Keeper Home · Curtain,竜育ての家・カーテン,ST_IC_Definitions
+꼬마 용 사육사의 집 · 테마바닥2,Drake Keeper Home · Theme floor 2,竜育ての家・床 · テーマ床2,ST_IC_Definitions
 꼬마 용 사육사의 집 건축 도안,Drake Keeper Home Building Plan,竜育ての家の建築図面,ST_IC_Definitions
 꽃허브 달걀찜,Flowers of eggs.,卵の花。,ST_IC_Definitions
 꿀빛 사과나무,Apologies of honey.,蜂蜜の謝罪。,ST_IC_Definitions
@@ -1002,7 +997,6 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 꿀빛 사과나무 우유 크림찜,Milk for apologies.,謝罪のためのミルク,ST_IC_Definitions
 꿀향 기름샘,The Oil Sam.,石油サム,ST_IC_Definitions
 끄기,Off,オフ,ICSettingsLayout.cpp
-나는 어느 날 갑자기 이세계에 떨어졌다.,One day I suddenly fell into this world.,ある日、私は突然この世界に落ちた。,DT_IC_Prologue
 나무 도끼,The tree hole.,木の穴。,ST_IC_Definitions
 나무그늘 점박이치,The Tree.,木だ。,ST_IC_Definitions
 나무껍질 섬유,The tree fiber.,木の繊維,ST_IC_Definitions
@@ -1025,6 +1019,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 "낚시를 시작할 수 없습니다. 전투·행동 상태, 장애물과 낚시 구역을 확인하세요.","You can't start fishing. check the battle/action state, obstacles and fishing areas.",釣りを始めることはできません. 戦闘/行動の状態、障害物、漁場をチェックします。,ICPlayerControllerInput.cpp
 낚싯대,Fishing Rod,釣りロッド,ST_IC_Definitions
 낚싯대가 필요합니다.,A fishing rod is required.,釣り道が必要です。,ICGatheringSubsystem.cpp
+낚싯줄 회수,Reeling in,釣り糸を巻き取る,ST_IC_UI
 난간,I have,わたしは,ST_IC_Definitions / ST_IC_UI
 난간 · 기본 1,The Basic 1,基本1,ST_IC_Definitions
 난간 · 기본 2,The Basic 2,基本2,ST_IC_Definitions
@@ -1064,10 +1059,16 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 날빛 호박석 · 희귀,Rare lighting.,珍しい照明。,ST_IC_Definitions
 낡은 상자,The old box.,古い箱。,ST_IC_Definitions
 낡은 상자 1개 전달하기,Give 1 old box.,古い箱を1枚。,ST_IC_Quest
+남궁설옥,Namgung Seolok,南宮ソロク,ST_IC_Definitions
+남궁세가의 검객,Swordfighter of the Namgung clan.,南宮世家の剣客。,ST_IC_Definitions
+남궁세가의 소가주,Young head of the Namgung clan.,南宮世家の若宗主。,ST_IC_Definitions
+남궁진우,Namgung Jinwoo,南宮ジヌ,ST_IC_Definitions
 남성,Male,男性,ST_IC_UI
+남아 있던 붉은 자국,The Red Mark That Remained,残っていた赤い跡,ST_IC_Quest
 남염검볏,Indigo Bladecrest,藍剣冠竜,ST_IC_Definitions
 남은 {0}초,{0} sec remaining,{0} sec 残り,ICPartyStatus.cpp
 남은 독기,Lingering Toxin,残留毒素,ST_IC_Definitions
+남의 이름을 적지 않는 장부,A Ledger Without Anyone’s Name,名前を記さない帳簿,ST_IC_Quest
 낮은 골의 물이 고이는 가장자리,The water is low on the edge.,水は横に低い。,ST_IC_Definitions
 낮음,Low,低い,ICSettingsLayout.cpp / ST_IC_UI
 내 걸음이 그렇게 빠른가? 이번엔 같이 천천히 걷자고 할게. 초대는 내가 할 테니 너는 뒤따라올 필요 없어.,"I’m going to walk slowly together this time. the invitation I’ll do, you don’t have to follow.",今度はゆっくりと一緒に歩くつもりだが、招待状は、あなたがたに従う必要はない。,ST_IC_Dialogue
@@ -1079,7 +1080,6 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 내가 지킬 수 있는 것 보상,The reward I can keep.,持つことができる報酬です。,ST_IC_Definitions
 내려오지 못한 장작꾼,A man who did not come down.,降りて来なかった男。,ST_IC_Quest
 내성의 흰꽃,The White Flowers,白い花たち,ST_IC_Definitions
-내일이 마지막날입니다. 어떤 음악을 듣고 싶나요?,Tomorrow is your last day. What music would you listen to?,明日はあなたの最後の日です!どんな音楽を聴きたいですか?,ST_IC_UI
 냉각 합금판,Tempered Alloy Plate,冷却合金板,ST_IC_Definitions
 냉각대 은빛 유리석,Refrigerated Glass.,冷凍ガラス,ST_IC_Definitions
 너 언제 오나 기다렸지! 다친 데는 없어? 급한 일 없으면 나랑 좀 있다 가.,"When did you come and wait? no wound anywhere? if no urgent thing, go with me.",いつ来て待ったの? どこにも傷つかないの? 緊急事態がないのなら、私と一緒に行ってください。,ST_IC_Dialogue
@@ -1108,6 +1108,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 녹비늘 문지기,Green-Scale Gatekeeper,緑鱗の門番,ST_IC_Definitions
 녹은 눈 황수정,Eyes of the Emperor.,皇帝の目。,ST_IC_Definitions
 논두렁 연꽃,The Flowers.,花たちです。,ST_IC_Definitions
+논두렁과 수문을 살피는 농사꾼,Farmer who checks the paddies and sluices.,田のあぜと水門を見回る農夫。,ST_IC_Definitions
 논둑 금목서 목재,Thief of gold.,ゴールドの泥棒,ST_IC_Definitions
 논둑 껍질째 긴수염 논미꾸리 가마찜,"The thief, the thief, the thief.",泥棒、泥棒、泥棒。,ST_IC_Definitions
 논둑 밀랍 봉인 산물지도,The wreck of the wreck.,ひきこもりのひきこもり。,ST_IC_Definitions
@@ -1120,6 +1121,9 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 논둑 황금갯버들 판재,Paddy Gold Willow Plank,田縁の黄金ネコヤナギの板材,ST_IC_Definitions
 논둑점박이용,Paddy Freckleback,田畦斑竜,ST_IC_Definitions
 논밭 지대,Rice Terraces,棚田地帯,DT_IC_AtlasRegion / ST_IC_Definitions
+논밭 지대 수역 A,Rice Fields Water Area A,水田地帯 水域A,ST_IC_Definitions
+논밭 지대 수역 B,Rice Fields Water Area B,水田地帯 水域B,ST_IC_Definitions
+논밭 지대 수역 C,Rice Fields Water Area C,水田地帯 水域C,ST_IC_Definitions
 논밭 지대 요리 도감 완성,The kitchen area is finished.,キッチンは完成しました。,ST_IC_Definitions
 논밭 지대 용비늘,The fields of grace.,恵みの領域です。,ST_IC_Definitions
 논밭 지대 채집 도감 완성,Completion of the fields.,フィールドの完成,ST_IC_Definitions
@@ -1138,19 +1142,25 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 농사 10회,Farming 10,農業 10,ST_IC_Definitions
 농사 30회,Farming 30,農業30,ST_IC_Definitions
 농사마을,Farming Village,農村,DT_IC_AtlasRegion / ST_IC_Definitions
+농사마을 모종 농부,Farming Village Seedling Grower,農村の苗農家,ST_IC_Definitions
+농사마을 밭지기,Farming Village Crop Tender,農村の畑番,ST_IC_Definitions
+농사마을 수역 A,Farming Village Water Area A,農村 水域A,ST_IC_Definitions
 농사마을 외곽,Farm Outskirts,農村の外れ,DT_IC_AtlasRegion / ST_IC_Definitions
+농사마을 외곽 수역 A,Farming Village Outskirts Water Area A,農村の郊外 水域A,ST_IC_Definitions
+농사마을 외곽 수역 B,Farming Village Outskirts Water Area B,農村の郊外 水域B,ST_IC_Definitions
 농사마을 외곽 요리 도감 완성,Farmers have finished cooking.,農家が調理を終えた。,ST_IC_Definitions
 농사마을 외곽 용비늘,Farmer outside.,外の農家。,ST_IC_Definitions
 농사마을 외곽 채집 도감 완성,The farming is completed.,農業が完了。,ST_IC_Definitions
 농사마을 외곽 희귀 채집 표본,Rare Farming Examples.,珍しい農業例。,ST_IC_Definitions
 농사마을 요리 도감 완성,Farmers cooking is finished.,農家の料理が終わりました。,ST_IC_Definitions
 농사마을 채집 도감 완성,Farmers are finished.,農家は終わった。,ST_IC_Definitions
+농사마을 출하 농부,Farming Village Shipping Farmer,農村の出荷農家,ST_IC_Definitions
+농사마을 폭포 아래 수역,Farm Village Waterfall Pool,農村の滝つぼ,ST_IC_Definitions
 농사마을 희귀 채집 표본,Rare Farming Examples,珍しい農業例,ST_IC_Definitions
 농장에서 얻은 돼지고기.,Pork obtained from a farm.,農場から得られたパウダー。,ST_IC_Definitions
 높음,High,高い,ICSettingsLayout.cpp / ST_IC_UI
 "놓을 수 없는 위치예요. 부지와 바닥, 겹친 물건을 확인하세요.","It is unable to put in place. check the floor, floor, covered objects.",設置できないので、床、床、覆われた物体をチェックします。,ICPlayerHouseWidget.cpp
 놓을 위치를 좌클릭 · 방향 {0}°,Link to the position. {0}°,ポジションへのリンク {0}°,ICPlayerHouseWidget.cpp
-누군가 바닥 위에 있어요.,Someone is on the floor.,誰かが床にいる。,ICPlayerHouseWidget.cpp
 누런 둑의 공포룡,Embankment Dreadwyrm,黄土の堤の恐竜,ST_IC_Definitions
 누릿 돌부스러기,The Nuremberg.,ニュルンベルク。,ST_IC_Definitions
 눈그늘 섬유잎,Blinded Fiber,盲繊維,ST_IC_Definitions
@@ -1208,6 +1218,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 눈허리 수놓은 모종 주머니,The eye-covered pocket.,目に覆われたポケット。,ST_IC_Definitions
 눈허리 여행 상인 다층 상자,A lot of travel box.,たくさんの旅行ボックス。,ST_IC_Definitions
 눈허리 조용한 축음 오르골,The Silent Orgasm.,沈黙のオーガズム,ST_IC_Definitions
+늙크크엘프,Old Keukeu Elf,年老いたククエルフ,ST_IC_Definitions
 능력치 규격을 조회할 수 없습니다.,Unable to retrieve the stat specification.,国家規格を取得できない。,ST_IC_UI
 능력치 규격이 중복되었습니다.,Duplicate stat specification.,ダブルステータス仕様,ST_IC_UI
 능선 갈대뿌리,Capacity Race.,能力レース,ST_IC_Definitions
@@ -1249,9 +1260,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 다음 목적지를 확인하세요,Check the next destination.,次の目的地をチェック。,ICControlGuide.cpp
 다음 산책엔 전망대에 앉아서 한 입 먹고 일어날까 해. 작은 생선 한 마리만 부탁할게. 레온한텐 산책이 좋아서 다시 걷고 싶다고 내가 말할 거야.,The next walk is to sit in the viewpoint and eat one mouth and wake up. I’ll ask you for a little fish. I’ll tell you that Leonten likes to walk and I’ll want to walk again.,次の歩きは、視点に座って口を食べて目が覚めることです. 少し魚を求めます. レオンテンが歩くのが好きで、また歩きたいと言います。,ST_IC_Dialogue / ST_IC_Quest
 다음 수확까지 {0} 게임 시간,to the next recovery. {0} time of game.,次の回復まで。 {0} ゲーム時間。,ICRanchAnimal.cpp
-다음 중 어느 이야기에 흥미가 있습니까?,Which story interests you?,あなたはどんな物語に興味があるのですか?,ST_IC_UI
 다음 중 하나 달성,Complete Any One,完全な1つ,ICQuestMenuWidget.cpp
-다행히 숲에서 쓰러진 나를 마을 사람들이 발견해 주었다.,"Fortunately, I was found in the forest.",幸いなことに、私は森の中で発見されました。,DT_IC_Prologue
 단단한 검,Sturdy Sword,厳しい剣,ST_IC_Definitions
 단단한 검 제작,Sturdy Sword Craft,ストルディー・スパード・クラフト,ST_IC_Definitions
 단단한 검 제작법. 재료와 제작 시간은 DT에서 변경할 수 있습니다.,Sturdy Sword Recipe. Ingredients and crafting time can be changed in the DT.,硬剣のレシピ 成分と作り時間はDTで変更することができます。,ST_IC_Definitions
@@ -1347,6 +1356,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 담장 금잔화,The gold shell.,ゴールドシェル。,ST_IC_Definitions
 담장 파수검,The Guard Shark.,警備馬。,ST_IC_Definitions
 당근 입은 달걀전,Eggs of Carrots.,クジラの卵。,ST_IC_Definitions
+당서린,Dang Seorin,唐ソリン,ST_IC_Definitions
 당신의 모험에 맞춰 플레이 환경을 조정하세요.,Adjust the game environment to your adventure.,あなたの冒険にゲーム環境を調整します。,ICSettingsLayout.cpp
 당신의 성별은?,Choose your gender.,あなたの性別を選択します。,ST_IC_UI
 당신의 이름은?,What is your name?,あなたの名前は?,ST_IC_UI
@@ -1362,6 +1372,8 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 대나무 그림자 여행 상인 다층 상자,The Shadow Travel Box.,影の旅の箱。,ST_IC_Definitions
 대나무 그림자 조용한 축음 오르골,The Shadow of the Silent Orgasm,沈黙のオーガズムの影,ST_IC_Definitions
 대나무 맑은탕,A clear tree.,明るい木。,ST_IC_Definitions
+대련에서는 누구보다 먼저 나서고 끝나면 상대가 다친 곳부터 묻는 반친구,A classmate who is first to volunteer for sparring and checks their partner for injuries afterward.,真っ先に手合わせへ名乗りを上げ、終わると相手のけがを先に気にかけるクラスメイト。,ST_IC_Definitions
+대련장 납도 띠,Training Scabbard Tie,稽古場の鞘紐,ST_IC_Definitions
 대밭 비취정,the fields.,フィールドは,ST_IC_Definitions
 대상이 가려져 있습니다.,The target is obstructed.,目標が妨げられています。,ST_IC_UI
 대상이 없을 때 카메라 앞의 적을 선택합니다. 끄면 바라보는 방향으로 자유롭게 공격합니다.,Select an enemy in front of the camera when no target is selected. Disable to attack freely in the direction you face.,カメラの前で敵を選択すると、ターゲットが選択されていない場合。,ICSettingsLayout.cpp
@@ -1380,6 +1392,11 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 대숲 은쓸림석,The woods of silver.,銀の森。,ST_IC_Definitions
 대장간,Forge,フォーグ,ST_IC_Definitions
 대장간 강화 메뉴에서만 강화할 수 있습니다.,Use the forge's upgrade menu to upgrade equipment.,フォージュのアップグレードメニューを使用して、設備をアップグレードします。,ST_IC_UI
+대출금 상환 · {0}골드 · 잔액 {1}골드,Repay loan · {0} gold · {1} gold remaining,ローン返済 · {0}ゴールド · 残額{1}ゴールド,ST_IC_UI
+대출금을 갚았습니다. 남은 금액은 {0}골드입니다.,Payment made. {0} gold remains on the loan.,返済しました。残額は{0}ゴールドです。,ST_IC_UI
+대출금을 갚으러 가는 길,On the Way to Repay the Loan,貸し付けを返しに行く道,ST_IC_Quest
+"대출금을 갚으려면 1,000골드가 필요합니다.","You need 1,000 gold to make a loan payment.","返済には1,000ゴールドが必要です。",ST_IC_UI
+대출금을 다 갚아야 이후 진행이 가능합니다.,Repay the village loan to continue the main story.,メインストーリーを進めるには、村のローンを完済してください。,ST_IC_UI
 대통 돼지국수,Ordinary pig.,普通の豚。,ST_IC_Definitions
 대통 잉어밥,Usually inbound.,通常入り口です。,ST_IC_Definitions
 대피소 무,The refuge.,避難所です。,ST_IC_Definitions
@@ -1405,6 +1422,8 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 ","Tool: {0}  {1} / {2}
 ","ツール: {0}  {1} / {2}
 ",ICCraftingStationWidget.cpp
+도르,Dor,ドル,ST_IC_Definitions
+도박 · {0}골드,Gamble · {0} gold,賭け · {0}ゴールド,ST_IC_UI
 도토리 외투 밤나무,DOTORY Night Tree,ドトリー・ナイトツリー,ST_IC_Definitions
 도토리 외투 밤나무 A,The Night Tree A.,夜の木 A,ST_IC_Definitions
 도토리 외투 밤나무 B,The Night Tree B.,夜の木B,ST_IC_Definitions
@@ -1424,6 +1443,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 도토리 우편부 접시 한 상,A DOTORY POST PACK.,ポストパッケージのドーター,ST_IC_Definitions
 도토리 우편부 토박이 모둠찜,The postcard is dark.,ポストカードは暗い。,ST_IC_Definitions
 도토리 우편부 한밤 별자리 부채,DOTORY Post for a Night Star Debt,DOTORY ポスト 夜のスター 借金,ST_IC_Definitions
+돌 지반,Stone foundation,石の基礎,ST_IC_Definitions
 돌계단 먼지이끼,Stones of dust.,粉の石。,ST_IC_Definitions
 돌기둥 붉은 용과,The Red Dragon.,赤いドラゴン,ST_IC_Definitions
 돌기둥 붉은 용과 A,The Red Dragon and A.,レッド・ドラゴン&A,ST_IC_Definitions
@@ -1477,6 +1497,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 돌실 푸른 메밀 씨앗 S,The Blue Memo Seed S.,ブルー・メモ 種子 S,ST_IC_Definitions
 돌실 푸른 메밀 씨앗 교환,Shell Blue Memel Seeds Exchange,シェルブルーメメメル種子交換,ST_IC_Definitions
 돌아가기,Return,復帰,ICGameplayLayout.cpp / ST_IC_UI
+돌아오는 작은 발,Little Feet Coming Back,戻ってくる小さな足音,ST_IC_Quest
 돌틈 털고사리,Striped stone.,ストリップ石,ST_IC_Definitions
 돌판 호박 스테이크,Stones of steak.,ステーキの石,ST_IC_Definitions
 돌회랑 붉은 포도,Roof and Red Wire.,屋根と赤線。,ST_IC_Definitions
@@ -1518,6 +1539,8 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 두 마리 풀어두기,Place Two Pets,2匹を柵に入れる,ICPetActivitiesWidget.cpp
 두 번 구운 여행빵,Two times traveling.,二度旅行。,ST_IC_Definitions
 두 번 익힌 우유 푸딩,Two-time Milk Pudding,2回のミルクプッディング,ST_IC_Definitions
+두 봉투의 이름,Names on Two Seed Packets,二つの種袋に書く名前,ST_IC_Quest
+두 사람이 같이 쓰던 이름,A Name Two People Shared,二人で使った名前,ST_IC_Quest
 두 지도에서 길의 방향이 다르다. 마을 길목에서 실제 표지판을 확인하자.,The direction of the road on the two maps is different. let's check the real markboard on the town's gateway.,2つの地図上の道路の方向は異なります. 街のゲートウェアの実際のマークボードをチェックします。,ST_IC_Quest
 둑길 껍질째 굽은등 농어 가마찜,"Through the throw, throw, throw, throw.",投げる、投げる、投げる、投げる。,ST_IC_Definitions
 둑길 나무껍질,The stolen tree.,盗まれた木。,ST_IC_Definitions
@@ -1600,6 +1623,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 뒤집는 곰취 씨앗 교환,Switching the seed.,種子を切り替える。,ST_IC_Definitions
 드래곤 상자,Dragon Chest,ドラゴンの宝箱,ICAtlasCatalog.cpp
 드래곤 정수,The Dragon.,ドラゴン,ST_IC_Definitions
+드래곤과 마법이 공존하는,"Where dragons and magic coexist,",ドラゴンと魔法が共存する,ST_IC_UI
 드래곤이 머문 유적의 보물상자에서 얻은 정수.,The dragon gets the gifts from the treasure box of the remaining treasure.,ドラゴンは残りの宝物の宝箱から贈り物を受け取ります。,ST_IC_Definitions
 드롭 아이템 참조·수량·확률이 올바르지 않습니다.,"Drop item reference, quantity or probability is invalid.",投げ物の参照、量または確率は無効です。,ST_IC_UI
 드롭 인스턴스를 만들 수 없습니다.,Unable to create a dropped item instance.,落下したアイテムの例を作成することはできません。,ST_IC_UI
@@ -1611,6 +1635,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 들꽃 차 조리,Wildflower Tea Cook,ワイルドフラワー・ティー・クック,ST_IC_Definitions
 들꽃 차. 지역에서 구한 재료로 만든 음식.,Wildflower Tea. Food made with local ingredients.,Wildflower Tea. 地元の成分で作られた食品。,ST_IC_Definitions
 들물 사냥활,The hunt hunt.,狩りは狩り。,ST_IC_Definitions
+들어 올리면 끊어질 것 같아,It Might Break If I Lift It,持ち上げたら切れそう,ST_IC_Quest
 들풀도 버섯도 각각 두 개 필요해요. 젖은 바구니는 제가 정리할게요.,I need two frogs and frogs each. I will clean the wet basket.,2個のクリームと2個のクリームを必要とし、水箱をきれいにします。,ST_IC_Dialogue
 등나무유령용,Wisteria Wisp,藤霞竜,ST_IC_Definitions
 등대 휴일 못 없이 맞춘 지도 고리,"Not a vacation, not a vacation.",休日でも、休日でもない。,ST_IC_Definitions
@@ -1633,6 +1658,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 등반대 마지막 밤 한밤 별자리 부채,The Last Night of the Star.,星の最後の夜。,ST_IC_Definitions
 등불의 온기,Lantern Warmth,灯火の温もり,ST_IC_Definitions
 등빛 고등어,The high light.,高い光です。,ST_IC_Definitions
+등잔 심지통,Lamp Wick Case,灯芯入れ,ST_IC_Definitions
 등잔별 둥근비늘어,and rounded.,そして丸め。,ST_IC_Definitions
 등짐을 받았습니다. 받는 사람에게 걸어서 전달하세요.,Cargo received. Deliver it to the recipient on foot.,背負い荷を受け取りました。受取人まで歩いて届けましょう。,ST_IC_UI
 등짐을 배달하거나 의뢰를 포기하면 다른 퀘스트를 진행할 수 있습니다.,Deliver the cargo or abandon the delivery to start another quest.,荷物を届けるか依頼を破棄すると、別のクエストを進められます。,ST_IC_UI
@@ -1653,6 +1679,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 또 찾아 주셨네요. 오늘은 뭘 찾으세요?,What do you find today? what do you find today?,今日は何を見つけますか?今日は何を見つけますか?,ST_IC_Dialogue
 "또 하나의 세계, 당신의 이야기",Another world. Your story.,もうひとつの世界、あなたの物語。,ST_IC_UI
 라벤더 열매잼,Lavender is good.,ラベンダーは良い。,ST_IC_Definitions
+레시피 · {0},Recipe · {0},レシピ · {0},ST_IC_UI
 레시피·생산·작업 앵커 정의가 누락되었습니다.,"Recipe, production or workstation definition is missing.",レシピ、生産、またはワークステーションの定義が欠けています。,ST_IC_UI
 레시피를 조회할 수 없습니다.,Unable to retrieve the recipe.,レシピを取り戻すことができません。,ST_IC_UI
 레시피와 생산 정의의 시간·비용이 일치하지 않습니다.,Recipe and production time or costs do not match.,レシピと生産時間やコストは一致しない。,ST_IC_UI
@@ -1668,17 +1695,23 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 레온에게 농기구를 어떻게 쥐는지 묻기 부탁해.,Please ask Leon how he gets the basketball.,レオンにバスケットボールをどのように手に入れるかを尋ねてください。,ST_IC_Dialogue
 레온에게 농사일이 끝나는 시간을 묻기,Ask Leon about the time when the farming is over.,農業が終わった時期について、レオンに尋ねる。,ST_IC_Quest
 레온에게 농사일이 끝나는 시간을 묻기 부탁해.,Please ask Leon about the time when the farming is over.,農業が終わった時期について、レオンに尋ねてください。,ST_IC_Dialogue
+레온에게 빛바랜 목걸이를 전달하기,Deliver the faded necklace to Leon,色あせた首飾りをレオンへ届ける,ST_IC_Quest
 레온에게 시장을 어디서부터 돌고 싶은지 먼저 물어봐 줄래요? 저는 수행원과 가장 좋은 자리를 미리 정해 버리는 버릇이 있어서요.,Let me first ask Leon where I want to turn the market from?I have the habit of pre-defining the best place with the executives.,まず、レオンに、どこから市場を変えたいかを尋ねてみようか?私は最高の場所を経営者と事前に定義する習慣があります。,ST_IC_Dialogue / ST_IC_Quest
+레온에게 친구들이 온 일을 알리기,Tell Leon that your friends arrived,レオンに友達が来たことを伝える,ST_IC_Quest
 레온에게 함께 가고 싶은 장터를 묻기,Ask the gentleman to go with Leon.,先生にレオンと一緒に行くように。,ST_IC_Quest
 레온에게 함께 가고 싶은 장터를 묻기 부탁해.,Please ask the manager who wants to go with Leon.,レオンと一緒に行くことを望むマネージャーに聞いてください。,ST_IC_Dialogue
 레온은 해 질 때까지 일하면 또 끼니를 거를 거예요. 숲버섯 두 개만 부탁해요. 오늘은 환자 식단을 봐 주려는 게 아니에요. 그 사람과 제가 한 식탁에 앉고 싶어요.,"Leo will work until he’s sunny, and he’ll get a little more. I’m asking for only two woods. Today I don’t want to take care of the patient’s diet. He and I want to sit on one table.",レオは太陽になるまで働くだろうし、もう少しも得るだろうし、私は二つの森だけを求めているし、今日は患者さんの食事を心配するつもりはないし、彼と私は一つのテーブルに座りたい。,ST_IC_Dialogue / ST_IC_Quest
+레온의 밭문 근처에서 닳은 괭이 자루를 살필 자리로 가기,Go to Leon’s field gate to inspect the worn hoe handle,レオンの畑の門へ行き、すり減ったクワの柄を調べる場所を探す,ST_IC_Quest
 레온의 부탁으로 시골마을 용비늘을 모아 제작대에서 2단계 무기 네 가지 중 하나를 만든다.,"At the request of Leon, he gathers the rural village and makes one of the four types of two-stage weapons in the production station.",レオンの要請により、彼は田舎の村を集め、生産ステーションの2段階兵器の4種類の1つを作る。,ST_IC_Quest
+레온의 손목 보호대를 맞춰 볼 자리로 가기,Go to the spot where Leon’s wrist guard will be fitted,レオンの手首当てを合わせる場所へ行く,ST_IC_Quest
 "레온이 다음 장날에도 빵집 앞에서 만나자고 했어요. 이번엔 제가 먼저 약속을 잡았는데, 그가 다음 얘기를 꺼내 줘서 기뻤어요.","Leon told me he was going to meet before the breadhouse the next day.This time I made the first promise, and I am glad he gave me the next story.",レオンは次の日、パン屋の前で会う予定だと言ったが、今回は最初の約束をしたが、次の物語を教えてくれたのは嬉しい。,ST_IC_Dialogue
 "레온이 울타리 못을 다시 박는대요. 광석 두 덩이만 부탁해요. 그 사람과 장에 가 보고 싶은데, 왕녀가 장바구니를 든다고 다들 비키면 같이 걷는 재미가 없잖아요?","Leon is back on the roof, I ask you for two mines, I want to go to the castle with him, but if everyone says that the queen has a basket, it’s not fun to walk together, right?",レオンは屋根に戻ってきて、二つの鉱山を求めますが、彼と一緒に城に行きたいのですが、みんなが女王が箱を持っていると言うなら、一緒に歩くのは面白くありませんよね?,ST_IC_Dialogue / ST_IC_Quest
 렉 탈출,Unstuck,スタック脱出,ST_IC_UI
 렌더링 비율 (%),Rendering ratio (%),収益率(%),ICSettingsLayout.cpp
 로,by,によって,ICMapWidget.cpp
+로가르,Rogar,ロガル,ST_IC_Definitions
 마공,Magic ATK,マジックアット,ICPartyMenuWidget.cpp
+마냐,Manya,マニャ,ST_IC_Definitions
 마당 꽃잎 타르트,Garden Flowers Tartus,花園 タルトス,ST_IC_Definitions
 마당 딸기,The Garden Beans.,ガーデンビーン,ST_IC_Definitions
 마력 참격,Arcane Slash,アーカン・スラッシュ,ST_IC_Definitions
@@ -1782,15 +1815,19 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 마을 길목,town street.,街街道。,ST_IC_Definitions
 마을 길목 방문하기,Visit the town.,町を訪ねる。,ST_IC_Quest
 마을 다리 아래 얼음이 녹는 구간,Down the city foot is ice.,下の街の足は氷。,ST_IC_Definitions
+마을 대출금을 모두 갚았습니다.,You have repaid the village loan.,村のローンを完済しました。,ST_IC_UI
 마을 밖,Outside the Village,村の外,DT_IC_BGM
-"마을 사람들과도 친해졌고, 이곳의 생활에도 제법 익숙해졌다.",He became familiar with the people of the village and became familiar with the life of the village.,彼は村の人々に知り合いになり、村の人生に知り合いになった。,DT_IC_Prologue
 마을 상인,The Village.,村です。,ST_IC_Definitions
+마을 상인에게 밤갓버섯 시세 묻기,Ask the village merchant about the nightcap mushroom’s price,村の商人に夜傘キノコの相場を聞く,ST_IC_Quest
 마을 상점,town shop.,市の店。,ST_IC_Definitions
+마을 이장,Village head,村長,ST_IC_Definitions / ST_IC_UI
+마을 정산대에서 두 장부의 자리 확인하기,Find where the two ledgers are kept at the village accounts desk,村の精算台で二冊の帳簿の置き場所を確認する,ST_IC_Quest
 마을 주민,Village Residents,村住民,ST_IC_Definitions
 마을 지도,by town.,町によって。,ICMapWidget.cpp
 마을여관,The Village,村の,ST_IC_Definitions
 마을여관 워프 도착 지점,City of Warf Arrival Point,ウォーフ・アリバル・ポイント Warf Arrival Point,ST_IC_Definitions
 마을여관 워프돌,Town Hall of Warren.,ウォーレン市議会,ST_IC_Definitions
+마일로,Milo,マイロ,ST_IC_Definitions
 마지막 등불 못 없이 맞춘 지도 고리,Without the last light.,最後の光なし。,ST_IC_Definitions
 마지막 등불 반짝비늘 나침반,The last bright lighting.,最後の明るい照明。,ST_IC_Definitions
 마지막 등불 새벽 보온병,The Last Dawn Light.,夜明けの最後の光,ST_IC_Definitions
@@ -1811,10 +1848,12 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 만선의 계약,Contract of Plenty,満船の契約,ST_IC_Definitions
 만선의 계약. 90초 동안 플레이어가 전투·채집·퀘스트·보물상자에서 직접 받는 골드 ×2.,"Contract of the Full Hold. Doubles the player's gold rewards from combat, gathering, quests, and treasure chests for 90 seconds.",満船の契約。90秒間、プレイヤーが戦闘・採集・クエスト・宝箱から得るゴールドが2倍になる。,ST_IC_Definitions
 말린 갈대,Dried to go.,乾いて行く。,ST_IC_Definitions
+말린 갈대 세 묶음을 채집해 상인 여동생에게 전달하기,Gather three bundles of dried reeds and deliver them to the merchant’s sister,乾いたアシを三束採集し、商人の妹へ届ける,ST_IC_Quest
 말린 달버섯 비빔면,Five-month beans.,5ヶ月のベンチ。,ST_IC_Definitions
 말린 씨앗을 담아 친구에게 건네는 손바느질 주머니입니다.,It’s a handful pocket that goes to your friend with dry seeds.,それは、乾燥した種子であなたの友人に行く手作りのポケットです。,ST_IC_Definitions
 말린 연어 설원죽,Dry Sunset.,乾燥の日。,ST_IC_Definitions
 말을 잘하는 편은 아니지만 이것만은 알아 줬으면 해. 난 언제나 네 편이야.,"I'm not on your side, but I'm always on your side.",私はあなたの味方ではありませんが、いつもあなたの味方です。,ST_IC_Dialogue
+말이 닿을 때까지,Until the Words Get Through,言葉が届くまで,ST_IC_Quest
 말했더니 다음엔 자기가 도시락을 싸 오겠대. 걸어가는 속도가 조금 느려져도 괜찮다고 하더라. 나도 그래.,"He said, the next time he would come to the city, and he said that the speed of walking was a bit slower, but it was okay.",彼は次回、彼は町に来るだろうと言ったが、歩くスピードは少し遅かったと言ったが、それは大丈夫だった。,ST_IC_Dialogue
 맑은 샘의 기운,The clear Sam.,明るいサム。,ST_IC_Definitions
 망한 아이템,The Dirty System.,汚れたシステムです。,ST_IC_Definitions
@@ -1854,7 +1893,7 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 메인 메뉴로,Main Menu,メインメニュー,ST_IC_UI
 메인 메뉴의 Start Map을 지정하세요.,Set the Start Map on the main menu.,メインメニューにスタートマップを設定します。,ST_IC_UI
 메인메뉴,Main Menu,メインメニュー,ICFrontendLayout.cpp
-몇 번이고 전원을 눌러 봤지만 아무런 반응도 없었다.,"I looked at the power several times, but there was no reaction.",私は何度もパワーを見たが、反応はなかった。,DT_IC_Prologue
+모내기 농사꾼,Rice Farmer,田植えをする農夫,ST_IC_Definitions
 모내기 황철모래,The Emperor.,皇帝です。,ST_IC_Definitions
 모니터·화면 모드·주사율 변경은 독립 실행(Standalone)에서 적용하세요. 다른 옵션은 화면 설정을 유지하면 적용할 수 있습니다.,"The monitor, screen mode and injection rate changes apply in Independent Run (Standalone) and other options may apply if you keep the screen settings.",モニター、スクリーンモード、注射速度の変更は Independent Run (Standalone) に適用され、スクリーン設定を保持する場合に他のオプションが適用される場合があります。,ICSettingsWidget.cpp
 모니터의 실제 주사율(Hz)입니다. 프레임 제한과 별개이며 15초 내 유지 확인이 필요합니다.,The actual injection rate (Hz) of the monitor is separate from the frame limit and requires maintenance confirmation within 15 seconds.,モニターの実際の注射速度(Hz)はフレーム制限から分離され、15秒以内に維持確認が必要です。,ICSettingsLayout.cpp
@@ -1867,17 +1906,19 @@ Travel cost: {2}G · Balance: {3}G","{0}{1}へ移動しますか？
 모둠 생선탕,Mixed Fish Soup,混合魚のスープ,ST_IC_Definitions
 모둠 생선탕 조리,Mixed Fish Soup Cook,混ぜた魚のスープクッキー,ST_IC_Definitions
 모둠 생선탕. 지역에서 구한 재료로 만든 음식.,Mixed Fish Soup. Food made with local ingredients.,混合魚のスープ 地元の成分で作られた食品。,ST_IC_Definitions
-모든 게 유행하던 게임 속에서 보던 것들이었다.,Everything was seen in the game.,ゲームで全て見られました。,DT_IC_Prologue
 모든 소리의 전체 음량입니다.,Overall volume of all sounds.,すべての音の総量。,ICSettingsLayout.cpp
 모든 테마,All themes,すべてのテーマ,ST_IC_UI
 모래배 피라미,The Sand Pyramid,砂のピラミッド,ST_IC_Definitions
 모래빛 조개,The sand light.,砂の光。,ST_IC_Definitions
+모서리 기둥,Corner posts,隅柱,ST_IC_UI
 모션 블러,Motion Blur,動き ブルー,ICSettingsLayout.cpp
+모와 논의 물높이를 살피는 농사꾼,Farmer who tends the seedlings and paddy water.,苗と水田の水位を見守る農夫。,ST_IC_Definitions
 모험가가 집을 비운 동안 창가에서 기다린다는 수호 인형입니다.,It's a protective doll that adventurer is waiting in the window while leaving the house.,それは保護人形で、冒険家が家を出るときに窓から待っている。,ST_IC_Definitions
 모험을 시작하기 전에,Before the adventure begins.,冒険が始まる前に,ICControlGuide.cpp
 목공 100회,The 100th.,100番目です。,ST_IC_Definitions
 목공 10회,The 10th.,10番目。,ST_IC_Definitions
 목공 30회,The 30th.,30番目。,ST_IC_Definitions
+목공 주민,Woodworker,木工職人,ST_IC_Definitions
 목공대 I,The Garden I,庭園 I,ICPlayerHouseWidget.cpp / ST_IC_Definitions
 목공대 II,The Garden II,ガーデンII,ICPlayerHouseWidget.cpp / ST_IC_Definitions
 목동 황매실,The Emperor's Room,皇帝の部屋,ST_IC_Definitions
@@ -1918,17 +1959,31 @@ The closed destination is open by interaction with the field's warfstone.","目�
 몬스터 출현 지점 10,The Monster Point 10,モンスターポイント10,ST_IC_Definitions
 몬스터 출현 지점 11,The Monster Point 11,モンスターポイント11,ST_IC_Definitions
 못 없이 끼우는 모서리,Untouched Wing.,触れない翼。,ST_IC_Definitions
+못 하나 만들 광석,Ore for a Single Nail,釘一本分の鉱石,ST_IC_Quest
 무기,Weapon,武器,ICInventoryMenuWidget.cpp
 무기와 전투,Arms and Fighting.,武器と戦い。,ICControlGuide.cpp
 무너진 담의 담꽃,The Fallen Flowers.,落下した花,ST_IC_Definitions
 무너진 담자갈,The Fallen Tape.,落下のテープ。,ST_IC_Definitions
 무너진 양수장 아래 빗물 웅덩이,Rainwater caves under the collapse.,崩壊下の雨水洞窟。,ST_IC_Definitions
+무당파 초소지기,Lookout of the Wudang school.,武当派の見張り役。,ST_IC_Definitions
 무리해서 앞장서는 것보다 돌아올 수 있는 힘을 기르는 것이 먼저다.,The first thing to do is to build the strength that can come back.,最初にやるべきことは、戻ってくる力を構築することです。,ST_IC_Quest
+무림 낚시꾼,Wulin Angler,武林の釣り人,ST_IC_Definitions
 무림 마을,Murim Village,武林の里,DT_IC_AtlasRegion / ST_IC_Definitions
+무림 마을 모종을 키우는 농부,Farmer who grows seedlings for Wulin.,武林で苗を育てる農夫。,ST_IC_Definitions
+무림 마을 밭을 돌보는 농부,Farmer who tends the Wulin fields.,武林の畑を世話する農夫。,ST_IC_Definitions
+무림 마을 수역 A,Murim Village Water Area A,武林の村 水域A,ST_IC_Definitions
+무림 마을 수역 B,Murim Village Water Area B,武林の村 水域B,ST_IC_Definitions
+무림 마을 수역 C,Murim Village Water Area C,武林の村 水域C,ST_IC_Definitions
 무림 마을 요리 도감 완성,The town’s cooking is finished.,町の料理が終わった。,ST_IC_Definitions
 무림 마을 용비늘,The town of the wicked.,悪人の町である。,ST_IC_Definitions
+무림 마을 작물을 출하하는 농부,Farmer who ships the village crops.,武林の作物を出荷する農夫。,ST_IC_Definitions
+무림 마을 장터를 돌보는 주민,Villager who keeps the Wulin market in order.,武林の市場を世話する村人。,ST_IC_Definitions
+무림 마을 주민,Wulin Villager,武林の村人,ST_IC_Definitions
 무림 마을 채집 도감 완성,The town is finished.,町が終わった。,ST_IC_Definitions
+무림 마을 호숫가의 낚시꾼,Angler on the shores of the Wulin lake.,武林の湖畔で釣りをする人。,ST_IC_Definitions
 무림 마을 희귀 채집 표본,Rare towns in rare towns.,珍しい都市で珍しい都市。,ST_IC_Definitions
+무림 모종 농부,Wulin Seedling Farmer,武林の苗農家,ST_IC_Definitions
+무림 밭지기,Wulin Field Farmer,武林の畑守り,ST_IC_Definitions
 무림 장검목 판재,Murim Swordwood Plank,武林の剣木の板材,ST_IC_Definitions
 무림 죽림 서재 · 2인용 소파,The Dwarf Dwarf Sofa.,クジラのソファー,ST_IC_Definitions
 무림 죽림 서재 · 계단,Bamboo Study · Stairs,竹林の書斎・階段,ST_IC_Definitions
@@ -1960,10 +2015,13 @@ The closed destination is open by interaction with the field's warfstone.","目�
 무림 죽림 서재 · 책장,Bamboo Study · Bookcase,竹林の書斎・本棚,ST_IC_Definitions
 무림 죽림 서재 · 침대,Bamboo Study · Bed,竹林の書斎・ベッド,ST_IC_Definitions
 무림 죽림 서재 · 커튼,Bamboo Study · Curtain,竹林の書斎・カーテン,ST_IC_Definitions
+무림 죽림 서재 · 테마바닥2,Bamboo Study · Theme floor 2,竹林の書斎・床 · テーマ床2,ST_IC_Definitions
 무림 죽림 서재 건축 도안,Bamboo Study Building Plan,竹林の書斎の建築図面,ST_IC_Definitions
+무림 출하 농부,Wulin Shipping Farmer,武林の出荷農家,ST_IC_Definitions
 무림 푸른 옥홀,The Blue Oak Hall.,ブルー・オーク・ホール,ST_IC_Definitions
 무슨 용건이야?,What is a promise?,約束って何?,ST_IC_Dialogue
 무슨 일이지?,What is it?,何ですか?,ST_IC_Dialogue
+무영,Muyeong,ムヨン,ST_IC_Definitions
 무즙 밥전골,Sweat food.,スイーツ食べ物,ST_IC_Definitions
 무지개 검,Rainbow Sword,雨の剣,ST_IC_Definitions
 무지개 검 제작,Rainbow Sword Craft,レインボー 剣 クラフト,ST_IC_Definitions
@@ -1987,6 +2045,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 문장 나비고기,Words of Flowers,花の言葉,ST_IC_Definitions
 문장식 장검,Speech inspection.,スピーチ検査,ST_IC_Definitions
 문장식 장검 제작,Production of speech.,発言の生産。,ST_IC_Definitions
+문중 숙소에서 조용히 짐과 연습 도구를 챙겨 주는 반친구,A classmate who quietly takes care of bags and training gear at the clan quarters.,一門の宿舎で荷物や稽古道具をさりげなく整えるクラスメイト。,ST_IC_Definitions
 문틀,The door.,ドアです。,ICPlayerHouseWidget.cpp
 문틀과 자동문,The door and the door.,ドアとドア。,ST_IC_Definitions
 문틀과 자동문 · 기본 1,Basic and Automatic 1,基本・自動 1,ST_IC_Definitions
@@ -2065,8 +2124,8 @@ The closed destination is open by interaction with the field's warfstone.","目�
 물과 금속 등 반사 표면의 품질입니다.,Quality of reflective surfaces such as water and metal.,水や金属などの反射表面の質。,ICSettingsLayout.cpp
 물기 머금은 자갈,The water shrink.,水が縮小する。,ST_IC_Definitions
 물꼬 찰밥,The water shell.,水はシェル。,ST_IC_Definitions
+물돌 구슬,River Pebble Bead,川石の玉,ST_IC_Definitions
 물레빛 진주광,water lighting.,水の照明,ST_IC_Definitions
-물론 원래 세계가 그립지 않은 건 아니다.,"Of course, the world is not missing.",もちろん、世界は欠かせません。,DT_IC_Prologue
 물리 공격력,Physical attack,物理攻撃,ICEquipmentBonusText.h / ICPartyStatus.cpp
 물리 공격력 +16 · 마법 공격력 +16 · 방어력 +9 · 최대 HP +68 · 최대 MP +21 · 치명타 확률 +2.3%p,Physical Attack +16 · Magic Attack +16 · Defence +9 · Up to HP +68 · Up to MP +21 · Deadly chance +2.3%p,物理攻撃 +16 · 魔法攻撃 +16 · 防衛 +9 · HP +68 まで · MP +21 まで · 死亡チャンス +2.3%p,DT_IC_Monster
 물리 공격력 +5 · 치명타 확률 +1%p,Physical Attack +5 · Mortality probability +1%p,物理的な攻撃 +5 · 死亡率 +1%p,DT_IC_Monster
@@ -2113,9 +2172,10 @@ The closed destination is open by interaction with the field's warfstone.","目�
 미끼를 훔친 범인 · READY,The kidnappers who stole the puppy,犬を盗んだ誘拐犯,ST_IC_Definitions
 미끼를 훔친 범인 보상,Reward for the kidnapping man.,誘拐犯の報酬,ST_IC_Definitions
 미레아,Miriam,ミリアム,ST_IC_Definitions
+미레아에게 돌아갈 방법 물어보기,Ask Mirea how to return home,ミレアに元の世界へ戻る方法を聞く,ST_IC_Quest
+미레아의 목공대에서 손잡이 제작하기,Craft a handle at Mirea’s woodworking bench,ミレアの木工作業台で取っ手を作る,ST_IC_Quest
 미설정,Uninstalled,解体,ICCodexMenuWidget.cpp
 민첩,Dexterity,デクセリティ,ICInventoryEquipment.cpp / ICPartyMenuWidget.cpp
-"믿을 수 없게도, 화면에는 예전에 사용하던 반 단체 채팅방이 떠 있었다.","Unbelievably, on the screen was a half-group chat room used before.",信じられないほど、スクリーンには、かつて使われていた半グループチャットルームがありました。,DT_IC_Prologue
 밀,Wheat,ワイン,ST_IC_Definitions
 밀 2개로 빵 1개 굽기,2 cups of bread.,2杯のパン。,ST_IC_Quest
 밀 3개 전달하기,Transmitting Three Miles.,3マイルを送る。,ST_IC_Quest
@@ -2142,6 +2202,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 밀랍 시계방 · 책장,Amber Clockroom · Bookcase,琥珀時計室・本棚,ST_IC_Definitions
 밀랍 시계방 · 침대,Amber Clockroom · Bed,琥珀時計室・ベッド,ST_IC_Definitions
 밀랍 시계방 · 커튼,Amber Clockroom · Curtain,琥珀時計室・カーテン,ST_IC_Definitions
+밀랍 시계방 · 테마바닥2,Amber Clockroom · Theme floor 2,琥珀時計室・床 · テーマ床2,ST_IC_Definitions
 밀랍 시계방 건축 도안,Amber Clockroom Building Plan,琥珀時計室の建築図面,ST_IC_Definitions
 밀물 선착장 계절색 쪽빛 브로치,The brushing brushing brushing brushing.,ブレイクブレイクブレイクブレイクブレイクブレイクブレイクブレイクブレイクブレイク,ST_IC_Definitions
 밀물 선착장 매듭 장부끈,Sunset Sunset Sunset Sunset,サンセット サンセット サンセット,ST_IC_Definitions
@@ -2157,7 +2218,8 @@ The closed destination is open by interaction with the field's warfstone.","目�
 밀을 익혀 빵 1개를 만듭니다.,Bake wheat to make one loaf of bread.,パンを作るために、一本のパンを作る。,ST_IC_Definitions
 밀이삭 완드,Miles to go.,走るキロ。,ST_IC_Definitions
 바닥,Floor,フロア,ICPlayerHouseWidget.cpp
-바닥에 캐릭터가 있어요.,There is a character on the floor.,地面にはキャラクターがいる。,ICPlayerHouseWidget.cpp
+바닥 조명,Floor lights,床置き照明,ST_IC_UI
+바닥 조명 · 장스탠드,Floor light · Standing lamp,床置き照明 · スタンドライト,ST_IC_Definitions
 바닥에서 수면,When on the floor.,地面にいたとき。,ICLifeStateTreeNodes.cpp
 바닥의 원하는 변을 좌클릭하면 벽 방향이 자동으로 맞춰져요.,Left-click a floor edge to align the wall automatically.,床の辺を左クリックすると、壁の向きが自動で合います。,ST_IC_UI
 바닥판,The floor.,床です。,ST_IC_Definitions
@@ -2262,6 +2324,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 밝은 조명과 공격 이펙트의 빛 번짐 효과입니다.,Glow around bright lights and attack effects.,明るい光と攻撃効果の周りを輝かせる。,ICSettingsLayout.cpp
 밤 논의 푸른 광,The night blue light.,夜の青い光。,ST_IC_Definitions
 밤갓버섯,The night.,夜です。,ST_IC_Definitions
+밤갓버섯 둑길에서 밤갓버섯을 채집하기,Gather a nightcap mushroom on the embankment,土手道で夜傘キノコを採集する,ST_IC_Quest
 밤난초볏용,Nightorchid Crest,夜蘭冠竜,ST_IC_Definitions
 밤물고기 쌀전,Night Rice,夜の米,ST_IC_Definitions
 밤불 꽃버섯,The Night Flowers.,夜の花。,ST_IC_Definitions
@@ -2282,6 +2345,8 @@ The closed destination is open by interaction with the field's warfstone.","目�
 방향키 / LS 이동   ·   {Accept} 선택   ·   {Back} 뒤로   ·   마우스 클릭 가능,Direction key / LS move ·   {Accept} Choice ·   {Back} Back to the mouse click.,方向キー / LS 移動 ·   {Accept} 選択 ·   {Back} マウスクリックに戻ります。,ICUIRootWidget.cpp
 방향키 / LS 작업 선택   ·   {Accept} 실행   ·   {Back} 목록으로,Direction key / LS task choice ·   {Accept} Execute ·   {Back} in the list,タスク選択 / LS タスク選択   {Accept} 執行 ·   {Back} リストにて,ICQuestMenuWidget.cpp
 방향키 / WASD / 패드 이동    G · F / 확인 버튼 선택    LB 한·영    RB Shift,Direction Key / WASD / Pad Moving G · F / Check button Select LB One·Jing RB Shift,方向キー / WASD / Pad Moving G · F / チェックボタン 選択 LB One·Jing RB Shift,ICFrontendLayout.cpp
+밭 울타리 갈림길로 가기,Go to the fork by the field fence,畑の柵の分かれ道へ行く,ST_IC_Quest
+밭 울타리 갈림길을 지나 이장 집 앞마당으로 가기,Follow the fork by the field fence to the village chief’s yard,畑の柵の分かれ道を通って村長宅の前庭へ行く,ST_IC_Quest
 밭고랑 날검,Fields and shadows.,フィールドと影,ST_IC_Definitions
 밭고랑 녹옥,field and green.,フィールドと緑。,ST_IC_Definitions
 밭둑 라벤더,The Lavender.,ラベンダー,ST_IC_Definitions
@@ -2305,6 +2370,9 @@ The closed destination is open by interaction with the field's warfstone.","目�
 밭머리 안개걸이 향낭,The heads of the clouds.,雲の頭。,ST_IC_Definitions
 밭머리 잎사귀 우편함,Posts of the Sheep.,羊のポスト。,ST_IC_Definitions
 밭물 붕어,The fields.,フィールド,ST_IC_Definitions
+밭보다 먼저 손,Hands Before the Harvest,畑より先に手を,ST_IC_Quest
+밭의 물주기 자리로 가기,Go to the watering spot by the field,畑の水やり場所へ行く,ST_IC_Quest
+밭의 성장 기록 팻말 자리로 돌아가기,Return to the growth marker at the field,畑の成長記録の札がある場所へ戻る,ST_IC_Quest
 밭토마토 잼과 토스트,Tomato Jam and Toast.,トマトジャムとトースト,ST_IC_Definitions
 배경 음악,Music,音楽,ICSettingsLayout.cpp
 배경 음악 사운드 클래스의 음량입니다.,Volume of background music.,背景音楽の量。,ICSettingsLayout.cpp
@@ -2342,20 +2410,22 @@ The closed destination is open by interaction with the field's warfstone.","目�
 버섯 우체국 · 책장,Mushroom Post Office · Bookcase,きのこ郵便局・本棚,ST_IC_Definitions
 버섯 우체국 · 침대,Mushroom Post Office · Bed,きのこ郵便局・ベッド,ST_IC_Definitions
 버섯 우체국 · 커튼,Mushroom Post Office · Curtain,きのこ郵便局・カーテン,ST_IC_Definitions
+버섯 우체국 · 테마바닥2,Mushroom Post Office · Theme floor 2,きのこ郵便局・床 · テーマ床2,ST_IC_Definitions
 버섯 우체국 건축 도안,Mushroom Post Office Building Plan,きのこ郵便局の建築図面,ST_IC_Definitions
 버섯은 비밀이야,Butterfly is a secret.,Butterflyは秘密です。,ST_IC_Quest
 버섯은 비밀이야 · ACTIVE,Butterfly is a secret · Active,Butterfly is a secret · アクティブ,ST_IC_Definitions
 버섯은 비밀이야 · OFFER,Butterfly is a secret.,Butterflyは秘密です。,ST_IC_Definitions
 버섯은 비밀이야 · READY,"But it’s a secret, read.",それが秘密だよ、読む。,ST_IC_Definitions
 버섯은 비밀이야 보상,"Butterfly is a secret, reward.",バターフライは秘密、報酬です。,ST_IC_Definitions
-버전 3 · 지역 이름 표시,Version 3 · Showing the area name,バージョン 3 · 領域名を表示する,ICCodexMenuWidget.cpp
 버프,Buff,バッグ,ICPartyStatus.cpp
 버프 능력 미등록,No buff ability assigned,バッフ能力が割り当てられていない,ICCodexSubsystem.cpp
+벌목,Woodcutting,伐採,ST_IC_UI
+베르나,Berna,ベルナ,ST_IC_Definitions
 벽,The Wall,壁,ICPlayerHouseWidget.cpp
 벽 마감재,The wall closed.,壁が閉まっている。,ST_IC_Definitions
-벽 외형을 변경했습니다.,Changed the wall.,壁を変えた。,ICPlayerHouseWidget.cpp
-벽·문틀·창문 외형을 고른 뒤 바꿀 벽을 클릭하세요.,"Select the wall, then click the wall to change.",壁を選択して、壁をクリックして変更します。,ICPlayerHouseWidget.cpp
-벽과 필요한 부품을 확인하세요.,Check the wall and the necessary parts.,壁と必要な部品をチェック。,ICPlayerHouseWidget.cpp
+벽 조명,Wall lights,壁照明,ST_IC_UI
+벽 조명 · 벽걸이등,Wall light · Sconce,壁照明 · 壁掛け灯,ST_IC_Definitions
+벽·지붕 외형,Wall and roof finishes,壁・屋根の外観,ST_IC_UI
 벽난로 비트빵,Bottle in the cottage.,家の中のボトル。,ST_IC_Definitions
 벽난로 통유채죽,Toughened Laminated Safety Glass,ラミネートセキュリティガラス,ST_IC_Definitions
 벽돌 호박석,The stone stone,石の石,ST_IC_Definitions
@@ -2372,7 +2442,6 @@ The closed destination is open by interaction with the field's warfstone.","目�
 벽밤 검은 무화과 씨앗 R,The night of the wall black and the seed R,壁の夜 黒と種子R,ST_IC_Definitions
 벽밤 검은 무화과 씨앗 S,The night of the walls and the seeds.,壁と種子の夜。,ST_IC_Definitions
 벽밤 검은 무화과 씨앗 교환,The night of the wall black and seed exchange.,壁の夜は、黒と種子の交換。,ST_IC_Definitions
-벽지·문 바꾸기,Change the wallpaper.,壁紙を変更します。,ICPlayerHouseWidget.cpp
 벽체,The wall,壁,ST_IC_Definitions
 벽체 · 기본 1,The Basic 1,基本1,ST_IC_Definitions
 벽체 · 기본 2,The Basic 2,基本2,ST_IC_Definitions
@@ -2403,6 +2472,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 별빛 균열,Starlit Split,星光の亀裂,ST_IC_Definitions
 별빛 대폭발 효과,Starlight Explosion Effect,スターライト爆発効果,ST_IC_Definitions
 별빛 대폭발의 피해·회복·상태 효과 수치입니다.,"Starlight Explosion: damage, healing and status effect values.",スターライト爆発:損傷、癒し、状態効果の値。,ST_IC_Definitions
+별장 집사,Villa Steward,別荘の執事,ST_IC_Definitions
 별틈 갓 잡은 구름비늘 물창고기 구이,Untouched clouds of water.,触れずに水の雲。,ST_IC_Definitions
 별틈 다섯 약속 인형,Five promised dolls.,約束された5匹の人形。,ST_IC_Definitions
 별틈 백숙 향을 입힌 볶음,"and the smell of the wicked,",悪魔の香りも、,ST_IC_Definitions
@@ -2454,6 +2524,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 보호막 {0},Shield {0},シールド {0},ICPartyStatus.cpp
 복구용 파일 생성에 실패했습니다. 기존 저장을 유지합니다.,Unable to create a recovery file. The existing save was retained.,復元ファイルを作成することができません. 既存の保存が保存されました。,ST_IC_UI
 복숭아귀용,Peachear,桃耳竜,ST_IC_Definitions
+복숭아귀용을 처치해 이벨의 산책길을 확보하기,Defeat a peach-eared dragon to clear Yvel’s walking route,桃耳竜を倒してイベルの散歩道を確保する,ST_IC_Quest
 복원할 상태 효과의 정의 또는 인스턴스가 없습니다.,A status effect definition or instance is missing during restoration.,状態効果の定義または例が修復中に欠けている。,ST_IC_UI
 복원할 쿨타임의 스킬 정의 또는 종료 시각이 올바르지 않습니다.,A restored cooldown has an invalid skill definition or end time.,復元された冷却は、不適切なスキル定義または終了時間を持っています。,ST_IC_UI
 봄 장터 계절색 쪽빛 브로치,Spring brushing brushing brushing.,春のブリュッシングブリュッシング,ST_IC_Definitions
@@ -2530,13 +2601,17 @@ The closed destination is open by interaction with the field's warfstone.","目�
 불씨 홍마늘 씨앗 R,The seed R.,種子のR,ST_IC_Definitions
 불씨 홍마늘 씨앗 S,The seed S.,種子 S,ST_IC_Definitions
 불씨 홍마늘 씨앗 교환,The exchange of seeds.,種子の交換,ST_IC_Definitions
+불을 꺼도 되냐고,Can I Turn Out the Light?,明かりを消してもいいか,ST_IC_Quest
 붉은 깃털,Red flags.,赤い旗。,ST_IC_Definitions
+붉은 돌담 길,The Red Stone Wall Road,赤い石垣の道,ST_IC_Quest
 붉은 매듭 꼬리털,Red shell shell.,レッドシェルシェル,ST_IC_Definitions
 붉은 뿌리 저장절임,Red roots.,赤い根,ST_IC_Definitions
 붉은 사금석,The Red Wallet.,赤い財布。,ST_IC_Definitions
 붉은잎 단지죽,Red leaves only.,紅葉だけです。,ST_IC_Definitions
 붉은줄기 소나무 목재,Red red red red red.,赤赤赤赤赤赤,ST_IC_Definitions
 붕어와 양배추 찜,Sweat and Sweat.,スイートとスイート。,ST_IC_Definitions
+브륀,Bryun,ブリュン,ST_IC_Definitions
+브리나,Brina,ブリナ,ST_IC_Definitions
 비 오는 날의 산나물,The rain day.,雨の日。,ST_IC_Quest
 비구름 찻집 · 계단,Raincloud Teahouse · Stairs,雨雲茶屋・階段,ST_IC_Definitions
 비구름 찻집 · 바닥,Raincloud Teahouse · Floor,雨雲茶屋・床,ST_IC_Definitions
@@ -2556,6 +2631,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 비구름 찻집 · 책장,Raincloud Teahouse · Bookcase,雨雲茶屋・本棚,ST_IC_Definitions
 비구름 찻집 · 침대,Raincloud Teahouse · Bed,雨雲茶屋・ベッド,ST_IC_Definitions
 비구름 찻집 · 커튼,Raincloud Teahouse · Curtain,雨雲茶屋・カーテン,ST_IC_Definitions
+비구름 찻집 · 테마바닥2,Raincloud Teahouse · Theme floor 2,雨雲茶屋・床 · テーマ床2,ST_IC_Definitions
 비구름 찻집 건축 도안,Raincloud Teahouse Building Plan,雨雲茶屋の建築図面,ST_IC_Definitions
 비늘 반사를 이용해 강과 개울의 흐름을 읽는 장식 나침반입니다.,It is a decorative narrowboard that uses shell reflections to read the flow of rivers and shells.,それは、川や川の流れを読むためにシェル反射を使用する装飾的な狭い板です。,ST_IC_Definitions
 비늘잎 돌개 원석 합성,Scaleleaf Vortex Gem Fusion,鱗葉の旋風原石合成,ST_IC_Definitions
@@ -2582,6 +2658,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 비단 물길,Silkstream,絹の水脈,ST_IC_Definitions
 비어 있는 슬롯,Empty Slot,空きスロット,ST_IC_UI
 비어 있음,Empty,空っぽ,ICInventoryMenuWidget.cpp / ST_IC_UI
+비올레트,Violette,ヴィオレット,ST_IC_Definitions
 비용부터 계산하자,Calculate the cost.,コストを計算する。,ST_IC_Quest
 비용부터 계산하자 · ACTIVE,Calculate the cost · Active,コストを計算する · アクティブ,ST_IC_Definitions
 비용부터 계산하자 · OBJECTIVE,Calculate the cost; Objective,コストを計算する:目標,ST_IC_Definitions
@@ -2603,10 +2680,14 @@ The closed destination is open by interaction with the field's warfstone.","目�
 비탈 고산 당근 씨앗 S,S S S S S S S S S,S S S S S S S S S,ST_IC_Definitions
 비탈 고산 당근 씨앗 교환,Exchanges of seeds.,種子交換。,ST_IC_Definitions
 빈 마을,Abandoned Village,無人の村,DT_IC_AtlasRegion / ST_IC_Definitions
+빈 마을 수역 A,Empty Village Water Area A,無人の村 水域A,ST_IC_Definitions
 빈 마을 요리 도감 완성,The vacant village cooking is finished.,空き村の料理が終わった。,ST_IC_Definitions
 빈 마을 용비늘,The empty village.,空っぽの村。,ST_IC_Definitions
+빈 마을 워프 돌 활성화,Activate the Abandoned Village warp stone,廃村のワープ石を起動する,ST_IC_Quest
 빈 마을 채집 도감 완성,The empty town is completed.,空っぽの町が完成。,ST_IC_Definitions
 빈 마을 희귀 채집 표본,Rare village collection samples.,珍しい村のコレクション。,ST_IC_Definitions
+빈 마을의 오래된 기록을 살피는 엘프,An elf who tends the empty village’s old records.,廃村に残る古い記録を調べるエルフ。,ST_IC_Definitions
+빈 마을의 흔적,Traces of the Abandoned Village,廃村の痕跡,ST_IC_Quest
 빈 밭 · 씨앗 심기,Empty Plot - Plant Seeds,空き地 - 植物種子,ICLifeActor.cpp / ICPlayerHomeActors.cpp
 빈 장비 슬롯이거나 가방에 빈 공간이 없습니다.,The equipment slot is empty or there is no bag space.,機器のスロットは空いているか、バッグスペースはありません。,ICInventoryMenuWidget.cpp
 빈 지붕 녹철정,The empty roof.,空っぽの屋根。,ST_IC_Definitions
@@ -2634,6 +2715,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 빈뜰 유채 씨앗 S,The seed S.,種子 S,ST_IC_Definitions
 빈뜰 유채 씨앗 교환,exchange of seeds.,種子交換。,ST_IC_Definitions
 빈뜰 잎사귀 우편함,Posts in the leaves.,葉に投稿する。,ST_IC_Definitions
+빈방 문에 손잡이,A Handle for the Guest Room,客間の扉の取っ手,ST_IC_Quest
 빈방의 규칙,The Rules of Vacuum.,真空のルール,ST_IC_Quest
 빈방의 규칙 · ACTIVE,The Rules of Vacuum · ACTIVE,真空のルール · アクティブ,ST_IC_Definitions
 빈방의 규칙 · OFFER,The Rules of the Vacuum · Offer,真空のルール · オファー,ST_IC_Definitions
@@ -2725,7 +2807,9 @@ The closed destination is open by interaction with the field's warfstone.","目�
 빙점 월석 · 희귀,Rare to rare.,珍しくて珍しい。,ST_IC_Definitions
 빙청들보용,Iceblue Beamwing,蒼氷梁竜,ST_IC_Definitions
 빙하거울용,Glacier Mirror,氷河鏡竜,ST_IC_Definitions
+빚을 갚는 세 가지,Three Ways to Pay the Debt,借金を返す三つの方法,ST_IC_Quest
 빛 번짐,Bloom,ブルーム,ICSettingsLayout.cpp
+빛나는 얼음고리,Gleaming Ice Ring,きらめく氷の輪,ST_IC_Definitions
 빛바랜 목걸이,The bright collar.,明るいネックレス。,ST_IC_Definitions / ST_IC_Quest
 빛바랜 목걸이 1개 전달하기,1 light collar.,1 ライトカラス,ST_IC_Quest
 빛바랜 목걸이 · ACTIVE,Lighting Collars · Active,ライトアップ・アクティブ,ST_IC_Definitions
@@ -2776,6 +2860,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 사육 100회,The 100th.,100番目です。,ST_IC_Definitions
 사육 10회,Education 10th.,教育10号,ST_IC_Definitions
 사육 30회,Education 30th.,第30回 教育,ST_IC_Definitions
+사천당가 의원,Physician of the Sichuan Tang clan.,四川唐家の医師。,ST_IC_Definitions
 삭제,Delete,削除,ICSaveLoadWidget.cpp / ST_IC_UI
 삭제하지 못한 파일: {0},Files that could not be deleted: {0},削除できないファイル: {0},ST_IC_UI
 산길 일반룡 DragonSD_03 1마리 제압,DragonSD_03 1m pressure,ドラゴンSD_03 1m 圧力,ST_IC_Quest
@@ -2797,8 +2882,12 @@ The closed destination is open by interaction with the field's warfstone.","目�
 산들꽃 차. 지역에서 구한 재료로 만든 음식.,Meadow Flower Tea. Food made with local ingredients.,Meadow Flower Tea. 地元の成分で作られた食品。,ST_IC_Definitions
 산등성이,High Ridge,山の稜線,DT_IC_AtlasRegion / ST_IC_Definitions
 산등성이 바람솔 판재,Ridgeline Windpine Plank,尾根の風松の板材,ST_IC_Definitions
+산등성이 수역 A,Mountain Ridge Water Area A,山の尾根 水域A,ST_IC_Definitions
+산등성이 수역 B,Mountain Ridge Water Area B,山の尾根 水域B,ST_IC_Definitions
+산등성이 수역 C,Mountain Ridge Water Area C,山の尾根 水域C,ST_IC_Definitions
 산등성이 요리 도감 완성,The cooking is complete.,料理は完了。,ST_IC_Definitions
 산등성이 용비늘,Sunset is good.,太陽は良い。,ST_IC_Definitions
+산등성이 집에서 옛 순찰 기록을 정리하고 고갯길을 살피는 전직 기사단장,A retired knight commander who keeps the old patrol records and watches the mountain pass.,尾根の家で古い巡回記録を整理し、峠道を見守る元騎士団長。,ST_IC_Definitions
 산등성이 채집 도감 완성,The height is completed.,高さが完成しました。,ST_IC_Definitions
 산등성이 희귀 채집 표본,Rare collection sample.,珍しいコレクションサンプル,ST_IC_Definitions
 산딸기,Wild Berry,ワイルド・ベリー,ST_IC_Definitions
@@ -2838,6 +2927,8 @@ The closed destination is open by interaction with the field's warfstone.","目�
 "상단: A/D 분류   ·   목록: W/S 이동, A/D 변경   ·   하단: A/D 이동, F 확인","Top: A/D Classification · List: W/S Moving, A/D Change · Lower: A/D Moving, F Check",トップ: A/D 分類 · リスト: W/S 移動、 A/D 変更 · 下: A/D 移動、 F チェック,ICSettingsLayout.cpp
 상위 단계의 제작대가 필요합니다.,It requires the upper stage of production.,生産の上段階が必要です。,ICProductionSubsystem.cpp
 상인 상점,Merchant Shop,商売店,ST_IC_Definitions
+상인 여동생,Merchant's Sister,商人の妹,ST_IC_Definitions
+상인 여동생에게 말린 갈대 세 묶음 전달하기,Deliver three bundles of dried reeds to the merchant’s sister,商人の妹に乾いたアシを三束届ける,ST_IC_Quest
 상인 일과,Merchant Schedule,営業日程,ST_IC_Definitions
 상인 집,Merchant Home,ホーム マーケティング,ST_IC_Definitions
 상인 침대,Merchant Bed,商人ベッド,ST_IC_Definitions
@@ -2847,11 +2938,14 @@ The closed destination is open by interaction with the field's warfstone.","目�
 상자에 250cm 이내로 접근하세요.,Move within 250 cm of the object.,オブジェクトから250cmの範囲内で移動します。,ST_IC_UI
 상점,Shop,ショップ,ST_IC_Definitions
 상점 · 구매 / 판매,Shop - Buy / Sell,ショッピング - 購入 / 販売,ICNPCDialogueWidget.cpp
+상점 뒤 영수증과 판매 장부가 놓인 작업대로 가기,Go to the worktable behind the shop where the receipt and sales ledger are kept,店の裏で領収書と売上帳が置かれた作業台へ行く,ST_IC_Quest
 상점 시스템을 사용할 수 없습니다.,The shop system is unavailable.,ショッピングシステムは利用できません。,ST_IC_UI
+상점 작업장의 선반 설치 자리 확인하기,Find the shelf installation site in the shop workshop,店の作業場で棚を設置する場所を確認する,ST_IC_Quest
 상점 정의가 없거나 이 서비스와 연결되어 있지 않습니다.,Shop definition is missing or not linked to this service.,店の定義が欠けているか、またはこのサービスにリンクされていないか。,ST_IC_UI
 상점 주인이 거래할 수 없는 상태입니다.,The shopkeeper cannot trade right now.,ショッピングは、今すぐ取引できない。,ST_IC_UI
 상점 주인이 근무 위치에 없습니다.,The shopkeeper is away from their workstation.,店員は職場から遠ざかっている。,ST_IC_UI
 상점 주인이 지금 이 서비스를 근무 중이 아닙니다.,The shopkeeper is not currently providing this service.,店主は現在、このサービスを提供していません。,ST_IC_UI
+상점 판매가 {0} G,Shop sell price {0} G,店への売却価格 {0} G,ST_IC_UI
 상점주인 : ...정말 내가 거꾸로 붙였구나.,I’ve really turned the reverse.,本当に逆転した。,ST_IC_Dialogue
 상점주인 : 그러니까 같이 읽어 봐 줘. 붙인 사람 눈에는 틀린 게 안 보인다니까.,"The shop owner: So read it together, because you don't see anything wrong in the eyes of the person.",店のオーナー:それで一緒に読む、あなたは誰かの目に何も間違っていることが見えないからです。,ST_IC_Dialogue
 상점주인 : 버섯 요리가 무난해. 숲버섯이랑 둥근버섯을 섞어도 좋고.,The shop owner: Fungi cooking is unpleasant. it is best to mix fungi and round fungi.,店主: 真菌の調理は不快です. 真菌と丸真菌を混ぜるのが最善です。,ST_IC_Dialogue
@@ -2915,6 +3009,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 새벽 열차 여관 · 책장,Dawn Train Inn · Bookcase,暁列車の宿・本棚,ST_IC_Definitions
 새벽 열차 여관 · 침대,Dawn Train Inn · Bed,暁列車の宿・ベッド,ST_IC_Definitions
 새벽 열차 여관 · 커튼,Dawn Train Inn · Curtain,暁列車の宿・カーテン,ST_IC_Definitions
+새벽 열차 여관 · 테마바닥2,Dawn Train Inn · Theme floor 2,暁列車の宿・床 · テーマ床2,ST_IC_Definitions
 새벽 열차 여관 건축 도안,Dawn Train Inn Building Plan,暁列車の宿の建築図面,ST_IC_Definitions
 새벽 우유마차 못 없이 맞춘 지도 고리,A morning without milk.,ミルクなしの朝。,ST_IC_Definitions
 새벽 우유마차 반짝비늘 나침반,Morning milk car.,朝の牛乳車,ST_IC_Definitions
@@ -2936,6 +3031,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 새싹 도서관 손바닥 전병,The Library of the Army.,軍の図書館。,ST_IC_Definitions
 새싹 도서관 한철 박물함,The Library Museum.,図書館博物館です。,ST_IC_Definitions
 새싹볏용,Sproutcrest,若芽冠竜,ST_IC_Definitions
+새싹볏용 도감과 펫 일감 확인 지점으로 가기,Go to the spot for checking the sproutcrest codex and pet work,若芽冠竜の図鑑とペットの仕事を確認する場所へ行く,ST_IC_Quest
 새참 잔치 못 없이 맞춘 지도 고리,"Unfortunately, it is unfortunate to go on.",残念ながら続けるのは不幸です。,ST_IC_Definitions
 새참 잔치 반짝비늘 나침반,A very bright shade.,とても明るい影です。,ST_IC_Definitions
 새참 잔치 새벽 보온병,The Morning Fever.,朝の発熱,ST_IC_Definitions
@@ -3031,6 +3127,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 서릿돌 껍질,Stone shell.,石のシェル。,ST_IC_Definitions
 서릿빛 우유죽,Lighted Milk,明るいミルク,ST_IC_Definitions
 서비스 정의를 찾을 수 없습니다.,Service definition not found.,サービスの定義は見つかりません。,ST_IC_UI
+서쪽 담 아래에서 빛바랜 목걸이를 회수하기,Recover the faded necklace beneath the west wall,西の壁の下で色あせた首飾りを回収する,ST_IC_Quest
 서쪽 옛집,Old West House.,旧西の家。,ST_IC_Definitions
 서쪽 옛집 방문하기,Visit the Old West.,旧西を訪ねる。,ST_IC_Quest
 서출하 둥근비늘어,Rise to the round.,ラウンドに上がる。,ST_IC_Definitions
@@ -3059,6 +3156,9 @@ The closed destination is open by interaction with the field's warfstone.","目�
 선택한 모니터에서 지원하지 않는 해상도 또는 주사율입니다.,The selected monitor does not support this resolution or refresh rate.,選択したモニターは、この解像度または更新速度をサポートしていません。,ICDisplaySettings.cpp
 선택한 수량을 넣을 공간이 부족합니다.,Not enough space for the selected quantity.,選択した量に十分なスペースはありません。,ICInventoryComponent.cpp
 선택한 수량을 이동했습니다.,Transferred the selected quantity.,選択した量を転送します。,ICStorageWidget.cpp
+선택한 층 내부 보기,Show selected floor interior,選択した階の室内を表示,ST_IC_UI
+선택한 펫 돌보기,Care for selected pet,選んだペットのお世話,ST_IC_UI
+선택한 펫에게 수확 맡기기,Assign selected pet to harvest,選んだペットに収穫を任せる,ST_IC_UI
 선형 폭발,Line Explosion,ライン爆発,ST_IC_Definitions
 선형 폭발 효과,Line Explosion Effect,線爆発効果,ST_IC_Definitions
 선형 폭발의 피해·회복·상태 효과 수치입니다.,"Line Explosion: damage, healing and status effect values.",ライン爆発:損傷、癒し、状態効果の値。,ST_IC_Definitions
@@ -3091,11 +3191,16 @@ The closed destination is open by interaction with the field's warfstone.","目�
 설빙 잎사귀 우편함,Posts by Sunset.,Sunsetの記事一覧,ST_IC_Definitions
 설산,Snowy Mountains,雪山,DT_IC_AtlasRegion / ST_IC_Definitions
 설산 빙결 전나무 판재,Frostbound Fir Plank,氷雪モミの板材,ST_IC_Definitions
+설산 서리전나무,Frost Fir Timber,雪山の霜モミ材,ST_IC_Definitions
+설산 수역 A,Snowy Mountains Water Area A,雪山 水域A,ST_IC_Definitions
 설산 요리 도감 완성,The cooking is finished.,料理が終わった。,ST_IC_Definitions
 설산 용비늘,Sustainable Sustainable,持続可能 持続可能,ST_IC_Definitions
 설산 저녁 허브빵,The Dinner Bread.,夕食のパン。,ST_IC_Definitions
+설산 전나무 벌목,Cutting a Snowpeak Fir,雪山のモミの伐採,ST_IC_Definitions
 설산 채집 도감 완성,Completion of the collection.,コレクションの完成,ST_IC_Definitions
 설산 희귀 채집 표본,Rare collection sample.,珍しいコレクションサンプル,ST_IC_Definitions
+설원 고갯길 안내인,Guide on the winter pass.,雪原の峠道の案内人。,ST_IC_Definitions
+설원 공방 교대 작업자,Shift worker in the snow village workshop.,雪原の工房の交代作業員。,ST_IC_Definitions
 설원 난롯가 · 2인용 소파,The sofa for 2 people.,ソファーは2人。,ST_IC_Definitions
 설원 난롯가 · 계단,Snow Hearth · Stairs,雪原の炉辺・階段,ST_IC_Definitions
 설원 난롯가 · 난간,Snow Hearth · Railing,雪原の炉辺・手すり,ST_IC_Definitions
@@ -3126,12 +3231,16 @@ The closed destination is open by interaction with the field's warfstone.","目�
 설원 난롯가 · 책장,Snow Hearth · Bookcase,雪原の炉辺・本棚,ST_IC_Definitions
 설원 난롯가 · 침대,Snow Hearth · Bed,雪原の炉辺・ベッド,ST_IC_Definitions
 설원 난롯가 · 커튼,Snow Hearth · Curtain,雪原の炉辺・カーテン,ST_IC_Definitions
+설원 난롯가 · 테마바닥2,Snow Hearth · Theme floor 2,雪原の炉辺・床 · テーマ床2,ST_IC_Definitions
 설원 난롯가 건축 도안,Snow Hearth Building Plan,雪原の炉辺の建築図面,ST_IC_Definitions
 설원 마을,Snowfield Village,雪原の村,DT_IC_AtlasRegion / ST_IC_Definitions
+설원 마을 부속 수리 장인,Repair artisan of the snow village.,雪原の村の部品修理職人。,ST_IC_Definitions
+설원 마을 수역 A,Snowfield Village Water Area A,雪原の村 水域A,ST_IC_Definitions
 설원 마을 요리 도감 완성,The town’s cooking is finished.,町の料理が終わった。,ST_IC_Definitions
 설원 마을 용비늘,The town of Salmon.,サルモンの町。,ST_IC_Definitions
 설원 마을 채집 도감 완성,The town is finished.,町が終わった。,ST_IC_Definitions
 설원 마을 희귀 채집 표본,Rare towns in rare towns.,珍しい都市で珍しい都市。,ST_IC_Definitions
+설원 여관 요리사,Cook at the snow village inn.,雪原の宿屋の料理人。,ST_IC_Definitions
 설원 전나무 판재,Snowfield Fir Plank,雪原モミの板材,ST_IC_Definitions
 설정,Settings,設定,ICInputPresentation.cpp / ICSettingsLayout.cpp / ST_IC_UI
 설정 안내,Set up.,設定する,ICSettingsLayout.cpp
@@ -3140,7 +3249,6 @@ The closed destination is open by interaction with the field's warfstone.","目�
 설치,Installation,インストール,ICPlayerHouseWidget.cpp
 설치 가능,Possible installation.,可能な設置,ICPlayerHouseWidget.cpp
 설치한 부품이나 가구를 조준하세요.,Installed parts or furniture.,設置された部品や家具,ICPlayerHouseWidget.cpp
-설치할 물건을 제작하거나 가방에 넣어 주세요.,Make the stuff to install or put it in the bag.,物件をインストールするか、バッグに置くか。,ICPlayerHouse.cpp
 설탕눈 우유크림,Sugar Eye Milk,砂糖眼のミルク,ST_IC_Definitions
 섬광 베기,Flash Slash,フラッシュスラッシュ,ST_IC_Definitions
 섬광 베기 효과,Flash Slash Effect,フラッシュスラッシュ効果,ST_IC_Definitions
@@ -3240,6 +3348,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 성담 새순결 · 특급,Castlewall Bud Gem · Exquisite,城壁の若芽晶・特級,ST_IC_Definitions
 성담 새순결 · 희귀,Castlewall Bud Gem · Rare,城壁の若芽晶・希少,ST_IC_Definitions
 성루 순찰궁,The St. Patrol Palace.,聖パトロール宮殿,ST_IC_Definitions
+성문 기사,Gate Knight,城門の騎士,ST_IC_Definitions
 성문 껍질째 황제 꽃비늘어 가마찜,"The Emperor's Flowers, The Emperor's Flowers",皇帝の花、皇帝の花,ST_IC_Definitions
 성문 밀랍 봉인 산물지도,and the worship of the worship.,礼拝の礼拝である。,ST_IC_Definitions
 성문 비바람 서약 인장,The promise of the promise.,約束の約束。,ST_IC_Definitions
@@ -3274,10 +3383,11 @@ The closed destination is open by interaction with the field's warfstone.","目�
 성장의 서 · 지력,The growth of intelligence.,知能の成長。,ST_IC_Definitions
 성장의 서 · 체력,Growth of strength.,強さの成長。,ST_IC_Definitions
 성장의 서 · 힘,The strength of growth.,成長の強さ。,ST_IC_Definitions
+세 사람이 만든 선반,A Shelf Built by Three,三人で作った棚,ST_IC_Quest
 세 어종 부두전골,Three kinds of cells.,3種類の細胞,ST_IC_Definitions
-세계지도,World Map,世界地図,ICCodexMenuWidget.cpp
-세계지도 · 버전 3 · 지역 이름 표시,World Map · Version 3 · Region Names,世界地図 · バージョン3 · 地域名表示,ICMapWidget.cpp
+세계지도,World Map,世界地図,ICCodexMenuWidget.cpp / ST_IC_UI
 세실,Sessions,セッション,ST_IC_Definitions
+세실의 진료소 앞 배식 자리로 가기,Go to the serving spot outside Cecile’s clinic,セシルの診療所の前にある配膳場所へ行く,ST_IC_Quest
 셰이딩 품질,Shading Quality,Shading 品質,ICSettingsLayout.cpp
 소,Cow,牛,ST_IC_Definitions
 소고기,Sweaters,スウェーター,ST_IC_Definitions
@@ -3295,10 +3405,13 @@ The closed destination is open by interaction with the field's warfstone.","目�
 소뿔 깎임,Cut the corner.,角を切る。,ST_IC_Definitions
 소용돌이의 사슬,Vortex Drag,渦の鎖,ST_IC_Definitions
 소파,Sofa,ソファー,ICPlayerHouseWidget.cpp
+손 잡아도 되는 날,The Day I Can Hold Your Hand,手をつないでもいい日,ST_IC_Quest
+손금에 맞춘 자루,A Handle Fitted to His Palm,手のひらに合う柄,ST_IC_Quest
 손돌 치유봉,Healing of the hand.,手の癒し。,ST_IC_Definitions
 손돌 치유봉 제작,Healing of the hand.,手の癒し。,ST_IC_Definitions
 손바닥 보리전,The handhead.,ハンドヘッド,ST_IC_Definitions
 손에 맞아야 마법이지,Magical in hand.,手で魔法。,ST_IC_Quest
+손에 잡히는 첫 무기,The First Weapon in My Hands,この手に持つ最初の武器,ST_IC_Quest
 손잡이,The Handheld,ハンドハンド,ST_IC_Definitions
 손잡이 길이는 본인이,The handheld itself.,管理者自体。,ST_IC_Quest
 솔숲 철빛 조각,The iron shade.,鉄の影。,ST_IC_Definitions
@@ -3360,6 +3473,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 수문 그늘나무 목재,The shadow tree.,影の木。,ST_IC_Definitions
 수문 납작자수정,Replacement of the port.,港の置き換え,ST_IC_Definitions
 수문 녹청석,The GREEN.,グリーン,ST_IC_Definitions
+수문 농사꾼,Sluice Farmer,水門を管理する農夫,ST_IC_Definitions
 수문 모양 달걀빵,Egg bread.,卵パン,ST_IC_Definitions
 수문 얼룩잎치,Closed leaves.,閉じた葉。,ST_IC_Definitions
 수문 연잎,Closed leaves.,閉じた葉。,ST_IC_Definitions
@@ -3368,6 +3482,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 수문 청옥 · 특급,Excerpted Special,特別解説,ST_IC_Definitions
 수문 청옥 · 희귀,The Rare Rare.,珍しいのは珍しい。,ST_IC_Definitions
 수박 껍질해초 냉국,Cold Cold Cold Cold,寒い寒い寒い,ST_IC_Definitions
+수역별 출현 시간 · 낚시 성공 시 확률,Water and active hours · odds per successful catch,水域別の出現時間・釣り成功時の確率,ST_IC_UI
 수정 깃궁,Repair of the flag.,国旗の修理,ST_IC_Definitions
 수정 깃궁 제작,Replacement of the flag.,旗を置き換える。,ST_IC_Definitions
 수직 동기화,Vertical Sync,垂直シンク,ICSettingsLayout.cpp
@@ -3376,6 +3491,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 수호의 방패 지속 효과,Guardian Shield Persistent Effect,ガーディアン・シールド 持続効果,ST_IC_Definitions
 수호의 방패 효과,Guardian Shield Effect,ガーディアン・シールド効果,ST_IC_Definitions
 수호의 방패의 피해·회복·상태 효과 수치입니다.,"Guardian Shield: damage, healing and status effect values.",ガーディアン・シールド:損傷、癒し、状態効果の値。,ST_IC_Definitions
+순찰 기사,Patrol Knight,巡回の騎士,ST_IC_Definitions
 숨 막는 꽃가루,Choking Pollen,息詰まる花粉,ST_IC_Definitions
 숨겨진 상태 효과 {0}개,Hidden state effect. {0}Dogs,隠された国家効果 {0}犬,ICCharacterStatusWidget.cpp
 숨은 다락의 달콤빵,The Hidden Floor Sweet.,隠れた床は甘い。,ST_IC_Definitions
@@ -3442,6 +3558,8 @@ The closed destination is open by interaction with the field's warfstone.","目�
 시골 마을 활 제작법. 재료와 제작 시간은 DT에서 변경할 수 있습니다.,Village Bow Recipe. Ingredients and crafting time can be changed in the DT.,Village Bow Recipe. 成分と作り時間はDTで変更することができます。,ST_IC_Definitions
 시골마을,Country Village,のどかな村,DT_IC_AtlasRegion
 시골마을 · 내 집으로 이동,Returning to your village home,田舎の村の自宅へ移動,ST_IC_UI
+시골마을 수역 A,Country Village Water Area A,田舎の村 水域A,ST_IC_Definitions
+시골마을 수역 B,Country Village Water Area B,田舎の村 水域B,ST_IC_Definitions
 시골마을 요리 도감 완성,Completed rural cuisine.,完成した農村料理。,ST_IC_Definitions
 시골마을 용비늘,the rural town.,田舎の町。,ST_IC_Definitions
 시골마을 채집 도감 완성,Completion of the village.,村の完成。,ST_IC_Definitions
@@ -3476,6 +3594,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 시골의 아침 · 책장,Country Morning · Bookcase,田園の朝・本棚,ST_IC_Definitions
 시골의 아침 · 침대,Country Morning · Bed,田園の朝・ベッド,ST_IC_Definitions
 시골의 아침 · 커튼,Country Morning · Curtain,田園の朝・カーテン,ST_IC_Definitions
+시골의 아침 · 테마바닥2,Country Morning · Theme floor 2,田園の朝・床 · テーマ床2,ST_IC_Definitions
 시골의 아침 건축 도안,Country Morning Building Plan,田園の朝の建築図面,ST_IC_Definitions
 시나리오 방문 지점 정의. 실제 좌표와 방문 액터는 별도 배치 필요.,The real coordinates and the visit actors need separate placement.,実際のコーディネートと訪問者には別々の配置が必要です。,ST_IC_Definitions
 시야 거리,View Distance,距離を見る,ICSettingsLayout.cpp
@@ -3485,7 +3604,23 @@ The closed destination is open by interaction with the field's warfstone.","目�
 시작 레시피 정의를 찾을 수 없습니다.,Starting recipe definition not found.,レシピの定義は見つかりません。,ST_IC_UI
 시작 보상 데이터가 없습니다. DT_IC_CreationOptions를 확인하세요.,Starting reward data is missing. Check DT_IC_CreationOptions.,スタート 報酬データが欠けています. DT_IC_CreationOptions をチェックします。,ST_IC_UI
 시작 인물 정보 정의를 찾을 수 없습니다.,Starting character information not found.,スタートキャラクター情報は見つかりません。,ST_IC_UI
+시작 주택,Starter cottage,初期の家,ST_IC_UI
+시작 주택 · 나무 계단,Starter cottage · Wood stairs,初期の家 · 木の階段,ST_IC_Definitions
+시작 주택 · 나무 바닥,Starter cottage · Wood floor,初期の家 · 木床,ST_IC_Definitions
+시작 주택 · 넓은 나무 바닥,Starter cottage · Wide wood floor,初期の家 · 幅広の木床,ST_IC_Definitions
+시작 주택 · 넓은 돌 지반,Starter cottage · Wide stone foundation,初期住宅 · 広い石の基礎,ST_IC_Definitions
+시작 주택 · 모서리 기둥,Starter cottage · Corner post,初期住宅 · 隅柱,ST_IC_Definitions
+시작 주택 · 박공지붕,Starter cottage · Gabled roof,初期の家 · 切妻屋根,ST_IC_Definitions
+시작 주택 · 벽 랜턴,Starter cottage · Wall lantern,初期住宅 · 壁掛けランタン,ST_IC_Definitions
+시작 주택 · 외벽,Starter cottage · Exterior wall,初期の家 · 外壁,ST_IC_Definitions
+시작 주택 · 창문 벽,Starter cottage · Window wall,初期の家 · 窓付きの壁,ST_IC_Definitions
+시작 주택 · 천장 랜턴,Starter cottage · Ceiling lantern,初期住宅 · 天井ランタン,ST_IC_Definitions
+시작 주택 · 현관문,Starter cottage · Front door,初期の家 · 玄関扉,ST_IC_Definitions
+시작 주택의 건축 부품을 불러오지 못했어요.,Could not load the starter cottage parts.,初期の家の建築パーツを読み込めませんでした。,ST_IC_UI
 시작하기,Start,スタート,ICQuestMenuWidget.cpp
+시장 안내원,Market Guide,市場の案内係,ST_IC_Definitions
+시장 운반꾼,Market Porter,市場の荷運び人,ST_IC_Definitions
+시장 점원,Market Clerk,市場の店員,ST_IC_Definitions
 시전자 자신에게 사용할 수 없습니다.,This skill cannot target its caster.,このスキルはカスターをターゲットにすることはできません。,ST_IC_UI
 시전자가 없습니다.,The caster is missing.,カステルが欠けている。,ST_IC_UI
 식은 돌샘 파수대 못 없이 맞춘 지도 고리,"It is not a stone, it is a stone, it is a stone.",それは石ではなく、石です。,ST_IC_Definitions
@@ -3552,20 +3687,25 @@ The closed destination is open by interaction with the field's warfstone.","目�
 심해 산호 도서관 · 책장,Coral Library · Bookcase,珊瑚図書館・本棚,ST_IC_Definitions
 심해 산호 도서관 · 침대,Coral Library · Bed,珊瑚図書館・ベッド,ST_IC_Definitions
 심해 산호 도서관 · 커튼,Coral Library · Curtain,珊瑚図書館・カーテン,ST_IC_Definitions
+심해 산호 도서관 · 테마바닥2,Coral Library · Theme floor 2,珊瑚図書館・床 · テーマ床2,ST_IC_Definitions
 심해 산호 도서관 건축 도안,Coral Library Building Plan,珊瑚図書館の建築図面,ST_IC_Definitions
 쐐기꼬리 만새기,Smoothie Smoothie.,スモーティースモーティー,ST_IC_Definitions
 쓰러졌습니다,You Have Fallen,あなたが落ちた,ST_IC_UI
 씨앗 1개를 사용해 이 칸의 중앙에 심습니다.,Use one seed to plant at the centre of this plot.,1個の種子を使用して、この草の中心に植える。,ICLifeWidgets.cpp
 씨앗 상점,Seeds Shop,種子店,ICLifeWidgets.cpp / ST_IC_Definitions
+씨앗은 눈치가 없다,Seeds Can’t Take a Hint,種は気を利かせない,ST_IC_Quest
 씨앗을 심을 수 있는 밭이 아닙니다.,It is not a seed that can be planted.,植えられる種子ではありません。,ICLifeActor.cpp
 씨앗을 심지 못했습니다. 밭과 씨앗을 확인하고 다시 시도해 주세요.,Check the fields and seeds and try again.,フィールドや種子をチェックし、また試してみてください。,ICLifeActor.cpp
 아델린,by ADELIN,アデリン,ST_IC_Definitions
+아델린에게 장날 초대장 이야기 듣기,Talk to Adeline about the market invitation,アデリンから市の招待状について話を聞く,ST_IC_Quest
 "아델린은 장날, 미레아는 수리 뒤, 세실은 진료를 마친 저녁, 이벨은 해 질 녘을 골랐어. 다들 자기 입으로 말하니까 한결 쉬웠네. 도와줘서 고마워.","Adeline was a day, Miriam was repaid, Cecil was a night after the treatment, and Ebel chose a sunny cloth. Everyone said it was easy because it was easy. thank you for helping.",アデリンは一日だった、ミリアムは返済され、セシルは治療後一晩だった、そしてエベルは太陽の服を選んだ。,ST_IC_Dialogue
 아래 세부 품질을 한 번에 변경합니다. 개별 변경 시 사용자 지정으로 표시됩니다.,Change the quality options below together. Individual changes select Custom.,下の品質オプションを組み合わせて変更します. 個々の変更を選択 Custom.,ICSettingsLayout.cpp
 아랫다리 밑 넓어진 하천,A thousand feet below.,千フィート下。,ST_IC_Definitions
+아렌,Aren,アレン,ST_IC_Definitions
 아무 말 없이 쉬고 싶으면 그래도 돼. 네가 편히 기댈 곳 하나쯤은 되어 주고 싶어.,"If you want to rest without saying anything, I want to be a place where you can rely.",何も言わずにリラックスしたいなら、信頼できる場所になりたい。,ST_IC_Dialogue
 아무거나 많이 따면 버리게 돼요. 노란 들풀하고 숲버섯을 두 개씩 부탁해요.,"You can take a lot of money, please take two yellow shells and two woods.",お金をたくさん取ることができますので、2つの黄色いシェルと2つの森を取ってください。,ST_IC_Dialogue / ST_IC_Quest
 아무것도 낚지 못했습니다. 다시 시도할 수 있습니다.,You caught nothing. You can try again immediately.,何もしない! すぐに再度試してみる。,ICLifeActor.cpp
+아무도 대답하지 않는 문에 조용히 먼저 손을 들어 두드리는 반친구,A classmate who quietly knocks first when no one answers the door.,誰も応じない扉を、静かに真っ先にノックするクラスメイト。,ST_IC_Definitions
 아이템 또는 수량을 확인하세요.,Check the system or quantity.,システムや量をチェックします。,ICShopSubsystem.cpp
 아이템 보호막의 기준 능력치를 계산할 수 없습니다.,Unable to calculate the item's shield scaling stat.,アイテムのシールドスケール状態を計算できない。,ST_IC_UI
 아이템 사용 완료,Item used.,使われた項目,ST_IC_UI
@@ -3633,6 +3773,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 양배추 씨앗,Cabbage Seeds,ケーブル種子,ST_IC_Definitions
 양배추 씨앗. 작물을 심는 데 사용하는 씨앗.,Cabbage Seeds. Seeds used to plant crops.,種子は、種子を植えるために使われた種子です。,ST_IC_Definitions
 양배추 잎봉지 보리찜,Looking for the sheet.,紙を探している。,ST_IC_Definitions
+양우리 구리장식,Copper Flock Charm,羊小屋の銅飾り,ST_IC_Definitions
 양우리 보리,I see.,見る。,ST_IC_Definitions
 양우리 보리 A,I see a.,Aを見る。,ST_IC_Definitions
 양우리 보리 B,The Bory B.,ボーリーB,ST_IC_Definitions
@@ -3659,6 +3800,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 양철 해바라기 씨앗 S,The seed S.,種子 S,ST_IC_Definitions
 양철 해바라기 씨앗 교환,Exchanges of seeds.,種子交換。,ST_IC_Definitions
 양털,Wool,ウォール,ST_IC_Definitions
+양털 실잠금,Wool Thread Clasp,羊毛糸の留め具,ST_IC_Definitions
 양털 안감천,Lined Wool Weave,裏地付き羊毛布,ST_IC_Definitions
 양털 천,A Thousand Hair,千頭髪,ST_IC_Definitions
 양털 품평회 못 없이 맞춘 지도 고리,"Unfortunately, without a craving.",残念ながら、欲望なし。,ST_IC_Definitions
@@ -3669,9 +3811,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 양털 품평회 토박이 모둠찜,The shadows of darkness.,暗闇の影。,ST_IC_Definitions
 양털 품평회 한밤 별자리 부채,The night of the star.,星の夜。,ST_IC_Definitions
 얕은물 진주,and the water.,そして水。,ST_IC_Definitions
-어느새 3년이라는 시간이 흘렀다.,Three years have passed.,3年が過ぎた。,DT_IC_Prologue
 어둠에서도 상인을 구분할 수 있게 빛나는 천 표찰입니다.,A thousand signs that shine in the dark to distinguish the merchant.,暗闇の中で輝く千の兆候が、商人を区別する。,ST_IC_Definitions
-"어디선가 봤던 숲과 하늘, 그리고 사람을 공격하는 낯익은 드래곤들까지.","Where they saw the forest and heaven, and the strangers who attacked humans, even the dragons.",彼らは森と天と、人々を攻撃した見知らぬ人々、そしてドラゴンたちを見た。,DT_IC_Prologue
 어린 대순 무침,The child is unclean.,子供は不清い。,ST_IC_Definitions
 어서 오세요. 필요한 게 있으세요?,"Come, do you need something?",来て、何か必要か?,ST_IC_Dialogue
 어서 오세요. 필요한 물건이 있나요?,Welcome! Is there anything you need?,こんにちは!必要なものはありますか?,ST_IC_Dialogue
@@ -3806,6 +3946,8 @@ The closed destination is open by interaction with the field's warfstone.","目�
 여관주인 : 친구3이 앞마당을 쓸었어. 무슨 흔적을 봤는지 물어봐 줄래?,"I'm in the front hall, ask what you've seen the trace?",前のホールにいるので、何の足跡を見たのかと聞かれます。,ST_IC_Dialogue
 "여관주인 호감도 +30, 친구3 호감도 +20.","The hosts are pleasant +30, friends3 pleasant +20.","ホストは快適 +30, 友人3 快適 +20.",ST_IC_Definitions
 여관주인과 이야기하기,Talk to the hostel.,ホステルで話す。,ST_IC_Quest
+여기까지 데려와 줘서,Thank You for Bringing Me This Far,ここまで連れてきてくれて,ST_IC_Quest
+"여기서 계속 살아야 한다면, 우선 지낼 곳부터 필요했다.","If I was going to live here, the first thing I needed was somewhere to stay.",ここで暮らしていくなら、まずは住む場所が必要だった。,ST_IC_UI
 여기서 너랑 함께할 수 있어서 정말 좋아. 앞으로도 웃을 일 많이 만들자. 내가 옆에 있을게!,I'm so happy to be here with you. let's make a lot of laughter in the future. I'm going to be next to you!,私はあなたと一緒にここにいることをとても嬉しく思います. 将来、たくさんの笑いをしよう. 私はあなたのそばにいるつもりです!,ST_IC_Dialogue
 여기서 너를 만난 건 참 다행이야. 네가 믿어 준 만큼 나도 네 곁을 지켜 주고 싶어.,I am so happy to have met you here.I want to keep you as much as you believe.,ここであなたに会ってくれてとても嬉しいです、あなたが信じているほどあなたを守りたいです。,ST_IC_Dialogue
 여로의 장검,The Wizard.,魔法使い,ST_IC_Definitions
@@ -3825,6 +3967,8 @@ The closed destination is open by interaction with the field's warfstone.","目�
 여린보리용,Barleyshoot,若麦竜,ST_IC_Definitions
 여명 발걸음,Dawnstep,暁の歩み,ST_IC_Definitions
 여성,Female,女性,ST_IC_UI
+여왕님 말고 아델린,"Adeline, Not Your Majesty",陛下ではなくアデリン,ST_IC_Quest
+여울 노끈추,Riffle Twine Sinker,瀬の紐おもり,ST_IC_Definitions
 여울 모래 파인애플,The sand pineapple,砂のピネープル,ST_IC_Definitions
 여울 모래 파인애플 A,The Sand Pineapple A,サンドピネープルA,ST_IC_Definitions
 여울 모래 파인애플 B,The Sand Pineapple B,砂のピネープルB,ST_IC_Definitions
@@ -3884,12 +4028,15 @@ The closed destination is open by interaction with the field's warfstone.","目�
 연속 화살,Rapid Arrows,速い到着,ST_IC_Definitions
 연속 화살 효과,Rapid Arrows Effect,速い効果を発揮,ST_IC_Definitions
 연속 화살의 피해·회복·상태 효과 수치입니다.,"Rapid Arrows: damage, healing and status effect values.",迅速な到着:損傷、癒し、状態効果の値。,ST_IC_Definitions
+연잎 납작패,Lotus Leaf Token,蓮の葉の平札,ST_IC_Definitions
 연잎 찰떡,The leaf shrink.,葉が縮小。,ST_IC_Definitions
 연잎 콩밥꾸러미,Sweated beans.,スイートベンダー,ST_IC_Definitions
 연잎에 누른 메기찜,Toughened Laminated Safety Glass.,ラミネートセキュリティガラス,ST_IC_Definitions
 연줄기용,Lotusstem,蓮茎竜,ST_IC_Definitions
+연휘,Yeonhwi,ヨンフィ,ST_IC_Definitions
 열기 품은 풀씨,"Open the hand, Mr.",手を開け、先生。,ST_IC_Definitions
 열대 숲,Tropical Forest,熱帯林,DT_IC_AtlasRegion / ST_IC_Definitions
+열대 숲 수역 A,Tropical Forest Water Area A,熱帯の森 水域A,ST_IC_Definitions
 열대 숲 요리 도감 완성,Tropical Forest Cooking Completed,熱帯森林料理の完成,ST_IC_Definitions
 열대 숲 용비늘,The tropical forest.,熱帯森林です。,ST_IC_Definitions
 열대 숲 채집 도감 완성,Tropical forest collection completed.,熱帯森林収集が完了。,ST_IC_Definitions
@@ -3909,6 +4056,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 열암 잎사귀 우편함,Posts of Cancer,がんのポスト,ST_IC_Definitions
 열어 둔 포탈이 있는 지역에서 추적할 수 있습니다.,You can track in regions with an activated portal.,ポータルを開放した地域で探索できます。,ICPetActivitiesWidget.cpp
 염분샘 점무늬어,Sweaters of Sweaters,スウェーターのスウェーター,ST_IC_Definitions
+영애의 여동생,The Lady's Younger Sister,令嬢の妹,ST_IC_Definitions
 영웅 소문의 주인공,The heroic rumor.,英雄的な噂。,ST_IC_Quest
 영웅 소문의 주인공 · ACTIVE,The Hero of the Rumors · Active,噂のヒーロー · アクティブ,ST_IC_Definitions
 영웅 소문의 주인공 · OBJECTIVE,The Hero of the Rumors · Objective,噂のヒーロー · 目標,ST_IC_Definitions
@@ -3916,10 +4064,13 @@ The closed destination is open by interaction with the field's warfstone.","目�
 영웅 소문의 주인공 · READY,The Hero of the Storytelling Ready,ストーリーストーリーのヒーロー準備,ST_IC_Definitions
 영웅 소문의 주인공 보상,The Hero of the Rumors.,噂のヒーロー。,ST_IC_Definitions
 영주성,Lord’s Castle,領主の城,DT_IC_AtlasRegion / ST_IC_Definitions
+영주성 너머의 빈 마을에서 다음 길을 찾아보자.,Continue beyond Royal City and find the route through the abandoned village.,領主城の先にある廃村で、次の道を探そう。,ST_IC_Quest
 영주성 방향 경계,The forever direction.,永遠の方向。,ST_IC_Definitions
 영주성 방향 경계 방문하기,Visit the forever direction.,永遠の方向を訪れる。,ST_IC_Quest
+영주성 수역 A,Lord’s Castle Water Area A,領主の城 水域A,ST_IC_Definitions
 영주성 요리 도감 완성,Eternal cooking is finished.,永遠の料理が終わった。,ST_IC_Definitions
 영주성 용비늘,The perpetual.,永遠のもの。,ST_IC_Definitions
+영주성 워프 돌 활성화,Activate the Royal City warp stone,領主城のワープ石を起動する,ST_IC_Quest
 영주성 장미관 · 2인용 소파,The Roosevelt Sofa for 2 people,ルーズベルト ソファー 2 人,ST_IC_Definitions
 영주성 장미관 · 계단,Rose Manor · Stairs,薔薇の館・階段,ST_IC_Definitions
 영주성 장미관 · 난간,Rose Manor · Railing,薔薇の館・手すり,ST_IC_Definitions
@@ -3950,9 +4101,15 @@ The closed destination is open by interaction with the field's warfstone.","目�
 영주성 장미관 · 책장,Rose Manor · Bookcase,薔薇の館・本棚,ST_IC_Definitions
 영주성 장미관 · 침대,Rose Manor · Bed,薔薇の館・ベッド,ST_IC_Definitions
 영주성 장미관 · 커튼,Rose Manor · Curtain,薔薇の館・カーテン,ST_IC_Definitions
+영주성 장미관 · 테마바닥2,Rose Manor · Theme floor 2,薔薇の館・床 · テーマ床2,ST_IC_Definitions
 영주성 장미관 건축 도안,Rose Manor Building Plan,薔薇の館の建築図面,ST_IC_Definitions
+영주성 집사,Castle Butler,領主城の執事,ST_IC_Definitions
 영주성 채집 도감 완성,The end-to-end collection is completed.,最終回のコレクションが完了。,ST_IC_Definitions
+영주성 하녀 1,Castle Maid 1,領主城のメイド1,ST_IC_Definitions
+영주성 하녀 2,Castle Maid 2,領主城のメイド2,ST_IC_Definitions
 영주성 희귀 채집 표본,Rare ordinary sample.,珍しい普通のサンプル。,ST_IC_Definitions
+영주성까지 여행하고 마을 입구의 워프 돌을 활성화하자.,Travel to Royal City and activate the warp stone at the town entrance.,領主城まで旅をして、町の入口にあるワープ石を起動しよう。,ST_IC_Quest
+영주성에 도착하기,Arrival at Royal City,領主城への到着,ST_IC_Quest
 영주성으로 향하는 길,The way to the eternity.,永遠への道。,ST_IC_Quest
 영주성으로 향하는 길 · ACTIVE,The path to the active.,アクティブへの道,ST_IC_Definitions
 영주성으로 향하는 길 · OFFER,The way to Eternity · OFFER,永遠への道 オファー,ST_IC_Definitions
@@ -3992,6 +4149,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 옛 엘프 정원관 · 책장,Elven Garden Hall · Bookcase,エルフの庭館・本棚,ST_IC_Definitions
 옛 엘프 정원관 · 침대,Elven Garden Hall · Bed,エルフの庭館・ベッド,ST_IC_Definitions
 옛 엘프 정원관 · 커튼,Elven Garden Hall · Curtain,エルフの庭館・カーテン,ST_IC_Definitions
+옛 엘프 정원관 · 테마바닥2,Elven Garden Hall · Theme floor 2,エルフの庭館・床 · テーマ床2,ST_IC_Definitions
 옛 엘프 정원관 건축 도안,Elven Garden Hall Building Plan,エルフの庭館の建築図面,ST_IC_Definitions
 옛 엘프길 갓 잡은 사라진 편지 둥근비늘어 구이,The Old Elf Gets Lost Letter,古いエルフが失われた手紙を受け取る,ST_IC_Definitions
 옛 엘프길 다섯 약속 인형,The Old Elf Five Promised Puppies,原題:The Old Elf Five Promised Puppies,ST_IC_Definitions
@@ -4000,11 +4158,14 @@ The closed destination is open by interaction with the field's warfstone.","目�
 옛 엘프길 수놓은 모종 주머니,The old Elf pocket.,古い11ポケット。,ST_IC_Definitions
 옛 엘프길 여행 상인 다층 상자,Old Elf Road Travel Shop Multi-storey Box,古いエルフ・ロード・トラベル・ショップ マルチストア・ボックス,ST_IC_Definitions
 옛 엘프길 조용한 축음 오르골,Old Elf Silent Orgasm,古いエルフ 静かなオーガズム,ST_IC_Definitions
+옛 장부의 집 번호,The House Number in the Old Ledger,古い帳簿の家番号,ST_IC_Quest
 옛집 서랍,Old house closet.,古い家のクローゼット。,ST_IC_Definitions
 옛집 서랍에서 찾은 목걸이. 전직 용사에게 돌려주자.,The gardens found in the old box. let us return to the old brave.,古い箱の中にある庭園は、古い勇気の箱に戻ります。,ST_IC_Definitions
 옛집 저장고 절임,Ancient house and shelter.,古い家と避難所。,ST_IC_Definitions
 "오, 왔구나! 너랑 얘기하면 시간 가는 줄 모르겠다니까.","I don't know if I'm talking to you, I don't know if it's time.",話しているかどうかはわかりませんが、時間があるかどうかはわかりません。,ST_IC_Dialogue
-오늘도 평소와 다름없는 하루가 시작된다.,Today begins a normal and unusual day.,今日は普通の日が始まります。,DT_IC_Prologue
+오늘 번 돈,What We Earned Today,今日稼いだお金,ST_IC_Quest
+오늘 이미 돌봤거나 지금 돌볼 수 없는 펫입니다.,This pet was already cared for today or is unavailable.,今日はすでにお世話したか、現在お世話できないペットです。,ST_IC_UI
+오늘도 그 대출금을 갚으러 간다,"Today, I'm heading out to make another payment.",今日も借りたお金を返しに行く。,ST_IC_UI
 오늘은 좀 더 있다 가도 돼. 너랑은 조용히 같이 있기만 해도 편하거든.,"Today you can have a little more to go, even if you are quiet with you.",今日、あなたは、あなたと一緒に静かにいっても、もう少し行くことができます。,ST_IC_Dialogue
 오디오,Audio,オーディオ,ICSettingsLayout.cpp
 오래 끓인 달걀우유죽,Long cooked eggs.,長く煮た卵。,ST_IC_Definitions
@@ -4135,6 +4296,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 왕녀의 마지막 점검 · OFFER,The Queen's Last Check · Offer,女王の最後のチェック · オファー,ST_IC_Definitions
 왕녀의 마지막 점검 · READY,The Queen's Last Check · Ready,女王の最後のチェック · 準備完了,ST_IC_Definitions
 왕녀의 마지막 점검 보상,The Queen's Last Inspection Award,女王最後の検査賞,ST_IC_Definitions
+왕녀의 못 꾸러미,The Princess’s Bundle of Nails,王女の釘の包み,ST_IC_Quest
 왕녀의 우아한 선물,The Queen’s Gift.,女王の贈り物,ST_IC_Quest
 왕녀의 우아한 선물 · ACTIVE,The Queen's elegant gift · Active,女王のエレガントな贈り物 · アクティブ,ST_IC_Definitions
 왕녀의 우아한 선물 · OFFER,The Queen’s Gift,女王の贈り物,ST_IC_Definitions
@@ -4165,6 +4327,9 @@ The closed destination is open by interaction with the field's warfstone.","目�
 왕실 한라봉나무 씨앗 R,The royal seed R.,王様の種子R。,ST_IC_Definitions
 왕실 한라봉나무 씨앗 S,The Royal Seed S.,ロイヤル種子S。,ST_IC_Definitions
 왕실 한라봉나무 씨앗 교환,The Royal Seed Exchange.,皇室種子交換。,ST_IC_Definitions
+외곽 밭지기,Outskirts Crop Tender,郊外の畑番,ST_IC_Definitions
+외곽 수문 농사꾼,Outskirts Sluice Farmer,郊外の水門農家,ST_IC_Definitions
+외곽 출하 농사꾼,Outskirts Shipping Farmer,郊外の出荷農家,ST_IC_Definitions
 외벽 향초꽃,External Wall Flowers,外壁の花,ST_IC_Definitions
 외줄밀,Einkorn,エインコーン,ST_IC_Definitions
 외줄밀 납작빵,Einkorn Flatbread,フラットブレイド,ST_IC_Definitions
@@ -4183,6 +4348,8 @@ The closed destination is open by interaction with the field's warfstone.","目�
 외항 아침 첫 숟갈,The first day of the morning.,朝の最初の日。,ST_IC_Definitions
 외항 안개걸이 향낭,External clouds.,外部の雲,ST_IC_Definitions
 외항 잎사귀 우편함,External postcard.,外部ポストカード,ST_IC_Definitions
+외형을 고른 뒤 바꿀 벽이나 지붕을 클릭하세요.,Select a finish and click the wall or roof section.,外観を選び、変更する壁や屋根の部品をクリックしてください。,ST_IC_UI
+외형을 변경했습니다.,Finish changed.,外観を変更しました。,ST_IC_UI
 "왼쪽 아래에서 HP·MP·SP를 확인하세요. HP는 생명력, MP는 스킬에 필요한 마력, SP는 생활 활동에 필요한 기력입니다.","Check HP, MP and SP at the bottom of the left. HP is the vitality, MP is the ability required for skills, and SP is the ability required for life activities.",HPは生命力、MPはスキルに必要な能力、SPは生活活動に必要な能力です。,ICControlGuide.cpp
 왼쪽에서 항목을 고르면 자세한 설명이 표시됩니다.,"If you select the item on the left, a detailed description will be displayed.",左側の項目を選択すると、詳細な説明が表示されます。,ICSettingsLayout.cpp
 "요구 능력치 {0}  {1} / {2}
@@ -4196,11 +4363,15 @@ The closed destination is open by interaction with the field's warfstone.","目�
 요리하기,cooking,料理,ICInteractionActor.cpp
 욕조,The bathroom,バスルーム,ST_IC_Definitions / ST_IC_UI
 욕조에서 씻기,Washing in the bathroom.,トイレで洗う。,ST_IC_UI
+용사와 동료의 관계 이야기 자리로 가기,Go to the conversation spot for the hero and his companions,勇者と仲間たちとの関係について話す場所へ行く,ST_IC_Quest
+용사와 마법사에게 친구들이 온 일을 알리기,Tell the hero and the mage that your friends arrived,友達が来たことを勇者と魔法使いに伝える,ST_IC_Quest
 용사파티 구성원 2명: 파티 전체 물리·마법 공격력 +10%. 트리플과 중복되지 않습니다.,Two Hero Party members: party physical and magic attack +10%. Does not stack with Triple.,2 ヒーローパーティーメンバー:パーティーの物理的および魔法の攻撃 +10% は、トリプルとストックしない。,ST_IC_Definitions
 용사파티 구성원 3명 이상: 파티 전체 물리·마법 공격력 +30%. 더블을 대체합니다.,At least three Hero Party members: party physical and magic attack +30%. Replaces Double.,少なくとも3人のヒーローパーティーメンバー:パーティーの物理的および魔法の攻撃 +30%。,ST_IC_Definitions
 용사파티 더블,Hero Party Double,ヒーローパーティーダブル,ST_IC_Definitions
 용사파티 트리플,Hero Party Triple,ヒーローパーティー トリプル,ST_IC_Definitions
 용암 협곡,Lava Gorge,溶岩峡谷,DT_IC_AtlasRegion / ST_IC_Definitions
+용암 협곡 그을린 목재,Charred Ravine Timber,溶岩峡谷の焦げ木材,ST_IC_Definitions
+용암 협곡 수역 A,Lava Canyon Water Area A,溶岩峡谷 水域A,ST_IC_Definitions
 용암 협곡 요리 도감 완성,The canyon cooking is completed.,カニオン料理が完了。,ST_IC_Definitions
 용암 협곡 용비늘,Canadian Canyon.,カナダのカニオン,ST_IC_Definitions
 용암 협곡 채집 도감 완성,Closed Closed Closed Closed,閉じる 閉じる 閉じる,ST_IC_Definitions
@@ -4234,6 +4405,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 용암 협곡 흑요 작업실 · 책장,Obsidian Studio · Bookcase,黒曜石工房・本棚,ST_IC_Definitions
 용암 협곡 흑요 작업실 · 침대,Obsidian Studio · Bed,黒曜石工房・ベッド,ST_IC_Definitions
 용암 협곡 흑요 작업실 · 커튼,Obsidian Studio · Curtain,黒曜石工房・カーテン,ST_IC_Definitions
+용암 협곡 흑요 작업실 · 테마바닥2,Obsidian Studio · Theme floor 2,黒曜石工房・床 · テーマ床2,ST_IC_Definitions
 용암 협곡 흑요 작업실 건축 도안,Obsidian Studio Building Plan,黒曜石工房の建築図面,ST_IC_Definitions
 용암 협곡 흑요 장검목 판재,Obsidian Swordwood Plank,黒曜剣木の板材,ST_IC_Definitions
 용암 협곡 희귀 채집 표본,Rare Collective Examples,珍しい集団例,ST_IC_Definitions
@@ -4254,7 +4426,6 @@ The closed destination is open by interaction with the field's warfstone.","目�
 우산잎 망고나무 씨앗 S,S S S S S S S,S S S S S S S,ST_IC_Definitions
 우산잎 망고나무 씨앗 교환,Exchanges of seeds.,種子交換。,ST_IC_Definitions
 우산잎 망고나무 우유 크림찜,Sweaters of milk.,牛乳のスイーツ。,ST_IC_Definitions
-우선 친구들부터 만나러 가자.,Let us first meet our friends.,まずは友人と会いましょう。,DT_IC_Prologue
 우유,Milk,ミルク,ST_IC_Definitions
 우유밭 토마토,Milk tomatoes,ミルクトマト,ST_IC_Definitions
 우유밭 토마토 A,The Milk Farm Tomato A,ミルク農場 トマト A,ST_IC_Definitions
@@ -4283,9 +4454,12 @@ The closed destination is open by interaction with the field's warfstone.","目�
 우유풀 브로콜리 씨앗 교환,exchange of broccoli seeds.,ブロッコリー種子の交換,ST_IC_Definitions
 우윳빛 버섯스튜,The Light of Mushrooms.,真菌の光。,ST_IC_Definitions
 우윳빛 붕어,The Light of the Light.,光の光です。,ST_IC_Definitions
+우재,Ujae,ウジェ,ST_IC_Definitions
 우클릭으로 장착된 무기를 차례로 꺼냅니다. 마지막 무기를 넣으면 빈손이 됩니다.,"Right-click to cycle equipped weapons. After the last weapon, you return to empty hands.",サイクルを右クリックして装備された武器を回します 最後の武器の後、あなたは空っぽの手に戻ります。,ST_IC_UI
 운,Luck,ラッキー,ICInventoryEquipment.cpp
 울타리 나뭇가지,The walls.,壁は。,ST_IC_Definitions
+울타리 못에 쓸 황동빛 황철석을 채광하기,Mine brass-colored pyrite for the fence nails,柵の釘に使う黄銅色の黄鉄鉱を採掘する,ST_IC_Quest
+울타리 바깥의 새싹볏용 세 마리를 처치하기,Defeat three sproutcrest dragons outside the fence,柵の外の若芽冠竜を三体倒す,ST_IC_Quest
 울타리 수리용 광석1 2개 전달,Receiving Mines 1 2 Delivery,採掘 1 2 配達,ST_IC_Quest
 울타리 수리용 광석1 2개 전달 부탁해.,Please send 1 or 2 mines for repair.,修理用に1～2個のミネを送ってください。,ST_IC_Dialogue
 울타리 안개석,The roof.,屋根。,ST_IC_Definitions
@@ -4340,7 +4514,9 @@ The closed destination is open by interaction with the field's warfstone.","目�
 유리 온실 연구실 · 책장,Glasshouse Lab · Bookcase,温室研究室・本棚,ST_IC_Definitions
 유리 온실 연구실 · 침대,Glasshouse Lab · Bed,温室研究室・ベッド,ST_IC_Definitions
 유리 온실 연구실 · 커튼,Glasshouse Lab · Curtain,温室研究室・カーテン,ST_IC_Definitions
+유리 온실 연구실 · 테마바닥2,Glasshouse Lab · Theme floor 2,温室研究室・床 · テーマ床2,ST_IC_Definitions
 유리 온실 연구실 건축 도안,Glasshouse Lab Building Plan,温室研究室の建築図面,ST_IC_Definitions
+유리 틈의 흰꽃,A White Flower Between Shards,ガラスの隙間の白い花,ST_IC_Quest
 유리 파편,Glass Splinters,硝子の破片,ST_IC_Definitions
 유리방 민트,The Mint.,ミント,ST_IC_Definitions
 유리방 민트 A,The Minus A.,ミヌスA,ST_IC_Definitions
@@ -4421,6 +4597,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 유효하지 않은 아이템 또는 수량입니다.,Invalid item or quantity.,無効な物件または量,ST_IC_UI
 유효한 대상이 없습니다.,No valid target.,有効なターゲットはありません。,ST_IC_UI
 유효한 플레이어와 1 이상의 수량이 필요합니다.,A valid player and a quantity of at least one are required.,有効なプレイヤーと少なくとも1人の量が必要です。,ST_IC_UI
+윤서,Yunseo,ユンソ,ST_IC_Definitions
 으로,to,へへ,ICMapWidget.cpp
 은모래 쪽파,The silver.,銀です。,ST_IC_Definitions
 은모래 쪽파 A,The silver A.,銀 A,ST_IC_Definitions
@@ -4454,6 +4631,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 은월 점성술사의 방 · 책장,Silver Moon Astrologer · Bookcase,銀月占星室・本棚,ST_IC_Definitions
 은월 점성술사의 방 · 침대,Silver Moon Astrologer · Bed,銀月占星室・ベッド,ST_IC_Definitions
 은월 점성술사의 방 · 커튼,Silver Moon Astrologer · Curtain,銀月占星室・カーテン,ST_IC_Definitions
+은월 점성술사의 방 · 테마바닥2,Silver Moon Astrologer · Theme floor 2,銀月占星室・床 · テーマ床2,ST_IC_Definitions
 은월 점성술사의 방 건축 도안,Silver Moon Astrologer Building Plan,銀月占星室の建築図面,ST_IC_Definitions
 은줄무늬 카카오,The Cacao.,カカオです。,ST_IC_Definitions
 은줄무늬 카카오 A,The Cacao A.,カカオA,ST_IC_Definitions
@@ -4482,6 +4660,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 이 보관함의 접근 권한이 없습니다.,You do not have access to this storage.,このストレージにアクセスできません。,ST_IC_UI
 이 상점에서 판매하지 않는 아이템입니다.,This shop does not sell that item.,この店はその商品を売らない。,ST_IC_UI
 이 상태 효과에 면역인 대상입니다.,The target is immune to this status effect.,目標はこの状態効果に対して免疫的である。,ST_IC_UI
+이 소모품을 사용할 수 있는 파티원이 없습니다.,No party member can benefit from this consumable.,この消耗品を使えるパーティーメンバーがいません。,ST_IC_UI
 이 수량은 분할할 수 없습니다.,This quantity cannot be split.,この量は分割できない。,ST_IC_UI
 이 스킬은 해당 입력으로 취소할 수 없습니다.,This input cannot cancel the skill.,この入力はスキルをキャンセルすることはできません。,ST_IC_UI
 이 스킬을 사용할 수 없는 대상입니다.,This skill cannot affect that target.,このスキルは、その目標に影響を及ぼすことはできません。,ST_IC_UI
@@ -4497,6 +4676,7 @@ The closed destination is open by interaction with the field's warfstone.","目�
 이 퀘스트는 포기할 수 없습니다.,This quest cannot be abandoned.,この探求は捨てられません。,ICQuestMenuWidget.cpp
 이 퀘스트를 시작할 수 없습니다.,This quest cannot be started.,この探求は始まらない。,ICQuestMenuWidget.cpp
 이 키는 사용할 수 없습니다. ESC는 메뉴 복귀용으로 유지됩니다.,This key cannot be used. ESC is reserved for menu and back.,このキーは使用できません. ESC はメニューとバックに予約されています。,ICSettingsWidget.cpp
+이 테마에 해당하는 부품이 없어요.,No parts in this theme.,このテーマに該当する部品がありません。,ST_IC_UI
 이 플랫폼에서는 모니터 주사율을 변경할 수 없습니다.,This platform cannot change the monitor refresh rate.,このプラットフォームは、モニターのリフレッシュ率を変更することはできません。,ICDisplaySettings.cpp
 이끼 낀 황금석,The gold stone.,黄金の石。,ST_IC_Definitions
 이끼서까래용,Mossrafter,苔垂木竜,ST_IC_Definitions
@@ -4555,9 +4735,9 @@ The location: {3}
 이미 최대 강화 단계입니다.,This item is already at its maximum upgrade level.,この項目はすでに最大のアップグレードレベルにあります。,ST_IC_UI
 이미 최대치이거나 적용할 효과가 없습니다. 아이템은 소모하지 않았습니다.,Already at the limit or no effect to apply. The item was not consumed.,すでに適用される限界または効果がない. 商品は消費されていません。,ST_IC_UI
 이미 확인한 가구입니다.,You have already searched this furniture.,すでにこの家具を探しています。,ICNPCContainerActor.cpp
-이번 생에서 가장 행복했던 순간은?,What was the happiest moment of your life?,あなたの人生で一番幸せな瞬間は何でしたか?,ST_IC_UI
 이벤트 중에는 저장할 수 없습니다.,You cannot save during an event.,イベント中に節約することはできません。,ST_IC_UI
 이벨,by Ebel,エベル,ST_IC_Definitions
+이불 값과 지붕 값,Blankets and Roofs,布団代と屋根代,ST_IC_Quest
 이삭 달걀말이,The Egg of Isaac.,イサクの卵,ST_IC_Definitions
 이삭무늬 쌍줄어,Ismael is twice.,イスマエルは2回。,ST_IC_Definitions
 이삭연꽃 연근,Isaac Flowers,イザクの花,ST_IC_Definitions
@@ -4582,10 +4762,16 @@ The location: {3}
 이슬보리 납작빵,Isle of Bread.,パン島です。,ST_IC_Definitions
 이어하기,Continue,続く,ST_IC_UI
 이어할 저장 데이터가 없습니다.,No save to continue.,続けることを除いてはならない。,ST_IC_UI
-"이유도, 돌아갈 방법도 알 수 없었다.","No reason, no way to go back.",理由もなく、戻る方法もない。,DT_IC_Prologue
+이장 집 객방 바깥으로 돌아가기,Return to the guest room entrance at the chief’s house,村長宅の客間の入口へ戻る,ST_IC_Quest
+이장 집 바깥의 상환 장부 자리 확인하기,Find the repayment ledger outside the chief’s house,村長宅の外で返済帳の置き場所を確認する,ST_IC_Quest
+이장 집 선물 전달 자리로 가기,Go to the gift handover spot at the chief’s house,村長宅で贈り物を渡す場所へ行く,ST_IC_Quest
+이장 집에서 옛 거주 기록을 확인할 자리로 가기,Go to the chief’s house to check the former residents’ record,村長宅で昔の住民記録を確かめる場所へ行く,ST_IC_Quest
+이장 집의 저녁 문지방으로 가기,Go to the chief’s doorstep for the evening scene,夕方の場面のため村長宅の戸口へ行く,ST_IC_Quest
+이장과 친구들에게 돌아가기,Back to the Chief and My Friends,村長と友達のところへ戻る,ST_IC_Quest
+이장에게 일당을 확인할 정산대로 가기,Go to the chief’s accounts desk to check the day’s wages,日当を確かめるため村長の精算台へ行く,ST_IC_Quest
+이전,Previous,前へ,ST_IC_UI
 이제 손님이라는 말만으로는 부족하네요. 어려운 일이 생기면 찾아와요. 제가 도울 수 있는 건 꼭 돕겠습니다.,"I don’t know if you’re a guest, I’m going to help you if you’re going to get a lot of trouble.",あなたがゲストであるかどうかはわかりませんが、あなたが多くのトラブルを抱えている場合、私はあなたを助けるつもりです。,ST_IC_Dialogue
 이제 직접 탐험해 보세요,Explore it yourself.,自分で調べる。,ICControlGuide.cpp
-"이제는 몬스터도, 마법도 그다지 놀랍지 않다.",The monsters and the magic are no longer surprising.,モンスターと魔法はもはや驚くべきものではありません。,DT_IC_Prologue
 이펙트 품질,Effects Quality,品質効果,ICSettingsLayout.cpp
 인벤토리,Inventory,インベントリ,ICInputPresentation.cpp / ST_IC_UI
 인벤토리 · {0}칸,Inventory - {0} Slots,発明 - {0} スロット,ICStorageWidget.cpp
@@ -4703,6 +4889,7 @@ The location: {3}
 장착 해제,Unequip,装備を外す,ICPetActivitiesWidget.cpp
 장착됨,Equipped,装備,ST_IC_UI
 장착할 수 없습니다.,Cannot equip this item.,この項目を装備することはできません。,ST_IC_UI
+장터 조리사,Market Cook,市場の料理人,ST_IC_Definitions
 장터 호박,The Gentleman.,紳士です。,ST_IC_Definitions
 장터 호박 A,The Chairman A.,会長A。,ST_IC_Definitions
 장터 호박 B,The Chair B.,椅子B。,ST_IC_Definitions
@@ -4715,6 +4902,7 @@ The location: {3}
 장터 호박 씨앗 R,The seed R.,種子のR,ST_IC_Definitions
 장터 호박 씨앗 S,The seed S.,種子 S,ST_IC_Definitions
 장터 호박 씨앗 교환,Exchanges of seeds.,種子交換。,ST_IC_Definitions
+장터용 갈대,Reeds for the Market,市に出すアシ,ST_IC_Quest
 재그늘 갓 잡은 불꼬리 적안어 구이,A newly captured wreck.,新たに捕まえたカラス。,ST_IC_Definitions
 재그늘 다섯 약속 인형,Five promised dolls.,約束された5匹の人形。,ST_IC_Definitions
 재그늘 백숙 향을 입힌 볶음,"and swallowed with a swallowed,",ひきこもり(ひきこもり)とひきこもり(ひきこもり)と。,ST_IC_Definitions
@@ -4952,6 +5140,7 @@ Cooking time: 5 seconds / SP: 5
 재봉 100회,The 100th.,100番目です。,ST_IC_Definitions
 재봉 10회,The 10th session.,10回目のセッション。,ST_IC_Definitions
 재봉 30회,The 30th.,30番目。,ST_IC_Definitions
+재봉 주민,Seamstress,裁縫職人,ST_IC_Definitions
 재봉틀 I,The I.,I です。,ICPlayerHouseWidget.cpp / ST_IC_Definitions
 재봉틀 II,The Closer II,より近いII,ICPlayerHouseWidget.cpp / ST_IC_Definitions
 재봉틀 III,The Treatment III,治療 III,ICPlayerHouseWidget.cpp / ST_IC_Definitions
@@ -5014,10 +5203,12 @@ Cooking time: 5 seconds / SP: 5
 적용,Apply,応募,ST_IC_UI
 적용 · 저장,Apply and Save,応用・保存,ICSettingsLayout.cpp
 적철 핏돌,Red blood stone.,赤血石。,ST_IC_Definitions
+전 약혼자,Former Fiancé,元婚約者,ST_IC_Definitions
 전격 둔화,Arc Slow,電弧鈍化,ST_IC_Definitions
 전나무 길의 흰운모,The White Road.,ホワイト・ロード,ST_IC_Definitions
 전망대에 앉을 핑계,Sitting in the perspective.,視点に座る。,ST_IC_Quest
 전용 무기,Use of weapons.,武器の使用。,ICInventoryMenuWidget.cpp
+전직 기사단장,Retired Knight Commander,元騎士団長,ST_IC_Definitions
 전직 용사 : ...그랬나.,Former courageous: I did.,かつての勇気:やった。,ST_IC_Dialogue
 전직 용사 : ...돌아와서 보고해.,Previous Post: Come back and report.,前 過去の投稿: 戻って報告する,ST_IC_Dialogue
 전직 용사 : ...무리하지 마.,Previous Post:Don’t be overwhelmed,前 過去の投稿: 過剰にならないで,ST_IC_Dialogue
@@ -5046,6 +5237,7 @@ Cooking time: 5 seconds / SP: 5
 전직 용사가 서쪽 옛집에 남아 있는 상자를 찾아 달라고 부탁한다.,The former brave asks him to find the boxes left in the old house in the west.,かつての勇者は、西の古い家に残された箱を見つけるよう求める。,ST_IC_Quest
 전직 용사와 이야기하기,Talk to the former brave.,元勇者に話す。,ST_IC_Quest
 전직 용사의 옛집에서 회수한 상자. 주인에게 돌려주자.,The box returned from the former brave's old house. let's return to the owner.,ボックスは元勇者の古い家から戻ってきて、オーナーに戻ります。,ST_IC_Definitions
+전체 보기,Show whole house,家全体を表示,ST_IC_UI
 전체 음량,Master Volume,マスター ボリューム,ICSettingsLayout.cpp
 전체 창,Borderless,無国境,ICSettingsLayout.cpp
 전체 화면,Fullscreen,フルスクリーン,ICSettingsLayout.cpp / ST_IC_UI
@@ -5065,9 +5257,14 @@ Cooking time: 5 seconds / SP: 5
 접은 보리빵 양고기쌈,Sweated Sweated Sweat,スイート スイート スイート,ST_IC_Definitions
 정글 그늘목 판재,Jungle Shadewood Plank,密林の陰樹の板材,ST_IC_Definitions
 정글 마을,Jungle Village,ジャングルの村,DT_IC_AtlasRegion / ST_IC_Definitions
+정글 마을 소형 화물 운송인,A courier for small loads in the jungle village.,ジャングルの村で小口貨物を運ぶ運送人。,ST_IC_Definitions
+정글 마을 수역 A,Jungle Village Water Area A,ジャングルの村 水域A,ST_IC_Definitions
+정글 마을 수역 B,Jungle Village Water Area B,ジャングルの村 水域B,ST_IC_Definitions
 정글 마을 요리 도감 완성,The Jungle Village Kitchen is Completed.,ジャングル村のキッチンが完成しました。,ST_IC_Definitions
+정글 마을 운반대 반장,The jungle village’s transport forewoman.,ジャングルの村の運搬隊長。,ST_IC_Definitions
 정글 마을 채집 도감 완성,The jungle town is completed.,ジャングルの町が完成。,ST_IC_Definitions
 정글 마을 희귀 채집 표본,The Jungle Village Rare collection sample,ジャングル村 珍しいコレクションサンプル,ST_IC_Definitions
+정글 마을을 여행 중인 관광객,A traveler visiting the jungle village.,ジャングルの村を訪れた旅人。,ST_IC_Definitions
 정글 매듭궁,The Jungle Palace.,ジャングル宮殿,ST_IC_Definitions
 정글 매듭궁 제작,The Jungle Garden Building.,ジャングルガーデンビル。,ST_IC_Definitions
 정글 빗소리 숙소 · 2인용 소파,The Jungle Rain Lounge · 2 persons sofa,The Jungle Rain Lounge · 2 人のソファー,ST_IC_Definitions
@@ -5100,17 +5297,41 @@ Cooking time: 5 seconds / SP: 5
 정글 빗소리 숙소 · 책장,Canopy Rain Lodge · Bookcase,密林の雨宿・本棚,ST_IC_Definitions
 정글 빗소리 숙소 · 침대,Canopy Rain Lodge · Bed,密林の雨宿・ベッド,ST_IC_Definitions
 정글 빗소리 숙소 · 커튼,Canopy Rain Lodge · Curtain,密林の雨宿・カーテン,ST_IC_Definitions
+정글 빗소리 숙소 · 테마바닥2,Canopy Rain Lodge · Theme floor 2,密林の雨宿・床 · テーマ床2,ST_IC_Definitions
 정글 빗소리 숙소 건축 도안,Canopy Rain Lodge Building Plan,密林の雨宿の建築図面,ST_IC_Definitions
+정글 석단에서 사소한 일도 사건 중계처럼 이야기하는 반친구,A classmate at the jungle dais who reports the smallest mishap like breaking news.,ジャングルの石壇でどんな小さな出来事も事件の実況のように語るクラスメイト。,ST_IC_Definitions
 정글 자수정 · 고급,The jungle is high.,ジャングルは高い。,ST_IC_Definitions
 정글 자수정 · 특급,The jungle is special.,ジャングルは特別です。,ST_IC_Definitions
 정글 자수정 · 희귀,The jungle is rare.,ジャングルは珍しい。,ST_IC_Definitions
 정리할 문서마다 서로 다른 매듭을 달 수 있습니다.,Each document to be fixed can be drawn different folds.,それぞれの文書を固定するには、異なるフィールドを引き出すことができます。,ST_IC_Definitions
 정밀 경첩 꾸러미,Fitted Hinge Bundle,精密蝶番セット,ST_IC_Definitions
+정원,Garden,庭,ST_IC_UI
+정원 나무,Garden trees,庭木,ST_IC_UI
+정원 나무 · 논둑 금목서,Garden tree · Paddy osmanthus,庭木 · あぜ道のキンモクセイ,ST_IC_Definitions
+정원 나무 · 농로 참나무,Garden tree · Farm lane oak,庭木 · 農道のナラ,ST_IC_Definitions
+정원 나무 · 눈마을 전나무,Garden tree · Snow village fir,庭木 · 雪の村のモミ,ST_IC_Definitions
+정원 나무 · 다리 옆 늙은나무,Garden tree · Old bridge tree,庭木 · 橋のたもとの古木,ST_IC_Definitions
+정원 나무 · 돌담 굽은나무,Garden tree · Crooked stonewall tree,庭木 · 石垣の曲がり木,ST_IC_Definitions
+정원 나무 · 둑길 느릅나무,Garden tree · Bankside elm,庭木 · 土手のニレ,ST_IC_Definitions
+정원 나무 · 바람고개 소나무,Garden tree · Windpass pine,庭木 · 風の峠の松,ST_IC_Definitions
+정원 나무 · 붉은줄기 소나무,Garden tree · Red-trunk pine,庭木 · 赤い幹の松,ST_IC_Definitions
+정원 나무 · 빈뜰 고목,Garden tree · Old courtyard tree,庭木 · 空き庭の古木,ST_IC_Definitions
+정원 나무 · 설산 눈전나무,Garden tree · Alpine snow fir,庭木 · 雪山の雪モミ,ST_IC_Definitions
+정원 나무 · 성벽 풍치목,Garden tree · Castle wall tree,庭木 · 城壁の景観樹,ST_IC_Definitions
+정원 나무 · 수문 그늘나무,Garden tree · Sluice shade tree,庭木 · 水門の日陰樹,ST_IC_Definitions
+정원 나무 · 용암 협곡 그을린 나무,Garden tree · Lava ravine scorched tree,庭木 · 溶岩渓谷の焦げ木,ST_IC_Definitions
+정원 나무 · 우림 카폭,Garden tree · Rainforest kapok,庭木 · 熱帯雨林のカポック,ST_IC_Definitions
+정원 나무 · 이랑 너른나무,Garden tree · Broad field tree,庭木 · 畝の大樹,ST_IC_Definitions
+정원 나무 · 초원 바오밥,Garden tree · Grassland baobab,庭木 · 草原のバオバブ,ST_IC_Definitions
+정원 나무 · 해풍 야자,Garden tree · Seabreeze palm,庭木 · 潮風のヤシ,ST_IC_Definitions
 정원 유리침,The Garden Glass.,ガーデンガラス,ST_IC_Definitions
 정원 토마토 수프,Garden tomato soup,庭のトマトスープ,ST_IC_Definitions
 정원사 소금파이,Garden of Salt.,塩の庭園。,ST_IC_Definitions
+정원지기,Gardener,庭師,ST_IC_Definitions
 정의 데이터를 찾을 수 없습니다.,Definition data is unavailable.,定義データは利用できません。,ICPartyWarpComponent.cpp
 정의 카탈로그가 없습니다.,Definition catalogue is missing.,定義カタログが欠けている。,ST_IC_UI
+제갈설진,Jegal Seoljin,諸葛ソルジン,ST_IC_Definitions
+제갈세가 진법 설계자,Formation strategist of the Jegal clan.,諸葛世家の陣法設計者。,ST_IC_Definitions
 제방 능수버들 방습판,Sealed Levee Willow Board,堤の枝垂れ柳の耐湿板,ST_IC_Definitions
 제방 능수버들 판재,Levee Willow Plank,堤の枝垂れ柳の板材,ST_IC_Definitions
 제방 물꼬 아래 한 구간,Under the water.,水の下。,ST_IC_Definitions
@@ -5127,8 +5348,9 @@ Cooking time: 5 seconds / SP: 5
 제방 찰벼 씨앗 S,The seed S.,種子 S,ST_IC_Definitions
 제방 찰벼 씨앗 교환,exchange of seeds.,種子交換。,ST_IC_Definitions
 제방 평돌,The rotating.,回転する。,ST_IC_Definitions
+제빵 보조,Baker’s Assistant,パン屋の助手,ST_IC_Definitions
 제일 비싼 잔고기,The most expensive fish.,最も高価な魚,ST_IC_Quest
-제작,Craft,クラフト,ICQuestMenuWidget.cpp
+제작,Craft,製作,ICQuestMenuWidget.cpp / ST_IC_UI
 제작 100회,Produced 100,生産100,ST_IC_Definitions
 제작 10회,Manufacturing 10,製造 10,ST_IC_Definitions
 제작 30회,Production of 30,生産30件,ST_IC_Definitions
@@ -5158,6 +5380,7 @@ Cooking time: 5 seconds / SP: 5
 제작하기,Manufactured,製造,ICInteractionActor.cpp
 제작할 수 없는 상태이거나 SP가 부족합니다.,You cannot craft right now or do not have enough SP.,あなたは今すぐ作り出すことができず、またはSPが足りない。,ST_IC_UI
 제한 없음,Unlimited,無制限,ICSettingsLayout.cpp
+조개 유리병,Seashell Glass Bottle,貝殻のガラス瓶,ST_IC_Definitions
 조개껍질 진주광,Sweaters of Sweaters.,スウェーターのスウェーター,ST_IC_Definitions
 조개등 돌개 원석 합성,Shelllight Vortex Gem Fusion,貝明かりの旋風原石合成,ST_IC_Definitions
 조개등 돌개결 · 고급,Shelllight Vortex Gem · Fine,貝明かりの旋風晶・上級,ST_IC_Definitions
@@ -5190,12 +5413,14 @@ Cooking time: 5 seconds / SP: 5
 조리대에서 빵 1개 만들기 부탁해.,Please make one bread.,1個のパンを作ってください。,ST_IC_Dialogue
 조린 붉은열매 감자,Red Red Potatoes.,赤いポテト。,ST_IC_Definitions
 조명,Lighting,照明,ST_IC_Definitions / ST_IC_UI
+조명을 달 천장 아래의 칸을 클릭하세요.,Click the tile under the ceiling to hang the light.,照明を吊るす天井の下のマスをクリックしてください。,ST_IC_UI
 조약돌 모양 보리빵,Contracting stone.,契約石,ST_IC_Definitions
 조작 · 키 설정,Controls,コントロール,ICSettingsLayout.cpp
 조작 장치 표시,Input Prompts,入力プランプ,ICSettingsLayout.cpp
 조준점 거리 보정,Crosshair Distance Correction,交差距離修正,ICSettingsLayout.cpp
 조합 시도,The combination.,組み合わせです。,ICCraftingStationWidget.cpp
 조합법 상자,Recipe Chest,レシピの宝箱,ICAtlasCatalog.cpp
+좁은 문 돌파,Through the Narrow Gate,狭い門を突破する,ST_IC_Quest
 종달새 배추,The month of scratch.,スカートの月です。,ST_IC_Definitions
 종달새 배추 A,The month of A.,Aの月です。,ST_IC_Definitions
 종달새 배추 B,The month of B.,月のB。,ST_IC_Definitions
@@ -5226,10 +5451,13 @@ Cooking time: 5 seconds / SP: 5
 종이달 서점 · 책장,Paper Moon Bookshop · Bookcase,紙月書店・本棚,ST_IC_Definitions
 종이달 서점 · 침대,Paper Moon Bookshop · Bed,紙月書店・ベッド,ST_IC_Definitions
 종이달 서점 · 커튼,Paper Moon Bookshop · Curtain,紙月書店・カーテン,ST_IC_Definitions
+종이달 서점 · 테마바닥2,Paper Moon Bookshop · Theme floor 2,紙月書店・床 · テーマ床2,ST_IC_Definitions
 종이달 서점 건축 도안,Paper Moon Bookshop Building Plan,紙月書店の建築図面,ST_IC_Definitions
 종이에 닿기 전까지 천천히 떠오르는 편지용 잉크입니다.,It is a letter ink that slowly emerges until it reaches the paper.,それは、紙に到達するまでゆっくりと現れる文字インクです。,ST_IC_Definitions
+종일,All day,終日,ST_IC_UI
 "좋아, 날부터 붙일게. 손잡이는 내가 멋대로 늘리지 말고 레온이 쥐는 걸 보고 정해야겠다.","Well, I'm going to keep it up from the day. I'm not going to increase my handheld as great, I'm going to look at the Lion's mouse.",わたしは手袋を大きく上げるつもりはない、ライオンのマウスを見るつもりだ。,ST_IC_Dialogue
-좌클릭 철거 · 바닥에 연결된 부품도 회수,Remove the parts connected to the floor.,床に結びついた部品を取り除く。,ICPlayerHouseWidget.cpp
+좋아하는 사람한테도,Even With Someone You Like,好きな人にだって,ST_IC_Quest
+좌클릭 철거 · 지지대가 사라진 부품도 철거돼요.,Click to demolish. Unsupported parts are also removed.,左クリックで撤去。支えを失った部品も撤去されます。,ST_IC_UI
 주기 효과의 기준 능력치·주기가 올바르지 않습니다.,Periodic effect scaling stat or interval is invalid.,定期的な効果のスケール状態または間隔は無効です。,ST_IC_UI
 주는 피해 ×{0},Damage dealt ×{0},損害 デルト{0},ICPartyStatus.cpp
 주방,Kitchen,キッチン,ICPlayerHouseWidget.cpp
@@ -5242,6 +5470,7 @@ Cooking time: 5 seconds / SP: 5
 죽 대신 따뜻한 밥,Hot Bob instead.,ホットボブの代わりに,ST_IC_Quest
 죽림 합성궁,The Death Palace.,死の宮殿。,ST_IC_Definitions
 준비됐으면 내게 알려 줘. 이제 이 약속은 내가 직접 잡을게.,"If you’re ready, tell me, I’m going to make this promise myself.",あなたが準備ができれば、私に言いなさい、私はこの約束を自分で行います。,ST_IC_Dialogue
+줄 하나만 새로,Just One New Cord,紐だけ新しく,ST_IC_Quest
 줍기,to give,与えること,ICPlayerControllerInput.cpp
 중간,Medium,メディア,ST_IC_UI
 중급 근력 엘릭서,Intermediate Elixir of Strength,強さのエリキシル中間,ST_IC_Definitions
@@ -5258,7 +5487,21 @@ Cooking time: 5 seconds / SP: 5
 지난번 확인하지 못한 서랍을 다시 살펴보자. 남아 있는 물건이 있다면 전직 용사에게 돌려주자.,"Let’s look at the previously unchecked warehouse again. if there’s anything left, let’s return it to the former brave.",前回チェックされていない倉庫を再び見てみましょう. 何か残っている場合は、以前の勇気に戻します。,ST_IC_Quest
 지능,Intelligence,知能,ICPartyMenuWidget.cpp
 지력,Intelligence,知能,ICInventoryEquipment.cpp
-지붕,The roof.,屋根。,ICPlayerHouseWidget.cpp
+지반,Foundation,基礎,ST_IC_UI
+지반을 철거할 칸을 좌클릭하세요. 바닥 위에서도 고를 수 있어요.,Click a tile to remove its foundation. You can select it through the floor.,基礎を撤去するマスを左クリックしてください。床の上からも選択できます。,ST_IC_UI
+지붕,Roof,屋根,ICPlayerHouseWidget.cpp / ST_IC_UI
+지붕 · 뒤 가운데,Roof · Rear center,屋根 · 後中央,ST_IC_Definitions
+지붕 · 뒤 가운데 · 변형,Roof · Rear center · Alternate,屋根 · 後中央 · 別仕上げ,ST_IC_Definitions
+지붕 · 뒤 오른쪽,Roof · Rear right,屋根 · 後右,ST_IC_Definitions
+지붕 · 뒤 오른쪽 · 변형,Roof · Rear right · Alternate,屋根 · 後右 · 別仕上げ,ST_IC_Definitions
+지붕 · 뒤 왼쪽,Roof · Rear left,屋根 · 後左,ST_IC_Definitions
+지붕 · 뒤 왼쪽 · 변형,Roof · Rear left · Alternate,屋根 · 後左 · 別仕上げ,ST_IC_Definitions
+지붕 · 앞 가운데,Roof · Front center,屋根 · 前中央,ST_IC_Definitions
+지붕 · 앞 가운데 · 변형,Roof · Front center · Alternate,屋根 · 前中央 · 別仕上げ,ST_IC_Definitions
+지붕 · 앞 오른쪽,Roof · Front right,屋根 · 前右,ST_IC_Definitions
+지붕 · 앞 오른쪽 · 변형,Roof · Front right · Alternate,屋根 · 前右 · 別仕上げ,ST_IC_Definitions
+지붕 · 앞 왼쪽,Roof · Front left,屋根 · 前左,ST_IC_Definitions
+지붕 · 앞 왼쪽 · 변형,Roof · Front left · Alternate,屋根 · 前左 · 別仕上げ,ST_IC_Definitions
 지붕 모양 딸기파이,The roof shape.,屋根の形。,ST_IC_Definitions
 지붕 부재,Lack of roof.,屋根の欠如,ST_IC_Definitions
 지붕 부재 · 기본 1,Lack of roof 1,屋根の欠如 1,ST_IC_Definitions
@@ -5273,8 +5516,9 @@ Cooking time: 5 seconds / SP: 5
 지역 물가의 소리를 흉내 내는 장식 오르골입니다.,It is a decorative orgol that imitates the sound of the local waters.,It is a decorative orgol that imitates the sound of the local waters.,ST_IC_Definitions
 지역 이름이나 지형을 눌러 확대하세요.,Select a region or its name to zoom in.,地形または地域名を選ぶと拡大します。,ICMapWidget.cpp
 지역 작물의 단향을 오래 남기는 금속 보온병입니다.,It is a metal heating bottle that leaves the direction of local crops for a long time.,それは地元の作物の方向を長い間離れる金属加熱ボトルです。,ST_IC_Definitions
+지역 정원 가구,Regional garden furniture,地域の庭用家具,ST_IC_UI
 지역 추적,Regional Tracking,地域探索,ICPetActivitiesWidget.cpp
-지역을 확대한 뒤 포탈 표식을 눌러 이동 · {0}G,Zoom in and select a portal marker to travel · {0}G,地域を拡大し、ポータルの目印を選んで移動 · {0}G,ST_IC_UI
+지역을 고르면 그곳의 보물상자 기록을 열 수 있어요.,Select a region to see its treasure chest records.,地域を選ぶと、その地域の宝箱の記録を見られます。,ST_IC_UI
 지열 움막 호박,Heat moves.,熱が動く。,ST_IC_Definitions
 지열 움막 호박 A,Heat Cutting A.,温暖化 A,ST_IC_Definitions
 지열 움막 호박 B,Heat Moving Boat B,熱移動ボートB,ST_IC_Definitions
@@ -5293,9 +5537,11 @@ Cooking time: 5 seconds / SP: 5
 지지 보 · 기본 1,Basic support 1,基本サポート 1,ST_IC_Definitions
 지지 보 · 기본 2,Basic support 2,基本サポート2,ST_IC_Definitions
 지지틀,supported,サポート,ST_IC_Definitions
+지지하는 부품이나 주변의 캐릭터를 확인하세요.,Check supported parts and nearby characters.,支えているパーツや周囲のキャラクターを確認してください。,ST_IC_UI
 지팡이,The Strip.,ストリップ,ICCodexMenuWidget.cpp / ICInventoryMenuWidget.cpp
 지형 품질,Landscape Quality,風景品質,ICSettingsLayout.cpp
 지형의 세부 표현과 품질입니다.,Terrain detail and quality.,土地の詳細と品質,ICSettingsLayout.cpp
+진료 뒤 한 그릇,A Bowl After the Clinic,診療のあとの一杯,ST_IC_Quest
 진료가 끝난 뒤에,After the treatment is over.,治療が終わった後。,ST_IC_Quest
 진료도 농사일도 끝났어요. 저녁에 올릴 숲버섯 구이 하나만 부탁해요. 함께 먹자는 말은 제가 직접 할게요.,I have finished the cure and the farming day. I only ask for a five-storey tree to raise in the evening. I'm going to do it with me.,私は治療と農業の日を終え、夜に5階建ての木を頼みます。,ST_IC_Dialogue / ST_IC_Quest
 진주 산호 지팡이,The Coral Strip.,コラルストリップ,ST_IC_Definitions
@@ -5307,10 +5553,16 @@ Cooking time: 5 seconds / SP: 5
 질문에 답한 뒤 새 게임을 시작하세요.,Answer the questions before starting a new game.,新しいゲームを始める前に質問に答えましょう。,ST_IC_UI
 질문지 답변이나 보상 데이터가 올바르지 않습니다.,The questionnaire answers or rewards are invalid.,質問の回答や報酬は無効です。,ST_IC_UI
 집,Home,ホーム >,ST_IC_Definitions
+집 앞 빈 밭의 씨앗 팻말 자리 확인하기,Find the seed marker site by the empty home plot,家の前の空いた畑で種の札を立てる場所を確認する,ST_IC_Quest
 집 앞 여울의 느린 물,Slow water in front of the house,家の前でゆっくりと水を,ST_IC_Definitions
 집 앞에 안전하게 도착할 수 없어 이동을 취소했습니다.,Travel canceled because the arrival point at your home is unsafe.,自宅前の安全を確認できなかったため、移動をキャンセルしました。,ST_IC_UI
 집 워프 도착 지점,Home Warf Arrival Point,ホーム > Warf Arrival Point,ST_IC_Definitions
 집 워프돌,House of Warf.,ウォーフの家,ST_IC_Definitions
+집 증축 · 펫 농장 · {0}골드,Expand home · pet farming · {0} gold,家の増築 · ペット農場 · {0}ゴールド,ST_IC_UI
+집 증축 · 펫 울타리 · {0}골드,Expand home · pet pens · {0} gold,家の増築 · ペット柵 · {0}ゴールド,ST_IC_UI
+"집을 증축하려면 100,000골드가 필요합니다.","You need 100,000 gold to expand your home.","家の増築には100,000ゴールドが必要です。",ST_IC_UI
+집이 넓어졌습니다. 펫 울타리를 설치할 수 있습니다.,Your home has expanded. You can now build pet pens.,家が広がりました。ペット柵を建てられます。,ST_IC_UI
+집이 넓어졌습니다. 펫에게 농장 수확을 맡길 수 있습니다.,Your home has expanded. You can now assign a pet to harvest crops.,家が広がりました。ペットに作物の収穫を任せられます。,ST_IC_UI
 짙은 푸른빛 능선룡,Indigo Ridgewyrm,藍の尾根竜,ST_IC_Definitions
 짚바구니 장터 계절색 쪽빛 브로치,Bright Bright Bright Bright Bright Bright Bright,明るい 明るい 明るい 明るい 明るい 明るい,ST_IC_Definitions
 짚바구니 장터 매듭 장부끈,Give the gathering to the gathering.,集会を集会に渡す。,ST_IC_Definitions
@@ -5345,7 +5597,9 @@ Cooking time: 5 seconds / SP: 5
 짠바람 대추야자 씨앗 S,The seed S.,種子 S,ST_IC_Definitions
 짠바람 대추야자 씨앗 교환,exchange of seeds.,種子交換。,ST_IC_Definitions
 짭짤한 수박껍질절임,Untouched Smoothie.,触れないスモーティー,ST_IC_Definitions
+찌를 던지는 중,Casting the float,ウキを投げている,ST_IC_UI
 차 한 잔을 놓고 둘이 한참 얘기했어. 레온이 다음 수리 때도 자기 도구를 챙겨 오겠대. 그땐 차를 자기가 가져오고.,"They put a cup of the car and they talked a lot about it.Lion will take his own tools when he repairs the next, and then he will bring the car.",彼らは車のカップを置き、彼らはそれについて多くのことを話した。ライオンは次の車を修理するときに自分の道具を取って、その後、彼は車をもたらす。,ST_IC_Dialogue
+차연,Chayeon,チャヨン,ST_IC_Definitions
 차오르는 숨,Rising Breath,満ちる息吹,ST_IC_Definitions
 착한 일에도 순서가 있어,There is a good order.,良い秩序がある。,ST_IC_Quest
 착한 일에도 순서가 있어 · ACTIVE,There are good things in order; active.,順番に良いことがあります; アクティブです。,ST_IC_Definitions
@@ -5374,11 +5628,14 @@ Cooking time: 5 seconds / SP: 5
 참껍질 새순결 · 특급,Oakbark Bud Gem · Exquisite,樫皮の若芽晶・特級,ST_IC_Definitions
 참껍질 새순결 · 희귀,Oakbark Bud Gem · Rare,樫皮の若芽晶・希少,ST_IC_Definitions
 참나무 껍질째 검은솔 농어 가마찜,"The black shell, the black shell.",ブラックシェル、ブラックシェル。,ST_IC_Definitions
+참나무 낚싯돌,Oakwood Fishing Stone,樫の森の釣り石,ST_IC_Definitions
 참나무 밀랍 봉인 산물지도,and the goods of the wheat.,そして、穀物の商品。,ST_IC_Definitions
 참나무 비바람 서약 인장,The promise of the promise.,約束の約束。,ST_IC_Definitions
 참나무 새벽 유리 해시계,The Dawn Glass.,朝のガラス,ST_IC_Definitions
 참나무 숲,Oakwood,オークの森,DT_IC_AtlasRegion / ST_IC_Definitions
 참나무 숲 솔결목 판재,Oakwood Pine Plank,樫の森の松材の板材,ST_IC_Definitions
+참나무 숲 수역 A,Oak Forest Water Area A,オークの森 水域A,ST_IC_Definitions
+참나무 숲 수역 B,Oak Forest Water Area B,オークの森 水域B,ST_IC_Definitions
 참나무 숲 요리 도감 완성,The forest cooking is finished.,森の調理が終わりました。,ST_IC_Definitions
 참나무 숲 용비늘,The woods are silent.,森は沈黙している。,ST_IC_Definitions
 참나무 숲 채집 도감 완성,The forest is completed.,森は完成しました。,ST_IC_Definitions
@@ -5430,7 +5687,6 @@ Cooking time: 5 seconds / SP: 5
 책장 · 기본 3,The Basic Book 3,基本書3,ST_IC_Definitions
 책장 · 기본 4,The Basic Book 4,基本図書4,ST_IC_Definitions
 책장 보상,Bookshelf Reward,ボクシング賞,DT_IC_FurnitureLoot / ST_IC_Definitions
-처음에는 어떻게든 원래 세계로 돌아가려고 했다.,"In the beginning, I tried to return to the original world.",最初は元の世界に戻ろうとした。,DT_IC_Prologue
 처치 보상 후보 상태가 올바르지 않습니다.,The proposed kill reward state is invalid.,提案された殺人報酬国家は無効である。,ST_IC_UI
 처치 보상의 실행 키가 없습니다.,The kill reward receipt is missing.,殺人報酬の受付が欠けている。,ST_IC_UI
 천둥 열매 고추,Fruit Fruit Fruit,フルーツ フルーツ,ST_IC_Definitions
@@ -5453,6 +5709,9 @@ Cooking time: 5 seconds / SP: 5
 천둥바닥 불씨 온과전골,The fire of the height.,高さの火。,ST_IC_Definitions
 천둥바닥 손바닥 전병,Army Army Army.,軍の軍隊。,ST_IC_Definitions
 천둥바닥 한철 박물함,The Railway Museum.,鉄道博物館。,ST_IC_Definitions
+천장 조명,Ceiling lights,天井照明,ST_IC_UI
+천장 조명 · 농가등,Ceiling light · Farmhouse light,天井照明 · 農家のランプ,ST_IC_Definitions
+천장 조명 · 샹들리에,Ceiling light · Chandelier,天井照明 · シャンデリア,ST_IC_Definitions
 천천히 걷는 날이면 전망 좋은 쪽이지. 이벨도 순찰하는 걸음 말고 내 걸음에 맞춰 주면 좋겠어.,"The day of walking slowly is a good side of view. I wish I would not keep Ibel patroling, but put it in my foot.",ゆっくり歩く日が良い視点です. 私はイベルをパトロールするのをやめたくないが、それを足元に置くことを願っています。,ST_IC_Dialogue
 철거,withdrawal,撤退,ICPlayerHouseWidget.cpp
 철거 대상,Destroyed.,破壊。,ICPlayerHouseWidget.cpp
@@ -5471,6 +5730,7 @@ Cooking time: 5 seconds / SP: 5
 첫 번째 검 · READY,The First Sword Ready,最初の剣は準備が整った。,ST_IC_Definitions
 첫 번째 검 보상,The first sword.,最初の剣。,ST_IC_Definitions
 첫 수확 도시락,The first cottage.,最初の家屋。,ST_IC_Definitions
+첫 싹의 답장,The First Sprout’s Reply,最初の芽からの返事,ST_IC_Quest
 첫눈 보리 푸딩,The first eye pudding.,最初の目ポディング。,ST_IC_Definitions
 첫눈 창가 계절색 쪽빛 브로치,First eye window brushing.,第一眼の窓ガラス。,ST_IC_Definitions
 첫눈 창가 매듭 장부끈,The first eye window is closed.,第一眼の窓が閉まっている。,ST_IC_Definitions
@@ -5582,19 +5842,25 @@ Cooking time: 5 seconds / SP: 5
 초보자 활,Beginner Bow,初心者ボウ,ST_IC_Definitions
 초보자 활 강화,Beginner Bow Upgrade,初心者ボウアップグレード,ST_IC_Definitions
 초보자 활 제작,Beginner Bow Craft,初心者 ボウ・クラフト,ST_IC_Definitions
+초소 측량추,Lookout Plumb Bob,見張り小屋の測量おもり,ST_IC_Definitions
 초소나뭇결 활,Sunset of Arc.,アークの日没。,ST_IC_Definitions
 초소나뭇결 활 제작,Production of the shell.,シェルの生産。,ST_IC_Definitions
 초원 고기파이,The first meat.,最初の肉。,ST_IC_Definitions
+초원 공동작업장의 정비공,Mechanic at the grassland community workshop.,草原の共同作業場の整備工。,ST_IC_Definitions
 초원 껍질째 염분샘 점무늬어 가마찜,"I have a thick shell, I have a thick shell.",厚いシェルを持っている、厚いシェルを持っている。,ST_IC_Definitions
 초원 마을,Meadow Village,草原の村,DT_IC_AtlasRegion / ST_IC_Definitions
+초원 마을 수역 A,Grassland Village Water Area A,草原の村 水域A,ST_IC_Definitions
+초원 마을 수역 B,Grassland Village Water Area B,草原の村 水域B,ST_IC_Definitions
 초원 마을 요리 도감 완성,The town’s cooking is finished.,町の料理が終わった。,ST_IC_Definitions
 초원 마을 용비늘,The town of Gourmet.,ゴルメットの町。,ST_IC_Definitions
 초원 마을 채집 도감 완성,The town is completed.,町が完成しました。,ST_IC_Definitions
 초원 마을 희귀 채집 표본,The rare township.,珍しい町。,ST_IC_Definitions
+초원 마을의 물자와 운송을 확인하는 상인,Merchant who checks the grassland village’s freight and provisions.,草原の村で物資と輸送を確かめる商人。,ST_IC_Definitions
 초원 밀랍 봉인 산물지도,and the products of the mole.,そして、モールの製品。,ST_IC_Definitions
 초원 바오밥 목재,The Baobab Tree.,バオバブの木,ST_IC_Definitions
 초원 비바람 서약 인장,The promise of the promise.,約束の約束。,ST_IC_Definitions
 초원 뿔활,The corner.,角です。,ST_IC_Definitions
+초원 산책과 마을 게시대를 찾는 관광객,Visitor who enjoys grassland walks and the village noticeboard.,草原の散歩と村の掲示板を訪ねる旅人。,ST_IC_Definitions
 초원 새벽 유리 해시계,The Dawn Glass.,朝のガラス,ST_IC_Definitions
 초원 숨결 형석,The breathing foam.,呼吸のフーム。,ST_IC_Definitions
 초원 아침 첫 숟갈,The first morning.,最初の朝。,ST_IC_Definitions
@@ -5630,6 +5896,7 @@ Cooking time: 5 seconds / SP: 5
 초원 염색공방 · 책장,Prairie Dyehouse · Bookcase,草原の染物工房・本棚,ST_IC_Definitions
 초원 염색공방 · 침대,Prairie Dyehouse · Bed,草原の染物工房・ベッド,ST_IC_Definitions
 초원 염색공방 · 커튼,Prairie Dyehouse · Curtain,草原の染物工房・カーテン,ST_IC_Definitions
+초원 염색공방 · 테마바닥2,Prairie Dyehouse · Theme floor 2,草原の染物工房・床 · テーマ床2,ST_IC_Definitions
 초원 염색공방 건축 도안,Prairie Dyehouse Building Plan,草原の染物工房の建築図面,ST_IC_Definitions
 초원 잎사귀 우편함,Posts for Posts.,ポストのためのポスト,ST_IC_Definitions
 초원 햇기둥,The Sunshine.,太陽の光,ST_IC_Definitions
@@ -5650,6 +5917,7 @@ Cooking time: 5 seconds / SP: 5
 추적,Tracking,探索,ICPartyMenuWidget.cpp
 추적 보내기,Send Pet,探索に出す,ICPetActivitiesWidget.cpp
 추적을 마쳤습니다. 편성의 추적 탭에서 보상을 받으세요.,Your pet is back. Collect your reward in the Tracking tab.,探索が終了しました。編成の探索タブで報酬を受け取ってください。,ICPetActivitySubsystem.cpp
+출하 목제표,Wooden Freight Tag,出荷用の木札,ST_IC_Definitions
 출하대 옆 강둑의 안쪽 굽이,In the inside of the thief.,泥棒の内側に。,ST_IC_Definitions
 출하대 우유빵,The Milk Bread.,牛乳パン。,ST_IC_Definitions
 취소,Cancel,キャンセル,ICCodexMenuWidget.cpp / ICInventoryMenuWidget.cpp / ICLifeWidgets.cpp / ICMapWidget.cpp / ST_IC_UI
@@ -5663,9 +5931,14 @@ Cooking time: 5 seconds / SP: 5
 치유의 빛,Healing Light,癒しの光,ST_IC_Definitions
 치유의 빛 효과,Healing Light Effect,光の癒し効果,ST_IC_Definitions
 치유의 빛의 피해·회복·상태 효과 수치입니다.,"Healing Light: damage, healing and status effect values.",癒しの光:損傷、癒し、状態効果の値。,ST_IC_Definitions
+친구 1,Friend 1,友人1,ST_IC_Definitions
+친구 1에게 채집한 밤갓버섯 이야기하기,Talk to Friend 1 about the nightcap mushroom you gathered,採集した夜傘キノコについて友達1に話す,ST_IC_Quest
+친구 2,Friend 2,友人2,ST_IC_Definitions
+친구 2에게 시장에서 확인한 가격 알려 주기,Tell Friend 2 the price you checked at the market,市場で確認した値段を友達2に伝える,ST_IC_Quest
+친구 3,Friend 3,友人3,ST_IC_Definitions
+친구 4,Friend 4,友人4,ST_IC_Definitions
 친구1 : ...그 얘기는 나중에 하고. 얼른 만나 봐.,"I'm talking about it later, I'm going to see you soon.",後で話し合いますが、もうすぐ会いましょう。,ST_IC_Dialogue
 친구1 : ...그냥 내 이름으로 바꿔 달라고 해 줘.,Friend 1: Just ask me to change my name.,友人1:私の名前を変えてください。,ST_IC_Dialogue
-"친구1 : 3년?! 뭐야, 너 완전 이세계 고인물이네?!",You are a full-fledged worldman?!,あなたは完全な世界人ですか?,DT_IC_Prologue
 친구1 : 갑자기 찾아가지는 않을게. 먼저 허락을 받아야지.,"I will not go there suddenly, I have to get permission first.",突然行かないので、まず許可を取得する必要があります。,ST_IC_Dialogue
 친구1 : 그래서 위치를 물어왔어. 이번엔 먼저 뛰어들지 않았다고.,"Friend 1: So I asked the location, this time I didn't jump first.",友人1:その場所を尋ねたので、今回は最初にジャンプしなかった。,ST_IC_Dialogue
 친구1 : 길에 몬스터가 나타났다는데 가만있을 순 없잖아.,"A monster appears on the road, but you can’t stand.",モンスターが道に現れますが、立ち止まることはできません。,ST_IC_Dialogue
@@ -5675,21 +5948,16 @@ Cooking time: 5 seconds / SP: 5
 친구1 : 둘 다 멀쩡해. 너 찾겠다고 나가려는 걸 내가 붙잡았다니까.,"Friends 1: I've got it well, because I've got it out to look for you.",友人1:私はあなたを探すためにそれを得たので、私はそれをうまく取っています。,ST_IC_Dialogue
 친구1 : 사람 돕겠다고 나섰다가 내가 먼저 쓰러지면 곤란하겠지?,"Friend 1: I'm going to help people and it's hard if I fall first, right?",友達1:私は人々を助けるつもりで、最初に落ちるのは難しいですよね?,ST_IC_Dialogue
 "친구1 : 아, 그거 나야. 이름이 안 통하면 별명으로 적어도 될 줄 알았지.","Oh, that's me. I thought it would be at least with the name.",それが私だと思ったら、少なくともその名前のようだ。,ST_IC_Dialogue
-"친구1 : 아, 맞다! 혹시 Y랑도 연락됐어?",Do you have any contact with Y?,Yとの接触はありますか?,DT_IC_Prologue
-"친구1 : 아니, 여긴 대체 어디냐고! 몬스터까지 돌아다닌다니까?!","No, no, no, no, no, no, no, no, no, no, no, no, no!",いやいやいやいやいやいやいやいやいやいやいやいやいやいやいやいやいやいやいや,DT_IC_Prologue
 친구1 : 알겠어. 인사만 해도 괜찮은지 물어봐 줘.,Please ask me if it’s okay to say hello.,こんにちはと言うのが大丈夫かどうか聞いてみてください。,ST_IC_Dialogue
 친구1 : 알아. 말하고 나니까 고치기가 더 어렵더라.,"I know, I say, it’s more difficult to fix.",わたしは知っている、わたしは言っている、それは修正がより困難です。,ST_IC_Dialogue
 친구1 : 알았어. 아주 짧게.,"I know, very short.",よくわかりますが、短い。,ST_IC_Dialogue
 "친구1 : 알았으니까 연습하자는 거지. 전에 준 책을 읽어도 되고, 상대할 수 있는 녀석부터 차근차근 익혀도 되고.","Friend 1: I know that you’re going to practice, you can read the book you gave before, and you can get to know from someone you can face.",友人1:私は、あなたが実践することを知っています、あなたは以前与えられた本を読み、あなたが直面できる誰かから知ることができます。,ST_IC_Dialogue
 친구1 : 야! 여기야! 진짜 너 맞네!,You are here! you are right!,あなたはここにいる! あなたは正しい!,ST_IC_Dialogue
-친구1 : 야!!! 너 살아 있었냐?!?!,You are alive?!,あなたは生きている!?,DT_IC_Prologue
-친구1 : 야!!!! 살아 있는 사람 있냐?!?!,"A friend: Oh yeah, there’s anyone alive?!",「あああああああああああああああああああああああああああああああああああああああああ,DT_IC_Prologue
 "친구1 : 없어. 숲에서 좀 헤매긴 했는데, 여관에서 재워 줬어.","I went a little away in the forest, but I gave it back in the house.",私は森の中を少し離れたが、家に戻した。,ST_IC_Dialogue
 친구1 : 여기 진짜 용사가 산다며? 무슨 이야기를 해줄까?,What is the real story? what is the story? what is the story?,物語って何?物語って何?物語って何?,ST_IC_Dialogue
 친구1 : 응. 그래서 이 책도 구했어. 너 먼저 읽어 봐. 나도 차근차근 해볼게.,"I've read this book first, I'm going to try it next.",この本を最初に読んだので、次に試してみます。,ST_IC_Dialogue
 친구1 : 전보다 움직임이 덜 급하네.,Friends 1: Moving is less urgent than before.,友人1:移動は以前よりも緊急です。,ST_IC_Dialogue
 친구1 : 좋아. 그럼 내가 먼저 내 이야기를 하면 되지!,"OK, I’m going to talk about it first!",まず、これについてお話しします!,ST_IC_Dialogue
-친구1 : 진짜?! 그럼 당장 만나자!!,"Really, let’s see you now!",本当に、今すぐ会いましょう!,DT_IC_Prologue
 친구1 : 표시한 네 종류야. 위험하면 돌아와서 다시 준비해.,"Friends 1: The four kinds indicated. if it is dangerous, come back and prepare again.",友人1:指示された4種類、危険な場合は、戻って再び準備してください。,ST_IC_Dialogue
 친구1 : 혼자서 숲길을 정리했다고 말해 버렸어.,Friend 1: I told me that I had arranged the forest alone.,友人1:私は森を一人で整理したと言った。,ST_IC_Dialogue
 "친구1 : 힘들면 쉬어. 버티는 연습이지, 쓰러지는 연습은 아니니까.","Friends 1: If it’s hard, rest, because it’s not a practice, it’s not a falling exercise.",友人1:難しいなら、休んでください、それは実践ではないので、それは落ちる運動ではありません。,ST_IC_Dialogue
@@ -5697,13 +5965,11 @@ Cooking time: 5 seconds / SP: 5
 "친구1 호감도 +30, 여관주인 호감도 +10.","Friend 1 pleasure +30, host pleasure +10.","友人 1 喜び +30, ホスト 喜び +10.",ST_IC_Definitions
 친구1 호감도 +30.,A friend is +30.,友達は+30です。,ST_IC_Definitions
 "친구1, 친구2, 친구3 호감도 각각 +10.","Friends1, friends2, friends3 and pleasures each +10.",友人1、友人2、友人3、喜びはそれぞれ+10。,ST_IC_Definitions
-친구10 : 얘들아ㅠㅠ 나 진짜 무서워...,I am really afraid of you...,本当に怖い・・・,DT_IC_Prologue
 친구1과 이야기하기,Talk to friends 1.,友達と話す1,ST_IC_Quest
 친구1이 마을에 사는 전직 용사의 이야기를 궁금해한다. 조용히 인사를 전하자.,I wonder about the story of a former brave man living in the village. let us silently say greetings.,村に住む勇敢な元男の物語を疑問に思いますが、静かに挨拶をしよう。,ST_IC_Quest
 친구1이 숲길을 살펴보자고 한다. 마을 주변에 나타난 몬스터를 확인하고 처리하자.,"Let’s look at the forest road, let’s see and deal with the monsters that appear around the town.",森の道を見て、街の周りに現れるモンスターと対処しましょう。,ST_IC_Quest
 친구1이 전투 이야기를 부풀렸다. 직접 사과할 수 있도록 여관주인에게 사실을 전하자.,"My friend 1 has a battle story, let's tell the resident the truth so that he can apologize himself.",私の友人1は戦闘ストーリーを持っているので、居住者に真実を伝えるので、自分に謝ることができます。,ST_IC_Quest
 친구2 : 가격표를 보고 설명까지 들어 봐. 소문만 듣고 계산하지 말고.,Friend 2: Look at the price list and listen to the explanation; just listen to the rumors and don't count.,友人2:価格リストを見て説明を聞き、ただ噂を聞き、計算しないでください。,ST_IC_Dialogue
-친구2 : 걔가 예전에 읽었다던 소설 기억나?,Do you remember the novel you read before?,以前読んだ小説を覚えていますか?,DT_IC_Prologue
 친구2 : 검을 받아 가려는 건 아니야. 확인하고 그대로 돌려줄게.,"I don’t want to take the sword, I’ll check and return it.",剣を取るつもりはないので、チェックして返します。,ST_IC_Dialogue
 친구2 : 그래. 서두르지 말고. 다음 계획은 그다음에 세우자.,"Do not rush, let’s make the next plan.",急いで、次の計画を立てよう。,ST_IC_Dialogue
 친구2 : 그래. 휴식도 일정에 넣어야지.,"Yes, you have to get a rest on your schedule.",はい、あなたのスケジュールで休憩する必要があります。,ST_IC_Dialogue
@@ -5713,7 +5979,6 @@ Cooking time: 5 seconds / SP: 5
 친구2 : 그럼 이건 지우자. 틀린 단서라도 알아낸 건 도움이 되니까.,"So let’s remove it, because finding the wrong clue can help.",だから、間違ったヒントを見つけることが役立ちますから、それを取り除いてみましょう。,ST_IC_Dialogue
 친구2 : 그럼 지워 두자. 돌아올 때도 헷갈리면 곤란하니까.,"Father 2: So let’s remove it, because it’s hard to get confused when you’re back.",父2:だから、それを取り除いてみよう、あなたが戻って来るときに混乱するのは難しいからです。,ST_IC_Dialogue
 친구2 : 내 검도 직접 관리할 수 있어야겠어. 먼저 기본 구조를 보고 싶어.,Friend 2: I must be able to manage my sword on my own. I want to see the basic structure first.,友人2:私は自分の剣を管理することができなければなりません.私は基本構造をまず見たい。,ST_IC_Dialogue
-친구2 : 너도 이 세계에 있는 거야?,You are in this world too?,あなたもこの世界にいますか?,DT_IC_Prologue
 친구2 : 네가 돌아와야 다음 계획도 세우지.,Friend 2: You have to come back and make the next plan.,友人2:あなたは戻って、次の計画を作る必要があります。,ST_IC_Dialogue
 친구2 : 네가 준비했는지도 안 보고 말릴 생각은 없어. 그래도 무사히 돌아오는 게 우선이야.,"Friend 2: I don't think you're ready or dry, but it's first to come back safe.",友人2:私はあなたが準備ができているか乾いたかは思わないが、安全に戻るのは最初だ。,ST_IC_Dialogue
 친구2 : 돈만 아낀다고 끝나는 게 아니네. 그 부분도 적어 둘게.,"I don’t just save money, I’m going to keep it up.",お金を節約するだけではなく、それを維持します。,ST_IC_Dialogue
@@ -5723,8 +5988,6 @@ Cooking time: 5 seconds / SP: 5
 친구2 : 생각만. 식비도 모르는데 계획을 세울 수는 없잖아.,"I don’t know how to eat, I don’t know how to plan.",どう食べるか分からないし、どう計画するか分からない。,ST_IC_Dialogue
 친구2 : 손잡이와 날이 이렇게 이어지는구나. 재료부터 아는 게 좋겠어.,Friends 2: The handheld and the day are going like this.I would like to know from the material.,友人2:手作りと日がこんな感じで進んでいるので、材料から知りたい。,ST_IC_Dialogue
 친구2 : 시간부터 다르네. 돌아가는 방법은 찾았어?,Friend 2: It's different from time. have you found a way to go back?,友人2:時間とは違う?戻る方法を見つけましたか?,ST_IC_Dialogue
-친구2 : 시골 마을에 있는 여관이야. 정확한 위치는 모르겠어.,"I am in the village, I don't know the exact location.",村に住んでいますが、正確な位置はわかりません。,DT_IC_Prologue
-친구2 : 아무래도 우리가 떨어진 세계가 그 소설이랑 관련 있는 것 같아.,Friends 2: I think the world we’ve fallen is related to that novel.,友人2:私たちが落ちた世界は、その小説と関連していると思います。,DT_IC_Prologue
 친구2 : 영주성까지 얼마나 드는지부터 알아야겠어.,Father 2: I need to know how long you will be.,父2:あなたがたがどれだけ長く続くかを知らなければならない。,ST_IC_Dialogue
 친구2 : 왔네. 생각보다 멀쩡하다.,I think it’s better than I think.,思った以上に良かったと思う。,ST_IC_Dialogue
 친구2 : 왕래하는 사람이 많다니까. 먼저 이 마을에서 이어지는 길을 다시 확인하자.,"Friends 2: Because there are many people who rule, let’s first check the way that leads to this town.",友人2 : 多くの人が支配しているので、まずこの町へと導く道を調べましょう。,ST_IC_Dialogue
@@ -5734,10 +5997,8 @@ Cooking time: 5 seconds / SP: 5
 친구2 : 응. 빌린 물건도 돌려주고 짐도 줄일게. 모두를 한꺼번에 움직일 필요는 없으니까.,"Friend 2: Yes, I will return the borrowed stuff and reduce the burden, because you don't have to move all at once.",友人2:はい、私は借りたものを返し、負担を減らすので、あなたはすべてを同時に移動する必要はありません。,ST_IC_Dialogue
 "친구2 : 이 지도에서는 오른쪽, 저 지도에서는 왼쪽이네.","Friends 2: This map is on the right, and that map is on the left.",友人2:この地図は右にあり、その地図は左にあります。,ST_IC_Dialogue
 친구2 : 이번에는 영주성 방향만 확실히 기억해 와. 지도의 빈칸까지 채울 필요는 없어.,Friend 2: Remember that this time only the eternal direction. you don't have to fill up the emptiness of the map.,友人2:この時点では永遠の方向だけであることを覚えておいてください. あなたは地図の空白を満たす必要はありません。,ST_IC_Dialogue
-친구2 : 일단 진정해. 지금 상황부터 파악하자.,"Please be calm, let’s see the situation now.",落ち着いて、今、状況を見てみましょう。,DT_IC_Prologue
 친구2 : 좋아. 다른 둘에게는 내가 전해 둘게. 각자 준비할 시간이 필요할 테니까.,I’m going to tell you to the other two because each needs time to prepare.,他の2人に話すつもりだが、それぞれの準備には時間がかかるからだ。,ST_IC_Dialogue
 친구2 : 좋아. 마을에서 할 일을 정리하고 나면 다음으로 갈 수 있겠네.,"Friend 2: Okay, after doing things in the village, you can go next.",友人2:いいえ、村で物事をした後、次へ行くことができます。,ST_IC_Dialogue
-친구2 : 좋아. 만나서 앞으로 어떻게 할지 이야기하자.,Let’s meet and talk about what to do next.,会い、次に何をすべきかについて話し合う。,DT_IC_Prologue
 친구2 : 좋아. 이제 전직 용사의 판단을 들어 보자.,Now let’s listen to the judgment of the former brave.,さて、前勇者の判断を聞いてみましょう。,ST_IC_Dialogue
 친구2 : 준비가 남았으면 먼저 마무리해. 길은 도망가지 않으니까.,"Friend 2: If you’re ready, finish first, because the way doesn’t escape.",友人2:準備ができれば、先に終わり、道は逃げないから。,ST_IC_Dialogue
 친구2 : 준비됐으면 영주성 쪽 경계부터 확인해 줘.,"Friend 2: If you are ready, check from the forefront.",友人2:準備が整った場合は、前面からチェックしてください。,ST_IC_Dialogue
@@ -5764,18 +6025,15 @@ Cooking time: 5 seconds / SP: 5
 친구3 : 나도 순서가 있다는 건 안다구.,I know that there is a order.,命令があることを知っています。,ST_IC_Dialogue
 "친구3 : 낮에는 괜찮은데, 밤에 숲에서 소리가 나면 잠이 안 와.","Friends 3: It's okay during the day, but when it sounds in the forest at night, you don't sleep.",友人3:昼間は大丈夫ですが、夜に森で音が聞こえるとき、あなたは眠らない。,ST_IC_Dialogue
 친구3 : 다들 잘 적응하는 것 같아서 나만 그런 줄 알았어.,"Friends 3: I thought everyone was adapting well, so I thought it was just me.",友人3:私はみんながうまく適応していると思っていたので、それは私だけだったと思いました。,ST_IC_Dialogue
-친구3 : 빨리 와아!! 기다리고 있을게!,I’m waiting! – I’m waiting! – I’m waiting!,待ってる!待ってる!待ってる!待ってる!待ってる!待ってる!待ってる!,DT_IC_Prologue
 친구3 : 산딸기 절임 만드는 걸 도와줘. 다음에는 내가 재료부터 준비할게.,Friend 3: Help me to make a beef shell. next time I will prepare the material.,友人3 : 牛のシェルを作るのを手伝って、次回は材料を準備します。,ST_IC_Dialogue
 친구3 : 산딸기 절임 하나야. 내가 먼저 먹지는 않을게.,"I’m not eating first, I’m not eating first.",最初は食べないし、最初は食べない。,ST_IC_Dialogue
 친구3 : 손님들 취향은 들었어? 내 입맛만 믿으면 달콤한 것만 나오니까.,"Friend 3: Have you heard the guests taste? because if I believe in my taste, it's sweet.",友人3:お客さんの味わいを聞いたことがありますか? なぜなら、私の味を信じれば、それは甘いからです。,ST_IC_Dialogue
 친구3 : 아니. 옆에 놓여 있었어. 그래서 내가 닫아 뒀지.,"I was on the side, so I closed it.",僕は横にいたので、閉じた。,ST_IC_Dialogue
 친구3 : 약속! 이번엔 말만 하지 않을게.,I’m not going to say this time. – I’m going to say this time.,今度は言わないよ!今度は言わないよ!,ST_IC_Dialogue
-친구3 : 어떤 착한 언니가 구해줘서 여관에 있어!,A good sister saved you in the house!,いいお姉さんが家で救ってくれました!,DT_IC_Prologue
 "친구3 : 와, 색 예쁘다. 여관에 가져가면 좋아하시겠지?","The color is beautiful, you would like to take it to the house, right?",色が綺麗で、家に連れて行きたいですよね。,ST_IC_Dialogue
 친구3 : 응. 그런데 아직 숙박비 이야기를 못 끝냈어.,"OK, but I haven’t finished the story yet.",いいけど、まだストーリーが終わってない。,ST_IC_Dialogue
 친구3 : 응. 이번엔 할인 얘기 안 하고 고맙다고만 할 거야.,I’m not going to talk about it this time and thank you.,今回は話すつもりはないし、ありがとうございました。,ST_IC_Dialogue
 친구3 : 응. 흰꽃 차도 있으면 좋겠다. 그냥 손에 따뜻한 걸 들고 있고 싶어서.,"I want to have a white-flower car, I just want to have a warm thing in my hand.",私は白い花の車が欲しい、私はただ、私の手に暖かいものを持って欲しい。,ST_IC_Dialogue
-친구3 : 응응!! 맞아!! 어떻게 알았어?!,How do you know? - How do you know? - How do you know?,どうやって知る? どうやって知る? どうやって知る?,DT_IC_Prologue
 "친구3 : 이야기해 봤어. 우리가 청소랑 설거지를 돕고, 저녁 재료도 보태면 된대.","Friend 3: I told you, we can help cleaning and washing, and we can also provide dinner materials.",友人3:私はあなたに言った、私たちは掃除と洗濯を助けることができ、私たちはまた、ディナー材料を提供することができます。,ST_IC_Dialogue
 친구3 : 이제야 왔네! 나 진짜 못 만나는 줄 알았어.,I thought I really couldn’t meet you.,本当にあなたに会えるとは思わなかった。,ST_IC_Dialogue
 친구3 : 인사는 잘했어. 이번엔 저녁 준비도 제대로 도와주려고.,"Friend 3: Good luck, this time I want to prepare the dinner well.",こんばんは、今度は夕食の準備ができてよかったです。,ST_IC_Dialogue
@@ -5783,17 +6041,21 @@ Cooking time: 5 seconds / SP: 5
 "친구3 : 일은 일이고, 고맙다는 인사는 따로 하고 싶어.","Friend 3: I want to work, and I want to say greetings.",友人3:私は仕事をしたいし、挨拶をしたい。,ST_IC_Dialogue
 친구3 : 작은 깃털이 잔뜩 떨어져 있었어. 새가 상자 위에 앉아 있기도 했고.,"Friend 3: There was a lot of small flats away, and the bird was sitting on the box.",友人3:遠くに小さなフラットがたくさんあり、鳥は箱に座っていた。,ST_IC_Dialogue
 친구3 : 좋아. 오늘은 손질부터 배워야겠다.,"OK, I’m going to learn from the hand today.",今日は手から学びます。,ST_IC_Dialogue
-친구3 : 헐!! 진짜 너야?!ㅠㅠ,You are really you! 😂😂,あなたは本当にあなたです! ☆☆☆,DT_IC_Prologue
 친구3 호감도 +10.,Friends 3 + 10 .,友達 3 + 10,ST_IC_Definitions
 친구3 호감도 +40.,Friends 3 + 40 .,友人3+40,ST_IC_Definitions
 친구3과 이야기하기,Talk to friends 3.,3 友達と話す。,ST_IC_Quest
 친구3이 여관에서 신세 진 마음을 간식으로 전하려 한다.,My friend 3 is trying to bring his heart to the room.,私の友人3は、自分の心を部屋に連れて行こうとしている。,ST_IC_Quest
+친구들과 이야기할 밭 물꼬 쪽으로 가기,Go to the irrigation gate where you are to talk with your friends,友達と話をする畑の水の取り入れ口へ行く,ST_IC_Quest
+친구들과 즐겨 하던 게임 속에 들어온 지 3년,it has been three years since I found myself inside the game I used to play with my friends.,友だちとよく遊んでいたゲームの世界に入り込んで、三年が経った。,ST_IC_UI
+친구들도 이세계에 왔는데 이게 맞아요?,My Friends Are in This World Too?,友達も異世界に来たって本当？,ST_IC_Quest
 "친구들은 여관 일을 돕고, 플레이어는 식재료를 보태기로 했다. 여관에서 필요한 버섯을 구하자.","Friends helped the hostel work, and the player decided to feed the food. let's get the mushrooms needed from the hostel.",友人はホステルの仕事を助け、プレイヤーは食べ物を食べることを決定しました。,ST_IC_Quest
 친구들의 숙박비,The Friends’ Sites.,「友人のサイト」,ST_IC_Quest
 친구들의 숙박비 · ACTIVE,Friends of Active,アクティブの友人,ST_IC_Definitions
 친구들의 숙박비 · OFFER,Friends of the Offer.,オファーの友人。,ST_IC_Definitions
 친구들의 숙박비 · READY,Friends of Friends Ready,友達の準備,ST_IC_Definitions
 친구들의 숙박비 보상,Reward of friends.,友人の報酬,ST_IC_Definitions
+친구들의 이세계 적응 훈련을 도와준다.,Helping My Friends Settle In,友達の異世界生活を手伝う,ST_IC_Quest
+친구들이 시식할 이장 집 바깥 자리로 가기,Go to the tasting spot outside the chief’s house,友達の味見の場となる村長宅の前へ行く,ST_IC_Quest
 친구의 좋은 거짓말,A good friend's lie.,良い友人の嘘,ST_IC_Quest
 친구의 좋은 거짓말 · ACTIVE,A good friend's lie · Active,良い友人の嘘 · アクティブ,ST_IC_Definitions
 친구의 좋은 거짓말 · OFFER,A good friend's lie.,良い友人の嘘,ST_IC_Definitions
@@ -5807,6 +6069,7 @@ Cooking time: 5 seconds / SP: 5
 침대 지정,The bed.,ベッド,ICPlayerHouseWidget.cpp
 침대는 이어진 바닥 두 칸이 필요해요. R 키로 회전하세요.,A bed needs two adjoining floor tiles. Press R to rotate.,ベッドを置くには、隣り合う床が2マス必要です。Rキーで回転できます。,ST_IC_UI
 침대에 지정할 동료,Co-workers in bed.,ベッドの仲間たち。,ICPlayerHouseWidget.cpp
+카나,Kana,カナ,ST_IC_Definitions
 카메라 감도,Camera Sensitivity,カメラ感度,ST_IC_UI
 카메라 상하 반전,Invert Vertical Camera,垂直カメラ,ICSettingsLayout.cpp
 카메라 좌우 반전,Invert Horizontal Camera,ホリゾンタルカメラ,ICSettingsLayout.cpp
@@ -5880,11 +6143,13 @@ Cooking time: 5 seconds / SP: 5
 텃밭 딸기 씨앗 교환,exchange of seeds.,種子交換。,ST_IC_Definitions
 텍스처 품질,Texture Quality,テキスト品質,ICSettingsLayout.cpp
 투사체 BP는 ICProjectile을 상속해야 합니다.,Projectile blueprints must inherit from ICProjectile.,プロジェクトの図印は、ICProjectileから相続する必要があります。,ST_IC_UI
+툭 떨어진 장부,The Ledger That Fell,落ちた帳簿,ST_IC_Quest
 틀린 지도의 진실,The Truth of the Wrong Map,間違った地図の真実,ST_IC_Quest
 틀린 지도의 진실 · ACTIVE,The truth of the wrong map · ACTIVE,間違った地図の真実 · アクティブ,ST_IC_Definitions
 틀린 지도의 진실 · OFFER,The Truth of the Wrong Map,間違った地図の真実,ST_IC_Definitions
 틀린 지도의 진실 · READY,The Wrong Map Ready,間違った地図の準備,ST_IC_Definitions
 틀린 지도의 진실 보상,The wrong map reward.,間違った地図の報酬,ST_IC_Definitions
+티노,Tino,ティノ,ST_IC_Definitions
 파도 유리 갓 잡은 등빛 고등어 구이,The bright bright bright bright bright.,明るい明るい明るい明るい,ST_IC_Definitions
 파도 유리 다섯 약속 인형,5 Wave Glass Five Promised Puppies,5 波ガラス 5 約束の子犬,ST_IC_Definitions
 파도 유리 백숙 향을 입힌 볶음,"and the wreck of the wreck,",⁇ の ⁇ の ⁇ の ⁇ の ⁇ の ⁇ 。,ST_IC_Definitions
@@ -5896,6 +6161,7 @@ Cooking time: 5 seconds / SP: 5
 파일 손상 또는 지원하지 않는 데이터로 불러올 수 없습니다.,This save is damaged or uses an unsupported format.,この保存は損傷またはサポートされていないフォーマットを使用しています。,ST_IC_UI
 파티,Party,パーティー,ST_IC_UI
 파티 또는 펫 설정이 변경되었습니다. 다시 선택해주세요.,"Party or pet settings have been changed, please select again.",パーティまたはペットの設定が変更され、再度選択してください。,ICCodexMenuWidget.cpp
+파티에 소모품을 사용했습니다.,Used the consumable on the party.,パーティーに消耗品を使いました。,ST_IC_UI
 파티에 참가한 동료가 아닙니다.,This companion is not in the party.,この仲間は、パーティーにはいない。,ST_IC_UI
 파티원,party,パーティー,ICPartyMenuWidget.cpp
 파티클과 전투 효과의 세부 품질입니다.,Detail level of particles and combat effects.,細部レベルと戦闘効果,ICSettingsLayout.cpp
@@ -5904,6 +6170,7 @@ Cooking time: 5 seconds / SP: 5
 판매하기,Sell Items,商品販売,ICLifeWidgets.cpp
 판매할 수 없는 아이템이거나 수량이 부족합니다.,Unable to sell or lack of quantities.,売れない、あるいは量がない。,ICShopSubsystem.cpp
 판매할 수 없는 아이템입니다.,This item cannot be sold.,この商品は売れない。,ST_IC_UI
+펠라,Fella,フェラ,ST_IC_Definitions
 펫,Pet,ペット,ICCodexMenuWidget.cpp / ICPartyMenuWidget.cpp
 펫 {0},Pet {0},ペット {0},ICCodexSubsystem.cpp
 펫 교체,Change Pet,ペットを交代,ICPetActivitiesWidget.cpp
@@ -5913,6 +6180,9 @@ Cooking time: 5 seconds / SP: 5
 펫 울타리 · 번식,Pet Pen · Breeding,ペット用の柵 · 繁殖,ICPetActivitiesWidget.cpp
 펫 울타리 열기,Open Pet Pen,ペット用の柵を開く,ICPetFence.cpp
 펫 울타리 제작,Craft a Pet Pen,ペット用の柵を作る,ST_IC_Definitions
+펫은 하루에 한 번 집 밭에서 익은 작물을 수확합니다.,The pet harvests one ripe home crop each day.,ペットは1日に一度、自宅の畑で熟した作物を収穫します。,ST_IC_UI
+펫을 농장에서 쉬게 했습니다.,The pet is off farm duty.,ペットを農場の仕事から外しました。,ST_IC_UI
+펫을 돌봤습니다. 새끼 펫은 수명이 하루 늘어납니다.,You cared for your pet. Young pets gain one day of life.,ペットのお世話をしました。子ペットの寿命が1日延びます。,ST_IC_UI
 펫을 설정할 캐릭터,The character to set up the pet.,キャラクターがペットを作る。,ICCodexMenuWidget.cpp
 편성,Party,編成,ICPartyMenuWidget.cpp
 편지접기 배추,The Letter of the Closer,最も近い人の手紙,ST_IC_Definitions
@@ -5934,10 +6204,17 @@ Cooking time: 5 seconds / SP: 5
 평범한 저녁으로 · OFFER,Ordinary dinner offer.,普通のディナーオファー,ST_IC_Definitions
 평범한 저녁으로 · READY,Ordinary Dinner Ready,普通の夕食準備,ST_IC_Definitions
 평범한 저녁으로 보상,Reward for ordinary dinner.,普通の夕食の報酬。,ST_IC_Definitions
+평평한 나무 바닥,Flat wooden floor,平らな木の床,ST_IC_Definitions
+평평한 바닥,Flat floors,平らな床,ST_IC_UI
 폐성 은자작 판재,Ruin Silver Birch Plank,廃城の銀樺の板材,ST_IC_Definitions
+폐허 경계의 녹비늘 문지기를 처치하기,Defeat the Greenscale Gatekeeper on the outskirts of the ruins,廃墟の境界にいる緑鱗の門番を倒す,ST_IC_Quest
+폐허 돌문을 지나는 일반룡을 처치하기,Defeat a common dragon on the ruined gate route,廃墟の石門の道を通る小竜を倒す,ST_IC_Quest
 폐허 마을,The Destroyed Village,破壊された村,ST_IC_Definitions
+폐허 마을 돌담을 나와 농로에 도착하기,Leave the ruined village’s stone wall and reach the farm road,廃墟の村の石垣を出て農道にたどり着く,ST_IC_Quest
 폐허 마을 워프 도착 지점,Destroyed town of Warf arrival point,破壊されたワルフ市の到着点,ST_IC_Definitions
 폐허 마을 워프돌,Destroyed town of Warfdale,破壊されたワルフデールの町,ST_IC_Definitions
+폐허 마을 입구의 남쪽 돌문까지 이동하기,Travel to the south stone arch at the ruined village entrance,廃墟の村の入口にある南の石門まで移動する,ST_IC_Quest
+폐허 마을의 옛 지번을 확인할 이장 집 쪽으로 가기,Go to the chief’s house to check the ruined village’s old address,廃墟の村の昔の地番を確かめるため、村長宅へ行く,ST_IC_Quest
 폐허 지구 복원가 · 2인용 소파,Restoration of the destroyed Earth · 2 persons sofa,破壊された地球の復興 · 2人ソファー,ST_IC_Definitions
 폐허 지구 복원가 · 계단,Restored Ruin House · Stairs,廃墟の修復工房・階段,ST_IC_Definitions
 폐허 지구 복원가 · 난간,Restored Ruin House · Railing,廃墟の修復工房・手すり,ST_IC_Definitions
@@ -5968,23 +6245,29 @@ Cooking time: 5 seconds / SP: 5
 폐허 지구 복원가 · 책장,Restored Ruin House · Bookcase,廃墟の修復工房・本棚,ST_IC_Definitions
 폐허 지구 복원가 · 침대,Restored Ruin House · Bed,廃墟の修復工房・ベッド,ST_IC_Definitions
 폐허 지구 복원가 · 커튼,Restored Ruin House · Curtain,廃墟の修復工房・カーテン,ST_IC_Definitions
+폐허 지구 복원가 · 테마바닥2,Restored Ruin House · Theme floor 2,廃墟の修復工房・床 · テーマ床2,ST_IC_Definitions
 폐허 지구 복원가 건축 도안,Restored Ruin House Building Plan,廃墟の修復工房の建築図面,ST_IC_Definitions
 폐허마을,Ruined Village,廃墟の村,DT_IC_AtlasRegion / ST_IC_Definitions
+폐허마을 수역 A,Ruined Village Water Area A,廃墟の村 水域A,ST_IC_Definitions
+폐허마을 수역 B,Ruined Village Water Area B,廃墟の村 水域B,ST_IC_Definitions
 폐허마을 요리 도감 완성,Destroyed cooking completed.,破壊された料理が完了。,ST_IC_Definitions
 폐허마을 용비늘,Destroyed the ruins.,廃墟を破壊した。,ST_IC_Definitions
 폐허마을 채집 도감 완성,Completed the ruin.,廃墟を完成させた。,ST_IC_Definitions
 폐허마을 희귀 채집 표본,Rare sample collection.,珍しいコレクション。,ST_IC_Definitions
+폐허에서 집 번호를 정리할 장부 자리로 가기,Go to the ledger spot in the ruins to record the house number,廃墟で家番号を整理する帳簿の場所へ行く,ST_IC_Quest
 포기,Abandon,放棄,ICQuestMenuWidget.cpp
 포탈의 Atlas Region ID 또는 Warp ID를 확인하세요.,Check the Atlas Region ID or Warp ID on the portal.,ポータルで Atlas Region ID または Warp ID をチェックします。,ICWarpStone.cpp
 폭죽의 섬광,Firework Dazzle,花火の閃光,ST_IC_Definitions
 표면 이미지의 선명도와 그래픽 메모리 사용량입니다.,Control surface texture detail and graphics memory use.,表面テキストの詳細とグラフィックメモリの使用をコントロールします。,ICSettingsLayout.cpp
 표면 재질과 조명의 세부 표현입니다.,Detail level of surface materials and lighting.,表面材料と照明の詳細レベル。,ICSettingsLayout.cpp
+표적이 쓰러질 때,When the Target Falls,標的が倒れるとき,ST_IC_Quest
 푸른 경사 수정,Modification of the blue.,ブルーの変更,ST_IC_Definitions
 푸른 목책 파쇄룡,Blue Stockade Breaker,青き柵砕き竜,ST_IC_Definitions
 푸른 인장석,The blue headquarters,ブルー本部,ST_IC_Definitions
 푹신한 달걀빵,Egg bread.,卵パン,ST_IC_Definitions
 풀 · 수목 품질,Foliage Quality,フィリピン品質,ICSettingsLayout.cpp
 풀과 식생의 표시 밀도 및 거리입니다.,Display density and distance of grass and vegetation.,草と植物の密度と距離を表示します。,ICSettingsLayout.cpp
+풀이 먼저 움직이더라,The Grass Moved First,先に草が動いた,ST_IC_Quest
 풀잎 차,Grass Leaf Tea,グラス・レイフ茶,ST_IC_Definitions
 풀잎 차 조리,Grass Leaf Tea Cook,グラス・リーフ・ティー・クック,ST_IC_Definitions
 풀잎 차. 지역에서 구한 재료로 만든 음식.,Grass Leaf Tea. Food made with local ingredients.,草葉茶:地元の成分で作られた食品。,ST_IC_Definitions
@@ -5993,12 +6276,9 @@ Cooking time: 5 seconds / SP: 5
 플레이 맵을 찾을 수 없습니다.,The play map could not be found.,ゲームマップは見つかりませんでした。,ST_IC_UI
 플레이 흐름 확인용 임시 데이터. 최종 NPC 기술과 밸런스로 교체합니다.,Temporary data for reviewing gameplay flow. Replace with final NPC skills and balance.,ゲームの流れを検討するための一時的なデータ 最終的なNPCスキルとバランスで置き換える。,ST_IC_Definitions
 플레이어,Player,プレイヤー,ICCodexMenuWidget.cpp
-플레이어 : ...너희 지금 내가 사는 마을에 있는 것 같은데?,Do you think you are in the town where I live?,あなたは私が住んでいる町にいると思いますか?,DT_IC_Prologue
 플레이어 : ...맛있네.,Players: It is delicious.,プレイヤー:美味しいです。,ST_IC_Dialogue
 플레이어 : ...몰랐어.,Player: I didn’t know.,プレイヤー:知らなかった。,ST_IC_Dialogue
-플레이어 : ...뭐? 그게 무슨 소리야?,What is it? what is it? what is it?,何ですか?何ですか?何ですか?何ですか?,DT_IC_Prologue
 플레이어 : ...준비가 끝나면 길을 확인하고 올게.,"Players: ...When the preparation is over, I will check the way.",プレーヤー:準備が終わったら、道をチェックします。,ST_IC_Dialogue
-플레이어 : Y? 아직인데. 왜?,The game is still. why?,ゲームはまだ、なぜ?,DT_IC_Prologue
 플레이어 : 가져오면 돼?,Players: Can I bring it?,プレーヤー:持ってくるのか?,ST_IC_Dialogue
 "플레이어 : 같이 준비했고, 실제로 처리한 건 나였잖아.","Players: I’ve been prepared together, and it’s actually me.",プレーヤー:私は一緒に準備されており、実際は私です。,ST_IC_Dialogue
 플레이어 : 거절하면 너무 마음 쓰지 말고.,Players: Don't worry too much if you refuse.,プレイヤー:あなたが拒否する場合、あまり心配しないでください。,ST_IC_Dialogue
@@ -6030,7 +6310,6 @@ Cooking time: 5 seconds / SP: 5
 플레이어 : 너무 복잡하게 생각하지 마.,Players: Don't think too complicated.,プレイヤー:あまり複雑だとは思わないでください。,ST_IC_Dialogue
 플레이어 : 너무 봐주는 거 아니야?,Do you not care too much?,あまり気にしない?,ST_IC_Dialogue
 플레이어 : 너희는 여관에서 기다려?,Are you waiting in the hall?,ホールで待ってますか?,ST_IC_Dialogue
-플레이어 : 너희는 지금 어디 있어?,Players: Where are you now?,プレイヤー:あなたは今どこにいますか?,DT_IC_Prologue
 플레이어 : 네 것도 만들어 볼 생각이야?,Do you want to create you too?,あなたも作りたいですか?,ST_IC_Dialogue
 플레이어 : 네 군데를 확인하면 되겠네.,Players: You can check your place.,プレイヤー:あなたの場所をチェックすることができます。,ST_IC_Dialogue
 플레이어 : 네 부탁을 받으면 이번에는 다른 준비는 못 도와줘.,"Players: If you are asked, don’t help any other preparation this time.",プレイヤー: あなたが尋ねられれば、今度は他の準備を助けてはいけません。,ST_IC_Dialogue
@@ -6135,7 +6414,6 @@ Cooking time: 5 seconds / SP: 5
 플레이어 : 용사 장비도 점검하려고?,Players: Trying to check the brave equipment?,プレイヤー:勇敢な装備をチェックしようとしていますか?,ST_IC_Dialogue
 플레이어 : 용사에게 설명하려고?,To explain to the brave?,勇者に説明する?,ST_IC_Dialogue
 플레이어 : 용사에게 약속부터 잡는 건 어때?,What about holding a promise to the brave?,勇者への約束を守るにはどうすればいいのか。,ST_IC_Dialogue
-플레이어 : 응. 난 여기서 벌써 3년째 살고 있어.,I have lived here for three years.,私はここで3年間住んでいます。,DT_IC_Prologue
 플레이어 : 응. 너희한테는 얼마 안 지난 것 같은데.,"Players: Oh, I think it’s not long for you.",プレイヤー:ああ、あなたにとっては長くはないと思います。,ST_IC_Dialogue
 플레이어 : 이름조차 확인된 게 없었어. 여행 서적 이야기였대.,"The name was not confirmed, it was a travel book story.",名前は確認されていません、旅行書の物語でした。,ST_IC_Dialogue
 플레이어 : 이번에는 네가 먼저 걱정하네.,This time you are worried first.,今回はまず心配です。,ST_IC_Dialogue
@@ -6146,7 +6424,6 @@ Cooking time: 5 seconds / SP: 5
 플레이어 : 이제 알았어?,Players: You know it now?,プレイヤー:あなたは今知っていますか?,ST_IC_Dialogue
 플레이어 : 인사말은 준비했고?,Are you ready to say greetings?,挨拶する準備はできていますか?,ST_IC_Dialogue
 플레이어 : 잠깐 더 머물러도 괜찮을 것 같기도 해.,I think it’s okay to stay a little longer.,ちょっと長く滞在するのが大丈夫だと思います。,ST_IC_Dialogue
-플레이어 : 잠깐... 너희야?,For a moment... you?,しばらく・・・あなた?,DT_IC_Prologue
 플레이어 : 잠잘 곳이 있어서 다행이다.,Fortunately I have a sleeping place.,幸いなことに、寝る場所があります。,ST_IC_Dialogue
 플레이어 : 잡는 속도를 재겠다는 건 아니지?,"It doesn’t mean to get the speed back, right?",スピードが戻ってくるわけじゃないですよね。,ST_IC_Dialogue
 플레이어 : 재료 가격은 들었어. 기르는 데 걸리는 시간도 계산해야겠더라.,"Players: I heard the price of the material, and I would have to calculate the time it takes to grow.",プレイヤー:私は材料の価格を聞き、成長するのにどのくらいの時間がかかるかを計算しなければなりません。,ST_IC_Dialogue
@@ -6186,7 +6463,6 @@ Cooking time: 5 seconds / SP: 5
 플레이어 : 큰 발자국이 있었어. 언덕 쪽으로 이어졌고.,Players: There was a big footstep and it led to the hill.,プレイヤー:大きな足跡があり、それは山へと導いた。,ST_IC_Dialogue
 플레이어 : 평범한 모둠 버섯볶음 같은데.,It looks like a normal dark spider.,普通の暗い蜘蛛のようだ。,ST_IC_Dialogue
 플레이어 : 핑계가 꼭 필요해?,Do you need an excuse?,言い訳は必要ですか?,ST_IC_Dialogue
-플레이어 : 혹시 여관주인 머리가 회색이야?,Is the house owner’s head grey?,主人公の頭は灰色?,DT_IC_Prologue
 플레이어 또는 저장 시스템이 준비되지 않았습니다.,The player or save system is not ready.,プレイヤーまたは保存システムは準備ができていません。,ST_IC_UI
 플레이어 밭 1,Player Plot 1,プレーヤー Plot 1,ST_IC_Definitions
 플레이어 밭 2,Player Plot 2,プレイヤー Plot 2,ST_IC_Definitions
@@ -6203,6 +6479,7 @@ Cooking time: 5 seconds / SP: 5
 플레이어 스킬,Player Skills,プレイヤースキル,ICPetActivitiesWidget.cpp
 플레이어 위치를 저장하지 못했습니다.,Could not save the player position.,プレイヤーのポジションを保存することはできません。,ICPartyWarpComponent.cpp
 플레이어 집 · 건축,Players' House · Building,プレイヤーの家 · 建物,ICPlayerHouse.cpp
+플레이어 집 주방으로 가기,Go to the kitchen at the player’s house,プレイヤーの家の台所へ行く,ST_IC_Quest
 플레이어 침대,Player Bed,プレーヤーベッド,ST_IC_Definitions
 플레이어 침대 · 잠자기,Player Bed - Sleep,ベッド - 寝る,ICPlayerHomeActors.cpp
 플레이어 카메라의 시야각입니다. 넓을수록 주변이 더 많이 보입니다.,Adjust the player camera's field of view. Higher values show more of your surroundings.,プレーヤーカメラの視野を調整します. より高い値は、あなたの周囲のより多くのことを表示します。,ICSettingsLayout.cpp
@@ -6229,10 +6506,10 @@ Cooking time: 5 seconds / SP: 5
 하루치의 지도 · READY,Map of Harvey · READY,ハーヴェイの地図 · 準備,ST_IC_Definitions
 하루치의 지도 보상,Reward of the day.,その日の報酬です。,ST_IC_Definitions
 하류 청돌농어,Hunted farmers.,狩り農家,ST_IC_Definitions
+하린,Harin,ハリン,ST_IC_Definitions
+하벨,Havel,ハベル,ST_IC_Definitions
 하산용 단단빵,The hard bread.,ハードパン。,ST_IC_Definitions
 하얀 파도꽃,White Flowers,白い花,ST_IC_Definitions
-하지만 아무리 찾아봐도 돌아갈 방법은 없었다.,"Whatever it was, there was no way to go back.",いずれにせよ、戻る方法はなかった。,DT_IC_Prologue
-하지만 지금은 그보다 중요한 일이 있다.,But now there is something more important.,しかし、今はもっと重要なものがある。,DT_IC_Prologue
 학생 : 같은 밭에서도 길이와 색이 다르네.,Students: The same fields have different lengths and colors.,学生:同じフィールドは異なる長さと色を持っています。,ST_IC_Dialogue
 학생 : 그 사람은 여행 서적을 팔러 온 거래. Y라는 이름을 말한 적은 없었어.,Student: The man came to sell travel books. I never said the name Y.,学生: 男は旅行書を売るために来たが、私はYという名前を決して言わなかった。,ST_IC_Dialogue
 학생 : 나도 그 뒤의 소문을 듣고 놀랐어. 책을 안다는 말이 그렇게 바뀌었나 봐.,"Student: I was surprised to hear the rumors after that, see how I know the book has changed.",学生:その後の噂を聞くことに驚きましたが、この本が変わったことを知っています。,ST_IC_Dialogue
@@ -6254,6 +6531,7 @@ Cooking time: 5 seconds / SP: 5
 한정 판매의 함정 · OFFER,Limited sales hole · Offer,限定売り穴 · オファー,ST_IC_Definitions
 한정 판매의 함정 · READY,The Closed Sales Trap · Read,売り切れ 売り切れ 読む,ST_IC_Definitions
 한정 판매의 함정 보상,Compensation for the sales trap.,売り場の損害賠償,ST_IC_Definitions
+함수 f(x) = x³ − 3x에서 f′(2)의 값은?,"For f(x) = x³ − 3x, what is f′(2)?",関数 f(x) = x³ − 3x の f′(2) の値は？,ST_IC_UI
 합계 {0} G,Total {0} G,総合 {0} G,ICLifeWidgets.cpp
 항구 꿀알로에,The Port of Honey.,蜂蜜の港。,ST_IC_Definitions
 항구 꿀알로에 A,The port in A.,港のA。,ST_IC_Definitions
@@ -6292,6 +6570,10 @@ Cooking time: 5 seconds / SP: 5
 해바라기씨 생선구이. 지역에서 구한 재료로 만든 음식.,Fish with Sunflower Seeds. Food made with local ingredients.,魚とサンフラワー種子 地元の成分で作られた食品,ST_IC_Definitions
 해상도,Resolution,決議,ICSettingsLayout.cpp
 해안 황동광,The mountains.,山々です。,ST_IC_Definitions
+해양 도시 수역 A,Coastal City Water Area A,海洋都市 水域A,ST_IC_Definitions
+해양 도시 수역 B,Coastal City Water Area B,海洋都市 水域B,ST_IC_Definitions
+해양 도시 수역 C,Coastal City Water Area C,海洋都市 水域C,ST_IC_Definitions
+해양 도시 수역 D,Coastal City Water Area D,海洋都市 水域D,ST_IC_Definitions
 해양도시,Harbor City,港町,DT_IC_AtlasRegion / ST_IC_Definitions
 해양도시 요리 도감 완성,The kitchen is finished.,キッチンが完成しました。,ST_IC_Definitions
 해양도시 조개등 · 2인용 소파,Sunset for 2 people.,太陽は2人。,ST_IC_Definitions
@@ -6324,6 +6606,7 @@ Cooking time: 5 seconds / SP: 5
 해양도시 조개등 · 책장,Harbor Shell Lanterns · Bookcase,港の貝灯・本棚,ST_IC_Definitions
 해양도시 조개등 · 침대,Harbor Shell Lanterns · Bed,港の貝灯・ベッド,ST_IC_Definitions
 해양도시 조개등 · 커튼,Harbor Shell Lanterns · Curtain,港の貝灯・カーテン,ST_IC_Definitions
+해양도시 조개등 · 테마바닥2,Harbor Shell Lanterns · Theme floor 2,港の貝灯・床 · テーマ床2,ST_IC_Definitions
 해양도시 조개등 건축 도안,Harbor Shell Lanterns Building Plan,港の貝灯の建築図面,ST_IC_Definitions
 해양도시 채집 도감 완성,Sunset Sunset Completed,Sunset 完成,ST_IC_Definitions
 해양도시 희귀 채집 표본,The Rare Collector's Example,珍しいコレクターの例,ST_IC_Definitions
@@ -6335,6 +6618,7 @@ Cooking time: 5 seconds / SP: 5
 해자 수놓은 모종 주머니,Give me a pocket.,ポケットをあげてください。,ST_IC_Definitions
 해자 여행 상인 다층 상자,The travel box.,旅の箱。,ST_IC_Definitions
 해자 염색갈대,We are colored.,色づけられている。,ST_IC_Definitions
+해자 인장조각,Moat Seal Fragment,堀の印章の欠片,ST_IC_Definitions
 해자 정원 쪽 낡은 수문,The Old Garden Gate.,古い庭の門。,ST_IC_Definitions
 해자 조용한 축음 오르골,The Silent Orgasm.,沈黙のオーガズム,ST_IC_Definitions
 해자 철석,We are iron.,私たちは鉄です。,ST_IC_Definitions
@@ -6403,6 +6687,7 @@ Cooking time: 5 seconds / SP: 5
 현재 행동이 끝나지 않았습니다.,Your current action has not finished.,あなたの現在の行動はまだ終わっていない。,ST_IC_UI
 현재 화면 설정을 유지할까요? {0}초 후 이전 설정으로 돌아갑니다.,Keep these display settings? Reverting in {0} seconds.,これらのディスプレイ設定を維持する? 回転する {0} 2秒。,ICSettingsWidget.cpp
 현재는 동료로 영입할 수 없습니다.,This NPC cannot be recruited right now.,このNPCは、今のところ募集できない。,ICNPCBase.cpp
+협곡 고사목 벌목,Cutting a Ravine Snag,峡谷の枯れ木の伐採,ST_IC_Definitions
 협곡 입구 온냉 도시락,The Canyon entrance.,カニオンの入り口,ST_IC_Definitions
 협곡 입구의 식은 돌샘,The entrance to the canyon.,カニオンへの入り口。,ST_IC_Definitions
 협죽 도검,The Cannabis.,カンナビーです。,ST_IC_Definitions
@@ -6415,6 +6700,7 @@ Cooking time: 5 seconds / SP: 5
 호박 치즈범벅,The cheese bump.,チーズバンク。,ST_IC_Definitions
 호박과 소고기 쌈,Honey and Beef Sam.,ミルクとミルクサム,ST_IC_Definitions
 호박둑용,Pumpkin Bank Drake,南瓜畔竜,ST_IC_Definitions
+호위 없는 산책길,A Walk Without Guards,護衛のいない散歩,ST_IC_Quest
 호위가 없는 산책,Walking without ships.,船なしで歩く。,ST_IC_Quest
 홍안어 보리튀김,Hunt to see.,見るために狩り,ST_IC_Definitions
 홍옥 인장광,The Flood Light.,洪水の光,ST_IC_Definitions
@@ -6434,6 +6720,7 @@ Cooking time: 5 seconds / SP: 5
 화산 되튐궁,Volcano to the Palace.,火山から宮殿へ。,ST_IC_Definitions
 화산재 덤불,The Volcano Dam.,火山ダム。,ST_IC_Definitions
 화산재 모양 검은 쿠키,Volcano-shaped black cookies,火山形の黒いクッキー,ST_IC_Definitions
+화산파 여검객,Swordswoman of the Hwasan school.,華山派の女剣客。,ST_IC_Definitions
 화심 석류나무,The Fire Tree.,火の木。,ST_IC_Definitions
 화심 석류나무 A,The crop tree A.,樹木のA。,ST_IC_Definitions
 화심 석류나무 B,The crop b.,植物B。,ST_IC_Definitions
@@ -6457,6 +6744,7 @@ Cooking time: 5 seconds / SP: 5
 활 무기 프로필,Bow Weapon Profile,ボウ武器プロフィール,ST_IC_Definitions
 활성 대상이 없습니다.,No active target.,アクティブなターゲットはありません。,ST_IC_UI
 활성 동료가 없습니다.,No active companions.,アクティブな仲間がいない。,ST_IC_UI
+활성화한 지역을 눌러 이동할 수 있습니다.,Select an activated region to travel.,有効化した地域を選ぶと移動できます。,ST_IC_UI
 황갈치 옆줄어,The Emperor next.,次の皇帝。,ST_IC_Definitions
 황금단추 수수,The gold bottle.,ゴールドボトル。,ST_IC_Definitions
 황금단추 수수 A,The Golden A.,ゴールデンA,ST_IC_Definitions
@@ -6473,8 +6761,10 @@ Cooking time: 5 seconds / SP: 5
 황금단추 수수 씨앗 교환,exchange of the seed.,種子の交換。,ST_IC_Definitions
 황동불결용,Brassflow Drake,真鍮火流竜,ST_IC_Definitions
 황동빛 황철석,Lighted Yellowstone,明るいYellowstone,ST_IC_Definitions
+황동빛 황철석을 채광하기,Mine brass-colored pyrite,黄銅色の黄鉄鉱を採掘する,ST_IC_Quest
 황열 황산정,The Imperial Sugar.,帝国の砂糖,ST_IC_Definitions
 황제 꽃비늘어,The Emperor Flowers,皇帝の花,ST_IC_Definitions
+황태자 귀빈,Visiting Crown Prince,来賓の皇太子,ST_IC_Definitions
 황혼 만다린,The Wicked Man,邪悪な男,ST_IC_Definitions
 회랑 껍질째 신전 얼룩나비어 가마찜,The temple and the temple.,神殿と神殿。,ST_IC_Definitions
 회랑 밀랍 봉인 산물지도,and the wheels of the wheels.,そして、車輪の車輪。,ST_IC_Definitions
@@ -6538,6 +6828,7 @@ Cooking time: 5 seconds / SP: 5
 흰꽃 1개 전달하기,Give 1 White Flowers.,1個の白い花を。,ST_IC_Quest
 흰꽃 2개 전달하기,Give two white flowers.,白い花を2つあげる。,ST_IC_Quest
 흰꽃 3개 전달하기,Three white flowers.,3 白い花,ST_IC_Quest
+흰꽃 옆 타다 남은 지번 표지에 도착하기,Reach the charred address sign beside the white flowers,白い花のそばにある焼け残った地番の札へ行く,ST_IC_Quest
 흰꽃 차,White Flower Tea,白い花茶,ST_IC_Definitions
 흰꽃 차 1개 전달하기,Deliver a white car.,白い車を渡す。,ST_IC_Quest
 흰꽃 차 조리,White Flower Tea Cook,ホワイト・フラワー・ティー・クック,ST_IC_Definitions

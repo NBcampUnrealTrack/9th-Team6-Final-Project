@@ -144,6 +144,7 @@ def resource(region, info, mode, rare=None):
         presentation['WorkToolClass'] = ref('/Game/IsekaiClass/Life/Mining/Blueprints/BP_IC_Pickaxe') + '_C'
     if mode == 'Woodcutting':
         presentation['WorkToolClass'] = ref('/Game/IsekaiClass/Life/Rebuild/Trees/BP_NewHeldAxe') + '_C'
+        presentation['WorkToolSocket'] = 'weapon_r'
     visual_transform = TRANSFORM
     if '/PlantAssets/' in info['source']:
         model = u.load_asset(info['source'])
@@ -221,7 +222,10 @@ def fish(region, info, regional_items):
                    AllowedFishingPointIDs=array([f'"{info["id"]}"']))
         choices.append(f'(FishID="{ident}",Weight={caught["weight"]},CatchCount=1)')
     action = 'PRD_NEW_FISH_' + region
-    production(action, region, 'Fishing', 'FishingCatch', 4)
+    production(action, region, 'Fishing', 'FishingCatch', 4,
+               WorkMontage=ref('/Game/IsekaiClass/Animation/Player/MainMale/Life/AM_Life_Fishing'),
+               WorkToolClass=ref('/Game/IsekaiClass/Life/Fishing/Blueprints/FishingPole/BP_IC_FishingPole') + '_C',
+               WorkToolSocket='weapon_r')
     def minute(clock):
         hour, part = map(int, clock.split(':'))
         return (hour * 60 + part) % 1440
@@ -460,7 +464,8 @@ def author_woodcutting_presentation():
     axis = u.Vector(*[int(index==major) for index in range(3)])
     rotation = u.MathLibrary.quat_find_between_normals(axis,u.Vector(0,0,1))
     scale = 72/max(dimensions)
-    grip = (bounds.min+bounds.max)*.5-axis*(dimensions[major]*.30)
+    # Center of the shaft cross-section at the right-hand grip on SM_Farm_Axe_01.
+    grip = u.Vector(.90756, -.03536, -10.4)
     visual.set_editor_property('relative_location',u.MathLibrary.quat_rotate_vector(rotation,-grip*scale))
     visual.set_editor_property('relative_rotation',u.MathLibrary.quat_rotator(rotation))
     visual.set_editor_property('relative_scale3d',u.Vector(scale,scale,scale))

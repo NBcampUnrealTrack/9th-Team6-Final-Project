@@ -45,6 +45,7 @@ public:
     TArray<FName> SkillCells() const;
     TArray<FName> EquippedSkills() const;
     TArray<FName> ProductItems(int32 Category) const;
+    FText FishingProductDescription(FName ItemID) const;
     TArray<FName> Recipes(int32 Category) const;
     FText SkillDescription(FName ID) const;
     FText RecipeDescription(FName ID) const;

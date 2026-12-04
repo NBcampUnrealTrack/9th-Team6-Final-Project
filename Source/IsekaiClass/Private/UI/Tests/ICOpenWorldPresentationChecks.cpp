@@ -76,6 +76,7 @@
 #include "Components/StateTreeAIComponent.h"
 #include "NPC/World/ICNPCStorageProductionSubsystem.h"
 #include "Save/ICSaveGame.h"
+#include "Save/ICSaveSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 
 namespace
@@ -146,9 +147,9 @@ bool FICPhotoCameraCheck::RunTest(const FString&)
     auto Key = [&F](FKey Input, EInputEvent Event = IE_Pressed) {
         F.PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Input, Event, 0));
     };
-    Key(EKeys::K);
+    Key(EKeys::L);
     auto* Camera = Cast<ACameraActor>(F.PC->GetViewTarget());
-    if (!TestNotNull(TEXT("K switches to the free camera"), Camera)) return false;
+    if (!TestNotNull(TEXT("L switches to the free camera"), Camera)) return false;
     TestTrue(TEXT("Opening photo mode pauses the world"), F.PC->IsPaused());
     const FVector Before = Camera->GetActorLocation();
     const double YawBefore = Camera->GetActorRotation().Yaw;
@@ -166,6 +167,44 @@ bool FICPhotoCameraCheck::RunTest(const FString&)
     TestTrue(TEXT("The player stays at the original position"), F.Player->GetActorLocation().Equals(PlayerPosition));
     Key(EKeys::Escape);
     TestTrue(TEXT("Escape resumes play and restores the original camera"), !F.PC->IsPaused() && F.PC->GetViewTarget() == F.Player);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICVillageLoanCheck, "IC.OpenWorld.VillageLoan",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICVillageLoanCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    F.GI->GetSubsystem<UICSaveSubsystem>()->SetAutoSaveSuspended(true);
+    auto* Quests = F.GI->GetSubsystem<UICQuestSubsystem>();
+    const FName RoyalCity(TEXT("QST_MAIN_R05_ARRIVAL"));
+    const FName Successor(TEXT("QST_MAIN_R06_ARRIVAL"));
+    const auto OpenRoyalCity = [&]
+    {
+        auto State = F.State->ExportState();
+        State.DiscoveredRegionIDs.Add(TEXT("R05"));
+        TestTrue(TEXT("Royal City discovery is recorded"), F.State->ApplyWorldProgress(State));
+        Quests->RefreshAvailableQuests();
+    };
+    Quests->RefreshAvailableQuests();
+    TestEqual(TEXT("New saves start with a ten thousand gold balance"),
+        UICQuestSubsystem::GetVillageLoanBalance(F.State->ExportState()), 10000);
+    TestTrue(TEXT("The Royal City chapter is available while the loan is open"),
+        F.State->ExportState().Quests.FindRef(RoyalCity).bAccepted);
+    OpenRoyalCity();
+    TestTrue(TEXT("Reaching Royal City completes the first chapter with debt outstanding"),
+        F.State->ExportState().Quests.FindRef(RoyalCity).bCompleted);
+    TestTrue(TEXT("The tracker can show the loan gate"),
+        UICQuestSubsystem::IsVillageLoanBlockingStory(F.State->ExportState()));
+    TestFalse(TEXT("The post-Royal City chapter is still locked"), F.State->ExportState().Quests.FindRef(Successor).bAccepted);
+    F.PC->SetGold(11000);
+    for (int32 Index = 0; Index < 10; ++Index)
+        if (!TestTrue(TEXT("An installment pays exactly one thousand gold"), Quests->PayVillageLoan(*F.PC))) return false;
+    TestEqual(TEXT("The balance is zero after ten installments"),
+        UICQuestSubsystem::GetVillageLoanBalance(F.State->ExportState()), 0);
+    TestEqual(TEXT("Ten thousand gold was deducted"), F.State->ExportState().Gold, 1000);
+    TestTrue(TEXT("The next main chapter opens automatically"), F.State->ExportState().Quests.FindRef(Successor).bAccepted);
+    TestFalse(TEXT("An already paid loan cannot charge another installment"), Quests->PayVillageLoan(*F.PC));
     return !HasAnyErrors();
 }
 

@@ -49,7 +49,7 @@ bool AICPlayerController::InputKey(const FInputKeyEventArgs& Args)
     const bool Pressed = Args.Event == IE_Pressed;
     if (bPhotoMode)
     {
-        if (Pressed && (Args.Key == EKeys::K || Args.Key == EKeys::Escape)) TogglePhotoMode();
+        if (Pressed && (Args.Key == EKeys::L || Args.Key == EKeys::Escape)) TogglePhotoMode();
         else if (Pressed && Args.Key == EKeys::Enter) FScreenshotRequest::RequestScreenshot(false);
         else if (Args.Key == EKeys::W || Args.Key == EKeys::A || Args.Key == EKeys::S ||
                  Args.Key == EKeys::D || Args.Key == EKeys::Q || Args.Key == EKeys::E)
@@ -65,7 +65,7 @@ bool AICPlayerController::InputKey(const FInputKeyEventArgs& Args)
         if (Gathering && Gathering->HandleFishingKey(Args.Key,Pressed)) return true;
         if (Pressed)
         {
-            if (Args.Key == EKeys::K) return TogglePhotoMode();
+            if (Args.Key == EKeys::L) return TogglePhotoMode();
             if (Args.Key == EKeys::H) { RequestFishing(); return true; }
             if (Args.Key == EKeys::Escape) { HandleInputCommand(EICInputCommand::Settings); return true; }
             if (Args.Key == EKeys::U) { HandleInputCommand(EICInputCommand::Party); return true; }

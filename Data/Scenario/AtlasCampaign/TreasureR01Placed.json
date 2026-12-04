@@ -1,0 +1,3065 @@
+{
+  "map": "/Game/IsekaiClass/World/Maps/L_NewOpenWorld",
+  "chests": {
+    "CH_R01_001": {
+      "position": [
+        -54650.0,
+        630620.0,
+        -5389.8
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_A01"
+    },
+    "CH_R01_002": {
+      "position": [
+        -44450.0,
+        627920.0,
+        -5201.3
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_A02"
+    },
+    "CH_R01_003": {
+      "position": [
+        -50850.0,
+        630750.0,
+        -5120.5
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R01_B01"
+    },
+    "CH_R01_004": {
+      "position": [
+        -72650.0,
+        626320.0,
+        -6358.9
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_A03"
+    },
+    "CH_R01_005": {
+      "position": [
+        -54620.0,
+        627550.0,
+        -5197.0
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_C01"
+    },
+    "CH_R01_006": {
+      "position": [
+        -40650.0,
+        628050.0,
+        -5320.6
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R01_B02"
+    },
+    "CH_R01_007": {
+      "position": [
+        -66950.0,
+        603320.0,
+        -5815.6
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_A04"
+    },
+    "CH_R01_008": {
+      "position": [
+        -68850.0,
+        626450.0,
+        -6537.0
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R01_B03"
+    },
+    "CH_R01_009": {
+      "position": [
+        -44150.0,
+        614420.0,
+        -5375.5
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_A05"
+    },
+    "CH_R01_010": {
+      "position": [
+        -51110.0,
+        627370.0,
+        -5118.3
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_D01"
+    },
+    "CH_R01_011": {
+      "position": [
+        -44420.0,
+        624850.0,
+        -5191.4
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_C01"
+    },
+    "CH_R01_012": {
+      "position": [
+        -63150.0,
+        603450.0,
+        -6158.1
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R01_B04"
+    },
+    "CH_R01_013": {
+      "position": [
+        -40910.0,
+        624670.0,
+        -5419.5
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_D03"
+    },
+    "CH_R01_014": {
+      "position": [
+        -72620.0,
+        623250.0,
+        -6536.8
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_C01"
+    },
+    "CH_R01_015": {
+      "position": [
+        -69110.0,
+        623070.0,
+        -6537.0
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_D04"
+    },
+    "CH_R01_016": {
+      "position": [
+        -66920.0,
+        600250.0,
+        -5839.0
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_C01"
+    },
+    "CH_R01_017": {
+      "position": [
+        -40350.0,
+        614550.0,
+        -5384.8
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R01_B05"
+    },
+    "CH_R01_018": {
+      "position": [
+        -63410.0,
+        600070.0,
+        -5994.2
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_D05"
+    },
+    "CH_R01_019": {
+      "position": [
+        -44120.0,
+        611350.0,
+        -5406.5
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_C01"
+    },
+    "CH_R01_020": {
+      "position": [
+        -40610.0,
+        611170.0,
+        -5455.8
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_D02"
+    },
+    "CH_R02_001": {
+      "position": [
+        -45405.68,
+        537296.47,
+        -6342.02
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R02_A01"
+    },
+    "CH_R02_002": {
+      "position": [
+        -42905.68,
+        537296.47,
+        -6342.0
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R02_B01"
+    },
+    "CH_R02_003": {
+      "position": [
+        -30405.68,
+        512296.47,
+        -6342.11
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R02_C01"
+    },
+    "CH_R02_004": {
+      "position": [
+        -17905.68,
+        504796.47,
+        -6356.85
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R02_D01"
+    },
+    "CH_R02_005": {
+      "position": [
+        -15405.68,
+        502296.47,
+        -6288.44
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R02_A02"
+    },
+    "CH_R02_006": {
+      "position": [
+        -59955.68,
+        550246.47,
+        -6349.98
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R02_B02"
+    },
+    "CH_R02_007": {
+      "position": [
+        -60155.68,
+        557296.47,
+        -6306.85
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R02_C02"
+    },
+    "CH_R02_008": {
+      "position": [
+        -60405.68,
+        567296.47,
+        -5899.12
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R02_D02"
+    },
+    "CH_R02_009": {
+      "position": [
+        -62905.68,
+        574796.47,
+        -6221.95
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R02_A03"
+    },
+    "CH_R02_010": {
+      "position": [
+        -67905.68,
+        579796.47,
+        -5869.86
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R02_B03"
+    },
+    "CH_R02_011": {
+      "position": [
+        -67905.68,
+        537296.47,
+        -6342.0
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R02_C03"
+    },
+    "CH_R02_012": {
+      "position": [
+        -72905.68,
+        537296.47,
+        -6342.0
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R02_D03"
+    },
+    "CH_R02_013": {
+      "position": [
+        -77905.68,
+        537296.47,
+        -6342.0
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R02_A04"
+    },
+    "CH_R02_014": {
+      "position": [
+        -80405.68,
+        537296.47,
+        -6338.77
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R02_B04"
+    },
+    "CH_R02_015": {
+      "position": [
+        -80405.68,
+        534796.47,
+        -6342.0
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R02_C04"
+    },
+    "CH_R02_016": {
+      "position": [
+        -57905.68,
+        517296.47,
+        -6342.01
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R02_D04"
+    },
+    "CH_R02_017": {
+      "position": [
+        -60405.68,
+        507296.47,
+        -6342.0
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R02_A05"
+    },
+    "CH_R02_018": {
+      "position": [
+        -52905.68,
+        497296.47,
+        -5887.22
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R02_B05"
+    },
+    "CH_R02_019": {
+      "position": [
+        -37905.68,
+        487296.47,
+        -6342.0
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R02_C05"
+    },
+    "CH_R02_020": {
+      "position": [
+        -25405.68,
+        477296.47,
+        -6252.41
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R02_D05"
+    },
+    "CH_R03_001": {
+      "position": [
+        2543.3,
+        430250.29,
+        1021.74
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R03_A01"
+    },
+    "CH_R03_002": {
+      "position": [
+        7093.3,
+        429800.29,
+        1714.09
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R03_B01"
+    },
+    "CH_R03_003": {
+      "position": [
+        12093.3,
+        429800.29,
+        1713.99
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R03_C01"
+    },
+    "CH_R03_004": {
+      "position": [
+        17093.3,
+        429800.29,
+        1131.64
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R03_D01"
+    },
+    "CH_R03_005": {
+      "position": [
+        22093.3,
+        429800.29,
+        1478.23
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R03_A02"
+    },
+    "CH_R03_006": {
+      "position": [
+        -5406.7,
+        439800.29,
+        1459.37
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R03_B02"
+    },
+    "CH_R03_007": {
+      "position": [
+        -5406.7,
+        449800.29,
+        3045.56
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R03_C02"
+    },
+    "CH_R03_008": {
+      "position": [
+        -5406.7,
+        457300.29,
+        2522.84
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R03_D02"
+    },
+    "CH_R03_009": {
+      "position": [
+        -5406.7,
+        464800.29,
+        1557.5
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R03_A03"
+    },
+    "CH_R03_010": {
+      "position": [
+        -5406.7,
+        469800.29,
+        -1098.75
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R03_B03"
+    },
+    "CH_R03_011": {
+      "position": [
+        -17906.7,
+        429800.29,
+        1403.24
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R03_C03"
+    },
+    "CH_R03_012": {
+      "position": [
+        -25406.7,
+        429800.29,
+        2288.33
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R03_D03"
+    },
+    "CH_R03_013": {
+      "position": [
+        -32906.7,
+        424800.29,
+        3629.26
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R03_A04"
+    },
+    "CH_R03_014": {
+      "position": [
+        -42906.7,
+        414800.29,
+        3576.6
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R03_B04"
+    },
+    "CH_R03_015": {
+      "position": [
+        -47906.7,
+        409800.29,
+        1584.83
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R03_C04"
+    },
+    "CH_R03_016": {
+      "position": [
+        -5406.7,
+        417300.29,
+        1104.64
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R03_D04"
+    },
+    "CH_R03_017": {
+      "position": [
+        -5406.7,
+        407300.29,
+        1248.11
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R03_A05"
+    },
+    "CH_R03_018": {
+      "position": [
+        -20406.7,
+        399800.29,
+        1342.12
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R03_B05"
+    },
+    "CH_R03_019": {
+      "position": [
+        -22906.7,
+        387300.29,
+        1130.7
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R03_C05"
+    },
+    "CH_R03_020": {
+      "position": [
+        -17906.7,
+        384800.29,
+        1186.76
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R03_D05"
+    },
+    "CH_R04_001": {
+      "position": [
+        -15406.46,
+        319804.9,
+        -781.36
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R04_A01"
+    },
+    "CH_R04_002": {
+      "position": [
+        -5406.46,
+        319804.9,
+        -1118.18
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R04_B01"
+    },
+    "CH_R04_003": {
+      "position": [
+        2093.54,
+        319804.9,
+        -1974.36
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R04_C01"
+    },
+    "CH_R04_004": {
+      "position": [
+        9593.54,
+        309804.9,
+        -1914.09
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R04_D01"
+    },
+    "CH_R04_005": {
+      "position": [
+        17093.54,
+        302304.9,
+        -1515.34
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R04_A02"
+    },
+    "CH_R04_006": {
+      "position": [
+        -27906.46,
+        337304.9,
+        3254.7
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R04_B02"
+    },
+    "CH_R04_007": {
+      "position": [
+        -27906.46,
+        347304.9,
+        3246.16
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R04_C02"
+    },
+    "CH_R04_008": {
+      "position": [
+        -27906.46,
+        359804.9,
+        2342.25
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R04_D02"
+    },
+    "CH_R04_009": {
+      "position": [
+        -27906.46,
+        369804.9,
+        2078.66
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R04_A03"
+    },
+    "CH_R04_010": {
+      "position": [
+        -27906.46,
+        379804.9,
+        1502.92
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R04_B03"
+    },
+    "CH_R04_011": {
+      "position": [
+        -35406.46,
+        319804.9,
+        894.51
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R04_C03"
+    },
+    "CH_R04_012": {
+      "position": [
+        -40406.46,
+        319804.9,
+        819.37
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R04_D03"
+    },
+    "CH_R04_013": {
+      "position": [
+        -45406.46,
+        319804.9,
+        1910.87
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R04_A04"
+    },
+    "CH_R04_014": {
+      "position": [
+        -50406.46,
+        319804.9,
+        2399.21
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R04_B04"
+    },
+    "CH_R04_015": {
+      "position": [
+        -55406.46,
+        319804.9,
+        2173.61
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R04_C04"
+    },
+    "CH_R04_016": {
+      "position": [
+        -27906.46,
+        304804.9,
+        521.04
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R04_D04"
+    },
+    "CH_R04_017": {
+      "position": [
+        -27906.46,
+        297304.9,
+        454.77
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R04_A05"
+    },
+    "CH_R04_018": {
+      "position": [
+        -25406.46,
+        297304.9,
+        296.12
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R04_B05"
+    },
+    "CH_R04_019": {
+      "position": [
+        -2906.46,
+        277304.9,
+        -1723.16
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R04_C05"
+    },
+    "CH_R04_020": {
+      "position": [
+        -5406.46,
+        269804.9,
+        -1718.08
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R04_D05"
+    },
+    "CH_R05_001": {
+      "position": [
+        102539.44,
+        257756.07,
+        2.99
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R05_A01"
+    },
+    "CH_R05_002": {
+      "position": [
+        107089.44,
+        257306.07,
+        2.99
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R05_B01"
+    },
+    "CH_R05_003": {
+      "position": [
+        117089.44,
+        257306.07,
+        129.74
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R05_C01"
+    },
+    "CH_R05_004": {
+      "position": [
+        122089.44,
+        257306.07,
+        745.34
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R05_D01"
+    },
+    "CH_R05_005": {
+      "position": [
+        127089.44,
+        257306.07,
+        1194.16
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R05_A02"
+    },
+    "CH_R05_006": {
+      "position": [
+        89589.44,
+        264806.07,
+        -11.39
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R05_B02"
+    },
+    "CH_R05_007": {
+      "position": [
+        89589.44,
+        269806.07,
+        -10.29
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R05_C02"
+    },
+    "CH_R05_008": {
+      "position": [
+        89589.44,
+        274806.07,
+        312.69
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R05_D02"
+    },
+    "CH_R05_009": {
+      "position": [
+        89589.44,
+        279806.07,
+        1247.0
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R05_A03"
+    },
+    "CH_R05_010": {
+      "position": [
+        94589.44,
+        284806.07,
+        2160.98
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R05_B03"
+    },
+    "CH_R05_011": {
+      "position": [
+        69589.44,
+        254806.07,
+        -4.83
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R05_C03"
+    },
+    "CH_R05_012": {
+      "position": [
+        54589.44,
+        257306.07,
+        364.66
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R05_D03"
+    },
+    "CH_R05_013": {
+      "position": [
+        42089.44,
+        257306.07,
+        2095.1
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R05_A04"
+    },
+    "CH_R05_014": {
+      "position": [
+        29589.44,
+        257306.07,
+        230.58
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R05_B04"
+    },
+    "CH_R05_015": {
+      "position": [
+        19589.44,
+        257306.07,
+        -278.18
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R05_C04"
+    },
+    "CH_R05_016": {
+      "position": [
+        89589.44,
+        249806.07,
+        2.99
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R05_D04"
+    },
+    "CH_R05_017": {
+      "position": [
+        90039.44,
+        242756.07,
+        -89.18
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R05_A05"
+    },
+    "CH_R05_018": {
+      "position": [
+        89589.44,
+        239806.07,
+        -47.81
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R05_B05"
+    },
+    "CH_R05_019": {
+      "position": [
+        87089.44,
+        234806.07,
+        29.65
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R05_C05"
+    },
+    "CH_R05_020": {
+      "position": [
+        82089.44,
+        229806.07,
+        -0.13
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R05_D05"
+    },
+    "CH_R06_001": {
+      "position": [
+        2093.79,
+        187309.5,
+        3862.38
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R06_A01"
+    },
+    "CH_R06_002": {
+      "position": [
+        4593.79,
+        187309.5,
+        3828.0
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R06_B01"
+    },
+    "CH_R06_003": {
+      "position": [
+        7093.79,
+        187309.5,
+        3828.0
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R06_C01"
+    },
+    "CH_R06_004": {
+      "position": [
+        9593.79,
+        194809.5,
+        3828.0
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R06_D01"
+    },
+    "CH_R06_005": {
+      "position": [
+        7093.79,
+        184809.5,
+        3828.0
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R06_A02"
+    },
+    "CH_R06_006": {
+      "position": [
+        -5406.21,
+        207309.5,
+        3564.84
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R06_B02"
+    },
+    "CH_R06_007": {
+      "position": [
+        -5406.21,
+        222309.5,
+        515.25
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R06_C02"
+    },
+    "CH_R06_008": {
+      "position": [
+        -5406.21,
+        234809.5,
+        -900.6
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R06_D02"
+    },
+    "CH_R06_009": {
+      "position": [
+        -5406.21,
+        247309.5,
+        -1199.55
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R06_A03"
+    },
+    "CH_R06_010": {
+      "position": [
+        -2906.21,
+        257309.5,
+        -1848.08
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R06_B03"
+    },
+    "CH_R06_011": {
+      "position": [
+        -10406.21,
+        187309.5,
+        5048.81
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R06_C03"
+    },
+    "CH_R06_012": {
+      "position": [
+        -15406.21,
+        187309.5,
+        4828.0
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R06_D03"
+    },
+    "CH_R06_013": {
+      "position": [
+        -17906.21,
+        187309.5,
+        4821.74
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R06_A04"
+    },
+    "CH_R06_014": {
+      "position": [
+        -20406.21,
+        187309.5,
+        4587.43
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R06_B04"
+    },
+    "CH_R06_015": {
+      "position": [
+        -22906.21,
+        184809.5,
+        3841.31
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R06_C04"
+    },
+    "CH_R06_016": {
+      "position": [
+        -5406.21,
+        177309.5,
+        4826.21
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R06_D04"
+    },
+    "CH_R06_017": {
+      "position": [
+        -5406.21,
+        169809.5,
+        3828.0
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R06_A05"
+    },
+    "CH_R06_018": {
+      "position": [
+        -5406.21,
+        164809.5,
+        3828.0
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R06_B05"
+    },
+    "CH_R06_019": {
+      "position": [
+        -5406.21,
+        157309.5,
+        3828.0
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R06_C05"
+    },
+    "CH_R06_020": {
+      "position": [
+        -5406.21,
+        152309.5,
+        2936.19
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R06_D05"
+    },
+    "CH_R07_001": {
+      "position": [
+        7093.79,
+        114812.23,
+        1730.16
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R07_A01"
+    },
+    "CH_R07_002": {
+      "position": [
+        9593.79,
+        114812.23,
+        1820.32
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R07_B01"
+    },
+    "CH_R07_003": {
+      "position": [
+        12093.79,
+        114812.23,
+        1729.01
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R07_C01"
+    },
+    "CH_R07_004": {
+      "position": [
+        14593.79,
+        114812.23,
+        1563.75
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R07_D01"
+    },
+    "CH_R07_005": {
+      "position": [
+        17093.79,
+        114812.23,
+        1513.41
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R07_A02"
+    },
+    "CH_R07_006": {
+      "position": [
+        2343.79,
+        124812.23,
+        972.23
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R07_B02"
+    },
+    "CH_R07_007": {
+      "position": [
+        2093.79,
+        129812.23,
+        1311.6
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R07_C02"
+    },
+    "CH_R07_008": {
+      "position": [
+        2093.79,
+        137312.23,
+        3259.82
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R07_D02"
+    },
+    "CH_R07_009": {
+      "position": [
+        2093.79,
+        142312.23,
+        4474.21
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R07_A03"
+    },
+    "CH_R07_010": {
+      "position": [
+        2093.79,
+        147312.23,
+        3238.42
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R07_B03"
+    },
+    "CH_R07_011": {
+      "position": [
+        -10406.21,
+        112312.23,
+        1064.12
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R07_C03"
+    },
+    "CH_R07_012": {
+      "position": [
+        -20406.21,
+        114812.23,
+        1196.45
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R07_D03"
+    },
+    "CH_R07_013": {
+      "position": [
+        -30406.21,
+        107312.23,
+        3717.38
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R07_A04"
+    },
+    "CH_R07_014": {
+      "position": [
+        -37906.21,
+        104812.23,
+        4616.02
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R07_B04"
+    },
+    "CH_R07_015": {
+      "position": [
+        -45406.21,
+        97312.23,
+        5322.98
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R07_C04"
+    },
+    "CH_R07_016": {
+      "position": [
+        2093.79,
+        102312.23,
+        2741.82
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R07_D04"
+    },
+    "CH_R07_017": {
+      "position": [
+        -5406.21,
+        92312.23,
+        2184.62
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R07_A05"
+    },
+    "CH_R07_018": {
+      "position": [
+        -7906.21,
+        87312.23,
+        4311.98
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R07_B05"
+    },
+    "CH_R07_019": {
+      "position": [
+        -22906.21,
+        74812.23,
+        7339.74
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R07_C05"
+    },
+    "CH_R07_020": {
+      "position": [
+        -27906.21,
+        67312.23,
+        10715.32
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R07_D05"
+    },
+    "CH_R08_001": {
+      "position": [
+        -80403.66,
+        19815.31,
+        5314.73
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R08_A01"
+    },
+    "CH_R08_002": {
+      "position": [
+        -70403.66,
+        19815.31,
+        6398.23
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R08_B01"
+    },
+    "CH_R08_003": {
+      "position": [
+        -70403.66,
+        17315.31,
+        8099.47
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R08_C01"
+    },
+    "CH_R08_004": {
+      "position": [
+        -52903.66,
+        50065.31,
+        7396.01
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R08_D01"
+    },
+    "CH_R08_005": {
+      "position": [
+        -45403.66,
+        57315.31,
+        7399.01
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R08_A02"
+    },
+    "CH_R08_006": {
+      "position": [
+        -95403.66,
+        34815.31,
+        5464.22
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R08_B02"
+    },
+    "CH_R08_007": {
+      "position": [
+        -95403.66,
+        44815.31,
+        5406.55
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R08_C02"
+    },
+    "CH_R08_008": {
+      "position": [
+        -95403.66,
+        54815.31,
+        5432.0
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R08_D02"
+    },
+    "CH_R08_009": {
+      "position": [
+        -90403.66,
+        59815.31,
+        5533.13
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R08_A03"
+    },
+    "CH_R08_010": {
+      "position": [
+        -80403.66,
+        64815.31,
+        7113.17
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R08_B03"
+    },
+    "CH_R08_011": {
+      "position": [
+        -112903.66,
+        19815.31,
+        6167.45
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R08_C03"
+    },
+    "CH_R08_012": {
+      "position": [
+        -122903.66,
+        19815.31,
+        5476.16
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R08_D03"
+    },
+    "CH_R08_013": {
+      "position": [
+        -135403.66,
+        19815.31,
+        7647.03
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R08_A04"
+    },
+    "CH_R08_014": {
+      "position": [
+        -145403.66,
+        19815.31,
+        7481.34
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R08_B04"
+    },
+    "CH_R08_015": {
+      "position": [
+        -152903.66,
+        9815.31,
+        6030.22
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R08_C04"
+    },
+    "CH_R08_016": {
+      "position": [
+        -95403.66,
+        9815.31,
+        6800.51
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R08_D04"
+    },
+    "CH_R08_017": {
+      "position": [
+        -95403.66,
+        2315.31,
+        8053.37
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R08_A05"
+    },
+    "CH_R08_018": {
+      "position": [
+        -95403.66,
+        -5184.69,
+        8065.78
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R08_B05"
+    },
+    "CH_R08_019": {
+      "position": [
+        -92903.66,
+        -5184.69,
+        8052.9
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R08_C05"
+    },
+    "CH_R08_020": {
+      "position": [
+        -95403.66,
+        -2684.69,
+        8073.79
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R08_D05"
+    },
+    "CH_R09_001": {
+      "position": [
+        -187900.05,
+        -57682.39,
+        5253.61
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R09_A01"
+    },
+    "CH_R09_002": {
+      "position": [
+        -170400.05,
+        -42682.39,
+        3312.72
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R09_B01"
+    },
+    "CH_R09_003": {
+      "position": [
+        -165400.05,
+        -37682.39,
+        1767.73
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R09_C01"
+    },
+    "CH_R09_004": {
+      "position": [
+        -155400.05,
+        -30182.39,
+        2165.44
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R09_D01"
+    },
+    "CH_R09_005": {
+      "position": [
+        -152900.05,
+        -27682.39,
+        1949.48
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R09_A02"
+    },
+    "CH_R09_006": {
+      "position": [
+        -192900.05,
+        -47682.39,
+        5449.32
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R09_B02"
+    },
+    "CH_R09_007": {
+      "position": [
+        -187900.05,
+        -37682.39,
+        5418.94
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R09_C02"
+    },
+    "CH_R09_008": {
+      "position": [
+        -185400.05,
+        -35182.39,
+        5487.71
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R09_D02"
+    },
+    "CH_R09_009": {
+      "position": [
+        -172900.05,
+        -20182.39,
+        5267.93
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R09_A03"
+    },
+    "CH_R09_010": {
+      "position": [
+        -172900.05,
+        -10182.39,
+        5239.41
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R09_B03"
+    },
+    "CH_R09_011": {
+      "position": [
+        -198350.05,
+        -63132.39,
+        5318.29
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R09_C03"
+    },
+    "CH_R09_012": {
+      "position": [
+        -200400.05,
+        -62682.39,
+        5715.13
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R09_D03"
+    },
+    "CH_R09_013": {
+      "position": [
+        -202900.05,
+        -62682.39,
+        6393.03
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R09_A04"
+    },
+    "CH_R09_014": {
+      "position": [
+        -205400.05,
+        -62682.39,
+        5883.34
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R09_B04"
+    },
+    "CH_R09_015": {
+      "position": [
+        -207900.05,
+        -62682.39,
+        5552.32
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R09_C04"
+    },
+    "CH_R09_016": {
+      "position": [
+        -192900.05,
+        -67682.39,
+        5679.32
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R09_D04"
+    },
+    "CH_R09_017": {
+      "position": [
+        -192900.05,
+        -70182.39,
+        5965.44
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R09_A05"
+    },
+    "CH_R09_018": {
+      "position": [
+        -192900.05,
+        -72682.39,
+        6039.21
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R09_B05"
+    },
+    "CH_R09_019": {
+      "position": [
+        -192900.05,
+        -75182.39,
+        5525.1
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R09_C05"
+    },
+    "CH_R09_020": {
+      "position": [
+        -195400.05,
+        -75182.39,
+        6608.28
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R09_D05"
+    },
+    "CH_R10_001": {
+      "position": [
+        182086.5,
+        264805.11,
+        1917.96
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R10_A01"
+    },
+    "CH_R10_002": {
+      "position": [
+        187086.5,
+        264805.11,
+        1264.71
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R10_B01"
+    },
+    "CH_R10_003": {
+      "position": [
+        192086.5,
+        264805.11,
+        1481.14
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R10_C01"
+    },
+    "CH_R10_004": {
+      "position": [
+        197086.5,
+        264805.11,
+        1392.08
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R10_D01"
+    },
+    "CH_R10_005": {
+      "position": [
+        202086.5,
+        264805.11,
+        2474.53
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R10_A02"
+    },
+    "CH_R10_006": {
+      "position": [
+        174586.5,
+        269805.11,
+        1986.7
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R10_B02"
+    },
+    "CH_R10_007": {
+      "position": [
+        174586.5,
+        272305.11,
+        1705.62
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R10_C02"
+    },
+    "CH_R10_008": {
+      "position": [
+        174586.5,
+        274805.11,
+        900.98
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R10_D02"
+    },
+    "CH_R10_009": {
+      "position": [
+        174586.5,
+        277305.11,
+        246.6
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R10_A03"
+    },
+    "CH_R10_010": {
+      "position": [
+        172086.5,
+        279805.11,
+        -253.89
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R10_B03"
+    },
+    "CH_R10_011": {
+      "position": [
+        162086.5,
+        264805.11,
+        1943.02
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R10_C03"
+    },
+    "CH_R10_012": {
+      "position": [
+        154586.5,
+        264805.11,
+        1238.61
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R10_D03"
+    },
+    "CH_R10_013": {
+      "position": [
+        147086.5,
+        264805.11,
+        497.87
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R10_A04"
+    },
+    "CH_R10_014": {
+      "position": [
+        139586.5,
+        264805.11,
+        2063.5
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R10_B04"
+    },
+    "CH_R10_015": {
+      "position": [
+        134586.5,
+        264805.11,
+        2269.22
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R10_C04"
+    },
+    "CH_R10_016": {
+      "position": [
+        174586.5,
+        259805.11,
+        3436.34
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R10_D04"
+    },
+    "CH_R10_017": {
+      "position": [
+        174586.5,
+        257305.11,
+        4262.5
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R10_A05"
+    },
+    "CH_R10_018": {
+      "position": [
+        174586.5,
+        254805.11,
+        4776.06
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R10_B05"
+    },
+    "CH_R10_019": {
+      "position": [
+        172086.5,
+        252305.11,
+        4430.98
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R10_C05"
+    },
+    "CH_R10_020": {
+      "position": [
+        169586.5,
+        252305.11,
+        3942.05
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R10_D05"
+    },
+    "CH_R11_001": {
+      "position": [
+        239584.19,
+        262305.29,
+        5065.81
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R11_A01"
+    },
+    "CH_R11_002": {
+      "position": [
+        244584.19,
+        262305.29,
+        5065.81
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R11_B01"
+    },
+    "CH_R11_003": {
+      "position": [
+        249584.19,
+        259805.29,
+        5156.03
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R11_C01"
+    },
+    "CH_R11_004": {
+      "position": [
+        257084.19,
+        262305.29,
+        2845.04
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R11_D01"
+    },
+    "CH_R11_005": {
+      "position": [
+        259584.19,
+        262305.29,
+        2529.73
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R11_A02"
+    },
+    "CH_R11_006": {
+      "position": [
+        232084.19,
+        267305.29,
+        7378.28
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R11_B02"
+    },
+    "CH_R11_007": {
+      "position": [
+        232084.19,
+        272305.29,
+        8180.23
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R11_C02"
+    },
+    "CH_R11_008": {
+      "position": [
+        232084.19,
+        274805.29,
+        8250.14
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R11_D02"
+    },
+    "CH_R11_009": {
+      "position": [
+        234584.19,
+        274805.29,
+        7002.22
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R11_A03"
+    },
+    "CH_R11_010": {
+      "position": [
+        229584.19,
+        274805.29,
+        8153.05
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R11_B03"
+    },
+    "CH_R11_011": {
+      "position": [
+        224584.19,
+        262305.29,
+        6878.35
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R11_C03"
+    },
+    "CH_R11_012": {
+      "position": [
+        219584.19,
+        262305.29,
+        5705.93
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R11_D03"
+    },
+    "CH_R11_013": {
+      "position": [
+        214584.19,
+        262305.29,
+        4761.09
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R11_A04"
+    },
+    "CH_R11_014": {
+      "position": [
+        209584.19,
+        262305.29,
+        4420.12
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R11_B04"
+    },
+    "CH_R11_015": {
+      "position": [
+        207084.19,
+        262305.29,
+        4880.77
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R11_C04"
+    },
+    "CH_R11_016": {
+      "position": [
+        232084.19,
+        259805.29,
+        5065.81
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R11_D04"
+    },
+    "CH_R11_017": {
+      "position": [
+        232084.19,
+        257305.29,
+        5065.81
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R11_A05"
+    },
+    "CH_R11_018": {
+      "position": [
+        229584.19,
+        257305.29,
+        6664.28
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R11_B05"
+    },
+    "CH_R11_019": {
+      "position": [
+        239584.19,
+        254805.29,
+        5065.81
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R11_C05"
+    },
+    "CH_R11_020": {
+      "position": [
+        242084.19,
+        252305.29,
+        5078.19
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R11_D05"
+    },
+    "CH_R12_001": {
+      "position": [
+        304581.89,
+        254806.1,
+        3377.99
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R12_A01"
+    },
+    "CH_R12_002": {
+      "position": [
+        309581.89,
+        254806.1,
+        3784.1
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R12_B01"
+    },
+    "CH_R12_003": {
+      "position": [
+        312081.89,
+        257306.1,
+        3428.06
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R12_C01"
+    },
+    "CH_R12_004": {
+      "position": [
+        314581.89,
+        254806.1,
+        3467.62
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R12_D01"
+    },
+    "CH_R12_005": {
+      "position": [
+        317081.89,
+        254806.1,
+        3378.0
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R12_A02"
+    },
+    "CH_R12_006": {
+      "position": [
+        299581.89,
+        262306.1,
+        3596.42
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R12_B02"
+    },
+    "CH_R12_007": {
+      "position": [
+        299581.89,
+        267306.1,
+        3863.63
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R12_C02"
+    },
+    "CH_R12_008": {
+      "position": [
+        299581.89,
+        272306.1,
+        4291.57
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R12_D02"
+    },
+    "CH_R12_009": {
+      "position": [
+        299581.89,
+        274806.1,
+        3562.89
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R12_A03"
+    },
+    "CH_R12_010": {
+      "position": [
+        289581.89,
+        279806.1,
+        5065.81
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R12_B03"
+    },
+    "CH_R12_011": {
+      "position": [
+        289581.89,
+        254806.1,
+        4054.75
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R12_C03"
+    },
+    "CH_R12_012": {
+      "position": [
+        284581.89,
+        254806.1,
+        3391.76
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R12_D03"
+    },
+    "CH_R12_013": {
+      "position": [
+        274581.89,
+        264806.1,
+        4570.7
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R12_A04"
+    },
+    "CH_R12_014": {
+      "position": [
+        269581.89,
+        262306.1,
+        4806.4
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R12_B04"
+    },
+    "CH_R12_015": {
+      "position": [
+        267081.89,
+        262306.1,
+        4507.25
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R12_C04"
+    },
+    "CH_R12_016": {
+      "position": [
+        302081.89,
+        244806.1,
+        3577.94
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R12_D04"
+    },
+    "CH_R12_017": {
+      "position": [
+        299581.89,
+        234806.1,
+        4827.97
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R12_A05"
+    },
+    "CH_R12_018": {
+      "position": [
+        299581.89,
+        227306.1,
+        3378.0
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R12_B05"
+    },
+    "CH_R12_019": {
+      "position": [
+        304581.89,
+        217306.1,
+        5113.92
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R12_C05"
+    },
+    "CH_R12_020": {
+      "position": [
+        302081.89,
+        214806.1,
+        4245.11
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R12_D05"
+    },
+    "CH_R13_001": {
+      "position": [
+        319581.5,
+        182309.32,
+        1521.38
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R13_A01"
+    },
+    "CH_R13_002": {
+      "position": [
+        322081.5,
+        182309.32,
+        1967.44
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R13_B01"
+    },
+    "CH_R13_003": {
+      "position": [
+        324581.5,
+        189809.32,
+        916.55
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R13_C01"
+    },
+    "CH_R13_004": {
+      "position": [
+        326631.5,
+        191859.32,
+        860.12
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R13_D01"
+    },
+    "CH_R13_005": {
+      "position": [
+        332531.5,
+        192759.32,
+        788.64
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R13_A02"
+    },
+    "CH_R13_006": {
+      "position": [
+        317081.5,
+        182309.32,
+        1700.59
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R13_B02"
+    },
+    "CH_R13_007": {
+      "position": [
+        317081.5,
+        187309.32,
+        1984.8
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R13_C02"
+    },
+    "CH_R13_008": {
+      "position": [
+        314581.5,
+        194809.32,
+        999.69
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R13_D02"
+    },
+    "CH_R13_009": {
+      "position": [
+        314831.5,
+        199809.32,
+        801.9
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R13_A03"
+    },
+    "CH_R13_010": {
+      "position": [
+        314581.5,
+        204809.32,
+        1205.46
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R13_B03"
+    },
+    "CH_R13_011": {
+      "position": [
+        307081.5,
+        174809.32,
+        797.54
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R13_C03"
+    },
+    "CH_R13_012": {
+      "position": [
+        302081.5,
+        177309.32,
+        1160.41
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R13_D03"
+    },
+    "CH_R13_013": {
+      "position": [
+        294581.5,
+        174809.32,
+        2810.02
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R13_A04"
+    },
+    "CH_R13_014": {
+      "position": [
+        292081.5,
+        174809.32,
+        2941.69
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R13_B04"
+    },
+    "CH_R13_015": {
+      "position": [
+        284581.5,
+        164809.32,
+        3412.83
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R13_C04"
+    },
+    "CH_R13_016": {
+      "position": [
+        317081.5,
+        167309.32,
+        2776.48
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R13_D04"
+    },
+    "CH_R13_017": {
+      "position": [
+        314581.5,
+        162309.32,
+        1123.42
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R13_A05"
+    },
+    "CH_R13_018": {
+      "position": [
+        314331.5,
+        157309.32,
+        798.15
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R13_B05"
+    },
+    "CH_R13_019": {
+      "position": [
+        314581.5,
+        154809.32,
+        951.61
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R13_C05"
+    },
+    "CH_R13_020": {
+      "position": [
+        317081.5,
+        154809.32,
+        951.5
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R13_D05"
+    },
+    "CH_R14_001": {
+      "position": [
+        267083.56,
+        127312.62,
+        3988.6
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R14_A01"
+    },
+    "CH_R14_002": {
+      "position": [
+        269583.56,
+        122312.62,
+        4265.19
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R14_B01"
+    },
+    "CH_R14_003": {
+      "position": [
+        272083.56,
+        124812.62,
+        4265.19
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R14_C01"
+    },
+    "CH_R14_004": {
+      "position": [
+        274583.56,
+        124812.62,
+        4265.19
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R14_D01"
+    },
+    "CH_R14_005": {
+      "position": [
+        276633.56,
+        121862.62,
+        4249.1
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R14_A02"
+    },
+    "CH_R14_006": {
+      "position": [
+        264583.56,
+        134812.62,
+        3499.56
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R14_B02"
+    },
+    "CH_R14_007": {
+      "position": [
+        264583.56,
+        142312.62,
+        3947.26
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R14_C02"
+    },
+    "CH_R14_008": {
+      "position": [
+        264583.56,
+        147312.62,
+        2975.57
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R14_D02"
+    },
+    "CH_R14_009": {
+      "position": [
+        264583.56,
+        152312.62,
+        3056.14
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R14_A03"
+    },
+    "CH_R14_010": {
+      "position": [
+        264583.56,
+        157312.62,
+        2691.72
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R14_B03"
+    },
+    "CH_R14_011": {
+      "position": [
+        252083.56,
+        127312.62,
+        3796.65
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R14_C03"
+    },
+    "CH_R14_012": {
+      "position": [
+        244583.56,
+        127312.62,
+        3454.27
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R14_D03"
+    },
+    "CH_R14_013": {
+      "position": [
+        239583.56,
+        127312.62,
+        3123.64
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R14_A04"
+    },
+    "CH_R14_014": {
+      "position": [
+        229583.56,
+        107312.62,
+        2598.0
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R14_B04"
+    },
+    "CH_R14_015": {
+      "position": [
+        224583.56,
+        104812.62,
+        2598.0
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R14_C04"
+    },
+    "CH_R14_016": {
+      "position": [
+        257083.56,
+        107312.62,
+        3261.08
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R14_D04"
+    },
+    "CH_R14_017": {
+      "position": [
+        254583.56,
+        107312.62,
+        3356.15
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R14_A05"
+    },
+    "CH_R14_018": {
+      "position": [
+        239583.56,
+        79812.62,
+        3508.8
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R14_B05"
+    },
+    "CH_R14_019": {
+      "position": [
+        237083.56,
+        79812.62,
+        3984.04
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R14_C05"
+    },
+    "CH_R14_020": {
+      "position": [
+        234583.56,
+        79812.62,
+        3765.4
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R14_D05"
+    },
+    "CH_R15_001": {
+      "position": [
+        214585.58,
+        -22680.69,
+        5289.39
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R15_A01"
+    },
+    "CH_R15_002": {
+      "position": [
+        219585.58,
+        -22680.69,
+        6011.44
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R15_B01"
+    },
+    "CH_R15_003": {
+      "position": [
+        224585.58,
+        -17680.69,
+        5537.48
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R15_C01"
+    },
+    "CH_R15_004": {
+      "position": [
+        227085.58,
+        -12680.69,
+        5276.76
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R15_D01"
+    },
+    "CH_R15_005": {
+      "position": [
+        222085.58,
+        -22680.69,
+        5997.49
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R15_A02"
+    },
+    "CH_R15_006": {
+      "position": [
+        204585.58,
+        -180.69,
+        4879.28
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R15_B02"
+    },
+    "CH_R15_007": {
+      "position": [
+        204585.58,
+        14819.31,
+        3723.6
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R15_C02"
+    },
+    "CH_R15_008": {
+      "position": [
+        207085.58,
+        27319.31,
+        2709.45
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R15_D02"
+    },
+    "CH_R15_009": {
+      "position": [
+        212085.58,
+        34819.31,
+        3452.08
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R15_A03"
+    },
+    "CH_R15_010": {
+      "position": [
+        214585.58,
+        54819.31,
+        3576.69
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R15_B03"
+    },
+    "CH_R15_011": {
+      "position": [
+        197085.58,
+        -22680.69,
+        4055.71
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R15_C03"
+    },
+    "CH_R15_012": {
+      "position": [
+        192085.58,
+        -22680.69,
+        4551.18
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R15_D03"
+    },
+    "CH_R15_013": {
+      "position": [
+        189585.58,
+        -22680.69,
+        4637.04
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R15_A04"
+    },
+    "CH_R15_014": {
+      "position": [
+        187085.58,
+        -30180.69,
+        4095.76
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R15_B04"
+    },
+    "CH_R15_015": {
+      "position": [
+        189585.58,
+        -25180.69,
+        4054.08
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R15_C04"
+    },
+    "CH_R15_016": {
+      "position": [
+        204585.58,
+        -45180.69,
+        3745.65
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R15_D04"
+    },
+    "CH_R15_017": {
+      "position": [
+        204585.58,
+        -60180.69,
+        4027.23
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R15_A05"
+    },
+    "CH_R15_018": {
+      "position": [
+        204585.58,
+        -75180.69,
+        3602.16
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R15_B05"
+    },
+    "CH_R15_019": {
+      "position": [
+        194585.58,
+        -87680.69,
+        2740.78
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R15_C05"
+    },
+    "CH_R15_020": {
+      "position": [
+        189585.58,
+        -100180.69,
+        1322.4
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R15_D05"
+    },
+    "CH_R16_001": {
+      "position": [
+        124589.19,
+        -205175.13,
+        20737.39
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R16_A01"
+    },
+    "CH_R16_002": {
+      "position": [
+        127089.19,
+        -205175.13,
+        21258.63
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R16_B01"
+    },
+    "CH_R16_003": {
+      "position": [
+        129589.19,
+        -205175.13,
+        21496.01
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R16_C01"
+    },
+    "CH_R16_004": {
+      "position": [
+        132089.19,
+        -205175.13,
+        21134.44
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R16_D01"
+    },
+    "CH_R16_005": {
+      "position": [
+        134589.19,
+        -207675.13,
+        20543.22
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R16_A02"
+    },
+    "CH_R16_006": {
+      "position": [
+        122089.19,
+        -200175.13,
+        19735.87
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R16_B02"
+    },
+    "CH_R16_007": {
+      "position": [
+        122089.19,
+        -197675.13,
+        18498.83
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R16_C02"
+    },
+    "CH_R16_008": {
+      "position": [
+        119589.19,
+        -192675.13,
+        14379.82
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R16_D02"
+    },
+    "CH_R16_009": {
+      "position": [
+        114589.19,
+        -187925.13,
+        14708.37
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R16_A03"
+    },
+    "CH_R16_010": {
+      "position": [
+        109589.19,
+        -184925.13,
+        14122.96
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R16_B03"
+    },
+    "CH_R16_011": {
+      "position": [
+        114589.19,
+        -205175.13,
+        19219.74
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R16_C03"
+    },
+    "CH_R16_012": {
+      "position": [
+        107089.19,
+        -205175.13,
+        17473.86
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R16_D03"
+    },
+    "CH_R16_013": {
+      "position": [
+        102089.19,
+        -210175.13,
+        18944.89
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R16_A04"
+    },
+    "CH_R16_014": {
+      "position": [
+        97089.19,
+        -210175.13,
+        17465.26
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R16_B04"
+    },
+    "CH_R16_015": {
+      "position": [
+        94589.19,
+        -215175.13,
+        19490.85
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R16_C04"
+    },
+    "CH_R16_016": {
+      "position": [
+        122089.19,
+        -215175.13,
+        21601.95
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R16_D04"
+    },
+    "CH_R16_017": {
+      "position": [
+        119139.19,
+        -222225.13,
+        21673.41
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R16_A05"
+    },
+    "CH_R16_018": {
+      "position": [
+        117089.19,
+        -230175.13,
+        21346.63
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R16_B05"
+    },
+    "CH_R16_019": {
+      "position": [
+        117089.19,
+        -235175.13,
+        22767.74
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R16_C05"
+    },
+    "CH_R16_020": {
+      "position": [
+        117089.19,
+        -240175.13,
+        22897.21
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R16_D05"
+    },
+    "CH_R17_001": {
+      "position": [
+        2093.93,
+        -370169.92,
+        2336.4
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R17_A01"
+    },
+    "CH_R17_002": {
+      "position": [
+        9593.93,
+        -372669.92,
+        3318.74
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R17_B01"
+    },
+    "CH_R17_003": {
+      "position": [
+        7543.93,
+        -375619.92,
+        2283.02
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R17_C01"
+    },
+    "CH_R17_004": {
+      "position": [
+        7543.93,
+        -372219.92,
+        2494.52
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R17_D01"
+    },
+    "CH_R17_005": {
+      "position": [
+        10893.93,
+        -372669.92,
+        3922.83
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R17_A02"
+    },
+    "CH_R17_006": {
+      "position": [
+        -856.0699999999999,
+        -369719.92,
+        2316.36
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R17_B02"
+    },
+    "CH_R17_007": {
+      "position": [
+        3393.93,
+        -370169.92,
+        2450.68
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R17_C02"
+    },
+    "CH_R17_008": {
+      "position": [
+        2093.93,
+        -367669.92,
+        2386.24
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R17_D02"
+    },
+    "CH_R17_009": {
+      "position": [
+        2093.93,
+        -365169.92,
+        3674.11
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R17_A03"
+    },
+    "CH_R17_010": {
+      "position": [
+        4593.93,
+        -362669.92,
+        3838.43
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R17_B03"
+    },
+    "CH_R17_011": {
+      "position": [
+        -2906.07,
+        -370169.92,
+        2982.61
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R17_C03"
+    },
+    "CH_R17_012": {
+      "position": [
+        -5406.07,
+        -367669.92,
+        3458.25
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R17_D03"
+    },
+    "CH_R17_013": {
+      "position": [
+        -10406.07,
+        -382669.92,
+        3595.91
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R17_A04"
+    },
+    "CH_R17_014": {
+      "position": [
+        -7906.07,
+        -385169.92,
+        3517.27
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R17_B04"
+    },
+    "CH_R17_015": {
+      "position": [
+        -7906.07,
+        -365169.92,
+        3456.72
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R17_C04"
+    },
+    "CH_R17_016": {
+      "position": [
+        -406.07,
+        -387669.92,
+        2749.86
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R17_D04"
+    },
+    "CH_R17_017": {
+      "position": [
+        -2906.07,
+        -387669.92,
+        3360.87
+      ],
+      "tier": "A",
+      "rewardId": "RWD_CHEST_R17_A05"
+    },
+    "CH_R17_018": {
+      "position": [
+        -5406.07,
+        -387669.92,
+        3385.33
+      ],
+      "tier": "B",
+      "rewardId": "RWD_CHEST_R17_B05"
+    },
+    "CH_R17_019": {
+      "position": [
+        7093.93,
+        -370169.92,
+        2503.02
+      ],
+      "tier": "C",
+      "rewardId": "RWD_CHEST_R17_C05"
+    },
+    "CH_R17_020": {
+      "position": [
+        893.9300000000001,
+        -387669.92,
+        2792.69
+      ],
+      "tier": "D",
+      "rewardId": "RWD_CHEST_R17_D05"
+    }
+  }
+}

@@ -70,7 +70,7 @@ class ISEKAICLASS_API UICCodexMenuWidget : public UUserWidget
 {
     GENERATED_BODY()
 public:
-    /** -1 home, 0 skills, 1 pets, 2 products, 3 crafting, 4 NPCs, 5 cooking, 6 treasure, 7 world map. */
+    /** -1 home, 0 skills, 1 pets, 2 products, 3 crafting, 4 NPCs, 5 cooking, 6 treasure, 7 world map, 8 achievements. */
     UPROPERTY(BlueprintReadOnly) int32 Category=INDEX_NONE;
     UPROPERTY(BlueprintReadOnly) int32 CategoryFocus=0;
     UPROPERTY(BlueprintReadOnly) int32 SubTab=0;
@@ -105,8 +105,10 @@ private:
     int32 PendingPet=INDEX_NONE;
     UICCodexSubsystem* Codex() const;
     int32 Columns() const;
+    int32 ProductTabCount() const;
     void RefreshGrid();
     void RefreshDetail();
+    void RefreshAtlasTreasureLink();
     void NotifyNavigation();
     void ShowNotice(FText Text);
     void ResolvePet(bool Accept);
@@ -126,6 +128,8 @@ private:
     UFUNCTION() void Tab2();
     UFUNCTION() void Tab3();
     UFUNCTION() void Tab4();
+    UFUNCTION() void Tab5();
+    UFUNCTION() void OpenAtlasTreasure();
     UFUNCTION() void DetailAction();
     UFUNCTION() void MemberPicked(int32 Index);
     UFUNCTION() void ConfirmPet();

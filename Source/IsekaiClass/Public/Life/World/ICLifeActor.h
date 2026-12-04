@@ -4,6 +4,8 @@
 #include "Data/Rows/Life/ICCropRow.h"
 #include "ICLifeActor.generated.h"
 
+struct FICFishingCatch;
+
 /** Placeable presentation for a life DT entry; crops use the saved game clock. */
 UCLASS(Blueprintable)
 class ISEKAICLASS_API AICLifeActor : public AICInteractionActor
@@ -30,16 +32,17 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|Life") bool Plant(AICPlayerController* Controller);
     bool CanPlantCrop(AICPlayerController* Controller,FName CropID,FText& Failure) const;
     UFUNCTION(BlueprintCallable, Category="IC|Life") virtual void RefreshLife();
-    bool CompletePlayerAction(AICPlayerController* Player,FName CropToPlant,FText& Failure);
+    bool CompletePlayerAction(AICPlayerController* Player,FName CropToPlant,FText& Failure,
+        int32 FarmWorkDay = INDEX_NONE);
     UFUNCTION(BlueprintPure, Category="IC|Life") int32 GetGrowthStage() const;
     UFUNCTION(BlueprintPure, Category="IC|Life") bool IsHarvestable() const;
     UFUNCTION(BlueprintPure, Category="IC|Life") bool IsResourceAvailable() const;
     /** Uses the placed water mesh bounds, so editing the box/plane also edits the catch area. */
-    UFUNCTION(BlueprintPure, Category="IC|Fishing") bool ContainsFishingLanding(FVector Point) const;
-    void GetFishingSurface(FVector& Center,FVector& Normal) const;
+    UFUNCTION(BlueprintPure, Category="IC|Fishing") virtual bool ContainsFishingLanding(FVector Point) const;
+    virtual void GetFishingSurface(FVector& Center,FVector& Normal) const;
     /** Perimeter samples on every placed fishing surface, including rotated/child meshes. */
-    void GetFishingGuideSamples(const FVector& Origin,TArray<FVector>& Samples) const;
-    bool ResolveFishingLanding(const FVector& Origin,const FVector& Direction,FVector& Landing) const;
+    virtual void GetFishingGuideSamples(const FVector& Origin,TArray<FVector>& Samples) const;
+    virtual bool ResolveFishingLanding(const FVector& Origin,const FVector& Direction,FVector& Landing) const;
     static int32 ResolveGrowthStage(const FICCropRow& Crop,double ElapsedMinutes);
 private:
     friend class UICGatheringSubsystem;
@@ -47,6 +50,8 @@ private:
     friend class FICLifeCalendarCheck;
 #endif
     bool CompleteResourceGather(AICPlayerController* Controller, FText& Failure);
+    bool SelectFishingCatch(AICPlayerController& Controller, FICFishingCatch& Catch) const;
+    bool GrantFishingCatch(const FICFishingCatch& Catch, FText& Failure) const;
     FName PointKey() const;
     void GetFishingRegions(TArray<class UStaticMeshComponent*>& Regions) const;
     FTimerHandle RefreshTimer;

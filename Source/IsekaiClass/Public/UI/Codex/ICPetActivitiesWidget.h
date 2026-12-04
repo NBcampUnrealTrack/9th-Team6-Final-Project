@@ -30,6 +30,8 @@ private:
     void ApplyPresentation();
     UFUNCTION() void Primary();
     UFUNCTION() void Secondary();
+    UFUNCTION() void Care();
+    UFUNCTION() void FarmWork();
     UFUNCTION() void Close();
     UFUNCTION() UWidget* ChoiceLabel(FString Value);
     FText Text(const TCHAR* Korean) const;
@@ -45,6 +47,9 @@ private:
     UPROPERTY(Transient) TObjectPtr<UButton> PrimaryButton;
     UPROPERTY(Transient) TObjectPtr<UButton> SecondaryButton;
     UPROPERTY(Transient) TObjectPtr<UButton> CloseButton;
+    UPROPERTY(Transient) TObjectPtr<UButton> CareButton;
+    UPROPERTY(Transient) TObjectPtr<UButton> FarmButton;
+    UPROPERTY(Transient) TObjectPtr<UTextBlock> FarmLabel;
     EICPetPanel Mode = EICPetPanel::Tracking;
     FGuid Fence;
     FName Member;

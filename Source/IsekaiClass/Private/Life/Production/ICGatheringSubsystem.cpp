@@ -11,6 +11,7 @@
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Life/Production/ICPlayerLifeComponent.h"
 #include "Life/World/ICFishingLine.h"
+#include "Data/Rows/Life/ICFishRow.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Components/TextBlock.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
@@ -110,7 +111,9 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
     else if(Resource->LifeType==EICDefinitionType::FishingPoint)
     {
         const auto* Row=Definitions->Find<FICFishingPointRow>(Resource->DefinitionID,Result);if(!Row||Row->FishSelections.IsEmpty())return false;
-        if (!Row->IsOpen(Clock->GetClock().GameMinute))
+        const double Minute = Clock->GetClock().GameMinute;
+        if (!Row->IsOpen(Minute) || !Row->FishSelections.ContainsByPredicate(
+            [Minute](const FICFishingSelectionEntry& Entry) { return Entry.ActiveWeight(Minute) > 0; }))
         {
             Player->ShowLocalized(NSLOCTEXT("ICFishing","ClosedFishingPoint","지금은 이곳에서 물고기가 활동하지 않는 시간입니다."));
             return false;
@@ -135,6 +138,7 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
     ActiveResource = Resource; Controller = Player; GatheringPawn = Player->GetPawn();
     GatheringDefinition = Resource->DefinitionID; GatheringPoint = Resource->PointKey();
     StartLocation = GatheringPawn->GetActorLocation(); StartedAt = Clock->GetClock().PlaySecond;
+    bAwaitingFishingLanding = FishingLanding != nullptr;
     if (DirectionsTotal > 0)
     {
         bSavedMouseCursor = Player->bShowMouseCursor;
@@ -145,7 +149,9 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
     ProgressWidget = CreateWidget<UICGatherProgressWidget>(Player, WidgetType);
     if (ProgressWidget)
     {
-        ProgressWidget->SetGatherProgress(Resource->GetInteractionText(), 0);
+        ProgressWidget->SetGatherProgress(bAwaitingFishingLanding
+            ? FText::FromStringTable(TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_UI.ST_IC_UI"),TEXT("FishingCasting"))
+            : Resource->GetInteractionText(), 0);
         if(Activity==EICLifeActivity::Fishing)
             if(auto* Hint=Cast<UTextBlock>(ProgressWidget->GetWidgetFromName(TEXT("TXT_GatherCancel"))))
                 Hint->SetText(Player->IsUsingGamepad() ? NSLOCTEXT("ICFishing","PadCancel","이동 / X  낚시 취소")
@@ -161,6 +167,8 @@ void UICGatheringSubsystem::CancelGather()
     if (DirectionsTotal > 0 && Controller.IsValid()) Controller->bShowMouseCursor = bSavedMouseCursor;
     DirectionsRemaining = DirectionsTotal = 0;
     DirectionIndex = INDEX_NONE;
+    bAwaitingFishingLanding = false;
+    PendingFishingCatch.Reset();
     if(auto* Player=Cast<AICPlayerCharacter>(GatheringPawn.Get());Player&&Player->LifeActions)Player->LifeActions->EndWork();
     if (ProgressWidget) ProgressWidget->RemoveFromParent();
     ProgressWidget = nullptr; ActiveResource.Reset(); Controller.Reset(); GatheringPawn.Reset();PendingCrop=NAME_None;
@@ -168,8 +176,10 @@ void UICGatheringSubsystem::CancelGather()
 
 float UICGatheringSubsystem::GetProgress() const
 {
-    if (!IsGathering()) return 0;
-    const double Elapsed = GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond - StartedAt;
+    if (!IsGathering() || bAwaitingFishingLanding) return 0;
+    const double Now=GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond;
+    if (PendingFishingCatch) return FMath::Clamp((Now-ReelStartedAt)/ReelDuration,0.,1.);
+    const double Elapsed = Now - StartedAt;
     return static_cast<float>(FMath::Clamp(Elapsed / Duration, 0., 1.));
 }
 
@@ -188,15 +198,35 @@ void UICGatheringSubsystem::Tick(float DeltaTime)
         CancelGather();
         return;
     }
-    if(ActiveResource->LifeType==EICDefinitionType::FishingPoint)
+    const bool bFishing=ActiveResource->LifeType==EICDefinitionType::FishingPoint;
+    if(bFishing)
     {
         const auto* ASC=Character?Character->GetICAbilitySystem():nullptr;
         if(!ASC||!ASC->CanAcceptInteractionInput()||IsInCombatForGathering(*Controller.Get(), Character)
             ||Controller->bInDialogue||Controller->bInEvent
             ||!Character->LifeActions||!Character->LifeActions->IsWorking())
         {CancelGather();return;}
-        const auto* Line=Character&&Character->LifeActions?Character->LifeActions->GetFishingLine():nullptr;
-        if(!IsValid(Line)||!Line->HasValidLanding()){CancelGather();return;}
+        auto* Line=Character->LifeActions->GetFishingLine();
+        if(!IsValid(Line)){CancelGather();return;}
+        if (PendingFishingCatch)
+        {
+            const float Progress=GetProgress();
+            Line->SetReelProgress(Progress);
+            if (ProgressWidget)
+                ProgressWidget->SetGatherProgress(FText::FromStringTable(
+                    TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_UI.ST_IC_UI"),TEXT("FishingReeling")),Progress);
+            if (Progress>=1.f) CompleteFishingReel();
+            return;
+        }
+        if (bAwaitingFishingLanding)
+        {
+            const double Now=GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond;
+            if (!Line->AdvanceCast(Now-StartedAt)) { CancelGather(); return; }
+            if (!Line->HasLanded()) return;
+            StartedAt+=Line->GetLandedAt();
+            bAwaitingFishingLanding=false;
+        }
+        else if (!Line->HasValidLanding()) { CancelGather(); return; }
     }
     if (DirectionsTotal > 0)
     {
@@ -227,9 +257,51 @@ void UICGatheringSubsystem::Tick(float DeltaTime)
         return;
     }
     const float Progress = GetProgress();
-    if (ProgressWidget) ProgressWidget->SetGatherProgress(ActiveResource->GetInteractionText(), Progress);
+    if (ProgressWidget)
+        ProgressWidget->SetGatherProgress(bFishing
+            ? NSLOCTEXT("ICFishing","WaitingBite","입질을 기다리는 중")
+            : ActiveResource->GetInteractionText(), Progress);
     if (Progress < 1) return;
-    FinishActiveAction();
+    if (bFishing) BeginFishingReel();
+    else FinishActiveAction();
+}
+
+void UICGatheringSubsystem::BeginFishingReel()
+{
+    if (PendingFishingCatch) return;
+    auto* Resource=ActiveResource.Get();
+    auto* Player=Controller.Get();
+    auto* Character=Cast<AICPlayerCharacter>(GatheringPawn.Get());
+    FICFishingCatch Catch;
+    if (!Resource || !Player || !Character || !Character->LifeActions ||
+        !Resource->SelectFishingCatch(*Player,Catch) || !Catch.Receipt.IsValid())
+    {
+        CancelGather();
+        return;
+    }
+    FICDefinitionResult Result;
+    const auto* Definitions=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
+    const auto* Fish=Catch.FishID.IsNone()?nullptr:Definitions->Find<FICFishRow>(Catch.FishID,Result);
+    ReelDuration=Character->LifeActions->BeginFishingReel(Fish);
+    if (ReelDuration<=0.f)
+    {
+        CancelGather();
+        return;
+    }
+    PendingFishingCatch=Catch;
+    DirectionIndex=INDEX_NONE;
+    ReelStartedAt=GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond;
+}
+
+void UICGatheringSubsystem::CompleteFishingReel()
+{
+    auto* Resource=ActiveResource.Get();
+    auto* Player=Controller.Get();
+    const FICFishingCatch Catch=PendingFishingCatch.GetValue();
+    CancelGather();
+    FText Failure;
+    if (Resource && Player && !Resource->GrantFishingCatch(Catch,Failure) && !Failure.IsEmpty())
+        Player->ShowLocalized(Failure);
 }
 
 void UICGatheringSubsystem::FinishActiveAction()
@@ -260,7 +332,7 @@ bool UICGatheringSubsystem::HandleFishingKey(const FKey& Key,bool Pressed)
                     Controller->ShowLocalized(NSLOCTEXT("ICFishing","WrongDirection","반대쪽으로 줄이 풀렸습니다."));
                 CancelGather();
             }
-            else if (--DirectionsRemaining == 0) FinishActiveAction();
+            else if (--DirectionsRemaining == 0) BeginFishingReel();
             else NextFishingDirection(GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond);
         }
         return true;

@@ -1,0 +1,3861 @@
+{
+  "map": "/Game/IsekaiClass/World/Maps/L_NewOpenWorld",
+  "points": [
+    {
+      "definition": "RES_NEW_R01_G01",
+      "id": "PNT_RES_NEW_R01_G01",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -51303.57,
+        627290.5,
+        -5121.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_G02",
+      "id": "PNT_RES_NEW_R01_G02",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -51772.2,
+        628421.87,
+        -5121.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_G03",
+      "id": "PNT_RES_NEW_R01_G03",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -52903.57,
+        628890.5,
+        -5121.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_G04",
+      "id": "PNT_RES_NEW_R01_G04",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -54034.94,
+        628421.87,
+        -5185.06
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_G05",
+      "id": "PNT_RES_NEW_R01_G05",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -54503.57,
+        627290.5,
+        -5193.51
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_G06",
+      "id": "PNT_RES_NEW_R01_G06",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -54034.94,
+        626159.13,
+        -5141.96
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_M01",
+      "id": "PNT_RES_NEW_R01_M01",
+      "region": "R01",
+      "layer": "mine",
+      "cm": [
+        -52903.57,
+        625040.5,
+        -5121.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_M02",
+      "id": "PNT_RES_NEW_R01_M02",
+      "region": "R01",
+      "layer": "mine",
+      "cm": [
+        -51065.09,
+        625452.02,
+        -5121.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R01",
+      "id": "PNT_RES_NEW_TREE_R01",
+      "region": "R01",
+      "layer": "wood",
+      "cm": [
+        -53676.06,
+        630601.58,
+        -5212.66
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_G01",
+      "id": "PNT_RES_NEW_R02_G01",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -57905.68,
+        539796.47,
+        -6362.52
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_G02",
+      "id": "PNT_RES_NEW_R02_G02",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -55405.68,
+        537296.47,
+        -6345.02
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_G03",
+      "id": "PNT_RES_NEW_R02_G03",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -55405.68,
+        539796.47,
+        -6345.02
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_G04",
+      "id": "PNT_RES_NEW_R02_G04",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -65405.68,
+        539796.47,
+        -6350.36
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_G05",
+      "id": "PNT_RES_NEW_R02_G05",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -65405.68,
+        534796.47,
+        -6344.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_G06",
+      "id": "PNT_RES_NEW_R02_G06",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -65405.68,
+        532296.47,
+        -6345.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_M01",
+      "id": "PNT_RES_NEW_R02_M01",
+      "region": "R02",
+      "layer": "mine",
+      "cm": [
+        -55405.68,
+        534796.47,
+        -5847.24
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_M02",
+      "id": "PNT_RES_NEW_R02_M02",
+      "region": "R02",
+      "layer": "mine",
+      "cm": [
+        -52905.68,
+        534796.47,
+        -5250.72
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R02",
+      "id": "PNT_RES_NEW_TREE_R02",
+      "region": "R02",
+      "layer": "wood",
+      "cm": [
+        -55405.68,
+        542296.47,
+        -6345.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_G01",
+      "id": "PNT_RES_NEW_R03_G01",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -3804.88,
+        429798.19,
+        1828.44
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_G02",
+      "id": "PNT_RES_NEW_R03_G02",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -4273.51,
+        430929.56,
+        1796.31
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_G03",
+      "id": "PNT_RES_NEW_R03_G03",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -5404.88,
+        431398.19,
+        1645.18
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_G04",
+      "id": "PNT_RES_NEW_R03_G04",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -6536.25,
+        430929.56,
+        1625.64
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_G05",
+      "id": "PNT_RES_NEW_R03_G05",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -7004.88,
+        429798.19,
+        1650.08
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_G06",
+      "id": "PNT_RES_NEW_R03_G06",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -6536.25,
+        428666.82,
+        1665.66
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_M01",
+      "id": "PNT_RES_NEW_R03_M01",
+      "region": "R03",
+      "layer": "mine",
+      "cm": [
+        -5404.88,
+        427198.19,
+        1678.28
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_M02",
+      "id": "PNT_RES_NEW_R03_M02",
+      "region": "R03",
+      "layer": "mine",
+      "cm": [
+        -3566.4,
+        427959.71,
+        1767.19
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R03",
+      "id": "PNT_RES_NEW_TREE_R03",
+      "region": "R03",
+      "layer": "wood",
+      "cm": [
+        -6177.37,
+        433109.27,
+        1486.54
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_G01",
+      "id": "PNT_RES_NEW_R04_G01",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -22841.02,
+        319191.34,
+        -20.22
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_G02",
+      "id": "PNT_RES_NEW_R04_G02",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -42044.35,
+        320285.52,
+        927.05
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_G03",
+      "id": "PNT_RES_NEW_R04_G03",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -27452.86,
+        322362.37,
+        1680.76
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_G04",
+      "id": "PNT_RES_NEW_R04_G04",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -27965.7,
+        322401.15,
+        1786.08
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_G05",
+      "id": "PNT_RES_NEW_R04_G05",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -24028.6,
+        304873.89,
+        70.03
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_G06",
+      "id": "PNT_RES_NEW_R04_G06",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -32696.78,
+        318057.57,
+        470.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_M01",
+      "id": "PNT_RES_NEW_R04_M01",
+      "region": "R04",
+      "layer": "mine",
+      "cm": [
+        -29204.35,
+        317550.2,
+        458.7
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_M02",
+      "id": "PNT_RES_NEW_R04_M02",
+      "region": "R04",
+      "layer": "mine",
+      "cm": [
+        -27452.86,
+        317241.37,
+        285.7
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_M03",
+      "id": "PNT_RES_NEW_R04_M03",
+      "region": "R04",
+      "layer": "mine",
+      "cm": [
+        -25912.63,
+        318130.62,
+        43.2
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R04",
+      "id": "PNT_RES_NEW_TREE_R04",
+      "region": "R04",
+      "layer": "wood",
+      "cm": [
+        -28274.9,
+        323181.62,
+        1937.8
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_G01",
+      "id": "PNT_RES_NEW_R05_G01",
+      "region": "R05",
+      "layer": "gather",
+      "cm": [
+        92089.44,
+        259806.07,
+        -61.75
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_G02",
+      "id": "PNT_RES_NEW_R05_G02",
+      "region": "R05",
+      "layer": "gather",
+      "cm": [
+        90635.0,
+        258474.97,
+        -172.5
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_G03",
+      "id": "PNT_RES_NEW_R05_G03",
+      "region": "R05",
+      "layer": "gather",
+      "cm": [
+        89868.64,
+        258880.79,
+        -16.41
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_G04",
+      "id": "PNT_RES_NEW_R05_G04",
+      "region": "R05",
+      "layer": "gather",
+      "cm": [
+        88790.8,
+        258690.73,
+        66.95
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_G05",
+      "id": "PNT_RES_NEW_R05_G05",
+      "region": "R05",
+      "layer": "gather",
+      "cm": [
+        88087.29,
+        257852.33,
+        -159.16
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_M01",
+      "id": "PNT_RES_NEW_R05_M01",
+      "region": "R05",
+      "layer": "mine",
+      "cm": [
+        88290.8,
+        255053.43,
+        -146.15
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_M02",
+      "id": "PNT_RES_NEW_R05_M02",
+      "region": "R05",
+      "layer": "mine",
+      "cm": [
+        90042.28,
+        254744.59,
+        -0.01
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_M03",
+      "id": "PNT_RES_NEW_R05_M03",
+      "region": "R05",
+      "layer": "mine",
+      "cm": [
+        91934.07,
+        256178.56,
+        -20.93
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R05",
+      "id": "PNT_RES_NEW_TREE_R05",
+      "region": "R05",
+      "layer": "wood",
+      "cm": [
+        88427.49,
+        260499.89,
+        891.3
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_G01",
+      "id": "PNT_RES_NEW_R06_G01",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -3804.88,
+        187307.78,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_G02",
+      "id": "PNT_RES_NEW_R06_G02",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -4273.51,
+        188439.16,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_G03",
+      "id": "PNT_RES_NEW_R06_G03",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -5404.88,
+        188907.78,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_G04",
+      "id": "PNT_RES_NEW_R06_G04",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -6536.25,
+        188439.16,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_G05",
+      "id": "PNT_RES_NEW_R06_G05",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -7004.88,
+        187307.78,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_G06",
+      "id": "PNT_RES_NEW_R06_G06",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -6536.25,
+        186176.41,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_M01",
+      "id": "PNT_RES_NEW_R06_M01",
+      "region": "R06",
+      "layer": "mine",
+      "cm": [
+        -5404.88,
+        184707.78,
+        4867.42
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_M02",
+      "id": "PNT_RES_NEW_R06_M02",
+      "region": "R06",
+      "layer": "mine",
+      "cm": [
+        -3566.4,
+        185469.31,
+        4821.38
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R06",
+      "id": "PNT_RES_NEW_TREE_R06",
+      "region": "R06",
+      "layer": "wood",
+      "cm": [
+        -6177.37,
+        190618.87,
+        4820.31
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_G01",
+      "id": "PNT_RES_NEW_R07_G01",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        3694.38,
+        114810.3,
+        1042.37
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_G02",
+      "id": "PNT_RES_NEW_R07_G02",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        3225.75,
+        115941.67,
+        1007.79
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_G03",
+      "id": "PNT_RES_NEW_R07_G03",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        2285.92,
+        116398.79,
+        952.37
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_G04",
+      "id": "PNT_RES_NEW_R07_G04",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        963.01,
+        115941.67,
+        1031.16
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_G05",
+      "id": "PNT_RES_NEW_R07_G05",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        274.38,
+        114810.3,
+        1310.76
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_G06",
+      "id": "PNT_RES_NEW_R07_G06",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        627.13,
+        113343.05,
+        1651.25
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_M01",
+      "id": "PNT_RES_NEW_R07_M01",
+      "region": "R07",
+      "layer": "mine",
+      "cm": [
+        2094.38,
+        112210.3,
+        1756.8
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_M02",
+      "id": "PNT_RES_NEW_R07_M02",
+      "region": "R07",
+      "layer": "mine",
+      "cm": [
+        3932.85,
+        112971.82,
+        1452.44
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R07",
+      "id": "PNT_RES_NEW_TREE_R07",
+      "region": "R07",
+      "layer": "wood",
+      "cm": [
+        -18682.93,
+        140463.76,
+        3211.14
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_G01",
+      "id": "PNT_RES_NEW_R08_G01",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -93801.9,
+        19813.77,
+        5835.09
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_G02",
+      "id": "PNT_RES_NEW_R08_G02",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -94270.53,
+        20945.14,
+        5865.35
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_G03",
+      "id": "PNT_RES_NEW_R08_G03",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -95401.9,
+        21413.77,
+        6023.49
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_G04",
+      "id": "PNT_RES_NEW_R08_G04",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -96533.28,
+        20945.14,
+        6153.89
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_G05",
+      "id": "PNT_RES_NEW_R08_G05",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -97001.9,
+        19813.77,
+        6205.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_G06",
+      "id": "PNT_RES_NEW_R08_G06",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -96533.28,
+        18682.4,
+        6170.37
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_M01",
+      "id": "PNT_RES_NEW_R08_M01",
+      "region": "R08",
+      "layer": "mine",
+      "cm": [
+        -95401.9,
+        17213.77,
+        6092.52
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_M02",
+      "id": "PNT_RES_NEW_R08_M02",
+      "region": "R08",
+      "layer": "mine",
+      "cm": [
+        -93563.43,
+        17975.29,
+        5897.29
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R08",
+      "id": "PNT_RES_NEW_TREE_R08",
+      "region": "R08",
+      "layer": "wood",
+      "cm": [
+        -96174.39,
+        23124.85,
+        6273.62
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_G01",
+      "id": "PNT_RES_NEW_R09_G01",
+      "region": "R09",
+      "layer": "gather",
+      "cm": [
+        -182900.05,
+        -40182.39,
+        5407.44
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_G02",
+      "id": "PNT_RES_NEW_R09_G02",
+      "region": "R09",
+      "layer": "gather",
+      "cm": [
+        -184334.93,
+        -38196.22,
+        5287.94
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_G03",
+      "id": "PNT_RES_NEW_R09_G03",
+      "region": "R09",
+      "layer": "gather",
+      "cm": [
+        -182900.05,
+        -47682.39,
+        5228.49
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_G04",
+      "id": "PNT_RES_NEW_R09_G04",
+      "region": "R09",
+      "layer": "gather",
+      "cm": [
+        -176223.84,
+        -32990.95,
+        5508.41
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_G05",
+      "id": "PNT_RES_NEW_R09_G05",
+      "region": "R09",
+      "layer": "gather",
+      "cm": [
+        -183006.72,
+        -41959.04,
+        5421.51
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_G06",
+      "id": "PNT_RES_NEW_R09_G06",
+      "region": "R09",
+      "layer": "gather",
+      "cm": [
+        -182900.05,
+        -42682.39,
+        5348.36
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_M01",
+      "id": "PNT_RES_NEW_R09_M01",
+      "region": "R09",
+      "layer": "mine",
+      "cm": [
+        -180400.05,
+        -35182.39,
+        5518.93
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_M02",
+      "id": "PNT_RES_NEW_R09_M02",
+      "region": "R09",
+      "layer": "mine",
+      "cm": [
+        -183677.12,
+        -44242.67,
+        5274.95
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_M03",
+      "id": "PNT_RES_NEW_R09_M03",
+      "region": "R09",
+      "layer": "mine",
+      "cm": [
+        -167900.05,
+        -40182.39,
+        3155.04
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R09",
+      "id": "PNT_RES_NEW_TREE_R09",
+      "region": "R09",
+      "layer": "wood",
+      "cm": [
+        -182922.2,
+        -39419.17,
+        5344.23
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_G01",
+      "id": "PNT_RES_NEW_R10_G01",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        140103.3,
+        265466.69,
+        1952.7
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_G02",
+      "id": "PNT_RES_NEW_R10_G02",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        157364.6,
+        257652.22,
+        3181.18
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_G03",
+      "id": "PNT_RES_NEW_R10_G03",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        173786.36,
+        268215.35,
+        1977.3
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_G04",
+      "id": "PNT_RES_NEW_R10_G04",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        172787.47,
+        267922.04,
+        2055.88
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_G05",
+      "id": "PNT_RES_NEW_R10_G05",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        171614.36,
+        266834.28,
+        1931.35
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_G06",
+      "id": "PNT_RES_NEW_R10_G06",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        147759.61,
+        259383.8,
+        1295.41
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_M01",
+      "id": "PNT_RES_NEW_R10_M01",
+      "region": "R10",
+      "layer": "mine",
+      "cm": [
+        142113.92,
+        264368.6,
+        1912.99
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_M02",
+      "id": "PNT_RES_NEW_R10_M02",
+      "region": "R10",
+      "layer": "mine",
+      "cm": [
+        146139.56,
+        260586.11,
+        1100.33
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_M03",
+      "id": "PNT_RES_NEW_R10_M03",
+      "region": "R10",
+      "layer": "mine",
+      "cm": [
+        152634.8,
+        264164.52,
+        497.35
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R10",
+      "id": "PNT_RES_NEW_TREE_R10",
+      "region": "R10",
+      "layer": "wood",
+      "cm": [
+        172911.64,
+        268445.48,
+        2163.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_G01",
+      "id": "PNT_RES_NEW_R11_G01",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        259120.54,
+        260520.9,
+        2827.87
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_G02",
+      "id": "PNT_RES_NEW_R11_G02",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        260715.74,
+        261215.61,
+        2668.47
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_G03",
+      "id": "PNT_RES_NEW_R11_G03",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        259156.4,
+        262881.06,
+        2516.99
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_G04",
+      "id": "PNT_RES_NEW_R11_G04",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        260627.91,
+        262191.64,
+        2569.05
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_G05",
+      "id": "PNT_RES_NEW_R11_G05",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        246381.36,
+        264953.56,
+        4386.94
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_G06",
+      "id": "PNT_RES_NEW_R11_G06",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        260204.65,
+        262598.66,
+        2529.5
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_M01",
+      "id": "PNT_RES_NEW_R11_M01",
+      "region": "R11",
+      "layer": "mine",
+      "cm": [
+        260076.8,
+        259164.63,
+        2682.23
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_M02",
+      "id": "PNT_RES_NEW_R11_M02",
+      "region": "R11",
+      "layer": "mine",
+      "cm": [
+        259876.83,
+        260809.42,
+        2710.03
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_M03",
+      "id": "PNT_RES_NEW_R11_M03",
+      "region": "R11",
+      "layer": "mine",
+      "cm": [
+        244035.9,
+        266105.87,
+        5062.8
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R11",
+      "id": "PNT_RES_NEW_TREE_R11",
+      "region": "R11",
+      "layer": "wood",
+      "cm": [
+        257800.54,
+        262441.79,
+        2789.5
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_G01",
+      "id": "PNT_RES_NEW_R12_G01",
+      "region": "R12",
+      "layer": "gather",
+      "cm": [
+        301182.72,
+        254804.92,
+        3446.73
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_G02",
+      "id": "PNT_RES_NEW_R12_G02",
+      "region": "R12",
+      "layer": "gather",
+      "cm": [
+        300841.4,
+        255792.71,
+        3879.59
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_G03",
+      "id": "PNT_RES_NEW_R12_G03",
+      "region": "R12",
+      "layer": "gather",
+      "cm": [
+        299582.72,
+        256404.92,
+        3935.91
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_G04",
+      "id": "PNT_RES_NEW_R12_G04",
+      "region": "R12",
+      "layer": "gather",
+      "cm": [
+        298451.35,
+        255936.29,
+        3585.91
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_G05",
+      "id": "PNT_RES_NEW_R12_G05",
+      "region": "R12",
+      "layer": "gather",
+      "cm": [
+        297982.72,
+        254804.92,
+        3448.8
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_M01",
+      "id": "PNT_RES_NEW_R12_M01",
+      "region": "R12",
+      "layer": "mine",
+      "cm": [
+        299582.72,
+        252204.92,
+        3579.11
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_M02",
+      "id": "PNT_RES_NEW_R12_M02",
+      "region": "R12",
+      "layer": "mine",
+      "cm": [
+        301628.07,
+        253199.75,
+        3374.99
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R12",
+      "id": "PNT_RES_NEW_TREE_R12",
+      "region": "R12",
+      "layer": "wood",
+      "cm": [
+        298760.25,
+        258330.24,
+        4261.86
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_G01",
+      "id": "PNT_RES_NEW_R13_G01",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        317393.14,
+        166669.12,
+        2697.62
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_G02",
+      "id": "PNT_RES_NEW_R13_G02",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        315398.38,
+        176184.28,
+        840.77
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_G03",
+      "id": "PNT_RES_NEW_R13_G03",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        314582.09,
+        176408.17,
+        856.36
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_G04",
+      "id": "PNT_RES_NEW_R13_G04",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        313450.72,
+        175939.54,
+        789.68
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_G05",
+      "id": "PNT_RES_NEW_R13_G05",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        312982.09,
+        174808.17,
+        789.68
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_G06",
+      "id": "PNT_RES_NEW_R13_G06",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        313450.72,
+        173676.8,
+        796.52
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_M01",
+      "id": "PNT_RES_NEW_R13_M01",
+      "region": "R13",
+      "layer": "mine",
+      "cm": [
+        313230.11,
+        172333.39,
+        806.18
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_M02",
+      "id": "PNT_RES_NEW_R13_M02",
+      "region": "R13",
+      "layer": "mine",
+      "cm": [
+        312479.88,
+        183061.41,
+        1021.7
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R13",
+      "id": "PNT_RES_NEW_TREE_R13",
+      "region": "R13",
+      "layer": "wood",
+      "cm": [
+        313809.6,
+        178119.26,
+        851.32
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_G01",
+      "id": "PNT_RES_NEW_R14_G01",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        266866.21,
+        128556.42,
+        3496.56
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_G02",
+      "id": "PNT_RES_NEW_R14_G02",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        265810.17,
+        128338.37,
+        3496.56
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_G03",
+      "id": "PNT_RES_NEW_R14_G03",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        264862.33,
+        128885.6,
+        3496.56
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_G04",
+      "id": "PNT_RES_NEW_R14_G04",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        263784.49,
+        128695.55,
+        3467.41
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_G05",
+      "id": "PNT_RES_NEW_R14_G05",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        263444.25,
+        128272.39,
+        3348.7
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_G06",
+      "id": "PNT_RES_NEW_R14_G06",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        263157.31,
+        126586.62,
+        3402.85
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_M01",
+      "id": "PNT_RES_NEW_R14_M01",
+      "region": "R14",
+      "layer": "mine",
+      "cm": [
+        263563.4,
+        124918.81,
+        3496.56
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_M02",
+      "id": "PNT_RES_NEW_R14_M02",
+      "region": "R14",
+      "layer": "mine",
+      "cm": [
+        265118.46,
+        124281.63,
+        3992.75
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_M03",
+      "id": "PNT_RES_NEW_R14_M03",
+      "region": "R14",
+      "layer": "mine",
+      "cm": [
+        265895.25,
+        123957.01,
+        3991.08
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R14",
+      "id": "PNT_RES_NEW_TREE_R14",
+      "region": "R14",
+      "layer": "wood",
+      "cm": [
+        264583.56,
+        129812.62,
+        3476.23
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_G01",
+      "id": "PNT_RES_NEW_R15_G01",
+      "region": "R15",
+      "layer": "gather",
+      "cm": [
+        206186.19,
+        -22684.14,
+        4255.58
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_G02",
+      "id": "PNT_RES_NEW_R15_G02",
+      "region": "R15",
+      "layer": "gather",
+      "cm": [
+        205402.49,
+        -21308.04,
+        3741.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_G03",
+      "id": "PNT_RES_NEW_R15_G03",
+      "region": "R15",
+      "layer": "gather",
+      "cm": [
+        204586.2,
+        -21084.14,
+        3741.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_G04",
+      "id": "PNT_RES_NEW_R15_G04",
+      "region": "R15",
+      "layer": "gather",
+      "cm": [
+        203454.82,
+        -21552.77,
+        3741.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_M01",
+      "id": "PNT_RES_NEW_R15_M01",
+      "region": "R15",
+      "layer": "mine",
+      "cm": [
+        204586.19,
+        -25284.14,
+        3992.73
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_M02",
+      "id": "PNT_RES_NEW_R15_M02",
+      "region": "R15",
+      "layer": "mine",
+      "cm": [
+        206424.67,
+        -24522.62,
+        4052.7
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R15",
+      "id": "PNT_RES_NEW_TREE_R15",
+      "region": "R15",
+      "layer": "wood",
+      "cm": [
+        203813.71,
+        -19373.06,
+        3741.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_M01",
+      "id": "PNT_RES_NEW_R16_M01",
+      "region": "R16",
+      "layer": "mine",
+      "cm": [
+        120790.13,
+        -207428.33,
+        20173.86
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_M02",
+      "id": "PNT_RES_NEW_R16_M02",
+      "region": "R16",
+      "layer": "mine",
+      "cm": [
+        122541.61,
+        -207737.17,
+        20945.83
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_M03",
+      "id": "PNT_RES_NEW_R16_M03",
+      "region": "R16",
+      "layer": "mine",
+      "cm": [
+        124081.84,
+        -206847.92,
+        21140.8
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_G01",
+      "id": "PNT_RES_NEW_R17_G01",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        8300.13,
+        -372252.72,
+        2729.2
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_G02",
+      "id": "PNT_RES_NEW_R17_G02",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        -8823.1,
+        -385818.51,
+        3705.89
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_G03",
+      "id": "PNT_RES_NEW_R17_G03",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        -209.15,
+        -371576.21,
+        2368.55
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_G04",
+      "id": "PNT_RES_NEW_R17_G04",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        -2955.38,
+        -370754.13,
+        2815.15
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_G05",
+      "id": "PNT_RES_NEW_R17_G05",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        182.58,
+        -388111.33,
+        2805.7
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_G06",
+      "id": "PNT_RES_NEW_R17_G06",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        10387.11,
+        -373600.03,
+        3884.73
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_M01",
+      "id": "PNT_RES_NEW_R17_M01",
+      "region": "R17",
+      "layer": "mine",
+      "cm": [
+        6799.52,
+        -368961.7,
+        3001.84
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_M02",
+      "id": "PNT_RES_NEW_R17_M02",
+      "region": "R17",
+      "layer": "mine",
+      "cm": [
+        4356.43,
+        -361511.63,
+        4280.8
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_M03",
+      "id": "PNT_RES_NEW_R17_M03",
+      "region": "R17",
+      "layer": "mine",
+      "cm": [
+        4792.39,
+        -364983.3,
+        3224.78
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_M03",
+      "id": "PNT_RES_NEW_R01_M03",
+      "region": "R01",
+      "layer": "mine",
+      "cm": [
+        -53623.59,
+        624716.97,
+        -5131.76
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_M04",
+      "id": "PNT_RES_NEW_R01_M04",
+      "region": "R01",
+      "layer": "mine",
+      "cm": [
+        -51823.49,
+        624925.46,
+        -5121.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_M05",
+      "id": "PNT_RES_NEW_R01_M05",
+      "region": "R01",
+      "layer": "mine",
+      "cm": [
+        -50716.31,
+        625884.83,
+        -5121.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_M03",
+      "id": "PNT_RES_NEW_R02_M03",
+      "region": "R02",
+      "layer": "mine",
+      "cm": [
+        -62905.68,
+        529796.47,
+        -6345.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_M04",
+      "id": "PNT_RES_NEW_R02_M04",
+      "region": "R02",
+      "layer": "mine",
+      "cm": [
+        -52905.68,
+        537296.47,
+        -6326.61
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_M05",
+      "id": "PNT_RES_NEW_R02_M05",
+      "region": "R02",
+      "layer": "mine",
+      "cm": [
+        -57645.57,
+        536228.66,
+        -6361.63
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_M03",
+      "id": "PNT_RES_NEW_R03_M03",
+      "region": "R03",
+      "layer": "mine",
+      "cm": [
+        -6124.9,
+        427224.65,
+        1629.73
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_M04",
+      "id": "PNT_RES_NEW_R03_M04",
+      "region": "R03",
+      "layer": "mine",
+      "cm": [
+        -4324.8,
+        427433.14,
+        1680.39
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_M05",
+      "id": "PNT_RES_NEW_R03_M05",
+      "region": "R03",
+      "layer": "mine",
+      "cm": [
+        -3217.62,
+        428392.52,
+        1808.59
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_M04",
+      "id": "PNT_RES_NEW_R04_M04",
+      "region": "R04",
+      "layer": "mine",
+      "cm": [
+        -26824.27,
+        317436.83,
+        158.13
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_M05",
+      "id": "PNT_RES_NEW_R04_M05",
+      "region": "R04",
+      "layer": "mine",
+      "cm": [
+        -25317.49,
+        318139.4,
+        -22.64
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_M04",
+      "id": "PNT_RES_NEW_R05_M04",
+      "region": "R05",
+      "layer": "mine",
+      "cm": [
+        90394.24,
+        255182.35,
+        -1.9
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_M05",
+      "id": "PNT_RES_NEW_R05_M05",
+      "region": "R05",
+      "layer": "mine",
+      "cm": [
+        92006.94,
+        256694.76,
+        -121.16
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_M03",
+      "id": "PNT_RES_NEW_R06_M03",
+      "region": "R06",
+      "layer": "mine",
+      "cm": [
+        -6124.9,
+        184734.25,
+        4825.52
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_M04",
+      "id": "PNT_RES_NEW_R06_M04",
+      "region": "R06",
+      "layer": "mine",
+      "cm": [
+        -4324.8,
+        184942.74,
+        4824.54
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_M05",
+      "id": "PNT_RES_NEW_R06_M05",
+      "region": "R06",
+      "layer": "mine",
+      "cm": [
+        -3217.62,
+        185902.12,
+        4820.38
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_M03",
+      "id": "PNT_RES_NEW_R07_M03",
+      "region": "R07",
+      "layer": "mine",
+      "cm": [
+        1374.36,
+        112236.76,
+        1787.3
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_M04",
+      "id": "PNT_RES_NEW_R07_M04",
+      "region": "R07",
+      "layer": "mine",
+      "cm": [
+        3174.46,
+        112445.26,
+        1557.35
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_M05",
+      "id": "PNT_RES_NEW_R07_M05",
+      "region": "R07",
+      "layer": "mine",
+      "cm": [
+        4281.64,
+        113404.63,
+        1276.59
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_M03",
+      "id": "PNT_RES_NEW_R08_M03",
+      "region": "R08",
+      "layer": "mine",
+      "cm": [
+        -96121.92,
+        17240.23,
+        6160.93
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_M04",
+      "id": "PNT_RES_NEW_R08_M04",
+      "region": "R08",
+      "layer": "mine",
+      "cm": [
+        -94321.83,
+        17448.73,
+        5978.79
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_M05",
+      "id": "PNT_RES_NEW_R08_M05",
+      "region": "R08",
+      "layer": "mine",
+      "cm": [
+        -93214.65,
+        18408.1,
+        5856.63
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_M04",
+      "id": "PNT_RES_NEW_R09_M04",
+      "region": "R09",
+      "layer": "mine",
+      "cm": [
+        -186522.99,
+        -35034.75,
+        5402.25
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_M05",
+      "id": "PNT_RES_NEW_R09_M05",
+      "region": "R09",
+      "layer": "mine",
+      "cm": [
+        -185400.05,
+        -45182.39,
+        5380.31
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_M04",
+      "id": "PNT_RES_NEW_R10_M04",
+      "region": "R10",
+      "layer": "mine",
+      "cm": [
+        163643.49,
+        266997.14,
+        2012.53
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_M05",
+      "id": "PNT_RES_NEW_R10_M05",
+      "region": "R10",
+      "layer": "mine",
+      "cm": [
+        142736.28,
+        273826.05,
+        3695.8
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_M04",
+      "id": "PNT_RES_NEW_R11_M04",
+      "region": "R11",
+      "layer": "mine",
+      "cm": [
+        245457.52,
+        265219.19,
+        4512.02
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_M05",
+      "id": "PNT_RES_NEW_R11_M05",
+      "region": "R11",
+      "layer": "mine",
+      "cm": [
+        247877.94,
+        264787.63,
+        4060.47
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_M03",
+      "id": "PNT_RES_NEW_R12_M03",
+      "region": "R12",
+      "layer": "mine",
+      "cm": [
+        298779.28,
+        252332.17,
+        3383.56
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_M04",
+      "id": "PNT_RES_NEW_R12_M04",
+      "region": "R12",
+      "layer": "mine",
+      "cm": [
+        300695.19,
+        251381.11,
+        3374.99
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_M05",
+      "id": "PNT_RES_NEW_R12_M05",
+      "region": "R12",
+      "layer": "mine",
+      "cm": [
+        301686.17,
+        253626.68,
+        3374.99
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_M03",
+      "id": "PNT_RES_NEW_R13_M03",
+      "region": "R13",
+      "layer": "mine",
+      "cm": [
+        313023.55,
+        172727.08,
+        789.69
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_M04",
+      "id": "PNT_RES_NEW_R13_M04",
+      "region": "R13",
+      "layer": "mine",
+      "cm": [
+        291362.03,
+        152154.21,
+        2772.01
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_M05",
+      "id": "PNT_RES_NEW_R13_M05",
+      "region": "R13",
+      "layer": "mine",
+      "cm": [
+        300141.93,
+        181901.31,
+        809.99
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_M04",
+      "id": "PNT_RES_NEW_R14_M04",
+      "region": "R14",
+      "layer": "mine",
+      "cm": [
+        265980.75,
+        122926.93,
+        3994.99
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_M05",
+      "id": "PNT_RES_NEW_R14_M05",
+      "region": "R14",
+      "layer": "mine",
+      "cm": [
+        267718.68,
+        123942.88,
+        3985.6
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_M03",
+      "id": "PNT_RES_NEW_R15_M03",
+      "region": "R15",
+      "layer": "mine",
+      "cm": [
+        203286.2,
+        -24935.81,
+        3741.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_M04",
+      "id": "PNT_RES_NEW_R15_M04",
+      "region": "R15",
+      "layer": "mine",
+      "cm": [
+        205037.68,
+        -25244.64,
+        4049.55
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_M05",
+      "id": "PNT_RES_NEW_R15_M05",
+      "region": "R15",
+      "layer": "mine",
+      "cm": [
+        206577.91,
+        -24005.39,
+        4052.7
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_G07",
+      "id": "PNT_RES_NEW_R16_G07",
+      "region": "R16",
+      "layer": "gather",
+      "cm": [
+        123690.13,
+        -205176.67,
+        20547.41
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_G08",
+      "id": "PNT_RES_NEW_R16_G08",
+      "region": "R16",
+      "layer": "gather",
+      "cm": [
+        123183.86,
+        -204008.88,
+        20305.57
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_G09",
+      "id": "PNT_RES_NEW_R16_G09",
+      "region": "R16",
+      "layer": "gather",
+      "cm": [
+        122367.96,
+        -203600.98,
+        20100.64
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_G10",
+      "id": "PNT_RES_NEW_R16_G10",
+      "region": "R16",
+      "layer": "gather",
+      "cm": [
+        121290.13,
+        -203791.03,
+        19836.4
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_M04",
+      "id": "PNT_RES_NEW_R16_M04",
+      "region": "R16",
+      "layer": "mine",
+      "cm": [
+        122929.81,
+        -207953.83,
+        21141.42
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_M05",
+      "id": "PNT_RES_NEW_R16_M05",
+      "region": "R16",
+      "layer": "mine",
+      "cm": [
+        124600.37,
+        -206989.33,
+        21273.94
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_M04",
+      "id": "PNT_RES_NEW_R17_M04",
+      "region": "R17",
+      "layer": "mine",
+      "cm": [
+        -7066.27,
+        -364795.19,
+        3105.37
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_M05",
+      "id": "PNT_RES_NEW_R17_M05",
+      "region": "R17",
+      "layer": "mine",
+      "cm": [
+        -5736.02,
+        -388742.63,
+        3478.35
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_CROP_01",
+      "id": "PNT_RES_NEW_R01_CROP_01",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -50878.57,
+        627290.5,
+        -5121.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_CROP_02",
+      "id": "PNT_RES_NEW_R01_CROP_02",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -52099.67,
+        628150.97,
+        -5121.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_CROP_01",
+      "id": "PNT_RES_NEW_R02_CROP_01",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -58377.83,
+        537294.33,
+        -6395.07
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_CROP_01",
+      "id": "PNT_RES_NEW_R03_CROP_01",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -3379.88,
+        429798.19,
+        1824.11
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_CROP_02",
+      "id": "PNT_RES_NEW_R03_CROP_02",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -4600.98,
+        430658.65,
+        1823.63
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_CROP_01",
+      "id": "PNT_RES_NEW_R04_CROP_01",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -22416.02,
+        319191.34,
+        -50.67
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_CROP_02",
+      "id": "PNT_RES_NEW_R04_CROP_02",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -42371.82,
+        320014.62,
+        973.19
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_CROP_01",
+      "id": "PNT_RES_NEW_R05_CROP_01",
+      "region": "R05",
+      "layer": "gather",
+      "cm": [
+        91615.8,
+        257305.09,
+        -400.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_CROP_02",
+      "id": "PNT_RES_NEW_R05_CROP_02",
+      "region": "R05",
+      "layer": "gather",
+      "cm": [
+        90836.86,
+        258076.62,
+        -400.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_CROP_01",
+      "id": "PNT_RES_NEW_R06_CROP_01",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -3379.88,
+        187307.78,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_CROP_01",
+      "id": "PNT_RES_NEW_R07_CROP_01",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        4119.38,
+        114810.3,
+        999.3
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_CROP_01",
+      "id": "PNT_RES_NEW_R08_CROP_01",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -93376.9,
+        19813.77,
+        5800.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_CROP_02",
+      "id": "PNT_RES_NEW_R08_CROP_02",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -94598.0,
+        20674.23,
+        5918.22
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_CROP_01",
+      "id": "PNT_RES_NEW_R09_CROP_01",
+      "region": "R09",
+      "layer": "gather",
+      "cm": [
+        -183086.12,
+        -34656.73,
+        5717.13
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_CROP_01",
+      "id": "PNT_RES_NEW_R10_CROP_01",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        140528.3,
+        265466.69,
+        1925.79
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_CROP_01",
+      "id": "PNT_RES_NEW_R11_CROP_01",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        259545.54,
+        260520.9,
+        2777.79
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_CROP_01",
+      "id": "PNT_RES_NEW_R12_CROP_01",
+      "region": "R12",
+      "layer": "gather",
+      "cm": [
+        301607.72,
+        254804.92,
+        3442.06
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_CROP_01",
+      "id": "PNT_RES_NEW_R13_CROP_01",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        317818.14,
+        166669.12,
+        2736.49
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_CROP_02",
+      "id": "PNT_RES_NEW_R13_CROP_02",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        315070.91,
+        175913.37,
+        789.69
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_CROP_01",
+      "id": "PNT_RES_NEW_R14_CROP_01",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        267291.21,
+        128556.42,
+        3498.89
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_CROP_01",
+      "id": "PNT_RES_NEW_R15_CROP_01",
+      "region": "R15",
+      "layer": "gather",
+      "cm": [
+        206611.19,
+        -22684.14,
+        4291.45
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_CROP_01",
+      "id": "PNT_RES_NEW_R16_CROP_01",
+      "region": "R16",
+      "layer": "gather",
+      "cm": [
+        124115.13,
+        -205176.67,
+        20636.41
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_CROP_01",
+      "id": "PNT_RES_NEW_R17_CROP_01",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        8725.13,
+        -372252.72,
+        2860.06
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_CROP_02",
+      "id": "PNT_RES_NEW_R02_CROP_02",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -59598.92,
+        538154.79,
+        -6485.09
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_CROP_03",
+      "id": "PNT_RES_NEW_R05_CROP_03",
+      "region": "R05",
+      "layer": "gather",
+      "cm": [
+        89948.27,
+        259298.26,
+        120.29
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_CROP_02",
+      "id": "PNT_RES_NEW_R06_CROP_02",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -4600.98,
+        188168.25,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_CROP_03",
+      "id": "PNT_RES_NEW_R08_CROP_03",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -95322.27,
+        21831.24,
+        6026.62
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_CROP_02",
+      "id": "PNT_RES_NEW_R09_CROP_02",
+      "region": "R09",
+      "layer": "gather",
+      "cm": [
+        -182418.55,
+        -49126.24,
+        5228.33
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_CROP_02",
+      "id": "PNT_RES_NEW_R11_CROP_02",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        260567.6,
+        260817.26,
+        2689.22
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_CROP_02",
+      "id": "PNT_RES_NEW_R12_CROP_02",
+      "region": "R12",
+      "layer": "gather",
+      "cm": [
+        300513.93,
+        255521.81,
+        3747.14
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_CROP_02",
+      "id": "PNT_RES_NEW_R14_CROP_02",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        265482.7,
+        128067.46,
+        3496.56
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_CROP_02",
+      "id": "PNT_RES_NEW_R16_CROP_02",
+      "region": "R16",
+      "layer": "gather",
+      "cm": [
+        122856.4,
+        -204279.78,
+        20257.4
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_CROP_03",
+      "id": "PNT_RES_NEW_R16_CROP_03",
+      "region": "R16",
+      "layer": "gather",
+      "cm": [
+        122447.6,
+        -203183.5,
+        20096.97
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_CROP_03",
+      "id": "PNT_RES_NEW_R01_CROP_03",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -63581.32,
+        618858.71,
+        -6154.28
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_CROP_04",
+      "id": "PNT_RES_NEW_R01_CROP_04",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -53830.19,
+        628049.44,
+        -5165.02
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_CROP_05",
+      "id": "PNT_RES_NEW_R01_CROP_05",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -54898.72,
+        627446.95,
+        -5225.5
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_CROP_03",
+      "id": "PNT_RES_NEW_R02_CROP_03",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -60323.19,
+        539311.8,
+        -6502.81
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_CROP_04",
+      "id": "PNT_RES_NEW_R02_CROP_04",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -61329.45,
+        538053.27,
+        -6502.81
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_CROP_05",
+      "id": "PNT_RES_NEW_R02_CROP_05",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -62397.98,
+        537450.78,
+        -6502.81
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_CROP_03",
+      "id": "PNT_RES_NEW_R03_CROP_03",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -5325.24,
+        431815.66,
+        1658.11
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_CROP_04",
+      "id": "PNT_RES_NEW_R03_CROP_04",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -6331.5,
+        430557.13,
+        1641.23
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_CROP_05",
+      "id": "PNT_RES_NEW_R03_CROP_05",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -7400.03,
+        429954.64,
+        1572.09
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_CROP_03",
+      "id": "PNT_RES_NEW_R04_CROP_03",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -27373.23,
+        322779.84,
+        1792.01
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_CROP_04",
+      "id": "PNT_RES_NEW_R04_CROP_04",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -27745.54,
+        322764.68,
+        1845.48
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_CROP_05",
+      "id": "PNT_RES_NEW_R04_CROP_05",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -24423.75,
+        305030.34,
+        46.43
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_CROP_04",
+      "id": "PNT_RES_NEW_R05_CROP_04",
+      "region": "R05",
+      "layer": "gather",
+      "cm": [
+        88995.54,
+        258318.3,
+        -104.99
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_CROP_05",
+      "id": "PNT_RES_NEW_R05_CROP_05",
+      "region": "R05",
+      "layer": "gather",
+      "cm": [
+        87692.14,
+        258008.78,
+        -110.43
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_CROP_03",
+      "id": "PNT_RES_NEW_R06_CROP_03",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -5325.24,
+        189325.26,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_CROP_04",
+      "id": "PNT_RES_NEW_R06_CROP_04",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -6331.51,
+        188066.72,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_CROP_05",
+      "id": "PNT_RES_NEW_R06_CROP_05",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -7400.03,
+        187464.24,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_CROP_02",
+      "id": "PNT_RES_NEW_R07_CROP_02",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        2898.28,
+        115670.76,
+        1027.47
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_CROP_03",
+      "id": "PNT_RES_NEW_R07_CROP_03",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        2008.21,
+        116077.07,
+        981.89
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_CROP_04",
+      "id": "PNT_RES_NEW_R07_CROP_04",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        1167.75,
+        115569.24,
+        1154.52
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_CROP_05",
+      "id": "PNT_RES_NEW_R07_CROP_05",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        -120.78,
+        114966.75,
+        1233.61
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_CROP_04",
+      "id": "PNT_RES_NEW_R08_CROP_04",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -96328.53,
+        20572.71,
+        6127.15
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_CROP_05",
+      "id": "PNT_RES_NEW_R08_CROP_05",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -97397.06,
+        19970.22,
+        6252.69
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_CROP_03",
+      "id": "PNT_RES_NEW_R09_CROP_03",
+      "region": "R09",
+      "layer": "gather",
+      "cm": [
+        -182900.05,
+        -37682.39,
+        5281.74
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_CROP_04",
+      "id": "PNT_RES_NEW_R09_CROP_04",
+      "region": "R09",
+      "layer": "gather",
+      "cm": [
+        -184962.31,
+        -39830.33,
+        5352.19
+      ]
+    },
+    {
+      "definition": "RES_NEW_R09_CROP_05",
+      "id": "PNT_RES_NEW_R09_CROP_05",
+      "region": "R09",
+      "layer": "gather",
+      "cm": [
+        -182900.05,
+        -50182.39,
+        5257.3
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_CROP_02",
+      "id": "PNT_RES_NEW_R10_CROP_02",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        157037.14,
+        257381.32,
+        3106.9
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_CROP_03",
+      "id": "PNT_RES_NEW_R10_CROP_03",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        173296.6,
+        268616.71,
+        2136.16
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_CROP_04",
+      "id": "PNT_RES_NEW_R10_CROP_04",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        173212.38,
+        267913.14,
+        1993.88
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_CROP_05",
+      "id": "PNT_RES_NEW_R10_CROP_05",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        171676.45,
+        266413.84,
+        1901.82
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_CROP_03",
+      "id": "PNT_RES_NEW_R11_CROP_03",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        258834.67,
+        263158.77,
+        2438.85
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_CROP_04",
+      "id": "PNT_RES_NEW_R11_CROP_04",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        260832.66,
+        261819.21,
+        2552.07
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_CROP_05",
+      "id": "PNT_RES_NEW_R11_CROP_05",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        245960.92,
+        264891.47,
+        4479.13
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_CROP_03",
+      "id": "PNT_RES_NEW_R12_CROP_03",
+      "region": "R12",
+      "layer": "gather",
+      "cm": [
+        299165.25,
+        256484.55,
+        3905.73
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_CROP_04",
+      "id": "PNT_RES_NEW_R12_CROP_04",
+      "region": "R12",
+      "layer": "gather",
+      "cm": [
+        298656.1,
+        255563.86,
+        3525.55
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_CROP_05",
+      "id": "PNT_RES_NEW_R12_CROP_05",
+      "region": "R12",
+      "layer": "gather",
+      "cm": [
+        297587.57,
+        254961.37,
+        3500.91
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_CROP_03",
+      "id": "PNT_RES_NEW_R13_CROP_03",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        314661.72,
+        176825.65,
+        856.78
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_CROP_04",
+      "id": "PNT_RES_NEW_R13_CROP_04",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        313655.46,
+        175567.11,
+        789.68
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_CROP_05",
+      "id": "PNT_RES_NEW_R13_CROP_05",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        312586.93,
+        174964.63,
+        789.68
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_CROP_03",
+      "id": "PNT_RES_NEW_R14_CROP_03",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        264941.97,
+        129303.07,
+        3496.56
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_CROP_04",
+      "id": "PNT_RES_NEW_R14_CROP_04",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        263989.24,
+        128323.12,
+        3495.54
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_CROP_05",
+      "id": "PNT_RES_NEW_R14_CROP_05",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        262479.1,
+        128088.84,
+        2764.52
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_CROP_02",
+      "id": "PNT_RES_NEW_R15_CROP_02",
+      "region": "R15",
+      "layer": "gather",
+      "cm": [
+        205550.63,
+        -20909.69,
+        3741.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_CROP_03",
+      "id": "PNT_RES_NEW_R15_CROP_03",
+      "region": "R15",
+      "layer": "gather",
+      "cm": [
+        204665.83,
+        -20666.67,
+        3741.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_CROP_04",
+      "id": "PNT_RES_NEW_R15_CROP_04",
+      "region": "R15",
+      "layer": "gather",
+      "cm": [
+        203659.57,
+        -21925.2,
+        3741.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_CROP_05",
+      "id": "PNT_RES_NEW_R15_CROP_05",
+      "region": "R15",
+      "layer": "gather",
+      "cm": [
+        204191.04,
+        -25127.69,
+        3784.86
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_CROP_04",
+      "id": "PNT_RES_NEW_R16_CROP_04",
+      "region": "R16",
+      "layer": "gather",
+      "cm": [
+        121494.87,
+        -204163.46,
+        19926.29
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_CROP_05",
+      "id": "PNT_RES_NEW_R16_CROP_05",
+      "region": "R16",
+      "layer": "gather",
+      "cm": [
+        120394.97,
+        -207271.88,
+        20010.67
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_CROP_02",
+      "id": "PNT_RES_NEW_R17_CROP_02",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        -9150.57,
+        -386089.41,
+        3836.03
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_CROP_03",
+      "id": "PNT_RES_NEW_R17_CROP_03",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        -348.92,
+        -371174.85,
+        2298.75
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_CROP_04",
+      "id": "PNT_RES_NEW_R17_CROP_04",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        -2530.47,
+        -370763.03,
+        2772.8
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_CROP_05",
+      "id": "PNT_RES_NEW_R17_CROP_05",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        -212.57,
+        -387954.88,
+        2796.79
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_LEGACY_CROP_02",
+      "id": "PNT_RES_NEW_R01_LEGACY_CROP_02",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -53630.74,
+        626290.46,
+        -5124.1
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_LEGACY_CROP_05",
+      "id": "PNT_RES_NEW_R01_LEGACY_CROP_05",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -53131.3,
+        624331.66,
+        -5121.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R16",
+      "id": "PNT_RES_NEW_TREE_R16",
+      "region": "R16",
+      "layer": "wood",
+      "cm": [
+        107956.75,
+        -214379.55,
+        19859.33
+      ]
+    },
+    {
+      "definition": "RES_NEW_TREE_R17",
+      "id": "PNT_RES_NEW_TREE_R17",
+      "region": "R17",
+      "layer": "wood",
+      "cm": [
+        -5406.07,
+        -365169.92,
+        3185.88
+      ]
+    }
+  ],
+  "foliage": [
+    {
+      "id": "FOL_R01_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Flowers/SM_Farm_Flower_Patch_Stem_01.SM_Farm_Flower_Patch_Stem_01",
+      "cm": [
+        -51303.57,
+        627290.5
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R01",
+      "layer": "gather",
+      "name": "RES_NEW_R01_G01"
+    },
+    {
+      "id": "FOL_R01_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone1_Cluster_A.SM_Gemstone1_Cluster_A",
+      "cm": [
+        -52903.57,
+        625040.5
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R01",
+      "layer": "mine",
+      "name": "RES_NEW_R01_M01"
+    },
+    {
+      "id": "FOL_R01_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/Medieval_House/meshes/trees/SM_tree_01.SM_tree_01",
+      "cm": [
+        -53676.06,
+        630601.58
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R01",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R01"
+    },
+    {
+      "id": "FOL_R02_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/Stylized_Ruins/meshes/plants/SM_flower_01.SM_flower_01",
+      "cm": [
+        -57905.68,
+        539796.47
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R02",
+      "layer": "gather",
+      "name": "RES_NEW_R02_G01"
+    },
+    {
+      "id": "FOL_R02_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone1_Cluster_B.SM_Gemstone1_Cluster_B",
+      "cm": [
+        -55405.68,
+        534796.47
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R02",
+      "layer": "mine",
+      "name": "RES_NEW_R02_M01"
+    },
+    {
+      "id": "FOL_R02_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/Stylized_Ruins/meshes/trees/SM_tree_01.SM_tree_01",
+      "cm": [
+        -55405.68,
+        542296.47
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R02",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R02"
+    },
+    {
+      "id": "FOL_R03_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_Meadows/Models/Plants/Meshes/SM_Lavender.SM_Lavender",
+      "cm": [
+        -3804.88,
+        429798.19
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R03",
+      "layer": "gather",
+      "name": "RES_NEW_R03_G01"
+    },
+    {
+      "id": "FOL_R03_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone2_Cluster_C.SM_Gemstone2_Cluster_C",
+      "cm": [
+        -5404.88,
+        427198.19
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R03",
+      "layer": "mine",
+      "name": "RES_NEW_R03_M01"
+    },
+    {
+      "id": "FOL_R03_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_Meadows/Models/Trees/Meshes/Oak/Oak1/SM_Oak1.SM_Oak1",
+      "cm": [
+        -6177.37,
+        433109.27
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R03",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R03"
+    },
+    {
+      "id": "FOL_R04_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Flowers/SM_Farm_Reed_Bush_01.SM_Farm_Reed_Bush_01",
+      "cm": [
+        -22841.02,
+        319191.34
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R04",
+      "layer": "gather",
+      "name": "RES_NEW_R04_G01"
+    },
+    {
+      "id": "FOL_R04_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone3_Cluster_A.SM_Gemstone3_Cluster_A",
+      "cm": [
+        -29204.35,
+        317550.2
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R04",
+      "layer": "mine",
+      "name": "RES_NEW_R04_M01"
+    },
+    {
+      "id": "FOL_R04_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Trees/SM_Farm_GenTree_B_FullTree_01.SM_Farm_GenTree_B_FullTree_01",
+      "cm": [
+        -28274.9,
+        323181.62
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R04",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R04"
+    },
+    {
+      "id": "FOL_R05_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/Medieval_Castle/meshes/plants/SM_flower_01.SM_flower_01",
+      "cm": [
+        92089.44,
+        259806.07
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R05",
+      "layer": "gather",
+      "name": "RES_NEW_R05_G01"
+    },
+    {
+      "id": "FOL_R05_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone6_Cluster_C.SM_Gemstone6_Cluster_C",
+      "cm": [
+        88290.8,
+        255053.43
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R05",
+      "layer": "mine",
+      "name": "RES_NEW_R05_M01"
+    },
+    {
+      "id": "FOL_R05_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/Medieval_Castle/meshes/trees/SM_tree_02.SM_tree_02",
+      "cm": [
+        88427.49,
+        260499.89
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R05",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R05"
+    },
+    {
+      "id": "FOL_R06_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_FantasyForest/Models/Mushroom/Meshes/SM_Mushroom1.SM_Mushroom1",
+      "cm": [
+        -3804.88,
+        187307.78
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R06",
+      "layer": "gather",
+      "name": "RES_NEW_R06_G01"
+    },
+    {
+      "id": "FOL_R06_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone1_Cluster_A.SM_Gemstone1_Cluster_A",
+      "cm": [
+        -5404.88,
+        184707.78
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R06",
+      "layer": "mine",
+      "name": "RES_NEW_R06_M01"
+    },
+    {
+      "id": "FOL_R06_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_FantasyForest/Models/Trees/Meshes/BigTree/BigTree1/SM_BigTree1.SM_BigTree1",
+      "cm": [
+        -6177.37,
+        190618.87
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R06",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R06"
+    },
+    {
+      "id": "FOL_R07_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_Redwood/Models/Plants/SM_ThinFern1.SM_ThinFern1",
+      "cm": [
+        3694.38,
+        114810.3
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R07",
+      "layer": "gather",
+      "name": "RES_NEW_R07_G01"
+    },
+    {
+      "id": "FOL_R07_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone2_Cluster_C.SM_Gemstone2_Cluster_C",
+      "cm": [
+        2094.38,
+        112210.3
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R07",
+      "layer": "mine",
+      "name": "RES_NEW_R07_M01"
+    },
+    {
+      "id": "FOL_R07_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_Redwood/Models/Trees/RedPine/RedPine2/SM_RedPine2.SM_RedPine2",
+      "cm": [
+        -18682.93,
+        140463.76
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R07",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R07"
+    },
+    {
+      "id": "FOL_R08_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_Savanna/Models/Plants/SM_TallGrassDry.SM_TallGrassDry",
+      "cm": [
+        -93801.9,
+        19813.77
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R08",
+      "layer": "gather",
+      "name": "RES_NEW_R08_G01"
+    },
+    {
+      "id": "FOL_R08_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone5_Cluster_A.SM_Gemstone5_Cluster_A",
+      "cm": [
+        -95401.9,
+        17213.77
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R08",
+      "layer": "mine",
+      "name": "RES_NEW_R08_M01"
+    },
+    {
+      "id": "FOL_R08_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_Savanna/Models/Trees/Baobab/Baobab1/SM_Baobab1.SM_Baobab1",
+      "cm": [
+        -96174.39,
+        23124.85
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R08",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R08"
+    },
+    {
+      "id": "FOL_R09_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_Islands/Models/Props/Meshes/Shells/SM_Shell1_Up.SM_Shell1_Up",
+      "cm": [
+        -182900.05,
+        -40182.39
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R09",
+      "layer": "gather",
+      "name": "RES_NEW_R09_G01"
+    },
+    {
+      "id": "FOL_R09_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone2_Cluster_B.SM_Gemstone2_Cluster_B",
+      "cm": [
+        -180400.05,
+        -35182.39
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R09",
+      "layer": "mine",
+      "name": "RES_NEW_R09_M01"
+    },
+    {
+      "id": "FOL_R09_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/Zenscape_Island/Model/Tree/SM_CoconutTree_01.SM_CoconutTree_01",
+      "cm": [
+        -182922.2,
+        -39419.17
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R09",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R09"
+    },
+    {
+      "id": "FOL_R10_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_Mountains/Models/Plants/Meshes/SM_Fern1.SM_Fern1",
+      "cm": [
+        140103.3,
+        265466.69
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R10",
+      "layer": "gather",
+      "name": "RES_NEW_R10_G01"
+    },
+    {
+      "id": "FOL_R10_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone1_Cluster_B.SM_Gemstone1_Cluster_B",
+      "cm": [
+        142113.92,
+        264368.6
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R10",
+      "layer": "mine",
+      "name": "RES_NEW_R10_M01"
+    },
+    {
+      "id": "FOL_R10_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_Mountains/Models/Trees/Meshes/Pine/Pine1/SM_Pine1.SM_Pine1",
+      "cm": [
+        172911.64,
+        268445.48
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R10",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R10"
+    },
+    {
+      "id": "FOL_R11_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_Jungle/Models/Plants/Meshes/SM_BigFern1.SM_BigFern1",
+      "cm": [
+        259120.54,
+        260520.9
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R11",
+      "layer": "gather",
+      "name": "RES_NEW_R11_G01"
+    },
+    {
+      "id": "FOL_R11_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone3_Cluster_A.SM_Gemstone3_Cluster_A",
+      "cm": [
+        260076.8,
+        259164.63
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R11",
+      "layer": "mine",
+      "name": "RES_NEW_R11_M01"
+    },
+    {
+      "id": "FOL_R11_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_Jungle/Models/Trees/Meshes/Kapokier/Kapokier1/SM_Kapokier1.SM_Kapokier1",
+      "cm": [
+        257800.54,
+        262441.79
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R11",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R11"
+    },
+    {
+      "id": "FOL_R12_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/Lost_Temple/meshes/plants/SM_flower_01.SM_flower_01",
+      "cm": [
+        301182.72,
+        254804.92
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R12",
+      "layer": "gather",
+      "name": "RES_NEW_R12_G01"
+    },
+    {
+      "id": "FOL_R12_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone2_Cluster_A.SM_Gemstone2_Cluster_A",
+      "cm": [
+        299582.72,
+        252204.92
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R12",
+      "layer": "mine",
+      "name": "RES_NEW_R12_M01"
+    },
+    {
+      "id": "FOL_R12_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/Lost_Temple/meshes/trees/SM_tree_01.SM_tree_01",
+      "cm": [
+        298760.25,
+        258330.24
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R12",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R12"
+    },
+    {
+      "id": "FOL_R13_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_AsianValley/Models/Trees/Bamboo/Bamboo2/SM_Bamboo2.SM_Bamboo2",
+      "cm": [
+        317393.14,
+        166669.12
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R13",
+      "layer": "gather",
+      "name": "RES_NEW_R13_G01"
+    },
+    {
+      "id": "FOL_R13_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone3_Cluster_C.SM_Gemstone3_Cluster_C",
+      "cm": [
+        313230.11,
+        172333.39
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R13",
+      "layer": "mine",
+      "name": "RES_NEW_R13_M01"
+    },
+    {
+      "id": "FOL_R13_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_AsianValley/Models/Trees/Osmanthus/Osmanthus1/SM_Osmanthus1.SM_Osmanthus1",
+      "cm": [
+        313809.6,
+        178119.26
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R13",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R13"
+    },
+    {
+      "id": "FOL_R14_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/Asian_Village/meshes/trees/SM_bamboo_low_01.SM_bamboo_low_01",
+      "cm": [
+        266866.21,
+        128556.42
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R14",
+      "layer": "gather",
+      "name": "RES_NEW_R14_G01"
+    },
+    {
+      "id": "FOL_R14_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone6_Cluster_A.SM_Gemstone6_Cluster_A",
+      "cm": [
+        263563.4,
+        124918.81
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R14",
+      "layer": "mine",
+      "name": "RES_NEW_R14_M01"
+    },
+    {
+      "id": "FOL_R14_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/Asian_Village/meshes/trees/SM_tree_01.SM_tree_01",
+      "cm": [
+        264583.56,
+        129812.62
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R14",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R14"
+    },
+    {
+      "id": "FOL_R15_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/Viking_Village/meshes/plants/SM_grass_02.SM_grass_02",
+      "cm": [
+        206186.19,
+        -22684.14
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R15",
+      "layer": "gather",
+      "name": "RES_NEW_R15_G01"
+    },
+    {
+      "id": "FOL_R15_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone5_Cluster_C.SM_Gemstone5_Cluster_C",
+      "cm": [
+        204586.19,
+        -25284.14
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R15",
+      "layer": "mine",
+      "name": "RES_NEW_R15_M01"
+    },
+    {
+      "id": "FOL_R15_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/Viking_Village/meshes/trees/SM_tree_01.SM_tree_01",
+      "cm": [
+        203813.71,
+        -19373.06
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R15",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R15"
+    },
+    {
+      "id": "FOL_R16_gather",
+      "definition": "/Game/IsekaiClass/Life/Rebuild/PlantAssets/AlpineRaspberry/SM_AlpineRaspberry.SM_AlpineRaspberry",
+      "cm": [
+        123690.13,
+        -205176.67
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R16",
+      "layer": "gather",
+      "name": "RES_NEW_R16_G07"
+    },
+    {
+      "id": "FOL_R16_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone2_Cluster_B.SM_Gemstone2_Cluster_B",
+      "cm": [
+        120790.13,
+        -207428.33
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R16",
+      "layer": "mine",
+      "name": "RES_NEW_R16_M01"
+    },
+    {
+      "id": "FOL_R16_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_Glacier/Models/Trees/SnowFir/SM_SnowFir2.SM_SnowFir2",
+      "cm": [
+        107956.75,
+        -214379.55
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R16",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R16"
+    },
+    {
+      "id": "FOL_R17_gather",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_Volcano/Models/Plants/SM_Deadbush_1.SM_Deadbush_1",
+      "cm": [
+        8300.13,
+        -372252.72
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R17",
+      "layer": "gather",
+      "name": "RES_NEW_R17_G01"
+    },
+    {
+      "id": "FOL_R17_mine",
+      "definition": "/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone5_Cluster_B.SM_Gemstone5_Cluster_B",
+      "cm": [
+        6799.52,
+        -368961.7
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R17",
+      "layer": "mine",
+      "name": "RES_NEW_R17_M01"
+    },
+    {
+      "id": "FOL_R17_wood",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_Volcano/Models/Trees/Burntree/SM_Burntree3.SM_Burntree3",
+      "cm": [
+        -5406.07,
+        -365169.92
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R17",
+      "layer": "wood",
+      "name": "RES_NEW_TREE_R17"
+    },
+    {
+      "id": "FOL_R01_DANDELION",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Flowers/SM_Farm_Flower_Patch_Stem_01",
+      "cm": [
+        -51340,
+        627810
+      ],
+      "instances": 5,
+      "verified": true,
+      "region": "R01",
+      "layer": "gather",
+      "name": "민들레 · 둑길",
+      "color": "#f28b26"
+    },
+    {
+      "id": "FOL_R01_DANDELION_NE",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Flowers/SM_Farm_Flower_Patch_Stem_01",
+      "cm": [
+        -50660,
+        630010
+      ],
+      "instances": 3,
+      "verified": true,
+      "region": "R01",
+      "layer": "gather",
+      "name": "민들레 · 북동 둔덕",
+      "color": "#f28b26"
+    },
+    {
+      "id": "FOL_R01_DANDELION_S",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Flowers/SM_Farm_Flower_Patch_Stem_01",
+      "cm": [
+        -56190,
+        628140
+      ],
+      "instances": 4,
+      "verified": true,
+      "region": "R01",
+      "layer": "gather",
+      "name": "민들레 · 남쪽 호숫길",
+      "color": "#f28b26"
+    },
+    {
+      "id": "FOL_R01_FERN",
+      "definition": "/Game/IsekaiClass/World/SampleLevel/PureNature_Redwood/Models/Plants/SM_ThinFern2",
+      "cm": [
+        -54700,
+        628720
+      ],
+      "instances": 4,
+      "verified": true,
+      "region": "R01",
+      "layer": "gather",
+      "name": "고사리 · 남서 갈림길",
+      "color": "#ae62dd"
+    }
+  ]
+}

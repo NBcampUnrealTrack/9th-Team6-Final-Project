@@ -3980,12 +3980,12 @@ NPC_R01_001.NAME,미레아
 NPC_R01_002.NAME,아델린
 NPC_R01_003.NAME,세실
 NPC_R01_004.NAME,NPC 4
-NPC_R01_005.NAME,NPC 5
+NPC_R01_005.NAME,상인 여동생
 NPC_R01_006.NAME,NPC 6
 NPC_R01_007.NAME,이벨
 NPC_R01_008.NAME,레온
-NPC_R01_009.NAME,NPC 9
-NPC_R01_010.NAME,NPC 10
+NPC_R01_009.NAME,친구 1
+NPC_R01_010.NAME,친구 2
 NPC_R01_011.NAME,NPC 11
 NPC_R01_101.NAME,마을 상인
 OPT_ATTACK.NAME,공격력
@@ -8449,3 +8449,236 @@ RCP_LIFE_THEME_20_STAIRS.NAME,새벽 열차 여관 · 계단
 ITM_LIFE_THEME_20_WALLPAPER.NAME,새벽 열차 여관 · 벽 마감
 PRD_LIFE_THEME_20_WALLPAPER.NAME,PRD_LIFE_THEME_20_WALLPAPER
 RCP_LIFE_THEME_20_WALLPAPER.NAME,새벽 열차 여관 · 벽 마감
+STARTER_CottageFloor.NAME,시작 주택 · 넓은 나무 바닥
+STARTER_CottageFloorTile.NAME,시작 주택 · 나무 바닥
+STARTER_CottageWall.NAME,시작 주택 · 외벽
+STARTER_CottageDoor.NAME,시작 주택 · 현관문
+STARTER_CottageWindow.NAME,시작 주택 · 창문 벽
+STARTER_CottageRoof.NAME,시작 주택 · 박공지붕
+STARTER_CottageStairs.NAME,시작 주택 · 나무 계단
+GARDEN_Tree_R01.NAME,정원 나무 · 둑길 느릅나무
+ITM_GARDEN_TREE_R01.NAME,정원 나무 · 둑길 느릅나무
+GARDEN_Tree_R02.NAME,정원 나무 · 돌담 굽은나무
+ITM_GARDEN_TREE_R02.NAME,정원 나무 · 돌담 굽은나무
+GARDEN_Tree_R03.NAME,정원 나무 · 농로 참나무
+ITM_GARDEN_TREE_R03.NAME,정원 나무 · 농로 참나무
+GARDEN_Tree_R04.NAME,정원 나무 · 이랑 너른나무
+ITM_GARDEN_TREE_R04.NAME,정원 나무 · 이랑 너른나무
+GARDEN_Tree_R05.NAME,정원 나무 · 성벽 풍치목
+ITM_GARDEN_TREE_R05.NAME,정원 나무 · 성벽 풍치목
+GARDEN_Tree_R06.NAME,정원 나무 · 빈뜰 고목
+ITM_GARDEN_TREE_R06.NAME,정원 나무 · 빈뜰 고목
+GARDEN_Tree_R07.NAME,정원 나무 · 붉은줄기 소나무
+ITM_GARDEN_TREE_R07.NAME,정원 나무 · 붉은줄기 소나무
+GARDEN_Tree_R08.NAME,정원 나무 · 초원 바오밥
+ITM_GARDEN_TREE_R08.NAME,정원 나무 · 초원 바오밥
+GARDEN_Tree_R09.NAME,정원 나무 · 해풍 야자
+ITM_GARDEN_TREE_R09.NAME,정원 나무 · 해풍 야자
+GARDEN_Tree_R10.NAME,정원 나무 · 바람고개 소나무
+ITM_GARDEN_TREE_R10.NAME,정원 나무 · 바람고개 소나무
+GARDEN_Tree_R11.NAME,정원 나무 · 우림 카폭
+ITM_GARDEN_TREE_R11.NAME,정원 나무 · 우림 카폭
+GARDEN_Tree_R12.NAME,정원 나무 · 수문 그늘나무
+ITM_GARDEN_TREE_R12.NAME,정원 나무 · 수문 그늘나무
+GARDEN_Tree_R13.NAME,정원 나무 · 논둑 금목서
+ITM_GARDEN_TREE_R13.NAME,정원 나무 · 논둑 금목서
+GARDEN_Tree_R14.NAME,정원 나무 · 다리 옆 늙은나무
+ITM_GARDEN_TREE_R14.NAME,정원 나무 · 다리 옆 늙은나무
+GARDEN_Tree_R15.NAME,정원 나무 · 눈마을 전나무
+ITM_GARDEN_TREE_R15.NAME,정원 나무 · 눈마을 전나무
+GARDEN_Tree_R16.NAME,정원 나무 · 설산 눈전나무
+ITM_GARDEN_TREE_R16.NAME,정원 나무 · 설산 눈전나무
+GARDEN_Tree_R17.NAME,정원 나무 · 용암 협곡 그을린 나무
+ITM_GARDEN_TREE_R17.NAME,정원 나무 · 용암 협곡 그을린 나무
+FPT_WATER_R01_A.NAME,시골마을 수역 A
+FPT_WATER_R01_B.NAME,시골마을 수역 B
+FPT_WATER_R02_A.NAME,폐허마을 수역 A
+FPT_WATER_R02_B.NAME,폐허마을 수역 B
+FPT_WATER_R03_A.NAME,농사마을 외곽 수역 A
+FPT_WATER_R03_B.NAME,농사마을 외곽 수역 B
+FPT_WATER_R04_A.NAME,농사마을 수역 A
+FPT_WATER_R05_A.NAME,영주성 수역 A
+FPT_WATER_R06_A.NAME,빈 마을 수역 A
+FPT_WATER_R07_A.NAME,참나무 숲 수역 A
+FPT_WATER_R07_B.NAME,참나무 숲 수역 B
+FPT_WATER_R08_A.NAME,초원 마을 수역 A
+FPT_WATER_R08_B.NAME,초원 마을 수역 B
+FPT_WATER_R09_A.NAME,해양 도시 수역 A
+FPT_WATER_R09_B.NAME,해양 도시 수역 B
+FPT_WATER_R09_C.NAME,해양 도시 수역 C
+FPT_WATER_R09_D.NAME,해양 도시 수역 D
+FPT_WATER_R10_A.NAME,산등성이 수역 A
+FPT_WATER_R10_B.NAME,산등성이 수역 B
+FPT_WATER_R10_C.NAME,산등성이 수역 C
+FPT_WATER_R11_A.NAME,열대 숲 수역 A
+FPT_WATER_R12_A.NAME,정글 마을 수역 A
+FPT_WATER_R12_B.NAME,정글 마을 수역 B
+FPT_WATER_R13_A.NAME,논밭 지대 수역 A
+FPT_WATER_R13_B.NAME,논밭 지대 수역 B
+FPT_WATER_R13_C.NAME,논밭 지대 수역 C
+FPT_WATER_R14_A.NAME,무림 마을 수역 A
+FPT_WATER_R14_B.NAME,무림 마을 수역 B
+FPT_WATER_R14_C.NAME,무림 마을 수역 C
+FPT_WATER_R15_A.NAME,설원 마을 수역 A
+FPT_WATER_R16_A.NAME,설산 수역 A
+FPT_WATER_R17_A.NAME,용암 협곡 수역 A
+MX_House01Country_Floor2.NAME,시골의 아침 · 테마바닥2
+MX_House11Cloud_Floor2.NAME,구름 고래 관측소 · 테마바닥2
+MX_House02Rose_Floor2.NAME,영주성 장미관 · 테마바닥2
+MX_House03Snow_Floor2.NAME,설원 난롯가 · 테마바닥2
+MX_House04Prairie_Floor2.NAME,초원 염색공방 · 테마바닥2
+MX_House05Harbor_Floor2.NAME,해양도시 조개등 · 테마바닥2
+MX_House06Jungle_Floor2.NAME,정글 빗소리 숙소 · 테마바닥2
+MX_House07Bamboo_Floor2.NAME,무림 죽림 서재 · 테마바닥2
+MX_House08Elven_Floor2.NAME,옛 엘프 정원관 · 테마바닥2
+MX_House09Restored_Floor2.NAME,폐허 지구 복원가 · 테마바닥2
+MX_House10Obsidian_Floor2.NAME,용암 협곡 흑요 작업실 · 테마바닥2
+MX_House12Mushroom_Floor2.NAME,버섯 우체국 · 테마바닥2
+MX_House13Moon_Floor2.NAME,은월 점성술사의 방 · 테마바닥2
+MX_House14Amber_Floor2.NAME,밀랍 시계방 · 테마바닥2
+MX_House15Tide_Floor2.NAME,심해 산호 도서관 · 테마바닥2
+MX_House16Glass_Floor2.NAME,유리 온실 연구실 · 테마바닥2
+MX_House17Paper_Floor2.NAME,종이달 서점 · 테마바닥2
+MX_House18Drake_Floor2.NAME,꼬마 용 사육사의 집 · 테마바닥2
+MX_House19Tea_Floor2.NAME,비구름 찻집 · 테마바닥2
+MX_House20Dawn_Floor2.NAME,새벽 열차 여관 · 테마바닥2
+STARTER_Roof_11.NAME,지붕 · 앞 왼쪽
+STARTER_Roof_11_Slate.NAME,지붕 · 앞 왼쪽 · 변형
+STARTER_Roof_12.NAME,지붕 · 앞 가운데
+STARTER_Roof_12_Slate.NAME,지붕 · 앞 가운데 · 변형
+STARTER_Roof_13.NAME,지붕 · 앞 오른쪽
+STARTER_Roof_13_Slate.NAME,지붕 · 앞 오른쪽 · 변형
+STARTER_Roof_21.NAME,지붕 · 뒤 왼쪽
+STARTER_Roof_21_Slate.NAME,지붕 · 뒤 왼쪽 · 변형
+STARTER_Roof_22.NAME,지붕 · 뒤 가운데
+STARTER_Roof_22_Slate.NAME,지붕 · 뒤 가운데 · 변형
+STARTER_Roof_23.NAME,지붕 · 뒤 오른쪽
+STARTER_Roof_23_Slate.NAME,지붕 · 뒤 오른쪽 · 변형
+STARTER_CornerPost.NAME,시작 주택 · 모서리 기둥
+STARTER_CeilingLantern.NAME,시작 주택 · 천장 랜턴
+BASE_CeilingChandelier.NAME,천장 조명 · 샹들리에
+BASE_CeilingFarmLamp.NAME,천장 조명 · 농가등
+STARTER_WallLantern.NAME,시작 주택 · 벽 랜턴
+BASE_WallSconce.NAME,벽 조명 · 벽걸이등
+BASE_FloorStandingLamp.NAME,바닥 조명 · 장스탠드
+BASE_FoundationStone.NAME,돌 지반
+STARTER_Foundation.NAME,시작 주택 · 넓은 돌 지반
+BASE_FloorFlat.NAME,평평한 나무 바닥
+FPT_WATER_R04_B.NAME,농사마을 폭포 아래 수역
+ITM_ATLAS_WATER_R01.NAME,여울 노끈추
+ITM_ATLAS_WATER_R02.NAME,그을린 열쇠조각
+ITM_ATLAS_WATER_R03.NAME,갈대매듭 찌
+ITM_ATLAS_WATER_R04.NAME,출하 목제표
+ITM_ATLAS_WATER_R05.NAME,해자 인장조각
+ITM_ATLAS_WATER_R06.NAME,등잔 심지통
+ITM_ATLAS_WATER_R07.NAME,참나무 낚싯돌
+ITM_ATLAS_WATER_R08.NAME,양우리 구리장식
+ITM_ATLAS_WATER_R09.NAME,조개 유리병
+ITM_ATLAS_WATER_R10.NAME,초소 측량추
+ITM_ATLAS_WATER_R11.NAME,물돌 구슬
+ITM_ATLAS_WATER_R12.NAME,연잎 납작패
+ITM_ATLAS_WATER_R13.NAME,구리 물높이표
+ITM_ATLAS_WATER_R14.NAME,대련장 납도 띠
+ITM_ATLAS_WATER_R15.NAME,양털 실잠금
+ITM_ATLAS_WATER_R16.NAME,빛나는 얼음고리
+ITM_ATLAS_WATER_R17.NAME,그을린 봉인편
+RES_NEW_TREE_R16.NAME,설산 서리전나무
+ITM_NEW_TREE_R16.NAME,설산 서리전나무
+PRD_NEW_TREE_R16.NAME,설산 전나무 벌목
+RES_NEW_TREE_R17.NAME,용암 협곡 그을린 목재
+ITM_NEW_TREE_R17.NAME,용암 협곡 그을린 목재
+PRD_NEW_TREE_R17.NAME,협곡 고사목 벌목
+NPC_R01_102.NAME,마을 이장
+NPC_R01_017.NAME,하벨
+NPC_R03_001.NAME,외곽 수문 농사꾼
+NPC_R03_002.NAME,외곽 밭지기
+NPC_R03_003.NAME,외곽 출하 농사꾼
+NPC_R04_001.NAME,농사마을 밭지기
+NPC_R04_002.NAME,농사마을 모종 농부
+NPC_R04_003.NAME,농사마을 출하 농부
+NPC_R04_004.NAME,전 약혼자
+NPC_R04_005.NAME,영애의 여동생
+NPC_R04_006.NAME,별장 집사
+NPC_R04_007.NAME,친구 3
+NPC_R04_008.NAME,친구 4
+NPC_R05_001.NAME,공작 귀빈
+NPC_R05_002.NAME,성문 기사
+NPC_R05_003.NAME,순찰 기사
+NPC_R05_004.NAME,기사단장
+NPC_R05_005.NAME,비올레트
+NPC_R05_006.NAME,영주성 집사
+NPC_R05_007.NAME,영주성 하녀 1
+NPC_R05_008.NAME,영주성 하녀 2
+NPC_R05_009.NAME,황태자 귀빈
+NPC_R05_010.NAME,목공 주민
+NPC_R05_011.NAME,시장 점원
+NPC_R05_012.NAME,길드 서기
+NPC_R05_013.NAME,제빵 보조
+NPC_R05_014.NAME,마일로
+NPC_R05_015.NAME,시장 운반꾼
+NPC_R05_016.NAME,재봉 주민
+NPC_R05_017.NAME,기록실 보조
+NPC_R05_018.NAME,장터 조리사
+NPC_R05_019.NAME,공방 점원
+NPC_R05_020.NAME,정원지기
+NPC_R05_021.NAME,시장 안내원
+NPC_R06_001.NAME,늙크크엘프
+NPC_R06_001.DESCRIPTION,빈 마을의 오래된 기록을 살피는 엘프
+NPC_R12_003.NAME,카나
+NPC_R12_003.DESCRIPTION,정글 마을 운반대 반장
+NPC_R12_004.NAME,티노
+NPC_R12_004.DESCRIPTION,정글 마을 소형 화물 운송인
+NPC_R12_017.NAME,펠라
+NPC_R12_017.DESCRIPTION,정글 마을을 여행 중인 관광객
+NPC_R15_001.NAME,브륀
+NPC_R15_001.DESCRIPTION,설원 고갯길 안내인
+NPC_R15_002.NAME,로가르
+NPC_R15_002.DESCRIPTION,설원 마을 부속 수리 장인
+NPC_R15_005.NAME,도르
+NPC_R15_005.DESCRIPTION,설원 공방 교대 작업자
+NPC_R15_012.NAME,마냐
+NPC_R15_012.DESCRIPTION,설원 여관 요리사
+NPC_R13_001.NAME,수문 농사꾼
+NPC_R13_001.DESCRIPTION,논두렁과 수문을 살피는 농사꾼
+NPC_R13_002.NAME,모내기 농사꾼
+NPC_R13_002.DESCRIPTION,모와 논의 물높이를 살피는 농사꾼
+NPC_R13_003.NAME,곡물 출하 농사꾼
+NPC_R13_003.DESCRIPTION,곡물을 모아 출하하는 농사꾼
+NPC_R14_001.NAME,남궁진우
+NPC_R14_001.DESCRIPTION,남궁세가의 소가주
+NPC_R14_007.NAME,연휘
+NPC_R14_007.DESCRIPTION,화산파 여검객
+NPC_R14_009.NAME,남궁설옥
+NPC_R14_009.DESCRIPTION,남궁세가의 검객
+NPC_R14_019.NAME,당서린
+NPC_R14_019.DESCRIPTION,사천당가 의원
+NPC_R14_010.NAME,차연
+NPC_R14_010.DESCRIPTION,무당파 초소지기
+NPC_R14_018.NAME,제갈설진
+NPC_R14_018.DESCRIPTION,제갈세가 진법 설계자
+NPC_R14_101.NAME,무림 마을 주민
+NPC_R14_101.DESCRIPTION,무림 마을 장터를 돌보는 주민
+NPC_R14_102.NAME,무림 낚시꾼
+NPC_R14_102.DESCRIPTION,무림 마을 호숫가의 낚시꾼
+NPC_R14_103.NAME,무림 밭지기
+NPC_R14_103.DESCRIPTION,무림 마을 밭을 돌보는 농부
+NPC_R14_104.NAME,무림 모종 농부
+NPC_R14_104.DESCRIPTION,무림 마을 모종을 키우는 농부
+NPC_R14_105.NAME,무림 출하 농부
+NPC_R14_105.DESCRIPTION,무림 마을 작물을 출하하는 농부
+NPC_R08_001.NAME,브리나
+NPC_R08_001.DESCRIPTION,초원 공동작업장의 정비공
+NPC_R08_002.NAME,아렌
+NPC_R08_002.DESCRIPTION,초원 마을의 물자와 운송을 확인하는 상인
+NPC_R08_003.NAME,베르나
+NPC_R08_003.DESCRIPTION,초원 산책과 마을 게시대를 찾는 관광객
+NPC_R14_107.NAME,무영
+NPC_R14_107.DESCRIPTION,대련에서는 누구보다 먼저 나서고 끝나면 상대가 다친 곳부터 묻는 반친구
+NPC_R14_108.NAME,우재
+NPC_R14_108.DESCRIPTION,문중 숙소에서 조용히 짐과 연습 도구를 챙겨 주는 반친구
+NPC_R11_009.NAME,윤서
+NPC_R11_009.DESCRIPTION,정글 석단에서 사소한 일도 사건 중계처럼 이야기하는 반친구
+NPC_R11_010.NAME,하린
+NPC_R11_010.DESCRIPTION,아무도 대답하지 않는 문에 조용히 먼저 손을 들어 두드리는 반친구
+NPC_R10_001.NAME,전직 기사단장
+NPC_R10_001.DESCRIPTION,산등성이 집에서 옛 순찰 기록을 정리하고 고갯길을 살피는 전직 기사단장

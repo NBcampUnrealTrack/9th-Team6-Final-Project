@@ -190,7 +190,12 @@ void UICMapWidget::NativeOnInitialized()
     SetIsFocusable(!bMinimap);
     if(bMinimap)if(auto* Help=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MiniHelp"))))Help->SetText(NSLOCTEXT("ICMap","VillageShortcut","N 지도 · M 워프"));
 
-    if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_MapClose"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::CloseMap);
+    if (auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_MapClose"))))
+    {
+        Button->OnClicked.AddUniqueDynamic(this,&ThisClass::CloseMap);
+        if (!bVillageMap)
+            if (auto* Label=Cast<UTextBlock>(Button->GetContent())) Label->SetText(FText::AsCultureInvariant(TEXT("×")));
+    }
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpConfirm"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::ConfirmTravel);
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpCancel"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::CancelTravelConfirmation);
     const FName Actions[]={TEXT("Portal0"),TEXT("Portal1"),TEXT("Portal2"),TEXT("Portal3")};
@@ -238,7 +243,7 @@ void UICMapWidget::MountAtlasView()
     TArray<FName> Loaded;
     for (const auto& Portal : Portals)
         if (Portal.IsValid()) Loaded.Add(Portal->GetEffectiveWarpID());
-    AtlasView->Configure(SourcePortal, Loaded);
+    AtlasView->Configure(SourcePortal, Loaded, bRevealSourcePortal);
     AtlasView->OnTravel.BindUObject(this, &ThisClass::ChooseAtlasPortal);
     RefreshLabels();
 }
@@ -338,10 +343,10 @@ void UICMapWidget::RefreshLabels()
     if (AtlasView)
     {
         if (auto* Title = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MapTitle"))))
-            Title->SetText(NSLOCTEXT("ICAtlas", "NamedVersion", "세계지도 · 버전 3 · 지역 이름 표시"));
+            Title->SetText(ICFrontendLayout::Text(TEXT("Atlas_WorldMap")));
         if (auto* Help = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MapHelp"))))
             Help->SetText(SourcePortal.IsNone() ? NSLOCTEXT("ICAtlas", "ReadHelp", "지역 이름이나 지형을 눌러 확대하세요.") :
-                FText::Format(Local(ICFrontendLayout::Text(TEXT("Atlas_TravelHelp"))), Rules.TravelCostGold));
+                ICFrontendLayout::Text(TEXT("Atlas_TravelHelp")));
     }
     for(const auto* Name:{TEXT("TXT_MapStatus"),TEXT("TXT_WarpConfirmError")})
         if(auto* T=Cast<UTextBlock>(GetWidgetFromName(Name)))T->SetText(Status);
@@ -370,7 +375,7 @@ void UICMapWidget::RefreshLabels()
         const int32 Final=Last>=0xac00&&Last<=0xd7a3?(Last-0xac00)%28:0;
         const FText Particle=UICGameUserSettings::Get()->LanguageIndex==0?FText::AsCultureInvariant(Final!=0&&Final!=8?TEXT("으로"):TEXT("로")):FText::GetEmpty();
         if(auto* T=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_WarpQuestion"))))
-            T->SetText(FText::Format(Local(NSLOCTEXT("ICMap","WarpNamedQuestion","{0}{1} 이동하겠습니까?\n\n이동 비용: {2}G · 보유 {3}G")),Name,Particle,Rules.TravelCostGold,PlayerGold));
+            T->SetText(FText::Format(ICFrontendLayout::Text(TEXT("Atlas_ConfirmDestination")),Name,Particle));
         if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpConfirm"))))B->SetBackgroundColor(bConfirmSelected?FLinearColor(.04f,.24f,.36f):FLinearColor(.06f,.09f,.14f));
         if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpCancel"))))B->SetBackgroundColor(!bConfirmSelected?FLinearColor(.04f,.24f,.36f):FLinearColor(.06f,.09f,.14f));
     }
@@ -529,6 +534,7 @@ void UICMapWidget::CancelTravelConfirmation()
 {
     if(!bConfirming)return;
     bConfirming=false;PendingWarp=NAME_None;Status=FText::GetEmpty();
+    if (AtlasView) AtlasView->ShowWorldMap();
     if(auto* W=GetWidgetFromName(TEXT("WarpConfirm")))W->SetVisibility(ESlateVisibility::Collapsed);
     RefreshLabels();SetUserFocus(GetOwningPlayer());
 }

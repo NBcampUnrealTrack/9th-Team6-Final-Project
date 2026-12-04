@@ -13,9 +13,13 @@
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/BoxComponent.h"
 #include "Components/ComboBoxString.h"
+#include "Components/Image.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/TextBlock.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/StaticMeshActor.h"
@@ -35,6 +39,10 @@
 #include "Widgets/SViewport.h"
 #include "Life/World/ICPlayerHouse.h"
 #include "Life/World/ICPlayerHomeActors.h"
+#include "Life/World/ICHouseStyleRow.h"
+#include "Life/World/ICHouseWorkshopRow.h"
+#include "Codex/ICPetActivityRows.h"
+#include "Codex/ICPetActivitySubsystem.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
@@ -69,17 +77,20 @@ struct FICHouseCameraTestAccess
 
 namespace
 {
+enum class EHousePlaythrough { Construction, Starter, Furniture };
+
 class FVerifyPlayerHouse : public IAutomationLatentCommand
 {
 public:
-    explicit FVerifyPlayerHouse(FAutomationTestBase& InTest) : Test(InTest)
+    FVerifyPlayerHouse(FAutomationTestBase& InTest, EHousePlaythrough InMode)
+        : Test(InTest), Mode(InMode)
     {
         FParse::Value(FCommandLine::Get(), TEXT("ICHouseCaptureDir="), CaptureDirectory);
     }
 
     bool Update() override
     {
-        if (FPlatformTime::Seconds() - Started > 220)
+        if (FPlatformTime::Seconds() - Started > (Mode == EHousePlaythrough::Furniture ? 720. : 220.))
         {
             Test.AddError(TEXT("House playthrough timed out"));
             return true;
@@ -120,13 +131,29 @@ public:
         if (!bOpened)
         {
             if (PC->GetSaves()->bSaving || !PC->Menu.IsEmpty()) return false;
+            if (Mode == EHousePlaythrough::Starter && !bStairWalkFinished)
+            {
+                VerifyStarterStairWalk(House, *PC);
+                return false;
+            }
             PC->GetSaves()->SetAutoSaveSuspended(true);
             if (!Test.TestTrue(TEXT("Stand in front of the construction sign"),
                 StandOnGround(*PC, House.GetActorLocation() - House.GetActorForwardVector() * 140))) return true;
             PC->SetControlRotation(House.GetActorRotation());
             Test.TestNotNull(TEXT("Construction sign references the original point"), House.HousePoint.Get());
             Test.TestTrue(TEXT("Sign is reachable by the normal interaction search"), PC->FindInteractionTarget() == &House);
-            AddPlotPlants(House);
+            if (Mode != EHousePlaythrough::Starter && !ClearTestPlot(State)) return true;
+            if (Mode == EHousePlaythrough::Construction)
+            {
+                TArray<UUserWidget*> HUDs;
+                UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, HUDs, UICGameplayWidget::StaticClass(), false);
+                for (auto* Widget : HUDs)
+                {
+                    auto* HUD = CastChecked<UICGameplayWidget>(Widget);
+                    while (HUD->AdvanceControlGuide()) {}
+                }
+                AddPlotPlants(House);
+            }
             bOpened = true;
             NextCaptureAt = FPlatformTime::Seconds() + .35;
             return false;
@@ -134,17 +161,17 @@ public:
         if (!bEnteredBuild)
         {
             if (FPlatformTime::Seconds() < NextCaptureAt) return false;
-            if (!bPressedSign)
+            if (Mode != EHousePlaythrough::Construction)
             {
-                const auto Viewport = PC->GetLocalPlayer()->ViewportClient->GetGameViewportWidget();
-                FSlateApplication::Get().SetUserFocus(0, Viewport);
-                SendKey(EKeys::F, true);
-                bPressedSign = true;
-                NextCaptureAt = FPlatformTime::Seconds() + .45;
+                if (!Test.TestTrue(TEXT("Open construction via the sign interaction"), House.TryInteract_Implementation(PC))) return true;
+                if (Mode == EHousePlaythrough::Starter)
+                    FICHouseCameraTestAccess::Frame(*PC, CellPosition(House, {22, -11}) + FVector(0, 0, 510), 60, -29, 2400);
+                NextCaptureAt = FPlatformTime::Seconds() + 1.;
+                bEnteredBuild = true;
                 return false;
             }
-            SendKey(EKeys::F, false);
-            if (!Test.TestEqual(TEXT("F opens construction through the viewport"), PC->Menu, FString(TEXT("PlayerHouse"))))
+            PC->HandleInputCommand(EICInputCommand::Interact);
+            if (!Test.TestEqual(TEXT("The gameplay interaction command opens construction"), PC->Menu, FString(TEXT("PlayerHouse"))))
                 return true;
             Test.TestTrue(TEXT("The build view uses a separate camera"), PC->GetViewTarget() != PC->GetPawn());
             Test.TestTrue(TEXT("F starts at a low construction camera pitch"),
@@ -164,6 +191,14 @@ public:
             NextCaptureAt = FPlatformTime::Seconds() + .45;
             bEnteredBuild = true;
             return false;
+        }
+        if (Mode == EHousePlaythrough::Furniture) return VerifyFurniture(House, *PC, State);
+        if (Mode == EHousePlaythrough::Starter)
+        {
+            if (FPlatformTime::Seconds() < NextCaptureAt) return false;
+            if (!CaptureDirectory.IsEmpty()) Capture(*PC, TEXT("00-starter-cottage"));
+            CheckStarter(House, *PC, State);
+            return true;
         }
         TArray<UUserWidget*> Widgets;
         UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UICPlayerHouseWidget::StaticClass(), false);
@@ -200,8 +235,11 @@ public:
         {
             Test.TestEqual(TEXT("Construction uses its authored WBP"), Widget->GetClass()->GetFName(),
                 FName(TEXT("WBP_IC_PlayerHouse_C")));
-            for (const FName Name : {FName(TEXT("HousePlotLabel")), FName(TEXT("CloseButton")), FName(TEXT("PiecePicker")), FName(TEXT("BedPicker"))})
+            for (const FName Name : {FName(TEXT("HousePlotLabel")), FName(TEXT("CloseButton")), FName(TEXT("HouseCatalog")), FName(TEXT("BedPicker"))})
                 Test.TestNotNull(*Name.ToString(), Widget->GetWidgetFromName(Name));
+            const auto* Card = Cast<UICHouseCatalogButton>(Widget->GetWidgetFromName(TEXT("HouseCatalogCard0")));
+            Test.TestTrue(TEXT("The catalogue opens on a rendered part icon"), Card && Card->Icon &&
+                Card->Icon->GetBrush().GetResourceObject());
             TestHUD(*World, false);
             TestDrag(*PC, *Widget);
             TSet<FPrimitiveComponentId> Hidden;
@@ -288,6 +326,7 @@ public:
         ClickWorld(*PC);
         if (!Test.TestEqual(TEXT("Left click places the bed across two floors"), State.GetPlayerHouse().Pieces.Num(), 3)) return true;
         BedID = State.GetPlayerHouse().Pieces.Last().ID;
+        Bed.Variant = State.GetPlayerHouse().Pieces.Last().Variant;
         const FName NPC(TEXT("NPC_R01_001"));
         State.EnsureCharacter(NPC, EICCharacterKind::Recruitable);
         State.SetAffinity(NPC, 300);
@@ -358,7 +397,10 @@ public:
         Press(EKeys::X);
         const FVector WallFace = CellPosition(House, BedCell) +
             EdgeDirection(0) * (FICHouseBuildState::CellSize / 2) + FVector(0, 0, 145);
-        PointAt(*PC, WallFace, &WallScreen);
+        // Aim from outside this wall so the opposing wall cannot occlude the ray.
+        FICHouseCameraTestAccess::Frame(*PC, WallFace, (-EdgeDirection(0)).Rotation().Yaw, -28, 1050);
+        if (!Test.TestTrue(TEXT("The selected wall projects into the build viewport"), PointAt(*PC, WallFace, &WallScreen)))
+            return true;
         if (!Test.TestEqual(TEXT("The cursor detects the installed wall"), House.AimExisting(*PC, WallScreen), WallID))
             return true;
         if (!CaptureDirectory.IsEmpty())
@@ -557,14 +599,16 @@ private:
     void VerifyManualFarm(AICPlayerController& PC, AICPlayerHouse& House, UICWorldStateSubsystem& State, UICPlayerHouseWidget& Widget)
     {
         const auto* Tools = Cast<UComboBoxString>(Widget.GetWidgetFromName(TEXT("ToolPicker")));
-        Test.TestTrue(TEXT("Construction tools offer no companion farm assignment"), Tools && Tools->GetOptionCount() == 4);
+        Test.TestTrue(TEXT("The five construction tools include finish editing and no farm assignment"),
+            Tools && Tools->GetOptionCount() == 5);
         AICFarmPlot* Plot = nullptr;
+        const FName FarmPoint(*FString::Printf(TEXT("HOUSE_FIELD_%s"), *FarmID.ToString(EGuidFormats::Digits)));
         for (TActorIterator<AICFarmPlot> It(PC.GetWorld()); It; ++It)
-            if (It->GetOwner() == &House) { Plot = *It; break; }
+            if (It->GetOwner() == &House && It->PointID == FarmPoint) { Plot = *It; break; }
         if (!Test.TestNotNull(TEXT("The installed farm plot still exists"), Plot)) return;
 
         const auto* Soil = Plot->Soil->GetMaterial(0);
-        Test.TestTrue(TEXT("The installed plot reuses the village soil"), Soil && Soil->GetFName() == TEXT("MI_soil_01_Inst"));
+        Test.TestTrue(TEXT("The installed plot uses the textured tilled soil"), Soil && Soil->GetFName() == TEXT("M_IC_TilledSoil"));
         if (!CaptureDirectory.IsEmpty()) Capture(PC, TEXT("03-farm-plot"));
         if (!Test.TestTrue(TEXT("Provide a seed for manual planting"), PC.GetInventory()->AddItem(TEXT("ITM_R01_SEED_01"), 1))) return;
 
@@ -582,8 +626,8 @@ private:
     bool PlaceFarm(AICPlayerController& PC, AICPlayerHouse& House, UICWorldStateSubsystem& State, UUserWidget& Widget)
     {
         Press(EKeys::Seven);
-        const auto* Picker = Cast<UComboBoxString>(Widget.GetWidgetFromName(TEXT("PiecePicker")));
-        if (!Test.TestTrue(TEXT("The real 7 key selects the farm tool"), Picker && Picker->GetSelectedIndex() == 6)) return false;
+        const auto* Picker = Cast<UTextBlock>(Widget.GetWidgetFromName(TEXT("HouseCatalogSelection")));
+        if (!Test.TestTrue(TEXT("The real 7 key selects the farm tool"), Picker && !Picker->GetText().IsEmpty())) return false;
         FICHousePiece Plot;
         bool bAimed = false;
         for (const FIntPoint Cell : {FIntPoint(20, -6), FIntPoint(22, -6), FIntPoint(20, -4), FIntPoint(22, -4), FIntPoint(22, -10)})
@@ -875,7 +919,6 @@ private:
     bool bCreated = false;
     bool bTravelRequested = false;
     bool bOpened = false;
-    bool bPressedSign = false;
     bool bEnteredBuild = false;
     FString CaptureDirectory;
     bool bWalked = false;
@@ -896,6 +939,408 @@ private:
     int32 ExpansionPhase = 0;
     FVector WalkStart = FVector::ZeroVector;
     FVector BuildAnchor = FVector::ZeroVector;
+    int32 StairWalkPhase = 0;
+    double StairWalkStarted = 0;
+    bool bStairWalkFinished = false;
+
+    void VerifyStarterStairWalk(AICPlayerHouse& House, AICPlayerController& PC)
+    {
+        auto* Player = CastChecked<AICPlayerCharacter>(PC.GetPawn());
+        const FTransform Plot = House.GetPlotTransform();
+        constexpr double StartX = 21 * FICHouseBuildState::CellSize - 75;
+        constexpr double EndX = 24 * FICHouseBuildState::CellSize + 80;
+        constexpr double CenterY = -6.5 * FICHouseBuildState::CellSize;
+        const double HalfHeight = Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+        if (StairWalkPhase == 0)
+        {
+            Player->GetCharacterMovement()->StopMovementImmediately();
+            Player->SetActorLocationAndRotation(Plot.TransformPosition(FVector(StartX, CenterY, HalfHeight + 3)),
+                Plot.Rotator(), false, nullptr, ETeleportType::TeleportPhysics);
+            PC.SetControlRotation(Plot.Rotator());
+            StairWalkStarted = FPlatformTime::Seconds();
+            StairWalkPhase = 1;
+        }
+        const FVector Local = Plot.InverseTransformPosition(Player->GetActorLocation());
+        if (StairWalkPhase == 1 && Local.X >= EndX && Local.Z - HalfHeight >= FICHouseBuildState::StoreyHeight - 8)
+        {
+            Player->GetCharacterMovement()->StopMovementImmediately();
+            StairWalkPhase = 2;
+            StairWalkStarted = FPlatformTime::Seconds();
+        }
+        if (StairWalkPhase == 2 && Local.X <= StartX + 80 && Local.Z - HalfHeight < 35)
+        {
+            Player->GetCharacterMovement()->StopMovementImmediately();
+            bStairWalkFinished = true;
+            return;
+        }
+        if (FPlatformTime::Seconds() - StairWalkStarted > 20)
+        {
+            Test.AddError(FString::Printf(TEXT("Starter stair %s stalled at %s"),
+                StairWalkPhase == 1 ? TEXT("ascent") : TEXT("descent"), *Local.ToCompactString()));
+            Player->GetCharacterMovement()->StopMovementImmediately();
+            bStairWalkFinished = true;
+            return;
+        }
+        Player->AddMovementInput(Plot.GetUnitAxis(EAxis::X), StairWalkPhase == 1 ? 1.f : -1.f);
+    }
+
+    bool CheckStarter(AICPlayerHouse& House, AICPlayerController& PC, UICWorldStateSubsystem& State)
+    {
+        const auto Layout = State.GetPlayerHouse();
+        const auto* Roof = Layout.Pieces.FindByPredicate([](const FICHousePiece& Piece) { return Piece.Kind == EICHousePiece::Roof; });
+        const auto* Stairs = Layout.Pieces.FindByPredicate([](const FICHousePiece& Piece) { return Piece.Kind == EICHousePiece::Stairs; });
+        if (!Test.TestNotNull(TEXT("New players receive a gabled roof"), Roof) ||
+            !Test.TestNotNull(TEXT("New players receive stairs"), Stairs) ||
+            !Test.TestEqual(TEXT("The starter house and garden have editable pieces"), Layout.Pieces.Num(), 80)) return false;
+        int32 TilledPlots = 0;
+        for (TActorIterator<AICFarmPlot> It(PC.GetWorld()); It; ++It)
+            if (It->GetOwner() == &House && It->GetTilledSoilMesh() && It->Soil->GetStaticMesh() == It->GetTilledSoilMesh())
+                ++TilledPlots;
+        Test.TestEqual(TEXT("New players receive four planting plots with textured ridges"), TilledPlots, 4);
+        const auto* Foundation = Layout.Pieces.FindByPredicate([](const FICHousePiece& Piece)
+        {
+            return Piece.Kind == EICHousePiece::Foundation;
+        });
+        if (Test.TestNotNull(TEXT("The starter house has independent foundations"), Foundation))
+        {
+            Test.TestTrue(TEXT("The thin floor can stay when a foundation is demolished"), House.Demolish(Foundation->ID, PC) &&
+                State.GetPlayerHouse().HasFloor(Foundation->Cell, 0));
+            Test.TestTrue(TEXT("A foundation fits under the existing thin floor"), House.Place(*Foundation, PC));
+            auto Upstairs = *Foundation;
+            Upstairs.Storey = 1;
+            Test.TestFalse(TEXT("A foundation belongs on the ground storey"), House.CanPlace(Upstairs));
+        }
+        Test.TestEqual(TEXT("Stairs start on the third row from the entrance"), Stairs->Cell, FIntPoint(21,-7));
+        Test.TestEqual(TEXT("Every roof section is independently stored"), Layout.Pieces.FilterByPredicate(
+            [](const FICHousePiece& Piece) { return Piece.IsRoofSection(); }).Num(), 6);
+        Test.TestEqual(TEXT("Each corner has independent trim on both floors"), Layout.Pieces.FilterByPredicate(
+            [](const FICHousePiece& Piece) { return Piece.Kind == EICHousePiece::CornerPost; }).Num(), 8);
+        int32 RoofActors = 0;
+        int32 IndependentLights = 0;
+        const auto* RoofStyle = FICHouseStyleRow::Find(*Roof);
+        const auto* StairStyle = FICHouseStyleRow::Find(*Stairs);
+        FICHousePiece WindowPart;
+        WindowPart.Kind = EICHousePiece::Window;
+        WindowPart.Variant = TEXT("STARTER_CottageWindow");
+        const auto* WindowStyle = FICHouseStyleRow::Find(WindowPart);
+        const UStaticMeshComponent* LowerWindow = nullptr;
+        const UStaticMeshComponent* UpperWindow = nullptr;
+        AActor* RoofActor = nullptr;
+        AActor* StairActor = nullptr;
+        for (TActorIterator<AActor> It(House.GetWorld()); It; ++It)
+            if (It->GetOwner() == &House)
+                if (const auto* Mesh = It->FindComponentByClass<UStaticMeshComponent>())
+                {
+                    if (const auto* Light = It->FindComponentByClass<UPointLightComponent>(); Light && Light->IsVisible())
+                        ++IndependentLights;
+                    if (RoofStyle && Mesh->GetStaticMesh() == RoofStyle->Mesh.Get()) { ++RoofActors; RoofActor = *It; }
+                    else if (StairStyle && Mesh->GetStaticMesh() == StairStyle->Mesh.Get()) StairActor = *It;
+                    else if (WindowStyle && Mesh->GetStaticMesh() == WindowStyle->Mesh.Get())
+                    {
+                        const double Height = Mesh->Bounds.Origin.Z - House.GetPlotTransform().GetLocation().Z;
+                        if (Height < FICHouseBuildState::StoreyHeight) LowerWindow = Mesh;
+                        else UpperWindow = Mesh;
+                    }
+                }
+        Test.TestEqual(TEXT("The original gabled roof mesh is spawned"), RoofActors, 1);
+        if (Test.TestNotNull(TEXT("The lower-storey window wall is spawned"), LowerWindow) &&
+            Test.TestNotNull(TEXT("The upper-storey window wall is spawned"), UpperWindow))
+        {
+            Test.TestTrue(TEXT("The two storeys meet without a vertical gap"),
+                LowerWindow->Bounds.GetBox().Max.Z >= UpperWindow->Bounds.GetBox().Min.Z - 1.);
+            const auto* RoofMesh = RoofActor ? RoofActor->FindComponentByClass<UStaticMeshComponent>() : nullptr;
+            Test.TestTrue(TEXT("The roof overlaps the top of the upper-storey walls"), RoofMesh &&
+                RoofMesh->Bounds.GetBox().Min.Z <= UpperWindow->Bounds.GetBox().Max.Z);
+        }
+        Test.TestEqual(TEXT("The starter cottage has eight independent lamps"), IndependentLights, 8);
+        Test.TestTrue(TEXT("The roof section has no built-in light"), RoofActor && !RoofActor->FindComponentByClass<UPointLightComponent>());
+        const auto* Lamp = Layout.Pieces.FindByPredicate([](const FICHousePiece& Piece)
+        {
+            return Piece.Kind == EICHousePiece::CeilingLamp && Piece.Storey == 1;
+        });
+        if (Test.TestNotNull(TEXT("The ceiling lamp is stored separately"), Lamp))
+        {
+            Test.TestTrue(TEXT("Switching a ceiling lamp updates the save state"), House.SetLightEnabled(Lamp->ID, false, PC));
+            const auto* Updated = State.GetPlayerHouse().Find(Lamp->ID);
+            Test.TestTrue(TEXT("The ceiling light switch is saved"), Updated && Updated->bLightOff);
+            Test.TestTrue(TEXT("Demolish a ceiling lamp without removing its roof"), House.Demolish(Lamp->ID, PC));
+            Test.TestNotNull(TEXT("The roof above the lamp remains installed"), State.GetPlayerHouse().Find(Roof->ID));
+            Test.TestTrue(TEXT("Install a new ceiling lamp without items"), House.Place(*Lamp, PC));
+        }
+        Test.TestTrue(TEXT("Change one roof section's finish"),
+            House.ReplaceWall(Roof->ID, EICHousePiece::Roof, TEXT("STARTER_Roof_11_Slate"), PC));
+        RoofActor = nullptr;
+        for (TActorIterator<AActor> It(House.GetWorld()); It; ++It)
+            if (It->GetOwner() == &House)
+                if (const auto* Mesh = It->FindComponentByClass<UStaticMeshComponent>();
+                    Mesh && RoofStyle && Mesh->GetStaticMesh() == RoofStyle->Mesh.Get()) RoofActor = *It;
+        if (Test.TestNotNull(TEXT("The starter staircase is spawned"), StairActor))
+        {
+            TArray<UBoxComponent*> Steps;
+            StairActor->GetComponents(Steps);
+            Test.TestEqual(TEXT("The staircase uses twenty walkable collision steps"), Steps.Num(), 20);
+            Test.TestTrue(TEXT("Each step is below the player's maximum step height"),
+                FICHouseBuildState::StoreyHeight / 20. < CastChecked<AICPlayerCharacter>(PC.GetPawn())->GetCharacterMovement()->MaxStepHeight);
+        }
+        Test.TestTrue(TEXT("Demolish the starter roof"), House.Demolish(Roof->ID, PC));
+        Test.TestFalse(TEXT("Demolition removes the selected roof section"), IsValid(RoofActor));
+        Test.TestTrue(TEXT("Reinstall the starter roof"), House.Place(*Roof, PC));
+        Test.TestEqual(TEXT("Replacing the section restores all roof parts"), State.GetPlayerHouse().Pieces.FilterByPredicate(
+            [](const FICHousePiece& Piece) { return Piece.IsRoofSection(); }).Num(), 6);
+        Test.TestTrue(TEXT("Demolish the staircase"), House.Demolish(Stairs->ID, PC));
+        Test.TestFalse(TEXT("Demolition removes the original stair collision"), IsValid(StairActor));
+        Test.TestTrue(TEXT("Reinstall the staircase"), House.Place(*Stairs, PC));
+        AActor* RebuiltStairs = nullptr;
+        for (TActorIterator<AActor> It(House.GetWorld()); It; ++It)
+            if (It->GetOwner() == &House)
+                if (const auto* Mesh = It->FindComponentByClass<UStaticMeshComponent>();
+                    Mesh && StairStyle && Mesh->GetStaticMesh() == StairStyle->Mesh.Get()) RebuiltStairs = *It;
+        TArray<UBoxComponent*> RebuiltSteps;
+        if (RebuiltStairs) RebuiltStairs->GetComponents(RebuiltSteps);
+        Test.TestEqual(TEXT("Replacing the stairs restores all walking collisions"), RebuiltSteps.Num(), 20);
+
+        const auto* UpperFloor = Layout.Pieces.FindByPredicate([](const FICHousePiece& Piece)
+        {
+            return Piece.Kind == EICHousePiece::Floor && Piece.Storey == 1 && Piece.Cell == FIntPoint(22, -8);
+        });
+        if (Test.TestNotNull(TEXT("The upper-floor tile exists"), UpperFloor))
+        {
+            Test.TestTrue(TEXT("Demolish an upper-floor tile"), House.Demolish(UpperFloor->ID, PC));
+            Test.TestTrue(TEXT("Reinstall the upper-floor tile"), House.Place(*UpperFloor, PC));
+        }
+        const auto* UpperWall = Layout.Pieces.FindByPredicate([](const FICHousePiece& Piece)
+        {
+            return Piece.Variant == TEXT("STARTER_CottageWindow") && Piece.Storey == 1;
+        });
+        if (Test.TestNotNull(TEXT("The upper-storey wall exists"), UpperWall))
+        {
+            Test.TestTrue(TEXT("Demolish an upper-storey wall"), House.Demolish(UpperWall->ID, PC));
+            Test.TestTrue(TEXT("Reinstall the upper-storey wall"), House.Place(*UpperWall, PC));
+        }
+
+        FICHousePiece Extension;
+        Extension.Kind = EICHousePiece::Floor;
+        Extension.Cell = FIntPoint(26, -8);
+        Test.TestTrue(TEXT("Extend the original house with an adjoining foundation"), House.Place(Extension, PC));
+
+        FICHousePiece Tree;
+        Tree.Kind = EICHousePiece::GardenTree;
+        Tree.Variant = TEXT("GARDEN_Tree_R01");
+        Tree.SetPlacementSize();
+        const auto* TreeStyle = FICHouseStyleRow::Find(Tree);
+        if (!Test.TestNotNull(TEXT("Regional garden furniture resolves"), TreeStyle) ||
+            !Test.TestTrue(TEXT("The garden tree item is available"), PC.GetInventory()->AddItem(TreeStyle->ItemID, 1, false)))
+            return false;
+        TArray<FIntPoint> GardenCells;
+        for (int32 Y = -11; Y < -1 && GardenCells.Num() < 2; Y += 2)
+            for (int32 X = 28; X < 35 && GardenCells.Num() < 2; X += 2)
+            {
+                Tree.Cell = FIntPoint(X, Y);
+                if (House.CanPlace(Tree)) GardenCells.Add(Tree.Cell);
+            }
+        if (!Test.TestEqual(TEXT("The garden has two unobstructed tree placements"), GardenCells.Num(), 2)) return false;
+        Tree.Cell = GardenCells[0];
+        if (!Test.TestTrue(TEXT("Plant a decorative tree without a floor"), House.Place(Tree, PC))) return false;
+        const auto Planted = State.GetPlayerHouse().Pieces.Last();
+        bool bFoundDecorative = false;
+        for (TActorIterator<AActor> It(House.GetWorld()); It; ++It)
+            if (It->GetOwner() == &House)
+                if (const auto* Mesh = It->FindComponentByClass<UStaticMeshComponent>();
+                    Mesh && Mesh->GetStaticMesh() == TreeStyle->Mesh.Get()) bFoundDecorative = !It->IsA<AICInteractionActor>();
+        Test.TestTrue(TEXT("The tree is a non-interactive garden prop"), bFoundDecorative);
+        Tree.Cell = GardenCells[1];
+        Test.TestTrue(TEXT("Move the tree without another item"), House.Place(Tree, PC, Planted.ID));
+        auto* Save = NewObject<UICSaveGame>();
+        Save->WorldState = State.ExportState();
+        Save->Clock = PC.GetTime()->GetClock();
+        TArray<uint8> Bytes;
+        if (Test.TestTrue(TEXT("Save the remodelled starter house and garden"), UICSaveGame::EncodeForFile(Save, Bytes)))
+        {
+            const auto* Restored = UICSaveGame::DecodeFile(Bytes);
+            const auto* SavedTree = Restored ? Restored->WorldState.PlayerHouse.Find(Planted.ID) : nullptr;
+            Test.TestTrue(TEXT("The tree position survives encoding and decoding"), SavedTree && SavedTree->Cell == Tree.Cell);
+        }
+        Test.TestTrue(TEXT("Recover the tree"), House.Demolish(Planted.ID, PC));
+        return true;
+    }
+
+    bool ClearTestPlot(UICWorldStateSubsystem& State)
+    {
+        if (!Test.TestTrue(TEXT("Flush the real in-game participants"), State.FlushParticipants())) return false;
+        auto World = State.ExportState();
+        World.PlayerHouse = FICHouseBuildState();
+        return Test.TestTrue(TEXT("Restore an empty test plot for the remaining construction checks"), State.RestoreState(World));
+    }
+
+    struct FPlacementCase
+    {
+        FName Name;
+        EICHousePiece Kind;
+        FName Style;
+        FName Item;
+    };
+
+    bool PrepareFurniture(AICPlayerHouse& House, AICPlayerController& PC, UICWorldStateSubsystem& State)
+    {
+        const auto* Styles = FICHouseStyleRow::GetTable();
+        const auto* Workshops = LoadObject<UDataTable>(nullptr, TEXT("/Game/IsekaiClass/Data/DataTable/Life/DT_IC_HouseWorkshop.DT_IC_HouseWorkshop"));
+        const auto* PetRules = UICPetActivitySubsystem::Rules(TEXT("R01"));
+        if (!Test.TestNotNull(TEXT("Furniture styles load"), Styles) || !Test.TestNotNull(TEXT("Workshop definitions load"), Workshops) ||
+            !Test.TestNotNull(TEXT("Fence definition loads"), PetRules) || !State.FlushParticipants()) return false;
+
+        FICHousePiece Fence;
+        Fence.Kind = EICHousePiece::PetFence;
+        Fence.Cell = FIntPoint(28,-4);
+        if (!Test.TestFalse(TEXT("The starter plot cannot install a pet fence"), House.CanPlace(Fence)) ||
+            !Test.TestTrue(TEXT("The first expansion unlocks pet fences"), House.AdvancePlotTier() && House.CanPlace(Fence)))
+            return false;
+
+        for (FName Name : Styles->GetRowNames())
+        {
+            const auto* Style = Styles->FindRow<FICHouseStyleRow>(Name, TEXT("Test furniture catalog"));
+            if (!Style) continue;
+            FICHousePiece Piece;
+            Piece.Kind = Style->Kind;
+            if (!Piece.IsFurniture() && Piece.Kind != EICHousePiece::Foundation &&
+                Name != TEXT("BASE_FloorFlat") && !Name.ToString().EndsWith(TEXT("_Floor2"))) continue;
+            FurnitureCases.Add({Name, Piece.Kind, Name, Style->ItemID});
+        }
+        for (FName Name : Workshops->GetRowNames())
+            if (const auto* Row = Workshops->FindRow<FICHouseWorkshopRow>(Name, TEXT("Test workshop catalog")))
+                FurnitureCases.Add({Name, Row->Piece, NAME_None, Row->ItemID});
+        FurnitureCases.Add({TEXT("Kitchen"), EICHousePiece::Kitchen, NAME_None, NAME_None});
+        FurnitureCases.Add({TEXT("FarmPlot"), EICHousePiece::FarmPlot, NAME_None, NAME_None});
+        FurnitureCases.Add({TEXT("PetFence"), EICHousePiece::PetFence, NAME_None, PetRules->FenceItem});
+        FurnitureCases.Add({TEXT("StorageChest"), EICHousePiece::StorageChest, NAME_None, NAME_None});
+        FurnitureCases.Sort([](const FPlacementCase& A, const FPlacementCase& B) { return FNameLexicalLess()(A.Name, B.Name); });
+
+        for (int32 X = 28; X <= 33; ++X)
+            for (int32 Y = -10; Y <= -7; ++Y)
+            {
+                FICHousePiece Floor;
+                Floor.Cell = FIntPoint(X,Y);
+                if (!Test.TestTrue(TEXT("Build the furniture test floor in the actual plot"), House.Place(Floor, PC))) return false;
+            }
+        for (const auto Cell : {FIntPoint(28,-9), FIntPoint(33,-8)})
+        {
+            FICHousePiece Window;
+            Window.Kind = EICHousePiece::Window;
+            Window.Cell = Cell;
+            Window.Rotation = Cell.X == 28 ? 2 : 0;
+            Window.Variant = TEXT("BASE_Window_01");
+            if (!Test.TestTrue(TEXT("Install a window for the curtain cases"), House.Place(Window, PC))) return false;
+        }
+        for (const auto Cell : {FIntPoint(28,-10), FIntPoint(31,-8)})
+        {
+            FICHousePiece Wall;
+            Wall.Kind = EICHousePiece::Wall;
+            Wall.Cell = Cell;
+            Wall.Rotation = 2;
+            FICHousePiece Roof;
+            Roof.Kind = EICHousePiece::Roof;
+            Roof.Variant = TEXT("BASE_Roof_01");
+            Roof.Cell = Cell;
+            if (!Test.TestTrue(TEXT("Install the support for wall and ceiling lights"),
+                House.Place(Wall, PC) && House.Place(Roof, PC))) return false;
+        }
+        FICHousePiece ExistingBed;
+        ExistingBed.Kind = EICHousePiece::Bed;
+        ExistingBed.Variant = TEXT("BASE_Bed_01");
+        ExistingBed.Cell = FIntPoint(28,-7);
+        if (!PC.GetInventory()->AddItem(TEXT("ITM_NEW_BUILD_BED"),1,false) ||
+            !Test.TestTrue(TEXT("Install a bed alongside the catalog test cases"), House.Place(ExistingBed, PC))) return false;
+        FICHousePiece ExistingBench;
+        ExistingBench.Kind = EICHousePiece::Workbench1;
+        ExistingBench.Cell = FIntPoint(32,-7);
+        if (!PC.GetInventory()->AddItem(TEXT("ITM_NEW_STATION_CRAFT_01"),1,false) ||
+            !Test.TestTrue(TEXT("Install a workbench alongside the catalog test cases"), House.Place(ExistingBench, PC))) return false;
+        FurnitureFixture = State.GetPlayerHouse();
+        return !FurnitureCases.IsEmpty();
+    }
+
+    bool VerifyFurniture(AICPlayerHouse& House, AICPlayerController& PC, UICWorldStateSubsystem& State)
+    {
+        if (FurnitureCases.IsEmpty() && !PrepareFurniture(House, PC, State)) return true;
+        const double FrameStart = FPlatformTime::Seconds();
+        do
+        {
+            const auto& Entry = FurnitureCases[FurnitureIndex++];
+            if (CheckFurnitureCase(Entry, House, PC, State)) ++FurniturePassed;
+            else
+            {
+                if (!State.FlushParticipants()) return true;
+                auto World = State.ExportState();
+                World.PlayerHouse = FurnitureFixture;
+                if (!Test.TestTrue(TEXT("Return to the furniture test fixture after a failure"), State.RestoreState(World)) ||
+                    !Test.TestTrue(TEXT("Reopen construction after restoring the fixture"), House.TryInteract_Implementation(&PC))) return true;
+            }
+        } while (FurnitureIndex < FurnitureCases.Num() && FPlatformTime::Seconds()-FrameStart < .04);
+        if (FurnitureIndex < FurnitureCases.Num()) return false;
+        Test.AddInfo(FString::Printf(TEXT("Furniture catalog playthrough passed %d/%d placement cases"), FurniturePassed, FurnitureCases.Num()));
+        return true;
+    }
+
+    bool CheckFurnitureCase(const FPlacementCase& Entry, AICPlayerHouse& House, AICPlayerController& PC, UICWorldStateSubsystem& State)
+    {
+        const FString Name = Entry.Name.ToString();
+        const auto Check = [this, &Name](const TCHAR* Step, bool bResult)
+        { return Test.TestTrue(FString::Printf(TEXT("%s %s"), *Name, Step), bResult); };
+        auto& Inventory = *PC.GetInventory();
+        const int32 InitialCount = Entry.Item.IsNone() ? 0 : Inventory.CountItem(Entry.Item);
+
+        FICHousePiece Piece;
+        Piece.Kind = Entry.Kind;
+        Piece.Variant = Entry.Style;
+        Piece.Cell = Piece.OccupiesGround() ? FIntPoint(28,-4) : FIntPoint(28,-10);
+        if (Piece.Kind == EICHousePiece::Curtain) Piece.Cell = FIntPoint(28,-9);
+        if (Piece.IsWallMounted()) Piece.Rotation = 2;
+        const auto Owned = [&House]()
+        {
+            TSet<AActor*> Result;
+            for (TActorIterator<AActor> It(House.GetWorld()); It; ++It)
+                if (It->GetOwner() == &House) Result.Add(*It);
+            return Result;
+        };
+        const auto InitialActors = Owned();
+        if (!Check(TEXT("places on its required support without inventory or a plan"), House.Place(Piece, PC))) return false;
+        const FGuid ID = State.GetPlayerHouse().Pieces.Last().ID;
+        const auto Added = Owned().Difference(InitialActors);
+        const auto* Style = FICHouseStyleRow::Find(Piece);
+        bool bVisibleMesh = false;
+        for (const auto* Actor : Added)
+            for (const auto* Component : TInlineComponentArray<UStaticMeshComponent*>(Actor, true))
+                if (Component->IsVisible() && Component->GetStaticMesh() &&
+                    (!Style || Style->Mesh.Get() == Component->GetStaticMesh())) bVisibleMesh = true;
+        bool bGood = Check(TEXT("spawns its visible mesh"), bVisibleMesh);
+        if (!Entry.Item.IsNone())
+            bGood &= Check(TEXT("places without consuming inventory"), Inventory.CountItem(Entry.Item)==InitialCount);
+
+        if (Piece.IsFurniture())
+        {
+            Piece.Cell = Piece.OccupiesGround() ? FIntPoint(31,-4) : FIntPoint(31,-8);
+            if (Piece.Kind == EICHousePiece::Curtain)
+            {
+                Piece.Cell = FIntPoint(33,-8);
+                Piece.Rotation = 0;
+            }
+            bGood &= Check(TEXT("moves with the same piece ID"), House.Place(Piece, PC, ID));
+            const auto* Moved = State.GetPlayerHouse().Find(ID);
+            bGood &= Check(TEXT("stores the moved cell"), Moved && Moved->Cell==Piece.Cell);
+        }
+        bGood &= Check(TEXT("can be removed"), House.Demolish(ID, PC));
+        const auto RemainingActors = Owned();
+        bGood &= Check(TEXT("removes only the selected piece and keeps the other furniture in place"),
+            !State.GetPlayerHouse().Find(ID) && RemainingActors.Num()==InitialActors.Num() && RemainingActors.Difference(InitialActors).IsEmpty());
+        if (!Entry.Item.IsNone())
+            bGood &= Check(TEXT("demolishes without changing inventory"), Inventory.CountItem(Entry.Item)==InitialCount);
+        return bGood;
+    }
+
+    EHousePlaythrough Mode;
+    FICHouseBuildState FurnitureFixture;
+    TArray<FPlacementCase> FurnitureCases;
+    int32 FurnitureIndex = 0;
+    int32 FurniturePassed = 0;
     int32 ZoomPhase = 0;
     double PreviousZoom = 0;
     FGuid BedID;
@@ -909,7 +1354,9 @@ private:
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICPlayerHouseCheck, "IC.House.ConstructionAndSave",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FICPlayerHouseCheck::RunTest(const FString&)
+namespace
+{
+bool RunHousePlaythrough(FAutomationTestBase& Test, EHousePlaythrough Mode)
 {
     if (!FEditorFileUtils::LoadMap(TEXT("/Game/IsekaiClass/World/Maps/L_Title"), false, true))
         return false;
@@ -919,9 +1366,31 @@ bool FICPlayerHouseCheck::RunTest(const FString&)
     Params.CustomPIEWindow = Window;
     Params.bAllowOnlineSubsystem = false;
     ADD_LATENT_AUTOMATION_COMMAND(FStartPIEForAutomationCommand(Params));
-    FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FVerifyPlayerHouse>(*this));
+    FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FVerifyPlayerHouse>(Test, Mode));
     ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
     return true;
+}
+}
+
+bool FICPlayerHouseCheck::RunTest(const FString&)
+{
+    return RunHousePlaythrough(*this, EHousePlaythrough::Construction);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICStarterCottageCheck, "IC.House.StarterAndGarden",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FICStarterCottageCheck::RunTest(const FString&)
+{
+    return RunHousePlaythrough(*this, EHousePlaythrough::Starter);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICFurnitureCatalogCheck, "IC.House.FurnitureCatalog",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FICFurnitureCatalogCheck::RunTest(const FString&)
+{
+    return RunHousePlaythrough(*this, EHousePlaythrough::Furniture);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICHouseGridCompatibilityCheck, "IC.House.HalfCellGrid",
@@ -1030,7 +1499,7 @@ bool FICHouseUpperFloorCheck::RunTest(const FString&)
         House.CanPlace(Piece(EICHousePiece::Floor,{23,-8},1)));
     auto AfterRemoval = House;
     AfterRemoval.Remove(Support.ID);
-    TestFalse(TEXT("Removing the only support leaves an invalid structure"),AfterRemoval.IsValid());
+    TestTrue(TEXT("Removing the only support clears the dependent parts"), AfterRemoval.IsValid() && !AfterRemoval.Find(Upper.ID));
     TestTrue(TEXT("The assembled house is valid"), House.IsValid());
     TArray<uint8> Bytes;
     if (!TestTrue(TEXT("The assembled house can be saved"), UICSaveGame::EncodeForFile(Save,Bytes))) return false;

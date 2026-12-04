@@ -51,6 +51,8 @@ void UICQuestTrackerWidget::RefreshQuests()
     FICQuestDisplay::GetActiveQuestIDs(Snapshot, QuestIDs);
 
     TArray<FText> Lines;
+    if (UICQuestSubsystem::IsVillageLoanBlockingStory(Snapshot))
+        Lines.Add(ICText::Get(TEXT("VillageLoanStoryBlocked")));
     for (const FName QuestID : QuestIDs)
     {
         FICQuestRow Definition;

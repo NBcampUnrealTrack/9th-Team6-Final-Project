@@ -90,13 +90,21 @@
       icon(resource.id.replace('RES_','ITM_'),resource.name) + text('배치',resource.deposit),resource.source)));
     if (key === 'fish') {
       const spot = region.fishing;
-      return spot ? text('낚시 지점',spot.shore) + text('월드 배치',window.ATLAS_FISH_PLACEMENT?.[region.id] ?? 'DT 등록 · 배치 확인 중') +
+      const waters = (window.ATLAS_FISHING_WATERS ?? []).filter(area => area.region === region.id);
+      const mapId = region.id.replace(/^R0/, 'R');
+      const areaList = waters.length ? tag('h4','지정 수역') + rows(['수역','첨부 표시','위치','수역 ID','어종·시간·확률'],
+        waters.map(area => [area.letter, area.color, area.name, area.id, '밸런스 대기'])) +
+        tag('p',link('#world/map/' + mapId + '/waters','세계지도에서 수역과 퀘스트 길 보기')) : '';
+      const guide = spot ? text('낚시 지점',spot.shore) + text('월드 배치',window.ATLAS_FISH_PLACEMENT?.[region.id] ?? 'DT 등록 · 배치 확인 중') +
         text('게임 시간',spot.clock) +
         cards(spot.catches.map(fish => card(fish.name,
           tag('div',fish.photos.map((src,index) => tag('figure',figure(src,index ? '입체 각도' : '옆면'))).join(''),
             'life-rebuild-angles') + text('물고기가 걸렸을 때',Number(fish.weight.toFixed(2)) + '%') +
           icon('ITM_'+fish.id,fish.name),fish.model)))
-        : text('낚시 지점','이 지역에는 지정 지점이 없습니다.');
+        : '';
+      const lava = waters.find(area => area.damagePerSecond);
+      const hazard = lava ? tag('p', `플레이어가 용암에 닿으면 초당 HP ${lava.damagePerSecond.toLocaleString('ko-KR')} 감소`) : '';
+      return areaList + hazard + (guide ? tag('details', tag('summary','기존 낚시 데이터') + guide) : '');
     }
     if (key === 'cook') return rows(['요리','주방 단계','재료','작업 시간','회복'],region.foods.map(recipe =>
       [{label:recipe.name,icon:recipe.id.replace('RCP_','ITM_')},recipe.tier,recipe.ingredients.join(' · '),

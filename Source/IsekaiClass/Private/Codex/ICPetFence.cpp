@@ -78,12 +78,15 @@ void AICPetFence::RefreshPets()
     auto* Game = GetGameInstance();
     if (!Game) return;
     auto* Activity = Game->GetSubsystem<UICPetActivitySubsystem>();
-    const auto* Job = Game->GetSubsystem<UICWorldStateSubsystem>()->GetCodexState().Breeding.Find(PieceID);
-    const int32 A = Job ? Job->ParentA : INDEX_NONE, B = Job ? Job->ParentB : INDEX_NONE;
+    const auto& State = Game->GetSubsystem<UICWorldStateSubsystem>()->GetCodexState();
+    const auto* Job = State.Breeding.Find(PieceID);
+    const int32* CaredFor = State.FenceCarePets.Find(PieceID);
+    const auto* Codex = Game->GetSubsystem<UICCodexSubsystem>();
+    const int32 A = Job ? Job->ParentA : CaredFor && Codex->IsPetUnlocked(*CaredFor) ? *CaredFor : INDEX_NONE;
+    const int32 B = Job ? Job->ParentB : INDEX_NONE;
     const bool bReady = Job && Activity->BreedReady(*Job);
     if (A != ShownA || B != ShownB)
     {
-        auto* Codex = Game->GetSubsystem<UICCodexSubsystem>();
         PresentPet(0, Codex->FindPet(A));
         PresentPet(1, Codex->FindPet(B));
         if (A != INDEX_NONE && Visuals[0]) Activity->ApplyAppearance(*Visuals[0], A);

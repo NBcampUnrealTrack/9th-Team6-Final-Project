@@ -331,7 +331,8 @@ void ValidateItemSettings(const TArray<FICDefinitionTable>& Tables,bool bComplet
         if(Row.InitialSlots>Row.MaximumSlots) ItemIssue(Issues,At,TEXT("MaximumSlots"),TEXT("Maximum inventory capacity cannot be below initial capacity."));
         if(Row.ExpansionSlots>0 && Row.MaximumSlots>=Row.InitialSlots && (Row.MaximumSlots-Row.InitialSlots)%Row.ExpansionSlots!=0) ItemIssue(Issues,At,TEXT("ExpansionSlots"),TEXT("Fixed expansion steps must reach the configured maximum without overshoot."));
         if(static_cast<int64>(Row.MaximumStorageInstallations)*Row.SlotsPerStorage>MAX_int32) ItemIssue(Issues,At,TEXT("SlotsPerStorage"),TEXT("Combined storage capacity exceeds the supported integer range."));
-        if(Row.MaximumStorageInstallations!=3 || Row.SlotsPerStorage!=40 || Row.DropLifetimePlaySeconds!=600) ItemIssue(Issues,At,TEXT("MaximumStorageInstallations"),TEXT("Storage uses three 40-slot stages; dropped items expire after 600 PlayClock seconds."));
+        if(Row.MaximumStorageInstallations!=10 || Row.SlotsPerStorage!=40 || Row.DropLifetimePlaySeconds!=600)
+            ItemIssue(Issues,At,TEXT("MaximumStorageInstallations"),TEXT("Up to ten storage chests have 40 slots each. Dropped items expire after 600 PlayClock seconds."));
     });
     ItemEach<FICSaveSettingsRow>(Tables,[&](const FICSaveSettingsRow& Row,const FItemLocation& At)
     {

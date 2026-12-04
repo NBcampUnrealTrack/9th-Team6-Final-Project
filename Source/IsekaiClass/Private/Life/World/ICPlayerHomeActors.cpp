@@ -4,6 +4,7 @@
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
 #include "TimerManager.h"
 #include "Inventory/Actors/ICChestPresentationComponent.h"
 #include "Materials/MaterialInterface.h"
@@ -17,8 +18,11 @@ AICFarmPlot::AICFarmPlot()
     Soil->SetAbsolute(false,false,true);Soil->SetRelativeScale3D(FVector(2.1,2.1,.12));Soil->SetRelativeLocation(FVector(0,0,-80));Soil->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     VisualMesh->SetRelativeLocation(FVector(0,0,-83.333));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Furrow(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Tilth(
+        TEXT("/Game/IsekaiClass/Life/Farming/Meshes/SM_IC_TilledGarden.SM_IC_TilledGarden"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> VillageSoil(TEXT("/Game/IsekaiClass/World/SampleLevel/Asian_Village/materials/building_materials/base_materials/MI_soil_01_Inst.MI_soil_01_Inst"));
     FurrowMesh = Furrow.Object;
+    TilledSoilMesh = Tilth.Object;
     FarmSoilMaterial = VillageSoil.Object;
 }
 
@@ -33,6 +37,16 @@ void AICFarmPlot::ConfigureBuiltPlot(double Width, double GroundZ)
     Soil->SetCollisionResponseToAllChannels(ECR_Ignore);
     Soil->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 
+    if (TilledSoilMesh)
+    {
+        Soil->SetStaticMesh(TilledSoilMesh);
+        Soil->SetMaterial(0, TilledSoilMesh->GetMaterial(0));
+        Soil->SetWorldScale3D(FVector(Width / 100, Width / 100, 1));
+        // Root the crop on the central ridge, independently of the interaction cube's scale.
+        PlantingGroundOffset = GroundZ + 14 - (GetActorLocation().Z - 83.333 * Shape->GetComponentScale().Z);
+        RefreshLife();
+        return;
+    }
     if (!FurrowMesh || !FarmSoilMaterial) return;
     constexpr int32 RowCount = 5;
     const double Spacing = Width / RowCount;

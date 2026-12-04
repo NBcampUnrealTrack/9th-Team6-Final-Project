@@ -493,11 +493,7 @@ bool UICInventoryComponent::ClearQuickSlot(int32 QuickIndex)
 
 bool UICInventoryComponent::ExpandUsingTicket()
 {
-    IC_TRACE_FUNCTION();
-    UE_LOG(LogICInventory, Verbose, TEXT("[Inventory.ExpandUsingTicket.Request] BeforeSlots=%d"),GetSnapshot().Bag.Slots.Num());
-    auto Next = GetSnapshot(); if (Next.Bag.Slots.Num() >= 100) return Fail(*ICText::Get(TEXT("Native_ad88655591b8")).ToString());
-    if (!Remove(Next.Bag, TEXT("ITM_TKT_001"), 1)) return Fail(*ICText::Get(TEXT("Native_d1e4a13152f9")).ToString());
-    Next.Bag.Slots.SetNum(Next.Bag.Slots.Num() + 10); return Commit(Next);
+    return Fail(*ICText::Get(TEXT("Bag_FixedCapacity")).ToString());
 }
 
 void UICInventoryComponent::EnsureStorage(FName ID)
@@ -526,7 +522,7 @@ int32 UICInventoryComponent::GetTransferableCount(FName ID,int32 Index,bool bToS
     const auto& Item=Source.Slots[Index];const auto* Definition=Find(Item.ItemID);
     if(Item.IsEmpty()||Item.bLocked||!Definition||Definition->Kind==EPlayerItemKind::Quest)return 0;
     int32 Reserved=0;
-    if(bToStorage&&WorldState)for(const auto& Pair:WorldState->ExportState().ProductionJobs)
+    if((bToStorage||ID.ToString().StartsWith(TEXT("PlayerBagOverflow_")))&&WorldState)for(const auto& Pair:WorldState->ExportState().ProductionJobs)
         if(Pair.Value.Status==EICProductionJobStatus::Running||Pair.Value.Status==EICProductionJobStatus::Ready)
             for(const auto& Material:Pair.Value.Materials)if(Material.ItemInstanceID==Item.InstanceID&&!(Material.Timing==EICProductionMaterialTiming::ConsumeAtStart&&Pair.Value.bCostsCommitted))Reserved+=Material.Count;
     return FMath::Max(0,Item.Count-Reserved);

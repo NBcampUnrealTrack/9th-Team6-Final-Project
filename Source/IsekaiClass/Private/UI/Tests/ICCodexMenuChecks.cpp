@@ -144,18 +144,31 @@ bool FICCodexMenuCheck::RunTest(const FString&)
         FICDefinitionResult Result;auto* Product=const_cast<FICItemRow*>(D->Find<FICItemRow>(TEXT("ITM_R01_CROP_01"),Result));TGuardValue<EICCodexProductCategory> ProductType(Product->CodexProductCategory,EICCodexProductCategory::Ranching);
         UI->SelectCategory(2);UI->SelectSubTab(4);const int32 ProductIndex=UI->Cells.IndexOfByKey(Product->ID);TestTrue(TEXT("DT supports explicit ranching category"),ProductIndex>=0);TestFalse(TEXT("Unseen product cannot open"),UI->OpenCell(ProductIndex));
         Inv->AddItem(Product->ID,3,false);TestTrue(TEXT("Acquisition records permanent discovery"),C->HasAcquiredItem(Product->ID));const int32 BagIndex=Inv->GetSnapshot().Bag.Slots.IndexOfByPredicate([&](const auto& Item){return Item.ItemID==Product->ID;});Inv->TrashItem(BagIndex);TestTrue(TEXT("Discovery survives disposing the last stack"),C->HasAcquiredItem(Product->ID));UI->RefreshCodex();TestTrue(TEXT("Discovered product opens detail"),UI->OpenCell(ProductIndex));UI->ClosePopup();
-        TArray<FName> Recipes;D->GetDefinitionIDs(EICDefinitionType::Recipe,Recipes);if(TestTrue(TEXT("Existing recipe data"),!Recipes.IsEmpty()))
+        const FName Timber(TEXT("ITM_NEW_TREE_R16"));
+        UI->SelectSubTab(5);
+        TestTrue(TEXT("The woodcutting tab shows the real R16 timber"), UI->Cells.Contains(Timber));
+        UI->SelectSubTab(0);
+        TestFalse(TEXT("Gathering does not duplicate the R16 timber"), UI->Cells.Contains(Timber));
+        const FName Fish(TEXT("ITM_FSH_NEW_R01_01"));
+        UI->SelectSubTab(2);
+        TestTrue(TEXT("The actual R01 fish is listed"), UI->Cells.Contains(Fish));
+        const FString Waters=C->FishingProductDescription(Fish).ToString();
+        TestTrue(TEXT("Fish details contain the two actual R01 waters and time ranges"),
+            Waters.Contains(TEXT("시골마을 수역 A")) && Waters.Contains(TEXT("시골마을 수역 B")) && Waters.Contains(TEXT("06:00")));
+        const FName CookRecipe(TEXT("RCP_NEW_R01_FOOD_01"));
+        const auto CookingRecipes = C->Recipes(0);
+        const FName* TutorialRecipe = CookingRecipes.FindByPredicate([CookRecipe](FName ID) { return ID != CookRecipe; });
+        if(TestTrue(TEXT("Existing recipe data"),TutorialRecipe != nullptr))
         {
-            auto* Recipe=const_cast<FICRecipeRow*>(D->Find<FICRecipeRow>(C->Recipes(0)[0],Result));TGuardValue<bool> DefaultUnlock(Recipe->bUnlockedByDefault,false);int32 Kind=0;for(;Kind<2;++Kind)if(C->Recipes(Kind).Contains(Recipe->ID))break;
+            auto* Recipe=const_cast<FICRecipeRow*>(D->Find<FICRecipeRow>(*TutorialRecipe,Result));TGuardValue<bool> DefaultUnlock(Recipe->bUnlockedByDefault,false);int32 Kind=0;for(;Kind<2;++Kind)if(C->Recipes(Kind).Contains(Recipe->ID))break;
             UI->SelectCategory(3);UI->SelectSubTab(Kind);int32 Index=UI->Cells.IndexOfByKey(Recipe->ID);TestFalse(TEXT("Unlearned question-mark recipe produces NO popup"),UI->OpenCell(Index));TestEqual(TEXT("Unknown recipe leaves modal closed"),UI->Popup,0);TestTrue(TEXT("Unknown recipe does not reveal ingredients"),C->RecipeDescription(Recipe->ID).IsEmpty());
             auto Next=State->ExportState();Next.UnlockedRecipeIDs.Add(Recipe->ID);TestTrue(TEXT("Unlock actual recipe"),State->CommitGameplayTransaction(Next,FGuid::NewGuid()));UI->RefreshCodex();TestTrue(TEXT("Learned recipe opens its popup"),UI->OpenCell(Index));TestTrue(TEXT("Recipe popup includes actual ingredient section"),CastChecked<UTextBlock>(Detail->GetWidgetFromName(TEXT("TXT_Description")))->GetText().ToString().Contains(TEXT("재료")));UI->ClosePopup();
         }
-        const FName CookRecipe(TEXT("RCP_TREASURE_COOK_01"));
         UI->SelectCategory(5);
         TestTrue(TEXT("Cooking has a dedicated category"), UI->Cells.Contains(CookRecipe));
         TestFalse(TEXT("An unlearned treasure recipe stays hidden"), UI->OpenCell(UI->Cells.IndexOfByKey(CookRecipe)));
         UI->SelectCategory(3);
-        TestTrue(TEXT("Crafting has its own recipe list"), UI->Cells.Contains(TEXT("RCP_TREASURE_CRAFT_01")) && !UI->Cells.Contains(CookRecipe));
+        TestTrue(TEXT("Crafting has its own recipe list"), UI->Cells.Contains(TEXT("RCP_NEW_FASTENERS")) && !UI->Cells.Contains(CookRecipe));
         UI->SelectCategory(6);
         TestEqual(TEXT("Treasure codex lists 17 regions"), UI->Cells.Num(), 17);
         for (FName Region : UI->Cells) TestEqual(*Region.ToString(), ICAtlas::ChestIDs(Region).Num(), 20);
@@ -192,6 +205,17 @@ bool FICCodexMenuCheck::RunTest(const FString&)
         {
             TestTrue(TEXT("Cycle discovered regions"), Atlas->HandleNavigation(EKeys::Right));
             TestTrue(TEXT("Zoom into a discovered region"), Atlas->HandleNavigation(EKeys::Enter));
+            const FName SelectedRegion = Atlas->SelectedRegion();
+            auto* TreasureLink = Cast<UButton>(UI->GetWidgetFromName(TEXT("BTN_AtlasTreasure")));
+            if (TestTrue(TEXT("The selected region exposes a treasure link"), TreasureLink && TreasureLink->IsVisible() && !SelectedRegion.IsNone()))
+            {
+                TreasureLink->OnClicked.Broadcast();
+                TestEqual(TEXT("Map link opens the treasure category"), UI->Category, 6);
+                TestTrue(TEXT("Map link opens the same region's record"), UI->Cells.IsValidIndex(UI->SelectedCell)
+                    && UI->Cells[UI->SelectedCell] == SelectedRegion && UI->Popup == 1);
+                UI->ClosePopup();
+                UI->SelectCategory(7);
+            }
             TestTrue(TEXT("Return from a region to the full atlas"), Atlas->HandleNavigation(EKeys::Escape));
 
             TArray<FICAtlasRegionRow> Regions;
@@ -280,6 +304,11 @@ bool FICCodexMenuCheck::RunTest(const FString&)
                 Atlas->Configure();
                 Capture(TEXT("08-map-all-open.png"));
                 State->RestoreState(Original);
+                UI->SelectCategory(6);
+                UI->OpenCell(UI->Cells.IndexOfByKey(FName(TEXT("R01"))));
+                TestTrue(TEXT("Render the region treasure record and its learned recipe"),
+                    CaptureAtlasCategory(*UI, false, CaptureDirectory, TEXT("09-r01-treasure-record.png")));
+                UI->ClosePopup();
             }
         }
         HUD->ReleaseSlateResources(true);

@@ -9,9 +9,11 @@ class ISEKAICLASS_API AICFarmPlot : public AICLifeActor
 public:
     AICFarmPlot();
     void ConfigureBuiltPlot(double Width, double GroundZ);
+    UStaticMesh* GetTilledSoilMesh() const { return TilledSoilMesh; }
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly) TObjectPtr<UStaticMeshComponent> Soil;
 private:
     UPROPERTY() TObjectPtr<UStaticMesh> FurrowMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> TilledSoilMesh;
     UPROPERTY() TObjectPtr<class UMaterialInterface> FarmSoilMaterial;
 };
 UCLASS(Blueprintable)

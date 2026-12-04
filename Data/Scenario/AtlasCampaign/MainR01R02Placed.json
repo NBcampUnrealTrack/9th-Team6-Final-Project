@@ -1,0 +1,1430 @@
+{
+  "map": "/Game/IsekaiClass/World/Maps/L_NewOpenWorld",
+  "range": [
+    "M001",
+    "M040"
+  ],
+  "mainQuestCount": 40,
+  "setupSteps": 6,
+  "anchors": {
+    "ANC_QST_ATLAS_M001_01": {
+      "region": "R01",
+      "cm": [
+        -54218.7,
+        630140.0,
+        -5147.62
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M001_02": {
+      "region": "R01",
+      "cm": [
+        -53440.0,
+        628526.46,
+        -5040.31
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M003_01": {
+      "region": "R01",
+      "cm": [
+        -52640.0,
+        628445.0,
+        -5035.26
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_RES_NEW_R01_G04": {
+      "region": "R01",
+      "cm": [
+        -54034.94,
+        628421.87,
+        -5099.06
+      ],
+      "type": "Guide",
+      "className": "ICWorldAnchor"
+    },
+    "ANC_QST_ATLAS_M004_KITCHEN_01": {
+      "region": "R01",
+      "cm": [
+        -54340.0,
+        629790.0,
+        -5191.98
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M004_SERVE_01": {
+      "region": "R01",
+      "cm": [
+        -52920.0,
+        628290.0,
+        -5035.26
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M004_GIFT_01": {
+      "region": "R01",
+      "cm": [
+        -52360.0,
+        628261.3,
+        -5035.26
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M005_01": {
+      "region": "R01",
+      "cm": [
+        -50610.0,
+        628150.0,
+        -5035.26
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M006_01": {
+      "region": "R01",
+      "cm": [
+        -50755.0,
+        628580.0,
+        -5035.26
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M007_01": {
+      "region": "R01",
+      "cm": [
+        -52840.0,
+        626260.0,
+        -5035.26
+      ],
+      "type": "Guide",
+      "className": "ICWorldAnchor"
+    },
+    "ANC_QST_ATLAS_M008_01": {
+      "region": "R01",
+      "cm": [
+        -53720.0,
+        628261.46,
+        -5076.39
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M009_01": {
+      "region": "R01",
+      "cm": [
+        -50980.0,
+        628895.0,
+        -5035.26
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M010_01": {
+      "region": "R01",
+      "cm": [
+        -54160.0,
+        629290.0,
+        -5132.46
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M011_01": {
+      "region": "R01",
+      "cm": [
+        -52060.0,
+        628300.0,
+        -5035.26
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_RES_NEW_R01_G02": {
+      "region": "R01",
+      "cm": [
+        -51772.2,
+        628421.87,
+        -5035.26
+      ],
+      "type": "Guide",
+      "className": "ICWorldAnchor"
+    },
+    "ANC_QST_ATLAS_RES_NEW_R01_M01": {
+      "region": "R01",
+      "cm": [
+        -52903.57,
+        625040.5,
+        -5035.26
+      ],
+      "type": "Guide",
+      "className": "ICWorldAnchor"
+    },
+    "ANC_QST_ATLAS_M014_01": {
+      "region": "R01",
+      "cm": [
+        -51785.0,
+        628115.0,
+        -5035.26
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M015_01": {
+      "region": "R01",
+      "cm": [
+        -53245.0,
+        628050.0,
+        -5035.26
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M016_01": {
+      "region": "R01",
+      "cm": [
+        -43575.0,
+        612840.0,
+        -5308.77
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M017_01": {
+      "region": "R01",
+      "cm": [
+        -52590.0,
+        625880.0,
+        -5035.26
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M019_01": {
+      "region": "R01",
+      "cm": [
+        -54470.0,
+        627770.0,
+        -5103.08
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M020_01": {
+      "region": "R01",
+      "cm": [
+        -54160.0,
+        628720.0,
+        -5117.91
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M021_01": {
+      "region": "R01",
+      "cm": [
+        -43030.0,
+        613760.0,
+        -5289.17
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M023_01": {
+      "region": "R01",
+      "cm": [
+        -53940.0,
+        617223.54,
+        -6324.32
+      ],
+      "type": "Guide",
+      "className": "ICWorldAnchor"
+    },
+    "ANC_QST_ATLAS_M024_01": {
+      "region": "R01",
+      "cm": [
+        -50420.0,
+        620260.0,
+        -5463.54
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M027_01": {
+      "region": "R01",
+      "cm": [
+        -42645.0,
+        614135.0,
+        -5281.59
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M028_01": {
+      "region": "R01",
+      "cm": [
+        -42580.0,
+        613445.0,
+        -5279.83
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M029_01": {
+      "region": "R01",
+      "cm": [
+        -51290.0,
+        629640.0,
+        -5040.42
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M030_01": {
+      "region": "R01",
+      "cm": [
+        -51400.0,
+        628720.0,
+        -5035.26
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M031_01": {
+      "region": "R02",
+      "cm": [
+        -55405.68,
+        536706.47,
+        -6255.88
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M033_01": {
+      "region": "R02",
+      "cm": [
+        -65225.68,
+        539796.47,
+        -6250.83
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M034_01": {
+      "region": "R02",
+      "cm": [
+        -55952.02,
+        535545.0,
+        -6208.42
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M035_01": {
+      "region": "R01",
+      "cm": [
+        -51610.0,
+        629565.0,
+        -5121.97
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M036_01": {
+      "region": "R01",
+      "cm": [
+        -52545.05,
+        626187.5,
+        -5035.26
+      ],
+      "type": "Guide",
+      "className": "ICWorldAnchor"
+    },
+    "ANC_QST_ATLAS_M039_01": {
+      "region": "R02",
+      "cm": [
+        -56272.5,
+        535812.22,
+        -6257.91
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    },
+    "ANC_QST_ATLAS_M040_01": {
+      "region": "R02",
+      "cm": [
+        -54988.49,
+        536879.28,
+        -6253.72
+      ],
+      "type": "Visit",
+      "className": "ICQuestVisitAnchor"
+    }
+  },
+  "quests": {
+    "M001": {
+      "id": "QST_ATLAS_M001",
+      "region": "R01",
+      "title": "대출금을 갚으러 가는 길",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M001_01",
+          "region": "R01",
+          "cm": [
+            -54218.7,
+            630140.0,
+            -5147.62
+          ],
+          "name": "밭 울타리 갈림길로 가기",
+          "action": "밭 울타리 갈림길로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M001_01",
+          "layer": "quest",
+          "state": "placed"
+        },
+        {
+          "id": "ANC_QST_ATLAS_M001_02",
+          "region": "R01",
+          "cm": [
+            -53440.0,
+            628526.46,
+            -5040.31
+          ],
+          "name": "밭 울타리 갈림길을 지나 이장 집 앞마당으로 가기",
+          "action": "밭 울타리 갈림길을 지나 이장 집 앞마당으로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M001_02",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M002": {
+      "id": "QST_ATLAS_M002",
+      "region": "R01",
+      "title": "친구들도 이세계에 왔는데 이게 맞아요?",
+      "markers": [
+        {
+          "id": "ANC_R01_008_HOME",
+          "region": "R01",
+          "cm": [
+            -42762.97,
+            613723.25,
+            -5244.73
+          ],
+          "name": "레온에게 친구들이 온 일을 알리기",
+          "action": "레온에게 친구들이 온 일을 알리기",
+          "objectiveType": "Talk",
+          "target": "NPC_R01_008",
+          "layer": "quest",
+          "state": "placed"
+        },
+        {
+          "id": "ANC_RECRUIT_HOME",
+          "region": "R01",
+          "cm": [
+            -53820.0,
+            616440.0,
+            -6139.54
+          ],
+          "name": "미레아에게 돌아갈 방법 물어보기",
+          "action": "미레아에게 돌아갈 방법 물어보기",
+          "objectiveType": "Talk",
+          "target": "NPC_R01_001",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M003": {
+      "id": "QST_ATLAS_M003",
+      "region": "R01",
+      "title": "이장과 친구들에게 돌아가기",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M003_01",
+          "region": "R01",
+          "cm": [
+            -52640.0,
+            628445.0,
+            -5035.26
+          ],
+          "name": "이장 집 객방 바깥으로 돌아가기",
+          "action": "이장 집 객방 바깥으로 돌아가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M003_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M004": {
+      "id": "QST_ATLAS_M004",
+      "region": "R01",
+      "title": "친구들의 이세계 적응 훈련을 도와준다.",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_RES_NEW_R01_G04",
+          "region": "R01",
+          "cm": [
+            -54034.94,
+            628421.87,
+            -5099.06
+          ],
+          "name": "밤갓버섯 둑길에서 밤갓버섯을 채집하기",
+          "action": "밤갓버섯 둑길에서 밤갓버섯을 채집하기",
+          "objectiveType": "Collect",
+          "target": "ITM_NEW_R01_G04",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M004_FRIEND": {
+      "id": "QST_ATLAS_M004_FRIEND",
+      "region": "R01",
+      "title": "친구 1에게 채집한 밤갓버섯 이야기하기",
+      "markers": [
+        {
+          "id": "ANC_R01_009_HOME",
+          "region": "R01",
+          "cm": [
+            -56470.0,
+            608840.0,
+            -5749.87
+          ],
+          "name": "친구 1에게 채집한 밤갓버섯 이야기하기",
+          "action": "친구 1에게 채집한 밤갓버섯 이야기하기",
+          "objectiveType": "Talk",
+          "target": "NPC_R01_009",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M004_SHOP": {
+      "id": "QST_ATLAS_M004_SHOP",
+      "region": "R01",
+      "title": "마을 상인에게 밤갓버섯 시세 묻기",
+      "markers": [
+        {
+          "id": "ANC_MERCHANT_SHOP",
+          "region": "R01",
+          "cm": [
+            -52090.0,
+            628540.0,
+            -5029.26
+          ],
+          "name": "마을 상인에게 밤갓버섯 시세 묻기",
+          "action": "마을 상인에게 밤갓버섯 시세 묻기",
+          "objectiveType": "Talk",
+          "target": "NPC_R01_101",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M004_EXPLAIN": {
+      "id": "QST_ATLAS_M004_EXPLAIN",
+      "region": "R01",
+      "title": "친구 2에게 시장에서 확인한 가격 알려 주기",
+      "markers": [
+        {
+          "id": "ANC_R01_010_HOME",
+          "region": "R01",
+          "cm": [
+            -57210.0,
+            609950.0,
+            -5750.0
+          ],
+          "name": "친구 2에게 시장에서 확인한 가격 알려 주기",
+          "action": "친구 2에게 시장에서 확인한 가격 알려 주기",
+          "objectiveType": "Talk",
+          "target": "NPC_R01_010",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M004_KITCHEN": {
+      "id": "QST_ATLAS_M004_KITCHEN",
+      "region": "R01",
+      "title": "플레이어 집 주방으로 가기",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M004_KITCHEN_01",
+          "region": "R01",
+          "cm": [
+            -54340.0,
+            629790.0,
+            -5191.98
+          ],
+          "name": "플레이어 집 주방으로 가기",
+          "action": "플레이어 집 주방으로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M004_KITCHEN_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M004_SERVE": {
+      "id": "QST_ATLAS_M004_SERVE",
+      "region": "R01",
+      "title": "친구들이 시식할 이장 집 바깥 자리로 가기",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M004_SERVE_01",
+          "region": "R01",
+          "cm": [
+            -52920.0,
+            628290.0,
+            -5035.26
+          ],
+          "name": "친구들이 시식할 이장 집 바깥 자리로 가기",
+          "action": "친구들이 시식할 이장 집 바깥 자리로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M004_SERVE_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M004_GIFT": {
+      "id": "QST_ATLAS_M004_GIFT",
+      "region": "R01",
+      "title": "이장 집 선물 전달 자리로 가기",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M004_GIFT_01",
+          "region": "R01",
+          "cm": [
+            -52360.0,
+            628261.3,
+            -5035.26
+          ],
+          "name": "이장 집 선물 전달 자리로 가기",
+          "action": "이장 집 선물 전달 자리로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M004_GIFT_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M005": {
+      "id": "QST_ATLAS_M005",
+      "region": "R01",
+      "title": "두 봉투의 이름",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M005_01",
+          "region": "R01",
+          "cm": [
+            -50610.0,
+            628150.0,
+            -5035.26
+          ],
+          "name": "집 앞 빈 밭의 씨앗 팻말 자리 확인하기",
+          "action": "집 앞 빈 밭의 씨앗 팻말 자리 확인하기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M005_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M006": {
+      "id": "QST_ATLAS_M006",
+      "region": "R01",
+      "title": "씨앗은 눈치가 없다",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M006_01",
+          "region": "R01",
+          "cm": [
+            -50755.0,
+            628580.0,
+            -5035.26
+          ],
+          "name": "밭의 물주기 자리로 가기",
+          "action": "밭의 물주기 자리로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M006_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M007": {
+      "id": "QST_ATLAS_M007",
+      "region": "R01",
+      "title": "빈방 문에 손잡이",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M007_01",
+          "region": "R01",
+          "cm": [
+            -52840.0,
+            626260.0,
+            -5035.26
+          ],
+          "name": "공용 목공대에서 손잡이 제작하기",
+          "action": "공용 목공대에서 손잡이 제작하기",
+          "objectiveType": "Craft",
+          "target": "RCP_NEW_WOOD_02",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M008": {
+      "id": "QST_ATLAS_M008",
+      "region": "R01",
+      "title": "이불 값과 지붕 값",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M008_01",
+          "region": "R01",
+          "cm": [
+            -53720.0,
+            628261.46,
+            -5076.39
+          ],
+          "name": "마을 정산대에서 두 장부의 자리 확인하기",
+          "action": "마을 정산대에서 두 장부의 자리 확인하기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M008_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M009": {
+      "id": "QST_ATLAS_M009",
+      "region": "R01",
+      "title": "첫 싹의 답장",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M009_01",
+          "region": "R01",
+          "cm": [
+            -50980.0,
+            628895.0,
+            -5035.26
+          ],
+          "name": "밭의 성장 기록 팻말 자리로 돌아가기",
+          "action": "밭의 성장 기록 팻말 자리로 돌아가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M009_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M010": {
+      "id": "QST_ATLAS_M010",
+      "region": "R01",
+      "title": "불을 꺼도 되냐고",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M010_01",
+          "region": "R01",
+          "cm": [
+            -54160.0,
+            629290.0,
+            -5132.46
+          ],
+          "name": "이장 집의 저녁 문지방으로 가기",
+          "action": "이장 집의 저녁 문지방으로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M010_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M011": {
+      "id": "QST_ATLAS_M011",
+      "region": "R01",
+      "title": "툭 떨어진 장부",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M011_01",
+          "region": "R01",
+          "cm": [
+            -52060.0,
+            628300.0,
+            -5035.26
+          ],
+          "name": "상점 뒤 영수증과 판매 장부가 놓인 작업대로 가기",
+          "action": "상점 뒤 영수증과 판매 장부가 놓인 작업대로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M011_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M012": {
+      "id": "QST_ATLAS_M012",
+      "region": "R01",
+      "title": "장터용 갈대",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_RES_NEW_R01_G02",
+          "region": "R01",
+          "cm": [
+            -51772.2,
+            628421.87,
+            -5035.26
+          ],
+          "name": "말린 갈대 세 묶음을 채집해 상인 여동생에게 전달하기",
+          "action": "말린 갈대 세 묶음을 채집해 상인 여동생에게 전달하기",
+          "objectiveType": "Collect",
+          "target": "ITM_NEW_R01_G02",
+          "layer": "quest",
+          "state": "placed"
+        },
+        {
+          "id": "ANC_R01_005_HOME",
+          "region": "R01",
+          "cm": [
+            -46302.97,
+            601063.25,
+            -4979.87
+          ],
+          "name": "상인 여동생에게 말린 갈대 세 묶음 전달하기",
+          "action": "상인 여동생에게 말린 갈대 세 묶음 전달하기",
+          "objectiveType": "DeliverItem",
+          "target": "ITM_NEW_R01_G02",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M013": {
+      "id": "QST_ATLAS_M013",
+      "region": "R01",
+      "title": "못 하나 만들 광석",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_RES_NEW_R01_M01",
+          "region": "R01",
+          "cm": [
+            -52903.57,
+            625040.5,
+            -5035.26
+          ],
+          "name": "황동빛 황철석을 채광하기",
+          "action": "황동빛 황철석을 채광하기",
+          "objectiveType": "Collect",
+          "target": "ITM_NEW_R01_M01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M014": {
+      "id": "QST_ATLAS_M014",
+      "region": "R01",
+      "title": "세 사람이 만든 선반",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M014_01",
+          "region": "R01",
+          "cm": [
+            -51785.0,
+            628115.0,
+            -5035.26
+          ],
+          "name": "상점 작업장의 선반 설치 자리 확인하기",
+          "action": "상점 작업장의 선반 설치 자리 확인하기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M014_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M015": {
+      "id": "QST_ATLAS_M015",
+      "region": "R01",
+      "title": "빚을 갚는 세 가지",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M015_01",
+          "region": "R01",
+          "cm": [
+            -53245.0,
+            628050.0,
+            -5035.26
+          ],
+          "name": "이장 집 바깥의 상환 장부 자리 확인하기",
+          "action": "이장 집 바깥의 상환 장부 자리 확인하기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M015_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M016": {
+      "id": "QST_ATLAS_M016",
+      "region": "R01",
+      "title": "표적이 쓰러질 때",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M016_01",
+          "region": "R01",
+          "cm": [
+            -43575.0,
+            612840.0,
+            -5308.77
+          ],
+          "name": "경비 훈련장 입구의 표적 자리로 가기",
+          "action": "경비 훈련장 입구의 표적 자리로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M016_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M017": {
+      "id": "QST_ATLAS_M017",
+      "region": "R01",
+      "title": "손에 잡히는 첫 무기",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M017_01",
+          "region": "R01",
+          "cm": [
+            -52590.0,
+            625880.0,
+            -5035.26
+          ],
+          "name": "공용 제작대의 초급 무기 작업 자리 확인하기",
+          "action": "공용 제작대의 초급 무기 작업 자리 확인하기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M017_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M018": {
+      "id": "QST_ATLAS_M018",
+      "region": "R01",
+      "title": "풀이 먼저 움직이더라",
+      "markers": [
+        {
+          "id": "ANC_FIELD_R01_001_01",
+          "region": "R01",
+          "cm": [
+            -54503.6,
+            627290.5,
+            -5089.52
+          ],
+          "name": "울타리 바깥의 새싹볏용 세 마리를 처치하기",
+          "action": "울타리 바깥의 새싹볏용 세 마리를 처치하기",
+          "objectiveType": "Defeat",
+          "target": "MON_R01_001",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M019": {
+      "id": "QST_ATLAS_M019",
+      "region": "R01",
+      "title": "돌아오는 작은 발",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M019_01",
+          "region": "R01",
+          "cm": [
+            -54470.0,
+            627770.0,
+            -5103.08
+          ],
+          "name": "새싹볏용 도감과 펫 일감 확인 지점으로 가기",
+          "action": "새싹볏용 도감과 펫 일감 확인 지점으로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M019_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M020": {
+      "id": "QST_ATLAS_M020",
+      "region": "R01",
+      "title": "오늘 번 돈",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M020_01",
+          "region": "R01",
+          "cm": [
+            -54160.0,
+            628720.0,
+            -5117.91
+          ],
+          "name": "이장에게 일당을 확인할 정산대로 가기",
+          "action": "이장에게 일당을 확인할 정산대로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M020_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M021": {
+      "id": "QST_ATLAS_M021",
+      "region": "R01",
+      "title": "밭보다 먼저 손",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M021_01",
+          "region": "R01",
+          "cm": [
+            -43030.0,
+            613760.0,
+            -5289.17
+          ],
+          "name": "레온의 밭문 근처에서 닳은 괭이 자루를 살필 자리로 가기",
+          "action": "레온의 밭문 근처에서 닳은 괭이 자루를 살필 자리로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M021_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M022": {
+      "id": "QST_ATLAS_M022",
+      "region": "R01",
+      "title": "왕녀의 못 꾸러미",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_RES_NEW_R01_M01",
+          "region": "R01",
+          "cm": [
+            -52903.57,
+            625040.5,
+            -5035.26
+          ],
+          "name": "울타리 못에 쓸 황동빛 황철석을 채광하기",
+          "action": "울타리 못에 쓸 황동빛 황철석을 채광하기",
+          "objectiveType": "Collect",
+          "target": "ITM_NEW_R01_M01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M023": {
+      "id": "QST_ATLAS_M023",
+      "region": "R01",
+      "title": "손금에 맞춘 자루",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M023_01",
+          "region": "R01",
+          "cm": [
+            -53940.0,
+            617223.54,
+            -6324.32
+          ],
+          "name": "미레아의 목공대에서 손잡이 제작하기",
+          "action": "미레아의 목공대에서 손잡이 제작하기",
+          "objectiveType": "Craft",
+          "target": "RCP_NEW_WOOD_02",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M024": {
+      "id": "QST_ATLAS_M024",
+      "region": "R01",
+      "title": "진료 뒤 한 그릇",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M024_01",
+          "region": "R01",
+          "cm": [
+            -50420.0,
+            620260.0,
+            -5463.54
+          ],
+          "name": "세실의 진료소 앞 배식 자리로 가기",
+          "action": "세실의 진료소 앞 배식 자리로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M024_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M025": {
+      "id": "QST_ATLAS_M025",
+      "region": "R01",
+      "title": "호위 없는 산책길",
+      "markers": [
+        {
+          "id": "ANC_FIELD_R01_002_01",
+          "region": "R01",
+          "cm": [
+            -55400.0,
+            625640.0,
+            -5311.16
+          ],
+          "name": "복숭아귀용을 처치해 이벨의 산책길을 확보하기",
+          "action": "복숭아귀용을 처치해 이벨의 산책길을 확보하기",
+          "objectiveType": "Defeat",
+          "target": "MON_R01_002",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M026": {
+      "id": "QST_ATLAS_M026",
+      "region": "R01",
+      "title": "여왕님 말고 아델린",
+      "markers": [
+        {
+          "id": "ANC_R01_002_HOME",
+          "region": "R01",
+          "cm": [
+            -45679.7,
+            611048.8,
+            -5327.13
+          ],
+          "name": "아델린에게 장날 초대장 이야기 듣기",
+          "action": "아델린에게 장날 초대장 이야기 듣기",
+          "objectiveType": "Talk",
+          "target": "NPC_R01_002",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M027": {
+      "id": "QST_ATLAS_M027",
+      "region": "R01",
+      "title": "손 잡아도 되는 날",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M027_01",
+          "region": "R01",
+          "cm": [
+            -42645.0,
+            614135.0,
+            -5281.59
+          ],
+          "name": "레온의 손목 보호대를 맞춰 볼 자리로 가기",
+          "action": "레온의 손목 보호대를 맞춰 볼 자리로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M027_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M028": {
+      "id": "QST_ATLAS_M028",
+      "region": "R01",
+      "title": "좋아하는 사람한테도",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M028_01",
+          "region": "R01",
+          "cm": [
+            -42580.0,
+            613445.0,
+            -5279.83
+          ],
+          "name": "용사와 동료의 관계 이야기 자리로 가기",
+          "action": "용사와 동료의 관계 이야기 자리로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M028_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M029": {
+      "id": "QST_ATLAS_M029",
+      "region": "R01",
+      "title": "옛 장부의 집 번호",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M029_01",
+          "region": "R01",
+          "cm": [
+            -51290.0,
+            629640.0,
+            -5040.42
+          ],
+          "name": "폐허 마을의 옛 지번을 확인할 이장 집 쪽으로 가기",
+          "action": "폐허 마을의 옛 지번을 확인할 이장 집 쪽으로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M029_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M030": {
+      "id": "QST_ATLAS_M030",
+      "region": "R01",
+      "title": "같은 길을 아는 사람",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M030_01",
+          "region": "R01",
+          "cm": [
+            -51400.0,
+            628720.0,
+            -5035.26
+          ],
+          "name": "친구들과 이야기할 밭 물꼬 쪽으로 가기",
+          "action": "친구들과 이야기할 밭 물꼬 쪽으로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M030_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M031": {
+      "id": "QST_ATLAS_M031",
+      "region": "R02",
+      "title": "붉은 돌담 길",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M031_01",
+          "region": "R02",
+          "cm": [
+            -55405.68,
+            536706.47,
+            -6255.88
+          ],
+          "name": "폐허 마을 입구의 남쪽 돌문까지 이동하기",
+          "action": "폐허 마을 입구의 남쪽 돌문까지 이동하기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M031_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M032": {
+      "id": "QST_ATLAS_M032",
+      "region": "R02",
+      "title": "좁은 문 돌파",
+      "markers": [
+        {
+          "id": "ANC_FIELD_R02_002_01",
+          "region": "R02",
+          "cm": [
+            -65405.7,
+            534796.5,
+            -6240.0
+          ],
+          "name": "폐허 돌문을 지나는 일반룡을 처치하기",
+          "action": "폐허 돌문을 지나는 일반룡을 처치하기",
+          "objectiveType": "Defeat",
+          "target": "MON_R02_002",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M033": {
+      "id": "QST_ATLAS_M033",
+      "region": "R02",
+      "title": "들어 올리면 끊어질 것 같아",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M033_01",
+          "region": "R02",
+          "cm": [
+            -65225.68,
+            539796.47,
+            -6250.83
+          ],
+          "name": "서쪽 담 아래에서 빛바랜 목걸이를 회수하기",
+          "action": "서쪽 담 아래에서 빛바랜 목걸이를 회수하기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M033_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M034": {
+      "id": "QST_ATLAS_M034",
+      "region": "R02",
+      "title": "유리 틈의 흰꽃",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M034_01",
+          "region": "R02",
+          "cm": [
+            -55952.02,
+            535545.0,
+            -6208.42
+          ],
+          "name": "흰꽃 옆 타다 남은 지번 표지에 도착하기",
+          "action": "흰꽃 옆 타다 남은 지번 표지에 도착하기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M034_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M035": {
+      "id": "QST_ATLAS_M035",
+      "region": "R02",
+      "title": "두 사람이 같이 쓰던 이름",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M035_01",
+          "region": "R01",
+          "cm": [
+            -51610.0,
+            629565.0,
+            -5121.97
+          ],
+          "name": "이장 집에서 옛 거주 기록을 확인할 자리로 가기",
+          "action": "이장 집에서 옛 거주 기록을 확인할 자리로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M035_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M036": {
+      "id": "QST_ATLAS_M036",
+      "region": "R02",
+      "title": "줄 하나만 새로",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M036_01",
+          "region": "R01",
+          "cm": [
+            -52545.05,
+            626187.5,
+            -5035.26
+          ],
+          "name": "공용 작업터에서 목걸이의 임시 끈에 쓸 갈대실 만들기",
+          "action": "공용 작업터에서 목걸이의 임시 끈에 쓸 갈대실 만들기",
+          "objectiveType": "Craft",
+          "target": "RCP_NEW_SEW_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M037": {
+      "id": "QST_ATLAS_M037",
+      "region": "R02",
+      "title": "말이 닿을 때까지",
+      "markers": [
+        {
+          "id": "ANC_R01_008_HOME",
+          "region": "R01",
+          "cm": [
+            -42762.97,
+            613723.25,
+            -5244.73
+          ],
+          "name": "레온에게 빛바랜 목걸이를 전달하기",
+          "action": "레온에게 빛바랜 목걸이를 전달하기",
+          "objectiveType": "DeliverItem",
+          "target": "ITM_QST_R01_FADED_NECKLACE",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M038": {
+      "id": "QST_ATLAS_M038",
+      "region": "R02",
+      "title": "남아 있던 붉은 자국",
+      "markers": [
+        {
+          "id": "ANC_FIELD_R02_BOSS_001_01",
+          "region": "R02",
+          "cm": [
+            -16655.0,
+            487075.0,
+            -4224.59
+          ],
+          "name": "폐허 경계의 녹비늘 문지기를 처치하기",
+          "action": "폐허 경계의 녹비늘 문지기를 처치하기",
+          "objectiveType": "Defeat",
+          "target": "MON_R02_BOSS_001",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M039": {
+      "id": "QST_ATLAS_M039",
+      "region": "R02",
+      "title": "남의 이름을 적지 않는 장부",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M039_01",
+          "region": "R02",
+          "cm": [
+            -56272.5,
+            535812.22,
+            -6257.91
+          ],
+          "name": "폐허에서 집 번호를 정리할 장부 자리로 가기",
+          "action": "폐허에서 집 번호를 정리할 장부 자리로 가기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M039_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    },
+    "M040": {
+      "id": "QST_ATLAS_M040",
+      "region": "R02",
+      "title": "여기까지 데려와 줘서",
+      "markers": [
+        {
+          "id": "ANC_QST_ATLAS_M040_01",
+          "region": "R02",
+          "cm": [
+            -54988.49,
+            536879.28,
+            -6253.72
+          ],
+          "name": "폐허 마을 돌담을 나와 농로에 도착하기",
+          "action": "폐허 마을 돌담을 나와 농로에 도착하기",
+          "objectiveType": "Visit",
+          "target": "ANC_QST_ATLAS_M040_01",
+          "layer": "quest",
+          "state": "placed"
+        }
+      ]
+    }
+  }
+}

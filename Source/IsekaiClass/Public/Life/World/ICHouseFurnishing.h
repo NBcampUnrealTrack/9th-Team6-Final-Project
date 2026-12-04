@@ -16,7 +16,7 @@ class ISEKAICLASS_API AICHouseFurnishing : public AICInteractionActor
 public:
     AICHouseFurnishing();
     static bool Supports(EICHousePiece Kind);
-    void Configure(EICHousePiece Kind, const FTransform& Placement, const FTransform& Appearance);
+    void Configure(const FICHousePiece& Piece, const FTransform& Placement, const FTransform& Appearance);
     virtual bool TryInteract_Implementation(AICPlayerController* Controller) override;
     virtual FText GetInteractionText() const override;
     virtual void Tick(float DeltaTime) override;
@@ -35,6 +35,7 @@ private:
     FTransform InstalledPose;
     FTransform PlacementPose;
     EICHousePiece Kind = EICHousePiece::Decor;
+    FGuid PieceID;
     float MoveProgress = 0.f;
     float MoveStart = 0.f;
     float MoveEnd = 0.f;

@@ -26,7 +26,7 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Map") TSoftObjectPtr<UDataTable> LevelMapTable = TSoftObjectPtr<UDataTable>(FSoftObjectPath(TEXT("/Game/IsekaiClass/UI/Map/DT_IC_LevelMap.DT_IC_LevelMap")));
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Map") TSoftObjectPtr<UDataTable> PresentationTable;
     UFUNCTION(BlueprintCallable,Category="Map") bool RequestTravel(FName WarpID);
-    void SetSourcePortal(FName ID) { SourcePortal = ID; }
+    void SetSourcePortal(FName ID, bool bRevealDiscovery=false) { SourcePortal = ID; bRevealSourcePortal = bRevealDiscovery; }
     UFUNCTION(BlueprintPure,Category="Map") bool IsTraveling() const{return bTraveling;}
     UFUNCTION(BlueprintPure,Category="Map") bool IsConfirmingTravel() const{return bConfirming;}
     UFUNCTION(BlueprintPure,Category="Map") FVector2D WorldToMapUV(FVector Position) const;
@@ -60,6 +60,7 @@ private:
     FICMapPresentationRow Rules;
     UPROPERTY(Transient) TObjectPtr<UICAtlasMapView> AtlasView;
     FName SourcePortal;
+    bool bRevealSourcePortal=false;
     void MountAtlasView();
     void ChooseAtlasPortal(FName ID);
     FVector2D MinimapCenterUV=FVector2D(.5,.5);

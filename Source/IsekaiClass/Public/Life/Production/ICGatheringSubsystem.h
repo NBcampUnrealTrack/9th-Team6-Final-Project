@@ -4,6 +4,7 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Tickable.h"
 #include "InputCoreTypes.h"
+#include "Life/World/ICFishingCatch.h"
 #include "ICGatheringSubsystem.generated.h"
 
 class AICLifeActor;
@@ -46,6 +47,10 @@ private:
     FName GatheringPoint;
     double StartedAt = 0;
     double Duration = 5;
+    bool bAwaitingFishingLanding = false;
+    TOptional<FICFishingCatch> PendingFishingCatch;
+    double ReelStartedAt = 0.;
+    float ReelDuration = 1.7f;
     int32 DirectionsRemaining = 0;
     int32 DirectionsTotal = 0;
     int32 DirectionIndex = INDEX_NONE;
@@ -54,4 +59,6 @@ private:
     bool bSavedMouseCursor = false;
     void NextFishingDirection(double Now);
     void FinishActiveAction();
+    void BeginFishingReel();
+    void CompleteFishingReel();
 };

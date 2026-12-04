@@ -10,6 +10,7 @@
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "UObject/Package.h"
+#include "UObject/StrongObjectPtr.h"
 
 UVrmAssetListObject* UVrmImporterBPFunctionLibrary::ImportVRMFileWithOptions(
 	const FString& SourceFile,
@@ -33,7 +34,8 @@ UVrmAssetListObject* UVrmImporterBPFunctionLibrary::ImportVRMFileWithOptions(
 		return nullptr;
 	}
 
-	UVRM4UImporterFactory* Factory = NewObject<UVRM4UImporterFactory>();
+	// Mesh conversion can collect garbage while it still reads the factory's import options.
+	TStrongObjectPtr<UVRM4UImporterFactory> Factory(NewObject<UVRM4UImporterFactory>());
 	if (!Factory || !Factory->FactoryCanImport(FullSourceFile))
 	{
 		UE_LOG(LogVRM4UImporter, Error, TEXT("VRM4U: unsupported source file: %s"), *FullSourceFile);

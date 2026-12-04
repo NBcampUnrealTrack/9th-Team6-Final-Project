@@ -811,7 +811,7 @@ void AICPlayerController::ExecuteCombatInput(FName Action,int32 Slot)
         FICDefinitionResult Result;
         const auto* Skill=ASC->Definitions()?ASC->Definitions()->Find<FICSkillRow>(SkillID,Result):nullptr;
         if(!Skill) { Show(Result.Reason); return; }
-        if(Skill->TargetRules.Target==EICCombatTarget::LivingParty&&!Skill->TargetRules.bRequiresTarget)
+        if(Skill->IsPartySupport() || (Skill->TargetRules.Target==EICCombatTarget::LivingParty&&!Skill->TargetRules.bRequiresTarget))
         { const auto Cast=ASC->RequestAction(Action,SkillID,nullptr); if(!Cast.bSuccess)Show(Cast.Reason); return; }
         if(Skill->Purpose!=EICSkillPurpose::Attack&&Skill->Purpose!=EICSkillPurpose::Utility)
         { BeginSkillTarget(Caster,SkillID); return; }

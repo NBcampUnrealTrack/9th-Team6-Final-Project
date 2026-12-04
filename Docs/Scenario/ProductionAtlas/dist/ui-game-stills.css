@@ -1,4 +1,5 @@
 .ui-game-stills > .ui-mockup:first-child { grid-column: 1 / -1; }
+.ui-game-stills .ui-mockup img { background: #777; }
 .ui-game-stills > .ui-mockup:first-child img {
   width: 100%;
   height: auto;

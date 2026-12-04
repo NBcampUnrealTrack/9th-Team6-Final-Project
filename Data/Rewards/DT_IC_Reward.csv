@@ -74,3 +74,4 @@ RWD_LEON_IBEL_02,(),20,(),(),RejectAll,RWD_LEON_IBEL_02,,,(GameplayTags=),1,Fals
 RWD_LEON_IBEL_03,(),35,(),(),RejectAll,RWD_LEON_IBEL_03,,,(GameplayTags=),1,False,False
 RWD_LEON_FARM_FINALE,(),60,(),(),RejectAll,RWD_LEON_FARM_FINALE,,,(GameplayTags=),1,False,False
 RWD_CAMPAIGN_M09,(),60,(),(),RejectAll,RWD_CAMPAIGN_M09,,,(GameplayTags=),1,False,False
+RWD_ATLAS_M033_NECKLACE,"((ItemID=""ITM_QST_R01_FADED_NECKLACE"",Count=1))",0,(),(),RejectAll,RWD_ATLAS_M033_NECKLACE,,,(GameplayTags=),1,False,False

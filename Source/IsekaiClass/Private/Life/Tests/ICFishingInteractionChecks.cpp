@@ -11,21 +11,25 @@
 #include "NPC/Character/ICNPCBase.h"
 #include "Life/World/ICLifeActor.h"
 #include "Life/World/ICFishingLine.h"
+#include "Life/World/ICFishingWaterArea.h"
 #include "Life/Production/ICGatheringSubsystem.h"
 #include "Life/Production/ICPlayerLifeComponent.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Data/Rows/Life/ICFishRow.h"
 #include "Time/ICTimeSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "InputMappingContext.h"
 #include "Inventory/Actors/ICChestPresentationComponent.h"
 #include "NPC/World/ICNPCContainerActor.h"
 #include "NPC/LifeObject/ICLifeObjectActor.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "UI/Dialogue/ICNPCDialogueWidget.h"
 #include "UI/Framework/ICInputPresentation.h"
 #include "Editor.h"
@@ -83,9 +87,39 @@ bool FICFishingLandingCheck::RunTest(const FString&)
     TestFalse(TEXT("Retired fishing command cannot cast"), F.Gather->IsGathering());
     F.PC->HandleInputCommand(EICInputCommand::Interact,0);
     if(!TestTrue(TEXT("F starts a long cast farther than F interaction distance"),F.Gather->IsGathering()))return false;
-    auto* Line=F.Pawn->LifeActions->GetFishingLine();TestTrue(TEXT("Real rod line and float are valid"),Line&&Line->HasValidLanding());
-    F.Step(19.9);TestEqual(TEXT("No reward before twenty seconds"),F.FishCount(),0);TestTrue(TEXT("Fishing remains active"),F.Gather->IsGathering());
-    F.Step(.1);TestEqual(TEXT("One fish after twenty seconds"),F.FishCount(),1);TestFalse(TEXT("Gauge closes on completion"),F.Gather->IsGathering());TestNull(TEXT("Rod line is removed on completion"),F.Pawn->LifeActions->GetFishingLine());
+    auto* Line=F.Pawn->LifeActions->GetFishingLine();
+    if (!TestTrue(TEXT("Rod and float are valid during the cast"),Line&&Line->HasValidLanding())) return false;
+    F.Step(.1);
+    TestFalse(TEXT("The float starts above the water"),Line->HasLanded());
+    TestEqual(TEXT("Bite progress is zero during the cast"),F.Gather->GetProgress(),0.f);
+    F.Step(5.);
+    if (!TestTrue(TEXT("The float reaches the water"),F.Gather->IsGathering()&&Line->HasLanded())) return false;
+    F.Step(19.9+Line->GetLandedAt()-5.1);
+    TestEqual(TEXT("No reward before twenty seconds on the water"),F.FishCount(),0);
+    TestTrue(TEXT("Fishing remains active"),F.Gather->IsGathering());
+    F.Step(.11);
+    if (!TestTrue(TEXT("The completed wait starts reeling"),Line->IsReeling())) return false;
+    auto* Hooked=Line->HookedFishMesh.Get();
+    if (!TestTrue(TEXT("The fish appears on the line"),Hooked&&Hooked->GetSkeletalMeshAsset())) return false;
+    auto* Species=Hooked->GetSkeletalMeshAsset();
+    Line->Tick(0.f);
+    const FVector Water=Line->FloatMesh->GetComponentLocation();
+    F.Step(.6);
+    Line->Tick(0.f);
+    TestTrue(TEXT("The float lifts the fish out of the water"),Line->FloatMesh->GetComponentLocation().Z>Water.Z+45.);
+    TestEqual(TEXT("Reeling has to finish before the item is granted"),F.FishCount(),0);
+    F.Step(1.2);
+    TestEqual(TEXT("One fish is awarded after reeling"),F.FishCount(),1);
+    bool bMatchingReward=false;
+    for (const auto& Entry : Point->FishSelections)
+    {
+        const auto* Fish=F.GI->GetSubsystem<UICDefinitionSubsystem>()->Find<FICFishRow>(Entry.FishID,R);
+        if (Fish && Fish->SkeletalMesh.LoadSynchronous()==Species && F.Pawn->Inventory->CountItem(Fish->ItemID)>0)
+            bMatchingReward=true;
+    }
+    TestTrue(TEXT("The rewarded fish matches the hooked species"),bMatchingReward);
+    TestFalse(TEXT("Gauge closes on completion"),F.Gather->IsGathering());
+    TestNull(TEXT("Rod line is removed on completion"),F.Pawn->LifeActions->GetFishingLine());
     F.PC->HandleInputCommand(EICInputCommand::Interact,0);TestTrue(TEXT("No cooldown: F immediately starts next cast"),F.Gather->IsGathering());
     F.Step(5);F.PC->HandleInputCommand(EICInputCommand::Interact,0);F.Step(25);
     TestFalse(TEXT("Second F cancels rather than restarting"),F.Gather->IsGathering());TestEqual(TEXT("Canceled cast grants no fish"),F.FishCount(),1);
@@ -149,9 +183,56 @@ bool FICHiddenFishingRegionsCheck::RunTest(const FString&)
     F.PC->HandleInputCommand(EICInputCommand::Interact,0);TestTrue(TEXT("F starts fishing on the hidden additional region"),F.Gather->IsGathering());
     auto* Line=F.Pawn->LifeActions->GetFishingLine();
     if(TestNotNull(TEXT("Shallow shore cast owns a fishing line"),Line))TestTrue(TEXT("Line float rests on real water"),Line->GetLandingPoint().Equals(Landing,.1f));
-    F.Step(20);TestEqual(TEXT("Hidden additional region grants the normal catch"),F.FishCount(),1);
+    F.Step(25);F.Step(1.8);
+    TestEqual(TEXT("Hidden additional region grants the normal catch"),F.FishCount(),1);
     Water->SetActorLocation((Camera+Target)*.5);WaterBox->SetBoxExtent(FVector(80,80,200));
     TestNull(TEXT("A real obstacle before the float still blocks casting"),F.Pawn->LifeActions->ResolveFishingCast(Landing));
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICFishingWaterAreaCheck, "IC.Life.Fishing.SurveyedWaterAndLava",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICFishingWaterAreaCheck::RunTest(const FString&)
+{
+    ICFishingChecks::FSession F;
+    const FTransform Transform = FTransform::Identity;
+    auto* Area = F.World->SpawnActorDeferred<AICFishingWaterArea>(AICFishingWaterArea::StaticClass(), Transform);
+    Area->DefinitionID = TEXT("FPT_WATER_R17_A");
+    FICFishingWaterPatch Patch;
+    Patch.Outline = {{-200,-200}, {200,-200}, {200,200}, {-200,200}};
+    Patch.SurfaceHeight = 50;
+    Patch.bClipToLandscape = false;
+    Area->Patches = {Patch, Patch};
+    Area->FinishSpawning(Transform);
+    if (!Area->HasActorBegunPlay()) Area->DispatchBeginPlay();
+
+    TestTrue(TEXT("Lava area does not need catch weights to apply damage"), Area->IsActorTickEnabled());
+    TestFalse(TEXT("The new area has no active catch table"), Area->HasCatchTable());
+    FVector Landing;
+    TestTrue(TEXT("Cast crosses the authored surface"), Area->ResolveFishingLanding({0,0,250}, {0,0,-1}, Landing));
+    TestEqual(TEXT("Cast lands at the authored height"), Landing.Z, 50.0);
+    TestFalse(TEXT("An adjacent dry position is outside the water"), Area->ContainsFishingLanding({201,0,50}));
+
+    auto* Ability = F.Pawn->GetICAbilitySystem();
+    const float Before = Ability->Capture().HP;
+    const double HalfHeight = F.Pawn->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    F.Pawn->SetActorLocation({0,0,HalfHeight+100});
+    Area->Tick(0.01f);
+    F.Pawn->SetActorLocation({350,0,HalfHeight+45});
+    Area->Tick(0.01f);
+    TestEqual(TEXT("A player above or beside lava takes no damage"), Ability->Capture().HP, Before);
+    F.Pawn->SetActorLocation({0,0,HalfHeight+45});
+    Area->Tick(0.01f);
+    Area->Tick(0.02f);
+    TestEqual(TEXT("Overlapping lava surfaces deal a single 1000 HP per second"), Ability->Capture().HP, Before-30.f);
+
+    FICFishingSelectionEntry NightFish;
+    NightFish.Weight = 7;
+    NightFish.OpensAtMinute = 1200;
+    NightFish.ClosesAtMinute = 240;
+    TestEqual(TEXT("Overnight species contributes its weight before midnight"), NightFish.ActiveWeight(1300), 7.0);
+    TestEqual(TEXT("Overnight species contributes its weight after midnight"), NightFish.ActiveWeight(120), 7.0);
+    TestEqual(TEXT("Overnight species has zero weight outside its hours"), NightFish.ActiveWeight(600), 0.0);
     return !HasAnyErrors();
 }
 

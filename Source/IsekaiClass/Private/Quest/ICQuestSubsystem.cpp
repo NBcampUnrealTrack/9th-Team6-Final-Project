@@ -13,6 +13,8 @@
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Subsystems/SubsystemCollection.h"
 #include "Time/ICTimeSubsystem.h"
+#include "UI/Framework/ICText.h"
+#include "World/ICAtlasCatalog.h"
 #include "World/State/ICWorldStateSubsystem.h"
 
 namespace
@@ -75,6 +77,48 @@ bool UICQuestSubsystem::CommitQuestState(const FICWorldState& Candidate, FGuid T
     return true;
 }
 
+namespace
+{
+const FName VillageLoanPayments(TEXT("VILLAGE_LOAN_PAYMENTS"));
+const FName RoyalCityChapter(TEXT("QST_MAIN_R05_ARRIVAL"));
+constexpr int32 VillageLoanInstallment = 1000;
+constexpr int32 VillageLoanInstallments = 10;
+}
+
+int32 UICQuestSubsystem::GetVillageLoanBalance(const FICWorldState& World)
+{
+    const int32 Payments = FMath::Clamp(World.ProgressionStages.FindRef(VillageLoanPayments), 0, VillageLoanInstallments);
+    return (VillageLoanInstallments - Payments) * VillageLoanInstallment;
+}
+
+bool UICQuestSubsystem::IsVillageLoanBlockingStory(const FICWorldState& World)
+{
+    const auto* Chapter = World.Quests.Find(RoyalCityChapter);
+    return Chapter && Chapter->bCompleted && GetVillageLoanBalance(World) > 0;
+}
+
+bool UICQuestSubsystem::PayVillageLoan(AICPlayerController& Player)
+{
+    if (!State || Player.GetWorldState() != State || !State->FlushParticipants()) return false;
+    auto Next = State->ExportState();
+    const int32 Balance = GetVillageLoanBalance(Next);
+    if (!Next.bPlayerCreated || Balance <= 0) return false;
+    if (Next.Gold < VillageLoanInstallment)
+    {
+        Player.ShowLocalized(ICText::Get(TEXT("VillageLoanInsufficient")));
+        return false;
+    }
+    Next.Gold -= VillageLoanInstallment;
+    ++Next.ProgressionStages.FindOrAdd(VillageLoanPayments);
+    if (!State->CommitGameplayTransaction(Next, FGuid::NewGuid())) return false;
+    Player.SetGold(State->ExportState().Gold);
+    EvaluateQuests();
+    Player.ShowLocalized(Balance == VillageLoanInstallment ? ICText::Get(TEXT("VillageLoanPaid"))
+        : FText::Format(ICText::Get(TEXT("VillageLoanRemaining")), FText::AsNumber(Balance - VillageLoanInstallment)));
+    Player.AutoSavePlayer();
+    return true;
+}
+
 bool UICQuestSubsystem::CanAccept(const FICQuestRow& Definition, const FICWorldState& World) const
 {
     if (!World.bPlayerCreated)
@@ -82,6 +126,8 @@ bool UICQuestSubsystem::CanAccept(const FICQuestRow& Definition, const FICWorldS
         return false;
     }
     if (!Definition.TradeCargo.IsNull() && !GetActiveTradeQuest().IsNone()) return false;
+    if (Definition.QuestType == EICQuestType::Main && GetVillageLoanBalance(World) > 0)
+        if (const auto* Region = ICAtlas::Region(Definition.RegionID); Region && Region->Order > 5) return false;
     if (const FICQuestState* Existing = World.Quests.Find(Definition.ID))
     {
         if ((Existing->bAccepted && !Existing->bCompleted)
@@ -790,10 +836,28 @@ void UICQuestSubsystem::EvaluateQuests()
     IsBaselineReady = true;
 }
 
+FName UICQuestSubsystem::GetTrackedQuestID(const FICWorldState& World)
+{
+    FName Selected = NAME_None;
+    double SelectedTime = 0;
+    for (const auto& Entry : World.Quests)
+    {
+        if (!IsRunningQuest(Entry.Value)) continue;
+        if (Selected.IsNone() || Entry.Value.AcceptedAtGameMinute > SelectedTime
+            || (Entry.Value.AcceptedAtGameMinute == SelectedTime && Entry.Key.LexicalLess(Selected)))
+        {
+            Selected = Entry.Key;
+            SelectedTime = Entry.Value.AcceptedAtGameMinute;
+        }
+    }
+    return Selected;
+}
+
 int32 UICQuestSubsystem::GetNPCQuestMarker(FName NPCID) const
 {
     if (!Definitions || !State || NPCID.IsNone()) return 0;
     const auto World = State->ExportState();
+    const FName TrackedQuest = GetTrackedQuestID(World);
     if(const auto* NPC=World.Characters.Find(NPCID);NPC&&NPC->IsDowned())return 0;
     FICDefinitionResult NPCResult;const auto* NPCDefinition=Definitions->Find<FICNPCRow>(NPCID,NPCResult);
     TArray<FName> IDs; Definitions->GetDefinitionIDs(EICDefinitionType::Quest, IDs);
@@ -803,7 +867,7 @@ int32 UICQuestSubsystem::GetNPCQuestMarker(FName NPCID) const
         FICDefinitionResult Result; const auto* Quest = Definitions->Find<FICQuestRow>(ID, Result);
         if (!Quest) continue;
         const auto* Progress = World.Quests.Find(ID);
-        if (Progress && Progress->bAccepted && Progress->bStarted && !Progress->bCompleted && !Progress->bAbandoned)
+        if (ID == TrackedQuest && Progress)
         {
             const bool Ready=AreQuestObjectivesReady(ID);
             if (Quest->TurnInNPCID == NPCID && Ready) return 2;

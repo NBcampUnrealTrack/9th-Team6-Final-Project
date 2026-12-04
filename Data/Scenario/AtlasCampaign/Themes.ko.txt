@@ -1,0 +1,21 @@
+# 테마|등급 작업대|소재|SampleLevel 팩
+시골의 아침|I|느릅나무 판재·갈대실·밀짚|DreamscapeSeries
+농사 출하마당|I|둑밀 짚·판재·철 경첩|DreamscapeSeries
+담꽃 폐허 복원|II|풍화 석재·흰꽃 염료·떡갈 판재|Stylized_Ruins
+초원 염색공방|II|황토 점토·양털·초원 염료|PureNature_Savanna
+참나무 숲집|I|참나무 판재·고사리 직물·수지|PureNature_Redwood
+빈 마을 숲벽|II|유채 기름·이끼색 직조천·잔가지|PureNature_FantasyForest
+영주성 장미관|III|절삭석·장미 염료·황동 판|Medieval_Castle
+왕도 장부방|II|거친 판재·청회 안감·맑은 유리|Medieval_Village
+해양도시 조개등|II|해송 판재·조개 상감·코발트 기와|Zenscape_Island
+외항 창고|I|소금 바랜 판재·방수천·철 고리|PureNature_Islands
+산등성이 초소|II|능선 석재·전나무 판재·방풍천|PureNature_Mountains
+정글 빗소리 숙소|II|카폭 판재·우림 섬유·수지|PureNature_Jungle
+돌수로 회랑|III|유적 석재·홍옥 인장광·연잎 염료|Lost_Temple
+논밭 대숲집|I|대나무 부재·볏짚·황철모래|Asian_Village
+무림 죽림 서재|III|대나무 부재·청죽 벽옥·검운석|PureNature_AsianValley
+설원 난롯가|II|전나무 판재·양털·석분|PureNature_Glacier
+설산 바람막이|III|내한 유리·서리봉합쇠·방풍천|PureNature_Mountains
+협곡 현무암 마감|III|검정유리·내열석·내열 봉인틀|PureNature_Volcano
+고향 장작문|I|참나무 판재·녹철정·돌벽|Medieval_House
+십인의 저녁집|III|방수띠·조개 상감·장미 직물|DreamscapeSeries

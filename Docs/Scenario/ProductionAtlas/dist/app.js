@@ -39,11 +39,11 @@
   const skillPlan=window.SKILL_LIBRARY;
   const skillsById=new Map(skillPlan.skills.map(skill=>[skill.id,skill]));
   const skillVideos=new Map((window.SKILL_VIDEO_REVIEW||[]).map(skill=>[skill.id,skill]));
-  const skillPlayback='../../../../Saved/SkillVideoReview/스킬_100개_재생목차.html';
-  const storyFile='../../메인스토리_전면개편_기준.md';
-  const questsFile='../../개편_퀘스트와_시네마틱.md';
-  const rosterFile='../../NPC_최종명단.md';
-  const progressionFile='../../../Combat/제작_무기와_펫_성장_기준.md';
+  const skillPlayback='file:///C:/Users/20ori/Desktop/IsekaiClass/Saved/SkillVideoReview/스킬_100개_재생목차.html';
+  const storyFile='file:///C:/Users/20ori/Desktop/IsekaiClass/Docs/Scenario/메인스토리_전면개편_기준.md';
+  const questsFile='file:///C:/Users/20ori/Desktop/IsekaiClass/Docs/Scenario/개편_퀘스트와_시네마틱.md';
+  const rosterFile='file:///C:/Users/20ori/Desktop/IsekaiClass/Docs/Scenario/NPC_최종명단.md';
+  const progressionFile='file:///C:/Users/20ori/Desktop/IsekaiClass/Docs/Combat/제작_무기와_펫_성장_기준.md';
   const roleUpdates=new Map(Object.entries(story.cast));
   for(const route of companions.routes)roleUpdates.set(route.atlas,[route.name,'레온의 성인 동료',route.motive]);
   for(const lead of story.leads)roleUpdates.set(lead.id,[d.npcs.find(npc=>npc.id===lead.id).name,'고등학교 반친구 · '+lead.type,lead.arc]);
@@ -68,17 +68,16 @@
   const recipes=new Map(craftingRecipes.map(r=>[r.id,r]));
   const resources=new Map(catalog.production.map(r=>[r.id,r]));
   const monsters=new Map([...d.monsters,...d.bosses].map(m=>[m.id,m]));
-  const titles={'content-plan':'콘텐츠 추가',plan:'진행 기준',npc:'NPC',romance:'로맨스 본편',story:'시나리오',world:'제작·배치',combat:'몬스터·성장',production:'생산',recipes:'아이템 제작법',skills:'스킬 라이브러리',icons:'인벤토리 아이콘','game-ui':'게임 UI 구조 시안'};
-  const categoryFor={'content-plan':'content-plan',world:'world',plan:'story',story:'story',romance:'story',npc:'characters','game-ui':'interface',
+  const titles={plan:'진행 기준',npc:'NPC',romance:'로맨스 본편',story:'시나리오',world:'제작·배치',combat:'몬스터·성장',production:'생산',recipes:'아이템 제작법',skills:'스킬 라이브러리',icons:'인벤토리 아이콘','game-ui':'게임 UI 구조 시안'};
+  const categoryFor={world:'world',plan:'story',story:'story',romance:'story',npc:'characters','game-ui':'interface',
     production:'life',recipes:'life',icons:'life',combat:'combat',skills:'combat'};
   const categoryMenus={
-    'content-plan':[['content-plan','전체'],...window.ATLAS_CONTENT_PLAN.groups.map(({id,label})=>[`content-plan/${id}`,label])],
-    world:[['world','전체 지도']],
-    story:[['plan','스토리']],
-    characters:[['npc','캐릭터']],
-    interface:[['game-ui','시안']],
-    life:[['production/grades','등급 기준'],...Object.entries(window.ATLAS_LIFE_REBUILD.tracks).map(([id,{name}])=>[`production/${id}`,name]),['production/build','건축']],
-    combat:[['combat/field','지역 난이도'],['combat/monsters','일반 몬스터'],['combat/boss','보스'],
+    world:[['world','전체 지도'],['world/quests','퀘스트 지도'],['world/life','생활 지도'],['world/treasure','보물 지도']],
+    story:[['plan','오프닝 플레이'],['story/questbook','퀘스트 1,500개'],['story/cinematics','시네마틱']],
+    characters:[['npc','캐릭터 설정']],
+    interface:[['game-ui','UI 개편'],['game-ui/preview','기존 시안']],
+    life:[['production/journal','생활 수첩'],['production/grades','등급 기준'],...Object.entries(window.ATLAS_LIFE_REBUILD.tracks).filter(([id])=>id!=='alchemy').map(([id,{name}])=>[`production/${id}`,name]),['production/build','건축'],['production/achievements','업적']],
+    combat:[['combat/design','성장·배치'],['combat/field','지역 난이도'],['combat/monsters','일반 몬스터'],['combat/boss','보스'],
       ['combat/stats','스탯'],['combat/weapons','제작 무기'],['combat/pets','펫'],['skills','스킬']]
   };
   const sceneTypes={main:'메인',friend:'반친구 연계',side:'독립 서브',cin:'시네마틱'};
@@ -315,7 +314,7 @@
   function showRomance(){
     const leads=activeRomanceLeads();
     const options=leads.map(lead=>[lead.id,roster.get(lead.id).name]);
-    view.innerHTML=section('플레이어 로맨스','플레이어를 선택하면 같은 반 연애 대상 다섯 명과 개별 장면을 볼 수 있습니다.',`<a class="ghost" href="../../플레이어_로맨스_개정안.md">로맨스 개편안 보기</a>`)
+    view.innerHTML=section('플레이어 로맨스','플레이어를 선택하면 같은 반 연애 대상 다섯 명과 개별 장면을 볼 수 있습니다.',`<a class="ghost" href="file:///C:/Users/20ori/Desktop/IsekaiClass/Docs/Scenario/플레이어_로맨스_개정안.md">로맨스 개편안 보기</a>`)
       +playerChoiceButtons()
       +`<div class="romance-cast">${leads.map(lead=>{
         const followUp=story.romanceFollowUps[lead.id];
@@ -341,8 +340,8 @@
     const j=catalog.jungle;
     return `<article class="box jungle-board"><a href="${clean(j.image)}" target="_blank" rel="noopener"><img src="${clean(j.image)}" alt="정글 맵의 붉은 석단과 중앙 계단"></a><div><h3>${clean(j.title)}</h3><p>${clean(j.summary)}</p><p><strong>이동 후보</strong> ${clean(j.path)}</p><p class="ref">${clean(j.note)}</p></div></article>`;
   }
-  const worldFile='../../../World/L_NewOpenWorld_지역_기획.md';
-  const worldMapAssets='../../../../Content/IsekaiClass/UI/Map/Source/L_NewOpenWorld/';
+  const worldFile='file:///C:/Users/20ori/Desktop/IsekaiClass/Docs/World/L_NewOpenWorld_지역_기획.md';
+  const worldMapAssets='file:///C:/Users/20ori/Desktop/IsekaiClass/Content/IsekaiClass/UI/Map/Source/L_NewOpenWorld/';
   const gatePair=gate=>`${gate.from}–${gate.to}`;
   function terrainPhoto(zone){
     const photo=window.ATLAS_NPC_ROUTES?.[zone.id.replace(/^R([1-9])$/, 'R0$1')]?.photo;
@@ -359,13 +358,24 @@
       const path=region.rings.map(ring=>'M'+ring.map(([u,v])=>`${(u*width).toFixed(1)},${(v*height).toFixed(1)}`).join('L')+'Z').join(' ');
       return `<path class="terrain-boundary${region.id===active?' selected':''}" d="${path}" fill-rule="evenodd"></path>`;
     }).join('');
-    const routes=WORLD_ROUTES.paths.map(points=>`<polyline class="terrain-route" points="${points.map(point=>point.join(',')).join(' ')}"></polyline>`).join('');
+    const roads = window.ATLAS_QUEST_ROADS;
+    const routes = roads ? `<path class="terrain-quest-road" d="${roads}"></path>`
+      : WORLD_ROUTES.paths.map(points=>`<polyline class="terrain-route" points="${points.map(point=>point.join(',')).join(' ')}"></polyline>`).join('');
+    const waters = (window.ATLAS_FISHING_WATERS ?? []).filter(area => area.point);
+    const waterOutlines = waters.map(area =>
+      `<path class="terrain-water" data-water-color="${clean(area.color)}" d="${area.paths.join(' ')}"></path>`).join('');
+    const waterPins = waters.map(area => {
+      const [x, y] = area.point;
+      const label = clean(`${area.region} 수역 ${area.letter} · ${area.name}`);
+      return `<a class="terrain-water-pin" data-water-color="${clean(area.color)}" href="#production/fish/${area.region}"
+        style="left:${x/width*100}%;top:${y/height*100}%" aria-label="${label}" title="${label}">${area.letter}</a>`;
+    }).join('');
     const locations=areas.map(({id,anchor:[u,v]})=>{
       const name=clean(terrain.byId.get(id).name);
       return `<a class="terrain-pin" href="#world/map/${id}" style="left:${u*100}%;top:${v*100}%" aria-label="${name}" title="${name}"${id===active?' aria-current="location"':''}>${id}</a>`;
     }).join('');
     return `<div class="terrain-map-scroll"><div class="terrain-map" aria-label="L_NewOpenWorld 지면 조사 지도">
-      <svg viewBox="0 0 ${width} ${height}" aria-hidden="true">${boundaries}${routes}</svg>${locations}</div></div>`;
+      <svg viewBox="0 0 ${width} ${height}" aria-hidden="true">${boundaries}${routes}${waterOutlines}</svg>${locations}${waterPins}</div></div>`;
   }
   function gateCards(){
     return `<div class="world-gates">${terrain.gates.map(gate=>
@@ -378,15 +388,16 @@
     const lifeRegionHTML=id=>{
       const area=window.ATLAS_LIFE_REBUILD.regions.find(entry=>entry.id===id.replace(/^R(\d)$/,'R0$1'));
       if(!area)return '';
+      const waters = (window.ATLAS_FISHING_WATERS ?? []).filter(water => water.region === area.id);
       return `<h3>${clean(area.name)}</h3><p>${clean(area.terrain)}</p><div class="actions">
         <a class="ghost" href="#production/gather/${area.id}">채집 ${area.resources.length}종</a>
         <a class="ghost" href="#production/mine/${area.id}">채광 ${area.minerals.length}종</a>
         <a class="ghost" href="#production/farm/${area.id}">작물 ${area.growth.length}종</a>
         <a class="ghost" href="#production/cook/${area.id}">요리 ${area.foods.length}종</a>
-        ${area.fishing?`<a class="ghost" href="#production/fish/${area.id}">낚시 1곳</a>`:''}
+        ${waters.length?`<a class="ghost" href="#production/fish/${area.id}">낚시 수역 ${waters.length}곳</a>`:''}
         </div>`;
     };
-    view.innerHTML=section('L_NewOpenWorld · 세계지도','지도 위 마을을 누르면 해당 지역의 생활 콘텐츠를 볼 수 있습니다.','')
+    view.innerHTML=section('L_NewOpenWorld · 세계지도','실측 지도에서 퀘스트 안내 경로와 낚시 수역을 확인할 수 있습니다.','')
       +`<div class="world-map-detail"><section class="box"><h3>세계지도</h3><div id="atlas-world-map"></div></section>
       <article class="box" id="atlas-map-detail">${lifeRegionHTML(zone.id)}</article></div>`;
     mountAtlasWorldMap(el('atlas-world-map'),{
@@ -394,7 +405,7 @@
         bordered:`${worldMapAssets}Settlement_Contour_Western_Layout.png`,
         borderless:`${worldMapAssets}Settlement_Contour_Western_Layout_No_Borders.png`,
       },
-      activeId:zone.id, renderSurvey:terrainMap,
+      activeId:zone.id, renderSurvey:terrainMap, startWithSurvey:location.hash.endsWith('/waters'),
       onSelect(id){
         filters.world.terrain=id;
         history.replaceState(null,'',`#world/map/${id}`);
@@ -1347,6 +1358,12 @@ return `<section class="box cut-reference"><h3>의상·신발 제작 참고</h3>
   function show(){
     const which=tab();
     const [,detail,zone,topic,entry]=location.hash.slice(1).split('/');
+    const route=window.ICAtlasCampaign.resolve(which,detail,zone,topic,entry);
+    if(route){
+      setAtlasNavigation(which,detail,route.active);
+      window.ICAtlasCampaign.render(view,route);
+      return;
+    }
     if(['production','recipes','icons'].includes(which)){
       const legacy={crop:'farm',ore:'mine',assets:'gather'};
       const track=which==='recipes'?(detail==='food'?'cook':'craft'):
@@ -1365,7 +1382,6 @@ return `<section class="box cut-reference"><h3>의상·신발 제작 참고</h3>
     const questView=which==='story'&&(detail==='questbook'||detail==='quests'&&!cinema);
     const localRecipes=which==='recipes'&&detail!=='legacy';
     let active=which;
-    if(which==='content-plan'&&window.ATLAS_CONTENT_PLAN.groups.some(group=>group.id===detail))active=`content-plan/${detail}`;
     if(which==='npc'&&(detail==='designs'||detail==='model'))Object.assign(filters.npc,{region:'',q:'',role:'',job:'',page:0});
     if(which==='npc'&&['classmates','designs','model'].includes(detail))active=detail==='model'?'npc/designs':`npc/${detail}`;
     if(which==='npc'&&detail==='candidates')active='npc/candidates';
@@ -1417,7 +1433,7 @@ return `<section class="box cut-reference"><h3>의상·신발 제작 참고</h3>
       return;
     }
     const worldView={dragons:showDragonWorld,candidates:showWorldCandidates,ending:showTrueEnding,legacy:showWorldView};
-    ({'content-plan':()=>window.renderAtlasContentPlan(view,detail,clean),plan:showPlan,npc:detail==='candidates'?()=>window.renderAtlasCastCandidates(view,modalOpen,zone,topic,entry):detail==='classmates'?showClassmateArt:showNpcView,romance:showRomance,
+    ({plan:showPlan,npc:detail==='candidates'?()=>window.renderAtlasCastCandidates(view,modalOpen,zone,topic,entry):detail==='classmates'?showClassmateArt:showNpcView,romance:showRomance,
       story:questView?showQuestBook:cinema?showCampaignView:['travel','companions'].includes(detail)?showTravelView:showPlan,
       world:worldView[detail]??showTerrainWorld,combat:showCombatView,
       production:detail==='assets'&&assetReview?()=>window.renderAtlasAssetReview(view,modalOpen,zone,clean,topic):showProduction,recipes:localRecipes?showEconomy:showRecipes,skills:showSkills,icons:showIcons,

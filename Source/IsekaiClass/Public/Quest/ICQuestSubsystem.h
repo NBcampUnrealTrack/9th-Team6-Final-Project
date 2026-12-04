@@ -44,6 +44,12 @@ public:
     /** 0: none, 1: available quest, 2: current quest objective/turn-in. */
     UFUNCTION(BlueprintPure, Category="IC|Quest") int32 GetNPCQuestMarker(FName NPCID) const;
 
+    /** Resolve one tracked quest consistently, including saves with multiple started quests. */
+    static FName GetTrackedQuestID(const FICWorldState& World);
+    static int32 GetVillageLoanBalance(const FICWorldState& World);
+    static bool IsVillageLoanBlockingStory(const FICWorldState& World);
+    bool PayVillageLoan(class AICPlayerController& Player);
+
     /** Dedicated dialogue for an unfinished Talk objective in a started quest, or None. */
     UFUNCTION(BlueprintPure, Category="IC|Quest")
     FName GetNPCObjectiveDialogue(FName NPCID) const;

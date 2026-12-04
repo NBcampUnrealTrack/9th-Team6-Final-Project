@@ -19,6 +19,7 @@
 #include "Settings/ICGameUserSettings.h"
 #include "Time/ICTimeSubsystem.h"
 #include "UI/Framework/ICFrontendLayout.h"
+#include "UI/Framework/ICText.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "World/ICAtlasCatalog.h"
 #include "World/State/ICWorldStateSubsystem.h"
@@ -113,6 +114,11 @@ void UICPetActivitiesWidget::NativeOnInitialized()
     SecondaryButton = MakeButton(Caption, FText::GetEmpty(), FLinearColor(.16f, .24f, .33f));
     SecondaryLabel = Caption;
     SecondaryButton->OnClicked.AddUniqueDynamic(this, &ThisClass::Secondary);
+    CareButton = MakeButton(Caption, ICText::Get(TEXT("PetCareButton")), FLinearColor(.16f, .24f, .33f));
+    CareButton->OnClicked.AddUniqueDynamic(this, &ThisClass::Care);
+    FarmButton = MakeButton(Caption, FText::GetEmpty(), FLinearColor(.16f, .24f, .33f));
+    FarmLabel = Caption;
+    FarmButton->OnClicked.AddUniqueDynamic(this, &ThisClass::FarmWork);
     CloseButton = MakeButton(Caption, Text(TEXT("닫기")), FLinearColor(.16f, .24f, .33f));
     CloseButton->OnClicked.AddUniqueDynamic(this, &ThisClass::Close);
     Add(Feedback);
@@ -193,6 +199,7 @@ void UICPetActivitiesWidget::ApplyPresentation()
     const auto World = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
     const auto Clock = GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock();
     bool bFirst = true, bSecond = false, bName = false, bPrimary = true, bSecondary = false;
+    bool bCare = false, bFarm = false;
     switch (Mode)
     {
         case EICPetPanel::Tracking:
@@ -217,6 +224,10 @@ void UICPetActivitiesWidget::ApplyPresentation()
             Heading->SetText(Text(TEXT("펫 울타리 · 번식")));
             const auto* Job = World.Codex.Breeding.Find(Fence);
             const bool bReady = Job && Activities->BreedReady(*Job);
+            bCare = !Job && World.PlayerHouse.PlotTier >= 2 && !Pets.IsEmpty();
+            bFarm = !Job && World.PlayerHouse.PlotTier >= 3 && (!Pets.IsEmpty() || World.Codex.FarmPet != INDEX_NONE);
+            FarmLabel->SetText(World.Codex.FarmPet == INDEX_NONE ? ICText::Get(TEXT("PetFarmAssign"))
+                : FText::Format(ICText::Get(TEXT("PetFarmRelease")), Codex->PetName(World.Codex.FarmPet)));
             bFirst = bSecond = !Job;
             bName = bReady;
             bPrimary = bReady || (!Job && Pets.Num() > 1);
@@ -256,6 +267,28 @@ void UICPetActivitiesWidget::ApplyPresentation()
     PrimaryButton->SetVisibility(bPrimary ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     SecondaryButton->SetVisibility(bSecondary ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     CloseButton->SetVisibility(Mode == EICPetPanel::Breeding ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    CareButton->SetVisibility(bCare ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    FarmButton->SetVisibility(bFarm ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+}
+
+void UICPetActivitiesWidget::Care()
+{
+    const int32 Selected = First->GetSelectedIndex();
+    auto* Activity = GetGameInstance()->GetSubsystem<UICPetActivitySubsystem>();
+    const bool bCared = Pets.IsValidIndex(Selected) && Activity->CareForPet(Fence, Pets[Selected]);
+    Feedback->SetText(ICText::Get(bCared ? TEXT("PetCareDone") : TEXT("PetCareUnavailable")));
+    RefreshChoices();
+}
+
+void UICPetActivitiesWidget::FarmWork()
+{
+    auto* Activity = GetGameInstance()->GetSubsystem<UICPetActivitySubsystem>();
+    const auto& State = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->GetCodexState();
+    const int32 Selected = First->GetSelectedIndex();
+    const bool bRelease = State.FarmPet != INDEX_NONE;
+    if ((bRelease || Pets.IsValidIndex(Selected)) && Activity->AssignFarmPet(bRelease ? INDEX_NONE : Pets[Selected]))
+        Feedback->SetText(ICText::Get(bRelease ? TEXT("PetFarmReleased") : TEXT("PetFarmAssigned")));
+    RefreshChoices();
 }
 
 void UICPetActivitiesWidget::Primary()

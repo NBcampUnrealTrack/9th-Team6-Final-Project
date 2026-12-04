@@ -47,7 +47,8 @@ public:
     static int32 AddCityTrees(ALandscape* Landscape, FName TreeMeshName, const TArray<FTransform>& Placements);
 
     UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
-    static bool BuildCityNavigation(UWorld* World, ULevel* DistrictLevel, FVector Center, FVector Extent);
+    static bool BuildCityNavigation(UWorld* World, ULevel* DistrictLevel, FVector Center, FVector Extent,
+        FName VolumeName = NAME_None, FName FolderName = NAME_None, bool bRebuild = true);
 
     UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
     static void FinishCityAssetCompilation();

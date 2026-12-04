@@ -5,6 +5,7 @@
 #include "Engine/GameInstance.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Quest/ICQuestSubsystem.h"
+#include "UI/Quest/ICQuestDisplay.h"
 #include "Time/ICTimeSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 
@@ -95,6 +96,35 @@ struct FICQuestFixture
         Inventory->BindWorldState(State);
     }
 };
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICQuestTrackedDisplayCheck, "IC.Runtime.QuestTrackedDisplay",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICQuestTrackedDisplayCheck::RunTest(const FString& Parameters)
+{
+    FICWorldState World;
+    FICQuestState& First = World.Quests.Add(TEXT("QST_A"));
+    First.bAccepted = First.bStarted = true;
+    First.AcceptedAtGameMinute = 10;
+    FICQuestState& Second = World.Quests.Add(TEXT("QST_B"));
+    Second.bAccepted = Second.bStarted = true;
+    Second.AcceptedAtGameMinute = 20;
+    FICQuestState& Waiting = World.Quests.Add(TEXT("QST_C"));
+    Waiting.bAccepted = true;
+    Waiting.AcceptedAtGameMinute = 30;
+
+    TArray<FName> Displayed;
+    FICQuestDisplay::GetActiveQuestIDs(World, Displayed);
+    TestEqual(TEXT("Only one quest appears even in a multi-start save"), Displayed.Num(), 1);
+    if (Displayed.Num() == 1)
+        TestEqual(TEXT("HUD and guidance choose the newest started quest"), Displayed[0], FName(TEXT("QST_B")));
+    World.Quests.FindChecked(TEXT("QST_B")).AcceptedAtGameMinute = 10;
+    TestEqual(TEXT("Ties resolve deterministically"), UICQuestSubsystem::GetTrackedQuestID(World), FName(TEXT("QST_A")));
+    World.Quests.FindChecked(TEXT("QST_A")).bCompleted = true;
+    World.Quests.FindChecked(TEXT("QST_B")).bAbandoned = true;
+    FICQuestDisplay::GetActiveQuestIDs(World, Displayed);
+    TestTrue(TEXT("Waiting and finished quests do not appear in the HUD"), Displayed.IsEmpty());
+    return !HasAnyErrors();
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICQuestStorageCheck, "IC.Runtime.QuestPossessionExcludesStorage",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

@@ -25,6 +25,9 @@ struct ISEKAICLASS_API FICHouseStyleRow : public FTableRowBase
     UPROPERTY(EditAnywhere, BlueprintReadOnly) TSoftObjectPtr<UMaterialInterface> Finish;
     UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bReverseStairMesh = false;
     UPROPERTY(EditAnywhere, BlueprintReadOnly) float StairTreadRatio = 1.f;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly) uint8 WidthCells = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly) uint8 LengthCells = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bFullWallPanel = false;
 
     static const UDataTable* GetTable();
     static const FICHouseStyleRow* Find(const FICHousePiece& Piece);

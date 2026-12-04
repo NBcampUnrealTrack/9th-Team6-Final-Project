@@ -1,6 +1,7 @@
-"""Place the first new resources on the surveyed walkable ground of L_NewOpenWorld."""
+"""Place world-life anchors and optionally restore the regional resource trials."""
 import json
 import math
+import os
 import random
 from pathlib import Path
 import shutil
@@ -20,6 +21,7 @@ assert WORLD
 ACTORS = u.get_editor_subsystem(u.EditorActorSubsystem)
 PLACED = {actor.get_actor_label():actor for actor in ACTORS.get_all_level_actors()}
 REPORT = {'placed':[], 'skipped':[], 'trees':[], 'fish':[], 'workshop':[], 'training':[]}
+PLACE_RESOURCE_TRIALS = os.environ.get('IC_PLACE_RESOURCE_TRIALS') == '1'
 
 current_gather = {f'PNT_{entry["id"]}' for region in REGIONS.values() for entry in region['resources']}
 for label, actor in list(PLACED.items()):
@@ -245,83 +247,6 @@ def set_fishing_marker(fish, label, marker, point):
     return marker
 
 
-def create_shallow_pool(survey, fish, label, marker):
-    """Use a sheltered, flat area when this biome has no safely reachable open water."""
-    rings = survey['rings']
-    if not rings:
-        return False
-    base = to_world(survey['anchor'])
-    velocities = (1400,2600,4300,6500,9000,13000)
-    points = [base + u.Vector(radius*math.cos(step*math.pi/8),radius*math.sin(step*math.pi/8),0)
-              for radius in velocities for step in range(16)]
-    xs, ys = zip(*(vertex for polygon in rings for vertex in polygon))
-    randomizer = random.Random(label)
-    points.extend(to_world((randomizer.uniform(min(xs),max(xs)),randomizer.uniform(min(ys),max(ys))))
-                  for _ in range(1500))
-    water_mesh = u.load_asset('/Engine/BasicShapes/Cylinder')
-    rainforest = survey['id'] == 'R11'
-    water_pack = 'PureNature_Glacier/Materials' if survey['id'] in ('R15','R16') else 'PureNature_Meadows/Textures/Water'
-    water_material = u.load_asset('/Game/IsekaiClass/World/SampleLevel/' + water_pack + '/MI_Water')
-    if not water_material or not water_mesh:
-        return False
-    rock_pack = ('PureNature_Glacier/Models/BoulderSnow/SM_BoulderSnow_' if survey['id'] in ('R15','R16') else
-                 'PureNature_Jungle/Models/Rocks/Meshes/SM_JungleBoulder_' if rainforest else
-                 'PureNature_Mountains/Models/Rocks/Meshes/SM_Stone')
-    rocks = [u.load_asset('/Game/IsekaiClass/World/SampleLevel/' + rock_pack + str(index)) for index in (1,2,3)]
-    for center in points:
-        if not any(inside(to_uv(center),ring) for ring in rings):
-            continue
-        ground = ground_at(center)
-        if ground is None:
-            continue
-        radius = 270 if rainforest else 450
-        shores = [ground_at(center+u.Vector(dx,dy,0))
-                  for dx,dy in ((radius,0),(0,radius),(-radius,0),(0,-radius))]
-        if any(bank is None for bank in shores):
-            continue
-        rise = max([ground.z,*(bank.z for bank in shores)])
-        drop = min([ground.z,*(bank.z for bank in shores)])
-        if rise-drop > (110 if rainforest else 45):
-            continue
-        if any(math.hypot(ground.x-row['location'][0],ground.y-row['location'][1])<(410 if rainforest else 625)
-               for row in REPORT['placed']):
-            continue
-        seat = (rise+17-ground.z) if rainforest else 16
-        surface = ground + u.Vector(0,0,seat)
-        pond = ACTORS.spawn_actor_from_class(u.StaticMeshActor,surface-u.Vector(0,0,3))
-        assert pond, label
-        pond.set_actor_label(label + '_Water')
-        water = pond.static_mesh_component
-        water.set_static_mesh(water_mesh)
-        water.set_material(0,water_material)
-        water.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
-        pool_size = .7 if rainforest else 1.
-        pond.set_actor_scale3d(u.Vector(7.0*pool_size,5.5*pool_size,.06))
-        for index in range(12):
-            rock = rocks[index%len(rocks)]
-            if rock is None:
-                continue
-            edge = 2*math.pi*index/12
-            stone = ground+u.Vector(math.cos(edge)*345*pool_size,math.sin(edge)*270*pool_size,-9)
-            if rainforest:
-                stone_floor = ground_at(stone)
-                if stone_floor is not None:
-                    stone.z = (stone_floor.z+surface.z)*.5-8
-            solid = ACTORS.spawn_actor_from_class(u.StaticMeshActor,stone,u.Rotator(yaw=index*53))
-            solid.set_actor_label(f'{label}_Bank_{index+1:02}')
-            solid.static_mesh_component.set_static_mesh(rock)
-            solid.static_mesh_component.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
-            box = rock.get_bounding_box()
-            size = box.max-box.min
-            scale = (140 + (index*17)%48)/max(size.x,size.y,size.z,1)
-            depth = (max(54,2*(surface.z-stone.z)+15)/max(size.z,1)) if rainforest else scale*.55
-            solid.set_actor_scale3d(u.Vector(scale,scale,depth))
-        set_fishing_marker(fish,label,marker,surface)
-        u.log(f'IC_LIFE_FISH_POOL {label} {surface}')
-        return True
-    return False
-
-
 def place_fish(survey, region, surfaces):
     fish = region.get('fishing')
     if not fish:
@@ -353,8 +278,6 @@ def place_fish(survey, region, surfaces):
             set_fishing_marker(fish,label,marker,point)
             u.log(f'IC_LIFE_FISH_SHORE {label} {actor.get_actor_label()} {point} from {bank}')
             return
-    if create_shallow_pool(survey,fish,label,marker):
-        return
     REPORT['skipped'].append(label)
 
 
@@ -365,23 +288,23 @@ for survey in WALKABLE['regions']:
         continue
     region = REGIONS[rid]
     base = to_world(survey['anchor'])
-    entries = [(item,'Gathering',1600) for item in region['resources']]
-    entries.extend((item,'Minerals',2600) for item in region['minerals'])
-    for i,(row,kind,radius) in enumerate(entries):
-        angle = 2*math.pi*i/len(entries)
-        key = 'PNT_' + row['id']
-        point = find_ground(base,angle,radius,survey['rings'])
-        if point is None and key not in PLACED:
-            point = fallback_ground(survey,key)
-        asset = f'/Game/IsekaiClass/Life/Rebuild/{kind}/BP_{row["id"]}'
-        spawn(asset,key,point)
-    if region.get('tree'):
-        key = 'PNT_RES_NEW_TREE_' + region['id']
-        point = find_ground(base,1.8,3400,survey['rings'])
-        if point is None and key not in PLACED:
-            point = fallback_ground(survey,key)
-        spawn(f'/Game/IsekaiClass/Life/Rebuild/Trees/BP_NewTree_{region["id"]}',
-              key,point)
+    if PLACE_RESOURCE_TRIALS:
+        entries = [(item,'Gathering',1600) for item in region['resources']]
+        entries.extend((item,'Minerals',2600) for item in region['minerals'])
+        for i,(row,kind,radius) in enumerate(entries):
+            angle = 2*math.pi*i/len(entries)
+            key = 'PNT_' + row['id']
+            point = find_ground(base,angle,radius,survey['rings'])
+            if point is None and key not in PLACED:
+                point = fallback_ground(survey,key)
+            asset = f'/Game/IsekaiClass/Life/Rebuild/{kind}/BP_{row["id"]}'
+            spawn(asset,key,point)
+        if region.get('tree'):
+            key = 'PNT_RES_NEW_TREE_' + region['id']
+            point = find_ground(base,1.8,3400,survey['rings'])
+            if point is None and key not in PLACED:
+                point = fallback_ground(survey,key)
+            spawn(f'/Game/IsekaiClass/Life/Rebuild/Trees/BP_NewTree_{region["id"]}', key, point)
     place_fish(survey,region,water)
 
 for label, actor in PLACED.items():

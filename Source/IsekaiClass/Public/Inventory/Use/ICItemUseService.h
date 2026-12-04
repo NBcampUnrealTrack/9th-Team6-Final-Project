@@ -28,5 +28,6 @@ class ISEKAICLASS_API UICItemUseService : public UBlueprintFunctionLibrary
 public:
 
     UFUNCTION(BlueprintCallable,Category="IC|Items")
-    static FICItemUseResult Prepare(UICInventoryComponent* Inventory,UICDefinitionSubsystem* Definitions,FName ItemID,const FICCharacterState& Target);
+    static FICItemUseResult Prepare(UICInventoryComponent* Inventory,UICDefinitionSubsystem* Definitions,FName ItemID,const FICCharacterState& Target,
+        bool bPartyUse = false);
 };

@@ -505,11 +505,6 @@
     "source": "플레이어 집 · 건축"
   },
   {
-    "namespace": "ICHouse",
-    "key": "BuildNeedItem",
-    "source": "설치할 물건을 제작하거나 가방에 넣어 주세요."
-  },
-  {
     "namespace": "ICRanch",
     "key": "UntilReady",
     "source": "다음 수확까지 {0} 게임 시간"
@@ -1176,21 +1171,6 @@
   },
   {
     "namespace": "ICInventory",
-    "key": "BagExpanded",
-    "source": "가방이 10칸 늘어났습니다."
-  },
-  {
-    "namespace": "ICInventory",
-    "key": "BagExpandFailed",
-    "source": "가방이 최대 크기이거나 확장권을 사용할 수 없습니다."
-  },
-  {
-    "namespace": "ICInventory",
-    "key": "UseOnMember",
-    "source": "{0}을(를) 사용할 대상"
-  },
-  {
-    "namespace": "ICInventory",
     "key": "UsedOnMember",
     "source": "{0}에게 {1} 사용 완료"
   },
@@ -1831,11 +1811,6 @@
   },
   {
     "namespace": "ICAtlas",
-    "key": "NamedVersion",
-    "source": "세계지도 · 버전 3 · 지역 이름 표시"
-  },
-  {
-    "namespace": "ICAtlas",
     "key": "ReadHelp",
     "source": "지역 이름이나 지형을 눌러 확대하세요."
   },
@@ -1848,11 +1823,6 @@
     "namespace": "ICMap",
     "key": "LockedVisit",
     "source": "잠김 · 워프돌에서 활성화"
-  },
-  {
-    "namespace": "ICMap",
-    "key": "WarpNamedQuestion",
-    "source": "{0}{1} 이동하겠습니까?\n\n이동 비용: {2}G · 보유 {3}G"
   },
   {
     "namespace": "ICMap",
@@ -3168,281 +3138,6 @@
     "namespace": "DT_IC_FurnitureLoot [ACCF7EDE0B4FC07FE250FBE9A7A23D70]",
     "key": "Wardrobe_DisplayName",
     "source": "옷장 보상"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_001_Text",
-    "source": "나는 어느 날 갑자기 이세계에 떨어졌다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_002_Text",
-    "source": "이유도, 돌아갈 방법도 알 수 없었다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_003_Text",
-    "source": "어디선가 봤던 숲과 하늘, 그리고 사람을 공격하는 낯익은 드래곤들까지."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_004_Text",
-    "source": "모든 게 유행하던 게임 속에서 보던 것들이었다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_005_Text",
-    "source": "다행히 숲에서 쓰러진 나를 마을 사람들이 발견해 주었다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_006_Text",
-    "source": "그들의 도움으로 목숨을 건졌고, 작은 시골 마을에 정착하게 되었다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_007_Text",
-    "source": "처음에는 어떻게든 원래 세계로 돌아가려고 했다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_008_Text",
-    "source": "하지만 아무리 찾아봐도 돌아갈 방법은 없었다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_009_Text",
-    "source": "그렇게 하루가 지나고, 한 달이 지나고..."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_010_Text",
-    "source": "어느새 3년이라는 시간이 흘렀다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_011_Text",
-    "source": "이제는 몬스터도, 마법도 그다지 놀랍지 않다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_012_Text",
-    "source": "마을 사람들과도 친해졌고, 이곳의 생활에도 제법 익숙해졌다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_013_Text",
-    "source": "물론 원래 세계가 그립지 않은 건 아니다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_014_Text",
-    "source": "그래도 당장은 어쩔 수 없으니까."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_015_Text",
-    "source": "오늘도 평소와 다름없는 하루가 시작된다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_016_Text",
-    "source": "그런데 그날, 3년 동안 꺼져 있던 스마트폰에서 익숙한 알림음이 울렸다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_017_Text",
-    "source": "믿을 수 없게도, 화면에는 예전에 사용하던 반 단체 채팅방이 떠 있었다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_018_Text",
-    "source": "친구1 : 야!!!! 살아 있는 사람 있냐?!?!"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_019_Text",
-    "source": "친구10 : 얘들아ㅠㅠ 나 진짜 무서워..."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_020_Text",
-    "source": "친구2 : 일단 진정해. 지금 상황부터 파악하자."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_021_Text",
-    "source": "친구1 : 아니, 여긴 대체 어디냐고! 몬스터까지 돌아다닌다니까?!"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_022_Text",
-    "source": "플레이어 : 잠깐... 너희야?"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_023_Text",
-    "source": "친구1 : 야!!! 너 살아 있었냐?!?!"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_024_Text",
-    "source": "친구3 : 헐!! 진짜 너야?!ㅠㅠ"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_025_Text",
-    "source": "친구2 : 너도 이 세계에 있는 거야?"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_026_Text",
-    "source": "플레이어 : 응. 난 여기서 벌써 3년째 살고 있어."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_027_Text",
-    "source": "친구1 : 3년?! 뭐야, 너 완전 이세계 고인물이네?!"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_028_Text",
-    "source": "플레이어 : 너희는 지금 어디 있어?"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_029_Text",
-    "source": "친구3 : 어떤 착한 언니가 구해줘서 여관에 있어!"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_030_Text",
-    "source": "친구2 : 시골 마을에 있는 여관이야. 정확한 위치는 모르겠어."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_031_Text",
-    "source": "플레이어 : 혹시 여관주인 머리가 회색이야?"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_032_Text",
-    "source": "친구3 : 응응!! 맞아!! 어떻게 알았어?!"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_033_Text",
-    "source": "플레이어 : ...너희 지금 내가 사는 마을에 있는 것 같은데?"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_034_Text",
-    "source": "친구1 : 진짜?! 그럼 당장 만나자!!"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_035_Text",
-    "source": "친구2 : 좋아. 만나서 앞으로 어떻게 할지 이야기하자."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_036_Text",
-    "source": "친구3 : 빨리 와아!! 기다리고 있을게!"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_037_Text",
-    "source": "친구1 : 아, 맞다! 혹시 Y랑도 연락됐어?"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_038_Text",
-    "source": "플레이어 : Y? 아직인데. 왜?"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_039_Text",
-    "source": "친구2 : 걔가 예전에 읽었다던 소설 기억나?"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_040_Text",
-    "source": "친구2 : 아무래도 우리가 떨어진 세계가 그 소설이랑 관련 있는 것 같아."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_041_Text",
-    "source": "플레이어 : ...뭐? 그게 무슨 소리야?"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_042_Text",
-    "source": "[연결이 끊어졌습니다.]"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_043_Text",
-    "source": "갑자기 스마트폰 화면이 꺼졌다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_044_Text",
-    "source": "몇 번이고 전원을 눌러 봤지만 아무런 반응도 없었다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_045_Text",
-    "source": "...대체 무슨 일이 일어나고 있는 거지?"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_046_Text",
-    "source": "그 순간, 눈앞에 처음 보는 글자가 나타났다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_047_Text",
-    "source": "[시스템을 활성화합니다.]"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_048_Text",
-    "source": "[사용자 확인 완료.]"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_049_Text",
-    "source": "[상태 정보 동기화 완료.]"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_050_Text",
-    "source": "[새로운 퀘스트가 등록되었습니다.]"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_051_Text",
-    "source": "[퀘스트 01. 이세계에 온 친구]"
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_052_Text",
-    "source": "...상태창? 3년 동안 한 번도 본 적 없었는데."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_053_Text",
-    "source": "갑자기 나타난 상태창도, Y가 말한 소설도 신경 쓰인다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_054_Text",
-    "source": "하지만 지금은 그보다 중요한 일이 있다."
-  },
-  {
-    "namespace": "DT_IC_Prologue [B2BDC3B8C029A8CB7F2F3317D2AA8C0E]",
-    "key": "Line_055_Text",
-    "source": "우선 친구들부터 만나러 가자."
   },
   {
     "namespace": "DT_IC_ProloguePresentation [86DCC769C3401B7A470490006ECB82C4]",

@@ -273,7 +273,7 @@ window.COMBAT_PROGRESSION = {
     },
     {
       "id": "FINAL",
-      "name": "봉용전",
+      "name": "용암 협곡",
       "weaponTier": "5단계",
       "field": [
         39000,

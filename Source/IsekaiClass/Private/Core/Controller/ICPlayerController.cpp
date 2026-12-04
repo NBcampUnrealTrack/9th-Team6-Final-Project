@@ -393,7 +393,7 @@ void AICPlayerController::UpdateScreens()
         {
             auto* Class=LoadClass<UICMapWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_Map.WBP_IC_Map_C"));
             MapScreen=CreateWidget<UICMapWidget>(this,Class);
-            if(MapScreen) MapScreen->SetSourcePortal(PortalMapSource);
+            if(MapScreen) MapScreen->SetSourcePortal(PortalMapSource,bRevealPortalDiscovery);
             if(MapScreen&&FrontendUI)FrontendUI->OpenScreen(MapScreen,true,200);
         }
     }
@@ -580,7 +580,7 @@ void AICPlayerController::SaveFinished(int32 Slot,bool bSuccess,const FString& M
     FinishSessionSave(Slot,bSuccess);
 }
 
-void AICPlayerController::OpenPortalMap(FName WarpID)
+void AICPlayerController::OpenPortalMap(FName WarpID, bool bRevealDiscovery)
 {
     if (const auto* Quests = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICQuestSubsystem>() : nullptr;
         Quests && !Quests->GetActiveTradeQuest().IsNone())
@@ -589,8 +589,13 @@ void AICPlayerController::OpenPortalMap(FName WarpID)
         return;
     }
     PortalMapSource = WarpID;
+    bRevealPortalDiscovery = bRevealDiscovery;
     SetMenu(TEXT("Map"));
-    if (Menu != TEXT("Map")) PortalMapSource = NAME_None;
+    if (Menu != TEXT("Map"))
+    {
+        PortalMapSource = NAME_None;
+        bRevealPortalDiscovery = false;
+    }
 }
 
 void AICPlayerController::SetMenu(const FString& RequestedMenu)
