@@ -3,7 +3,62 @@
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "World/State/ICWorldStateSubsystem.h"
+#include "Time/ICTimeSubsystem.h"
 #include "Debug/ICLog.h"
+
+namespace
+{
+double RewardGoldMultiplier(const FICWorldState& World,UICDefinitionSubsystem* Definitions,double Now)
+{
+    const auto* Player=World.Characters.Find(UICWorldStateSubsystem::PlayerId());
+    double Multiplier=1.;
+    if(!Player||Player->IsDowned())return Multiplier;
+    FICDefinitionResult Lookup;
+    for(const auto& Effect:Player->Combat.Effects)
+    {
+        if(!Effect.bInfinite&&Effect.ExpiresAtPlaySecond<=Now)continue;
+        const auto* Rule=Definitions->Find<FICStatusEffectRow>(Effect.EffectID,Lookup);
+        if(Rule)Multiplier=FMath::Max(Multiplier,Rule->RewardGoldMultiplier);
+    }
+    return Multiplier;
+}
+}
+
+bool FICRewardService::ApplyFixedReward(FICWorldState& Candidate, const FICRewardRow& Reward,
+    UICDefinitionSubsystem* Definitions, bool bApplyRewardBonus)
+{
+    if (!Definitions || Reward.Overflow != EICRewardOverflow::RejectAll || Reward.Gold < 0) return false;
+    const auto* Time=Definitions->GetGameInstance()?Definitions->GetGameInstance()->GetSubsystem<UICTimeSubsystem>():nullptr;
+    const double Granted=Reward.Gold*(bApplyRewardBonus&&Time?
+        RewardGoldMultiplier(Candidate,Definitions,Time->GetClock().PlaySecond):1.);
+    if(!FMath::IsFinite(Granted)||Granted>MAX_int32-int64(Candidate.Gold))return false;
+
+    FICWorldState Next = Candidate;
+    if (!Reward.Items.IsEmpty())
+    {
+        auto* Bag = NewObject<UICInventoryComponent>();
+        Bag->BeginStaging(Definitions, Next.Job);
+        if (!Bag->ApplySnapshot(Next.Inventory)) return false;
+        for (const auto& Item : Reward.Items)
+            if (!Bag->AddItem(Item.ItemID, Item.Count, false)) return false;
+        Next.Inventory = Bag->GetSnapshot();
+    }
+    Next.Gold += FMath::RoundToInt(Granted);
+    for (const auto& Affinity : Reward.Affinity)
+    {
+        auto* Character = Next.Characters.Find(Affinity.NPCID);
+        if (!Character || Character->Kind == EICCharacterKind::Background) return false;
+        Character->Affinity = FMath::Clamp<int64>(int64(Character->Affinity) + Affinity.Amount, 0, 500);
+    }
+    for (FName ID : Reward.UnlockRecipeIDs)
+    {
+        FICRecipeRow Recipe;
+        if (!Definitions->GetRecipe(ID, Recipe).bSuccess) return false;
+        Next.UnlockedRecipeIDs.Add(ID);
+    }
+    Candidate = MoveTemp(Next);
+    return true;
+}
 bool FICRewardService::PrepareLifeLoot(FICWorldState& Candidate,FName DropTableID,const FGuid& Receipt,UICDefinitionSubsystem* D,const FVector& Position,double Now,TArray<FICItemAmount>& Received,FString& Reason)
 {
     Received.Reset();Reason.Empty();if(!D||!Receipt.IsValid())return false;
@@ -51,7 +106,9 @@ bool FICRewardService::PrepareLifeLoot(FICWorldState& Candidate,FName DropTableI
             for(const auto& Entry:Drop->Entries){Choice-=Entry.Weight*(Entry.bApplyPlayerLUKToProbability?Luck:1);if(Choice<=0){if(!Grant(Entry))return false;break;}}
         }
     }
-    const int64 Gold=static_cast<int64>(Next.Gold)+FMath::RoundToInt64(Random.RandRange(Drop->MinimumGold,Drop->MaximumGold)*(Drop->bApplyPlayerLUKToGold?Luck:1));
+    const double Granted=Random.RandRange(Drop->MinimumGold,Drop->MaximumGold)*(Drop->bApplyPlayerLUKToGold?Luck:1)*RewardGoldMultiplier(Next,D,Now);
+    if(!FMath::IsFinite(Granted)||Granted>MAX_int32-int64(Next.Gold))return false;
+    const int64 Gold=static_cast<int64>(Next.Gold)+FMath::RoundToInt64(Granted);
     if(Gold>MAX_int32||Gold<0)return false;
     Next.Gold=Gold;Next.Inventory=Bag->GetSnapshot();if(!Ground.Contents.IsEmpty())Next.Drops.Add(Ground);
     Next.CompletedTransactionIDs.Add(Receipt);if(!UICWorldStateSubsystem::ValidateState(Next))return false;
@@ -98,7 +155,10 @@ bool FICRewardService::PrepareMonsterDefeat(FICWorldState& Candidate,FName Key,c
         Next.Inventory=Staging->GetSnapshot();for(const auto& Affinity:Reward->Affinity){auto* Character=Next.Characters.Find(Affinity.NPCID);if(!Character||Character->Kind==EICCharacterKind::Background){Reason=ICText::Get(TEXT("Native_e7fa81f84aab")).ToString();return false;}Character->Affinity=FMath::Clamp(Character->Affinity+Affinity.Amount,0,500);}
         for(FName ID:Reward->UnlockRecipeIDs){if(!D->Find<FICRecipeRow>(ID,R)){Reason=R.Reason;return false;}Next.UnlockedRecipeIDs.Add(ID);}
     }
-    if(Gold>MAX_int32||Gold<0){Reason=ICText::Get(TEXT("Native_86bddc6005a7")).ToString();return false;}
+    const double Granted=(Gold-Next.Gold)*RewardGoldMultiplier(Next,D,Now);
+    if(!FMath::IsFinite(Granted)||Granted>MAX_int32-int64(Next.Gold)||Granted<0)
+    {Reason=ICText::Get(TEXT("Native_86bddc6005a7")).ToString();return false;}
+    Gold=Next.Gold+FMath::RoundToInt64(Granted);
     if(Drop&&Drop->bAutoCollectItems&&!Ground.Contents.IsEmpty())
     {
         auto* Staging=NewObject<UICInventoryComponent>();Staging->BeginStaging(D,Next.Job);

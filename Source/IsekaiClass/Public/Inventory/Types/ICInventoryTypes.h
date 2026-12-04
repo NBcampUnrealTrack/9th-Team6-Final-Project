@@ -62,6 +62,7 @@ struct FPlayerItemInstance
     GENERATED_BODY()
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) FName ItemID;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) FGuid InstanceID;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) FName SocketedGemID;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) int32 Count=0;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) int32 Grade=0;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) int32 Upgrade=0;

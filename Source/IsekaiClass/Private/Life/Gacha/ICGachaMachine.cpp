@@ -28,12 +28,23 @@ bool AICGachaMachine::TryInteract_Implementation(AICPlayerController* PC)
 {
     if(bDrawing||!PC||!PC->bCreated||!PC->GetPawn()||PC->IsDead()||PC->bInCombat||PC->bInDialogue||PC->bInEvent||!PC->Menu.IsEmpty()
         ||FVector::DistSquared(PC->GetPawn()->GetActorLocation(),GetActorLocation())>FMath::Square(300.))return false;
-    TGuardValue<bool> Guard(bDrawing,true);auto* State=PC->GetWorldState();auto* Time=PC->GetTime();
-    auto* D=GetGameInstance()?GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>():nullptr;FICDefinitionResult R;
-    const auto* Rule=D?D->Find<FICGachaMachineRow>(GachaMachineID,R):nullptr;
+    TGuardValue<bool> Guard(bDrawing,true);
+    return DrawForPlayer(*PC, GachaMachineID, GetActorLocation());
+}
+
+bool AICGachaMachine::DrawForPlayer(AICPlayerController& Player, FName MachineID, const FVector& Location)
+{
+    auto* PC = &Player;
+    if (!PC->bCreated || !PC->GetPawn() || PC->IsDead() || PC->bInCombat || PC->bInEvent ||
+        FVector::DistSquared(PC->GetPawn()->GetActorLocation(), Location) > FMath::Square(300.)) return false;
+    auto* State = PC->GetWorldState();
+    auto* Time = PC->GetTime();
+    auto* D = PC->GetGameInstance() ? PC->GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>() : nullptr;
+    FICDefinitionResult R;
+    const auto* Rule = D ? D->Find<FICGachaMachineRow>(MachineID, R) : nullptr;
     if(!State||!Time||!Rule||!State->FlushParticipants())return false;
     auto Next=State->ExportState();const FGuid Receipt=FGuid::NewGuid();FRandomStream Random(GetTypeHash(Receipt));FICGachaDrawResult Result;
-    const FVector DropPosition=GetActorLocation()+(PC->GetPawn()->GetActorLocation()-GetActorLocation()).GetSafeNormal2D()*150.;
+    const FVector DropPosition=Location+(PC->GetPawn()->GetActorLocation()-Location).GetSafeNormal2D()*150.;
     if(!FICGachaService::PrepareDraw(Next,*Rule,D,Random,DropPosition,Time->GetClock().PlaySecond,Result))
     {PC->ShowLocalized(Result.Failure);return false;}
     Next.CompletedTransactionIDs.Add(Receipt);
@@ -42,6 +53,6 @@ bool AICGachaMachine::TryInteract_Implementation(AICPlayerController* PC)
     if(Result.ReceivedCount>0){auto Received=Result.Prize;Received.Count=Result.ReceivedCount;State->OnItemsReceived.Broadcast({Received});}
     const auto* Item=D->Find<FICItemRow>(Result.Prize.ItemID,R);const FText Name=Item?Item->DisplayName:FText::FromName(Result.Prize.ItemID);
     PC->ShowLocalized(FText::Format(Result.DroppedCount>0?NSLOCTEXT("ICGacha","DroppedResult","{0} ×{1} 당첨! 가방이 가득 차 바닥에 놓였습니다."):NSLOCTEXT("ICGacha","Result","{0} ×{1} 당첨!"),Name,FText::AsNumber(Result.Prize.Count)));
-    UE_LOG(LogICInventory,Log,TEXT("[Gacha.Draw] Machine=%s Cost=%d Item=%s Count=%d Received=%d Dropped=%d"),*GachaMachineID.ToString(),Rule->CostGold,*Result.Prize.ItemID.ToString(),Result.Prize.Count,Result.ReceivedCount,Result.DroppedCount);
+    UE_LOG(LogICInventory,Log,TEXT("[Gacha.Draw] Machine=%s Cost=%d Item=%s Count=%d Received=%d Dropped=%d"),*MachineID.ToString(),Rule->CostGold,*Result.Prize.ItemID.ToString(),Result.Prize.Count,Result.ReceivedCount,Result.DroppedCount);
     return true;
 }

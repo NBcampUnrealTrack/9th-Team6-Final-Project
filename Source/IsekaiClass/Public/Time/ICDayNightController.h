@@ -55,6 +55,7 @@ private:
         TWeakObjectPtr<UDirectionalLightComponent> Light;
         float Intensity=0;
         FLinearColor Color=FLinearColor::White;
+        bool bMoon=false;
     };
     struct FSkyBinding
     {

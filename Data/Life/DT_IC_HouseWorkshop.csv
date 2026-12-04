@@ -1,0 +1,14 @@
+﻿Name,Piece,ItemID,ActorClass
+Workbench1,Workbench1,ITM_NEW_STATION_CRAFT_01,/Game/IsekaiClass/Life/Rebuild/Furniture/BP_NewHome_Workbench1.BP_NewHome_Workbench1_C
+Workbench2,Workbench2,ITM_NEW_STATION_CRAFT_02,/Game/IsekaiClass/Life/Rebuild/Furniture/BP_NewHome_Workbench2.BP_NewHome_Workbench2_C
+Workbench3,Workbench3,ITM_NEW_STATION_CRAFT_03,/Game/IsekaiClass/Life/Rebuild/Furniture/BP_NewHome_Workbench3.BP_NewHome_Workbench3_C
+Sewing1,Sewing1,ITM_NEW_STATION_SEW_01,/Game/IsekaiClass/Life/Rebuild/Furniture/BP_NewHome_Sewing1.BP_NewHome_Sewing1_C
+Sewing2,Sewing2,ITM_NEW_STATION_SEW_02,/Game/IsekaiClass/Life/Rebuild/Furniture/BP_NewHome_Sewing2.BP_NewHome_Sewing2_C
+Sewing3,Sewing3,ITM_NEW_STATION_SEW_03,/Game/IsekaiClass/Life/Rebuild/Furniture/BP_NewHome_Sewing3.BP_NewHome_Sewing3_C
+Kitchen1,Kitchen1,ITM_NEW_STATION_COOK_01,/Game/IsekaiClass/Life/Rebuild/Furniture/BP_NewHome_Kitchen1.BP_NewHome_Kitchen1_C
+Kitchen2,Kitchen2,ITM_NEW_STATION_COOK_02,/Game/IsekaiClass/Life/Rebuild/Furniture/BP_NewHome_Kitchen2.BP_NewHome_Kitchen2_C
+Kitchen3,Kitchen3,ITM_NEW_STATION_COOK_03,/Game/IsekaiClass/Life/Rebuild/Furniture/BP_NewHome_Kitchen3.BP_NewHome_Kitchen3_C
+Carpentry1,Carpentry1,ITM_NEW_STATION_WOOD_01,/Game/IsekaiClass/Life/Rebuild/Furniture/BP_NewHome_Carpentry1.BP_NewHome_Carpentry1_C
+Carpentry2,Carpentry2,ITM_NEW_STATION_WOOD_02,/Game/IsekaiClass/Life/Rebuild/Furniture/BP_NewHome_Carpentry2.BP_NewHome_Carpentry2_C
+GemBench,GemBench,ITM_NEW_STATION_GEM_01,/Game/IsekaiClass/Life/Rebuild/Furniture/BP_NewHome_GemBench.BP_NewHome_GemBench_C
+Aquarium,Aquarium,ITM_NEW_HOME_AQUARIUM,/Game/IsekaiClass/Life/Rebuild/Furniture/BP_NewHome_Aquarium.BP_NewHome_Aquarium_C

@@ -15,10 +15,25 @@ struct ISEKAICLASS_API FICRecipeIngredientGroup
 };
 
 USTRUCT(BlueprintType)
+struct ISEKAICLASS_API FICGemFusionOutput
+{
+    GENERATED_BODY()
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName ItemID;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0.0")) float Weight = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0",ClampMax="2")) int32 GradeIndex = 0;
+};
+
+USTRUCT(BlueprintType)
 struct ISEKAICLASS_API FICRecipeRow : public FPlayerRecipeDefinition
 {
     GENERATED_BODY()
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FName ProductionID;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName MasteryTrack;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bCollectAtStation = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bExperimental = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1",ClampMax="3")) int32 StationTier = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FICGemFusionOutput> GemOutputs;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName RequiredDiscoveredItem;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FICItemAmount> Ingredients;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FICRecipeIngredientGroup> IngredientGroups;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FICProductionToolRequirement> Tools;

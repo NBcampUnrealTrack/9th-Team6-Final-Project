@@ -57,11 +57,11 @@ bool FICGachaCheck::RunTest(const FString&)
     Changed.Pools[1].Weight=0;Next=Initial;TestFalse(TEXT("All disabled pools reject safely"),FICGachaService::PrepareDraw(Next,Changed,D,Random,FVector::ZeroVector,0,Draw));TestEqual(TEXT("Bad configuration never charges"),Next.Gold,10000);
 
     auto* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
-    TArray<FName> ItemIDs;D->GetDefinitionIDs(EICDefinitionType::Item,ItemIDs);
-    for(FName ID:ItemIDs){const auto* Item=D->Find<FICItemRow>(ID,R);TestTrue(TEXT("Current item drops default to cubes"),Item&&Item->WorldMesh.LoadSynchronous()==Cube);}
     FICDropState Record;Record.ID=FGuid::NewGuid();FPlayerItemInstance Prize;Prize.ItemID=TEXT("ITM_R01_PLANT_01");Prize.Count=1;Prize.InstanceID=FGuid::NewGuid();Record.Contents.Add(Prize);
-    auto* Drop=World->SpawnActor<AICDroppedItem>();Drop->Initialize(Record);TestEqual(TEXT("Actual dropped actor displays the cube"),Drop->Mesh->GetStaticMesh().Get(),Cube);
     auto* Definition=const_cast<FICItemRow*>(D->Find<FICItemRow>(Prize.ItemID,R));
+    auto* Drop=World->SpawnActor<AICDroppedItem>();Drop->Initialize(Record);
+    auto* AuthoredMesh=Definition->WorldMesh.LoadSynchronous();
+    TestEqual(TEXT("A drop uses its authored mesh or cube fallback"),Drop->Mesh->GetStaticMesh().Get(),AuthoredMesh?AuthoredMesh:Cube);
     {
         TGuardValue<TSoftObjectPtr<UStaticMesh>> Shape(Definition->WorldMesh,TSoftObjectPtr<UStaticMesh>(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"))));
         TGuardValue<FVector> Scale(Definition->WorldMeshScale,FVector(.6,.7,.8));Drop->Initialize(Record);

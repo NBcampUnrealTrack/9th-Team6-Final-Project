@@ -109,6 +109,8 @@ bool FICCreationRewardCheck::RunTest(const FString& Parameters)
 #include "UI/Save/ICSaveSlotWidget.h"
 #include "UI/Tests/ICPlayWindowSettingsRestore.h"
 #include "Engine/GameViewportClient.h"
+#include "Materials/Material.h"
+#include "Interfaces/Interface_PostProcessVolume.h"
 #include "Engine/LocalPlayer.h"
 #include "Slate/SceneViewport.h"
 #include "Framework/Application/SlateApplication.h"
@@ -497,6 +499,16 @@ public:
             }
             if (Flow->Phase != EICGameFlowPhase::Playing || !PC->bCreated)
                 return false;
+            for (auto& Volume : World->GetPostProcessVolumeIterator())
+            {
+                const auto Properties = Volume.GetProperties();
+                if (!Properties.bIsEnabled || !Properties.bIsUnbound || Properties.BlendWeight <= 0 || !Properties.Settings)
+                    continue;
+                for (const auto& Blend : Properties.Settings->WeightedBlendables.Array)
+                    if (auto* Material = Cast<UMaterialInterface>(Blend.Object.Get()); Material && Blend.Weight > 0)
+                        Test->TestTrue(TEXT("Farm underwater distortion never covers the whole world"),
+                            Material->GetBaseMaterial()->GetFName() != TEXT("PPM_RiverUnderwaterSharpLine"));
+            }
             auto* Music = World->GetSubsystem<UICBGMSubsystem>();
             Music->Tick(1.f);
             Test->TestEqual(TEXT("World music resumes from its area rules"), Music->GetCurrentMusicRow(),

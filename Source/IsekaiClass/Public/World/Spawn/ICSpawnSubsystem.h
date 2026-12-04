@@ -42,6 +42,6 @@ private:
     TSet<FName> NPCsWaitingForAnchor;
     bool bReady=false,bRefreshing=false,bTearingDown=false;
     double NextRefreshAt=-1;
-    void RefreshEnemySlot(FName SpawnerID,const FICSpawnSlotDefinition& Slot,const FTransform& Origin,UClass* Class,bool bPlaced);
+    void RefreshEnemySlot(FName SpawnerID,const FICSpawnSlotDefinition& Slot,const FTransform& Origin,UClass* Class,bool bPlaced,bool bRestoreOnActivation=false);
     UFUNCTION() void WorldRestored();
 };

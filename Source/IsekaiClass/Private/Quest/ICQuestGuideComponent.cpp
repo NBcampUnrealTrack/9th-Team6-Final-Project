@@ -10,6 +10,7 @@
 #include "NavigationSystem.h"
 #include "NavMesh/RecastNavMesh.h"
 #include "ICQuestGuidePath.h"
+#include "ICQuestGuideRoads.h"
 #include "Quest/ICQuestGuideLight.h"
 #include "Quest/ICQuestSubsystem.h"
 #include "ICQuestLifeTarget.h"
@@ -324,26 +325,14 @@ bool UICQuestGuideComponent::SelectTarget(const FICWorldState& Snapshot, UICDefi
 {
     QuestID = TargetKey = NAME_None;
     Location = FVector::ZeroVector;
-    TArray<FName> Candidates;
-    for (const auto& Entry : Snapshot.Quests)
-    {
-        if (IsQuestGuideEnabled(Entry.Key) && Entry.Value.bAccepted && Entry.Value.bStarted && !Entry.Value.bCompleted && !Entry.Value.bAbandoned)
-            Candidates.Add(Entry.Key);
-    }
-    Candidates.Sort([&Snapshot](FName A, FName B)
-    {
-        const double AcceptedA = Snapshot.Quests.FindChecked(A).AcceptedAtGameMinute;
-        const double AcceptedB = Snapshot.Quests.FindChecked(B).AcceptedAtGameMinute;
-        return AcceptedA == AcceptedB ? A.LexicalLess(B) : AcceptedA > AcceptedB;
-    });
-    for (FName ID : Candidates)
+    const FName ID = UICQuestSubsystem::GetTrackedQuestID(Snapshot);
+    if (!ID.IsNone() && IsQuestGuideEnabled(ID))
     {
         FICQuestRow Definition;
         if (Definitions.GetQuest(ID, Definition).bSuccess
             && ResolveTarget(Definition, Snapshot.Quests.FindChecked(ID), Snapshot, Location, TargetKey))
         {
             QuestID = ID;
-            break;
         }
     }
     return !QuestID.IsNone();
@@ -357,6 +346,8 @@ bool UICQuestGuideComponent::BuildGuidePath(APawn& Pawn, const FVector& Goal, TA
     UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
     if (!Navigation)
     {
+        if (ICQuestGuideRoads::BuildPath(Pawn, nullptr, nullptr, Pawn.GetNavAgentLocation(), Goal, 0.,
+            GuideDistance, Points)) return true;
         UE_LOG(LogICWorldState, Verbose, TEXT("[Quest.Guide.NoNavigation] Quest=%s World=%s"),
             *GuidedQuestID.ToString(), *World->GetName());
         return false;
@@ -377,15 +368,24 @@ bool UICQuestGuideComponent::BuildGuidePath(APawn& Pawn, const FVector& Goal, TA
         const double Height = FMath::Max(FMath::Abs(Location.Z - Bounds.Min.Z), FMath::Abs(Location.Z - Bounds.Max.Z)) + 1.;
         return Navigation->ProjectPointToNavigation(Location, Result, FVector(Extent.X, Extent.Y, Height), &Agent);
     };
-    if (!Project(Pawn.GetNavAgentLocation(), Start) || !Project(Goal, End))
+    const bool bHasStart = Project(Pawn.GetNavAgentLocation(), Start);
+    const bool bHasGoal = Project(Goal, End);
+    if (!bHasStart || !bHasGoal)
     {
+        if (ICQuestGuideRoads::BuildPath(Pawn, Navigation, Mesh, bHasStart ? Start.Location : Pawn.GetNavAgentLocation(),
+            bHasGoal ? End.Location : Goal, 0., GuideDistance, Points)) return true;
         UE_LOG(LogICWorldState, Verbose, TEXT("[Quest.Guide.OffNavMesh] Quest=%s Target=%s Goal=%s"),
             *GuidedQuestID.ToString(), *GuidedTargetKey.ToString(), *Goal.ToCompactString());
         return false;
     }
     UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(World, Start.Location, End.Location, &Pawn);
-    if (Path && Path->IsValid() && !Path->IsPartial() && Path->PathPoints.Num() >= 2)
+    const bool bHasDirectPath = Path && Path->IsValid() && !Path->IsPartial() && Path->PathPoints.Num() >= 2;
+    if (ICQuestGuideRoads::BuildPath(Pawn, Navigation, Mesh, Start.Location, End.Location,
+        bHasDirectPath ? Path->GetPathLength() : 0., GuideDistance, Points)) return true;
+    if (bHasDirectPath)
+    {
         Points = Path->PathPoints;
+    }
     else if (bBridgeNavigationSteps && Mesh)
         ICQuestGuidePath::FindAcrossSteps(*World, *Mesh, Start, End, StepBridgeMaxHorizontalGap,
             GuideHeight, &Pawn, Points);

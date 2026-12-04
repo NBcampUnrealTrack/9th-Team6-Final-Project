@@ -234,6 +234,40 @@ bool FICElixirSaveMigrationCheck::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICFixedBagMigrationCheck,"IC.WorldState.FixedBagMigration",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICFixedBagMigrationCheck::RunTest(const FString&)
+{
+    auto* State = NewObject<UICWorldStateSubsystem>(NewObject<UGameInstance>());
+    auto Legacy = PlayerWorld();
+    Legacy.Inventory.Bag.Slots.SetNum(60);
+    FICProductionJobState Job;
+    Job.JobID = FGuid::NewGuid();
+    Job.OwnerCharacterID = UICWorldStateSubsystem::PlayerId();
+    Job.ProductionID = TEXT("PRD_TEST");
+    Job.WorkAnchorID = TEXT("ANC_WORK");
+    for (int32 Index = 0; Index < 45; ++Index)
+    {
+        auto& Item = Legacy.Inventory.Bag.Slots[Index];
+        Item.ItemID = TEXT("ITM_R01_PLANT_01");
+        Item.InstanceID = FGuid::NewGuid();
+        Item.Count = 1;
+        FICMaterialReservationState& Material = Job.Materials.AddDefaulted_GetRef();
+        Material.ItemID = Item.ItemID;
+        Material.ItemInstanceID = Item.InstanceID;
+    }
+    Legacy.ProductionJobs.Add(Job.JobID, Job);
+    if (!TestTrue(TEXT("An old bag with more than forty reserved stacks loads"), State->RestoreState(Legacy))) return false;
+    const auto Saved = State->ExportState();
+    TestEqual(TEXT("The active bag has forty slots"), Saved.Inventory.Bag.Slots.Num(), 40);
+    const auto* Overflow = Saved.Inventory.Storage.Find(TEXT("PlayerBagOverflow_1"));
+    if (!TestNotNull(TEXT("Overflow is stored in a recoverable page"), Overflow)) return false;
+    TestEqual(TEXT("The first overflow stack keeps its reserved instance"), Overflow->Slots[0].InstanceID,
+        Legacy.Inventory.Bag.Slots[40].InstanceID);
+    TestTrue(TEXT("Production still has all reserved materials"), UICWorldStateSubsystem::ValidateState(Saved));
+    return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICSchemaInvariantCheck,"IC.WorldState.SchemaInvariants",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICSchemaInvariantCheck::RunTest(const FString& Parameters)
 {

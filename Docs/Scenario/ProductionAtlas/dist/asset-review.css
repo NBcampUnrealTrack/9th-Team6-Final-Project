@@ -1,0 +1,28 @@
+.asset-review-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.asset-review-tabs .ghost{align-items:center;gap:8px}
+.asset-review-tabs [aria-current=page]{color:var(--lime2);border-color:var(--lime);background:var(--panel2)}
+.asset-review-tabs span,.asset-review-card>p,.asset-review-views figcaption,.asset-review-source{color:var(--muted);font-size:.86rem}
+.asset-review-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px}
+.asset-review-card{min-width:0;padding:12px;display:flex;flex-direction:column;align-items:stretch}
+.asset-review-card h3{margin:10px 0 1px;line-height:1.3}
+.asset-review-card p{margin:1px 0 8px}
+.asset-review-card button{margin-top:auto;align-self:start}
+.asset-review-views{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,122px),1fr));gap:7px}
+.asset-review-views figure{margin:0;min-width:0}
+.asset-review-views a{display:block;background:#aeb0b4;border-radius:6px;overflow:hidden}
+.asset-review-views img{display:block;width:100%;height:auto;aspect-ratio:720/620;object-fit:contain}
+.asset-review-portrait img{aspect-ratio:720/920}
+.asset-review-views figcaption{margin-top:3px}
+.asset-review-traits{display:grid;gap:2px;font-size:.84rem;margin:6px 0 10px}
+.asset-review-traits div{display:flex;flex-wrap:wrap;gap:3px 8px}
+.asset-review-traits dt{color:var(--muted);min-width:2rem}
+.asset-review-traits dd{margin:0;overflow-wrap:anywhere}
+.asset-review-traits code,.asset-review-source{overflow-wrap:anywhere;font-size:.76rem}
+.asset-review-form,.asset-review-form label,.asset-review-filters label{display:grid;gap:5px}
+.asset-review-form{margin-top:18px;gap:12px}
+.asset-review-form input,.asset-review-form textarea,.asset-review-filters input,.asset-review-filters select,.asset-review-pages select{border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);padding:8px;min-height:40px;font:inherit}
+.asset-review-form textarea{resize:vertical}
+.asset-review-filters{display:flex;flex-wrap:wrap;gap:12px}
+.asset-review-filters label{min-width:min(100%,230px)}
+.asset-review-pages{display:flex;justify-content:center;align-items:center;gap:12px;margin:18px 0}
+.asset-review-pages button:disabled,#asset-notes-export:disabled{opacity:.49;cursor:default}

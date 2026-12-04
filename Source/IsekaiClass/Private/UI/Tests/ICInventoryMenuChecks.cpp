@@ -47,8 +47,10 @@ bool FICInventoryMenuCheck::RunTest(const FString&)
         auto BagIndex=[&](FName ID){return Inv->GetSnapshot().Bag.Slots.IndexOfByPredicate([&](const auto& Item){return Item.ItemID==ID&&!Item.IsEmpty();});};
         auto SelectBag=[&](FName ID){UI->SelectItemTab(EPlayerItemTab::Normal);return UI->SelectItem(BagIndex(ID));};
         Inv->AddItem(TEXT("ITM_TKT_001"),1,false);SelectBag(TEXT("ITM_TKT_001"));TestTrue(TEXT("Bag ticket opens its detail"),UI->OpenItem(UI->SelectedItem));
-        const int32 BeforeCapacity=Inv->GetSnapshot().Bag.Slots.Num();TestTrue(TEXT("Inventory detail uses expansion ticket directly"),UI->BeginUseSelected());
-        TestFalse(TEXT("Expansion ticket does not ask for a party target"),UI->bPickingUseTarget);TestEqual(TEXT("Ticket adds ten bag slots"),Inv->GetSnapshot().Bag.Slots.Num(),BeforeCapacity+10);TestEqual(TEXT("Ticket consumes once"),Inv->CountItem(TEXT("ITM_TKT_001")),0);
+        TestFalse(TEXT("Existing tickets cannot expand the bag"),UI->BeginUseSelected());
+        TestEqual(TEXT("Bag capacity is fixed at forty slots"),Inv->GetSnapshot().Bag.Slots.Num(),40);
+        TestEqual(TEXT("A retired ticket is not consumed"),Inv->CountItem(TEXT("ITM_TKT_001")),1);
+        UI->CloseItem();
         UI->Activate(); // The following roster checks start from the menu's member area.
         TestEqual(TEXT("Only the actual player appears initially"),UI->Members.Num(),1);
         for(int32 I=0;I<4;++I)TestTrue(TEXT("All four player weapon panels visible"),UI->GetWidgetFromName(FName(*FString::Printf(TEXT("WeaponFrame%d"),I)))->IsVisible());

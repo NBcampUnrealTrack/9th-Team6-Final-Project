@@ -330,7 +330,7 @@ UAnimMontage* UICCharacterSetupLibrary::CreateActionMontage(const FString& Path,
 #endif
 }
 
-UAnimMontage* UICCharacterSetupLibrary::CreateSectionedMontage(const FString& Path,const TArray<UAnimSequence*>& Sequences,const TArray<FName>& SectionNames,FName LoopSection,float BlendIn,float BlendOut,float PlayRate)
+UAnimMontage* UICCharacterSetupLibrary::CreateSectionedMontage(const FString& Path,const TArray<UAnimSequence*>& Sequences,const TArray<FName>& SectionNames,FName LoopSection,float BlendIn,float BlendOut,float PlayRate,float FirstSectionPlayRate)
 {
 #if WITH_EDITOR
     if(!Path.StartsWith(TEXT("/Game/IsekaiClass/Animation/"))||Sequences.Num()==0||Sequences.Num()!=SectionNames.Num())return nullptr;
@@ -341,9 +341,10 @@ UAnimMontage* UICCharacterSetupLibrary::CreateSectionedMontage(const FString& Pa
     Asset->Modify();Asset->SetSkeleton(Skeleton);Skeleton->RegisterSlotNode(TEXT("DefaultSlot"));
     Asset->SlotAnimTracks.Reset();Asset->SlotAnimTracks.SetNum(1);Asset->SlotAnimTracks[0].SlotName=TEXT("DefaultSlot");
     Asset->CompositeSections.Reset();
-    const float Rate=FMath::Max(PlayRate,.05f);float Cursor=0;
+    float Cursor=0;
     for(int32 Index=0;Index<Sequences.Num();++Index)
     {
+        const float Rate=FMath::Max(Index==0&&FirstSectionPlayRate>0.f?FirstSectionPlayRate:PlayRate,.05f);
         FAnimSegment Segment;Segment.SetAnimReference(Sequences[Index],true);Segment.StartPos=Cursor;Segment.AnimStartTime=0;
         Segment.AnimEndTime=Sequences[Index]->GetPlayLength();Segment.AnimPlayRate=Rate;Segment.LoopingCount=1;
         Asset->SlotAnimTracks[0].AnimTrack.AnimSegments.Add(Segment);

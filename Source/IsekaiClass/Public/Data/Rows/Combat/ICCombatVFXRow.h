@@ -3,6 +3,7 @@
 #include "Engine/DataTable.h"
 #include "ICCombatVFXRow.generated.h"
 class UNiagaraSystem;
+class USoundBase;
 
 /** Visual controls never alter damage, collision or the authored attack timing. */
 USTRUCT(BlueprintType)
@@ -39,8 +40,12 @@ struct ISEKAICLASS_API FICCombatVFXRow : public FTableRowBase
     UPROPERTY(EditAnywhere,BlueprintReadWrite) FICNiagaraEffect Impact;
     UPROPERTY(EditAnywhere,BlueprintReadWrite) TArray<FICNiagaraEffect> CastLayers;
     UPROPERTY(EditAnywhere,BlueprintReadWrite) TArray<FICNiagaraEffect> ImpactLayers;
+    /** Played once on release, even when no target is hit. Impact audio is handled by the combat cue. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite) TSoftObjectPtr<USoundBase> ReleaseSound;
     UPROPERTY(EditAnywhere,BlueprintReadWrite) bool bCastAtTarget=false;
     UPROPERTY(EditAnywhere,BlueprintReadWrite) bool bImpactFollowsTarget=false;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite) bool bImpactAtFeet=false;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite) bool bCompactNearbyImpact=false;
     UPROPERTY(EditAnywhere,BlueprintReadWrite) float SlashSlope=.22f;
     /** Normal sword afterimages follow the live blade instead of drawing a fixed damage cone. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite) bool bFollowWeaponSwing=false;

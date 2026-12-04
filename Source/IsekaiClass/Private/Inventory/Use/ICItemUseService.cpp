@@ -7,7 +7,8 @@
 #include "Data/Rows/Combat/ICStatusEffectRow.h"
 #include "World/State/ICWorldStateSubsystem.h"
 
-FICItemUseResult UICItemUseService::Prepare(UICInventoryComponent* Inventory,UICDefinitionSubsystem* Definitions,FName ItemID,const FICCharacterState& Target)
+FICItemUseResult UICItemUseService::Prepare(UICInventoryComponent* Inventory,UICDefinitionSubsystem* Definitions,FName ItemID,const FICCharacterState& Target,
+    bool bPartyUse)
 {
     IC_TRACE_FUNCTION();
     FICItemUseResult R;R.ItemID=ItemID;R.TargetID=Target.CharacterId;
@@ -24,7 +25,7 @@ FICItemUseResult UICItemUseService::Prepare(UICInventoryComponent* Inventory,UIC
     bool Allowed=false;
     switch(D->UseTarget)
     {
-        case EICItemTarget::PlayerOnly:Allowed=Player&&!Target.IsDowned();break;
+        case EICItemTarget::PlayerOnly:Allowed=(Player||(bPartyUse&&Party))&&!Target.IsDowned();break;
         case EICItemTarget::LivingParty:Allowed=(Player||Party||(Outside&&D->bAllowNonCompanionRecruitUse))&&!Target.IsDowned();break;
         case EICItemTarget::DownedCompanion:Allowed=Party&&Target.IsDowned();break;
         case EICItemTarget::NonCompanionRecruit:Allowed=Outside&&!Target.IsDowned();break;

@@ -3,7 +3,7 @@
 #include "GameFramework/CheatManager.h"
 #include "ICDebugCheatManager.generated.h"
 
-UCLASS()
+UCLASS() 
 class ISEKAICLASS_API UICDebugCheatManager : public UCheatManager
 {
     GENERATED_BODY()

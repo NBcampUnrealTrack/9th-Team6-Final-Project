@@ -2,6 +2,7 @@
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "Engine/LocalPlayer.h"
 #include "UI/Map/ICMapTextureImage.h"
+#include "UI/Map/ICAtlasMapView.h"
 #include "UI/Map/ICMapPlayerMarkerShape.h"
 #include "UI/Framework/ICWidgetTemplates.h"
 #include "Components/Image.h"
@@ -189,7 +190,12 @@ void UICMapWidget::NativeOnInitialized()
     SetIsFocusable(!bMinimap);
     if(bMinimap)if(auto* Help=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MiniHelp"))))Help->SetText(NSLOCTEXT("ICMap","VillageShortcut","N 지도 · M 워프"));
 
-    if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_MapClose"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::CloseMap);
+    if (auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_MapClose"))))
+    {
+        Button->OnClicked.AddUniqueDynamic(this,&ThisClass::CloseMap);
+        if (!bVillageMap)
+            if (auto* Label=Cast<UTextBlock>(Button->GetContent())) Label->SetText(FText::AsCultureInvariant(TEXT("×")));
+    }
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpConfirm"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::ConfirmTravel);
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpCancel"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::CancelTravelConfirmation);
     const FName Actions[]={TEXT("Portal0"),TEXT("Portal1"),TEXT("Portal2"),TEXT("Portal3")};
@@ -202,6 +208,7 @@ void UICMapWidget::NativeConstruct()
     Super::NativeConstruct();
     // Nested HUD widgets may initialize before their owning player is assigned.
     RefreshMap();RefreshLabels();UpdateCanTick();
+    MountAtlasView();
     if(bMinimap&&!MinimapWheelInput&&FSlateApplication::IsInitialized())
     {
         MinimapWheelInput=MakeShared<FICMinimapWheelInput>(this);
@@ -215,6 +222,35 @@ void UICMapWidget::NativeDestruct()
     MinimapWheelInput.Reset();
     if(bTraveling)if(auto* PC=Cast<AICPlayerController>(GetOwningPlayer()))PC->bInEvent=false;
     bTraveling=false;bConfirming=false;Super::NativeDestruct();
+}
+
+void UICMapWidget::MountAtlasView()
+{
+    if (bMinimap || bVillageMap || AtlasView || !GetOwningPlayer()) return;
+    const bool bAtlasSource = ICAtlas::RegionForWarp(SourcePortal) != nullptr;
+    if (!bAtlasSource && (!SourcePortal.IsNone() || UGameplayStatics::GetCurrentLevelName(this, true) != TEXT("L_NewOpenWorld"))) return;
+    auto* Root = Cast<UCanvasPanel>(GetRootWidget());
+    if (!Root) return;
+    AtlasView = CreateWidget<UICAtlasMapView>(GetOwningPlayer(), UICAtlasMapView::StaticClass());
+    if (!AtlasView) return;
+
+    AtlasView->SetClipping(EWidgetClipping::ClipToBoundsAlways);
+    auto* AtlasSlot = Root->AddChildToCanvas(AtlasView);
+    AtlasSlot->SetAnchors(FAnchors(.035f, .17f, .965f, .9f));
+    AtlasSlot->SetOffsets(FMargin(0));
+    AtlasSlot->SetZOrder(8);
+    if (auto* List = GetWidgetFromName(TEXT("WarpDestinations"))) List->SetVisibility(ESlateVisibility::Collapsed);
+    TArray<FName> Loaded;
+    for (const auto& Portal : Portals)
+        if (Portal.IsValid()) Loaded.Add(Portal->GetEffectiveWarpID());
+    AtlasView->Configure(SourcePortal, Loaded, bRevealSourcePortal);
+    AtlasView->OnTravel.BindUObject(this, &ThisClass::ChooseAtlasPortal);
+    RefreshLabels();
+}
+
+void UICMapWidget::ChooseAtlasPortal(FName ID)
+{
+    RequestTravel(ID);
 }
 void UICMapWidget::RefreshMap()
 {
@@ -234,8 +270,10 @@ void UICMapWidget::RefreshMap()
         Layer=MapRow->Layers[0];MapTexture=Layer.MapTexture.LoadSynchronous();
         MapMinimumZoom=FMath::Max(1.,MapRow->MinimumZoom);MapMaximumZoom=FMath::Max(MapMinimumZoom,MapRow->MaximumZoom);
     }
-    Portals.Reset();if(auto* World=GetWorld())for(TActorIterator<AICWarpStone> It(World);It;++It)if(!It->WarpID.IsNone())Portals.Add(*It);
-    Portals.Sort([](const auto& A,const auto& B){return A->WarpID.LexicalLess(B->WarpID);});
+    const bool bLegacyPortalList = !bMinimap && !bVillageMap && !SourcePortal.IsNone() && !ICAtlas::RegionForWarp(SourcePortal);
+    Portals.Reset();if(auto* World=GetWorld())for(TActorIterator<AICWarpStone> It(World);It;++It)
+        if(!It->GetEffectiveWarpID().IsNone()&&(!bLegacyPortalList||It->AtlasRegionID.IsNone()))Portals.Add(*It);
+    Portals.Sort([](const auto& A,const auto& B){return A->GetEffectiveWarpID().LexicalLess(B->GetEffectiveWarpID());});
     SelectedPortal=FMath::Clamp(SelectedPortal,0,FMath::Max(0,Portals.Num()-1));
     Buildings.Reset();NPCs.Reset();Monsters.Reset();
     if(bMinimap||bVillageMap)if(auto* World=GetWorld())
@@ -260,7 +298,7 @@ void UICMapWidget::RefreshMap()
     if(!bRegistered&&Rules.bUnlockPlacedPortals)if(auto* PC=Cast<AICPlayerController>(GetOwningPlayer());PC&&PC->bCreated&&PC->GetWorldState())
     {
         auto Next=PC->GetWorldState()->ExportState();bool Changed=false;
-        for(const auto& P:Portals)if(P.IsValid()&&!Next.UnlockedWarps.Contains(P->WarpID)){Next.UnlockedWarps.Add(P->WarpID);Changed=true;}
+        for(const auto& P:Portals)if(P.IsValid()&&P->AtlasRegionID.IsNone()&&!Next.UnlockedWarps.Contains(P->WarpID)){Next.UnlockedWarps.Add(P->WarpID);Changed=true;}
         bRegistered=!Changed||PC->GetWorldState()->ApplyWorldProgress(Next);
     }
 }
@@ -278,6 +316,7 @@ bool UICMapWidget::IsAutomaticBuildingMeshPath(const FString& AssetPath)
 }
 FText UICMapWidget::DestinationName(FName ID) const
 {
+    if (const auto* Region = ICAtlas::RegionForWarp(ID)) return Region->GetDisplayName();
     if(auto* GI=GetGameInstance())if(auto* D=GI->GetSubsystem<UICDefinitionSubsystem>())
     {
         FICDefinitionResult Result;
@@ -300,7 +339,15 @@ void UICMapWidget::RefreshLabels()
     const int32 PlayerGold=PC&&PC->GetWorldState()?PC->GetWorldState()->ExportState().Gold:0;
     if(auto* T=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MapTitle"))))T->SetText(NSLOCTEXT("ICMap","WarpListTitle","워프 · 목적지 선택"));
     if(auto* T=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MapHelp"))))
-        T->SetText(FText::Format(NSLOCTEXT("ICMap","WarpListHelp","목적지 클릭 / ↑↓ 선택 · 확인  |  이동 {0}G · 보유 {1}G\n잠긴 목적지는 현장의 워프돌과 상호작용하면 열립니다."),Rules.TravelCostGold,PlayerGold));
+        T->SetText(FText::Format(Local(NSLOCTEXT("ICMap","WarpListHelp","목적지 클릭 / ↑↓ 선택 · 확인  |  이동 {0}G · 보유 {1}G\n잠긴 목적지는 현장의 워프돌과 상호작용하면 열립니다.")),Rules.TravelCostGold,PlayerGold));
+    if (AtlasView)
+    {
+        if (auto* Title = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MapTitle"))))
+            Title->SetText(ICFrontendLayout::Text(TEXT("Atlas_WorldMap")));
+        if (auto* Help = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MapHelp"))))
+            Help->SetText(SourcePortal.IsNone() ? NSLOCTEXT("ICAtlas", "ReadHelp", "지역 이름이나 지형을 눌러 확대하세요.") :
+                ICFrontendLayout::Text(TEXT("Atlas_TravelHelp")));
+    }
     for(const auto* Name:{TEXT("TXT_MapStatus"),TEXT("TXT_WarpConfirmError")})
         if(auto* T=Cast<UTextBlock>(GetWidgetFromName(Name)))T->SetText(Status);
     for(int32 I=0;I<4;++I)
@@ -309,7 +356,7 @@ void UICMapWidget::RefreshLabels()
         auto* Button=Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Warp%d"),I))));
         if(Button)Button->SetVisibility(Portal?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
         if(!Portal)continue;
-        const bool Unlocked=Player&&Player->PartyWarp&&Player->PartyWarp->IsWarpUnlocked(Portal->WarpID);
+        const bool Unlocked=Player&&Player->PartyWarp&&Player->PartyWarp->IsWarpUnlocked(Portal->GetEffectiveWarpID());
         if(Button)
         {
             Button->SetIsEnabled(Unlocked&&!bConfirming&&!bTraveling);
@@ -317,7 +364,7 @@ void UICMapWidget::RefreshLabels()
         }
         if(auto* T=Cast<UTextBlock>(GetWidgetFromName(FName(*FString::Printf(TEXT("TXT_Warp%d"),I)))))
         {
-            T->SetText(FText::Format(NSLOCTEXT("ICMap","DestinationLabel","{0}\n{1}"),DestinationName(Portal->WarpID),Unlocked?NSLOCTEXT("ICMap","Available","이동 가능"):NSLOCTEXT("ICMap","LockedVisit","잠김 · 워프돌에서 활성화")));
+            T->SetText(FText::Format(NSLOCTEXT("ICMap","DestinationLabel","{0}\n{1}"),DestinationName(Portal->GetEffectiveWarpID()),Local(Unlocked?NSLOCTEXT("ICMap","Available","이동 가능"):NSLOCTEXT("ICMap","LockedVisit","잠김 · 워프돌에서 활성화"))));
             T->SetColorAndOpacity(Unlocked?FLinearColor(.7f,.95f,1):FLinearColor(.6f,.62f,.68f));
         }
     }
@@ -326,9 +373,9 @@ void UICMapWidget::RefreshLabels()
         const FText Name=DestinationName(PendingWarp);const FString String=Name.ToString();
         const TCHAR Last=String.IsEmpty()?0:String[String.Len()-1];
         const int32 Final=Last>=0xac00&&Last<=0xd7a3?(Last-0xac00)%28:0;
-        const FText Particle=FText::FromString(Final!=0&&Final!=8?TEXT("으로"):TEXT("로"));
+        const FText Particle=UICGameUserSettings::Get()->LanguageIndex==0?FText::AsCultureInvariant(Final!=0&&Final!=8?TEXT("으로"):TEXT("로")):FText::GetEmpty();
         if(auto* T=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_WarpQuestion"))))
-            T->SetText(FText::Format(NSLOCTEXT("ICMap","WarpNamedQuestion","{0}{1} 이동하겠습니까?\n\n이동 비용: {2}G · 보유 {3}G"),Name,Particle,Rules.TravelCostGold,PlayerGold));
+            T->SetText(FText::Format(ICFrontendLayout::Text(TEXT("Atlas_ConfirmDestination")),Name,Particle));
         if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpConfirm"))))B->SetBackgroundColor(bConfirmSelected?FLinearColor(.04f,.24f,.36f):FLinearColor(.06f,.09f,.14f));
         if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpCancel"))))B->SetBackgroundColor(!bConfirmSelected?FLinearColor(.04f,.24f,.36f):FLinearColor(.06f,.09f,.14f));
     }
@@ -395,16 +442,17 @@ void UICMapWidget::RefreshVisuals(const FGeometry& G)
     TSet<FName> Active;
     for(int32 I=0;I<Portals.Num();++I)if(auto* Portal=Portals[I].Get())
     {
-        Active.Add(Portal->WarpID);auto* Marker=PortalMarkers.FindRef(Portal->WarpID).Get();
+        const FName WarpID=Portal->GetEffectiveWarpID();
+        Active.Add(WarpID);auto* Marker=PortalMarkers.FindRef(WarpID).Get();
         if(!Marker)
         {
             Marker=ICWidgetTemplates::Create(this,TEXT("WBP_IC_MapPortalMarker"));if(!Marker)continue;
-            PortalMarkers.Add(Portal->WarpID,Marker);auto* S=Canvas->AddChildToCanvas(Marker);S->SetAutoSize(true);S->SetAlignment({.5f,.5f});S->SetZOrder(1);
+            PortalMarkers.Add(WarpID,Marker);auto* S=Canvas->AddChildToCanvas(Marker);S->SetAutoSize(true);S->SetAlignment({.5f,.5f});S->SetZOrder(1);
             Marker->SetVisibility(ESlateVisibility::HitTestInvisible);
         }
         const auto UV=DisplayUV(Portal->GetActorLocation());
         Marker->SetVisibility(UV.X>=0&&UV.X<=1&&UV.Y>=0&&UV.Y<=1?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
-        const bool Unlocked=Player&&Player->PartyWarp&&Player->PartyWarp->IsWarpUnlocked(Portal->WarpID);
+        const bool Unlocked=Player&&Player->PartyWarp&&Player->PartyWarp->IsWarpUnlocked(WarpID);
         const bool Selected=!bMinimap&&!bVillageMap&&I==SelectedPortal;
         for(const auto* Name:{TEXT("PortalUnlocked"),TEXT("PortalLocked"),TEXT("PortalSelected")})
         {
@@ -475,7 +523,8 @@ bool UICMapWidget::RequestTravel(FName ID)
 {
     auto* PC=Cast<AICPlayerController>(GetOwningPlayer());auto* Player=PC?Cast<AICPlayerCharacter>(PC->GetPawn()):nullptr;
     if(bMinimap||bVillageMap||bConfirming||bTraveling||(!GetParent()&&!IsInViewport())||!PC||!Player||!Player->PartyWarp||!PC->bCreated||PC->IsDead()||PC->bInCombat||PC->bInDialogue||PC->bInEvent||PC->Menu!=TEXT("Map")||(Player->LifeActions&&(Player->LifeActions->IsWorking()||Player->LifeActions->IsSleeping())))return false;
-    const int32 Index=Portals.IndexOfByPredicate([ID](const auto& P){return P.IsValid()&&P->WarpID==ID;});
+    if (AtlasView && (SourcePortal.IsNone() || ID == SourcePortal || !ICAtlas::RegionForWarp(ID))) return false;
+    const int32 Index=Portals.IndexOfByPredicate([ID](const auto& P){return P.IsValid()&&P->GetEffectiveWarpID()==ID;});
     if(Index==INDEX_NONE||!Player->PartyWarp->IsWarpUnlocked(ID))return false;
     PendingWarp=ID;SelectedPortal=Index;bConfirming=true;bConfirmSelected=true;Status=FText::GetEmpty();
     if(auto* W=GetWidgetFromName(TEXT("WarpConfirm")))W->SetVisibility(ESlateVisibility::Visible);
@@ -485,6 +534,7 @@ void UICMapWidget::CancelTravelConfirmation()
 {
     if(!bConfirming)return;
     bConfirming=false;PendingWarp=NAME_None;Status=FText::GetEmpty();
+    if (AtlasView) AtlasView->ShowWorldMap();
     if(auto* W=GetWidgetFromName(TEXT("WarpConfirm")))W->SetVisibility(ESlateVisibility::Collapsed);
     RefreshLabels();SetUserFocus(GetOwningPlayer());
 }
@@ -504,7 +554,8 @@ bool UICMapWidget::BeginTravel(FName ID)
 {
     auto* PC=Cast<AICPlayerController>(GetOwningPlayer());auto* Player=PC?Cast<AICPlayerCharacter>(PC->GetPawn()):nullptr;
     if(bMinimap||bVillageMap||bTraveling||(!GetParent()&&!IsInViewport())||!PC||!Player||!Player->PartyWarp||!PC->bCreated||PC->IsDead()||PC->bInCombat||PC->bInDialogue||PC->bInEvent||PC->Menu!=TEXT("Map")||(Player->LifeActions&&(Player->LifeActions->IsWorking()||Player->LifeActions->IsSleeping())))return false;
-    if(!Portals.ContainsByPredicate([ID](const auto& P){return P.IsValid()&&P->WarpID==ID;}))return false;
+    if (AtlasView && (SourcePortal.IsNone() || ID == SourcePortal || !ICAtlas::RegionForWarp(ID))) return false;
+    if(!Portals.ContainsByPredicate([ID](const auto& P){return P.IsValid()&&P->GetEffectiveWarpID()==ID;}))return false;
     FString Reason;if(!Player->PartyWarp->CanWarp(ID,Rules.TravelCostGold,Reason)){Status=Local(FText::FromString(Reason));RefreshLabels();return false;}
     PendingWarp=ID;bTraveling=true;bMoved=false;TravelElapsed=0;PC->bInEvent=true;Player->GetCharacterMovement()->StopMovementImmediately();
     if(auto* W=GetWidgetFromName(TEXT("MapLoading")))W->SetVisibility(ESlateVisibility::Visible);return true;
@@ -652,7 +703,9 @@ FReply UICMapWidget::NativeOnPreviewKeyDown(const FGeometry& G,const FKeyEvent& 
         if(Key==EKeys::G||Key==EKeys::F||Key==EKeys::Enter||Key==EKeys::SpaceBar){if(bConfirmSelected)ConfirmTravel();else CancelTravelConfirmation();return FReply::Handled();}
         return FReply::Handled();
     }
+    if(AtlasView&&AtlasView->HandleNavigation(Key,Event.IsRepeat()))return FReply::Handled();
     if(Key==EKeys::Escape||Key==EKeys::M||Key==EKeys::Gamepad_Special_Left){if(!Event.IsRepeat())CloseMap();return FReply::Handled();}
+    if(AtlasView)return Super::NativeOnPreviewKeyDown(G,Event);
     if(Key==EKeys::W||Key==EKeys::S||Key==EKeys::A||Key==EKeys::D||Key==EKeys::Left||Key==EKeys::Right||Key==EKeys::Up||Key==EKeys::Down)
     {if(!Portals.IsEmpty())SelectedPortal=(SelectedPortal+((Key==EKeys::W||Key==EKeys::A||Key==EKeys::Left||Key==EKeys::Up)?Portals.Num()-1:1))%Portals.Num();RefreshLabels();return FReply::Handled();}
     if((Key==EKeys::G||Key==EKeys::F||Key==EKeys::Enter)||Key==EKeys::SpaceBar){if(!Event.IsRepeat()&&Portals.IsValidIndex(SelectedPortal)&&Portals[SelectedPortal].IsValid())RequestTravel(Portals[SelectedPortal]->WarpID);return FReply::Handled();}

@@ -1,5 +1,6 @@
 #include "NPC/Character/ICNPCBase.h"
 #include "Character/Animation/ICCharacterAnimInstance.h"
+#include "Character/Animation/ICCharacterAnimationProfile.h"
 #include "Character/Animation/ICFacialAnimationComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "UI/Framework/ICText.h"
@@ -11,6 +12,7 @@
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Time/ICTimeSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "Engine/SkeletalMesh.h"
 #include "StateTree.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -110,12 +112,15 @@ bool AICNPCBase::InitializeNPC(FName ID)
 {
     if (bInitialized) return NPCDefinitionID == ID;
     IC_TRACE_FUNCTION();auto* D=GetGameInstance()?GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>():nullptr;FICDefinitionResult R;
-    const auto* NPC=D?D->Find<FICNPCRow>(ID,R):nullptr;if(!NPC||!WorldState())return false;
+    const auto* NPC=D?D->Find<FICNPCRow>(ID,R):nullptr;if(!NPC||NPC->InitialAnchorID.IsNone()||!WorldState())return false;
     const auto Kind=static_cast<EICCharacterKind>(static_cast<int32>(NPC->Type)+1);
     if(!WorldState()->EnsureCharacter(ID,Kind))return false;
 
 
-    auto State=WorldState()->GetSnapshot(ID);const FName AnchorID=!State.CurrentAnchorID.IsNone()?State.CurrentAnchorID:NPC->InitialAnchorID;
+    auto State=WorldState()->GetSnapshot(ID);
+    const bool bFixedPlacement = NPC->ScheduleID.IsNone() && NPC->ScheduleStateTree.IsNull();
+    const FName AnchorID = !bFixedPlacement && !State.CurrentAnchorID.IsNone()
+        ? State.CurrentAnchorID : NPC->InitialAnchorID;
     if(State.Mode==EICCharacterMode::Scheduled&&!AnchorID.IsNone())if(auto* Spawns=GetWorld()->GetSubsystem<UICSpawnSubsystem>())
     {
         FTransform AnchorTransform;
@@ -128,7 +133,31 @@ bool AICNPCBase::InitializeNPC(FName ID)
     Definition=*NPC;NPCDefinitionID=ID;GetCharacterMovement()->MaxWalkSpeed=ScheduleMoveSpeed;if(Kind==EICCharacterKind::Recruitable)EnableCombat(true,false);
     if(!InitializeState(ID))return false;
     AnimationProfile = Definition.AnimationProfile;
-    if(auto* CharacterMesh=Definition.Mesh.LoadSynchronous()){GetMesh()->SetSkeletalMesh(CharacterMesh);GetMesh()->SetRelativeTransform(Definition.MeshTransform);}
+    USkeletalMesh* CharacterMesh = Definition.Mesh.LoadSynchronous();
+    if (!CharacterMesh && !GetMesh()->GetSkeletalMeshAsset() && Definition.RegionID == TEXT("R01"))
+    {
+        const FString NPCID = ID.ToString();
+        const int32 Number = FCString::Atoi(*NPCID.Right(3));
+        if (Number >= 1 && Number <= 11 && NPCID == FString::Printf(TEXT("NPC_R01_%03d"), Number))
+        {
+            // The commissioning table can leave final appearances empty. Use the
+            // matching sample character while keeping the authored rows intact.
+            const FString MeshPath = FString::Printf(
+                TEXT("/Game/IsekaiClass/NPC/SampleNPC/R01/%s/SK_R01_%d.SK_R01_%d"), *NPCID, Number, Number);
+            CharacterMesh = LoadObject<USkeletalMesh>(nullptr, *MeshPath);
+            if (CharacterMesh && AnimationProfile.IsNull())
+            {
+                const FString ProfilePath = FString::Printf(
+                    TEXT("/Game/IsekaiClass/Animation/NPC/%s/DA_ANIM_%s.DA_ANIM_%s"), *NPCID, *NPCID, *NPCID);
+                AnimationProfile = TSoftObjectPtr<UICCharacterAnimationProfile>(FSoftObjectPath(ProfilePath));
+            }
+        }
+    }
+    if (CharacterMesh)
+    {
+        GetMesh()->SetSkeletalMesh(CharacterMesh);
+        GetMesh()->SetRelativeTransform(Definition.MeshTransform);
+    }
     if(auto* Anim=Definition.AnimationClass.LoadSynchronous())GetMesh()->SetAnimInstanceClass(Anim);
     RefreshFacialAnimation();
     RefreshWeaponAppearance();
@@ -212,7 +241,7 @@ void AICNPCBase::StoredCharacterChanged(FName ID)
     if(ID==CharacterID&&AbilitySystem){const auto Current=AbilitySystem->Capture();if(Previous.Mode!=Current.Mode||Previous.LifeState!=Current.LifeState)RefreshExecution();}
 }
 void AICNPCBase::RestoreFromWorldState_Implementation(const FICWorldState& Candidate)
-{ IC_TRACE_FUNCTION();if(LifeObjectUser)LifeObjectUser->ReleaseAll(TEXT("Load"));Super::RestoreFromWorldState_Implementation(Candidate);RefreshExecution(); }
+{ IC_TRACE_FUNCTION();EndInteraction();if(LifeObjectUser)LifeObjectUser->ReleaseAll(TEXT("Load"));Super::RestoreFromWorldState_Implementation(Candidate);RefreshExecution(); }
 TArray<FName> AICNPCBase::GetAvailableServices() const
 {
     IC_TRACE_FUNCTION();
@@ -222,8 +251,8 @@ TArray<FName> AICNPCBase::GetAvailableServices() const
     if (State.Mode != EICCharacterMode::Scheduled || State.IsDowned()) return {};
     auto* D=GetGameInstance()?GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>():nullptr;auto* T=GetGameInstance()?GetGameInstance()->GetSubsystem<UICTimeSubsystem>():nullptr;FICDefinitionResult R;
     const auto* Schedule=D?D->Find<FICScheduleRow>(Definition.ScheduleID,R):nullptr;if(!Schedule||!T)return {};
-    const int32 Minute=int32(FMath::FloorToDouble(T->GetClock().GameMinute))%1440;
-    for(const auto& Segment:Schedule->Segments)if(Minute>=Segment.StartGameMinute&&Minute<Segment.EndGameMinute&&Segment.Activity==EICScheduleActivity::Work)return Segment.ServiceIDs;
+    const auto* Segment = UICNPCScheduleLibrary::FindActiveSegment(*Schedule, T->GetClock().GameMinute);
+    if (Segment && Segment->Activity == EICScheduleActivity::Work) return Segment->ServiceIDs;
     return {};
 }
 bool AICNPCBase::TryInteract(AICPlayerController* Requester)
@@ -240,9 +269,9 @@ bool AICNPCBase::TryInteract(AICPlayerController* Requester)
     const TArray<FName> Services=GetAvailableServices();
     const FName ServiceID=Services.Num()>0?Services[0]:NAME_None;
     bInteracting=true;
-    // 대화를 시작하면 생활 행동과 오브젝트 점유를 즉시 해제한다.
-    if(LifeObjectUser)LifeObjectUser->ReleaseAll(TEXT("Dialogue"));
-    if(auto* AI=Cast<AICAIController>(GetController()))AI->SetInteractionHold(true,Requester->GetPawn());
+    if (LifeObjectUser) LifeObjectUser->SetDialoguePaused(true);
+    const bool bKeepSlotFacing = LifeObjectUser && LifeObjectUser->IsUsing();
+    if(auto* AI=Cast<AICAIController>(GetController()))AI->SetInteractionHold(true,bKeepSlotFacing ? nullptr : Requester->GetPawn());
     UE_LOG(LogICInteraction,Log,TEXT("[NPC.Interact] NPC=%s Service=%s"),*CharacterID.ToString(),*ServiceID.ToString());
     OnInteractionStarted.Broadcast(this,Requester,ServiceID);
     return true;
@@ -257,13 +286,8 @@ void AICNPCBase::EndInteraction()
     }
     if(!bInteracting)return;
     bInteracting=false;
-    if(auto* AI=Cast<AICAIController>(GetController()))
-    {
-        AI->SetInteractionHold(false,nullptr);
-        AI->RestoreScheduleFacing();
-    }
-    // 대화가 끝나면 현재 GameClock 기준 일과를 다시 계산해 복귀한다.
-    if(LifeObjectUser)LifeObjectUser->RequestReschedule(TEXT("DialogueEnded"));
+    if (LifeObjectUser) LifeObjectUser->SetDialoguePaused(false);
+    if(auto* AI=Cast<AICAIController>(GetController())) AI->SetInteractionHold(false,nullptr);
     UE_LOG(LogICInteraction,Log,TEXT("[NPC.InteractEnd] NPC=%s"),*CharacterID.ToString());
 }
 bool AICNPCBase::TryGiveGift(AICPlayerController* Requester, FName ItemID)

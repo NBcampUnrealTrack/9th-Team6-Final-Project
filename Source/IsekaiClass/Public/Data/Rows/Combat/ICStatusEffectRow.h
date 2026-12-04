@@ -25,6 +25,10 @@ struct ISEKAICLASS_API FICStatusEffectRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Stacking") EICStackingPolicy StackingPolicy = EICStackingPolicy::KeepStrongerRefreshDuration;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Stacking", meta=(ClampMin="1")) int32 MaximumStacks = 1;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Modifiers") TArray<FICStatModifier> StatModifiers;
+    /** Applied after gear, synergy, and ordinary stat caps. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Modifiers") TMap<EICStat,double> FinalStatMultipliers;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Modifiers", meta=(ClampMin="1")) double RewardGoldMultiplier = 1.0;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Effect") bool bPlayerOnly = false;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Modifiers", meta=(ClampMin="0")) double DamageDealtMultiplier = 1.0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Modifiers", meta=(ClampMin="0")) double DamageReceivedMultiplier = 1.0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Modifiers", meta=(ClampMin="0")) double HealingReceivedMultiplier = 1.0;

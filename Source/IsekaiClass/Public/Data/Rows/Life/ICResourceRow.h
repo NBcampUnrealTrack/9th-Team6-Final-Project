@@ -22,6 +22,16 @@ struct ISEKAICLASS_API FICResourceRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Resource")
     FName ProductionID;
 
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Gathering")
+    FICItemAmount RareYield;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Gathering", meta=(ClampMin="0.0", ClampMax="1.0"))
+    double RareChance = 0.0;
+
+    /** Award the rare item alongside the normal yield, as with seeds from wild crops. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Gathering")
+    bool bAddRareYield = false;
+
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Resource")
     TArray<FName> PlacementAnchorIDs;
 

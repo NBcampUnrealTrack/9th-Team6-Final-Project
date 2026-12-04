@@ -6,6 +6,7 @@
 class UWidgetTree;
 class UTexture2D;
 class UICCodexSubsystem;
+class UICAtlasMapView;
 class UICWorldStateSubsystem;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FICCodexCellPicked,int32,Index);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FICCodexAction);
@@ -69,7 +70,7 @@ class ISEKAICLASS_API UICCodexMenuWidget : public UUserWidget
 {
     GENERATED_BODY()
 public:
-    /** -1 home, 0 skills, 1 pets, 2 products, 3 recipes, 4 NPCs. */
+    /** -1 home, 0 skills, 1 pets, 2 products, 3 crafting, 4 NPCs, 5 cooking, 6 treasure, 7 world map, 8 achievements. */
     UPROPERTY(BlueprintReadOnly) int32 Category=INDEX_NONE;
     UPROPERTY(BlueprintReadOnly) int32 CategoryFocus=0;
     UPROPERTY(BlueprintReadOnly) int32 SubTab=0;
@@ -94,6 +95,7 @@ public:
     static bool BuildLayout(UWidgetTree* Tree);
 private:
     UPROPERTY(Transient) TObjectPtr<UICWorldStateSubsystem> BoundState;
+    UPROPERTY(Transient) TObjectPtr<UICAtlasMapView> AtlasView;
     bool bRefreshing=false;
     int32 GridColumns=0;
     FName DetailID;
@@ -103,8 +105,10 @@ private:
     int32 PendingPet=INDEX_NONE;
     UICCodexSubsystem* Codex() const;
     int32 Columns() const;
+    int32 ProductTabCount() const;
     void RefreshGrid();
     void RefreshDetail();
+    void RefreshAtlasTreasureLink();
     void NotifyNavigation();
     void ShowNotice(FText Text);
     void ResolvePet(bool Accept);
@@ -115,11 +119,17 @@ private:
     UFUNCTION() void Category2();
     UFUNCTION() void Category3();
     UFUNCTION() void Category4();
+    UFUNCTION() void Category5();
+    UFUNCTION() void Category6();
+    UFUNCTION() void Category7();
+    UFUNCTION() void Category8();
     UFUNCTION() void Tab0();
     UFUNCTION() void Tab1();
     UFUNCTION() void Tab2();
     UFUNCTION() void Tab3();
     UFUNCTION() void Tab4();
+    UFUNCTION() void Tab5();
+    UFUNCTION() void OpenAtlasTreasure();
     UFUNCTION() void DetailAction();
     UFUNCTION() void MemberPicked(int32 Index);
     UFUNCTION() void ConfirmPet();

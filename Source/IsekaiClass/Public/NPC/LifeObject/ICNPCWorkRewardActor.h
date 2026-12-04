@@ -4,7 +4,7 @@
 #include "NPC/LifeObject/ICLifeObjectActor.h"
 #include "ICNPCWorkRewardActor.generated.h"
 
-/** One weighted result for a successful NPC workstation interaction. */
+/** Legacy reward data kept for loading existing workstation blueprints. */
 USTRUCT(BlueprintType)
 struct ISEKAICLASS_API FICNPCWorkReward
 {
@@ -15,21 +15,16 @@ struct ISEKAICLASS_API FICNPCWorkReward
 };
 
 /**
- * Base class for NPC-operated counters, ovens, and workbenches which may create
- * one item for the NPC that actually uses the object.
+ * Base class of authored NPC workstations. Stock generation is driven separately
+ * by DT_IC_NPCStorageProduction.
  */
 UCLASS(Blueprintable)
 class ISEKAICLASS_API AICNPCWorkRewardActor : public AICLifeObjectActor
 {
     GENERATED_BODY()
 public:
-    /** Roll once when an NPC begins using this workstation. 1.0 means always. */
+    /** Serialized legacy setting. Workstation use only plays the presentation. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|NPC Reward", meta=(ClampMin="0.0", ClampMax="1.0")) float RewardChance = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|NPC Reward") TArray<FICNPCWorkReward> Rewards;
 
-    virtual void OnNPCUseStarted(AICNPCBase* NPC) override;
-
-protected:
-    bool GiveRewardToNPC(AICNPCBase& NPC, FName RewardItemID, int32 Count) const;
-    FName FindPersonalContainerID(const AICNPCBase& NPC) const;
 };

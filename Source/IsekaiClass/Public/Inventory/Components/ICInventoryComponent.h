@@ -39,6 +39,7 @@ public:
     UFUNCTION(BlueprintCallable) int32 TryAddItem(FName ID, int32 Count);
     int32 TryAddItemInstance(const FPlayerItemInstance& Item);
     UFUNCTION(BlueprintCallable) bool AddItem(FName ID, int32 Count, bool bAllowPartial = true);
+    bool AddGradedMaterial(FName ID, int32 Count, EPlayerItemGrade Grade);
     UFUNCTION(BlueprintPure) int32 CountItem(FName ID) const;
     UFUNCTION(BlueprintCallable) bool Consume(FName ID, int32 Count);
     UFUNCTION(BlueprintCallable) bool MoveSlot(int32 From, int32 To);
@@ -68,6 +69,7 @@ public:
     UFUNCTION(BlueprintPure,Category="Enhancement") bool GetEnhancementOffer(FGuid InstanceID,FName OreID,double& Probability,int32& GoldCost,int32& OreCount,FText& Reason) const;
     /** Return value means the attempt committed; success is separate so failed rolls still consume the displayed costs. */
     UFUNCTION(BlueprintCallable,Category="Enhancement") bool TryEnhanceWeapon(FGuid InstanceID,FName OreID,bool& bSucceeded,FText& Message);
+    bool GetFixedEquipmentModifiers(FName ItemID, int32 Upgrade, TArray<FICStatModifier>& Out) const;
     UFUNCTION(BlueprintPure) FPlayerEquipmentStats GetEquipmentStats() const;
     UFUNCTION(BlueprintCallable) void SortBag();
     UFUNCTION(BlueprintCallable) bool BindQuickSlot(int32 QuickIndex, int32 BagIndex);
@@ -81,6 +83,7 @@ public:
     UFUNCTION(BlueprintCallable) bool Transfer(FName ContainerID, int32 Index, bool bToStorage);
     UFUNCTION(BlueprintPure) int32 GetTransferableCount(FName ContainerID,int32 Index,bool bToStorage) const;
     UFUNCTION(BlueprintCallable) bool TransferAmount(FName ContainerID,int32 Index,int32 Count,bool bToStorage,FText& Reason);
+    bool CollectStorageContents(FName ContainerID, TArray<FICItemAmount>& Received, FText& Reason);
     UFUNCTION(BlueprintCallable) bool ExchangeItems(const TMap<FName, int32>& Costs, FName ResultID, int32 ResultCount);
     UFUNCTION(BlueprintPure) bool ValidateDefinitions() const;
     bool ValidateState() const;

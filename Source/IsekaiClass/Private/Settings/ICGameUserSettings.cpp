@@ -49,7 +49,8 @@ void UICGameUserSettings::SetToDefaults()
 void UICGameUserSettings::ValidateSettings()
 {
     Super::ValidateSettings();
-    LanguageIndex=FMath::Clamp(LanguageIndex,0,1);InputDeviceMode=FMath::Clamp(InputDeviceMode,0,2);GamepadLayout=FMath::Clamp(GamepadLayout,0,1);
+    if (LanguageIndex < 0 || LanguageIndex >= ICLocalization::LanguageCount) LanguageIndex = 0;
+    InputDeviceMode=FMath::Clamp(InputDeviceMode,0,2);GamepadLayout=FMath::Clamp(GamepadLayout,0,1);
     auto Clamp=[](float Value,float Min,float Max,float Default){return FMath::IsFinite(Value)?FMath::Clamp(Value,Min,Max):Default;};
     CameraSensitivity=Clamp(CameraSensitivity,.1f,3,1);CameraFOV=Clamp(CameraFOV,60,110,90);CameraZoomStep=Clamp(CameraZoomStep,10,100,50);
     for(float* Value:{&MasterVolume,&MusicVolume,&EffectsVolume,&AmbientVolume,&VoiceVolume,&UIVolume})*Value=Clamp(*Value,0,1,1);

@@ -11,6 +11,8 @@ class UTextRenderComponent;
 class USceneComponent;
 class AICNPCBase;
 class AICPlayerController;
+class ACharacter;
+class UAnimMontage;
 
 /**
  * NPC 마을 생활용 공용 상호작용 오브젝트(침대·의자·카운터·작업대·주방·농장·여가 지점)의 기반 액터.
@@ -106,6 +108,15 @@ public:
     /** 플레이어가 F로 잘 수 있는 침대인지. 침대 종류에서만 의미가 있다. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|LifeObject|Player")
     bool bPlayerCanSleep = true;
+
+    /** Single-seat chairs can share their Smart Object slot with the player. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|LifeObject|Player")
+    bool bPlayerCanSit = false;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|LifeObject|Presentation", meta=(EditCondition="bPlayerCanSit"))
+    TArray<TObjectPtr<UAnimMontage>> SeatMontages;
+
+    UAnimMontage* ResolveSeatMontage(const ACharacter& Character) const;
 
     /** OwnerNPCID가 있는 침대를 플레이어가 쓰기 위한 호감도(기획: 200). */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|LifeObject|Player", meta=(ClampMin="0", ClampMax="500"))

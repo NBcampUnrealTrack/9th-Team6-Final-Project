@@ -9,9 +9,12 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Inventory/Components/ICInventoryComponent.h"
+#include "Inventory/Rewards/ICRewardService.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Subsystems/SubsystemCollection.h"
 #include "Time/ICTimeSubsystem.h"
+#include "UI/Framework/ICText.h"
+#include "World/ICAtlasCatalog.h"
 #include "World/State/ICWorldStateSubsystem.h"
 
 namespace
@@ -74,12 +77,57 @@ bool UICQuestSubsystem::CommitQuestState(const FICWorldState& Candidate, FGuid T
     return true;
 }
 
+namespace
+{
+const FName VillageLoanPayments(TEXT("VILLAGE_LOAN_PAYMENTS"));
+const FName RoyalCityChapter(TEXT("QST_MAIN_R05_ARRIVAL"));
+constexpr int32 VillageLoanInstallment = 1000;
+constexpr int32 VillageLoanInstallments = 10;
+}
+
+int32 UICQuestSubsystem::GetVillageLoanBalance(const FICWorldState& World)
+{
+    const int32 Payments = FMath::Clamp(World.ProgressionStages.FindRef(VillageLoanPayments), 0, VillageLoanInstallments);
+    return (VillageLoanInstallments - Payments) * VillageLoanInstallment;
+}
+
+bool UICQuestSubsystem::IsVillageLoanBlockingStory(const FICWorldState& World)
+{
+    const auto* Chapter = World.Quests.Find(RoyalCityChapter);
+    return Chapter && Chapter->bCompleted && GetVillageLoanBalance(World) > 0;
+}
+
+bool UICQuestSubsystem::PayVillageLoan(AICPlayerController& Player)
+{
+    if (!State || Player.GetWorldState() != State || !State->FlushParticipants()) return false;
+    auto Next = State->ExportState();
+    const int32 Balance = GetVillageLoanBalance(Next);
+    if (!Next.bPlayerCreated || Balance <= 0) return false;
+    if (Next.Gold < VillageLoanInstallment)
+    {
+        Player.ShowLocalized(ICText::Get(TEXT("VillageLoanInsufficient")));
+        return false;
+    }
+    Next.Gold -= VillageLoanInstallment;
+    ++Next.ProgressionStages.FindOrAdd(VillageLoanPayments);
+    if (!State->CommitGameplayTransaction(Next, FGuid::NewGuid())) return false;
+    Player.SetGold(State->ExportState().Gold);
+    EvaluateQuests();
+    Player.ShowLocalized(Balance == VillageLoanInstallment ? ICText::Get(TEXT("VillageLoanPaid"))
+        : FText::Format(ICText::Get(TEXT("VillageLoanRemaining")), FText::AsNumber(Balance - VillageLoanInstallment)));
+    Player.AutoSavePlayer();
+    return true;
+}
+
 bool UICQuestSubsystem::CanAccept(const FICQuestRow& Definition, const FICWorldState& World) const
 {
     if (!World.bPlayerCreated)
     {
         return false;
     }
+    if (!Definition.TradeCargo.IsNull() && !GetActiveTradeQuest().IsNone()) return false;
+    if (Definition.QuestType == EICQuestType::Main && GetVillageLoanBalance(World) > 0)
+        if (const auto* Region = ICAtlas::Region(Definition.RegionID); Region && Region->Order > 5) return false;
     if (const FICQuestState* Existing = World.Quests.Find(Definition.ID))
     {
         if ((Existing->bAccepted && !Existing->bCompleted)
@@ -125,7 +173,12 @@ bool UICQuestSubsystem::AcceptQuest(FName QuestID)
     return AcceptQuestInternal(QuestID);
 }
 
-bool UICQuestSubsystem::AcceptQuestInternal(FName QuestID)
+bool UICQuestSubsystem::AcceptQuestFromNPC(FName QuestID, FName NPCID)
+{
+    return !IsProcessing && !NPCID.IsNone() && AcceptQuestInternal(QuestID, NPCID);
+}
+
+bool UICQuestSubsystem::AcceptQuestInternal(FName QuestID, FName OfferNPCID)
 {
     if (!Definitions || !State || !Time)
     {
@@ -136,6 +189,10 @@ bool UICQuestSubsystem::AcceptQuestInternal(FName QuestID)
     {
         return false;
     }
+    const bool bTrade = !Definition.TradeCargo.IsNull();
+    if (bTrade && (OfferNPCID.IsNone() || OfferNPCID != Definition.OfferNPCID
+        || Definition.TurnInNPCID.IsNone() || Definition.TurnInNPCID == OfferNPCID
+        || Definition.CompletionMode != EICQuestCompletionMode::NPCInteraction)) return false;
     FICWorldState Candidate = State->ExportState();
     if (!CanAccept(Definition, Candidate))
     {
@@ -177,13 +234,18 @@ bool UICQuestSubsystem::AcceptQuestInternal(FName QuestID)
         }
         Candidate.Inventory = Staging->GetSnapshot();
     }
-    bool HasRunningQuest = false;
-    for (const auto& Pair : Candidate.Quests)
-        if (Pair.Value.bAccepted && Pair.Value.bStarted && !Pair.Value.bCompleted && !Pair.Value.bAbandoned)
-        { HasRunningQuest = true; break; }
+    FName RunningQuest;
+    for (auto& Pair : Candidate.Quests)
+        if (IsRunningQuest(Pair.Value))
+        {
+            RunningQuest = Pair.Key;
+            if (bTrade) Pair.Value.bStarted = false;
+            break;
+        }
     FICQuestState& Quest = Candidate.Quests.FindOrAdd(QuestID);
     Quest.bAccepted = true;
-    Quest.bStarted = !HasRunningQuest;
+    Quest.bStarted = bTrade || RunningQuest.IsNone();
+    Quest.ResumeQuestAfterTrade = bTrade ? RunningQuest : NAME_None;
     Quest.bAbandoned = false;
     Quest.bCompleted = false;
     Quest.bRewardClaimed = false;
@@ -209,6 +271,7 @@ bool UICQuestSubsystem::StartQuest(FName QuestID)
     if (!Selected || !Selected->bAccepted || Selected->bCompleted || Selected->bAbandoned
         || !Definitions->GetQuest(QuestID, Definition).bSuccess) return false;
     if (Selected->bStarted) return true;
+    if (!GetActiveTradeQuest().IsNone()) return false;
 
     // Switching the tracked quest restarts its event objectives by design.
     for (auto& Pair : Candidate.Quests)
@@ -228,6 +291,40 @@ bool UICQuestSubsystem::StartQuest(FName QuestID)
     return true;
 }
 
+FName UICQuestSubsystem::GetActiveTradeQuest() const
+{
+    if (!State || !Definitions) return NAME_None;
+    for (const auto& Entry : State->GetQuestStates())
+    {
+        if (!IsRunningQuest(Entry.Value)) continue;
+        FICDefinitionResult Result;
+        const auto* Definition = Definitions->Find<FICQuestRow>(Entry.Key, Result);
+        if (Definition && !Definition->TradeCargo.IsNull()) return Entry.Key;
+    }
+    return NAME_None;
+}
+
+TSoftObjectPtr<UStaticMesh> UICQuestSubsystem::GetActiveTradeCargo() const
+{
+    const FName TradeQuest = GetActiveTradeQuest();
+    if (TradeQuest.IsNone()) return {};
+    FICDefinitionResult Result;
+    const auto* Definition = Definitions->Find<FICQuestRow>(TradeQuest, Result);
+    return Definition ? Definition->TradeCargo : TSoftObjectPtr<UStaticMesh>();
+}
+
+void UICQuestSubsystem::ResumeQuestAfterTrade(FICWorldState& World, FICQuestState& Trade) const
+{
+    const FName ResumeID = Trade.ResumeQuestAfterTrade;
+    Trade.ResumeQuestAfterTrade = NAME_None;
+    if (ResumeID.IsNone()) return;
+    if (auto* Previous = World.Quests.Find(ResumeID);
+        Previous && Previous->bAccepted && !Previous->bCompleted && !Previous->bAbandoned)
+    {
+        Previous->bStarted = true;
+    }
+}
+
 bool UICQuestSubsystem::AbandonQuest(FName QuestID)
 {
     if (!Definitions || !State || IsProcessing) return false;
@@ -241,6 +338,7 @@ bool UICQuestSubsystem::AbandonQuest(FName QuestID)
     Quest->bAbandoned = true;
     Quest->Objectives.Reset();
     Quest->AcceptedAtGameMinute = 0;
+    ResumeQuestAfterTrade(Candidate, *Quest);
     return CommitQuestState(Candidate, FGuid::NewGuid());
 }
 
@@ -274,12 +372,23 @@ bool UICQuestSubsystem::TryCompleteDeliveryGroup(const FICQuestRow& Definition,
     FICQuestState& Quest = Candidate.Quests.FindChecked(Definition.ID);
     if (IsObjectiveGroupComplete(Group, Quest, Candidate)) return true;
 
-    UICInventoryComponent* Staging = NewObject<UICInventoryComponent>();
-    Staging->BeginStaging(Definitions, Candidate.Job);
+    UICInventoryComponent* Staging = nullptr;
     for (const FICQuestObjectiveDefinition& Objective : Group.Objectives)
     {
+        if (Objective.Type == EICQuestObjectiveType::DeliverCargo && !Definition.TradeCargo.IsNull()
+            && Objective.Target.Type == EICDefinitionType::NPC && Objective.Target.ID == Definition.TurnInNPCID)
+        {
+            Quest.Objectives.Add(Objective.ObjectiveID, Objective.RequiredCount);
+            if (Group.Policy == EICConditionPolicy::Any) break;
+            continue;
+        }
         if (Objective.Type != EICQuestObjectiveType::DeliverItem
             || IsObjectiveComplete(Objective, Quest, Candidate)) continue;
+        if (!Staging)
+        {
+            Staging = NewObject<UICInventoryComponent>();
+            Staging->BeginStaging(Definitions, Candidate.Job);
+        }
 
         const int32 Remaining = Objective.RequiredCount - Quest.Objectives.FindRef(Objective.ObjectiveID);
         FICInventoryState UpdatedInventory;
@@ -322,46 +431,7 @@ bool UICQuestSubsystem::PrepareDeliveryObjectives(const FICQuestRow& Definition,
 
 bool UICQuestSubsystem::ApplyReward(FICWorldState& Candidate, const FICRewardRow& Reward)
 {
-    if (!Definitions || Reward.Overflow != EICRewardOverflow::RejectAll || Reward.Gold < 0
-        || static_cast<int64>(Candidate.Gold) + Reward.Gold > MAX_int32)
-    {
-        return false;
-    }
-    UICInventoryComponent* Staging = NewObject<UICInventoryComponent>(this);
-    Staging->BeginStaging(Definitions, Candidate.Job);
-    if (!Staging->ApplySnapshot(Candidate.Inventory))
-    {
-        return false;
-    }
-    for (const FICItemAmount& Item : Reward.Items)
-    {
-        if (!Staging->AddItem(Item.ItemID, Item.Count, false))
-        {
-            return false;
-        }
-    }
-    Candidate.Inventory = Staging->GetSnapshot();
-    Candidate.Gold += Reward.Gold;
-    for (const FICAffinityReward& Affinity : Reward.Affinity)
-    {
-        FICCharacterState* Character = Candidate.Characters.Find(Affinity.NPCID);
-        if (!Character || Character->Kind == EICCharacterKind::Background)
-        {
-            return false;
-        }
-        Character->Affinity = static_cast<int32>(FMath::Clamp<int64>(
-            static_cast<int64>(Character->Affinity) + Affinity.Amount, 0, 500));
-    }
-    for (FName RecipeID : Reward.UnlockRecipeIDs)
-    {
-        FICRecipeRow Recipe;
-        if (!Definitions->GetRecipe(RecipeID, Recipe).bSuccess)
-        {
-            return false;
-        }
-        Candidate.UnlockedRecipeIDs.Add(RecipeID);
-    }
-    return true;
+    return FICRewardService::ApplyFixedReward(Candidate, Reward, Definitions);
 }
 
 bool UICQuestSubsystem::CompleteQuest(FName QuestID, const FICQuestRow& Definition,
@@ -403,6 +473,7 @@ bool UICQuestSubsystem::CompleteQuest(FName QuestID, const FICQuestRow& Definiti
     Quest->RewardTransactionID = IsRewardApplied ? TransactionID : FGuid();
     Quest->CompletionCount++;
     Quest->CompletedAtGameMinute = Time->GetClock().GameMinute;
+    ResumeQuestAfterTrade(Candidate, *Quest);
     if (!CommitQuestState(Candidate, TransactionID))
     {
         return false;
@@ -537,7 +608,7 @@ bool UICQuestSubsystem::ReportObjectiveEvent(EICQuestObjectiveType Type, FName T
     int32 Count, FGuid EventID, EICLifeActivity Activity, FName OutputItemID, FName DialogueID)
 {
     if (!Definitions || !State || IsProcessing || !EventID.IsValid() || TargetID.IsNone() || Count <= 0
-        || Type == EICQuestObjectiveType::DeliverItem || Type == EICQuestObjectiveType::PossessItem
+        || Type == EICQuestObjectiveType::DeliverItem || Type == EICQuestObjectiveType::DeliverCargo || Type == EICQuestObjectiveType::PossessItem
         || Type == EICQuestObjectiveType::Affinity || Type == EICQuestObjectiveType::Stat)
     {
         return false;
@@ -765,10 +836,28 @@ void UICQuestSubsystem::EvaluateQuests()
     IsBaselineReady = true;
 }
 
+FName UICQuestSubsystem::GetTrackedQuestID(const FICWorldState& World)
+{
+    FName Selected = NAME_None;
+    double SelectedTime = 0;
+    for (const auto& Entry : World.Quests)
+    {
+        if (!IsRunningQuest(Entry.Value)) continue;
+        if (Selected.IsNone() || Entry.Value.AcceptedAtGameMinute > SelectedTime
+            || (Entry.Value.AcceptedAtGameMinute == SelectedTime && Entry.Key.LexicalLess(Selected)))
+        {
+            Selected = Entry.Key;
+            SelectedTime = Entry.Value.AcceptedAtGameMinute;
+        }
+    }
+    return Selected;
+}
+
 int32 UICQuestSubsystem::GetNPCQuestMarker(FName NPCID) const
 {
     if (!Definitions || !State || NPCID.IsNone()) return 0;
     const auto World = State->ExportState();
+    const FName TrackedQuest = GetTrackedQuestID(World);
     if(const auto* NPC=World.Characters.Find(NPCID);NPC&&NPC->IsDowned())return 0;
     FICDefinitionResult NPCResult;const auto* NPCDefinition=Definitions->Find<FICNPCRow>(NPCID,NPCResult);
     TArray<FName> IDs; Definitions->GetDefinitionIDs(EICDefinitionType::Quest, IDs);
@@ -778,7 +867,7 @@ int32 UICQuestSubsystem::GetNPCQuestMarker(FName NPCID) const
         FICDefinitionResult Result; const auto* Quest = Definitions->Find<FICQuestRow>(ID, Result);
         if (!Quest) continue;
         const auto* Progress = World.Quests.Find(ID);
-        if (Progress && Progress->bAccepted && Progress->bStarted && !Progress->bCompleted && !Progress->bAbandoned)
+        if (ID == TrackedQuest && Progress)
         {
             const bool Ready=AreQuestObjectivesReady(ID);
             if (Quest->TurnInNPCID == NPCID && Ready) return 2;

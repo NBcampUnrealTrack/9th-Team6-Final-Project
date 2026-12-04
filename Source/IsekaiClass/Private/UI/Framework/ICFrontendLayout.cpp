@@ -4,6 +4,7 @@
 #include "UI/Gameplay/ICGameplayLayout.h"
 #include "UI/Framework/ICDisplayPolicy.h"
 #include "UI/Settings/ICSettingsLayout.h"
+#include "UI/Settings/ICUnstuckWidget.h"
 #include "UI/Life/ICCraftingStationWidget.h"
 #include "UI/Life/ICEnhancementWidget.h"
 #include "UI/Life/ICLifeWidgets.h"
@@ -291,6 +292,7 @@ void Build(UWidgetTree* Tree, FName Kind)
     if(Kind==TEXT("StorageTransferPopup")){UICStorageTransferPopup::BuildLayout(Tree);return;}
     if(Kind==TEXT("SeedPicker")){UICSeedPickerWidget::BuildLayout(Tree);return;}
     if(Kind==TEXT("SleepFade")){UICSleepFadeWidget::BuildLayout(Tree);return;}
+    if(Kind==TEXT("Unstuck")){UICUnstuckWidget::BuildLayout(Tree);return;}
     if (!Tree || Tree->RootWidget)
         return;
     if (ICGameplayLayout::Build(Tree, Kind))

@@ -66,12 +66,20 @@ bool UICAbilitySystemComponent::ExecuteEffect(const FICSkillEffectRow& Effect, U
     const FICAttackCapture Attack=Captured?*Captured:CaptureAttack(Effect.Magnitude,Effect.DamageType,true);
     switch(Effect.Kind)
     {
-        case EICSkillEffectKind::Damage:return Target->ApplyDamage(Attack,this,Effect.bCanCritical,Effect.bCanBeGuarded,Effect.bCanBeAutoDodged,Effect.bCancelsCastingOnEffectiveHit);
+        case EICSkillEffectKind::Damage:
+        {
+            if (!Target->ApplyDamage(Attack,this,Effect.bCanCritical,Effect.bCanBeGuarded,
+                Effect.bCanBeAutoDodged,Effect.bCancelsCastingOnEffectiveHit)) return false;
+            for (const FName ID : Effect.AppliedStatusEffectIDs) Target->ApplyStatus(ID,this);
+            return true;
+        }
         case EICSkillEffectKind::Heal:
         {
             if(!Target->IsAlive())return false;double Multiplier=1;FICDefinitionResult R;
             for(const auto& E:Target->Runtime.Combat.Effects)if(const auto* Def=Target->Definitions()?Target->Definitions()->Find<FICStatusEffectRow>(E.EffectID,R):nullptr)Multiplier*=Def->HealingReceivedMultiplier;
-            return Target->ChangeResource(TEXT("HP"),FMath::RoundToDouble(Attack.Magnitude*Multiplier));
+            bool bApplied=Target->ChangeResource(TEXT("HP"),FMath::RoundToDouble(Attack.Magnitude*Multiplier));
+            for (const FName ID : Effect.AppliedStatusEffectIDs) bApplied |= Target->ApplyStatus(ID,this);
+            return bApplied;
         }
         case EICSkillEffectKind::Shield:case EICSkillEffectKind::ApplyStatus:
         {
@@ -107,6 +115,7 @@ bool UICAbilitySystemComponent::CanApplyStatus(FName ID, UICAbilitySystemCompone
     if(!Rule||!Combat||HasMatchingGameplayTag(ICTags::Returning)||HasAnyMatchingGameplayTags(Rule->BlockedByTargetTags)
         ||(Rule->bBlockedByInvulnerability&&HasMatchingGameplayTag(ICTags::Invulnerable))||!Conditions(Rule->ApplicationConditions,this))return false;
     if(Rule->Kind==EICStatusKind::Custom)return false;
+    if(Rule->bPlayerOnly && Runtime.Kind!=EICCharacterKind::Player)return false;
     if((Runtime.IsDowned()&&Rule->TargetState==EICCombatTargetState::Living)||(!Runtime.IsDowned()&&Rule->TargetState==EICCombatTargetState::Downed)||(!Runtime.IsDowned()&&!IsAlive()))return false;
     if(Source&&Source->GetAvatarActor()&&GetAvatarActor())
     {

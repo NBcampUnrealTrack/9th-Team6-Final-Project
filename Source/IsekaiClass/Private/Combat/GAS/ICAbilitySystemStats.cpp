@@ -69,8 +69,19 @@ void UICAbilitySystemComponent::RebuildDerivedStats()
         FICInventoryState I;I.Bag.Slots.SetNum(20);I.Equipment=Runtime.Equipment;
         if(Staging->ApplySnapshot(I))Mods=Staging->GetEquipmentStats().Modifiers;
     }
-    for(const auto& E:Runtime.Combat.Effects)if(const auto* R=Definitions()?Definitions()->Find<FICStatusEffectRow>(E.EffectID,Result):nullptr)
-        for(auto M:R->StatModifiers){M.Flat*=E.Stacks;M.Percent*=E.Stacks;Mods.Add(M);}
+    TMap<EICStat,double> StatusMultipliers;
+    for(const auto& E:Runtime.Combat.Effects)
+        if(const auto* R=Definitions()?Definitions()->Find<FICStatusEffectRow>(E.EffectID,Result):nullptr)
+        {
+            for(auto M:R->StatModifiers){M.Flat*=E.Stacks;M.Percent*=E.Stacks;Mods.Add(M);}
+            for(const auto& Pair:R->FinalStatMultipliers)
+                StatusMultipliers.FindOrAdd(Pair.Key,1.) *= FMath::Max(.01,Pair.Value);
+        }
+    const auto StatusMultiplier=[&](EICStat Stat)
+    {
+        const auto* Value=StatusMultipliers.Find(Stat);
+        return Value?*Value:1.;
+    };
 
     auto* W=GetWorld()&&GetWorld()->GetGameInstance()?GetWorld()->GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>():nullptr;
     FICWorldState World=W?W->ExportState():FICWorldState();TArray<FName> Synergies;TMap<EICStat,TArray<FICStatModifier>> SynergyMods;
@@ -102,18 +113,21 @@ void UICAbilitySystemComponent::RebuildDerivedStats()
     auto Base=[&](EICStat S,double V){IC_TRACE_FUNCTION();return Primary?V:MonsterBase.FindRef(S);};
     auto Final=[&](EICStat S,double V,bool Round){IC_TRACE_FUNCTION();double N=FMath::Max(0.,Modified(S,Base(S,V)));return Round?FMath::RoundToDouble(N):N;};
     const float HP=Combat->GetHealth(),MP=Combat->GetMana(),SP=Survival?Survival->GetSP():0;
-    SetNumericAttributeBase(UICCombatAttributeSet::GetMaxHealthAttribute(),FMath::Max(1.,Final(EICStat::MaxHP,BaseHP,true)));
+    const double NewHPMultiplier=StatusMultiplier(EICStat::MaxHP);
+    const double CurrentHP=HP*NewHPMultiplier/AppliedMaxHealthMultiplier;
+    AppliedMaxHealthMultiplier=NewHPMultiplier;
+    SetNumericAttributeBase(UICCombatAttributeSet::GetMaxHealthAttribute(),FMath::Max(1.,Final(EICStat::MaxHP,BaseHP,true)*NewHPMultiplier));
     SetNumericAttributeBase(UICCombatAttributeSet::GetMaxManaAttribute(),Final(EICStat::MaxMP,BaseMP,true));
     if(Survival)SetNumericAttributeBase(UICSurvivalAttributeSet::GetMaxSPAttribute(),Final(EICStat::MaxSP,BaseSP,true));
-    SetNumericAttributeBase(UICCombatAttributeSet::GetPhysicalAttackAttribute(),Final(EICStat::PhysicalAttack,Rules->BaseAttack+Rules->AttackPerMainStat*(STR-1),true));
-    SetNumericAttributeBase(UICCombatAttributeSet::GetMagicAttackAttribute(),Final(EICStat::MagicAttack,Rules->BaseAttack+Rules->AttackPerMainStat*(INT-1),true));
+    SetNumericAttributeBase(UICCombatAttributeSet::GetPhysicalAttackAttribute(),Final(EICStat::PhysicalAttack,Rules->BaseAttack+Rules->AttackPerMainStat*(STR-1),true)*StatusMultiplier(EICStat::PhysicalAttack));
+    SetNumericAttributeBase(UICCombatAttributeSet::GetMagicAttackAttribute(),Final(EICStat::MagicAttack,Rules->BaseAttack+Rules->AttackPerMainStat*(INT-1),true)*StatusMultiplier(EICStat::MagicAttack));
     SetNumericAttributeBase(UICCombatAttributeSet::GetDefenseAttribute(),Final(EICStat::Defense,Rules->BaseDefense+Rules->DefensePerCON*(CON-1),true));
     SetNumericAttributeBase(UICCombatAttributeSet::GetAttackSpeedAttribute(),FMath::Min(Rules->AttackSpeedMultiplierCap,Final(EICStat::AttackSpeed,1+Rules->DEXAttackSpeedBonus*Curve(DEX,Rules->DEXSpeedCurveK),false)));
-    SetNumericAttributeBase(UICCombatAttributeSet::GetMoveSpeedAttribute(),FMath::Min(Moves->RunSpeedCmPerSecond*Rules->MoveSpeedMultiplierCap,Final(EICStat::MoveSpeed,Moves->RunSpeedCmPerSecond*(1+Rules->DEXMoveSpeedBonus*Curve(DEX,Rules->DEXSpeedCurveK)),false)));
+    SetNumericAttributeBase(UICCombatAttributeSet::GetMoveSpeedAttribute(),FMath::Min(Moves->RunSpeedCmPerSecond*Rules->MoveSpeedMultiplierCap,Final(EICStat::MoveSpeed,Moves->RunSpeedCmPerSecond*(1+Rules->DEXMoveSpeedBonus*Curve(DEX,Rules->DEXSpeedCurveK)),false))*StatusMultiplier(EICStat::MoveSpeed));
     SetNumericAttributeBase(UICCombatAttributeSet::GetCriticalChanceAttribute(),FMath::Min(Rules->CriticalChanceCap,Final(EICStat::CriticalChance,Rules->BaseCriticalChance+Rules->DEXCriticalBonus*Curve(DEX,Rules->DEXCriticalCurveK),false)));
     SetNumericAttributeBase(UICCombatAttributeSet::GetCriticalMultiplierAttribute(),FMath::Min(Rules->CriticalMultiplierCap,Final(EICStat::CriticalMultiplier,Rules->BaseCriticalMultiplier+Rules->LUKCriticalBonus*Curve(LUK,Rules->LUKCurveK),false)));
     SetNumericAttributeBase(UICCombatAttributeSet::GetAutoDodgeChanceAttribute(),FMath::Min(Rules->AutoDodgeChanceCap,Final(EICStat::AutoDodgeChance,Rules->DEXDodgeBonus*Curve(DEX,Rules->DEXDodgeCurveK),false)));
-    SetVitals(Runtime.IsDowned()?0:HP,MP,SP);UnlockSkills();
+    SetVitals(Runtime.IsDowned()?0:CurrentHP,MP,SP);UnlockSkills();
 }
 void UICAbilitySystemComponent::UnlockSkills()
 {

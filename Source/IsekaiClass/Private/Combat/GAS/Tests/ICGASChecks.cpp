@@ -297,6 +297,163 @@ bool FICGASEffectCheck::RunTest(const FString& Parameters)
     NPC.HP=2;NPC.Combat.Effects={DOT};NPC.LastSimPlaySecond=0;ICCombatSimulation::Advance(NPC,W,F.Definitions,3,480);TestEqual(TEXT("Scheduled recruit DOT floor is one HP"),NPC.HP,1.f);
     return !HasAnyErrors();
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICMainNPCBuffCheck,"IC.GAS.MainNPCBuffs",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICMainNPCBuffCheck::RunTest(const FString& Parameters)
+{
+    FGASFixture F;
+    const auto* Source=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Combat/DT_IC_StatusEffect.DT_IC_StatusEffect"));
+    if(!TestNotNull(TEXT("Saved main NPC status table"),Source))return false;
+    const FName Leon=TEXT("STE_MAIN_LEON"),Violette=TEXT("STE_MAIN_VIOLETTE");
+    const FName Rena=TEXT("STE_MAIN_RENA"),Jinwoo=TEXT("STE_MAIN_JINWOO");
+    for(FName ID:{Leon,Violette,Rena,Jinwoo})
+    {
+        const auto* Rule=Source->FindRow<FICStatusEffectRow>(ID,TEXT("Main NPC buff test"));
+        if(!TestNotNull(ID.ToString(),Rule))return false;
+        F.Status->AddRow(ID,*Rule);
+    }
+    F.ASC->SetVitals(60,100,70);
+    const auto Initial=F.ASC->Capture();
+    const double Physical=F.ASC->Stat(EICStat::PhysicalAttack),Magic=F.ASC->Stat(EICStat::MagicAttack);
+    const double Speed=F.ASC->Stat(EICStat::MoveSpeed);
+    for(FName ID:{Leon,Violette,Rena,Jinwoo})
+        if(!TestTrue(ID.ToString(),F.ASC->ApplyStatus(ID,F.ASC)))return false;
+    TestEqual(TEXT("Physical attack doubles"),F.ASC->Stat(EICStat::PhysicalAttack),Physical*2);
+    TestEqual(TEXT("Magic attack doubles"),F.ASC->Stat(EICStat::MagicAttack),Magic*2);
+    TestEqual(TEXT("Movement doubles after the normal cap"),F.ASC->Stat(EICStat::MoveSpeed),Speed*2);
+    TestEqual(TEXT("Maximum HP quadruples"),F.ASC->Capture().MaxHP,Initial.MaxHP*4);
+    TestEqual(TEXT("Current HP retains its fraction"),F.ASC->Capture().HP,Initial.HP*4);
+    F.ASC->ApplyStatus(Violette,F.ASC);
+    TestEqual(TEXT("Recasting refreshes the timer and keeps the same HP"),F.ASC->Capture().HP,Initial.HP*4);
+    auto World=F.State->ExportState();
+    World.Characters.Add(Initial.CharacterId,F.ASC->Capture());
+    const int32 OriginalGold=World.Gold;
+    FICRewardRow Reward;
+    Reward.Gold=25;
+    TestTrue(TEXT("Gold reward can be processed"),FICRewardService::ApplyFixedReward(World,Reward,F.Definitions));
+    TestEqual(TEXT("Gold reward doubles"),World.Gold,OriginalGold+50);
+    TestTrue(TEXT("A refund can be processed"),FICRewardService::ApplyFixedReward(World,Reward,F.Definitions,false));
+    TestEqual(TEXT("Refund is credited once"),World.Gold,OriginalGold+75);
+    F.Step(20);
+    TestEqual(TEXT("Maximum HP returns after expiry"),F.ASC->Capture().MaxHP,Initial.MaxHP);
+    TestEqual(TEXT("Current HP returns to the same fraction"),F.ASC->Capture().HP,Initial.HP);
+    TestEqual(TEXT("Movement returns after expiry"),F.ASC->Stat(EICStat::MoveSpeed),Speed);
+    F.Step(90);
+    TestTrue(TEXT("A stale reward snapshot remains valid"),FICRewardService::ApplyFixedReward(World,Reward,F.Definitions));
+    TestEqual(TEXT("Expired bonus cannot double a later reward"),World.Gold,OriginalGold+100);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICLibrarySkillStatusesCheck,"IC.GAS.LibrarySkillStatuses",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICLibrarySkillStatusesCheck::RunTest(const FString&)
+{
+    FGASFixture F;
+    const auto* Statuses=LoadObject<UDataTable>(nullptr,
+        TEXT("/Game/IsekaiClass/Data/DataTable/Combat/DT_IC_StatusEffect"));
+    const auto* Effects=LoadObject<UDataTable>(nullptr,
+        TEXT("/Game/IsekaiClass/Data/DataTable/Combat/DT_IC_SkillEffect"));
+    if (!TestNotNull(TEXT("Status definitions"),Statuses) || !TestNotNull(TEXT("Hit definitions"),Effects)) return false;
+
+    const FName Frost=TEXT("STE_LIB_S03_FROST"), Chill=TEXT("STE_LIB_S03_CHILL");
+    const FName Dawn=TEXT("STE_LIB_S30_DAWN"), Lightfoot=TEXT("STE_LIB_S30_LIGHTFOOT");
+    for (const FName ID : {Frost,Chill,Dawn,Lightfoot})
+    {
+        const auto* Rule=Statuses->FindRow<FICStatusEffectRow>(ID,TEXT("Featured statuses"));
+        if (!TestNotNull(ID.ToString(),Rule)) return false;
+        TestFalse(TEXT("Icon assigned"),Rule->Presentation.Icon.IsNull());
+        F.Status->AddRow(ID,*Rule);
+    }
+
+    auto* Enemy=F.World->SpawnActor<AICEnemyBase>(F.Player->GetActorLocation()+FVector(95,0,0),FRotator::ZeroRotator);
+    if (!TestNotNull(TEXT("Nearby enemy"),Enemy)) return false;
+    Enemy->Tags.Add(TEXT("IC.Enemy"));
+    Enemy->EnableCombat(false,false);
+    auto* Target=Enemy->GetICAbilitySystem();
+    Target->SetCombatBase(10000,0,1,1,100,350,1,0,1);
+    FICCharacterState TargetState;
+    TargetState.CharacterId=TEXT("SKILL_STATUS_TEST_TARGET");
+    TargetState.Kind=EICCharacterKind::Background;
+    TargetState.MaxHP=TargetState.HP=10000;
+    if (!TestTrue(TEXT("Enemy state restored"),Target->Restore(TargetState))) return false;
+    Target->SetNumericAttributeBase(UICCombatAttributeSet::GetAutoDodgeChanceAttribute(),0);
+    const double InitialDefense=Target->Stat(EICStat::Defense);
+    for (int32 Hit=1;Hit<=4;++Hit)
+    {
+        const FName ID(*FString::Printf(TEXT("SFE_LIB_S03_%02d"),Hit));
+        const auto* Effect=Effects->FindRow<FICSkillEffectRow>(ID,TEXT("Four strikes"));
+        if (!TestNotNull(ID.ToString(),Effect)) return false;
+        TestTrue(TEXT("Apply hit to enemy"),F.ASC->ExecuteEffect(*Effect,Target));
+    }
+    const auto Captured=Target->Capture();
+    const auto FindStatus=[](const FICCharacterState& State,FName ID)
+    {
+        return State.Combat.Effects.FindByPredicate([ID](const FICActiveEffectState& Effect){return Effect.EffectID==ID;});
+    };
+    const auto* FrostState=FindStatus(Captured,Frost);
+    if (!TestNotNull(TEXT("Frost was applied"),FrostState)) return false;
+    TestEqual(TEXT("Four hits are capped at three stacks"),FrostState->Stacks,3);
+    TestNotNull(TEXT("Final hit applies its second debuff"),FindStatus(Captured,Chill));
+    TestTrue(TEXT("Defense changes with the stacks"),Target->Stat(EICStat::Defense)<InitialDefense);
+
+    const auto* Heal=Effects->FindRow<FICSkillEffectRow>(TEXT("SFE_LIB_S30_03"),TEXT("Final heal"));
+    if (!TestNotNull(TEXT("Lantern final heal"),Heal)) return false;
+    F.ASC->SetVitals(60,100,70);
+    TestTrue(TEXT("Lantern heal succeeds"),F.ASC->ExecuteEffect(*Heal,F.ASC));
+    const auto Ally=F.ASC->Capture();
+    TestTrue(TEXT("The same hit restores HP"),Ally.HP>60.f);
+    TestNotNull(TEXT("Healing received buff applies"),FindStatus(Ally,Dawn));
+    TestNotNull(TEXT("Movement buff applies"),FindStatus(Ally,Lightfoot));
+    F.Step(11);
+    const auto Expired=F.ASC->Capture();
+    TestNull(TEXT("Healing received buff expires"),FindStatus(Expired,Dawn));
+    TestNull(TEXT("Movement buff expires"),FindStatus(Expired,Lightfoot));
+
+    const auto* Templates=LoadObject<UDataTable>(nullptr,
+        TEXT("/Game/IsekaiClass/VFX/CombatEffect/New_Skill/Library/DT_IC_UnassignedSkill"));
+    if (!TestNotNull(TEXT("Skill templates"),Templates)) return false;
+    const auto* Lantern=Templates->FindRow<FICSkillRow>(TEXT("SKL_LIB_S30"),TEXT("Party heal"));
+    if (!TestNotNull(TEXT("Lantern skill"),Lantern)) return false;
+    FICSkillRow Equipped=*Lantern;
+    Equipped.ID=F.SkillID;
+    Equipped.bRequiresEquippedWeapon=false;
+    Equipped.RequiredWeaponFamily=EICWeaponFamily::None;
+    Equipped.Montage.Reset();
+    F.Skills->AddRow(Equipped.ID,Equipped);
+    TArray<FICSkillEffectRow> HitEffects;
+    for (const auto& Hit : Equipped.Hits)
+    {
+        const auto* Effect=Effects->FindRow<FICSkillEffectRow>(Hit.EffectID,TEXT("Lantern phases"));
+        if (!TestNotNull(Hit.EffectID.ToString(),Effect)) return false;
+        HitEffects.Add(*Effect);
+    }
+    F.Table<FICSkillEffectRow>(EICDefinitionType::SkillEffect,HitEffects);
+    auto* Companion=F.World->SpawnActor<AICNPCBase>(F.Player->GetActorLocation()+FVector(0,145,0),FRotator::ZeroRotator);
+    if (!TestNotNull(TEXT("Nearby party member"),Companion)) return false;
+    Companion->EnableCombat(true,false);
+    auto* Partner=Companion->GetICAbilitySystem();
+    FICCharacterState PartnerState;
+    PartnerState.CharacterId=TEXT("NPC_SKILL_TEST_PARTNER");
+    PartnerState.Kind=EICCharacterKind::Recruitable;
+    PartnerState.PartySlot=0;
+    PartnerState.MaxHP=100;
+    PartnerState.HP=50;
+    if (!TestTrue(TEXT("Party member restored"),Partner->Restore(PartnerState))) return false;
+    F.ASC->SetVitals(60,100,70);
+    const auto Action=F.ASC->RequestAction(TEXT("Skill"),F.SkillID,nullptr);
+    if (!TestTrue(TEXT("Party cast starts"),Action.bSuccess))
+    {
+        AddError(Action.Reason);
+        return false;
+    }
+    F.Step(Equipped.Hits.Last().StartOffsetPlaySeconds+.02);
+    const auto Recipients=Partner->Capture();
+    TestTrue(TEXT("Nearby party member receives the same heal"),Recipients.HP>PartnerState.HP);
+    TestNotNull(TEXT("Nearby party member receives the final status"),FindStatus(Recipients,Dawn));
+    const auto Caster=F.ASC->Capture();
+    TestNotNull(TEXT("Caster receives the same final status"),FindStatus(Caster,Dawn));
+    return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICGASItemCheck,"IC.GAS.AtomicItemStatus",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICGASItemCheck::RunTest(const FString& Parameters)
 {

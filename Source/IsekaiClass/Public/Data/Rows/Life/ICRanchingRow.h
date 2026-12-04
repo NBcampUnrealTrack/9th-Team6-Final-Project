@@ -4,6 +4,15 @@
 #include "ICRanchingRow.generated.h"
 
 USTRUCT(BlueprintType)
+struct ISEKAICLASS_API FICRanchProduct
+{
+    GENERATED_BODY()
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName ItemID;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1")) int32 Count = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0.0")) double Weight = 1;
+};
+
+USTRUCT(BlueprintType)
 struct ISEKAICLASS_API FICRanchingRow : public FICDefinitionRow
 {
     GENERATED_BODY()
@@ -21,5 +30,8 @@ struct ISEKAICLASS_API FICRanchingRow : public FICDefinitionRow
     /** Zero leaves a defeated animal absent until a new game. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) double RespawnGameMinutes=0;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FICItemAmount> Products;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FICRanchProduct> WeightedProducts;
+    /** When enabled, each entry's Weight is its own chance in [0, 1]. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIndependentHarvest = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1")) double ProductionIntervalGameMinutes=1440;
 };

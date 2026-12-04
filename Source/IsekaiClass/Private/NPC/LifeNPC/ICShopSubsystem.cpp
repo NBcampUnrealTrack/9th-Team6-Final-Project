@@ -1,4 +1,5 @@
 #include "NPC/LifeNPC/ICShopSubsystem.h"
+#include "NPC/Schedule/ICNPCScheduleLibrary.h"
 #include "UI/Framework/ICText.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
@@ -93,9 +94,8 @@ bool UICShopSubsystem::ResolveService(FName ServiceID,const FICServiceRow*& Serv
     if(!Row->WorkAnchorID.IsNone()&&NPC.CurrentAnchorID!=Row->WorkAnchorID){Reason=ICText::Get(TEXT("Native_ae293ed2d69e")).ToString();return false;}
     const auto* NPCRow=D->Find<FICNPCRow>(Row->NPCID,R);
     const auto* Schedule=NPCRow?D->Find<FICScheduleRow>(NPCRow->ScheduleID,R):nullptr;
-    bool bWorking=false;
-    if(Schedule)for(const auto& Segment:Schedule->Segments)
-        if(Minute>=Segment.StartGameMinute&&Minute<Segment.EndGameMinute&&Segment.Activity==EICScheduleActivity::Work&&Segment.ServiceIDs.Contains(ServiceID))bWorking=true;
+    const auto* Segment = Schedule ? UICNPCScheduleLibrary::FindActiveSegment(*Schedule, T->GetClock().GameMinute) : nullptr;
+    const bool bWorking = Segment && Segment->Activity == EICScheduleActivity::Work && Segment->ServiceIDs.Contains(ServiceID);
     if(!bWorking){Reason=ICText::Get(TEXT("Native_d18d70d85159")).ToString();return false;}
 
     Service=Row;return true;

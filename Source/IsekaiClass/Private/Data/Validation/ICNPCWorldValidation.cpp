@@ -112,12 +112,13 @@ namespace ICDefinitionValidation
             if (Row.Type == EICNPCType::Background && (Row.InitialAffinity != 0 || Row.bEndingTarget || !Row.GiftPreferenceID.IsNone()))
                 Check.Add(TEXT("Relationship"), TEXT("Background NPCs cannot have affinity, gifts or an ending target role."));
             Check.Require(!Row.RegionID.IsNone(), TEXT("RegionID"), TEXT("NPC region must be assigned."));
-            Check.Require(!Row.InitialAnchorID.IsNone(), TEXT("InitialAnchorID"), TEXT("NPC initial placement requires a stable anchor."));
-            Check.Require(!Row.ScheduleID.IsNone(), TEXT("ScheduleID"), TEXT("NPC daily activities require a schedule definition."));
+            const bool bUsesSchedule = !Row.ScheduleID.IsNone() || !Row.ScheduleStateTree.IsNull();
+            if (bUsesSchedule) Check.Require(!Row.InitialAnchorID.IsNone(), TEXT("InitialAnchorID"), TEXT("Scheduled NPCs need a stable initial anchor."));
+            if (bUsesSchedule) Check.Require(!Row.ScheduleID.IsNone(), TEXT("ScheduleID"), TEXT("NPC daily activities require a schedule definition."));
             Check.Require(Row.DialogueIDs.Num() > 0, TEXT("DialogueIDs"), TEXT("NPCs need at least a dialogue or reusable background dialogue template."));
             Check.UniqueIDs(Row.DialogueIDs, TEXT("DialogueIDs"));
             Check.UniqueIDs(Row.ServiceIDs, TEXT("ServiceIDs"));
-            if (Row.Type != EICNPCType::Background) Check.Require(!Row.HomeID.IsNone(), TEXT("HomeID"), TEXT("Recruitable/resident NPCs require their home definition."));
+            if (bUsesSchedule && Row.Type != EICNPCType::Background) Check.Require(!Row.HomeID.IsNone(), TEXT("HomeID"), TEXT("Scheduled recruitable/resident NPCs require their home definition."));
             if (Row.InitialAffinity < 0 || Row.InitialAffinity > 500) Check.Add(TEXT("InitialAffinity"), TEXT("Affinity must be an integer from 0 to 500."));
             if (bComplete)
             {
@@ -136,41 +137,49 @@ namespace ICDefinitionValidation
             IC_TRACE_FUNCTION();
             const FRowChecks Check{Table, Name, bComplete, Issues};
             Check.Require(Row.Segments.Num() > 0, TEXT("Segments"), TEXT("A daily schedule needs time intervals."));
-            TArray<TPair<int32, int32>> Intervals;
-            TSet<FName> SegmentIDs;
-            for (int32 Index = 0; Index < Row.Segments.Num(); ++Index)
+            Check.Require(Row.DayVariantOffset >= 0 && Row.DayVariantOffset <= 2, TEXT("DayVariantOffset"), TEXT("Use an offset of 0, 1 or 2."));
+            const auto ValidateSegments = [&](const TArray<FICScheduleSegment>& Segments, const TCHAR* Field)
             {
-                const FICScheduleSegment& Segment = Row.Segments[Index];
-                const FString Path = FString::Printf(TEXT("Segments[%d]"), Index);
-                Check.Require(!Segment.SegmentID.IsNone(), Path + TEXT(".SegmentID"), TEXT("Schedule segments need stable local IDs."));
-                if (SegmentIDs.Contains(Segment.SegmentID)) Check.Add(Path + TEXT(".SegmentID"), TEXT("Duplicate schedule segment ID."));
-                SegmentIDs.Add(Segment.SegmentID);
-                if (Segment.StartGameMinute < 0 || Segment.StartGameMinute >= 1440 || Segment.EndGameMinute <= Segment.StartGameMinute || Segment.EndGameMinute > 1440)
-                    Check.Add(Path + TEXT(".Time"), TEXT("Use [start,end), start 0..1439 and end 1..1440; split intervals across midnight."));
-                else Intervals.Emplace(Segment.StartGameMinute, Segment.EndGameMinute);
-                Check.Require(!Segment.DestinationAnchorID.IsNone(), Path + TEXT(".DestinationAnchorID"), TEXT("Every activity needs its destination/activity anchor."));
-                if (Segment.Activity == EICScheduleActivity::Move)
+                const FString TimeField = FString(Field) + TEXT(".Time");
+                TArray<TPair<int32, int32>> Intervals;
+                TSet<FName> SegmentIDs;
+                for (int32 Index = 0; Index < Segments.Num(); ++Index)
                 {
-                    Check.Require(!Segment.DepartureAnchorID.IsNone(), Path + TEXT(".DepartureAnchorID"), TEXT("Movement reload starts from its departure anchor."));
-                    if (!Segment.DepartureAnchorID.IsNone() && Segment.DepartureAnchorID == Segment.DestinationAnchorID)
-                        Check.Add(Path, TEXT("A movement interval needs different departure and destination anchors."));
+                    const FICScheduleSegment& Segment = Segments[Index];
+                    const FString Path = FString::Printf(TEXT("%s[%d]"), Field, Index);
+                    Check.Require(!Segment.SegmentID.IsNone(), Path + TEXT(".SegmentID"), TEXT("Schedule segments need stable local IDs."));
+                    if (SegmentIDs.Contains(Segment.SegmentID)) Check.Add(Path + TEXT(".SegmentID"), TEXT("Duplicate schedule segment ID."));
+                    SegmentIDs.Add(Segment.SegmentID);
+                    if (Segment.StartGameMinute < 0 || Segment.StartGameMinute >= 1440 || Segment.EndGameMinute <= Segment.StartGameMinute || Segment.EndGameMinute > 1440)
+                        Check.Add(Path + TEXT(".Time"), TEXT("Use [start,end), start 0..1439 and end 1..1440; split intervals across midnight."));
+                    else Intervals.Emplace(Segment.StartGameMinute, Segment.EndGameMinute);
+                    Check.Require(!Segment.DestinationAnchorID.IsNone(), Path + TEXT(".DestinationAnchorID"), TEXT("Every activity needs its destination/activity anchor."));
+                    if (Segment.Activity == EICScheduleActivity::Move)
+                    {
+                        Check.Require(!Segment.DepartureAnchorID.IsNone(), Path + TEXT(".DepartureAnchorID"), TEXT("Movement reload starts from its departure anchor."));
+                        if (!Segment.DepartureAnchorID.IsNone() && Segment.DepartureAnchorID == Segment.DestinationAnchorID)
+                            Check.Add(Path, TEXT("A movement interval needs different departure and destination anchors."));
+                    }
+                    if (Segment.Activity != EICScheduleActivity::Work && Segment.ServiceIDs.Num() > 0)
+                        Check.Add(Path + TEXT(".ServiceIDs"), TEXT("Services can only be offered during a Work activity."));
+                    Check.UniqueIDs(Segment.ServiceIDs, Path + TEXT(".ServiceIDs"));
+                    if (Segment.Activity == EICScheduleActivity::Sleep)
+                        if (const FICAnchorRow* const* Anchor = Anchors.Find(Segment.DestinationAnchorID))
+                            if ((*Anchor)->Type != EICAnchorType::Bed) Check.Add(Path + TEXT(".DestinationAnchorID"), TEXT("Sleep activities must target a Bed anchor."));
                 }
-                if (Segment.Activity != EICScheduleActivity::Work && Segment.ServiceIDs.Num() > 0)
-                    Check.Add(Path + TEXT(".ServiceIDs"), TEXT("Services can only be offered during a Work activity."));
-                Check.UniqueIDs(Segment.ServiceIDs, Path + TEXT(".ServiceIDs"));
-                if (Segment.Activity == EICScheduleActivity::Sleep)
-                    if (const FICAnchorRow* const* Anchor = Anchors.Find(Segment.DestinationAnchorID))
-                        if ((*Anchor)->Type != EICAnchorType::Bed) Check.Add(Path + TEXT(".DestinationAnchorID"), TEXT("Sleep activities must target a Bed anchor."));
-            }
-            Intervals.Sort([](const TPair<int32, int32>& A, const TPair<int32, int32>& B) { IC_TRACE_FUNCTION(); return A.Key < B.Key; });
-            int32 CoveredUntil = 0;
-            for (const TPair<int32, int32>& Interval : Intervals)
-            {
-                if (Interval.Key < CoveredUntil) Check.Add(TEXT("Segments.Time"), TEXT("Daily schedule intervals overlap."));
-                if (Interval.Key > CoveredUntil) Check.Require(false, TEXT("Segments.Time"), TEXT("Daily schedule contains an uncovered time interval."));
-                CoveredUntil = FMath::Max(CoveredUntil, Interval.Value);
-            }
-            if (Intervals.Num() > 0 && CoveredUntil != 1440) Check.Require(false, TEXT("Segments.Time"), TEXT("Daily schedule must cover the day up to the exclusive 24:00 endpoint."));
+                Intervals.Sort([](const TPair<int32, int32>& A, const TPair<int32, int32>& B) { IC_TRACE_FUNCTION(); return A.Key < B.Key; });
+                int32 CoveredUntil = 0;
+                for (const TPair<int32, int32>& Interval : Intervals)
+                {
+                    if (Interval.Key < CoveredUntil) Check.Add(TimeField, TEXT("Daily schedule intervals overlap."));
+                    if (Interval.Key > CoveredUntil) Check.Require(false, TimeField, TEXT("Daily schedule contains an uncovered time interval."));
+                    CoveredUntil = FMath::Max(CoveredUntil, Interval.Value);
+                }
+                if (Intervals.Num() > 0 && CoveredUntil != 1440) Check.Require(false, TimeField, TEXT("Daily schedule must cover the day up to the exclusive 24:00 endpoint."));
+            };
+            ValidateSegments(Row.Segments, TEXT("Segments"));
+            if (!Row.SegmentsB.IsEmpty()) ValidateSegments(Row.SegmentsB, TEXT("SegmentsB"));
+            if (!Row.SegmentsC.IsEmpty()) ValidateSegments(Row.SegmentsC, TEXT("SegmentsC"));
             if (!FMath::IsFinite(Row.PathFailureRecoveryPlaySeconds) || Row.PathFailureRecoveryPlaySeconds < 0.0)
                 Check.Add(TEXT("PathFailureRecoveryPlaySeconds"), TEXT("Path recovery timeout must be finite and nonnegative PlayClock seconds."));
         });

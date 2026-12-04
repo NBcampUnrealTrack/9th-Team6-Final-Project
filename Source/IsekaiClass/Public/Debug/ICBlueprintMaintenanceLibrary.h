@@ -7,6 +7,7 @@ class UBlueprint;
 class UStringTable;
 class UFont;
 class AICLifeObjectActor;
+class AICPlayerHouse;
 class USmartObjectDefinition;
 
 UCLASS()
@@ -18,6 +19,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool PrepareManagedWidget(UBlueprint* Blueprint,FName Kind);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static int32 ClearBlueprintDocumentation(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool BuildFrontendWidget(UBlueprint* Blueprint,FName Kind);
+    UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool PrepareHousePlot(AICPlayerHouse* House, FName PavingLayer);
+    UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool SmoothHousePlotEdges(AICPlayerHouse* House);
+    UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool RestoreLandscapeLawn(AICPlayerHouse* House,
+        FVector Center, FVector2D HalfExtent, double EdgeBlend, FName GrassLayer);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool ApplyFrontendTheme(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool AddDialogueAffinityHearts(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool AddCombatFeedbackHUD(UBlueprint* Blueprint);

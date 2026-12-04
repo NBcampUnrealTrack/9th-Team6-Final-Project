@@ -279,6 +279,7 @@ void CheckQuestObjective(const FICQuestObjectiveDefinition& Objective, const FSt
         {
         case EICQuestObjectiveType::Talk:
         case EICQuestObjectiveType::Affinity:
+        case EICQuestObjectiveType::DeliverCargo:
             bCorrectType = Objective.Target.Type == EICDefinitionType::NPC;
             break;
         case EICQuestObjectiveType::DeliverItem:
@@ -486,15 +487,15 @@ void ValidateLifeProgression(const TArray<FICDefinitionTable>& Tables, bool bCom
     {
         IC_TRACE_FUNCTION();
         RequireName(Issues, Site, TEXT("RegionID"), Row.RegionID);
-        RequireName(Issues, Site, TEXT("AnchorID"), Row.AnchorID);
+        if (!Row.bWaterArea) RequireName(Issues, Site, TEXT("AnchorID"), Row.AnchorID);
         RequireName(Issues, Site, TEXT("ProductionID"), Row.ProductionID);
         RequireName(Issues, Site, TEXT("FishingRodItemID"), Row.FishingRodItemID);
-        if (Row.AcceptedBaitItemIDs.IsEmpty())
+        if (!Row.bWaterArea && Row.AcceptedBaitItemIDs.IsEmpty())
         {
             AddMissing(Issues, Site, TEXT("AcceptedBaitItemIDs"), TEXT("A fishing point must accept at least one bait item."));
         }
         CheckUniqueNames(Issues, Site, TEXT("AcceptedBaitItemIDs"), Row.AcceptedBaitItemIDs);
-        if (Row.FishSelections.IsEmpty())
+        if (!Row.bWaterArea && Row.FishSelections.IsEmpty())
         {
             AddMissing(Issues, Site, TEXT("FishSelections"), TEXT("A fishing point needs at least one catchable species."));
         }
@@ -586,6 +587,19 @@ void ValidateLifeProgression(const TArray<FICDefinitionTable>& Tables, bool bCom
         {
             RequireName(Issues, Site, TEXT("TurnInNPCID"), Row.TurnInNPCID);
         }
+        if (!Row.TradeCargo.IsNull())
+        {
+            RequireName(Issues, Site, TEXT("OfferNPCID"), Row.OfferNPCID);
+            if (Row.IsAutoAccept || Row.OfferNPCID == Row.TurnInNPCID
+                || Row.CompletionMode != EICQuestCompletionMode::NPCInteraction)
+                AddIssue(Issues, Site, TEXT("TradeCargo"),
+                    TEXT("Cargo delivery requires manual pickup and handoff at different NPCs."));
+            if (!Row.ObjectiveGroups.ContainsByPredicate([](const FICQuestObjectiveGroup& Group)
+            {
+                return Group.Objectives.ContainsByPredicate([](const FICQuestObjectiveDefinition& Objective)
+                    { return Objective.Type == EICQuestObjectiveType::DeliverCargo; });
+            })) AddIssue(Issues, Site, TEXT("TradeCargo"), TEXT("Cargo delivery needs a handoff objective."));
+        }
         if (Row.ObjectiveGroups.IsEmpty())
         {
             AddMissing(Issues, Site, TEXT("ObjectiveGroups"), TEXT("An authored quest needs at least one objective group."));
@@ -603,6 +617,11 @@ void ValidateLifeProgression(const TArray<FICDefinitionTable>& Tables, bool bCom
             {
                 CheckQuestObjective(Group.Objectives[Index], FString::Printf(TEXT("%s.Objectives[%d]"), *GroupField, Index),
                     Site, ObjectiveIDs, Issues);
+                const auto& Objective = Group.Objectives[Index];
+                if (Objective.Type == EICQuestObjectiveType::DeliverCargo
+                    && (Row.TradeCargo.IsNull() || Objective.Target.Type != EICDefinitionType::NPC
+                        || Objective.Target.ID != Row.TurnInNPCID || Objective.RequiredCount != 1))
+                    AddIssue(Issues, Site, GroupField, TEXT("Cargo handoff must target the receiving NPC once."));
             }
         }
         CheckItems(Issues, Site, TEXT("AcceptanceQuestItems"), Row.AcceptanceQuestItems, false);

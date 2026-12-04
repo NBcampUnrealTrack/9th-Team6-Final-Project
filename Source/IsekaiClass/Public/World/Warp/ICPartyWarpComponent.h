@@ -27,6 +27,9 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|Warp")
     bool WarpParty(FName DestinationWarpID, int32 CostGold, FString& OutReason);
 
+    /** Returns the player to the village home. Companions can catch up if their placement is unavailable. */
+    bool RecoverToHome(FString& OutReason);
+
     /** A UI helper: all saved unlocked destination IDs. */
     UFUNCTION(BlueprintPure, Category="IC|Warp")
     TArray<FName> GetUnlockedWarpIDs() const;
@@ -35,4 +38,5 @@ private:
     class AICPlayerCharacter* GetPlayerCharacter() const;
     class UICWorldStateSubsystem* GetWorldState() const;
     bool ResolveWarp(FName WarpID, struct FICWarpRow& OutWarp, FString& OutReason) const;
+    bool WarpPartyInternal(FName DestinationWarpID, int32 CostGold, FString& OutReason, bool bRecoveringHome);
 };

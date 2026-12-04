@@ -49,13 +49,14 @@ public:
 
     /** 현재 GameClock으로 일과를 다시 계산한다. 구간이 바뀌었으면 true. bForce가 아니면 게임 분이 바뀔 때만 계산한다. */
     bool RefreshRoutine(bool bForce = false);
+    void SetDialoguePaused(bool bPaused);
     UFUNCTION(BlueprintPure, Category="IC|Life") FICLifeRoutine GetRoutine() const { return Routine; }
     const FICLifeRoutine& GetRoutineRef() const { return Routine; }
 
     /** 대화·영입·Downed 등으로 생활 행동을 멈춰야 하는지. */
     UFUNCTION(BlueprintPure, Category="IC|Life") bool ShouldHoldLife() const;
 
-    /** 외부에서 "일과를 처음부터 다시 계산하라"고 요청한다(대화 종료, 시간 점프 등). */
+    /** 외부에서 시간 점프나 오브젝트 언로드 등으로 일과 재계산을 요청한다. */
     UFUNCTION(BlueprintCallable, Category="IC|Life") void RequestReschedule(FName Reason);
     bool HasPendingReschedule() const { return bRescheduleRequested; }
     FName ConsumeRescheduleRequest();
@@ -71,6 +72,7 @@ public:
     const TArray<FICLifeObjectCandidate>& GetCandidates() const { return Candidates; }
     /** 후보를 점수순으로 돌며 첫 번째로 예약에 성공한 슬롯을 잡는다. */
     bool ClaimBestCandidate();
+    bool ClaimHomeFurniture(AICLifeObjectActor& Object);
     UFUNCTION(BlueprintPure, Category="IC|Life") bool HasClaim() const;
     UFUNCTION(BlueprintPure, Category="IC|Life") AICLifeObjectActor* GetClaimedObject() const;
     /** 직전에 실제 사용을 시작한 오브젝트. 대안이 있으면 다음 후보에서 제외한다. */
@@ -134,6 +136,9 @@ private:
     FName PendingRescheduleReason;
     int32 MoveFailureCount = 0;
     int32 LastRoutineGameMinute = INDEX_NONE;
+    double DialogueStartedAt = -1.0;
+    double DialogueSeconds = 0.0;
+    double GetClockPlaySecond() const;
     bool bUsing = false;
     bool bRestoreOrientToMovement = false;
     bool bOccupiedMarked = false;

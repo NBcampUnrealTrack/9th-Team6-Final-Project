@@ -1,4 +1,5 @@
 #include "Character/Animation/ICCharacterAnimInstance.h"
+#include "NPC/Schedule/ICNPCScheduleLibrary.h"
 #include "Character/Animation/ICCharacterAnimationProfile.h"
 #include "Character/Base/ICCharacterBase.h"
 #include "Player/Character/ICPlayerCharacter.h"
@@ -7,6 +8,7 @@
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "NPC/Character/ICNPCBase.h"
 #include "Life/Production/ICPlayerLifeComponent.h"
+#include "Life/World/ICFishingLine.h"
 #include "Time/ICTimeSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "World/Spawn/ICSpawnSubsystem.h"
@@ -49,6 +51,9 @@ struct FICCharacterAnimProxy : FAnimInstanceProxy
     bool bUpperBodyWeapon=false;
     TWeakObjectPtr<USkeletalMesh> GripMesh;
     float RightGrip=0,LeftGrip=0,GripClosure=1;
+    int32 SpineIndex=INDEX_NONE;
+    FVector ReelBendAxis=FVector::RightVector;
+    float ReelBendRadians=0.f;
 
     explicit FICCharacterAnimProxy(UAnimInstance* Instance) : FAnimInstanceProxy(Instance)
     {
@@ -85,6 +90,19 @@ struct FICCharacterAnimProxy : FAnimInstanceProxy
                 if(Index!=INDEX_NONE)Output.Pose[Index]=LocomotionPose.Pose[Index];
             }
         }
+        if (SpineIndex!=INDEX_NONE && !FMath::IsNearlyZero(ReelBendRadians))
+        {
+            const auto Spine=Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(SpineIndex));
+            if (Spine!=INDEX_NONE)
+            {
+                FQuat ParentRotation=FQuat::Identity;
+                for (auto Parent=Bones.GetParentBoneIndex(Spine); Parent!=INDEX_NONE; Parent=Bones.GetParentBoneIndex(Parent))
+                    ParentRotation=Output.Pose[Parent].GetRotation()*ParentRotation;
+                auto& Back=Output.Pose[Spine];
+                const FVector Axis=ParentRotation.UnrotateVector(ReelBendAxis);
+                Back.SetRotation((FQuat(Axis,ReelBendRadians)*Back.GetRotation()).GetNormalized());
+            }
+        }
         for(const auto& Finger:GripFingers)
         {
             const float Weight=Finger.Left?LeftGrip:RightGrip;if(Weight<UE_SMALL_NUMBER)continue;
@@ -104,11 +122,13 @@ struct FICCharacterAnimProxy : FAnimInstanceProxy
         {
             GripMesh=Mesh;GripFingers=Mesh?ICHandGrip::Fingers(Mesh->GetRefSkeleton()):TArray<ICHandGrip::FFinger>();
             LocomotionLowerBody.Reset();LastWeaponMontage.Reset();
+            SpineIndex=INDEX_NONE;
             if(Mesh)
             {
                 const auto& Ref=Mesh->GetRefSkeleton();
                 int32 Spine=Ref.FindBoneIndex(TEXT("J_Bip_C_Spine"));
                 if(Spine==INDEX_NONE)Spine=Ref.FindBoneIndex(TEXT("spine_01"));
+                SpineIndex=Spine;
                 if(Spine!=INDEX_NONE)for(int32 Bone=0;Bone<Ref.GetNum();++Bone)
                 {
                     int32 Parent=Bone;while(Parent!=INDEX_NONE&&Parent!=Spine)Parent=Ref.GetParentIndex(Parent);
@@ -129,10 +149,20 @@ struct FICCharacterAnimProxy : FAnimInstanceProxy
                 ||(!Montage&&LastWeaponMontage.IsValid()&&Instance->Montage_IsActive(LastWeaponMontage.Get()));
         }
         const bool Working=Player&&Player->LifeActions&&(Player->LifeActions->IsWorking()||Player->LifeActions->IsSleeping());
+        ReelBendRadians=0.f;
+        if (const auto* Line=Working?Player->LifeActions->GetFishingLine():nullptr; Line && Line->IsReeling())
+        {
+            const float Pull=Line->GetReelProgress();
+            ReelBendRadians=FMath::DegreesToRadians(-16.f)*FMath::SmoothStep(.08f,.34f,Pull)
+                *(1.f-FMath::SmoothStep(.42f,.9f,Pull));
+            ReelBendAxis=Player->GetMesh()->GetComponentTransform().InverseTransformVectorNoScale(Player->GetActorRightVector());
+        }
+        const bool WorkRight=Working&&Player->LifeActions->HasWorkHandGrip(false);
+        const bool WorkLeft=Working&&Player->LifeActions->HasWorkHandGrip(true);
         const auto Family=Player&&Player->Inventory&&!Working?Player->Inventory->GetEquippedWeaponFamily():EICWeaponFamily::None;
-        RightGrip=FMath::FInterpTo(RightGrip,Family!=EICWeaponFamily::None&&Family!=EICWeaponFamily::Bow?1.f:0.f,DeltaSeconds,14.f);
-        LeftGrip=FMath::FInterpTo(LeftGrip,Family==EICWeaponFamily::Bow?1.f:0.f,DeltaSeconds,14.f);
-        GripClosure=(Family==EICWeaponFamily::Sword || Family==EICWeaponFamily::Bow)?1.f:.9f;
+        RightGrip=FMath::FInterpTo(RightGrip,WorkRight||(Family!=EICWeaponFamily::None&&Family!=EICWeaponFamily::Bow)?1.f:0.f,DeltaSeconds,14.f);
+        LeftGrip=FMath::FInterpTo(LeftGrip,WorkLeft||Family==EICWeaponFamily::Bow?1.f:0.f,DeltaSeconds,14.f);
+        GripClosure=(WorkRight||Family==EICWeaponFamily::Sword||Family==EICWeaponFamily::Bow)?1.f:.9f;
         Ground.SetBlendSpace(IC->Locomotion); Ground.SetPosition(FVector(IC->Speed,0,0));
         CombatGround.SetBlendSpace(IC->CombatLocomotion?IC->CombatLocomotion:IC->Locomotion);
         CombatGround.SetPosition(IC->LocalMoveVelocity);
@@ -257,18 +287,13 @@ void UICCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
         FICDefinitionResult Result;
         if (Definitions && Time && Stored && Stored->Mode == EICCharacterMode::Scheduled)
             if (const auto* Schedule = Definitions->Find<FICScheduleRow>(NPC->GetNPCDefinition().ScheduleID, Result))
-                for (const auto& Segment : Schedule->Segments)
+                if (const auto* Segment = UICNPCScheduleLibrary::FindActiveSegment(*Schedule, Time->GetClock().GameMinute))
                 {
-                    const int32 Minute = int32(Time->GetClock().GameMinute) % 1440;
-                    if (Minute >= Segment.StartGameMinute && Minute < Segment.EndGameMinute)
-                    {
-                        FTransform Destination;auto* Spawns=Character->GetWorld()->GetSubsystem<UICSpawnSubsystem>();
-                        bSleeping = Segment.Activity == EICScheduleActivity::Sleep && Speed < 5.f && !bAirborne
-                            && Spawns && Spawns->ResolveLoadedAnchor(Segment.DestinationAnchorID,Destination)
-                            && FVector::DistSquared2D(Position,Destination.GetLocation())<=FMath::Square(150.f);
-                        if(bSleeping)BedAnchor=Destination;
-                        break;
-                    }
+                    FTransform Destination;auto* Spawns=Character->GetWorld()->GetSubsystem<UICSpawnSubsystem>();
+                    bSleeping = !NPC->IsInteracting() && Segment->Activity == EICScheduleActivity::Sleep && Speed < 5.f && !bAirborne
+                        && Spawns && Spawns->ResolveLoadedAnchor(Segment->DestinationAnchorID,Destination)
+                        && FVector::DistSquared2D(Position,Destination.GetLocation())<=FMath::Square(150.f);
+                    if(bSleeping)BedAnchor=Destination;
                 }
     }
     const bool PlayerInBed=Player&&Player->LifeActions&&Player->LifeActions->IsSleeping();

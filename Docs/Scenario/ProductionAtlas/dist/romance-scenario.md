@@ -1,0 +1,1 @@
+이전 검토안은 폐기되었습니다. 최신 로맨스 기준은 Docs/Scenario/메인스토리_전면개편_기준.md와 Docs/Scenario/NPC_최종명단.md를 참고하세요.

@@ -5,6 +5,7 @@
 #include "Codex/ICCodexSubsystem.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "UI/Framework/ICFrontendLayout.h"
+#include "UI/Framework/ICText.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "World/State/ICWorldStateSubsystem.h"
@@ -263,6 +264,17 @@ FText UICInventoryMenuWidget::ItemName(FName ID) const
     if(ID.IsNone())return FText::GetEmpty();auto* Inv=Inventory();const auto* D=Inv?Inv->Find(ID):nullptr;
     return D&&!D->DisplayName.IsEmpty()?D->DisplayName:FText::FromName(ID);
 }
+
+FText UICInventoryMenuWidget::ItemName(const FPlayerItemInstance& Item) const
+{
+    auto* Inv = Inventory();
+    const auto* Definition = Inv ? Inv->Find(Item.ItemID) : nullptr;
+    const FText Name = ItemName(Item.ItemID);
+    if (!Definition || Definition->CodexProductCategory != EICCodexProductCategory::Ranching) return Name;
+    constexpr const TCHAR* Grades[] = {TEXT("C"),TEXT("B"),TEXT("A"),TEXT("S"),TEXT("R")};
+    return FText::Format(NSLOCTEXT("ICInventory","RanchGrade","{0} · {1}"),Name,
+        FText::FromString(Grades[FMath::Clamp(Item.Grade,0,int32(UE_ARRAY_COUNT(Grades)-1))]));
+}
 void UICInventoryMenuWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
@@ -381,10 +393,10 @@ void UICInventoryMenuWidget::RefreshItems()
     for(int32 I=0;I<VisibleBagIndices.Num();++I)
     {
         const int32 Source=VisibleBagIndices[I];const auto& Item=Source>=0?Data.Bag.Slots[Source]:Data.QuestItems[-Source-1];const auto* D=Inv?Inv->Find(Item.ItemID):nullptr;
-        const auto Label=Item.bLocked?FText::Format(NSLOCTEXT("ICInventory","LockedName","[잠금] {0}"),ItemName(Item.ItemID)):ItemName(Item.ItemID);
+        const auto Label=Item.bLocked?FText::Format(NSLOCTEXT("ICInventory","LockedName","[잠금] {0}"),ItemName(Item)):ItemName(Item);
         CastChecked<UICInventorySlotWidget>(Grid->GetChildAt(I))->Present(I,Label,D?D->Icon.LoadSynchronous():nullptr,Item.Count,I==SelectedItem);
     }
-    const auto Item=CurrentItem();Caption(this,TEXT("TXT_SelectedItem"),Item.IsEmpty()?(ItemTab==EPlayerItemTab::Quest?NSLOCTEXT("ICInventory","NoQuestItems","퀘스트 아이템이 없습니다."):FText::GetEmpty()):FText::Format(NSLOCTEXT("ICInventory","SelectedStack","{0}  × {1}"),ItemName(Item.ItemID),FText::AsNumber(Item.Count)));
+    const auto Item=CurrentItem();Caption(this,TEXT("TXT_SelectedItem"),Item.IsEmpty()?(ItemTab==EPlayerItemTab::Quest?NSLOCTEXT("ICInventory","NoQuestItems","퀘스트 아이템이 없습니다."):FText::GetEmpty()):FText::Format(NSLOCTEXT("ICInventory","SelectedStack","{0}  × {1}"),ItemName(Item),FText::AsNumber(Item.Count)));
 }
 FPlayerItemInstance UICInventoryMenuWidget::CurrentItem() const
 {
@@ -395,7 +407,7 @@ FPlayerItemInstance UICInventoryMenuWidget::CurrentItem() const
 bool UICInventoryMenuWidget::CanQuickSlot() const
 {
     const auto Item=CurrentItem();auto* Inv=Inventory();const auto* D=Inv?Inv->Find(Item.ItemID):nullptr;
-    return !Item.IsEmpty()&&!Item.bLocked&&VisibleBagIndices.IsValidIndex(SelectedItem)&&VisibleBagIndices[SelectedItem]>=0&&D&&(D->Kind==EPlayerItemKind::Consumable||D->Kind==EPlayerItemKind::Expansion);
+    return !Item.IsEmpty()&&!Item.bLocked&&VisibleBagIndices.IsValidIndex(SelectedItem)&&VisibleBagIndices[SelectedItem]>=0&&D&&D->Kind==EPlayerItemKind::Consumable;
 }
 bool UICInventoryMenuWidget::CanTrash() const
 {
@@ -449,8 +461,8 @@ void UICInventoryMenuWidget::RefreshDetail()
             FText Reason;if(!Inv->MeetsEquipmentRequirements(SelectedCharacter,Item.ItemID,Reason))Info=FText::Format(NSLOCTEXT("ICInventory","GearUnavailable","{0}\n{1}"),Info,Reason);
         }
     }
-    const bool Usable=D->Kind==EPlayerItemKind::Expansion||(D->Kind==EPlayerItemKind::Consumable&&(D->UseEffect!=EICItemEffect::None||!D->StatusEffectIDs.IsEmpty()));
-    CastChecked<UICInventoryItemPopupWidget>(GetWidgetFromName(TEXT("ItemPopup")))->Present(ItemName(Item.ItemID),Info,D->Icon.LoadSynchronous(),D->Kind,CanTrash(),CanQuickSlot(),Usable);
+    const bool Usable=D->Kind==EPlayerItemKind::Consumable&&(D->UseEffect!=EICItemEffect::None||!D->StatusEffectIDs.IsEmpty()||D->SocketStat!=EICStat::None);
+    CastChecked<UICInventoryItemPopupWidget>(GetWidgetFromName(TEXT("ItemPopup")))->Present(ItemName(Item),Info,D->Icon.LoadSynchronous(),D->Kind,CanTrash(),CanQuickSlot(),Usable);
     const bool InBag=VisibleBagIndices.IsValidIndex(SelectedItem)&&VisibleBagIndices[SelectedItem]>=0&&D->Kind!=EPlayerItemKind::Quest;
     CastChecked<UICInventoryItemPopupWidget>(GetWidgetFromName(TEXT("ItemPopup")))->ConfigureStack(Item.bLocked,Item.Count,InBag,InBag&&D->Kind!=EPlayerItemKind::Equipment);
 }
@@ -458,18 +470,28 @@ void UICInventoryMenuWidget::RefreshDetail()
 bool UICInventoryMenuWidget::BeginUseSelected()
 {
     auto* Inv=Inventory();const auto Item=CurrentItem();const auto* Definition=Inv?Inv->Find(Item.ItemID):nullptr;
-    if(Definition&&Definition->Kind==EPlayerItemKind::Expansion&&bDetailOpen&&!bPickingQuickSlot&&!bConfirming&&!bPickingUseTarget&&!Item.IsEmpty()&&!Item.bLocked&&Item.InstanceID==DetailInstance)
-    {
-        const bool Done=Inv->ExpandUsingTicket();
-        if(Done){bDetailOpen=false;DetailInstance.Invalidate();NavigationArea=3;}RefreshInventory();
-        Caption(this,TEXT("TXT_InventoryNotice"),Done?NSLOCTEXT("ICInventory","BagExpanded","가방이 10칸 늘어났습니다."):NSLOCTEXT("ICInventory","BagExpandFailed","가방이 최대 크기이거나 확장권을 사용할 수 없습니다."));NotifyNavigation();return Done;
-    }
     if(bPickingQuickSlot||bConfirming||bPickingUseTarget||Item.IsEmpty()||Item.bLocked||Item.InstanceID!=DetailInstance||!Definition||Definition->Kind!=EPlayerItemKind::Consumable)return false;
-    bPickingUseTarget=true;auto* Targets=CastChecked<UICCodexTargetsWidget>(GetWidgetFromName(TEXT("UseTargets")));
-    Targets->Present(GetGameInstance()->GetSubsystem<UICCodexSubsystem>());
-    auto* Title=CastChecked<UTextBlock>(Targets->GetWidgetFromName(TEXT("TargetsTitle")));Title->SetAutoWrapText(true);
-    Title->SetText(FText::Format(NSLOCTEXT("ICInventory","UseOnMember","{0}을(를) 사용할 대상"),ItemName(Item.ItemID)));
-    RefreshPresentation();NotifyNavigation();return true;
+    auto* Player = Cast<AICPlayerController>(GetOwningPlayer());
+    if (!Player) return false;
+    FText Message;
+    bool bUsed;
+    if (Definition->SocketStat != EICStat::None && Definition->SocketAmount > 0)
+    {
+        const int32 Before = Inv->CountItem(Item.ItemID);
+        Player->BeginItem(Item.ItemID);
+        bUsed = Inv->CountItem(Item.ItemID) < Before;
+        Message = Player->NoticeDisplayText;
+    }
+    else
+    {
+        bUsed = Player->UseInventoryItem(Item.ItemID, NAME_None, Message);
+        if (bUsed) Message = ICText::Get(TEXT("PartyItemApplied"));
+    }
+    RefreshInventory();
+    Caption(this, TEXT("TXT_InventoryNotice"), Message);
+    CastChecked<UICInventoryItemPopupWidget>(GetWidgetFromName(TEXT("ItemPopup")))->SetMessage(Message);
+    NotifyNavigation();
+    return bUsed;
 }
 
 bool UICInventoryMenuWidget::ChooseUseTarget(int32 Index)

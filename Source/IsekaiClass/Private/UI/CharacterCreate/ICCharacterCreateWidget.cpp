@@ -211,7 +211,10 @@ void UICCharacterCreateWidget::StartGame()
         return;
     bStartingNewGame = true;
     RefreshState();
-    if (!UICPrologueWidget::Show(Cast<AICPlayerController>(GetOwningPlayer())))
+    auto* Controller = Cast<AICPlayerController>(GetOwningPlayer());
+    const bool Started = GetDefault<UICGameFlowSettings>()->bUseScenarioPrologue
+        ? UICPrologueWidget::Show(Controller) != nullptr : Flow->BeginNewGame(Controller);
+    if (!Started)
     {
         bStartingNewGame = false;
         RefreshState();

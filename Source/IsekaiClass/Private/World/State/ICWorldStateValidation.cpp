@@ -42,6 +42,8 @@ bool UICWorldStateSubsystem::ValidateAdditionalState(const FICWorldState& S, FSt
     IC_TRACE_FUNCTION();
     Reason.Reset();
     auto Fail = [&Reason](const FString& Field) { IC_TRACE_FUNCTION(); Reason = Field + TEXT(": invalid value or inconsistent reference.");UE_LOG(LogICWorldState, Verbose, TEXT("[State.Validation.Rejected] %s"),*Reason); return false; };
+    if (!S.PlayerHouse.IsValid()) return Fail(TEXT("PlayerHouse"));
+    if (S.NPCStorageSettledMinute < -1) return Fail(TEXT("NPCStorageSettledMinute"));
     for (const auto& Pair : S.Characters)
     {
         const auto& C = Pair.Value;
@@ -71,6 +73,10 @@ bool UICWorldStateSubsystem::ValidateAdditionalState(const FICWorldState& S, FSt
     for (const auto& Cooldown:S.Inventory.ItemReadyAtPlaySecond)
         if(Cooldown.Key.IsNone()||!TimeValid(Cooldown.Value))return Fail(TEXT("Inventory.ItemReadyAtPlaySecond"));
     for (const auto& Item : S.Inventory.Bag.Slots) if (!Item.IsEmpty()) BagItems.Add(Item.InstanceID, &Item);
+    for (const auto& Container : S.Inventory.Storage)
+        if (Container.Key.ToString().StartsWith(TEXT("PlayerBagOverflow_")))
+            for (const auto& Item : Container.Value.Slots)
+                if (!Item.IsEmpty()) BagItems.Add(Item.InstanceID, &Item);
     TMap<FGuid, int64> ReservedCounts;
     int64 ReservedGold = 0;
     TSet<FGuid> CompletionIDs;
@@ -157,11 +163,28 @@ bool UICWorldStateSubsystem::ValidateAdditionalState(const FICWorldState& S, FSt
     }
     if (!NamesValid(S.DiscoveredRegionIDs) || !NamesValid(S.DiscoveredAnchorIDs) || !NamesValid(S.CodexEntryIDs) || !NamesValid(S.UnlockedRecipeIDs)) return Fail(TEXT("WorldProgress.IDs"));
     if(!NamesValid(S.Codex.AcquiredItemIDs))return Fail(TEXT("Codex.AcquiredItemIDs"));
+    if(!NamesValid(S.Codex.OpenedTreasureIDs))return Fail(TEXT("Codex.OpenedTreasureIDs"));
     for(const auto& Pair:S.Codex.PetEssence)if(Pair.Key<0||Pair.Value<0)return Fail(TEXT("Codex.PetEssence"));
     for(const auto& Pair:S.Codex.CharacterPets)
     {
         const auto* Character=S.Characters.Find(Pair.Key);
-        if(!Character||!Character->HasStats()||Pair.Value<0||S.Codex.PetEssence.FindRef(Pair.Value)<100)return Fail(TEXT("Codex.CharacterPets"));
+        if(!Character||!Character->HasStats()||Pair.Value<0||
+            (Pair.Value<1000 ? S.Codex.PetEssence.FindRef(Pair.Value)<100 : !S.Codex.Individuals.Contains(Pair.Value))) return Fail(TEXT("Codex.CharacterPets"));
+    }
+    if (S.Codex.NextIndividualID < 1000) return Fail(TEXT("Codex.NextIndividualID"));
+    for (const auto& Pair : S.Codex.Individuals)
+        if (Pair.Key < 1000 || Pair.Key >= S.Codex.NextIndividualID || Pair.Value.Monster.IsNone() || Pair.Value.Name.IsEmpty() ||
+            !FMath::IsFinite(Pair.Value.ExpiresAtMinute)) return Fail(TEXT("Codex.Individuals"));
+    const auto& Tracking = S.Codex.Tracking;
+    if (Tracking.ID.IsValid() && (Tracking.Pet < 0 || Tracking.Region.IsNone() || Tracking.Item.IsNone() ||
+        Tracking.Count < 1 || !FMath::IsFinite(Tracking.ReadyAtSecond))) return Fail(TEXT("Codex.Tracking"));
+    for (const auto& Pair : S.Codex.Breeding)
+    {
+        const auto* Fence = S.PlayerHouse.Find(Pair.Key);
+        const auto& Job = Pair.Value;
+        if (!Fence || Fence->Kind != EICHousePiece::PetFence || Job.ParentA < 0 || Job.ParentB < 0 || Job.ParentA == Job.ParentB ||
+            !FMath::IsFinite(Job.ReadyAtMinute) || !FMath::IsFinite(Job.LifeMinutes) || Job.LifeMinutes <= 0 || Job.Pending.Monster.IsNone())
+            return Fail(TEXT("Codex.Breeding"));
     }
     for (const auto& Pair : S.ProgressionStages) if (Pair.Key.IsNone() || Pair.Value < 0) return Fail(TEXT("ProgressionStages"));
     for (const auto& Pair : S.Flags) if (Pair.Key.IsNone()) return Fail(TEXT("Flags"));
@@ -173,6 +196,7 @@ bool UICWorldStateSubsystem::ValidateStateClock(const FICWorldState& S, const FI
 {
     IC_TRACE_FUNCTION();
     if (!Clock.IsValid()) return false;
+    if (S.NPCStorageSettledMinute < -1 || S.NPCStorageSettledMinute > Clock.GameMinute) return false;
     for (const auto& Pair : S.Characters)
         if (Pair.Value.LastSimGameMinute > Clock.GameMinute || Pair.Value.LastSimPlaySecond > Clock.PlaySecond || Pair.Value.Combat.LastCapturedPlaySecond > Clock.PlaySecond) return false;
     for (const auto& Pair : S.ProductionJobs) if (Pair.Value.StartedAtPlaySecond > Clock.PlaySecond) return false;

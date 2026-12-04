@@ -55,6 +55,7 @@ UICSaveGame* UICSaveGame::DecodeFile(const TArray<uint8>& Bytes)
     }
     else if (Save->SaveVersion != CurrentVersion) return nullptr;
     ICSaveDataMigration::NormalizeInventoryIDs(Save->WorldState);
+    if (!Save->WorldState.PlayerHouse.UpgradeLegacyCells()) return nullptr;
     const bool bValid=UICWorldStateSubsystem::ValidateState(Save->WorldState) && UICWorldStateSubsystem::ValidateStateClock(Save->WorldState, Save->Clock);
     UE_LOG(LogICSave, VeryVerbose, TEXT("[Save.Decoded] EnvelopeVersion=%u CurrentVersion=%d Bytes=%d StateValid=%d"),Format,Save->SaveVersion,Bytes.Num(),bValid);
     return bValid?Save:nullptr;

@@ -15,6 +15,7 @@
 #include "CommonActivatableWidget.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/Application/NavigationConfig.h"
+#include "Widgets/SViewport.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/PanelWidget.h"
 #include "Components/WidgetSwitcher.h"
@@ -209,7 +210,13 @@ void UICUIManagerSubsystem::RefreshContext()
             Z = S.Z;
         }
     const bool HasMenu=IsPointerUIActive();
-    if(Root)Root->SetPointerUIVisible(HasMenu);
+    const auto* Player = Cast<AICPlayerController>(PC);
+    const bool bBuilding = Player && Player->Menu == TEXT("PlayerHouse");
+    if (Root)
+    {
+        Root->SetHUDVisible(!bBuilding);
+        Root->SetPointerUIVisible(HasMenu && !bBuilding);
+    }
     if(auto* Router=GetLocalPlayer()->GetSubsystem<UCommonUIActionRouterBase>();Router&&PC->PlayerInput&&!PC->IsActorBeingDestroyed())
         Router->SetActiveUIInputConfig(FUIInputConfig(HasMenu?ECommonInputMode::All:ECommonInputMode::Game,
             HasMenu?EMouseCaptureMode::NoCapture:EMouseCaptureMode::CapturePermanently_IncludingInitialMouseDown,
@@ -224,7 +231,7 @@ void UICUIManagerSubsystem::RefreshContext()
         FInputModeGameAndUI Mode;
         Mode.SetHideCursorDuringCapture(false);
         Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-        if (Focus)
+        if (Focus && !bBuilding)
         {
             Mode.SetWidgetToFocus(Focus->TakeWidget());
             UWidget* Desired=nullptr;
@@ -234,6 +241,12 @@ void UICUIManagerSubsystem::RefreshContext()
             if(Desired&&(!Desired->IsVisible()||!Desired->GetIsEnabled()))Desired=nullptr;
             if(Desired)Mode.SetWidgetToFocus(Desired->TakeWidget());
             PendingFocus=Desired?Desired:Focus;
+        }
+        else if (bBuilding)
+        {
+            PendingFocus.Reset();
+            if (auto* Viewport = GetWorld()->GetGameViewport())
+                Mode.SetWidgetToFocus(Viewport->GetGameViewportWidget());
         }
         PC->SetInputMode(Mode);
         if(auto* Viewport=GetWorld()->GetGameViewport())

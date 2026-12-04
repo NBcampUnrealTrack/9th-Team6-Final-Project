@@ -137,6 +137,7 @@ private:
     FGuid DetailInstance;
     UICInventoryComponent* Inventory() const;
     FText ItemName(FName ID) const;
+    FText ItemName(const FPlayerItemInstance& Item) const;
     FPlayerItemInstance CurrentItem() const;
     bool CanQuickSlot() const;
     bool CanTrash() const;

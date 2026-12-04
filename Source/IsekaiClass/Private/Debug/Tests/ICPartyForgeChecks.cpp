@@ -64,17 +64,25 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICWeaponForgeCheck,"IC.PartyForge.EnhancementT
 bool FICWeaponForgeCheck::RunTest(const FString&)
 {
     ICPartyForgeChecks::FSession F;const FName Weapon=TEXT("EQP_WPN_SWORD_001"),Ore=TEXT("ITM_R01_ORE_01");F.Bag->AddItem(Weapon,1,false);F.Bag->AddItem(Ore,5,false);
-    const FGuid ID=F.Bag->GetSnapshot().Bag.Slots[F.Slot(Weapon)].InstanceID;bool Success=false;FText Message;double Probability;int32 GoldCost,Count;
-    TestTrue(TEXT("Offer is read without spending"),F.Bag->GetEnhancementOffer(ID,Ore,Probability,GoldCost,Count,Message));TestEqual(TEXT("Viewing/cancelling consumes no ore"),F.Bag->CountItem(Ore),5);
-    const int32 Before=F.State->ExportState().Gold;TestTrue(TEXT("First stage commits"),F.Bag->TryEnhanceWeapon(ID,Ore,Success,Message));TestTrue(TEXT("Guaranteed first stage succeeds"),Success);TestEqual(TEXT("One exact ore consumed"),F.Bag->CountItem(Ore),4);TestEqual(TEXT("Gold consumes once"),F.State->ExportState().Gold,Before-GoldCost);
-    TestEqual(TEXT("Same weapon identity gains one upgrade"),F.Bag->GetSnapshot().Bag.Slots[F.Slot(Weapon)].Upgrade,1);
-    TestTrue(TEXT("Upgraded bag weapon equips"),F.Bag->Equip(F.Slot(Weapon)));auto Targets=F.Bag->GetEnhancementTargets();TestEqual(TEXT("Mirrored equipment appears only once"),Targets.FilterByPredicate([&](const auto& T){return T.Item.InstanceID==ID;}).Num(),1);
-    FICDefinitionResult R;auto* Rules=const_cast<FICEnhancementRow*>(F.D->Find<FICEnhancementRow>(TEXT("ENH_WPN_SWORD_001"),R));if(!TestNotNull(TEXT("Enhance rules loaded"),Rules))return false;
-    const double Saved=Rules->Steps[1].SuccessProbability;Rules->Steps[1].SuccessProbability=0;const int32 Gold=F.State->ExportState().Gold;
-    TestTrue(TEXT("Failed roll is still a committed attempt"),F.Bag->TryEnhanceWeapon(ID,Ore,Success,Message));Rules->Steps[1].SuccessProbability=Saved;
-    TestFalse(TEXT("Zero probability fails"),Success);TestEqual(TEXT("Failure leaves equipped level intact"),F.Bag->GetWeaponLoadout()[0].Upgrade,1);TestEqual(TEXT("Failed attempt still consumes ore"),F.Bag->CountItem(Ore),3);TestEqual(TEXT("Failed attempt uses stage two cost"),F.State->ExportState().Gold,Gold-Rules->Steps[1].GoldCost);
-    F.State->SetPlayerGold(0);TestFalse(TEXT("No gold rejects before mutation"),F.Bag->TryEnhanceWeapon(ID,Ore,Success,Message));TestEqual(TEXT("Rejected attempt keeps ore"),F.Bag->CountItem(Ore),3);
-    TestFalse(TEXT("Missing weapon rejects before mutation"),F.Bag->TryEnhanceWeapon(FGuid::NewGuid(),Ore,Success,Message));
+    const int32 Slot=F.Slot(Weapon);
+    const FGuid ID=F.Bag->GetSnapshot().Bag.Slots[Slot].InstanceID;
+    bool Success=true;FText Message;double Probability;int32 GoldCost,Count;
+    const int32 Before=F.State->ExportState().Gold;
+    int32 LegacyGold=Before;
+    TestFalse(TEXT("Crafting replaces enhancement offers"),F.Bag->GetEnhancementOffer(ID,Ore,Probability,GoldCost,Count,Message));
+    TestFalse(TEXT("Enhancement attempt is disabled"),F.Bag->TryEnhanceWeapon(ID,Ore,Success,Message));
+    TestFalse(TEXT("Legacy enhancement command is disabled"),F.Bag->EnhanceEquipment(Slot,LegacyGold));
+    TestFalse(TEXT("Disabled operation reports no success"),Success);
+    TestEqual(TEXT("Ore remains available for crafting"),F.Bag->CountItem(Ore),5);
+    TestEqual(TEXT("No gold is spent"),F.State->ExportState().Gold,Before);
+    TestEqual(TEXT("The inventory item stays at its original stage"),F.Bag->GetSnapshot().Bag.Slots[Slot].Upgrade,0);
+    TArray<FICStatModifier> Starter,Village;
+    TestTrue(TEXT("Starter weapon has authored fixed stats"),F.Bag->GetFixedEquipmentModifiers(Weapon,0,Starter));
+    TestTrue(TEXT("Village weapon has authored fixed stats"),F.Bag->GetFixedEquipmentModifiers(TEXT("EQP_WPN_SWORD_002"),0,Village));
+    const auto Attack=[](const FICStatModifier& M){return M.Stat==EICStat::PhysicalAttack;};
+    const auto* BeforeAttack=Starter.FindByPredicate(Attack);
+    const auto* AfterAttack=Village.FindByPredicate(Attack);
+    TestTrue(TEXT("Crafting a new tier increases fixed physical attack"),BeforeAttack&&AfterAttack&&AfterAttack->Flat>BeforeAttack->Flat);
     return !HasAnyErrors();
 }
 

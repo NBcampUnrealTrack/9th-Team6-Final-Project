@@ -1,0 +1,13 @@
+{
+  "models": {
+    "hardwood": "/Game/IsekaiClass/World/SampleLevel/Medieval_House/meshes/props/SM_firewood_02",
+    "bundle": "/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Trees/SM_Farm_GenTree_LogBundle_01",
+    "softwood": "/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Props/LogsMushrooms/SM_Farm_Wood_Log_02",
+    "tropical": "/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Props/LogsMushrooms/SM_Farm_Wood_Log_03"
+  },
+  "regions": {
+    "R01": "hardwood", "R02": "hardwood", "R03": "bundle", "R04": "bundle", "R05": "hardwood",
+    "R06": "bundle", "R07": "softwood", "R08": "tropical", "R09": "tropical", "R10": "softwood",
+    "R11": "tropical", "R12": "tropical", "R13": "bundle", "R14": "hardwood", "R15": "softwood"
+  }
+}

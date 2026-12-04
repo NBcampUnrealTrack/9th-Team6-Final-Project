@@ -1,6 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Components/CheckBox.h"
+#include "Components/ComboBoxString.h"
+#include "Components/ScrollBox.h"
 #include "Settings/ICGameUserSettings.h"
 #include "UI/Settings/ICSettingsWidget.h"
 #include "UI/Settings/ICSettingsLayout.h"
@@ -117,6 +119,15 @@ bool FICSettingsWidgetCheck::RunTest(const FString&)
     {
         TestEqual(TEXT("Five authored tabs"),Switcher->GetNumWidgets(),5);
         for(int32 I=0;I<5;++I){Widget->SelectTab(I);TestEqual(TEXT("Each tab can be selected"),Switcher->GetActiveWidgetIndex(),I);}
+        auto* Language = Cast<UComboBoxString>(Widget->GetWidgetFromName(TEXT("OPTION_LanguageIndex")));
+        if (TestNotNull(TEXT("The authored language selector is present"), Language))
+        {
+            auto* Scroll = Cast<UScrollBox>(Switcher->GetActiveWidget());
+            auto* Rows = Scroll ? Cast<UVerticalBox>(Scroll->GetChildAt(0)) : nullptr;
+            TestTrue(TEXT("Language is the first row in its tab"), Rows && Rows->GetChildAt(0) == Widget->GetWidgetFromName(TEXT("ROW_LanguageIndex")));
+            TestEqual(TEXT("The visible dropdown contains all three languages"), Language->GetOptionCount(), 3);
+            TestEqual(TEXT("Japanese appears by its native name"), Language->GetOptionAtIndex(2), FString(TEXT("日本語")));
+        }
         for(const auto& Spec:ICSettingsLayout::Specs())TestNotNull(*FString::Printf(TEXT("Authored setting control %s"),*Spec.ID.ToString()),Widget->GetWidgetFromName(FName(*(TEXT("OPTION_")+Spec.ID.ToString()))));
         TestTrue(TEXT("At least forty real options"),ICSettingsLayout::Specs().Num()>=40);
         auto* Keys=Cast<UVerticalBox>(Widget->GetWidgetFromName(TEXT("LIST_KeyBindings")));

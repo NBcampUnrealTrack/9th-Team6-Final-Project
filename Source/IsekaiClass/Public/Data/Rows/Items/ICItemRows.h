@@ -18,6 +18,9 @@ USTRUCT(BlueprintType)
 struct ISEKAICLASS_API FICItemRow : public FPlayerItemDefinition
 {
     GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Gem") EICStat SocketStat = EICStat::None;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Gem") float SocketAmount = 0;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TSoftObjectPtr<UTexture2D> Icon;
     /** Automatic reads resource/crop/fish/production DT yields. Explicit categories cover future items. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Codex") EICCodexProductCategory CodexProductCategory=EICCodexProductCategory::Automatic;

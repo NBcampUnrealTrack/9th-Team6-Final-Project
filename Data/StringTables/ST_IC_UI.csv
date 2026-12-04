@@ -1,4 +1,19 @@
 ﻿Key,SourceString
+AtlasCodexMapPrompt,지역을 고르면 그곳의 보물상자 기록을 열 수 있어요.
+AtlasCodexRegionTreasure,{0} 보물상자 · {1}
+AtlasCodexTimber,벌목
+AtlasCodexSale,상점 판매가 {0} G
+AtlasCodexTreasureRecipe,레시피 · {0}
+AtlasCodexAllDay,종일
+AtlasCodexFishingWaters,수역별 출현 시간 · 낚시 성공 시 확률
+HouseWallEdgeHint,바닥의 원하는 변을 좌클릭하면 벽 방향이 자동으로 맞춰져요.
+Unstuck,렉 탈출
+UnstuckHelp,10초 후 시골마을 내 집 앞으로 이동합니다.
+UnstuckDestination,시골마을 · 내 집으로 이동
+UnstuckSeconds,{0}초
+UnstuckCancel,이동 취소
+UnstuckFailed,집 앞에 안전하게 도착할 수 없어 이동을 취소했습니다.
+HouseBedTwoFloorHint,침대는 이어진 바닥 두 칸이 필요해요. R 키로 회전하세요.
 Title,이세계클래스
 Subtitle,"또 하나의 세계, 당신의 이야기"
 Start,게임시작
@@ -8,9 +23,9 @@ Settings,설정
 Quit,그만하기
 Question1,당신의 이름은?
 Question2,당신의 성별은?
-Question3,다음 중 어느 이야기에 흥미가 있습니까?
-Question4,내일이 마지막날입니다. 어떤 음악을 듣고 싶나요?
-Question5,이번 생에서 가장 행복했던 순간은?
+Question3,함수 f(x) = x³ − 3x에서 f′(2)의 값은?
+Question4,곡선 y = x²과 직선 y = 2x로 둘러싸인 부분의 넓이는?
+Question5,7명 중 3명을 무작위로 뽑을 때 지정된 두 사람이 모두 뽑힐 확률은?
 NameHint,이름을 1~12자로 입력해 주세요.
 Male,남성
 Female,여성
@@ -46,36 +61,36 @@ Load,불러오기
 Paused,일시 정지
 QuitWithoutSave,저장하지 않고 그만하기
 Controls,WASD 이동 · 마우스 시점 · Space 점프 · Shift 달리기 · 좌클릭 공격 · 우클릭 무기 전환 · Q 기술 · F 상호작용 · Esc 메뉴
-Q3_1,1. 먼치킨 용사의 느긋한 시골 생활
+Q3_1,1. 3
 Q3_1_Result,NPC 8의 정보와 닭고기 구이 레시피를 받습니다. 재료: 닭고기 2개.
-Q3_2,"2. 악영영애, 회귀하다"
+Q3_2,2. 9
 Q3_2_Result,유채나물 레시피를 받습니다. 재료: 유채 2개.
-Q3_3,3. 무자본 빙의 개척기 : 0원에서 거부까지
+Q3_3,3. 6
 Q3_3_Result,유채나물 레시피를 받습니다. 재료: 유채 2개.
-Q3_4,4. 남김없이 기연 독식 소가주
+Q3_4,4. 12
 Q3_4_Result,유채나물 레시피를 받습니다. 재료: 유채 2개.
-Q4_1,1. 내 청춘을 가득 채웠던 노래
+Q4_1,1. 2/3
 Q4_1_Result,"NPC 2의 호감도 +300, 고유 기술과 해당 계열의 초보 무기를 받습니다."
-Q4_2,2. 사랑하는 사람과 함께 듣던 노래
+Q4_2,2. 1
 Q4_2_Result,"NPC 4의 호감도 +300, 고유 기술과 해당 계열의 초보 무기를 받습니다."
-Q4_3,3. 마지막까지 나답게 신나는 노래
+Q4_3,3. 2
 Q4_3_Result,"NPC 1의 호감도 +300, 고유 기술과 해당 계열의 초보 무기를 받습니다."
-Q4_4,4. 어려울 때 마다 듣던 노래
+Q4_4,4. 4/3
 Q4_4_Result,"NPC 3의 호감도 +300, 고유 기술과 해당 계열의 초보 무기를 받습니다."
-Q5_1,1. 무언가를 이뤄냈던 순간
+Q5_1,1. 1/7
 Q5_1_Result,게임 보상에 영향 없음
-Q5_2,2. 사랑하는 사람과 함께 했던 순간
+Q5_2,2. 2/7
 Q5_2_Result,게임 보상에 영향 없음
-Q5_3,3. 편안한고 평범했던 일상의 순간
+Q5_3,3. 1/5
 Q5_3_Result,게임 보상에 영향 없음
-Q5_4,4. 누군가에게 인정받았건 순간
+Q5_4,4. 3/7
 Q5_4_Result,게임 보상에 영향 없음
 Native_ea5f792f4df6,수동 슬롯 {0}와 복구 파일을 삭제했습니다.
 Native_fc69e92a5fa2,플레이어 상태 참여자 중복 등록
 Native_7d16f1b3de57,질문에 답한 뒤 새 게임을 시작하세요.
 Native_bfb9fda0713f,효과 요청 처리 중입니다.
 Native_db67ea4e23cf,수동 슬롯 {0} 저장 중...
-Native_79c4c45fdf71,"수동 슬롯 {0}: "
+Native_79c4c45fdf71,수동 슬롯 {0}: 
 Native_82fdda695a4f,가방 초과분 {0}개를 바닥에 보관했습니다.
 Native_daafd25225b3,해당 동료를 대상으로 선택할 수 없습니다.
 Native_a103f45b5902,현재 이 대상과 상호작용할 수 없습니다. 액터 설정을 확인하세요.
@@ -112,7 +127,7 @@ Native_b322167a84ef,초기 인벤토리 검증에 실패했습니다.
 Native_0e2e404d5095,시작 NPC와 고유 기술 연결을 확인하세요.
 Native_cd3eb7a6d18a,시작 레시피 정의를 찾을 수 없습니다.
 Native_77fc3db18545,시작 인물 정보 정의를 찾을 수 없습니다.
-Native_7c1694148ff4,"캐릭터 초기 상태 검증에 실패했습니다. "
+Native_7c1694148ff4,캐릭터 초기 상태 검증에 실패했습니다. 
 Native_9bc7a2b31165,캐릭터 초기 상태 적용에 실패했습니다.
 Native_41dccdc5dc71,초기 시간 설정에 실패했습니다.
 Native_b081bff2bbb6,캐릭터 생성 및 최초 저장 중…
@@ -144,7 +159,7 @@ Native_7cfd365c9376,시작 보상 데이터가 없습니다. DT_IC_CreationOptio
 Native_490372b4bb9c,플레이 맵을 찾을 수 없습니다.
 Native_2075ebc443b0,저장 시스템이 준비되지 않았습니다.
 Native_e06970c5392f,새 게임 상태를 초기화할 수 없습니다.
-Native_43628d6993c8,"맵 이동에 실패했습니다: "
+Native_43628d6993c8,맵 이동에 실패했습니다: 
 Native_79850feffc76,가방 공간이 부족합니다.
 Native_f9318b541d5b,습득 상태 검증에 실패했습니다. 변경하지 않았습니다.
 Native_6c9d6b39ff41,아이템을 습득했습니다.
@@ -439,3 +454,95 @@ Life_HarvestReady,{0} · 수확 가능 [F]
 Life_Growing,{0} · 성장 {1}/{2}
 Life_Regrowing,{0} · 재생까지 게임시간 {1}분
 Life_BagFull,가방이 가득 찼습니다.
+Trade_PickedUp,등짐을 받았습니다. 받는 사람에게 걸어서 전달하세요.
+Trade_Delivered,등짐을 인계하고 배달 보상을 받았습니다.
+Trade_PortalsLocked,등짐을 운반 중입니다. 배달을 마치거나 의뢰를 포기하면 이동할 수 있습니다.
+Trade_TrackingLocked,등짐을 배달하거나 의뢰를 포기하면 다른 퀘스트를 진행할 수 있습니다.
+Atlas_YouAreHere,현재 위치
+Atlas_TravelHelp,활성화한 지역을 눌러 이동할 수 있습니다.
+HouseRailing,난간
+HousePieceLamp,조명
+HousePieceDoll,장식인형
+HousePieceBath,욕조
+HouseUseWindowClose,창문 닫기
+HouseUseWindowOpen,창문 열기
+HouseUseCurtainClose,커튼 펼치기
+HouseUseCurtainOpen,커튼 걷기
+HouseUseLampOff,불 끄기
+HouseUseLampOn,불 켜기
+HouseUseRead,읽어 보기
+HouseUseWardrobe,옷장 열기
+HouseUseDresser,서랍장 열기
+HouseUseWash,욕조에서 씻기
+HouseUseInspect,장식 살펴보기
+HouseThemeLabel,건축 테마
+HouseThemeAll,모든 테마
+HouseThemeOriginal,원본 건축 부품
+CouponInvalidExpiry,쿠폰의 만료 시간이 올바르게 설정되지 않았습니다.
+CouponExpired,사용 기간이 지난 쿠폰입니다.
+HouseThemePlanNeeded,제작대에서 이 테마의 건축 도안을 먼저 만들어 주세요.
+HousePieceGardenTree,정원 나무
+HouseThemeGarden,지역 정원 가구
+HouseThemeStarterCottage,시작 주택
+HouseStarterUnavailable,시작 주택의 건축 부품을 불러오지 못했어요.
+HouseDemolishBlocked,지지하는 부품이나 주변의 캐릭터를 확인하세요.
+HouseCatalogTitle,건설 부품
+HouseCatalogStructure,구조
+HouseCatalogFurniture,가구
+HouseCatalogLights,조명
+HouseCatalogGarden,정원
+HouseCatalogWorkshop,제작
+HouseCatalogPrevious,이전
+HouseCatalogNext,다음
+HouseCatalogPage,{0} / {1}
+HouseCatalogEmpty,이 테마에 해당하는 부품이 없어요.
+HouseCatalogFullView,전체 보기
+HouseCatalogCutaway,선택한 층 내부 보기
+HouseCatalogFloorLamp,바닥 조명
+HouseCatalogWallLamp,벽 조명
+HouseCatalogCeilingLamp,천장 조명
+HouseCatalogCornerPost,모서리 기둥
+HouseCatalogCeilingHint,조명을 달 천장 아래의 칸을 클릭하세요.
+HouseCatalogRemoveHint,좌클릭 철거 · 지지대가 사라진 부품도 철거돼요.
+HouseCatalogChangeFinish,벽·지붕 외형
+HouseCatalogChangeHint,외형을 고른 뒤 바꿀 벽이나 지붕을 클릭하세요.
+HouseCatalogFinishChanged,외형을 변경했습니다.
+HouseCatalogFinishBlocked,같은 크기와 형태의 부품을 선택하세요.
+HouseCatalogAllStructure,구조 전체
+HouseCatalogFoundation,지반
+HouseCatalogFlatFloor,평평한 바닥
+HouseCatalogRoof,지붕
+FishingCasting,찌를 던지는 중
+FishingReeling,낚싯줄 회수
+HouseCatalogFoundationRemoveHint,지반을 철거할 칸을 좌클릭하세요. 바닥 위에서도 고를 수 있어요.
+Atlas_ConfirmDestination,{0}{1} 이동하겠습니까?
+Atlas_WorldMap,세계지도
+Bag_FixedCapacity,가방은 40칸으로 고정되어 있습니다.
+HouseCatalogStorageChest,40칸 창고
+VillageHeadName,마을 이장
+VillageGachaEntry,도박 · {0}골드
+VillageLoanEntry,대출금 상환 · {0}골드 · 잔액 {1}골드
+VillageLoanInsufficient,"대출금을 갚으려면 1,000골드가 필요합니다."
+VillageLoanPaid,마을 대출금을 모두 갚았습니다.
+VillageLoanRemaining,대출금을 갚았습니다. 남은 금액은 {0}골드입니다.
+VillageLoanStoryBlocked,대출금을 다 갚아야 이후 진행이 가능합니다.
+VillagePlotFenceEntry,집 증축 · 펫 울타리 · {0}골드
+VillagePlotFarmEntry,집 증축 · 펫 농장 · {0}골드
+VillagePlotInsufficient,"집을 증축하려면 100,000골드가 필요합니다."
+VillagePlotFenceUnlocked,집이 넓어졌습니다. 펫 울타리를 설치할 수 있습니다.
+VillagePlotFarmUnlocked,집이 넓어졌습니다. 펫에게 농장 수확을 맡길 수 있습니다.
+PartyItemApplied,파티에 소모품을 사용했습니다.
+PartyItemNoEffect,이 소모품을 사용할 수 있는 파티원이 없습니다.
+PetCareButton,선택한 펫 돌보기
+PetCareDone,펫을 돌봤습니다. 새끼 펫은 수명이 하루 늘어납니다.
+PetCareUnavailable,오늘 이미 돌봤거나 지금 돌볼 수 없는 펫입니다.
+PetFarmAssign,선택한 펫에게 수확 맡기기
+PetFarmRelease,{0}의 수확 임무 해제
+PetFarmReleased,펫을 농장에서 쉬게 했습니다.
+PetFarmAssigned,펫은 하루에 한 번 집 밭에서 익은 작물을 수확합니다.
+AtlasOpening.Narration.01,드래곤과 마법이 공존하는
+AtlasOpening.Narration.02,친구들과 즐겨 하던 게임 속에 들어온 지 3년
+AtlasOpening.Narration.03,"광룡 때문에 차원이 뒤틀렸고, 돌아갈 수 없다고 했다."
+AtlasOpening.Narration.04,"여기서 계속 살아야 한다면, 우선 지낼 곳부터 필요했다."
+AtlasOpening.Narration.05,그렇게 이장에게 돈을 빌려 이 마을에 집을 마련했다.
+AtlasOpening.Narration.06,오늘도 그 대출금을 갚으러 간다

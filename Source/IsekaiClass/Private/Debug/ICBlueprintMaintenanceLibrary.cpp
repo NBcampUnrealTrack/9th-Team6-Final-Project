@@ -2,6 +2,7 @@
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Framework/ICUITheme.h"
 #include "UI/Gameplay/ICGameplayLayout.h"
+#include "UI/Life/ICPlayerHouseWidget.h"
 #include "NPC/LifeObject/ICLifeObjectActor.h"
 #include "SmartObjectComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -14,6 +15,14 @@
 #include "Serialization/JsonSerializer.h"
 #include "Dom/JsonObject.h"
 #if WITH_EDITOR
+#include "EngineUtils.h"
+#include "Landscape.h"
+#include "LandscapeDataAccess.h"
+#include "LandscapeEdit.h"
+#include "LandscapeEditLayer.h"
+#include "LandscapeInfo.h"
+#include "LandscapeLayerInfoObject.h"
+#include "Life/World/ICPlayerHouse.h"
 #include "Engine/FontFace.h"
 #include "Misc/Paths.h"
 #include "WidgetBlueprint.h"
@@ -52,6 +61,161 @@
 #include "EdGraph/EdGraphNode.h"
 #include "EdGraphNode_Comment.h"
 #endif
+
+bool UICBlueprintMaintenanceLibrary::PrepareHousePlot(AICPlayerHouse* House, FName PavingLayer)
+{
+#if WITH_EDITOR
+    if (!House || House->GetWorld()->WorldType != EWorldType::Editor)
+        return false;
+
+    constexpr double Cell = FICHouseBuildState::CellSize;
+    constexpr double Width = FICHouseBuildState::GridWidth * Cell;
+    constexpr double South = FICHouseBuildState::FirstRow * Cell;
+    constexpr double North = FICHouseBuildState::LastRow * Cell;
+    constexpr double GradePadding = 110;
+    constexpr double GradeBlend = 360;
+    constexpr double Margin = GradePadding + GradeBlend;
+    const FTransform Plot = House->GetPlotTransform();
+    for (TActorIterator<ALandscape> It(House->GetWorld()); It; ++It)
+    {
+        ALandscape& Landscape = **It;
+        auto* Info = Landscape.GetLandscapeInfo();
+        FIntRect Extent;
+        if (!Info || !Info->GetLandscapeExtent(Extent))
+            continue;
+
+        const FTransform LandscapeTransform = Landscape.LandscapeActorToWorld();
+        FBox Bounds(ForceInit);
+        for (const double X : {-Margin, Width + Margin})
+            for (const double Y : {South - Margin, North + Margin})
+                Bounds += LandscapeTransform.InverseTransformPosition(Plot.TransformPosition({X, Y, 0}));
+        const FIntPoint Min(FMath::FloorToInt(Bounds.Min.X), FMath::FloorToInt(Bounds.Min.Y));
+        const FIntPoint Max(FMath::CeilToInt(Bounds.Max.X), FMath::CeilToInt(Bounds.Max.Y));
+        if (Min.X < Extent.Min.X || Min.Y < Extent.Min.Y || Max.X > Extent.Max.X || Max.Y > Extent.Max.Y)
+            continue;
+
+        const int32 Stride = Max.X - Min.X + 1;
+        FLandscapeEditDataInterface Read(Info, FGuid());
+        TMap<FIntPoint, uint16> BaseHeights;
+        Read.GetHeightDataFast(Min.X, Min.Y, Max.X, Max.Y, BaseHeights);
+        if (BaseHeights.Num() != Stride * (Max.Y - Min.Y + 1))
+            continue;
+
+        ULandscapeLayerInfoObject* Paint = nullptr;
+        ULandscapeLayerInfoObject* PreviousPaving = nullptr;
+        TArray<uint8> BasePaint;
+        for (const auto& Layer : Info->Layers)
+        {
+            auto* LayerInfo = Layer.LayerInfoObj.Get();
+            if (!LayerInfo)
+                continue;
+            TArray<uint8> Weights;
+            Weights.Init(0, BaseHeights.Num());
+            Read.GetWeightDataFast(LayerInfo, Min.X, Min.Y, Max.X, Max.Y, Weights.GetData(), Stride);
+            int32 Total = 0;
+            for (const uint8 Weight : Weights) Total += Weight;
+            UE_LOG(LogTemp, Display, TEXT("IC_HOUSE_PLOT_LAYER %s %0.1f"), *LayerInfo->GetLayerName().ToString(),
+                double(Total) / Weights.Num());
+            if (LayerInfo->GetLayerName() == PavingLayer)
+            {
+                Paint = LayerInfo;
+                BasePaint = MoveTemp(Weights);
+            }
+            else if (LayerInfo->GetLayerName() == FName(TEXT("Layer_3")))
+                PreviousPaving = LayerInfo;
+        }
+        if (PavingLayer.IsNone())
+            return true;
+        if (!Paint)
+            return false;
+
+        const bool bLayered = Landscape.HasLayersContent();
+        const FName EditName(TEXT("Player House Plot"));
+        FGuid EditGuid;
+        bool bRepainting = false;
+        ULandscapeEditLayerBase* PlotEditLayer = nullptr;
+        if (bLayered)
+        {
+            PlotEditLayer = Landscape.GetEditLayer(EditName);
+            bRepainting = PlotEditLayer != nullptr;
+            if (!PlotEditLayer) PlotEditLayer = Landscape.GetEditLayer(Landscape.CreateLayer(EditName));
+            if (!PlotEditLayer)
+                return false;
+            EditGuid = PlotEditLayer->GetGuid();
+        }
+
+        TArray<uint16> Heights;
+        TArray<uint8> Weights;
+        Heights.Reserve(BaseHeights.Num());
+        Weights.Reserve(BaseHeights.Num());
+        const int32 Target = LandscapeDataAccess::GetTexHeight(
+            LandscapeTransform.InverseTransformPosition(Plot.GetLocation() - FVector(0, 0, 25)).Z);
+        for (int32 Y = Min.Y; Y <= Max.Y; ++Y)
+            for (int32 X = Min.X; X <= Max.X; ++X)
+            {
+                const FVector Local = Plot.InverseTransformPosition(LandscapeTransform.TransformPosition({double(X), double(Y), 0}));
+                const double Distance = FMath::Max(FMath::Max(-Local.X, Local.X - Width), FMath::Max(South - Local.Y, Local.Y - North));
+                const double Grade = 1 - FMath::SmoothStep(GradePadding, Margin, Distance);
+                const double Pave = 1 - FMath::SmoothStep(0.0, GradePadding, Distance);
+                const int32 Base = BaseHeights.FindChecked({X, Y});
+                const int32 BaseWeight = bLayered ? 0 : BasePaint[Heights.Num()];
+                Heights.Add(uint16(FMath::Clamp((bLayered ? 32768 : Base) + FMath::RoundToInt((Target - Base) * Grade), 0, 65535)));
+                Weights.Add(uint8(FMath::RoundToInt(FMath::Lerp(double(BaseWeight), 255.0, Pave))));
+            }
+
+        FLandscapeEditDataInterface Edit(Info, EditGuid);
+        if (!bRepainting)
+            Edit.SetHeightData(Min.X, Min.Y, Max.X, Max.Y, Heights.GetData(), Stride, true);
+        else
+        {
+            if (PreviousPaving)
+            {
+                TArray<uint8> Cleared;
+                Cleared.Init(0, Weights.Num());
+                Edit.SetAlphaData(PreviousPaving, Min.X, Min.Y, Max.X, Max.Y, Cleared.GetData(), Stride);
+            }
+            // Legacy weight blending normalizes against other targets only after the edit layers merge.
+            // Subtract the competing paint in this edit layer to fully replace it within the rectangle.
+            if (Paint->GetBlendMethod() == ELandscapeTargetLayerBlendMethod::FinalWeightBlending)
+                for (const auto& Layer : Info->Layers)
+                {
+                    auto* Other = Layer.LayerInfoObj.Get();
+                    if (!Other || Other == Paint || Other == PreviousPaving || Other == ALandscape::VisibilityLayer ||
+                        Other->GetBlendMethod() != ELandscapeTargetLayerBlendMethod::FinalWeightBlending)
+                        continue;
+                    PlotEditLayer->AddOrUpdateWeightmapAllocationLayerBlend(Other, true, true);
+                    Edit.SetAlphaData(Other, Min.X, Min.Y, Max.X, Max.Y, Weights.GetData(), Stride);
+                }
+        }
+        Edit.SetAlphaData(Paint, Min.X, Min.Y, Max.X, Max.Y, Weights.GetData(), Stride);
+        Edit.Flush();
+        if (bLayered)
+        {
+            Landscape.RequestLayersContentUpdateForceAll();
+            Landscape.ForceUpdateLayersContent();
+        }
+        Landscape.MarkPackageDirty();
+        FLandscapeEditDataInterface Verify(Info, FGuid());
+        TArray<uint8> NewPaint;
+        NewPaint.Init(0, Weights.Num());
+        Verify.GetWeightDataFast(Paint, Min.X, Min.Y, Max.X, Max.Y, NewPaint.GetData(), Stride);
+        int32 PaintedCells = 0;
+        for (int32 Row = FICHouseBuildState::FirstRow; Row < FICHouseBuildState::LastRow; ++Row)
+            for (int32 Column = 0; Column < FICHouseBuildState::GridWidth; ++Column)
+            {
+                const FVector Sample = LandscapeTransform.InverseTransformPosition(Plot.TransformPosition({(Column + .5) * Cell, (Row + .5) * Cell, 0}));
+                const int32 Index = (FMath::RoundToInt(Sample.Y) - Min.Y) * Stride + FMath::RoundToInt(Sample.X) - Min.X;
+                if (NewPaint.IsValidIndex(Index) && NewPaint[Index] >= 240) ++PaintedCells;
+            }
+        UE_LOG(LogTemp, Display, TEXT("IC_HOUSE_PLOT_PAINT %s %d/%d cells"), *Paint->GetLayerName().ToString(),
+            PaintedCells, FICHouseBuildState::GridWidth * FICHouseBuildState::GridDepth);
+        if (bRepainting && PaintedCells != FICHouseBuildState::GridWidth * FICHouseBuildState::GridDepth)
+            return false;
+        return true;
+    }
+#endif
+    return false;
+}
 
 UFont* UICBlueprintMaintenanceLibrary::CreateFrontendFont(const FString& RegularFile,const FString& BoldFile)
 {
@@ -275,7 +439,10 @@ bool UICBlueprintMaintenanceLibrary::BuildFrontendWidget(UBlueprint* Blueprint,F
 #if WITH_EDITOR
     auto* Widget=Cast<UWidgetBlueprint>(Blueprint);if(!Widget||!Widget->WidgetTree)return false;
     Widget->WidgetTree=NewObject<UWidgetTree>(Widget,NAME_None,RF_Transactional);
-    ICFrontendLayout::Build(Widget->WidgetTree,Kind);
+    if (Kind == TEXT("PlayerHouse"))
+        UICPlayerHouseWidget::BuildLayout(*Widget->WidgetTree);
+    else
+        ICFrontendLayout::Build(Widget->WidgetTree,Kind);
     TSet<FName> Names;
     Widget->WidgetTree->ForEachWidget([&](UWidget* Child){Child->bIsVariable=true;Names.Add(Child->GetFName());Widget->WidgetVariableNameToGuidMap.FindOrAdd(Child->GetFName(),FGuid::NewGuid());});
     for(auto It=Widget->WidgetVariableNameToGuidMap.CreateIterator();It;++It)if(!Names.Contains(It.Key()))It.RemoveCurrent();

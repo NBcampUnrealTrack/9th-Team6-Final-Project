@@ -146,6 +146,44 @@ bool FICRecipeDurationCheck::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICLifeRebuildQueueCheck,"IC.Runtime.LifeRebuildQueue",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICLifeRebuildQueueCheck::RunTest(const FString&)
+{
+    FRuntimeFixture F;
+    auto* Binding = F.Catalog->Tables.FindByPredicate([](const auto& B){return B.Type==EICDefinitionType::Recipe;});
+    auto* Recipe = Binding->Table.LoadSynchronous()->FindRow<FICRecipeRow>(TEXT("RCP_COOK_998"),TEXT("queue test"));
+    Recipe->bCollectAtStation = true;
+    Recipe->bExperimental = true;
+    Recipe->bUnlockedByDefault = false;
+    const FName Station = TEXT("ANC_KITCHEN_998");
+    const FName Material = TEXT("ITM_MAT_998");
+    auto* WorkBinding = F.Catalog->Tables.FindByPredicate([](const auto& B){return B.Type==EICDefinitionType::Production;});
+    auto* Work = WorkBinding->Table.LoadSynchronous()->FindRow<FICProductionRow>(Recipe->ProductionID,TEXT("queue test"));
+    Work->WorkAnchorIDs.Add(Station);
+    FGuid First, Second, Invalid;
+    FString Reason;
+    TestFalse(TEXT("Locked recipe cannot be selected from the known list"),F.Production->StartRecipe(Recipe->ID,Station,F.Inventory,Invalid,Reason));
+    Recipe->RequiredDiscoveredItem = TEXT("ITM_FOOD_998");
+    TestFalse(TEXT("Recipe experiment cannot bypass the plan requirement"),
+        F.Production->StartExperiment({Material,Material},EPlayerRecipeType::Cook,Station,F.Inventory,Invalid,Reason));
+    auto PlanDiscovered = F.State->ExportState();
+    PlanDiscovered.Codex.AcquiredItemIDs.Add(Recipe->RequiredDiscoveredItem);
+    TestTrue(TEXT("Plan discovery survives loading without the plan in the bag"),F.State->RestoreState(PlanDiscovered));
+    TestTrue(TEXT("Two copies of one ingredient match a recipe"),F.Production->StartExperiment({Material,Material},EPlayerRecipeType::Cook,Station,F.Inventory,First,Reason));
+    TestTrue(TEXT("Second job reserves the other two copies"),F.Production->StartExperiment({Material,Material},EPlayerRecipeType::Cook,Station,F.Inventory,Second,Reason));
+    TestFalse(TEXT("Third job cannot reserve the same materials"),F.Production->StartExperiment({Material,Material},EPlayerRecipeType::Cook,Station,F.Inventory,Invalid,Reason));
+    F.Time->AdvanceClock(5.1,false);
+    TestEqual(TEXT("Ready product waits at the station"),F.Inventory->CountItem(TEXT("ITM_FOOD_998")),0);
+    TestFalse(TEXT("Second job cannot be picked up before its turn"),F.Production->CompleteJob(Second,F.Inventory,Reason));
+    TestTrue(TEXT("First output is collected"),F.Production->CompleteJob(First,F.Inventory,Reason));
+    TestTrue(TEXT("Discovered recipe is recorded"),F.State->ExportState().UnlockedRecipeIDs.Contains(Recipe->ID));
+    F.Time->AdvanceClock(5.1,false);
+    TestTrue(TEXT("Second output is collected"),F.Production->CompleteJob(Second,F.Inventory,Reason));
+    TestEqual(TEXT("Only one output per collected job"),F.Inventory->CountItem(TEXT("ITM_FOOD_998")),2);
+    TestFalse(TEXT("Already claimed job cannot repeat"),F.Production->CompleteJob(First,F.Inventory,Reason));
+    return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICRealDefinitionAssetsCheck,"IC.Runtime.RealAssetBindings",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICRealDefinitionAssetsCheck::RunTest(const FString& Parameters)
 {

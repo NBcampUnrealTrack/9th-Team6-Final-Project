@@ -12,6 +12,8 @@
 #include "TimerManager.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Animation/AnimSequence.h"
+#include "Inventory/Components/ICInventoryComponent.h"
+#include "Life/Production/ICLifeMasterySubsystem.h"
 
 AICRanchAnimal::AICRanchAnimal()
 {
@@ -70,7 +72,92 @@ bool AICRanchAnimal::TrySlaughter(AICPlayerController* Player)
 {
     if(!Player||!Player->bCreated||Player->IsDead()||!Player->Menu.IsEmpty()||!Player->GetPawn()||IsHidden()
         ||FVector::DistSquared(Player->GetPawn()->GetActorLocation(),GetActorLocation())>FMath::Square(300.f))return false;
-    return BeginSlaughter();
+    auto* GI = GetGameInstance();
+    auto* Definitions = GI->GetSubsystem<UICDefinitionSubsystem>();
+    FICDefinitionResult Result;
+    const auto* Row = Definitions->Find<FICRanchingRow>(DefinitionID, Result);
+    if (!Row || Row->WeightedProducts.IsEmpty()) return BeginSlaughter();
+    auto* State = WorldState();
+    if (!State || !State->FlushParticipants()) return false;
+    const FName HarvestKey(*(TEXT("Ranch.") + PointKey().ToString()));
+    const double Now = GI->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute;
+    auto Next = State->ExportState();
+    const double ReadyAt = Next.ResourceReadyAtGameMinute.FindRef(HarvestKey);
+    if (Now < ReadyAt)
+    {
+        Player->ShowLocalized(FText::Format(NSLOCTEXT("ICRanch","UntilReady","다음 수확까지 {0} 게임 시간"),
+            FText::AsNumber(FMath::CeilToInt((ReadyAt-Now)/60.0))));
+        return false;
+    }
+    auto* Mastery = GI->GetSubsystem<UICLifeMasterySubsystem>();
+    const auto Rank = Mastery->Resolve(Next,TEXT("ranch"));
+    if (Row->bIndependentHarvest)
+    {
+        if (Row->ProductionIntervalGameMinutes <= 0 || Rank.RanchGradeWeights.Num() != 5) return false;
+        double TotalGradeWeight = 0;
+        for (double Weight : Rank.RanchGradeWeights)
+        {
+            if (!FMath::IsFinite(Weight) || Weight < 0) return false;
+            TotalGradeWeight += Weight;
+        }
+        if (TotalGradeWeight <= 0) return false;
+        auto* Inventory = NewObject<UICInventoryComponent>();
+        Inventory->BeginStaging(Definitions,Next.Job);
+        if (!Inventory->ApplySnapshot(Next.Inventory)) return false;
+        TArray<FICItemAmount> Received;
+        const FGuid Receipt = FGuid::NewGuid();
+        FRandomStream Random(GetTypeHash(Receipt));
+        for (const auto& Product : Row->WeightedProducts)
+        {
+            if (Product.Count <= 0 || !FMath::IsFinite(Product.Weight) || Product.Weight < 0 || Product.Weight > 1)
+                return false;
+            if (Product.Weight <= 0 || (Product.Weight < 1 && Random.FRand() >= Product.Weight)) continue;
+            FPlayerItemInstance Harvest;
+            Harvest.ItemID = Product.ItemID;
+            double Roll = Random.FRand()*TotalGradeWeight;
+            for (int32 Grade = 0; Grade < Rank.RanchGradeWeights.Num(); ++Grade)
+            {
+                Harvest.Grade = Grade;
+                Roll -= Rank.RanchGradeWeights[Grade];
+                if (Roll < 0) break;
+            }
+            if (!Inventory->AddGradedMaterial(Harvest.ItemID,Product.Count,static_cast<EPlayerItemGrade>(Harvest.Grade))) return false;
+            FICItemAmount& Yield = Received.AddDefaulted_GetRef();
+            Yield.ItemID = Harvest.ItemID;
+            Yield.Count = Product.Count;
+        }
+        Next.Inventory = Inventory->GetSnapshot();
+        Next.ResourceReadyAtGameMinute.Add(HarvestKey,Now+Row->ProductionIntervalGameMinutes);
+        Mastery->Award(Next,TEXT("ranch"));
+        if (!State->CommitGameplayTransaction(Next,Receipt)) return false;
+        if (!Received.IsEmpty()) State->OnItemsReceived.Broadcast(Received);
+        return true;
+    }
+    double Weight = 0;
+    for (const auto& Product:Row->WeightedProducts) Weight += FMath::Max(0.0, Product.Weight);
+    if (Weight <= 0 || Row->ProductionIntervalGameMinutes <= 0) return false;
+    double Roll = FMath::FRand() * Weight;
+    for (const auto& Product:Row->WeightedProducts)
+    {
+        if (Product.Weight <= 0) continue;
+        Roll -= Product.Weight;
+        if (Roll >= 0) continue;
+        auto* Inventory = NewObject<UICInventoryComponent>();
+        Inventory->BeginStaging(Definitions,Next.Job);
+        if (!Inventory->ApplySnapshot(Next.Inventory)) return false;
+        FICItemAmount Yield;
+        Yield.ItemID = Product.ItemID;
+        Yield.Count = Product.Count;
+        if (FMath::FRand() < Rank.ExtraYieldChance) ++Yield.Count;
+        if (!Inventory->AddItem(Yield.ItemID,Yield.Count,false)) return false;
+        Next.Inventory = Inventory->GetSnapshot();
+        Next.ResourceReadyAtGameMinute.Add(HarvestKey, Now + Row->ProductionIntervalGameMinutes);
+        Mastery->Award(Next,TEXT("ranch"));
+        if (!State->CommitGameplayTransaction(Next,FGuid::NewGuid())) return false;
+        State->OnItemsReceived.Broadcast({Yield});
+        return true;
+    }
+    return false;
 }
 bool AICRanchAnimal::BeginSlaughter()
 {

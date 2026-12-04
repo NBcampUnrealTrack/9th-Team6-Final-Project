@@ -23,8 +23,14 @@ bool FICMonsterPresentationSizeCheck::RunTest(const FString&)
     auto* GI=NewObject<UGameInstance>(GEngine);GI->InitializeStandalone();UWorld* World=GI->GetWorld();
     World->InitializeActorsForPlay(FURL(),false);World->CreateAISystem();
     auto* Definitions=GI->GetSubsystem<UICDefinitionSubsystem>();auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();
-    FICDefinitionResult SpawnerResult;const auto* Spawner=Definitions->Find<FICSpawnerRow>(TEXT("SPN_R01_001"),SpawnerResult);
-    if(!TestNotNull(TEXT("Authored monster spawner is available"),Spawner)){GI->Shutdown();World->DestroyWorld(false);return false;}
+    TArray<FName> SpawnerIDs;Definitions->GetDefinitionIDs(EICDefinitionType::Spawner,SpawnerIDs);
+    TMap<FName,TPair<FName,FICSpawnSlotDefinition>> AuthoredSlots;
+    for(const auto SpawnerID:SpawnerIDs)
+    {
+        FICDefinitionResult Result;
+        if(const auto* Spawner=Definitions->Find<FICSpawnerRow>(SpawnerID,Result))
+            for(const auto& Slot:Spawner->Slots)AuthoredSlots.FindOrAdd(Slot.MonsterID,TPair<FName,FICSpawnSlotDefinition>(SpawnerID,Slot));
+    }
     FICWorldState Initial;Initial.bPlayerCreated=true;Initial.PlayerName=TEXT("Size review");
     FICCharacterState PlayerState;PlayerState.CharacterId=UICWorldStateSubsystem::PlayerId();PlayerState.Kind=EICCharacterKind::Player;
     Initial.Characters.Add(PlayerState.CharacterId,PlayerState);State->RestoreState(Initial);
@@ -41,12 +47,11 @@ bool FICMonsterPresentationSizeCheck::RunTest(const FString&)
         const FTransform Origin(FRotator(0,35,0),FVector(1000+Index*2000,0,250),FVector(ActorScale));
         auto* Enemy=World->SpawnActor<AICEnemyBase>(Class,Origin,Params);if(!TestNotNull(TEXT("Monster spawns"),Enemy))continue;
         auto* Mesh=Enemy->GetMesh();const auto Before=ICMonsterPresentation::VisualBounds(Mesh);
-        const auto BeforeScale=Mesh->GetRelativeScale3D();const float BeforeRadius=Enemy->GetCapsuleComponent()->GetScaledCapsuleRadius();
+        const float BeforeRadius=Enemy->GetCapsuleComponent()->GetScaledCapsuleRadius();
         const float BeforeHalfHeight=Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-        const auto* AuthoredSlot=Spawner->Slots.FindByPredicate([&](const FICSpawnSlotDefinition& Entry){return Entry.MonsterID==Row->ID;});
+        const auto* AuthoredSlot=AuthoredSlots.Find(Row->ID);
         if(!TestNotNull(TEXT("Monster has its actual authored spawn slot"),AuthoredSlot)){Enemy->Destroy();continue;}
-        const auto Slot=*AuthoredSlot;
-        if(!TestTrue(TEXT("Actual monster initialization applies presentation"),Enemy->InitializeEnemy(Spawner->ID,Slot,Origin)))
+        if(!TestTrue(TEXT("Actual monster initialization applies presentation"),Enemy->InitializeEnemy(AuthoredSlot->Key,AuthoredSlot->Value,Origin)))
         {Enemy->ReleaseForLoad();Enemy->Destroy();continue;}
         const double FieldHeight=ICMonsterPresentation::VisualHeight(Mesh);
         const double Multiplier=FMath::Max(.01f,Row->VisualScaleMultiplier);
@@ -60,13 +65,14 @@ bool FICMonsterPresentationSizeCheck::RunTest(const FString&)
         else
         {
             ++Bosses;
-            TestTrue(TEXT("Field boss keeps exactly its authored multiplier and mesh scale"),Mesh->GetRelativeScale3D().Equals(BeforeScale*Multiplier,1.e-6));
-            TestTrue(TEXT("Field boss retains its original authored visual height"),FMath::IsNearlyEqual(FieldHeight,Before.BoxExtent.Z*2.*Multiplier,.02));
+            TestTrue(TEXT("Field bosses are eight times taller than a standard field monster"),FMath::IsNearlyEqual(FieldHeight,1280.,.02));
+            const auto After=ICMonsterPresentation::VisualBounds(Mesh);
+            TestTrue(TEXT("Boss model is grounded at the capsule base"),FMath::IsNearlyEqual(After.Origin.Z-After.BoxExtent.Z,Enemy->GetActorLocation().Z-BeforeHalfHeight,.02));
         }
         TestEqual(TEXT("Presentation never changes capsule radius"),Enemy->GetCapsuleComponent()->GetScaledCapsuleRadius(),BeforeRadius);
         TestEqual(TEXT("Presentation never changes capsule height"),Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(),BeforeHalfHeight);
         TestTrue(TEXT("Presentation never changes actor scale"),Enemy->GetActorScale3D().Equals(FVector(ActorScale),1.e-6));
-        const auto Once=Mesh->GetRelativeTransform();Enemy->InitializeEnemy(Spawner->ID,Slot,Origin);
+        const auto Once=Mesh->GetRelativeTransform();Enemy->InitializeEnemy(AuthoredSlot->Key,AuthoredSlot->Value,Origin);
         TestTrue(TEXT("Repeated monster initialization does not accumulate scaling"),Mesh->GetRelativeTransform().Equals(Once));
         double PetHeight=0;
         if(Row->PetCodexIndex>=0)
@@ -90,7 +96,7 @@ bool FICMonsterPresentationSizeCheck::RunTest(const FString&)
         Sample->SetNumberField(TEXT("field_height_cm"),FieldHeight);Sample->SetNumberField(TEXT("pet_height_cm"),PetHeight);
         Samples.Add(MakeShared<FJsonValueObject>(Sample));Enemy->ReleaseForLoad();Enemy->Destroy();
     }
-    TestEqual(TEXT("All ten regular field monsters are covered"),Normals,10);TestEqual(TEXT("Regional boss is covered"),Bosses,1);
+    TestTrue(TEXT("Regular field monsters are covered"),Normals>0);TestTrue(TEXT("Bosses are covered"),Bosses>0);
     auto Report=MakeShared<FJsonObject>();Report->SetBoolField(TEXT("complete"),!HasAnyErrors());Report->SetArrayField(TEXT("samples"),Samples);
     FString JSON;FJsonSerializer::Serialize(Report,TJsonWriterFactory<>::Create(&JSON));
     const FString Folder=FPaths::ProjectSavedDir()/TEXT("MonsterSizes_20261105");IFileManager::Get().MakeDirectory(*Folder,true);

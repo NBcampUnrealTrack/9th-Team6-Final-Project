@@ -193,3 +193,174 @@ SCN.R01.Q054.Description,친구2가 지금까지 모은 정보를 정리했다. 
 SCN.R01.Q055.Objective.01,영주성 방향 경계 방문하기
 SCN.R01.Q055.Title,영주성으로 향하는 길
 SCN.R01.Q055.Description,Y의 단서를 찾기 위해 다음 길을 확인할 때다. 준비가 되면 영주성 방향의 경계로 가자.
+PLAN.S01-02.Objective.01,물고기4 3마리 전달
+PLAN.S01-02.Title,제일 비싼 잔고기
+PLAN.S01-02.Description,작은 생선 세 마리만 부탁해요. 선어 좌판에서 오늘 기다리는 손님이 있어요.
+PLAN.S01-03.Objective.01,노란 들풀 2개 전달
+PLAN.S01-03.Objective.02,숲버섯 2개 전달
+PLAN.S01-03.Title,비 오는 날의 산나물
+PLAN.S01-03.Description,아무거나 많이 따면 버리게 돼요. 노란 들풀하고 숲버섯을 두 개씩 부탁해요.
+PLAN.S01-04.Objective.01,갈대 차 1잔 만들기
+PLAN.S01-04.Title,한 잔 덜 달게
+PLAN.S01-04.Description,하루 종일 잔을 거의 안 비운 손님이 있어요. 다음 잔은 갈대 차로 만들어 줄 수 있어요?
+PLAN.S01-14.Objective.01,광석1 3개 전달
+PLAN.S01-14.Title,쇠가 섞인 돌
+PLAN.S01-14.Description,광석1을 세 개만 구해 주세요. 같은 이름이어도 결이 다른 게 있는지 비교해 보고 싶어요.
+PLAN.S01-19.Objective.01,밀 2개로 빵 1개 굽기
+PLAN.S01-19.Title,소금 통의 순서
+PLAN.S01-19.Description,늦게 온 일꾼 몫이 모자라요. 조리대에서 밀빵 하나만 먼저 구워 줄래요?
+PLAN.S01-20.Objective.01,산길 일반룡 DragonSD_07 1마리 제압
+PLAN.S01-20.Objective.02,산길 일반룡 DragonSD_03 1마리 제압
+PLAN.S01-20.Title,내려오지 못한 장작꾼
+PLAN.S01-20.Description,장작꾼이 오다 길이 막혔다는 말을 들었어요. 앞쪽 일반룡 두 마리를 확인해 주세요.
+LEON_ADELIN_01.Title,왕녀의 장바구니
+LEON_ADELIN_01.Description,"레온이 울타리 못을 다시 박는대요. 광석 두 덩이만 부탁해요. 그 사람과 장에 가 보고 싶은데, 왕녀가 장바구니를 든다고 다들 비키면 같이 걷는 재미가 없잖아요?"
+LEON_ADELIN_01.Objective,울타리 수리용 광석1 2개 전달
+LEON_ADELIN_02.Title,장날엔 둘이
+LEON_ADELIN_02.Description,레온에게 시장을 어디서부터 돌고 싶은지 먼저 물어봐 줄래요? 저는 수행원과 가장 좋은 자리를 미리 정해 버리는 버릇이 있어서요.
+LEON_ADELIN_02.Objective,레온에게 함께 가고 싶은 장터를 묻기
+LEON_ADELIN_03.Title,자리 하나만 비워 줘
+LEON_ADELIN_03.Description,둘이 장 구경을 하고 왔어요. 다음에 레온과 나눌 빵 하나만 구워 줄래요? 오늘 장에서는 제가 값을 직접 계산했어요. 티가 많이 났겠지만요.
+LEON_ADELIN_03.Objective,조리대에서 빵 1개 만들기
+LEON_MIREA_01.Title,손에 맞아야 마법이지
+LEON_MIREA_01.Description,"레온네 괭이의 날이 벌어졌어. 보강할 광석 두 덩이만 부탁해. 매일 쓰는 도구라면 오래 손에 남겠지. 내 마법도, 그 사람한텐 그렇게 남았으면 좋겠어."
+LEON_MIREA_01.Objective,농기구 보강에 쓸 광석1 2개 전달
+LEON_MIREA_02.Title,손잡이 길이는 본인이
+LEON_MIREA_02.Description,"내가 잡는 자세로 손잡이를 맞출 뻔했어. 레온한테 장갑을 끼는지, 어디를 쥐는지 먼저 물어봐 줘. 작업실에 잠깐 오라고 전해도 좋아."
+LEON_MIREA_02.Objective,레온에게 농기구를 어떻게 쥐는지 묻기
+LEON_MIREA_03.Title,마법이 식기 전에
+LEON_MIREA_03.Description,"괭이는 고쳤어. 갈대 차 한 잔을 준비해 줄래? 작업 때문에 오라고 했지만, 이번에는 일이 끝나고도 좀 더 있다 가라고 내가 말해 보려고."
+LEON_MIREA_03.Objective,조리대에서 갈대 차 1잔 만들기
+LEON_CECIL_01.Title,저녁도 챙겼어요?
+LEON_CECIL_01.Description,레온은 해 질 때까지 일하면 또 끼니를 거를 거예요. 숲버섯 두 개만 부탁해요. 오늘은 환자 식단을 봐 주려는 게 아니에요. 그 사람과 제가 한 식탁에 앉고 싶어요.
+LEON_CECIL_01.Objective,저녁에 쓸 숲버섯 2개 전달
+LEON_CECIL_02.Title,진료가 끝난 뒤에
+LEON_CECIL_02.Description,저녁을 준비하기 전에 레온의 일과가 언제 끝나는지 물어봐 주세요. 바쁜 사람을 불쑥 불러 앉히고 싶지는 않아요.
+LEON_CECIL_02.Objective,레온에게 농사일이 끝나는 시간을 묻기
+LEON_CECIL_03.Title,죽 대신 따뜻한 밥
+LEON_CECIL_03.Description,진료도 농사일도 끝났어요. 저녁에 올릴 숲버섯 구이 하나만 부탁해요. 함께 먹자는 말은 제가 직접 할게요.
+LEON_CECIL_03.Objective,레온과 나눌 숲버섯 구이 1개 전달
+LEON_IBEL_01.Title,해 질 때 걷는 길
+LEON_IBEL_01.Description,"산길에 일반룡이 길을 막고 있어. 그 녀석 하나만 제압해 줘. 순찰이 끝나면 레온에게 그 길을 같이 걷자고 하고 싶어. 이번엔 전투 보고서도, 호위 명분도 없이."
+LEON_IBEL_01.Objective,산길을 막는 일반룡 1마리 제압
+LEON_IBEL_02.Title,호위가 없는 산책
+LEON_IBEL_02.Description,빠른 지름길이랑 해 질 녘이 잘 보이는 길이 있어. 레온한테 어디가 좋은지 물어봐 줄래? 내가 고른 길로 끌고 가고 싶진 않아.
+LEON_IBEL_02.Objective,레온에게 같이 걷고 싶은 길을 묻기
+LEON_IBEL_03.Title,전망대에 앉을 핑계
+LEON_IBEL_03.Description,다음 산책엔 전망대에 앉아서 한 입 먹고 일어날까 해. 작은 생선 한 마리만 부탁할게. 레온한텐 산책이 좋아서 다시 걷고 싶다고 내가 말할 거야.
+LEON_IBEL_03.Objective,산책길에 나눌 물고기4 1마리 전달
+LEON_FARM_FINALE.Title,약속이 겹쳤다고?
+LEON_FARM_FINALE.Description,"장날, 차, 저녁, 산책이 다 같은 날 잡혔어. 모두 만나고 싶지만 한 날에 뛰어다니고 싶지는 않아. 다들한테 마당으로 와 달라고 전해 줄래?"
+LEON_FARM_FINALE.Objective,레온에게 네 약속을 다시 잡을 시간을 확인하기
+Campaign.M09.Title,첫 무기는 새로
+Campaign.M09.Description,레온의 부탁으로 시골마을 용비늘을 모아 제작대에서 2단계 무기 네 가지 중 하나를 만든다.
+Campaign.M09.SWORD,제작대에서 시골 마을 검 제작 완료
+Campaign.M09.BOW,제작대에서 시골 마을 활 제작 완료
+Campaign.M09.STAFF,제작대에서 시골 마을 마법스태프 제작 완료
+Campaign.M09.WAND,제작대에서 시골 마을 치유완드 제작 완료
+Campaign.M09.SWORD.Variant,제작대에서 회랑 세검 제작 완료
+Campaign.M09.BOW.Variant,제작대에서 이랑 누름활 제작 완료
+Campaign.M09.STAFF.Variant,제작대에서 반달 초점봉 제작 완료
+Campaign.M09.WAND.Variant,제작대에서 성벽 장례의식봉 제작 완료
+MAIN.R05.Arrival.Title,영주성에 도착하기
+MAIN.R05.Arrival.Description,영주성까지 여행하고 마을 입구의 워프 돌을 활성화하자.
+MAIN.R05.Arrival.Objective,영주성 워프 돌 활성화
+MAIN.R06.Arrival.Title,빈 마을의 흔적
+MAIN.R06.Arrival.Description,영주성 너머의 빈 마을에서 다음 길을 찾아보자.
+MAIN.R06.Arrival.Objective,빈 마을 워프 돌 활성화
+Atlas.Main.M001.Title,대출금을 갚으러 가는 길
+Atlas.Main.M001.Goal,밭 울타리 갈림길을 지나 이장 집 앞마당으로 가기
+Atlas.Main.M001.Goal01,밭 울타리 갈림길로 가기
+Atlas.Main.M002.Title,친구들도 이세계에 왔는데 이게 맞아요?
+Atlas.Main.M002.Goal,용사와 마법사에게 친구들이 온 일을 알리기
+Atlas.Main.M002.Goal01,레온에게 친구들이 온 일을 알리기
+Atlas.Main.M002.Goal02,미레아에게 돌아갈 방법 물어보기
+Atlas.Main.M003.Title,이장과 친구들에게 돌아가기
+Atlas.Main.M003.Goal,이장 집 객방 바깥으로 돌아가기
+Atlas.Main.M004.Title,친구들의 이세계 적응 훈련을 도와준다.
+Atlas.Main.M004.Goal,밤갓버섯 둑길에서 밤갓버섯을 채집하기
+Atlas.Main.M004_FRIEND.Title,친구 1에게 채집한 밤갓버섯 이야기하기
+Atlas.Main.M004_FRIEND.Goal,친구 1에게 채집한 밤갓버섯 이야기하기
+Atlas.Main.M004_SHOP.Title,마을 상인에게 밤갓버섯 시세 묻기
+Atlas.Main.M004_SHOP.Goal,마을 상인에게 밤갓버섯 시세 묻기
+Atlas.Main.M004_EXPLAIN.Title,친구 2에게 시장에서 확인한 가격 알려 주기
+Atlas.Main.M004_EXPLAIN.Goal,친구 2에게 시장에서 확인한 가격 알려 주기
+Atlas.Main.M004_KITCHEN.Title,플레이어 집 주방으로 가기
+Atlas.Main.M004_KITCHEN.Goal,플레이어 집 주방으로 가기
+Atlas.Main.M004_SERVE.Title,친구들이 시식할 이장 집 바깥 자리로 가기
+Atlas.Main.M004_SERVE.Goal,친구들이 시식할 이장 집 바깥 자리로 가기
+Atlas.Main.M004_GIFT.Title,이장 집 선물 전달 자리로 가기
+Atlas.Main.M004_GIFT.Goal,이장 집 선물 전달 자리로 가기
+Atlas.Main.M005.Title,두 봉투의 이름
+Atlas.Main.M005.Goal,집 앞 빈 밭의 씨앗 팻말 자리 확인하기
+Atlas.Main.M006.Title,씨앗은 눈치가 없다
+Atlas.Main.M006.Goal,밭의 물주기 자리로 가기
+Atlas.Main.M007.Title,빈방 문에 손잡이
+Atlas.Main.M007.Goal,공용 목공대에서 손잡이 제작하기
+Atlas.Main.M008.Title,이불 값과 지붕 값
+Atlas.Main.M008.Goal,마을 정산대에서 두 장부의 자리 확인하기
+Atlas.Main.M009.Title,첫 싹의 답장
+Atlas.Main.M009.Goal,밭의 성장 기록 팻말 자리로 돌아가기
+Atlas.Main.M010.Title,불을 꺼도 되냐고
+Atlas.Main.M010.Goal,이장 집의 저녁 문지방으로 가기
+Atlas.Main.M011.Title,툭 떨어진 장부
+Atlas.Main.M011.Goal,상점 뒤 영수증과 판매 장부가 놓인 작업대로 가기
+Atlas.Main.M012.Title,장터용 갈대
+Atlas.Main.M012.Goal,말린 갈대 세 묶음을 채집해 상인 여동생에게 전달하기
+Atlas.Main.M012.Goal02,상인 여동생에게 말린 갈대 세 묶음 전달하기
+Atlas.Main.M013.Title,못 하나 만들 광석
+Atlas.Main.M013.Goal,황동빛 황철석을 채광하기
+Atlas.Main.M014.Title,세 사람이 만든 선반
+Atlas.Main.M014.Goal,상점 작업장의 선반 설치 자리 확인하기
+Atlas.Main.M015.Title,빚을 갚는 세 가지
+Atlas.Main.M015.Goal,이장 집 바깥의 상환 장부 자리 확인하기
+Atlas.Main.M016.Title,표적이 쓰러질 때
+Atlas.Main.M016.Goal,경비 훈련장 입구의 표적 자리로 가기
+Atlas.Main.M017.Title,손에 잡히는 첫 무기
+Atlas.Main.M017.Goal,공용 제작대의 초급 무기 작업 자리 확인하기
+Atlas.Main.M018.Title,풀이 먼저 움직이더라
+Atlas.Main.M018.Goal,울타리 바깥의 새싹볏용 세 마리를 처치하기
+Atlas.Main.M019.Title,돌아오는 작은 발
+Atlas.Main.M019.Goal,새싹볏용 도감과 펫 일감 확인 지점으로 가기
+Atlas.Main.M020.Title,오늘 번 돈
+Atlas.Main.M020.Goal,이장에게 일당을 확인할 정산대로 가기
+Atlas.Main.M021.Title,밭보다 먼저 손
+Atlas.Main.M021.Goal,레온의 밭문 근처에서 닳은 괭이 자루를 살필 자리로 가기
+Atlas.Main.M022.Title,왕녀의 못 꾸러미
+Atlas.Main.M022.Goal,울타리 못에 쓸 황동빛 황철석을 채광하기
+Atlas.Main.M023.Title,손금에 맞춘 자루
+Atlas.Main.M023.Goal,미레아의 목공대에서 손잡이 제작하기
+Atlas.Main.M024.Title,진료 뒤 한 그릇
+Atlas.Main.M024.Goal,세실의 진료소 앞 배식 자리로 가기
+Atlas.Main.M025.Title,호위 없는 산책길
+Atlas.Main.M025.Goal,복숭아귀용을 처치해 이벨의 산책길을 확보하기
+Atlas.Main.M026.Title,여왕님 말고 아델린
+Atlas.Main.M026.Goal,아델린에게 장날 초대장 이야기 듣기
+Atlas.Main.M027.Title,손 잡아도 되는 날
+Atlas.Main.M027.Goal,레온의 손목 보호대를 맞춰 볼 자리로 가기
+Atlas.Main.M028.Title,좋아하는 사람한테도
+Atlas.Main.M028.Goal,용사와 동료의 관계 이야기 자리로 가기
+Atlas.Main.M029.Title,옛 장부의 집 번호
+Atlas.Main.M029.Goal,폐허 마을의 옛 지번을 확인할 이장 집 쪽으로 가기
+Atlas.Main.M030.Title,같은 길을 아는 사람
+Atlas.Main.M030.Goal,친구들과 이야기할 밭 물꼬 쪽으로 가기
+Atlas.Main.M031.Title,붉은 돌담 길
+Atlas.Main.M031.Goal,폐허 마을 입구의 남쪽 돌문까지 이동하기
+Atlas.Main.M032.Title,좁은 문 돌파
+Atlas.Main.M032.Goal,폐허 돌문을 지나는 일반룡을 처치하기
+Atlas.Main.M033.Title,들어 올리면 끊어질 것 같아
+Atlas.Main.M033.Goal,서쪽 담 아래에서 빛바랜 목걸이를 회수하기
+Atlas.Main.M034.Title,유리 틈의 흰꽃
+Atlas.Main.M034.Goal,흰꽃 옆 타다 남은 지번 표지에 도착하기
+Atlas.Main.M035.Title,두 사람이 같이 쓰던 이름
+Atlas.Main.M035.Goal,이장 집에서 옛 거주 기록을 확인할 자리로 가기
+Atlas.Main.M036.Title,줄 하나만 새로
+Atlas.Main.M036.Goal,공용 작업터에서 목걸이의 임시 끈에 쓸 갈대실 만들기
+Atlas.Main.M037.Title,말이 닿을 때까지
+Atlas.Main.M037.Goal,레온에게 빛바랜 목걸이를 전달하기
+Atlas.Main.M038.Title,남아 있던 붉은 자국
+Atlas.Main.M038.Goal,폐허 경계의 녹비늘 문지기를 처치하기
+Atlas.Main.M039.Title,남의 이름을 적지 않는 장부
+Atlas.Main.M039.Goal,폐허에서 집 번호를 정리할 장부 자리로 가기
+Atlas.Main.M040.Title,여기까지 데려와 줘서
+Atlas.Main.M040.Goal,폐허 마을 돌담을 나와 농로에 도착하기

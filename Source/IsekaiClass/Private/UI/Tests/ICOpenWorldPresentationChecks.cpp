@@ -26,6 +26,8 @@
 #include "UI/Map/ICMapWidget.h"
 #include "UI/Map/ICMapTextureImage.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
+#include "UI/Settings/ICSettingsWidget.h"
+#include "UI/Settings/ICUnstuckWidget.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/DataTable.h"
 #include "AssetCompilingManager.h"
@@ -34,6 +36,9 @@
 #include "Framework/Application/SlateApplication.h"
 #include "World/Warp/ICWarpStone.h"
 #include "Components/Button.h"
+#include "Components/EditableTextBox.h"
+#include "Camera/CameraActor.h"
+#include "Data/Rows/Settings/ICCouponRow.h"
 #include "Components/CanvasPanel.h"
 #include "Components/WidgetComponent.h"
 #include "UI/Gameplay/ICCombatFeedbackWidget.h"
@@ -50,6 +55,29 @@
 #include "Styling/CoreStyle.h"
 #include "RenderingThread.h"
 #include "RHI.h"
+#include "Quest/ICQuestSubsystem.h"
+#include "Character/Animation/ICCharacterAnimationProfile.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/BlendSpace.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/StaticMesh.h"
+#include "NPC/LifeObject/ICLifeObjectActor.h"
+#include "NPC/LifeObject/ICLifeObjectUserComponent.h"
+#include "NPC/Character/ICNPCBase.h"
+#include "Life/Production/ICPlayerLifeComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Animation/AnimInstance.h"
+#include "SmartObjectSubsystem.h"
+#include "Components/StateTreeAIComponent.h"
+#include "NPC/World/ICNPCStorageProductionSubsystem.h"
+#include "Save/ICSaveGame.h"
+#include "Save/ICSaveSubsystem.h"
+#include "Kismet/GameplayStatics.h"
 
 namespace
 {
@@ -76,11 +104,13 @@ struct FOpenWorldUIFixture
     AICPlayerCharacter* Player=nullptr;
     UICWorldStateSubsystem* State=nullptr;
     UICDefinitionSubsystem* Definitions=nullptr;
-    FOpenWorldUIFixture()
+    explicit FOpenWorldUIFixture(bool bWithGameMode = false)
     {
         GI->InitializeStandalone();World=GI->GetWorld();
         auto& Context=*GEngine->GetWorldContextFromWorld(World);auto* Viewport=NewObject<UGameViewportClient>(GEngine);
-        Context.GameViewport=Viewport;Viewport->Init(Context,GI,false);World->InitializeActorsForPlay(FURL(),false);
+        Context.GameViewport=Viewport;Viewport->Init(Context,GI,false);
+        if (bWithGameMode) World->SetGameMode(FURL());
+        World->InitializeActorsForPlay(FURL(),false);
         PC=World->SpawnActor<AICPlayerController>();FString Error;PC->SetPlayer(GI->CreateLocalPlayer(0,Error,false));
         Player=World->SpawnActor<AICPlayerCharacter>();Player->EnableCombat(true,true);PC->Possess(Player);
         State=GI->GetSubsystem<UICWorldStateSubsystem>();Definitions=GI->GetSubsystem<UICDefinitionSubsystem>();
@@ -100,6 +130,247 @@ struct FOpenWorldUIFixture
         Player->ReleaseForLoad();GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);
     }
 };
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICPhotoCameraCheck, "IC.OpenWorld.PhotoCamera",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICPhotoCameraCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F(true);
+    if (!TestNotNull(TEXT("Photo fixture has an authoritative game mode"), F.World->GetAuthGameMode())) return false;
+    if (!TestNotNull(TEXT("The local photo player has a player state"), F.PC->PlayerState.Get())) return false;
+    F.World->BeginPlay();
+    F.PC->bCreated = true;
+    F.PC->Menu.Empty();
+    F.PC->SetViewTarget(F.Player);
+    const FVector PlayerPosition = F.Player->GetActorLocation();
+    auto Key = [&F](FKey Input, EInputEvent Event = IE_Pressed) {
+        F.PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Input, Event, 0));
+    };
+    Key(EKeys::L);
+    auto* Camera = Cast<ACameraActor>(F.PC->GetViewTarget());
+    if (!TestNotNull(TEXT("L switches to the free camera"), Camera)) return false;
+    TestTrue(TEXT("Opening photo mode pauses the world"), F.PC->IsPaused());
+    const FVector Before = Camera->GetActorLocation();
+    const double YawBefore = Camera->GetActorRotation().Yaw;
+    Key(EKeys::W);
+    Key(EKeys::D);
+    Key(EKeys::E);
+    FPlatformProcess::Sleep(.025f);
+    F.PC->PlayerTick(0.f);
+    Key(EKeys::W, IE_Released);
+    Key(EKeys::D, IE_Released);
+    Key(EKeys::E, IE_Released);
+    const FVector Shift = Camera->GetActorLocation() - Before;
+    TestTrue(TEXT("W raises the camera and D moves it right"), Shift.Z > 1.f && Shift.SizeSquared2D() > 1.f);
+    TestTrue(TEXT("E rotates the camera while the world is paused"), !FMath::IsNearlyEqual(Camera->GetActorRotation().Yaw, YawBefore));
+    TestTrue(TEXT("The player stays at the original position"), F.Player->GetActorLocation().Equals(PlayerPosition));
+    Key(EKeys::Escape);
+    TestTrue(TEXT("Escape resumes play and restores the original camera"), !F.PC->IsPaused() && F.PC->GetViewTarget() == F.Player);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICVillageLoanCheck, "IC.OpenWorld.VillageLoan",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICVillageLoanCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    F.GI->GetSubsystem<UICSaveSubsystem>()->SetAutoSaveSuspended(true);
+    auto* Quests = F.GI->GetSubsystem<UICQuestSubsystem>();
+    const FName RoyalCity(TEXT("QST_MAIN_R05_ARRIVAL"));
+    const FName Successor(TEXT("QST_MAIN_R06_ARRIVAL"));
+    const auto OpenRoyalCity = [&]
+    {
+        auto State = F.State->ExportState();
+        State.DiscoveredRegionIDs.Add(TEXT("R05"));
+        TestTrue(TEXT("Royal City discovery is recorded"), F.State->ApplyWorldProgress(State));
+        Quests->RefreshAvailableQuests();
+    };
+    Quests->RefreshAvailableQuests();
+    TestEqual(TEXT("New saves start with a ten thousand gold balance"),
+        UICQuestSubsystem::GetVillageLoanBalance(F.State->ExportState()), 10000);
+    TestTrue(TEXT("The Royal City chapter is available while the loan is open"),
+        F.State->ExportState().Quests.FindRef(RoyalCity).bAccepted);
+    OpenRoyalCity();
+    TestTrue(TEXT("Reaching Royal City completes the first chapter with debt outstanding"),
+        F.State->ExportState().Quests.FindRef(RoyalCity).bCompleted);
+    TestTrue(TEXT("The tracker can show the loan gate"),
+        UICQuestSubsystem::IsVillageLoanBlockingStory(F.State->ExportState()));
+    TestFalse(TEXT("The post-Royal City chapter is still locked"), F.State->ExportState().Quests.FindRef(Successor).bAccepted);
+    F.PC->SetGold(11000);
+    for (int32 Index = 0; Index < 10; ++Index)
+        if (!TestTrue(TEXT("An installment pays exactly one thousand gold"), Quests->PayVillageLoan(*F.PC))) return false;
+    TestEqual(TEXT("The balance is zero after ten installments"),
+        UICQuestSubsystem::GetVillageLoanBalance(F.State->ExportState()), 0);
+    TestEqual(TEXT("Ten thousand gold was deducted"), F.State->ExportState().Gold, 1000);
+    TestTrue(TEXT("The next main chapter opens automatically"), F.State->ExportState().Quests.FindRef(Successor).bAccepted);
+    TestFalse(TEXT("An already paid loan cannot charge another installment"), Quests->PayVillageLoan(*F.PC));
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICCouponExpiryCheck, "IC.UI.CouponExpiry",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICCouponExpiryCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    auto* Type = LoadClass<UICSettingsWidget>(nullptr, TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_Settings.WBP_IC_Settings_C"));
+    auto* Widget = Type ? CreateWidget<UICSettingsWidget>(F.PC, Type) : nullptr;
+    auto* Field = Widget ? Cast<UEditableTextBox>(Widget->GetWidgetFromName(TEXT("Edit_Coupon"))) : nullptr;
+    auto* Button = Widget ? Cast<UButton>(Widget->GetWidgetFromName(TEXT("BTN_Coupon"))) : nullptr;
+    auto* Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/IsekaiClass/Data/DataTable/Settings/DT_IC_Coupon.DT_IC_Coupon"));
+    auto* Row = Table ? Table->FindRow<FICCouponRow>(TEXT("Welcome"), TEXT("Coupon expiry test"), false) : nullptr;
+    if (!TestNotNull(TEXT("Coupon input is available"), Field) || !TestNotNull(TEXT("Coupon button is available"), Button)
+        || !TestNotNull(TEXT("Coupon data is available"), Row)) return false;
+    const int32 InitialGold = F.State->ExportState().Gold;
+    TGuardValue<FString> RestoredExpiration(Row->ExpiresAtUtc, TEXT("2000-01-01T00:00:00Z"));
+    Field->SetText(FText::FromString(Row->Code));
+    Button->OnClicked.Broadcast();
+    auto AfterExpired = F.State->ExportState();
+    TestEqual(TEXT("An expired coupon does not pay gold"), AfterExpired.Gold, InitialGold);
+    TestFalse(TEXT("An expired coupon is not marked redeemed"), AfterExpired.ProgressionStages.Contains(TEXT("Coupon.Welcome")));
+    Row->ExpiresAtUtc = TEXT("2099-12-01T00:00:00Z");
+    Button->OnClicked.Broadcast();
+    auto AfterActive = F.State->ExportState();
+    TestTrue(TEXT("A future-dated coupon pays the configured reward once"),
+        AfterActive.Gold == InitialGold + Row->Gold && AfterActive.ProgressionStages.Contains(TEXT("Coupon.Welcome")));
+    Field->SetText(FText::FromString(Row->Code));
+    Button->OnClicked.Broadcast();
+    TestEqual(TEXT("An active coupon cannot be claimed twice"), F.State->ExportState().Gold, AfterActive.Gold);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICSharedTavernSeatCheck, "IC.OpenWorld.SharedTavernSeat",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICSharedTavernSeatCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    F.World->BeginPlay();
+    F.PC->bCreated = true;
+    F.PC->Menu.Empty();
+    auto* ChairClass = LoadClass<AICLifeObjectActor>(nullptr, TEXT(
+        "/Game/IsekaiClass/NPC/LifeObject/SmartObjects/BP_IC_LO_Chair.BP_IC_LO_Chair_C"));
+    if (!TestNotNull(TEXT("The existing chair Blueprint loads"), ChairClass)) return false;
+
+    const FTransform Placement(FVector(1000, 0, 0));
+    auto* Chair = F.World->SpawnActorDeferred<AICLifeObjectActor>(ChairClass, Placement,
+        nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+    if (!TestNotNull(TEXT("The chair spawns"), Chair)) return false;
+    Chair->ObjectID = TEXT("TEST_SHARED_TAVERN_CHAIR");
+    Chair->bPlayerCanSit = true;
+    Chair->SeatMontages = {
+        LoadObject<UAnimMontage>(nullptr, TEXT("/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AM_Life_Sit_M.AM_Life_Sit_M")),
+        LoadObject<UAnimMontage>(nullptr, TEXT("/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AM_Life_Sit_F.AM_Life_Sit_F"))
+    };
+    Chair->FinishSpawning(Placement);
+    if (auto* SmartObjects = USmartObjectSubsystem::GetCurrent(F.World))
+        SmartObjects->DebugInitializeRuntime();
+    if (!Chair->HasActorBegunPlay()) Chair->DispatchBeginPlay();
+    if (!TestTrue(TEXT("The chair registers a live Smart Object slot"), Chair->IsSmartObjectReady())) return false;
+
+    auto* ResidentClass = LoadClass<AICNPCBase>(nullptr, TEXT("/Game/IsekaiClass/NPC/Blueprints/BP_ICNPCBase.BP_ICNPCBase_C"));
+    if (!TestNotNull(TEXT("Load the resident class used by L_NewOpenWorld"), ResidentClass)) return false;
+    auto* NPC = F.World->SpawnActor<AICNPCBase>(ResidentClass, FVector(1200, 0, 95), FRotator::ZeroRotator);
+    if (!TestNotNull(TEXT("A resident actor initializes"), NPC)) return false;
+    F.Player->ApplyPreset(0);
+    if (!TestTrue(TEXT("Load a resident definition for the normal conversation entry point"), NPC->InitializeNPC(TEXT("NPC_R01_004")))) return false;
+    auto* Runner = NPC->GetController() ? NPC->GetController()->FindComponentByClass<UStateTreeAIComponent>() : nullptr;
+    if (!TestTrue(TEXT("The authored NPC schedule runs"), Runner && Runner->IsRunning())) return false;
+    NPC->AnimationProfile = F.Player->AnimationProfile;
+    NPC->GetMesh()->SetSkeletalMeshAsset(F.Player->GetMesh()->GetSkeletalMeshAsset());
+    NPC->GetMesh()->SetAnimInstanceClass(F.Player->GetMesh()->GetAnimClass());
+    const auto* Movement = F.Player->GetCharacterMovement();
+    for (int32 Preset = 0; Preset < 2; ++Preset)
+    {
+        F.Player->ApplyPreset(Preset);
+        F.Player->SetActorLocation(FVector(1087, 0, 95));
+        F.Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+        TestTrue(TEXT("Player interacts with the existing Blueprint"), Chair->TryInteract(F.PC));
+        TestTrue(TEXT("Player is seated and occupies the chair"), F.Player->LifeActions->IsSeated() && Chair->IsPlayerLocked());
+        TestTrue(TEXT("Player stays seated with movement disabled"), Movement->MovementMode == MOVE_None);
+        TestFalse(TEXT("An NPC cannot claim a player-occupied chair"), NPC->LifeObjectUser->ClaimHomeFurniture(*Chair));
+        F.Player->LifeActions->RequestStandFromSeat();
+        for (int32 Frame = 0; Frame < 240 && F.Player->LifeActions->IsSeated(); ++Frame)
+        {
+            F.Player->GetMesh()->TickAnimation(.05f, false);
+            F.Player->GetMesh()->RefreshBoneTransforms();
+            F.Player->GetMesh()->ConditionallyDispatchQueuedAnimEvents();
+            F.Player->LifeActions->TickComponent(.05f, LEVELTICK_All, nullptr);
+        }
+        TestFalse(TEXT("Standing releases the chair"), Chair->IsPlayerLocked());
+        TestTrue(TEXT("Standing restores movement"), Movement->MovementMode == MOVE_Walking);
+    }
+    if (TestTrue(TEXT("NPC claims a freed chair"), NPC->LifeObjectUser->ClaimHomeFurniture(*Chair)))
+    {
+        TestTrue(TEXT("NPC occupies the chair"), NPC->LifeObjectUser->BeginUse() && Chair->IsOccupiedByAnyNPC());
+        TestTrue(TEXT("NPC plays the seating animation"), NPC->LifeObjectUser->PlayPresentation());
+        if (const auto* Anim = NPC->GetMesh()->GetAnimInstance())
+            TestTrue(TEXT("The seat montage is actually playing on the resident"), Anim->GetCurrentActiveMontage()
+                && Anim->GetCurrentActiveMontage() == Chair->ResolveSeatMontage(*NPC));
+        else
+            AddError(TEXT("The resident has no animation instance"));
+        TestFalse(TEXT("Player cannot sit on an NPC-occupied chair"), F.Player->LifeActions->BeginSeat(*Chair));
+        F.Player->SetActorLocation(NPC->GetActorLocation() + FVector(100, 0, 0));
+        const auto Claim = NPC->LifeObjectUser->GetClaimHandle();
+        if (TestTrue(TEXT("A player can talk to the seated resident"), NPC->TryInteract(F.PC)))
+        {
+            TestTrue(TEXT("Dialogue pauses the running schedule"), Runner->IsPaused());
+            TestTrue(TEXT("The resident keeps the same occupied chair during dialogue"),
+                NPC->LifeObjectUser->OwnsClaim(Claim) && Chair->IsOccupiedByAnyNPC());
+            TestFalse(TEXT("The player cannot take the chair during dialogue"), F.Player->LifeActions->BeginSeat(*Chair));
+            NPC->EndInteraction();
+            TestTrue(TEXT("The schedule resumes without restarting"), Runner->IsRunning() && !Runner->IsPaused());
+            TestTrue(TEXT("The resident resumes the same activity after dialogue"),
+                NPC->LifeObjectUser->OwnsClaim(Claim) && NPC->LifeObjectUser->IsUsing() && !NPC->IsInteracting());
+        }
+        NPC->LifeObjectUser->ReleaseAll(TEXT("TavernTestDone"));
+        TestFalse(TEXT("NPC departure releases the seat"), Chair->IsOccupiedByAnyNPC());
+    }
+    NPC->ReleaseForLoad();
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICNPCStockClockCheck, "IC.NPC.Storage.DailyProduction",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICNPCStockClockCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    auto* Time = F.GI->GetSubsystem<UICTimeSubsystem>();
+    auto* Production = F.GI->GetSubsystem<UICNPCStorageProductionSubsystem>();
+    const FName ContainerID(TEXT("CNT_NPC_R01_001_CHEST"));
+    const FName ItemID(TEXT("ITM_R01_PLANT_03"));
+    const auto CountStock = [&]()
+    {
+        const auto Inventory = F.State->GetInventorySnapshot();
+        int32 Count = 0;
+        if (const auto* Box = Inventory.Storage.Find(ContainerID))
+            for (const auto& Item : Box->Slots)
+                if (Item.ItemID == ItemID) Count += Item.Count;
+        return Count;
+    };
+
+    auto Clock = Time->GetClock();
+    Clock.GameMinute = 719.0;
+    Time->RestoreClock(Clock);
+    Production->SettleCurrentMinute();
+    TestEqual(TEXT("Stock does not appear before its DT minute"), CountStock(), 0);
+    Time->JumpGameMinutes(1.0);
+    TestEqual(TEXT("Stock arrives at noon without a resident or chest actor"), CountStock(), 1);
+    Production->SettleCurrentMinute();
+    TestEqual(TEXT("Opening the chest again in the same minute keeps one delivery"), CountStock(), 1);
+
+    auto* Save = NewObject<UICSaveGame>();
+    Save->Clock = Time->GetClock();
+    Save->WorldState = F.State->ExportState();
+    TArray<uint8> Bytes;
+    if (!TestTrue(TEXT("Save the timed production"), UGameplayStatics::SaveGameToMemory(Save, Bytes))) return false;
+    const auto* Reloaded = Cast<UICSaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes));
+    if (!TestNotNull(TEXT("Read the stock ledger back"), Reloaded)) return false;
+    TestTrue(TEXT("Load the inventory and settled time together"), F.State->RestoreState(Reloaded->WorldState));
+    Production->SettleCurrentMinute();
+    TestEqual(TEXT("The same delivery cannot replay after loading"), CountStock(), 1);
+    Time->JumpGameMinutes(20.0 * 1440.0);
+    TestEqual(TEXT("Long time skips respect the DT stock limit"), CountStock(), 4);
+    return !HasAnyErrors();
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICOpenWorldGuideCheck,"IC.OpenWorld.GuideInputAndPersistence",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
@@ -138,6 +409,68 @@ bool FICOpenWorldWarpCheck::RunTest(const FString&)
     TestFalse(TEXT("Remote activation is rejected"),Warp->UnlockWarp(Inn,F.Player->GetActorLocation()+FVector(1000,0,0),Reason));
     TestTrue(TEXT("Nearby stone interaction unlocks the inn"),Warp->UnlockWarp(Inn,F.Player->GetActorLocation(),Reason));
     TestTrue(TEXT("Inn unlock persists in world progress"),F.State->ExportState().UnlockedWarps.Contains(Inn));
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICUnstuckSettingsCheck, "IC.OpenWorld.UnstuckFromSettings", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICUnstuckSettingsCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    F.PC->SetMenu(TEXT("Settings"));
+    auto* Settings = F.PC->SettingsScreen.Get();
+    if (!TestNotNull(TEXT("Settings mounts from the gameplay menu"), Settings)) return false;
+    auto SettingsSurface = Settings->TakeWidget();
+    auto* Button = Cast<UButton>(Settings->GetWidgetFromName(TEXT("BTN_Unstuck")));
+    if (!TestNotNull(TEXT("The authored settings widget has an unstuck button"), Button)) return false;
+    TestTrue(TEXT("The button is available in a game"), Button->GetParent()->IsVisible());
+
+    auto* Anchor = F.World->SpawnActor<AICWorldAnchor>();
+    Anchor->AnchorID = TEXT("ANC_WRP_OW_ARRIVAL_01_HOME");
+    Anchor->SetActorLocation(FVector(2000, 500, 100));
+    auto* Spawns = F.World->GetSubsystem<UICSpawnSubsystem>();
+    TestTrue(TEXT("Home arrival registers its authored anchor ID"), Spawns->RegisterAnchor(Anchor));
+    const FVector PositionBefore = F.Player->GetActorLocation();
+    FString Reason;
+    TestFalse(TEXT("Recovery rejects a home anchor over unloaded ground"), F.Player->PartyWarp->RecoverToHome(Reason));
+    TestEqual(TEXT("Rejected recovery preserves the original position"), F.Player->GetActorLocation(), PositionBefore);
+
+    auto* Ground = F.World->SpawnActor<AActor>();
+    auto* Floor = NewObject<UBoxComponent>(Ground);
+    Ground->SetRootComponent(Floor);
+    Ground->AddInstanceComponent(Floor);
+    Floor->SetBoxExtent(FVector(500, 500, 20));
+    Floor->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    Floor->SetCollisionObjectType(ECC_WorldStatic);
+    Floor->SetCollisionResponseToAllChannels(ECR_Block);
+    Floor->RegisterComponent();
+    Ground->SetActorLocation(FVector(2000, 500, -20));
+
+    Button->OnClicked.Broadcast();
+    auto* Countdown = Settings->UnstuckScreen.Get();
+    if (!TestNotNull(TEXT("The settings button opens the authored countdown WBP"), Countdown)) return false;
+    TestTrue(TEXT("The WBP is mounted as a modal"), Countdown->GetParent() != nullptr);
+    TestEqual(TEXT("The countdown begins at ten seconds"), Countdown->ShownSeconds, 10);
+    Button->OnClicked.Broadcast();
+    TestEqual(TEXT("Repeated activation keeps one countdown"), Settings->UnstuckScreen.Get(), Countdown);
+    Countdown->NativeTick(FGeometry(), 0.f);
+    TestEqual(TEXT("The countdown cannot warp before its deadline"), F.Player->GetActorLocation(), PositionBefore);
+    Countdown->NativeOnPreviewKeyDown(FGeometry(), FKeyEvent(EKeys::Escape, FModifierKeysState(), 0, false, 0, 0));
+    TestNull(TEXT("Escape dismisses the countdown"), Countdown->GetParent());
+    TestEqual(TEXT("Escape returns to settings"), F.PC->Menu, FString(TEXT("Settings")));
+    Countdown->NativeTick(FGeometry(), 0.f);
+    TestEqual(TEXT("Cancel leaves the player in place"), F.Player->GetActorLocation(), PositionBefore);
+
+    Button->OnClicked.Broadcast();
+    Countdown = Settings->UnstuckScreen.Get();
+    if (!TestNotNull(TEXT("Recovery can be restarted after canceling"), Countdown)) return false;
+    Countdown->Deadline = .01;
+    Countdown->NativeTick(FGeometry(), 0.f);
+    TestTrue(TEXT("Expiry moves the player to the village home anchor"),
+        FVector2D(F.Player->GetActorLocation()).Equals(FVector2D(Anchor->GetActorLocation()), 1.f));
+    TestTrue(TEXT("Expiry returns to gameplay"), F.PC->Menu.IsEmpty());
+    TestEqual(TEXT("Recovery preserves gold"), F.State->ExportState().Gold, 2000);
+    TestEqual(TEXT("Recovery records the new position"), F.State->ExportState().PlayerPosition, F.Player->GetActorLocation());
+    Spawns->UnregisterAnchor(Anchor);
     return !HasAnyErrors();
 }
 
@@ -462,5 +795,195 @@ bool FICVillageMapCheck::RunTest(const FString&)
     F.PC->SetMenu(TEXT(""));Mini->HandleVillageMapShortcut(Key(EKeys::N));F.PC->SetMenu(TEXT("Loading"));UI->Tick(.01f);
     TestNull(TEXT("Other screen transitions release village map"),UI->VillageMapScreen.Get());
     F.PC->SetMenu(TEXT(""));UI->CloseAllScreens();return !HasAnyErrors();
+}
+namespace
+{
+void AddTradeFixtureTable(UICDefinitionCatalog& Catalog, EICDefinitionType Type, UDataTable* Rows)
+{
+    auto& Binding = Catalog.Tables.AddDefaulted_GetRef();
+    Binding.Type = Type;
+    Binding.Table = Rows;
+    Binding.RowStruct = Rows->RowStruct;
+}
+
+bool CaptureCargoFit(UWorld& World, AICPlayerCharacter& Player, const FString& Filename, bool bFront = false)
+{
+    if (GUsingNullRHI) return true;
+    auto* Camera = World.SpawnActor<ASceneCapture2D>();
+    auto* Capture = Camera->GetCaptureComponent2D();
+    auto* Target = NewObject<UTextureRenderTarget2D>(Camera);
+    Target->ClearColor = FLinearColor(.13f, .16f, .19f);
+    Target->InitCustomFormat(960, 720, PF_B8G8R8A8, false);
+    Target->UpdateResourceImmediate(true);
+    Capture->TextureTarget = Target;
+    Capture->bCaptureEveryFrame = Capture->bCaptureOnMovement = false;
+    Capture->CaptureSource = SCS_FinalColorLDR;
+    Capture->ProjectionType = ECameraProjectionMode::Orthographic;
+    Capture->OrthoWidth = 252;
+    Capture->PostProcessSettings.bOverride_AutoExposureBias = true;
+    Capture->PostProcessSettings.AutoExposureBias = 0;
+    const FVector At = Player.GetActorLocation() + FVector(0, 0, 13);
+    const FVector View = Player.GetActorRotation().RotateVector(FVector(bFront ? 275 : -275, 162, 50));
+    Camera->SetActorLocationAndRotation(At + View, (-View).Rotation());
+    World.SendAllEndOfFrameUpdates();
+    for (int32 I = 0; I < 4; ++I)
+    {
+        Capture->CaptureScene();
+        FlushRenderingCommands();
+    }
+    TArray<FColor> Pixels;
+    const bool bRead = Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels);
+    TArray64<uint8> Bytes;
+    if (bRead) FImageUtils::PNGCompressImageArray(960, 720, Pixels, Bytes);
+    const FString Folder = FPaths::ProjectDir() / TEXT("Saved/TradeDelivery/Fit");
+    IFileManager::Get().MakeDirectory(*Folder, true);
+    Camera->Destroy();
+    return bRead && FFileHelper::SaveArrayToFile(Bytes, *(Folder / Filename));
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICTradeDeliveryFitCheck,"IC.OpenWorld.TradeDeliveryFit",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICTradeDeliveryFitCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    F.Player->DispatchBeginPlay();
+    F.Player->ApplyPreset(0);
+
+    auto* QuestService = F.GI->GetSubsystem<UICQuestSubsystem>();
+    auto* FixtureDefinitions = NewObject<UICDefinitionSubsystem>(F.GI);
+    auto* Catalog = NewObject<UICDefinitionCatalog>(F.GI);
+    auto* QuestRows = NewObject<UDataTable>(Catalog);
+    QuestRows->RowStruct = FICQuestRow::StaticStruct();
+    auto* RewardRows = NewObject<UDataTable>(Catalog);
+    RewardRows->RowStruct = FICRewardRow::StaticStruct();
+    AddTradeFixtureTable(*Catalog, EICDefinitionType::Quest, QuestRows);
+    AddTradeFixtureTable(*Catalog, EICDefinitionType::Reward, RewardRows);
+
+    FICRewardRow Reward;
+    Reward.ID = TEXT("RWD_TRADE_TEST");
+    Reward.Gold = 75;
+    RewardRows->AddRow(Reward.ID, Reward);
+    FICQuestRow Trade;
+    Trade.ID = TEXT("QST_TRADE_TEST");
+    Trade.OfferNPCID = TEXT("NPC_R01_101");
+    Trade.TurnInNPCID = TEXT("NPC_R01_003");
+    Trade.RewardID = Reward.ID;
+    Trade.bRepeatable = true;
+    Trade.TradeCargo = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(
+        TEXT("/Game/IsekaiClass/Items/Meshy/TradeDelivery/SM_ClothJige.SM_ClothJige")));
+    auto& Handoff = Trade.ObjectiveGroups.AddDefaulted_GetRef().Objectives.AddDefaulted_GetRef();
+    Handoff.ObjectiveID = TEXT("Handoff");
+    Handoff.Type = EICQuestObjectiveType::DeliverCargo;
+    Handoff.Target.Type = EICDefinitionType::NPC;
+    Handoff.Target.ID = Trade.TurnInNPCID;
+    QuestRows->AddRow(Trade.ID, Trade);
+    FICQuestRow Normal;
+    Normal.ID = TEXT("QST_PREVIOUS_TEST");
+    QuestRows->AddRow(Normal.ID, Normal);
+    FixtureDefinitions->ConfigureCatalog(Catalog);
+    QuestService->ConfigureServices(FixtureDefinitions, F.State, F.GI->GetSubsystem<UICTimeSubsystem>());
+
+    TestTrue(TEXT("Existing quest starts before accepting cargo"), QuestService->AcceptQuest(Normal.ID));
+    TestTrue(TEXT("Fixture selects the normal quest rather than the auto-started tutorial"), QuestService->StartQuest(Normal.ID));
+    auto State = F.State->ExportState();
+    State.Quests.FindChecked(Normal.ID).Objectives.Add(TEXT("PreviousProgress"), 2);
+    TestTrue(TEXT("Previous quest snapshot is valid"), F.State->RestoreState(State));
+    TestFalse(TEXT("Cannot take cargo remotely"), QuestService->AcceptQuest(Trade.ID));
+    TestFalse(TEXT("A different NPC cannot hand out the cargo"), QuestService->AcceptQuestFromNPC(Trade.ID, Trade.TurnInNPCID));
+    TestTrue(TEXT("Pickup from offer NPC equips the pack"), QuestService->AcceptQuestFromNPC(Trade.ID, Trade.OfferNPCID));
+    TestFalse(TEXT("Other quests cannot release the travel lock"), QuestService->StartQuest(Normal.ID));
+    TestEqual(TEXT("Accepted cargo route is active"), QuestService->GetActiveTradeQuest(), Trade.ID);
+    TestFalse(TEXT("Pack mount has no physical collision"), F.Player->TradePack->IsCollisionEnabled());
+    if (!TestNotNull(TEXT("Meshy pack is attached"), F.Player->TradePack->GetStaticMesh().Get())) return false;
+
+    FString Reason;
+    TestFalse(TEXT("Warp execution refuses cargo before any cost or movement"),
+        F.Player->PartyWarp->WarpParty(TEXT("WRP_OW_01_HOME"), 50, Reason));
+    TestFalse(TEXT("Recovery cannot shortcut a delivery"), F.Player->PartyWarp->RecoverToHome(Reason));
+    TestFalse(TEXT("Different NPC cannot take the cargo"), QuestService->TurnInQuest(Trade.ID, Trade.OfferNPCID));
+    TestEqual(TEXT("Failed action grants no reward and spends no travel fee"), F.State->ExportState().Gold, 2000);
+    auto CarryingSave = F.State->ExportState();
+    TestTrue(TEXT("A carry-in-progress save loads"), F.State->RestoreState(CarryingSave));
+    TestEqual(TEXT("Loaded save keeps delivery active"), QuestService->GetActiveTradeQuest(), Trade.ID);
+    TestFalse(TEXT("A restored active delivery shows its cargo"), F.Player->TradePack->bHiddenInGame);
+
+    if (!GUsingNullRHI)
+    {
+        for (const auto Direction : {FRotator(-35, 110, 0), FRotator(-42, -35, 0), FRotator(-60, 175, 0)})
+        {
+            auto* Light = F.World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, Direction);
+            Light->GetComponent()->SetMobility(EComponentMobility::Movable);
+            Light->GetComponent()->SetIntensity(1.7f);
+            Light->GetComponent()->SetCastShadows(false);
+        }
+    }
+    for (int32 Preset = 0; Preset < 2; ++Preset)
+    {
+        F.Player->ApplyPreset(Preset);
+        auto* Body = F.Player->GetMesh();
+        auto* Pack = F.Player->TradePack.Get();
+        if (!TestTrue(TEXT("Both VRoid presets have a valid attachment bone"), Pack->GetAttachParent() == Body
+            && Body->GetBoneIndex(Pack->GetAttachSocketName()) != INDEX_NONE)) return false;
+        const FTransform Mount = Pack->GetRelativeTransform();
+        const auto* Profile = F.Player->AnimationProfile.Get();
+        if (!TestNotNull(TEXT("Actual player motion profile loads"), Profile)) return false;
+        const auto& Unarmed = Profile->Unarmed;
+        UAnimSequence* Walk = nullptr;
+        UAnimSequence* Run = Unarmed.Sprint;
+        float LowestSpeed = BIG_NUMBER;
+        float HighestSpeed = 0;
+        UAnimSequence* Fastest = nullptr;
+        if (Unarmed.Locomotion)
+            for (const auto& Sample : Unarmed.Locomotion->GetBlendSamples())
+            {
+                const float Speed = Sample.SampleValue.Size();
+                if (Speed > .01f && Sample.Animation)
+                {
+                    if (Speed < LowestSpeed) { LowestSpeed = Speed; Walk = Sample.Animation; }
+                    if (Speed > HighestSpeed) { HighestSpeed = Speed; Fastest = Sample.Animation; }
+                }
+            }
+        UAnimSequence* Motions[] = {Walk, Run ? Run : Fastest, Unarmed.JumpStart ? Unarmed.JumpStart : Unarmed.Jump};
+        const TCHAR* Labels[] = {TEXT("Walk"), TEXT("Run"), TEXT("Jump")};
+        FAssetCompilingManager::Get().FinishAllCompilation();
+        for (int32 Motion = 0; Motion < UE_ARRAY_COUNT(Motions); ++Motion)
+        {
+            auto* Clip = Motions[Motion];
+            if (!TestNotNull(FString::Printf(TEXT("Player preset %d %s animation"), Preset, Labels[Motion]), Clip)) continue;
+            Body->PlayAnimation(Clip, false);
+            for (int32 Frame = 1; Frame <= 18; ++Frame)
+            {
+                F.Player->SetActorLocation(FVector(Frame * 30, 0, Motion == 2 ? 45 : 0));
+                Body->SetPosition((Frame / 19.f) * Clip->GetPlayLength(), false);
+                Body->TickAnimation(0.f, false);
+                Body->RefreshBoneTransforms();
+                Body->UpdateChildTransforms();
+                const FTransform Bone = Body->GetSocketTransform(Pack->GetAttachSocketName());
+                TestTrue(TEXT("Pack stays fixed to the chest through motion samples"),
+                    Pack->GetComponentTransform().GetRelativeTransform(Bone).Equals(Mount, .025));
+                if (Frame == 10)
+                {
+                    TestTrue(TEXT("Render actual motion pose"), CaptureCargoFit(*F.World, *F.Player,
+                        FString::Printf(TEXT("%s_%s.png"), Preset ? TEXT("Female") : TEXT("Male"), Labels[Motion])));
+                    if (Motion == 0)
+                        TestTrue(TEXT("Render the pack from the front"), CaptureCargoFit(*F.World, *F.Player,
+                            Preset ? TEXT("Female_Front.png") : TEXT("Male_Front.png"), true));
+                }
+            }
+        }
+    }
+    TestTrue(TEXT("Receiving NPC can complete the delivery"), QuestService->TurnInQuest(Trade.ID, Trade.TurnInNPCID));
+    TestFalse(TEXT("A repeat click never pays twice"), QuestService->TurnInQuest(Trade.ID, Trade.TurnInNPCID));
+    TestEqual(TEXT("Delivery releases cargo lock"), QuestService->GetActiveTradeQuest(), NAME_None);
+    TestTrue(TEXT("Delivery clears the visible pack"), F.Player->TradePack->bHiddenInGame);
+    const auto Delivered = F.State->ExportState();
+    TestEqual(TEXT("Reward is paid exactly once"), Delivered.Gold, 2075);
+    TestEqual(TEXT("Paused quest retains its progress"), Delivered.Quests.FindChecked(Normal.ID).Objectives.FindRef(TEXT("PreviousProgress")), 2);
+    TestTrue(TEXT("Paused quest resumes after delivery"), Delivered.Quests.FindChecked(Normal.ID).bStarted);
+    TestTrue(TEXT("A repeatable delivery can be started again"), QuestService->AcceptQuestFromNPC(Trade.ID, Trade.OfferNPCID));
+    TestTrue(TEXT("Abandoning clears the cargo"), QuestService->AbandonQuest(Trade.ID));
+    TestEqual(TEXT("Abandoning does not grant another reward"), F.State->ExportState().Gold, 2075);
+    return !HasAnyErrors();
 }
 #endif

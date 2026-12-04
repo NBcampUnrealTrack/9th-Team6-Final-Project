@@ -13,6 +13,7 @@
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Codex/ICCodexSubsystem.h"
 #include "Combat/VFX/ICCombatVFX.h"
+#include "Animation/AnimMontage.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICExpandedGameplayCheck,"IC.Expansion.PartyWeaponsRecipesAndItemUse",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICExpandedGameplayCheck::RunTest(const FString&)
@@ -85,14 +86,38 @@ bool FICNPCSkillDataCheck::RunTest(const FString&)
         const auto* Visuals=ICCombatVFX::Resolve(Skill->Presentation);TestNotNull(TEXT("Unique skill has a DT visual profile"),Visuals);
         if(Visuals){TestFalse(TEXT("Hit effect is configured"),Visuals->Impact.System.IsNull());TestTrue(TEXT("Impact follows its recipient"),Visuals->bImpactFollowsTarget);}
         for(const auto& Hit:Skill->Hits)TestNotNull(TEXT("Every hit has a valid effect definition"),D->Find<FICSkillEffectRow>(Hit.EffectID,R));
+        TestFalse(TEXT("Live NPC montage stays outside the unassigned library"),Skill->Montage.ToString().Contains(TEXT("/New_Skill/")));
+        TestFalse(TEXT("Live NPC VFX stays outside the unassigned library"),Skill->Presentation.Visuals.DataTable
+            && Skill->Presentation.Visuals.DataTable->GetPathName().Contains(TEXT("/New_Skill/")));
+        for(const auto& Variant:Skill->AlternateMontages)
+            TestFalse(TEXT("Live NPC alternates stay outside the unassigned library"),Variant.ToString().Contains(TEXT("/New_Skill/")));
     }
-    for(const FString Family:{TEXT("SWORD"),TEXT("BOW"),TEXT("STAFF"),TEXT("WAND")})for(int32 Tier=1;Tier<=5;++Tier)
+    for(const FString Family:{TEXT("SWORD"),TEXT("BOW"),TEXT("STAFF"),TEXT("WAND")})
     {
-        const auto* Gear=D->Find<FICEquipmentRow>(FName(*FString::Printf(TEXT("EQU_WPN_%s_%03d"),*Family,Tier)),R);
-        if(!TestNotNull(TEXT("Five tiers exist for each weapon family"),Gear))continue;
-        TestEqual(TEXT("Stat requirements rise by ten"),Gear->RequiredMainStatValue,(Tier-1)*10);
-        double Damage=0;for(const auto& Mod:Gear->BaseModifiers)if(Mod.Stat==EICStat::PhysicalAttack||Mod.Stat==EICStat::MagicAttack)Damage+=Mod.Flat;
-        TestEqual(TEXT("Weapon attack rises by ten"),Damage,double(Tier*10));
+        double LastMain=0.,LastAlternative=0.;
+        for(int32 Tier=1;Tier<=5;++Tier)
+        {
+            auto FindGear=[&](int32 Number){return D->Find<FICEquipmentRow>(FName(*FString::Printf(TEXT("EQU_WPN_%s_%03d"),*Family,Number)),R);};
+            const auto* Main=FindGear(Tier);
+            const auto* Alternative=FindGear(Tier+5);
+            if(!TestNotNull(TEXT("Main weapon exists"),Main)||!TestNotNull(TEXT("Alternative weapon exists"),Alternative))continue;
+            TestEqual(TEXT("Main weapon stat requirements rise by ten"),Main->RequiredMainStatValue,(Tier-1)*10);
+            TestEqual(TEXT("Variant has the same tier requirement"),Alternative->RequiredMainStatValue,Main->RequiredMainStatValue);
+            auto Attack=[](const FICEquipmentRow& Gear)
+            {
+                double Value=0.;
+                for(const auto& Mod:Gear.BaseModifiers)if(Mod.Stat==EICStat::PhysicalAttack||Mod.Stat==EICStat::MagicAttack)Value+=Mod.Flat;
+                return Value;
+            };
+            const double MainAttack=Attack(*Main),AlternativeAttack=Attack(*Alternative);
+            TestTrue(TEXT("Both craftable models gain attack each tier"),MainAttack>LastMain&&AlternativeAttack>LastAlternative);
+            TestTrue(TEXT("Alternative trades attack for a secondary stat"),AlternativeAttack<MainAttack&&Alternative->BaseModifiers.Num()>1);
+            LastMain=MainAttack;LastAlternative=AlternativeAttack;
+            const auto* Recipe=D->Find<FICRecipeRow>(FName(*FString::Printf(TEXT("RCP_WPN_%s_%03d"),*Family,Tier+5)),R);
+            if(TestNotNull(TEXT("Alternative has its own crafting recipe"),Recipe))
+                TestTrue(TEXT("Variant recipe produces the exact weapon"),Recipe->Results.ContainsByPredicate(
+                    [&](const auto& Result){return Result.ItemID==Alternative->ItemID;}));
+        }
     }
     auto* World=GI->GetWorld();GI->Shutdown();World->DestroyWorld(false);return !HasAnyErrors();
 }

@@ -368,6 +368,20 @@ bool UICWorldStateSubsystem::CommitGameplayTransaction(const FICWorldState& Cand
     return true;
 }
 
+bool UICWorldStateSubsystem::CommitNPCStorageProduction(FICInventoryState&& Inventory, int64 SettledMinute, bool bInventoryChanged)
+{
+    if (bRestoringState || !State.bPlayerCreated || SettledMinute <= State.NPCStorageSettledMinute) return false;
+    if (bInventoryChanged && !ValidateInventoryShape(Inventory)) return false;
+
+    State.NPCStorageSettledMinute = SettledMinute;
+    if (bInventoryChanged)
+    {
+        State.Inventory = MoveTemp(Inventory);
+        OnInventoryChanged.Broadcast();
+    }
+    return true;
+}
+
 bool UICWorldStateSubsystem::RegisterStateParticipant(FName ID, UObject* Participant)
 {
     IC_TRACE_FUNCTION();
@@ -375,6 +389,14 @@ bool UICWorldStateSubsystem::RegisterStateParticipant(FName ID, UObject* Partici
     if (const auto* Existing = Participants.Find(ID); Existing && Existing->IsValid() && Existing->Get() != Participant){UE_LOG(LogICWorldState, Verbose, TEXT("[State.Participant.Rejected] ID=%s Existing=%s Requested=%s: 중복 참여자"),*ID.ToString(),*GetNameSafe(Existing->Get()),*GetNameSafe(Participant));return false;}
     Participants.Add(ID, Participant);
     UE_LOG(LogICWorldState, Log, TEXT("[State.Participant.Registered] ID=%s Object=%s Count=%d"),*ID.ToString(),*GetNameSafe(Participant),Participants.Num());
+    return true;
+}
+
+bool UICWorldStateSubsystem::SetPlayerHouse(const FICHouseBuildState& House)
+{
+    if (bRestoringState || !State.bPlayerCreated || !House.IsValid())
+        return false;
+    State.PlayerHouse = House;
     return true;
 }
 
@@ -421,6 +443,30 @@ bool UICWorldStateSubsystem::RestoreState(const FICWorldState& Candidate)
 {
     IC_TRACE_FUNCTION();
     FICWorldState Normalized=Candidate;ICSaveDataMigration::NormalizeInventoryIDs(Normalized);
+    auto& Inventory=Normalized.Inventory;
+    if (Inventory.Bag.Slots.Num()>40)
+    {
+        TSet<FGuid> Reserved;
+        for (const auto& Entry : Normalized.ProductionJobs)
+            if (Entry.Value.Status==EICProductionJobStatus::Running || Entry.Value.Status==EICProductionJobStatus::Ready)
+                for (const auto& Cost : Entry.Value.Materials) Reserved.Add(Cost.ItemInstanceID);
+        auto& Slots=Inventory.Bag.Slots;
+        Slots.RemoveAll([](const auto& Item){return Item.IsEmpty();});
+        Slots.StableSort([&Reserved](const auto& A,const auto& B)
+        { return Reserved.Contains(A.InstanceID) && !Reserved.Contains(B.InstanceID); });
+        int32 Number=1;
+        for (int32 Index=40; Index<Slots.Num();)
+        {
+            const FName Overflow(*FString::Printf(TEXT("PlayerBagOverflow_%d"),Number++));
+            if (Inventory.Storage.Contains(Overflow)) continue;
+            auto& Page=Inventory.Storage.Add(Overflow).Slots;
+            Page.SetNum(40);
+            for (int32 Slot=0; Slot<40 && Index<Slots.Num(); ++Slot,++Index) Page[Slot]=MoveTemp(Slots[Index]);
+        }
+        Slots.SetNum(40);
+    }
+    else Inventory.Bag.Slots.SetNum(40);
+    if (!Normalized.PlayerHouse.UpgradeLegacyCells()) return false;
     if (!CanRestoreState(Normalized)){UE_LOG(LogICWorldState, Verbose, TEXT("[State.Restore.Rejected] Characters=%d Jobs=%d Gold=%d: 규격/활성 참여자 검사 실패"),Candidate.Characters.Num(),Candidate.ProductionJobs.Num(),Candidate.Gold);return false;}
     TGuardValue<bool> RestoringGuard(bRestoringState,true);
     if(GetWorld())if(auto* Audio=GetWorld()->GetSubsystem<UICBGMSubsystem>())Audio->ResetForRestore();

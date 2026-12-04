@@ -6,15 +6,9 @@
 
 void FICQuestDisplay::GetActiveQuestIDs(const FICWorldState& World, TArray<FName>& QuestIDs)
 {
-    for (const TPair<FName, FICQuestState>& Entry : World.Quests)
-    {
-        if (Entry.Value.bAccepted && Entry.Value.bStarted && !Entry.Value.bCompleted
-            && !Entry.Value.bAbandoned)
-        {
-            QuestIDs.Add(Entry.Key);
-        }
-    }
-    QuestIDs.Sort(FNameLexicalLess());
+    QuestIDs.Reset();
+    const FName Tracked = UICQuestSubsystem::GetTrackedQuestID(World);
+    if (!Tracked.IsNone()) QuestIDs.Add(Tracked);
 }
 
 FText FICQuestDisplay::FormatObjective(const FText& Description, const FICQuestObjectiveDefinition& Objective,

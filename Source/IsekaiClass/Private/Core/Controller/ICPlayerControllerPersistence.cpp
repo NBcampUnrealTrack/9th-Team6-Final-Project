@@ -89,9 +89,10 @@ void AICPlayerController::CreatePlayer()
         {ReportCreationFailure(*ICText::Get(TEXT("Native_441ae20e4d47")).ToString());return;}
 
         auto* Flow=GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>();
-        const auto* Choice=Flow->bPendingNewGame?Flow->FindOption(3,Flow->Answers.Music):nullptr;
-        const auto* Story=Flow->bPendingNewGame?Flow->FindOption(2,Flow->Answers.Story):nullptr;
-        if(Flow->bPendingNewGame&&(!Flow->Answers.IsComplete()||!Choice||!Story))
+        const bool UseScenarioRewards = Flow->bPendingNewGame && GetDefault<UICGameFlowSettings>()->bUseScenarioPrologue;
+        const auto* Choice=UseScenarioRewards?Flow->FindOption(3,Flow->Answers.Music):nullptr;
+        const auto* Story=UseScenarioRewards?Flow->FindOption(2,Flow->Answers.Story):nullptr;
+        if(Flow->bPendingNewGame&&(!Flow->Answers.IsComplete()||(UseScenarioRewards&&(!Choice||!Story))))
         {ReportCreationFailure(*ICText::Get(TEXT("Native_914e4fd91023")).ToString());return;}
         const FName StartingWeapon=Choice?Choice->WeaponItemID:Rules->StartingWeapons[Job];
         const FName StartingSkill=Choice?Choice->SkillID:Rules->StartingSkills[Job];
@@ -111,6 +112,11 @@ void AICPlayerController::CreatePlayer()
         { ReportCreationFailure(*ICText::Get(TEXT("Native_b322167a84ef")).ToString()); return; }
 
         FICWorldState Initial;
+        if (!Initial.PlayerHouse.SetStarterLayout())
+        {
+            ReportCreationFailure(ICText::Get(TEXT("HouseStarterUnavailable")).ToString());
+            return;
+        }
         Initial.bPlayerCreated = true;
         Initial.PlayerName = PlayerName.TrimStartAndEnd();
         Initial.Preset = Preset;

@@ -1,0 +1,1785 @@
+{
+ "R01-01": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#46342F",
+  "eyes": "#956238",
+  "skin": "#CFA07F",
+  "fabrics": [
+   "#704933",
+   "#E9DBC4",
+   "#5A4031",
+   "#48392E"
+  ],
+  "name": "레온",
+  "work": "전직 용사",
+  "region": "산골 마을",
+  "faction": ""
+ },
+ "R01-02": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#AE694C",
+  "eyes": "#976039",
+  "skin": "#E9B9A0",
+  "fabrics": [
+   "#354762",
+   "#CB6660",
+   "#DDD3BA",
+   "#473A33"
+  ],
+  "name": "아델린",
+  "work": "왕녀",
+  "region": "산골 마을",
+  "faction": ""
+ },
+ "R01-03": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#A895BB",
+  "eyes": "#89749B",
+  "skin": "#E8BDA7",
+  "fabrics": [
+   "#37364E",
+   "#9C86B3",
+   "#454352",
+   "#503D49"
+  ],
+  "name": "미레아",
+  "work": "마법사",
+  "region": "산골 마을",
+  "faction": ""
+ },
+ "R01-04": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#64694A",
+  "eyes": "#738568",
+  "skin": "#E7BEA2",
+  "fabrics": [
+   "#91A181",
+   "#DAD5BE",
+   "#E4DCC9",
+   "#67564B"
+  ],
+  "name": "세실",
+  "work": "성녀",
+  "region": "산골 마을",
+  "faction": ""
+ },
+ "R01-05": {
+  "sex": "female",
+  "age": "adult",
+  "race": "elf",
+  "hair": "#A75E3D",
+  "eyes": "#79814C",
+  "skin": "#D8A580",
+  "fabrics": [
+   "#486644",
+   "#D4C69D",
+   "#CBB994",
+   "#514B34"
+  ],
+  "name": "이벨",
+  "work": "엘프 동료",
+  "region": "산골 마을",
+  "faction": ""
+ },
+ "R01-06": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#686062",
+  "eyes": "#645844",
+  "skin": "#C69573",
+  "fabrics": [
+   "#795B42",
+   "#C1A67F",
+   "#655347",
+   "#4E4036"
+  ],
+  "name": "에드",
+  "work": "수선·공연 소품 장인",
+  "region": "산골 마을",
+  "faction": ""
+ },
+ "R01-07": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#624631",
+  "eyes": "#63503C",
+  "skin": "#E0AE83",
+  "fabrics": [
+   "#674631",
+   "#D6B584",
+   "#74684A",
+   "#473A32"
+  ],
+  "name": "브람",
+  "work": "여관 주인 겸 접수원",
+  "region": "산골 마을",
+  "faction": ""
+ },
+ "R01-09": {
+  "sex": "female",
+  "age": "elder",
+  "race": "human",
+  "hair": "#A79C9B",
+  "eyes": "#796F65",
+  "skin": "#D8AE91",
+  "fabrics": [
+   "#837082",
+   "#D7C8AA",
+   "#746050",
+   "#53463A"
+  ],
+  "name": "마르타",
+  "work": "채집·반찬 좌판 상인",
+  "region": "산골 마을",
+  "faction": ""
+ },
+ "R01-12": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#352A26",
+  "eyes": "#584439",
+  "skin": "#8F5940",
+  "fabrics": [
+   "#334760",
+   "#A96346",
+   "#686763",
+   "#5C4435"
+  ],
+  "name": "에몬",
+  "work": "목수 겸 운송 정산",
+  "region": "산골 마을",
+  "faction": ""
+ },
+ "R01-13": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#76503E",
+  "eyes": "#7C5842",
+  "skin": "#ECC2A5",
+  "fabrics": [
+   "#B69B79",
+   "#E1D5B6",
+   "#D5C1A3",
+   "#81664D"
+  ],
+  "name": "루시아",
+  "work": "용사의 옛 연인 · 과거",
+  "region": "산골 마을",
+  "faction": ""
+ },
+ "R01-14": {
+  "sex": "male",
+  "age": "child",
+  "race": "human",
+  "hair": "#79523E",
+  "eyes": "#936C3D",
+  "skin": "#E3B496",
+  "fabrics": [
+   "#823D4C",
+   "#E8D6AB",
+   "#75523C",
+   "#56463E"
+  ],
+  "name": "피오",
+  "work": "용사 역 아이",
+  "region": "산골 마을",
+  "faction": ""
+ },
+ "R01-17": {
+  "sex": "male",
+  "age": "elder",
+  "race": "human",
+  "hair": "#C3BAB2",
+  "eyes": "#87775F",
+  "skin": "#BD9172",
+  "fabrics": [
+   "#A19170",
+   "#646B53",
+   "#776553",
+   "#5A4D3D"
+  ],
+  "name": "하벨",
+  "work": "산길·게시판 관리인",
+  "region": "산골 마을",
+  "faction": ""
+ },
+ "FARM-01": {
+  "sex": "female",
+  "age": "elder",
+  "race": "human",
+  "hair": "#6e4d3b",
+  "eyes": "#72543b",
+  "skin": "#ce9b78",
+  "fabrics": [
+   "#7C4A4F",
+   "#A79C7E",
+   "#76665B",
+   "#614534"
+  ],
+  "name": "노라",
+  "work": "출하 대표 겸 공용 시식 담당",
+  "region": "농사 마을",
+  "faction": ""
+ },
+ "FARM-04": {
+  "sex": "female",
+  "age": "young",
+  "race": "human",
+  "hair": "#ac8159",
+  "eyes": "#77583a",
+  "skin": "#e3af8c",
+  "fabrics": [
+   "#8D674F",
+   "#C7B698",
+   "#96624C",
+   "#674B39"
+  ],
+  "name": "다린",
+  "work": "포장·출하 반장",
+  "region": "농사 마을",
+  "faction": ""
+ },
+ "FARM-05": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#39343d",
+  "eyes": "#69616c",
+  "skin": "#d8a883",
+  "fabrics": [
+   "#8F8677",
+   "#D0C6B3",
+   "#55525B",
+   "#564C43"
+  ],
+  "name": "미카",
+  "work": "저울 담당",
+  "region": "농사 마을",
+  "faction": ""
+ },
+ "FARM-07": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#a85739",
+  "eyes": "#76453c",
+  "skin": "#d6a282",
+  "fabrics": [
+   "#3C495D",
+   "#A9A090",
+   "#434855",
+   "#5F4A3F"
+  ],
+  "name": "브리나",
+  "work": "공동작업장 정비공",
+  "region": "농사 마을",
+  "faction": ""
+ },
+ "FARM-09": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#3f2a29",
+  "eyes": "#654c3a",
+  "skin": "#996046",
+  "fabrics": [
+   "#B89876",
+   "#73523D",
+   "#705C4A",
+   "#6A4939"
+  ],
+  "name": "파벨",
+  "work": "순회 농산물 상인",
+  "region": "농사 마을",
+  "faction": ""
+ },
+ "FARM-10": {
+  "sex": "female",
+  "age": "young",
+  "race": "human",
+  "hair": "#a291a8",
+  "eyes": "#6c5f76",
+  "skin": "#d4a685",
+  "fabrics": [
+   "#4C5872",
+   "#B4A98B",
+   "#556452",
+   "#5E4B3B"
+  ],
+  "name": "키라",
+  "work": "씨앗 선별인",
+  "region": "농사 마을",
+  "faction": ""
+ },
+ "FARM-12": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#413038",
+  "eyes": "#704c4d",
+  "skin": "#e2ac91",
+  "fabrics": [
+   "#754852",
+   "#B6A785",
+   "#4F4850",
+   "#62473D"
+  ],
+  "name": "시에나",
+  "work": "출하 계약 담당",
+  "region": "농사 마을",
+  "faction": ""
+ },
+ "R02-01": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#b9a7c7",
+  "eyes": "#826487",
+  "skin": "#f0c0b1",
+  "fabrics": [
+   "#792E4E",
+   "#49293E",
+   "#55414E",
+   "#502938"
+  ],
+  "name": "비올레트",
+  "work": "회귀 영애 · 왕녀의 교역 감찰",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-02": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#2d2831",
+  "eyes": "#686173",
+  "skin": "#e6b5a1",
+  "fabrics": [
+   "#343341",
+   "#D8CDB5",
+   "#454149",
+   "#363641"
+  ],
+  "name": "가스파르",
+  "work": "가스파르",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-03": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#93533d",
+  "eyes": "#53766f",
+  "skin": "#e6b295",
+  "fabrics": [
+   "#3D6768",
+   "#BDA161",
+   "#4D4B52",
+   "#4D4139"
+  ],
+  "name": "세드릭",
+  "work": "영애의 약혼자",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-04": {
+  "sex": "female",
+  "age": "young",
+  "race": "human",
+  "hair": "#b86e52",
+  "eyes": "#8d655a",
+  "skin": "#efbc9a",
+  "fabrics": [
+   "#BCA8CE",
+   "#E4C8CE",
+   "#BDA4C2",
+   "#927789"
+  ],
+  "name": "엘로디",
+  "work": "이복여동생",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-05": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#493232",
+  "eyes": "#755644",
+  "skin": "#dda684",
+  "fabrics": [
+   "#AA673B",
+   "#765044",
+   "#736359",
+   "#624B3E"
+  ],
+  "name": "마렌",
+  "work": "곡물 창고 관리자",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-06": {
+  "sex": "male",
+  "age": "elder",
+  "race": "human",
+  "hair": "#b5adae",
+  "eyes": "#6f7380",
+  "skin": "#dfb09b",
+  "fabrics": [
+   "#494552",
+   "#9E9595",
+   "#535057",
+   "#443F42"
+  ],
+  "name": "발터",
+  "work": "운송 조사인",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-07": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#685043",
+  "eyes": "#705744",
+  "skin": "#e0b193",
+  "fabrics": [
+   "#958573",
+   "#C3AA8A",
+   "#976448",
+   "#5C493D"
+  ],
+  "name": "아네트",
+  "work": "옷 가게 임대인",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-08": {
+  "sex": "male",
+  "age": "elder",
+  "race": "human",
+  "hair": "#a8988a",
+  "eyes": "#625247",
+  "skin": "#915840",
+  "fabrics": [
+   "#A79D83",
+   "#63736D",
+   "#71594A",
+   "#644A3B"
+  ],
+  "name": "다미르",
+  "work": "직물 상인",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-10": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#413840",
+  "eyes": "#5f5367",
+  "skin": "#d5a687",
+  "fabrics": [
+   "#4E5765",
+   "#9B9884",
+   "#494B56",
+   "#49413E"
+  ],
+  "name": "마일로",
+  "work": "마차 소동 목격자",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-11": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#342c3b",
+  "eyes": "#6c657d",
+  "skin": "#e7b497",
+  "fabrics": [
+   "#3D3E51",
+   "#A99264",
+   "#4D465C",
+   "#483D47"
+  ],
+  "name": "테아",
+  "work": "성문 경비대장",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-12": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#694336",
+  "eyes": "#69463e",
+  "skin": "#d6a382",
+  "fabrics": [
+   "#A4874F",
+   "#CFAB70",
+   "#78434C",
+   "#5F4639"
+  ],
+  "name": "마벨",
+  "work": "노동자 가족 대표",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-13": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#6c4537",
+  "eyes": "#655c47",
+  "skin": "#e0ae8c",
+  "fabrics": [
+   "#6F7451",
+   "#DBC4A0",
+   "#8D8168",
+   "#6E5546"
+  ],
+  "name": "클라라",
+  "work": "아렌의 약혼녀 · 영주성",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R03-01": {
+  "sex": "female",
+  "age": "adult",
+  "race": "elf",
+  "hair": "#c8a66b",
+  "eyes": "#548d80",
+  "skin": "#ebba9e",
+  "fabrics": [
+   "#D1C09A",
+   "#357B7A",
+   "#7D8A83",
+   "#785A43"
+  ],
+  "name": "레나",
+  "work": "레나",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-02": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#b8a38c",
+  "eyes": "#546b7b",
+  "skin": "#e7b99c",
+  "fabrics": [
+   "#E4D7BD",
+   "#688494",
+   "#6B6C71",
+   "#6B6662"
+  ],
+  "name": "아렌",
+  "work": "아렌",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-03": {
+  "sex": "female",
+  "age": "elder",
+  "race": "elf",
+  "hair": "#c8c4bc",
+  "eyes": "#658f85",
+  "skin": "#d5a78f",
+  "fabrics": [
+   "#304E63",
+   "#8CAA95",
+   "#6E8679",
+   "#535B50"
+  ],
+  "name": "사랄",
+  "work": "여성 엘프 대장로",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-04": {
+  "sex": "female",
+  "age": "elder",
+  "race": "elf",
+  "hair": "#c3b8a4",
+  "eyes": "#7e6849",
+  "skin": "#ddb294",
+  "fabrics": [
+   "#76634C",
+   "#C6AA79",
+   "#82745A",
+   "#705744"
+  ],
+  "name": "네리사",
+  "work": "옛 엘프 마을 이주민 · 열쇠",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-05": {
+  "sex": "female",
+  "age": "adult",
+  "race": "elf",
+  "hair": "#423232",
+  "eyes": "#68513d",
+  "skin": "#a36e4f",
+  "fabrics": [
+   "#9D7C4B",
+   "#C8A55D",
+   "#64664E",
+   "#674B39"
+  ],
+  "name": "실란",
+  "work": "이주 안내인",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-07": {
+  "sex": "female",
+  "age": "young",
+  "race": "elf",
+  "hair": "#354058",
+  "eyes": "#4d8791",
+  "skin": "#e1ae90",
+  "fabrics": [
+   "#427977",
+   "#C6AA65",
+   "#B7AEA0",
+   "#40626F"
+  ],
+  "name": "이리스",
+  "work": "선적 등록 담당",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-08": {
+  "sex": "male",
+  "age": "elder",
+  "race": "elf",
+  "hair": "#c3beb8",
+  "eyes": "#6f6251",
+  "skin": "#d1a388",
+  "fabrics": [
+   "#77414E",
+   "#C29E5D",
+   "#5D5359",
+   "#61473C"
+  ],
+  "name": "마이온",
+  "work": "이주민 어르신",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-09": {
+  "sex": "female",
+  "age": "young",
+  "race": "elf",
+  "hair": "#b58857",
+  "eyes": "#698783",
+  "skin": "#ecc29e",
+  "fabrics": [
+   "#E1C7A0",
+   "#A4B3BD",
+   "#4F6C85",
+   "#665342"
+  ],
+  "name": "아라벨",
+  "work": "엘프 조명 공예가",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-10": {
+  "sex": "female",
+  "age": "adult",
+  "race": "elf",
+  "hair": "#513639",
+  "eyes": "#694934",
+  "skin": "#9a6043",
+  "fabrics": [
+   "#3D657B",
+   "#C2925E",
+   "#575560",
+   "#664637"
+  ],
+  "name": "로사",
+  "work": "연락선 선장",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-11": {
+  "sex": "male",
+  "age": "adult",
+  "race": "elf",
+  "hair": "#372e35",
+  "eyes": "#5d6861",
+  "skin": "#d4a58a",
+  "fabrics": [
+   "#D5C4A5",
+   "#869DA0",
+   "#8AA6AC",
+   "#686B61"
+  ],
+  "name": "엔델",
+  "work": "리조트 객실 담당",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "JGL-01": {
+  "sex": "female",
+  "age": "young",
+  "race": "human",
+  "hair": "#332329",
+  "eyes": "#775036",
+  "skin": "#985b3e",
+  "fabrics": [
+   "#927239",
+   "#BAA25C",
+   "#555846",
+   "#5B4738"
+  ],
+  "name": "자라",
+  "work": "우기 길잡이",
+  "region": "정글 마을",
+  "faction": ""
+ },
+ "JGL-02": {
+  "sex": "male",
+  "age": "elder",
+  "race": "human",
+  "hair": "#a19590",
+  "eyes": "#66534b",
+  "skin": "#965d46",
+  "fabrics": [
+   "#484646",
+   "#9E8C77",
+   "#70614E",
+   "#55423A"
+  ],
+  "name": "말릭",
+  "work": "통행 검표인",
+  "region": "정글 마을",
+  "faction": ""
+ },
+ "JGL-03": {
+  "sex": "female",
+  "age": "young",
+  "race": "human",
+  "hair": "#30243a",
+  "eyes": "#664130",
+  "skin": "#b37b55",
+  "fabrics": [
+   "#A47834",
+   "#D3BF97",
+   "#4A494E",
+   "#5A4236"
+  ],
+  "name": "카나",
+  "work": "운반대 반장",
+  "region": "정글 마을",
+  "faction": ""
+ },
+ "JGL-04": {
+  "sex": "male",
+  "age": "young",
+  "race": "human",
+  "hair": "#703c2f",
+  "eyes": "#725238",
+  "skin": "#be875e",
+  "fabrics": [
+   "#886649",
+   "#8F8D5C",
+   "#A08E70",
+   "#594735"
+  ],
+  "name": "티노",
+  "work": "소형 화물 운송인",
+  "region": "정글 마을",
+  "faction": ""
+ },
+ "JGL-05": {
+  "sex": "female",
+  "age": "elder",
+  "race": "human",
+  "hair": "#b4aca9",
+  "eyes": "#624b43",
+  "skin": "#925a43",
+  "fabrics": [
+   "#586581",
+   "#C3A876",
+   "#67493F",
+   "#695047"
+  ],
+  "name": "베야",
+  "work": "장터 운영인",
+  "region": "정글 마을",
+  "faction": ""
+ },
+ "JGL-06": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#793e37",
+  "eyes": "#654741",
+  "skin": "#a56647",
+  "fabrics": [
+   "#436063",
+   "#BBA273",
+   "#6D4148",
+   "#533C35"
+  ],
+  "name": "우나",
+  "work": "약초상 겸 표본 기록자",
+  "region": "정글 마을",
+  "faction": ""
+ },
+ "JGL-09": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#30262d",
+  "eyes": "#5f442d",
+  "skin": "#995d3e",
+  "fabrics": [
+   "#6D5145",
+   "#B39254",
+   "#9C783E",
+   "#583E36"
+  ],
+  "name": "아미나",
+  "work": "다리 관리인",
+  "region": "정글 마을",
+  "faction": ""
+ },
+ "R04-01": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#232638",
+  "eyes": "#554353",
+  "skin": "#e4b795",
+  "fabrics": [
+   "#2C354E",
+   "#BBC7C5",
+   "#343A4D",
+   "#353744"
+  ],
+  "name": "진우",
+  "work": "진우",
+  "region": "무림",
+  "faction": "진우 문중 · 무림맹"
+ },
+ "R04-02": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#352d28",
+  "eyes": "#5a482c",
+  "skin": "#d9a36f",
+  "fabrics": [
+   "#5F6643",
+   "#D6C4A1",
+   "#998464",
+   "#4C3F34"
+  ],
+  "name": "도윤",
+  "work": "도윤",
+  "region": "무림",
+  "faction": ""
+ },
+ "R04-03": {
+  "sex": "female",
+  "age": "young",
+  "race": "human",
+  "hair": "#2b242d",
+  "eyes": "#64404a",
+  "skin": "#ecbca0",
+  "fabrics": [
+   "#864047",
+   "#D1B5A1",
+   "#413842",
+   "#644936"
+  ],
+  "name": "하연",
+  "work": "하연",
+  "region": "무림",
+  "faction": ""
+ },
+ "R04-04": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#c0bac5",
+  "eyes": "#747488",
+  "skin": "#e8bea2",
+  "fabrics": [
+   "#A57D43",
+   "#537272",
+   "#434C4D",
+   "#4C4034"
+  ],
+  "name": "연소",
+  "work": "청성파 보법 교관",
+  "region": "무림",
+  "faction": "청성파"
+ },
+ "R04-05": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#242331",
+  "eyes": "#444751",
+  "skin": "#e2ae90",
+  "fabrics": [
+   "#354968",
+   "#DAC8A9",
+   "#434A56",
+   "#454049"
+  ],
+  "name": "백윤서",
+  "work": "남궁세가 혼담 사절",
+  "region": "무림",
+  "faction": "남궁세가"
+ },
+ "R04-06": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#252e32",
+  "eyes": "#4d5d58",
+  "skin": "#d7a58b",
+  "fabrics": [
+   "#30484A",
+   "#A4B4A1",
+   "#354344",
+   "#3D3E38"
+  ],
+  "name": "제갈문택",
+  "work": "제갈세가 오라비 · 공론 증인",
+  "region": "무림",
+  "faction": "제갈세가"
+ },
+ "R04-07": {
+  "sex": "female",
+  "age": "young",
+  "race": "human",
+  "hair": "#aa362e",
+  "eyes": "#7b3f36",
+  "skin": "#ebb399",
+  "fabrics": [
+   "#832F3A",
+   "#523144",
+   "#383B45",
+   "#483532"
+  ],
+  "name": "연휘",
+  "work": "화산파 여검객",
+  "region": "무림",
+  "faction": "화산파"
+ },
+ "R04-08": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#272730",
+  "eyes": "#554d5a",
+  "skin": "#e1b29e",
+  "fabrics": [
+   "#8594AB",
+   "#C8CBCD",
+   "#353E54",
+   "#3F4451"
+  ],
+  "name": "한결",
+  "work": "무림맹 장서각 필사인",
+  "region": "무림",
+  "faction": "무림맹 장서각"
+ },
+ "R04-09": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#2d323f",
+  "eyes": "#536789",
+  "skin": "#f0c3a5",
+  "fabrics": [
+   "#7695BB",
+   "#E4E0D5",
+   "#76849B",
+   "#616D89"
+  ],
+  "name": "남궁설옥",
+  "work": "남궁세가 검객 · 혼담 당사자",
+  "region": "무림",
+  "faction": "남궁세가"
+ },
+ "R04-10": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#413331",
+  "eyes": "#67564d",
+  "skin": "#e8b899",
+  "fabrics": [
+   "#3D4E64",
+   "#C7B18B",
+   "#4D4B54",
+   "#493E36"
+  ],
+  "name": "차연",
+  "work": "무당파 초소지기",
+  "region": "무림",
+  "faction": "무당파"
+ },
+ "R04-11": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#2d342c",
+  "eyes": "#554e55",
+  "skin": "#d0a089",
+  "fabrics": [
+   "#364333",
+   "#9E7A91",
+   "#423E48",
+   "#4A4033"
+  ],
+  "name": "당무진",
+  "work": "사천당문 오라비 · 구호 인계",
+  "region": "무림",
+  "faction": "사천당문"
+ },
+ "R04-12": {
+  "sex": "female",
+  "age": "young",
+  "race": "human",
+  "hair": "#4b302d",
+  "eyes": "#7a4938",
+  "skin": "#e3aa8b",
+  "fabrics": [
+   "#364660",
+   "#AD9A7D",
+   "#70424D",
+   "#463936"
+  ],
+  "name": "금실",
+  "work": "혼례복 수선 담당",
+  "region": "무림",
+  "faction": ""
+ },
+ "R04-13": {
+  "sex": "male",
+  "age": "elder",
+  "race": "human",
+  "hair": "#a49995",
+  "eyes": "#736252",
+  "skin": "#bd886b",
+  "fabrics": [
+   "#634951",
+   "#AC977D",
+   "#51463D",
+   "#514238"
+  ],
+  "name": "장만",
+  "work": "짐마차 소유자",
+  "region": "무림",
+  "faction": ""
+ },
+ "R04-14": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#2f2530",
+  "eyes": "#744842",
+  "skin": "#e9ae94",
+  "fabrics": [
+   "#5E303B",
+   "#A47E77",
+   "#312D3A",
+   "#4D3A44"
+  ],
+  "name": "해명",
+  "work": "피란 인도 담당",
+  "region": "무림",
+  "faction": ""
+ },
+ "R04-15": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#272a34",
+  "eyes": "#605761",
+  "skin": "#e7bea0",
+  "fabrics": [
+   "#CFCDBE",
+   "#76899E",
+   "#556178",
+   "#55586A"
+  ],
+  "name": "윤선",
+  "work": "혼례 진행 도우미",
+  "region": "무림",
+  "faction": ""
+ },
+ "R04-16": {
+  "sex": "female",
+  "age": "elder",
+  "race": "human",
+  "hair": "#b5aea6",
+  "eyes": "#786956",
+  "skin": "#ca987c",
+  "fabrics": [
+   "#7D6250",
+   "#B89450",
+   "#675748",
+   "#493E33"
+  ],
+  "name": "문덕",
+  "work": "피란 짐을 챙긴 어르신",
+  "region": "무림",
+  "faction": ""
+ },
+ "R04-17": {
+  "sex": "male",
+  "age": "young",
+  "race": "human",
+  "hair": "#77503d",
+  "eyes": "#584237",
+  "skin": "#d8a173",
+  "fabrics": [
+   "#85664F",
+   "#9C8868",
+   "#5E5149",
+   "#594135"
+  ],
+  "name": "수오",
+  "work": "마구간 심부름꾼",
+  "region": "무림",
+  "faction": ""
+ },
+ "SNW-01": {
+  "sex": "female",
+  "age": "young",
+  "race": "dwarf",
+  "hair": "#292635",
+  "eyes": "#734929",
+  "skin": "#e7b290",
+  "fabrics": [
+   "#504C2D",
+   "#E0C9A6",
+   "#3C2F25",
+   "#4E3728"
+  ],
+  "name": "브륀",
+  "work": "겨울길 안내인",
+  "region": "드워프 설원 마을",
+  "faction": ""
+ },
+ "SNW-02": {
+  "sex": "male",
+  "age": "elder",
+  "race": "dwarf",
+  "hair": "#b0a3a0",
+  "eyes": "#594a48",
+  "skin": "#d5956a",
+  "fabrics": [
+   "#8D6045",
+   "#DAC4A4",
+   "#382D27",
+   "#473228"
+  ],
+  "name": "로가르",
+  "work": "봉인 수리 장인",
+  "region": "드워프 설원 마을",
+  "faction": ""
+ },
+ "SNW-03": {
+  "sex": "female",
+  "age": "adult",
+  "race": "dwarf",
+  "hair": "#98604b",
+  "eyes": "#70513d",
+  "skin": "#e7b790",
+  "fabrics": [
+   "#62384D",
+   "#A97E7B",
+   "#342830",
+   "#3E2E26"
+  ],
+  "name": "틸다",
+  "work": "옛 봉인 기록 담당",
+  "region": "드워프 설원 마을",
+  "faction": ""
+ },
+ "SNW-04": {
+  "sex": "female",
+  "age": "elder",
+  "race": "dwarf",
+  "hair": "#cbb481",
+  "eyes": "#6a4834",
+  "skin": "#e9b390",
+  "fabrics": [
+   "#A66F2F",
+   "#E6CDA3",
+   "#423024",
+   "#4B3523"
+  ],
+  "name": "몰디",
+  "work": "여관 대기실 주인",
+  "region": "드워프 설원 마을",
+  "faction": ""
+ },
+ "SNW-05": {
+  "sex": "male",
+  "age": "young",
+  "race": "dwarf",
+  "hair": "#97909a",
+  "eyes": "#415c72",
+  "skin": "#e8b490",
+  "fabrics": [
+   "#474A6E",
+   "#B9A891",
+   "#403D40",
+   "#3D312D"
+  ],
+  "name": "도르",
+  "work": "교대 작업자",
+  "region": "드워프 설원 마을",
+  "faction": ""
+ },
+ "SNW-06": {
+  "sex": "male",
+  "age": "elder",
+  "race": "dwarf",
+  "hair": "#B3AFAD",
+  "eyes": "#695749",
+  "skin": "#9d6648",
+  "fabrics": [
+   "#5C4064",
+   "#AD8770",
+   "#3E3034",
+   "#44362E"
+  ],
+  "brow": "#A19C9A",
+  "name": "그란",
+  "work": "공방 수리 교관",
+  "region": "드워프 설원 마을",
+  "faction": ""
+ },
+ "SNW-07": {
+  "sex": "female",
+  "age": "young",
+  "race": "dwarf",
+  "hair": "#a8542d",
+  "eyes": "#6b492a",
+  "skin": "#e7b08a",
+  "fabrics": [
+   "#324D4F",
+   "#B19C66",
+   "#4D3627",
+   "#573B2B"
+  ],
+  "name": "카리",
+  "work": "부속 주조 견습",
+  "region": "드워프 설원 마을",
+  "faction": ""
+ },
+ "SNW-08": {
+  "sex": "female",
+  "age": "elder",
+  "race": "dwarf",
+  "hair": "#c4b2a1",
+  "eyes": "#67473a",
+  "skin": "#d5a27d",
+  "fabrics": [
+   "#5B3447",
+   "#DFC8A3",
+   "#44352E",
+   "#3E322C"
+  ],
+  "name": "벨가",
+  "work": "난로 대기소 관리자",
+  "region": "드워프 설원 마을",
+  "faction": ""
+ },
+ "SNW-10": {
+  "sex": "androgynous",
+  "age": "adult",
+  "race": "dwarf",
+  "hair": "#4d405d",
+  "eyes": "#523b73",
+  "skin": "#d9a786",
+  "fabrics": [
+   "#504378",
+   "#DAC4A0",
+   "#39314E",
+   "#4F392B"
+  ],
+  "name": "헤킨",
+  "work": "여행대 계수 담당",
+  "region": "드워프 설원 마을",
+  "faction": ""
+ },
+ "SNW-11": {
+  "sex": "male",
+  "age": "elder",
+  "race": "dwarf",
+  "hair": "#beb3ad",
+  "eyes": "#634535",
+  "skin": "#d4a17d",
+  "fabrics": [
+   "#763847",
+   "#B29B8A",
+   "#413135",
+   "#423430"
+  ],
+  "name": "오드",
+  "work": "방한 직물 장인",
+  "region": "드워프 설원 마을",
+  "faction": ""
+ },
+ "SNW-12": {
+  "sex": "female",
+  "age": "adult",
+  "race": "dwarf",
+  "hair": "#825134",
+  "eyes": "#5b6c42",
+  "skin": "#d9a17d",
+  "fabrics": [
+   "#6D7A41",
+   "#DCC9A8",
+   "#40372B",
+   "#4A362B"
+  ],
+  "name": "마냐",
+  "work": "설원 여관 요리사",
+  "region": "드워프 설원 마을",
+  "faction": ""
+ },
+ "R02-14": {
+  "sex": "male",
+  "age": "elder",
+  "race": "human",
+  "hair": "#a59d96",
+  "eyes": "#715c47",
+  "skin": "#995f47",
+  "fabrics": [
+   "#485D4D",
+   "#B99857",
+   "#77414B",
+   "#5F4336"
+  ],
+  "name": "하비에르",
+  "work": "도심 종광장의 종지기",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-15": {
+  "sex": "female",
+  "age": "young",
+  "race": "human",
+  "hair": "#c6a66b",
+  "eyes": "#7c695e",
+  "skin": "#edba99",
+  "fabrics": [
+   "#92576A",
+   "#C7A3AD",
+   "#9B7787",
+   "#835669"
+  ],
+  "name": "리넷",
+  "work": "영주도심 찻집 주인",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-16": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#8d5037",
+  "eyes": "#77553a",
+  "skin": "#c0916e",
+  "fabrics": [
+   "#7D6954",
+   "#9BAFAF",
+   "#765C4A",
+   "#654838"
+  ],
+  "name": "코렌",
+  "work": "도심 수레 중개인",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-17": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#604337",
+  "eyes": "#66563e",
+  "skin": "#d9a786",
+  "fabrics": [
+   "#6B6F51",
+   "#B1A58B",
+   "#777468",
+   "#5D503E"
+  ],
+  "name": "이네스",
+  "work": "성문 전보 배달원",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-18": {
+  "sex": "female",
+  "age": "elder",
+  "race": "human",
+  "hair": "#a4a092",
+  "eyes": "#766858",
+  "skin": "#d3a38a",
+  "fabrics": [
+   "#5C627D",
+   "#B29A7C",
+   "#786554",
+   "#604B3B"
+  ],
+  "name": "로웬",
+  "work": "도심 상가 수리공",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-19": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#372735",
+  "eyes": "#6e463d",
+  "skin": "#9e6549",
+  "fabrics": [
+   "#824759",
+   "#BFA368",
+   "#A78E59",
+   "#653F40"
+  ],
+  "name": "멜다",
+  "work": "시장 재료·직물 감정사",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-20": {
+  "sex": "male",
+  "age": "elder",
+  "race": "human",
+  "hair": "#b7adb1",
+  "eyes": "#617382",
+  "skin": "#d3a58d",
+  "fabrics": [
+   "#425C7F",
+   "#C5C5B9",
+   "#4C5360",
+   "#45454B"
+  ],
+  "name": "리오넬",
+  "work": "영주성 기록관",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-21": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#3b2932",
+  "eyes": "#68554d",
+  "skin": "#d6a586",
+  "fabrics": [
+   "#626044",
+   "#B29B63",
+   "#45404B",
+   "#523F42"
+  ],
+  "name": "카밀라",
+  "work": "영주성 회계 보좌관",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-22": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#9c664a",
+  "eyes": "#766045",
+  "skin": "#cc9572",
+  "fabrics": [
+   "#8B7051",
+   "#C4A97A",
+   "#556B65",
+   "#614A3A"
+  ],
+  "name": "베넷",
+  "work": "도심 숙박 조합 담당",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R02-23": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#684531",
+  "eyes": "#674c41",
+  "skin": "#e4b496",
+  "fabrics": [
+   "#744451",
+   "#AAA08B",
+   "#464657",
+   "#5B4444"
+  ],
+  "name": "엘리나",
+  "work": "도심 게시판 필경사",
+  "region": "영주성·영주도심",
+  "faction": ""
+ },
+ "R03-12": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#3d2632",
+  "eyes": "#684d49",
+  "skin": "#9c6147",
+  "fabrics": [
+   "#4E968D",
+   "#DDC4A0",
+   "#829B8C",
+   "#7B5950"
+  ],
+  "name": "노엘라",
+  "work": "옛 친구들과 온 인간 관광객",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-13": {
+  "sex": "male",
+  "age": "adult",
+  "race": "human",
+  "hair": "#3a2a2b",
+  "eyes": "#6c4b39",
+  "skin": "#b87c54",
+  "fabrics": [
+   "#616879",
+   "#B57A4A",
+   "#C0AB87",
+   "#67513F"
+  ],
+  "name": "라울",
+  "work": "친구 여행을 맡은 인간 관광객",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-14": {
+  "sex": "female",
+  "age": "adult",
+  "race": "dwarf",
+  "hair": "#9e4c34",
+  "eyes": "#65583e",
+  "skin": "#c28861",
+  "fabrics": [
+   "#738B71",
+   "#C9A36C",
+   "#7E6653",
+   "#604638"
+  ],
+  "name": "모이라",
+  "work": "설원에서 온 드워프 관광객",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-15": {
+  "sex": "female",
+  "age": "young",
+  "race": "elf",
+  "hair": "#c7c4c8",
+  "eyes": "#827992",
+  "skin": "#eac2ad",
+  "fabrics": [
+   "#AA92B6",
+   "#E0CAD9",
+   "#B6A1BE",
+   "#816D92"
+  ],
+  "name": "린데",
+  "work": "이웃 공동체에서 온 엘프 관광객",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-16": {
+  "sex": "male",
+  "age": "elder",
+  "race": "human",
+  "hair": "#b3aaa5",
+  "eyes": "#665744",
+  "skin": "#c49577",
+  "fabrics": [
+   "#CBD0B1",
+   "#A1A078",
+   "#798066",
+   "#675944"
+  ],
+  "name": "오스카",
+  "work": "유리 장인 출신 인간 관광객",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-17": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#3b2630",
+  "eyes": "#643e3e",
+  "skin": "#9d5a42",
+  "fabrics": [
+   "#A4653F",
+   "#9F9C76",
+   "#A3A88A",
+   "#754839"
+  ],
+  "name": "펠라",
+  "work": "혼자 휴가 온 인간 관광객",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-18": {
+  "sex": "male",
+  "age": "young",
+  "race": "elf",
+  "hair": "#406b8b",
+  "eyes": "#466f85",
+  "skin": "#e2ad95",
+  "fabrics": [
+   "#5C9B9B",
+   "#D5C2A0",
+   "#A49B7E",
+   "#6F6156"
+  ],
+  "name": "네온",
+  "work": "야간 관측을 예약한 엘프 관광객",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-19": {
+  "sex": "female",
+  "age": "elder",
+  "race": "human",
+  "hair": "#bdb0a3",
+  "eyes": "#685f56",
+  "skin": "#d2a88a",
+  "fabrics": [
+   "#A97079",
+   "#CFB193",
+   "#B29C7D",
+   "#6F5A4A"
+  ],
+  "name": "베르나",
+  "work": "해변 산책을 온 인간 관광객",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-20": {
+  "sex": "male",
+  "age": "adult",
+  "race": "elf",
+  "hair": "#b06648",
+  "eyes": "#6f6755",
+  "skin": "#d6a880",
+  "fabrics": [
+   "#BC7F65",
+   "#C8AB84",
+   "#7F8791",
+   "#725746"
+  ],
+  "name": "카엘",
+  "work": "연락선을 타고 온 엘프 관광객",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R03-21": {
+  "sex": "male",
+  "age": "elder",
+  "race": "dwarf",
+  "hair": "#9d9490",
+  "eyes": "#675340",
+  "skin": "#b88767",
+  "fabrics": [
+   "#AC9A67",
+   "#C2A875",
+   "#705747",
+   "#5C4235"
+  ],
+  "name": "토빈",
+  "work": "설원 공방에서 온 드워프 관광객",
+  "region": "엘프 리조트",
+  "faction": ""
+ },
+ "R04-18": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#292b39",
+  "eyes": "#615773",
+  "skin": "#ecc2a4",
+  "fabrics": [
+   "#D4C7AD",
+   "#53556A",
+   "#626476",
+   "#575063"
+  ],
+  "name": "제갈설진",
+  "work": "제갈세가 여성 기문진 설계자",
+  "region": "무림",
+  "faction": "제갈세가"
+ },
+ "R04-19": {
+  "sex": "female",
+  "age": "adult",
+  "race": "human",
+  "hair": "#352832",
+  "eyes": "#654a54",
+  "skin": "#e4af92",
+  "fabrics": [
+   "#79495E",
+   "#8E8B5F",
+   "#434634",
+   "#594437"
+  ],
+  "name": "당서린",
+  "work": "사천당문 여성 행의",
+  "region": "무림",
+  "faction": "사천당문"
+ },
+ "R04-20": {
+  "sex": "male",
+  "age": "young",
+  "race": "human",
+  "hair": "#44312c",
+  "eyes": "#684638",
+  "skin": "#b78264",
+  "fabrics": [
+   "#414862",
+   "#B59874",
+   "#776953",
+   "#5F4939"
+  ],
+  "name": "소칠",
+  "work": "개방 구호·정보 연락책",
+  "region": "무림",
+  "faction": "개방"
+ }
+}

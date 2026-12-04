@@ -62,7 +62,7 @@ void AICPlayerController::ExecuteUI(const FString& Command,int32 Index)
         if(Command==TEXT("Use"))BeginItem(Item.ItemID);
         else if(Command==TEXT("Equip"))Inventory->Equip(SelectedBag);
         else if(Command==TEXT("Enhance"))
-        {if(Menu!=TEXT("Craft")||ActiveStation!=TEXT("Forge"))ShowLocalized(ICText::Get(TEXT("Native_c9f617feea22")));else{Inventory->EnhanceEquipment(SelectedBag,Gold);FlushWorldState();}}
+            ShowLocalized(NSLOCTEXT("ICEnhance","CraftReplacement","제작대에서 상위 무기를 새로 만들 수 있습니다."));
         else if(Command==TEXT("Lock"))Inventory->ToggleLock(SelectedBag);
         else if(Command==TEXT("Discard"))Inventory->Discard(SelectedBag);
         else if(Command==TEXT("Split"))Inventory->SplitStack(SelectedBag,Item.Count/2);

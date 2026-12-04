@@ -22,11 +22,12 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Chest") FRotator OpenRotation=FRotator(0,0,-105);
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Chest",meta=(ClampMin="0.1")) float AnimationSeconds=.7f;
     UFUNCTION(BlueprintPure,Category="Chest") float GetOpenAmount() const{return OpenAmount;}
-    bool OpenForPlayer(AICPlayerController* Player,FName Container,bool Home);
+    bool OpenForPlayer(AICPlayerController* Player,FName Container,bool Home,bool bCollectDirectly = false);
     UFUNCTION(BlueprintCallable,Category="Chest") void CloseChest();
 private:
     float OpenAmount=0;
     bool bOpening=false,bWaitingForUI=false;
+    bool bDirectCollection = false;
     FName ContainerID;
     bool bHome=false;
     TWeakObjectPtr<AICPlayerController> PendingPlayer;

@@ -11,6 +11,8 @@ class USkeletalMesh;
 class UWorld;
 class UICCharacterAnimationProfile;
 class AICEnemyBase;
+class AICPlayerHouse;
+class UStaticMesh;
 
 UCLASS()
 class ISEKAICLASS_API UICCharacterSetupLibrary : public UBlueprintFunctionLibrary
@@ -25,7 +27,7 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UAnimMontage* CreateActionMontage(const FString& Path, UAnimSequence* Sequence, bool bCombatNotify);
     /** Life action montage: one DefaultSlot segment and one composite section per clip, in order.
      *  Sections link Start->Loop->...; LoopSection links to itself so the Start clip never replays while looping. */
-    UFUNCTION(BlueprintCallable, Category="IC|Editor") static UAnimMontage* CreateSectionedMontage(const FString& Path, const TArray<UAnimSequence*>& Sequences, const TArray<FName>& SectionNames, FName LoopSection, float BlendIn=0.2f, float BlendOut=0.25f, float PlayRate=1.f);
+    UFUNCTION(BlueprintCallable, Category="IC|Editor") static UAnimMontage* CreateSectionedMontage(const FString& Path, const TArray<UAnimSequence*>& Sequences, const TArray<FName>& SectionNames, FName LoopSection, float BlendIn=0.2f, float BlendOut=0.25f, float PlayRate=1.f, float FirstSectionPlayRate=0.f);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UAnimMontage* CreateNormalAttackMontage(const FString& Path,UAnimSequence* Sequence,float HitTime,bool bProjectile);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UAnimMontage* CreateWeaponTransitionMontage(const FString& Path, UAnimSequence* Sequence, bool bDraw, float VisibilityFraction=0.55f);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool PrepareTestNavigation(UWorld* World);
@@ -44,6 +46,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool CalibrateImportedNPC(USkeletalMesh* Mesh, UICCharacterAnimationProfile* Profile);
     /** Start a PIE-only visual review with an isolated save namespace. */
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool PrepareLiveCharacterReview(UWorld* World);
+    UFUNCTION(BlueprintCallable, Category="IC|Editor",meta=(DevelopmentOnly)) static AICPlayerHouse* PrepareHousingWalkthrough(UWorld* World,FName Theme);
+    UFUNCTION(BlueprintPure, Category="IC|Editor",meta=(DevelopmentOnly)) static AActor* GetHousingReviewPiece(AICPlayerHouse* House,FName Kind);
+    UFUNCTION(BlueprintPure, Category="IC|Editor",meta=(DevelopmentOnly)) static FVector MeasureHousingStair(UStaticMesh* Mesh);
+    UFUNCTION(BlueprintCallable, Category="IC|Editor",meta=(DevelopmentOnly)) static bool PreserveHousingSourceMesh(UStaticMesh* Mesh);
     /** Spawn a normal monster at an isolated PIE review origin without saving map assets. */
     UFUNCTION(BlueprintCallable, Category="IC|Editor",meta=(DevelopmentOnly)) static AICEnemyBase* SpawnLiveReviewEnemy(UWorld* World,FVector Origin);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool BeginMonsterTestReview();

@@ -1,0 +1,206 @@
+﻿종류,지역 또는 직업,시트 표기명,프로젝트 원본 에셋,참고,원본 미리보기
+채집,R01,길목가지풀,/Game/IsekaiClass/World/SampleLevel/PureNature_Meadows/Models/Plants/Meshes/SM_FlowerMeadow1,,전부 있음
+채집,R01,해질풀꽃,/Game/IsekaiClass/World/SampleLevel/PureNature_Meadows/Models/Plants/Meshes/SM_FlowerMeadow3,,전부 있음
+채집,R01,남빛갓버섯,/Game/IsekaiClass/World/SampleLevel/PureNature_Meadows/Models/Mushroom/Meshes/SM_Mushroom2,,전부 있음
+채집,R01,밤등버섯,/Game/IsekaiClass/World/SampleLevel/PureNature_Meadows/Models/Mushroom/Meshes/SM_Mushroom5,,전부 있음
+채집,R01,물실갈대,/Game/IsekaiClass/World/SampleLevel/PureNature_Meadows/Models/Plants/Meshes/SM_Reeds,,전부 있음
+채집,R01,산마당 노랑꽃,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Flowers/SM_Farm_Yellow_Plant_02,,전부 있음
+광물,R01,마을길 수정,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone1_Cluster_A | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone2,형상과 재질 조합 후보,전부 있음
+광물,R01,낡은돌 금맥,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone2_Cluster_B | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone4,형상과 재질 조합 후보,전부 있음
+낚시,R01,붉은눈 여울피라미,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/red_eye_fish_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/red_eye_fish_col3_T,낚시 지점은 물가 후보,전부 있음
+낚시,R01,마을줄무늬농어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/perch_fish_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/perch_fish_col8_T,낚시 지점은 물가 후보,전부 있음
+낚시,R01,저녁검은눈,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/black_redeye_fish_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/black_redeye_fish_col20_T,낚시 지점은 물가 후보,전부 있음
+필드 드래곤,R01,고운밀 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_16,,전부 있음
+필드 드래곤,R01,숲단추 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_27,,전부 있음
+필드 드래곤,R01,자줏잎 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_52,,전부 있음
+필드 드래곤,R01,나무구슬 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_20,,전부 있음
+필드 드래곤,R01,들꽃눈 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_102,,전부 있음
+채집,FARM,볕단풀,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Flowers/SM_Farm_Yellow_Plant_Patch_01,,전부 있음
+채집,FARM,바람마디꽃,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Flowers/SM_Farm_Flower_Patch_Stem_01,,전부 있음
+채집,FARM,마른꽃깃,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Flowers/SM_Farm_Flower_Patch_Stem_03,,전부 있음
+채집,FARM,작업마당 갓버섯,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Props/LogsMushrooms/SM_Farm_Mushroom_06,,전부 있음
+채집,FARM,밭둑잎,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Grass/SM_Farm_GrassTall_01,,전부 있음
+채집,FARM,바구니열매,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Berries/SM_Farm_Strawberry_Berries,,전부 있음
+광물,FARM,흙벽 황정,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone3_Cluster_A | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone6,형상과 재질 조합 후보,전부 있음
+광물,FARM,이랑 녹맥석,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone4_Cluster_B | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone1_Tiled,형상과 재질 조합 후보,전부 있음
+낚시,FARM,볕들녘 잉어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/carp_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/carp_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,FARM,흙빛 둠벙어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/oreochromis_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/oreochromis_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,FARM,금동눈 모래어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/gold_redeye_fish_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/gold_redeye_col20_T,낚시 지점은 물가 후보,전부 있음
+필드 드래곤,FARM,여문이삭 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_42,,전부 있음
+필드 드래곤,FARM,볕자리 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_57,,전부 있음
+필드 드래곤,FARM,초록씨앗 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_95,,전부 있음
+필드 드래곤,FARM,삽머리 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_135,,전부 있음
+필드 드래곤,FARM,흙낟알 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_143,,전부 있음
+채집,R02,성문꽃,/Game/IsekaiClass/World/SampleLevel/Medieval_Castle/meshes/plants/SM_flower_01,,전부 있음
+채집,R02,창고뜰 약초,/Game/IsekaiClass/World/SampleLevel/Medieval_Castle/meshes/plants/SM_bush_04,,전부 있음
+채집,R02,남문 갈대순,/Game/IsekaiClass/World/SampleLevel/Medieval_Castle/meshes/plants/SM_reed_02,,전부 있음
+채집,R02,약속정원 꽃송이,/Game/IsekaiClass/World/SampleLevel/Garden_Flowers_Pack/Static_Meshes/Sm_Style_Flowers_18,,전부 있음
+채집,R02,담장흔들꽃,/Game/IsekaiClass/World/SampleLevel/Garden_Flowers_Pack/Static_Meshes/Sm_Style_Flowers_24,,전부 있음
+광물,R02,성벽 첨정석,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone5_Cluster_A | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone5,형상과 재질 조합 후보,전부 있음
+광물,R02,적새 인장석,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone6_Cluster_A | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone3_Tiled,형상과 재질 조합 후보,전부 있음
+낚시,R02,성문비단잉어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/koi_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/koi_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,R02,장밋빛 성어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/rainbow_cichlid_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/rainbow_cichlid_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,R02,남벽점무늬어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/trewavas_cichlid_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/trewavas_cichlid_col20_T,낚시 지점은 물가 후보,전부 있음
+필드 드래곤,R02,창고인장 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_48,,전부 있음
+필드 드래곤,R02,검은망루 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_49,,전부 있음
+필드 드래곤,R02,붉은밀랍 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_63,,전부 있음
+필드 드래곤,R02,문장발굽 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_71,,전부 있음
+필드 드래곤,R02,금장 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_99,,전부 있음
+채집,R03,파도흰꽃,/Game/IsekaiClass/World/SampleLevel/Zenscape_Island/Model/Plants/SM_Flower_White_03,,전부 있음
+채집,R03,조개분홍꽃,/Game/IsekaiClass/World/SampleLevel/Zenscape_Island/Model/Plants/SM_Flower_Pink_02,,전부 있음
+채집,R03,조수리본풀,/Game/IsekaiClass/World/SampleLevel/Zenscape_Island/Model/Plants/SM_Kelp_01,,전부 있음
+채집,R03,유리비늘해초,/Game/IsekaiClass/World/SampleLevel/Zenscape_Island/Model/Plants/SM_Kelp_03,,전부 있음
+채집,R03,잔물결 고사리,/Game/IsekaiClass/World/SampleLevel/PureNature_Islands/Models/Underwater/Meshes/SM_Ferneil2,,전부 있음
+채집,R03,파도에 밀려온 산호편,/Game/IsekaiClass/World/SampleLevel/Zenscape_Island/Model/Plants/SM_Coral_05,,전부 있음
+광물,R03,파도뿔 청정,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone1_Cluster_B | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone2_Tiled,형상과 재질 조합 후보,전부 있음
+광물,R03,푸른층 갯돌,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone2_Cluster_C | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone5_Tiled,형상과 재질 조합 후보,전부 있음
+낚시,R03,바람등 고등어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/mackerel_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/mackerel_col5_T,낚시 지점은 물가 후보,전부 있음
+낚시,R03,장창꼬치고기,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/barracuda_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/barracuda_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,R03,귤빛 줄무늬어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/clownfish_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/clownfish_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,R03,돛지느러미 해안어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/yellowtang_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/yellowtang_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,R03,날개비늘 만새기,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/mahi_mahi_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/mahi_mahi_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,R03,먼바다 점대구,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/atlantic_cod_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/atlantic_cod_col20_T,낚시 지점은 물가 후보,전부 있음
+필드 드래곤,R03,파란돛 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_13,,전부 있음
+필드 드래곤,R03,물비늘 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_41,,전부 있음
+필드 드래곤,R03,빛물살 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_70,,전부 있음
+필드 드래곤,R03,물결귀 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_100,,전부 있음
+필드 드래곤,R03,귤머리 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_126,,전부 있음
+채집,ELF,옛집창문 넝쿨,/Game/IsekaiClass/World/SampleLevel/Stylized_Ruins/meshes/plants/SM_vine_02,,전부 있음
+채집,ELF,풀린담 덩굴,/Game/IsekaiClass/World/SampleLevel/Stylized_Ruins/meshes/plants/SM_vine_06,,전부 있음
+채집,ELF,이사길 꽃가지,/Game/IsekaiClass/World/SampleLevel/Stylized_Ruins/meshes/plants/SM_bush_flower_01,,전부 있음
+채집,ELF,그늘쟁반버섯,/Game/IsekaiClass/World/SampleLevel/PureNature_FantasyForest/Models/Mushroom/Meshes/SM_BigMushroom_1_3,,전부 있음
+채집,ELF,빈터 이끼,/Game/IsekaiClass/World/SampleLevel/PureNature_FantasyForest/Models/Plants/Meshes/SM_GrassMoss,,전부 있음
+광물,ELF,유리 폐석,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone3_Cluster_B | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone4_Tiled,형상과 재질 조합 후보,전부 있음
+광물,ELF,옛뿌리 계문석,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone4_Cluster_C | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone1,형상과 재질 조합 후보,전부 있음
+낚시,ELF,옛집날개 나비고기,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/butterfly_fish_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/butterfly_fish_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,ELF,네눈 여밭어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/foureye_butterfly_fish_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/foureye_butterfly_fish_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,ELF,옛항로 흰기어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/moorish_idol_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/moorish_idol_col20_T,낚시 지점은 물가 후보,전부 있음
+필드 드래곤,ELF,잿잎 유령용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_33,,전부 있음
+필드 드래곤,ELF,빈대문 뿔용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_34,,전부 있음
+필드 드래곤,ELF,유물눈 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_75,,전부 있음
+필드 드래곤,ELF,이끼무늬 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_83,,전부 있음
+필드 드래곤,ELF,작은열쇠 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_113,,전부 있음
+채집,JGL,비바늘고사리,/Game/IsekaiClass/World/SampleLevel/PureNature_Jungle/Models/Plants/Meshes/SM_ThinFern1,,전부 있음
+채집,JGL,빗등고사리,/Game/IsekaiClass/World/SampleLevel/PureNature_Jungle/Models/Plants/Meshes/SM_ThinFern4,,전부 있음
+채집,JGL,지붕부채잎,/Game/IsekaiClass/World/SampleLevel/PureNature_Jungle/Models/Plants/Meshes/SM_BigFern1,,전부 있음
+채집,JGL,젖은골 풀섬유,/Game/IsekaiClass/World/SampleLevel/PureNature_Jungle/Models/Plants/Meshes/SM_Grass3,,전부 있음
+채집,JGL,심장덩굴잎,/Game/IsekaiClass/World/SampleLevel/PureNature_FantasyForest/Models/Ivy/Meshes/SM_IvyHeart04,,전부 있음
+채집,JGL,우림굴곡뿌리,/Game/IsekaiClass/World/SampleLevel/PureNature_FantasyForest/Models/Trees/Meshes/BigRoots/SM_BigRoots_2,,전부 있음
+채집,JGL,우레자국버섯,/Game/IsekaiClass/World/SampleLevel/PureNature_FantasyForest/Models/Mushroom/Meshes/SM_BigMushroom_2_5,,전부 있음
+광물,JGL,비갈래 정석,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone5_Cluster_B | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone6_Tiled,형상과 재질 조합 후보,전부 있음
+광물,JGL,고사리 옥맥,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone6_Cluster_B | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone1_Tiled,형상과 재질 조합 후보,전부 있음
+광물,JGL,우림 적갈정,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone1_Cluster_c | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone3,형상과 재질 조합 후보,전부 있음
+낚시,JGL,붉은등 거구어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/arapaima_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/arapaima_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,JGL,빗물칼니,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/piranha_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/piranha_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,JGL,공작눈 정글농어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/peacock_bass_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/peacock_bass_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,JGL,먹구름 메기,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/electric_catfish_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/electric_catfish_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,JGL,붉은원판어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/discus_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/discus_col20_T,낚시 지점은 물가 후보,전부 있음
+필드 드래곤,JGL,빗잎 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_51,,전부 있음
+필드 드래곤,JGL,풀빛창끝 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_81,,전부 있음
+필드 드래곤,JGL,수풀가면 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_91,,전부 있음
+필드 드래곤,JGL,우기눈 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_122,,전부 있음
+필드 드래곤,JGL,고목뿔 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_125,,전부 있음
+채집,R04,진우골 새잎,/Game/IsekaiClass/World/SampleLevel/PureNature_AsianValley/Models/Trees/Bush/BigBush1/SM_BigBush1,,전부 있음
+채집,R04,청깃 수풀순,/Game/IsekaiClass/World/SampleLevel/PureNature_AsianValley/Models/Trees/Bush/Bush3/SM_Bush3,,전부 있음
+채집,R04,계곡벼이삭,/Game/IsekaiClass/World/SampleLevel/PureNature_AsianValley/Models/Plants/SM_GrassRice,,전부 있음
+채집,R04,초행 매듭꽃,/Game/IsekaiClass/World/SampleLevel/Asian_Village/meshes/plants/SM_bush_flower_01,,전부 있음
+채집,R04,혼례담 꽃가지,/Game/IsekaiClass/World/SampleLevel/Asian_Village/meshes/plants/SM_bush_flower_02,,전부 있음
+채집,R04,매흔버섯,/Game/IsekaiClass/World/SampleLevel/PureNature_FantasyForest/Models/Mushroom/Meshes/SM_Mushroom4,,전부 있음
+광물,R04,골짜기 첨옥,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone2_Cluster_A | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone5,형상과 재질 조합 후보,전부 있음
+광물,R04,검집 마디광,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone3_Cluster_C | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone2,형상과 재질 조합 후보,전부 있음
+낚시,R04,청관 바위어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/frontosa_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/frontosa_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,R04,돌점 호위어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/nimbochromis_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/nimbochromis_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,R04,먹비늘 원판어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/discus_v2_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/discus_v2_col20_T,낚시 지점은 물가 후보,전부 있음
+필드 드래곤,R04,먹검 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_05,,전부 있음
+필드 드래곤,R04,자오뿔 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_43,,전부 있음
+필드 드래곤,R04,흰검집 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_65,,전부 있음
+필드 드래곤,R04,쌍매듭 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_85,,전부 있음
+필드 드래곤,R04,벼린끝 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_97,,전부 있음
+채집,SNW,눈턱 솔단,/Game/IsekaiClass/World/SampleLevel/Wildlands/MESH/SM_Bush_Pine,,전부 있음
+채집,SNW,동짓길 열매덤불,/Game/IsekaiClass/World/SampleLevel/Wildlands/MESH/SM_Barry_Bush,,전부 있음
+채집,SNW,서릿종꽃,/Game/IsekaiClass/World/SampleLevel/Wildlands/MESH/SM_Blu_Flower,,전부 있음
+채집,SNW,백설 흰꽃,/Game/IsekaiClass/World/SampleLevel/Wildlands/MESH/SM_White_Flower1,,전부 있음
+채집,SNW,잔서리버섯,/Game/IsekaiClass/World/SampleLevel/Wildlands/MESH/Mushrooms/SM_Single_Mushroom_White,,전부 있음
+채집,SNW,잿눈곁 버섯,/Game/IsekaiClass/World/SampleLevel/Wildlands/MESH/Mushrooms/SM_Mushrooms_Brown_White,,전부 있음
+광물,SNW,눈쐐기 빙정,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone4_Cluster_A | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone2_Tiled,형상과 재질 조합 후보,전부 있음
+광물,SNW,황맥 눈꽃석,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone5_Cluster_C | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone4,형상과 재질 조합 후보,전부 있음
+광물,SNW,고개벽 푸른정,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone6_Cluster_C | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone5_Tiled,형상과 재질 조합 후보,전부 있음
+낚시,SNW,서릿점 송어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/trout_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/trout_col20_T,낚시 지점은 물가 후보,전부 있음
+낚시,SNW,설원길 연어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/salmon_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/salmon_col13_T,낚시 지점은 물가 후보,전부 있음
+낚시,SNW,얼음그늘 창어,/Game/IsekaiClass/Life/Fishing/Underwater_life/Mesh/Skeletal_mesh/Animals/pike_rig_exp20_SK | /Game/IsekaiClass/Life/Fishing/Underwater_life/Textures/Animals/pike_col13_T,낚시 지점은 물가 후보,전부 있음
+필드 드래곤,SNW,고드름날개 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_22,,전부 있음
+필드 드래곤,SNW,눈감개 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_25,,전부 있음
+필드 드래곤,SNW,청서리뿔 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_53,,전부 있음
+필드 드래곤,SNW,얼음고리 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_140,,전부 있음
+필드 드래곤,SNW,하얀고갯길 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_154,,전부 있음
+채집,FINAL,봉석 녹빛담쟁이,/Game/IsekaiClass/World/SampleLevel/PureNature_FantasyForest/Models/Ivy/Meshes/SM_IvyHeart08,,전부 있음
+채집,FINAL,등불골 균사꽃,/Game/IsekaiClass/World/SampleLevel/PureNature_Redwood/Models/Plants/SM_FungiCoral_2,,전부 있음
+채집,FINAL,바깥문 뿌리편,/Game/IsekaiClass/World/SampleLevel/PureNature_FantasyForest/Models/Trees/Meshes/BigRoots/SM_BigRoots_1,,전부 있음
+광물,FINAL,봉석 적흠광,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone1_Cluster_A | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone3_Tiled,형상과 재질 조합 후보,전부 있음
+광물,FINAL,닫힌문 심층석,/Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Meshes/SM_Gemstone6_Cluster_C | /Game/IsekaiClass/Life/Mining/ShatterStone/StylizedGemstones/Materials/MI_Gemstone6,형상과 재질 조합 후보,전부 있음
+필드 드래곤,FINAL,봉석 먹빛용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_21,,전부 있음
+필드 드래곤,FINAL,밤바위 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_26,,전부 있음
+필드 드래곤,FINAL,구리뿔 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_38,,전부 있음
+필드 드래곤,FINAL,봉등뱀날개 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_105,,전부 있음
+필드 드래곤,FINAL,어둠고리 용,/Game/IsekaiClass/Enemy/SampleEnemies/MEGA_Tiny_Dragon/Blueprints/BP_DragonSD_152,,전부 있음
+농사,R01,산골 밀,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Seeds/SM_Farm_Seeds_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/GenericCrops/SM_Farm_Wheat_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/GenericCrops/SM_Farm_Wheat_02 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/GenericCrops/SM_Farm_Wheat_03 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/GenericCrops/SM_Farm_Wheat_04 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/GenericCrops/SM_Farm_Wheat_05,지역에서 씨앗을 얻어 플레이어 집 밭에 심는 작물,전부 있음
+농사,R01,고랑 딸기,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Seeds/SM_Farm_Seeds_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Berries/SM_Farm_Strawberry_Sprout | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Berries/SM_Farm_Strawberry_Plant | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Berries/SM_Farm_Strawberry_Flowers | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Berries/SM_Farm_Strawberry_Berries,지역에서 씨앗을 얻어 플레이어 집 밭에 심는 작물,전부 있음
+농사,FARM,들녘 당근,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Seeds/SM_Farm_Seeds_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Carrot_Plant_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Carrot_Plant_02 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Carrot_Plant_03 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Carrot_Plant_04 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Carrot_Plant_05 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Carrot_01,지역에서 씨앗을 얻어 플레이어 집 밭에 심는 작물,전부 있음
+농사,FARM,밭둑 비트,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Seeds/SM_Farm_Seeds_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Beetroot_Plant_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Beetroot_Plant_02 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Beetroot_Plant_03 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Beetroot_Plant_04 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Beetroot_Plant_05 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Beetroot_01,지역에서 씨앗을 얻어 플레이어 집 밭에 심는 작물,전부 있음
+농사,R02,영지 토마토,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Seeds/SM_Farm_Seeds_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Tomato_Plant_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Tomato_Plant_02 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Tomato_Plant_03 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Tomato_Plant_04 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Tomato_Plant_05,지역에서 씨앗을 얻어 플레이어 집 밭에 심는 작물,전부 있음
+농사,R02,성벽 해바라기,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Seeds/SM_Farm_Seeds_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/GenericCrops/SM_Farm_Sunflower_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/GenericCrops/SM_Farm_Sunflower_02 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/GenericCrops/SM_Farm_Sunflower_03 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/GenericCrops/SM_Farm_Sunflower_04 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/GenericCrops/SM_Farm_Sunflower_05,지역에서 씨앗을 얻어 플레이어 집 밭에 심는 작물,전부 있음
+농사,R03,바닷볕 수박,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Growable/Pumpkin/SM_Farm_GrowablePumpkinSeeds_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Growable/Watermellon/SM_Farm_GrowableWatermelonSeedling_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Growable/Watermellon/SM_Farm_GrowableWatermelonMedium_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Growable/Watermellon/SM_Farm_GrowableWatermelonGrown_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Growable/Watermellon/SM_Farm_GrowableWatermelonFruits_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Melons/Watermelon/SM_Farm_Watermelon_01,지역에서 씨앗을 얻어 플레이어 집 밭에 심는 작물,전부 있음
+농사,ELF,옛집 유채,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Seeds/SM_Farm_Seeds_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/GenericCrops/SM_Farm_Canola_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/GenericCrops/SM_Farm_Canola_02,지역에서 씨앗을 얻어 플레이어 집 밭에 심는 작물,전부 있음
+농사,JGL,우기호박,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Growable/Pumpkin/SM_Farm_GrowablePumpkinSeeds_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Growable/Pumpkin/SM_Farm_GrowablePumpkinSeedling_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Growable/Pumpkin/SM_Farm_GrowablePumpkinMedium_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Growable/Pumpkin/SM_Farm_GrowablePumpkinGrown_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Growable/Pumpkin/SM_Farm_GrowablePumpkinFruits_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Melons/Pumpkin/SM_Farm_Pumpkin_01,지역에서 씨앗을 얻어 플레이어 집 밭에 심는 작물,전부 있음
+농사,R04,계곡무,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Seeds/SM_Farm_Seeds_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Radish_Plant_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Radish_Plant_02 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Radish_Plant_03 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Radish_Plant_04 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Radish_Plant_05 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Radish_01,지역에서 씨앗을 얻어 플레이어 집 밭에 심는 작물,전부 있음
+농사,SNW,눈밭감자,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Seeds/SM_Farm_Seeds_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Potato_Plant_01 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Potato_Plant_02 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Potato_Plant_03 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Potato_Plant_04 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Potato_Plant_05 | /Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Vegetables/SM_Farm_Potato_01,지역에서 씨앗을 얻어 플레이어 집 밭에 심는 작물,전부 있음
+공동 축사,R01 / R04,닭,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Farm_Animals/Chicken/SK_Chicken,산골 마을 · 무림,전부 있음
+공동 축사,FARM,소,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Farm_Animals/Cow/SK_Cow,농사 마을,전부 있음
+공동 축사,R04,돼지,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Farm_Animals/Pig/SK_Pig,무림,전부 있음
+공동 축사,SNW,양,/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Farm_Animals/Sheep/SK_Sheep,드워프 설원 마을,전부 있음
+무기,검사,들길 장검,/Game/IsekaiClass/Items/Weapons/Swords/Ultimate_Sword_Pack_–_40_Low_Poly_Medieval___Fantasy_Swords___Game_Ready_PBR/Arming_Sword/StaticMeshes/Arming_Sword,,전부 있음
+무기,검사,영지 호위검,/Game/IsekaiClass/Items/Weapons/Swords/Ultimate_Sword_Pack_–_40_Low_Poly_Medieval___Fantasy_Swords___Game_Ready_PBR/Bastard_Sword/StaticMeshes/Bastard_Sword,,전부 있음
+무기,검사,무림 직검,/Game/IsekaiClass/Items/Weapons/Swords/Ultimate_Sword_Pack_–_40_Low_Poly_Medieval___Fantasy_Swords___Game_Ready_PBR/Jian/StaticMeshes/Jian,,전부 있음
+무기,검사,고갯길 외날도,/Game/IsekaiClass/Items/Weapons/Swords/Ultimate_Sword_Pack_–_40_Low_Poly_Medieval___Fantasy_Swords___Game_Ready_PBR/Dao/StaticMeshes/Dao,,전부 있음
+무기,검사,문장식 장검,/Game/IsekaiClass/Items/Weapons/Swords/Ultimate_Sword_Pack_–_40_Low_Poly_Medieval___Fantasy_Swords___Game_Ready_PBR/Royal_Sword/StaticMeshes/Royal_Sword,,전부 있음
+무기,검사,여로의 장검,/Game/IsekaiClass/Items/Weapons/Swords/Ultimate_Sword_Pack_–_40_Low_Poly_Medieval___Fantasy_Swords___Game_Ready_PBR/Longsword/StaticMeshes/Longsword,,전부 있음
+무기,검사,봉석 그림자도,/Game/IsekaiClass/Items/Weapons/Swords/Stylized_Elemental_Sword_Pack/Staticshes/Shadowveil_Saber,,전부 있음
+무기,검사,옛 해안검,/Game/IsekaiClass/Items/Weapons/Swords/Stylized_Elemental_Sword_Pack/Staticshes/Elven_Duskblade,,전부 있음
+무기,검사,서리턱 대검,/Game/IsekaiClass/Items/Weapons/Swords/Stylized_Elemental_Sword_Pack/Staticshes/Frostbite_Greatsword,,전부 있음
+무기,검사,회랑 세검,/Game/IsekaiClass/Items/Weapons/Swords/Ultimate_Sword_Pack_–_40_Low_Poly_Medieval___Fantasy_Swords___Game_Ready_PBR/Estoc/StaticMeshes/Estoc,,전부 있음
+무기,궁수,산골 짧은활,/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/Bow/StaticMeshes/Bow,,전부 있음
+무기,궁수,이랑 누름활,/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/Bow_2/StaticMeshes/Bow_2,,전부 있음
+무기,궁수,연무장 활,/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/Bow_3/StaticMeshes/Bow_3,,전부 있음
+무기,궁수,초소나뭇결 활,/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/Bow_5/StaticMeshes/Bow_5,,전부 있음
+무기,궁수,물결 짧은활,/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/Bow_6/StaticMeshes/Bow_6,,전부 있음
+무기,궁수,성문 사수활,/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/Royal_Bow/StaticMeshes/Royal_Bow,,전부 있음
+무기,궁수,리조트 유선궁,/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/elven_bow/StaticMeshes/elven_bow,,전부 있음
+무기,궁수,정글 매듭궁,/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/Tribal_Bow/StaticMeshes/Tribal_Bow,,전부 있음
+무기,궁수,수정 깃궁,/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/crystal_bow/StaticMeshes/crystal_bow,,전부 있음
+무기,궁수,설빙 각궁,/Game/IsekaiClass/Items/Weapons/Bows/Fantasy_Bow_Pack_–_15_Low_Poly_Stylized_Bows___Game_Ready___PBR/ice_crystal_bow/StaticMeshes/ice_crystal_bow,,전부 있음
+무기,마법사,별가루 홀,/Game/IsekaiClass/Items/Weapons/MagicStaves/Stylized_Magic_Staffs__FREE__-_RPG___Fantasy_Game_Assets/SM_Staff_01,,전부 있음
+무기,마법사,반달 초점봉,/Game/IsekaiClass/Items/Weapons/MagicStaves/Stylized_Magic_Staffs__FREE__-_RPG___Fantasy_Game_Assets/SM_Staff_02,,전부 있음
+무기,마법사,비축전 지팡이,/Game/IsekaiClass/Items/Weapons/MagicStaves/Stylized_Magic_Staffs__FREE__-_RPG___Fantasy_Game_Assets/SM_Staff_03,,전부 있음
+무기,마법사,길찾기 지팡이,/Game/IsekaiClass/Items/Weapons/MagicStaves/Stylized_Magic_Staffs__FREE__-_RPG___Fantasy_Game_Assets/SM_Staff_04,,전부 있음
+무기,마법사,옛가지 술봉,/Game/IsekaiClass/Items/Weapons/HealingWands/Fantasy_Magic_Staff_Pack_–_15_Low_Poly_Stylized_Game_Ready/Anciet_Staff/StaticMeshes/Anciet_Staff,,전부 있음
+무기,마법사,불씨 방랑봉,/Game/IsekaiClass/Items/Weapons/HealingWands/Fantasy_Magic_Staff_Pack_–_15_Low_Poly_Stylized_Game_Ready/Fire_Staff/StaticMeshes/Fire_Staff,,전부 있음
+무기,마법사,새뼈 각인봉,/Game/IsekaiClass/Items/Weapons/HealingWands/Fantasy_Magic_Staff_Pack_–_15_Low_Poly_Stylized_Game_Ready/bird_skull_staff/StaticMeshes/bird_skull_staff,,전부 있음
+무기,마법사,서릿결 촉매봉,/Game/IsekaiClass/Items/Weapons/HealingWands/Fantasy_Magic_Staff_Pack_–_15_Low_Poly_Stylized_Game_Ready/ice_crystal_staff/StaticMeshes/ice_crystal_staff,,전부 있음
+무기,마법사,검은별 시전봉,/Game/IsekaiClass/Items/Weapons/HealingWands/Fantasy_Magic_Staff_Pack_–_15_Low_Poly_Stylized_Game_Ready/dark_magical_staff_2/StaticMeshes/dark_magical_staff_2,,전부 있음
+무기,마법사,봉용전 그늘봉,/Game/IsekaiClass/Items/Weapons/HealingWands/Fantasy_Magic_Staff_Pack_–_15_Low_Poly_Stylized_Game_Ready/dark_staff/StaticMeshes/dark_staff,,전부 있음
+무기,힐러,따뜻한해 의식봉,/Game/IsekaiClass/Items/Weapons/HealingWands/Fantasy_Magic_Staff_Pack_–_15_Low_Poly_Stylized_Game_Ready/sun_staff/StaticMeshes/sun_staff,,전부 있음
+무기,힐러,손돌 치유봉,/Game/IsekaiClass/Items/Weapons/HealingWands/Fantasy_Magic_Staff_Pack_–_15_Low_Poly_Stylized_Game_Ready/Stone_staff/StaticMeshes/Stone_staff,,전부 있음
+무기,힐러,바다매듭 치유봉,/Game/IsekaiClass/Items/Weapons/HealingWands/Fantasy_Magic_Staff_Pack_–_15_Low_Poly_Stylized_Game_Ready/fantasy_staff/StaticMeshes/fantasy_staff,,전부 있음
+무기,힐러,빛장식 물결봉,/Game/IsekaiClass/Items/Weapons/HealingWands/Fantasy_Magic_Staff_Pack_–_15_Low_Poly_Stylized_Game_Ready/ornate_magic_staff/StaticMeshes/ornate_magic_staff,,전부 있음
+무기,힐러,심홍 침상봉,/Game/IsekaiClass/Items/Weapons/HealingWands/Fantasy_Magic_Staff_Pack_–_15_Low_Poly_Stylized_Game_Ready/dark_fantasy_staff_3/StaticMeshes/dark_fantasy_staff_3,,전부 있음
+무기,힐러,산뜻한수정 봉,/Game/IsekaiClass/Items/Weapons/HealingWands/Fantasy_Magic_Staff_Pack_–_15_Low_Poly_Stylized_Game_Ready/magic_crystal_staff/StaticMeshes/magic_crystal_staff,,전부 있음
+무기,힐러,쉼터 순환봉,/Game/IsekaiClass/Items/Weapons/HealingWands/Fantasy_Magic_Staff_Pack_–_15_Low_Poly_Stylized_Game_Ready/magic_staff_1/StaticMeshes/magic_staff_1,,전부 있음
+무기,힐러,긴숨 의식봉,/Game/IsekaiClass/Items/Weapons/HealingWands/Fantasy_Magic_Staff_Pack_–_15_Low_Poly_Stylized_Game_Ready/magic_staff_2/StaticMeshes/magic_staff_2,,전부 있음
+무기,힐러,새벽날개 봉,/Game/IsekaiClass/Items/Weapons/HealingWands/Fantasy_Magic_Staff_Pack_–_15_Low_Poly_Stylized_Game_Ready/angelic_staff/StaticMeshes/angelic_staff,,전부 있음
+무기,힐러,성벽 장례의식봉,/Game/IsekaiClass/Items/Weapons/MagicStaves/32_Fantasy_Spears_Pack_–_Low_Poly_Medieval___RPG_Weapons__Game_Ready_/Holy_Spear/StaticMeshes/Holy_Spear,,전부 있음
+보스,R02,성벽의 폭군,/Game/IsekaiClass/Enemy/SampleEnemies/FourEvilDragonsHP/Meshes/DragonTheUsurper/DragonTheUsurperSK,,전부 있음
+보스,R03,외해의 악몽,/Game/IsekaiClass/Enemy/SampleEnemies/FourEvilDragonsHP/Meshes/DragonTheNightmare/DragonTheNightmareSK,,전부 있음
+보스,JGL,우기의 공포룡,/Game/IsekaiClass/Enemy/SampleEnemies/FourEvilDragonsHP/Meshes/DragonTheTerrorBringer/DragonTheTerrorBringerSK,,전부 있음
+보스,R04,검은골의 포식룡,/Game/IsekaiClass/Enemy/SampleEnemies/FourEvilDragonsHP/Meshes/DrangonTheSoulEater/DragonTheSoulEaterSK,,전부 있음
+보스,FINAL,광룡 · 검정 팔레트,/Game/IsekaiClass/Enemy/SampleEnemies/FourEvilDragonsPBR/Meshes/DragonTheUsurper/DragonTheUsurperSK | /Game/IsekaiClass/Enemy/SampleEnemies/FourEvilDragonsPBR/Materials/DragonTheUsurper/BlackMat | /Game/IsekaiClass/Enemy/SampleEnemies/FourEvilDragonsPBR/Textures/DragonTheUsurper/Dark/Dark_BCTex,팔레트 적용 전 원본 미리보기,전부 있음
+보스,FINAL,??? · 진엔딩 제작용 표기,/Game/IsekaiClass/Enemy/SampleEnemies/ParagonSevarog/Characters/Heroes/Sevarog/Meshes/Sevarog,,전부 있음
