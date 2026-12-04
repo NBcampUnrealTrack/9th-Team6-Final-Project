@@ -178,7 +178,9 @@ void UICSpawnSubsystem::RefreshSpawns()
         if(Party)Wanted=Reserved||(!Stored->IsDowned()&&(FindCharacter(ID)||FindSafePartyPlacement(ID,Position)));
         else
         {
-            const FName RequiredAnchor=Stored&&!Stored->CurrentAnchorID.IsNone()?Stored->CurrentAnchorID:Row->InitialAnchorID;
+            const bool bFixedPlacement = Row->ScheduleID.IsNone() && Row->ScheduleStateTree.IsNull();
+            const FName RequiredAnchor = !bFixedPlacement && Stored && !Stored->CurrentAnchorID.IsNone()
+                ? Stored->CurrentAnchorID : Row->InitialAnchorID;
             Wanted=ResolveLoadedAnchor(RequiredAnchor,Position);
             if(!Wanted)
             {

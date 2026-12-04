@@ -117,7 +117,10 @@ bool AICNPCBase::InitializeNPC(FName ID)
     if(!WorldState()->EnsureCharacter(ID,Kind))return false;
 
 
-    auto State=WorldState()->GetSnapshot(ID);const FName AnchorID=!State.CurrentAnchorID.IsNone()?State.CurrentAnchorID:NPC->InitialAnchorID;
+    auto State=WorldState()->GetSnapshot(ID);
+    const bool bFixedPlacement = NPC->ScheduleID.IsNone() && NPC->ScheduleStateTree.IsNull();
+    const FName AnchorID = !bFixedPlacement && !State.CurrentAnchorID.IsNone()
+        ? State.CurrentAnchorID : NPC->InitialAnchorID;
     if(State.Mode==EICCharacterMode::Scheduled&&!AnchorID.IsNone())if(auto* Spawns=GetWorld()->GetSubsystem<UICSpawnSubsystem>())
     {
         FTransform AnchorTransform;

@@ -113,11 +113,12 @@ namespace ICDefinitionValidation
                 Check.Add(TEXT("Relationship"), TEXT("Background NPCs cannot have affinity, gifts or an ending target role."));
             Check.Require(!Row.RegionID.IsNone(), TEXT("RegionID"), TEXT("NPC region must be assigned."));
             Check.Require(!Row.InitialAnchorID.IsNone(), TEXT("InitialAnchorID"), TEXT("NPC initial placement requires a stable anchor."));
-            Check.Require(!Row.ScheduleID.IsNone(), TEXT("ScheduleID"), TEXT("NPC daily activities require a schedule definition."));
+            const bool bUsesSchedule = !Row.ScheduleID.IsNone() || !Row.ScheduleStateTree.IsNull();
+            if (bUsesSchedule) Check.Require(!Row.ScheduleID.IsNone(), TEXT("ScheduleID"), TEXT("NPC daily activities require a schedule definition."));
             Check.Require(Row.DialogueIDs.Num() > 0, TEXT("DialogueIDs"), TEXT("NPCs need at least a dialogue or reusable background dialogue template."));
             Check.UniqueIDs(Row.DialogueIDs, TEXT("DialogueIDs"));
             Check.UniqueIDs(Row.ServiceIDs, TEXT("ServiceIDs"));
-            if (Row.Type != EICNPCType::Background) Check.Require(!Row.HomeID.IsNone(), TEXT("HomeID"), TEXT("Recruitable/resident NPCs require their home definition."));
+            if (bUsesSchedule && Row.Type != EICNPCType::Background) Check.Require(!Row.HomeID.IsNone(), TEXT("HomeID"), TEXT("Scheduled recruitable/resident NPCs require their home definition."));
             if (Row.InitialAffinity < 0 || Row.InitialAffinity > 500) Check.Add(TEXT("InitialAffinity"), TEXT("Affinity must be an integer from 0 to 500."));
             if (bComplete)
             {
