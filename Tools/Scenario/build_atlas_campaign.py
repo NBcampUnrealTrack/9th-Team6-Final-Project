@@ -683,7 +683,6 @@ def publish():
         content = content.replace('  <script defer src="atlas-campaign-view.js"></script>',
                                   '  <script defer src="atlas-opening.js"></script>\n'
                                   '  <script defer src="atlas-campaign-view.js"></script>')
-    content = content.replace('href="#production/farm" data-group="life"', 'href="#production/journal" data-group="life"')
     if content != original:
         index.write_text(content, encoding='utf-8')
     app = DIST / 'app.js'
@@ -695,9 +694,9 @@ def publish():
         content = content.replace("world:[['world','전체 지도']]", "world:[['world','전체 지도'],['world/quests','퀘스트 지도'],['world/life','생활 지도']]")
         content = content.replace("story:[['plan','스토리']]", "story:[['plan','프롤로그'],['story/questbook','퀘스트 1,500개'],['story/cinematics','시네마틱']]")
         content = content.replace("characters:[['npc','캐릭터']]", "characters:[['npc','캐릭터 설정']]")
-        content = content.replace("interface:[['game-ui','시안']]", "interface:[['game-ui','UI 개편'],['game-ui/preview','기존 시안']]")
+        content = content.replace("interface:[['game-ui','시안']]", "interface:[['game-ui','UI 시안'],['game-ui/guide','구현 기준']]")
         content = content.replace("Object.entries(window.ATLAS_LIFE_REBUILD.tracks).map(", "Object.entries(window.ATLAS_LIFE_REBUILD.tracks).filter(([id])=>id!=='alchemy').map(")
-        content = content.replace("['production/build','건축']]", "['production/build','건축'],['production/achievements','업적']]")
+        content = content.replace("['production/build','건축']]", "['production/build','건축'],['production/journal','생활 수첩'],['production/achievements','업적']]")
         content = content.replace("combat:[['combat/field','지역 난이도']", "combat:[['combat/design','성장·배치'],['combat/field','지역 난이도']")
         content = re.sub(r"^    if\(which==='content-plan'.*\n", '', content, flags=re.M)
         content = content.replace("'content-plan':()=>window.renderAtlasContentPlan(view,detail,clean),", '')
@@ -706,13 +705,12 @@ def publish():
         content = content.replace(marker, "    const route=window.ICAtlasCampaign.resolve(which,detail,zone,topic,entry);\n"
                                   "    if(route){\n"
                                   "      setAtlasNavigation(which,detail,route.active);\n"
-                                  "      window.ICAtlasCampaign.render(view,route);\n"
+                                  "      window.ICAtlasCampaign.render(view,route,skillPlayback);\n"
                                   "      return;\n"
                                   "    }\n" + marker, 1)
         assert 'ATLAS_CONTENT_PLAN' not in content
     content = content.replace("['world/life','생활 지도']]", "['world/life','생활 지도'],['world/treasure/R01','보물 지도']]")
     content = content.replace("story:[['plan','프롤로그']", "story:[['plan','오프닝 플레이']")
-    content = content.replace("life:[['production/grades'", "life:[['production/journal','생활 수첩'],['production/grades'")
     content = content.replace("['world/treasure/R01','보물 지도']", "['world/treasure','보물 지도']")
     if content != original:
         app.write_text(content, encoding='utf-8')

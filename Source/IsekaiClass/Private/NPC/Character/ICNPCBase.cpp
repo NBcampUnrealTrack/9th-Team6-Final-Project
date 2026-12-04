@@ -112,7 +112,7 @@ bool AICNPCBase::InitializeNPC(FName ID)
 {
     if (bInitialized) return NPCDefinitionID == ID;
     IC_TRACE_FUNCTION();auto* D=GetGameInstance()?GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>():nullptr;FICDefinitionResult R;
-    const auto* NPC=D?D->Find<FICNPCRow>(ID,R):nullptr;if(!NPC||!WorldState())return false;
+    const auto* NPC=D?D->Find<FICNPCRow>(ID,R):nullptr;if(!NPC||NPC->InitialAnchorID.IsNone()||!WorldState())return false;
     const auto Kind=static_cast<EICCharacterKind>(static_cast<int32>(NPC->Type)+1);
     if(!WorldState()->EnsureCharacter(ID,Kind))return false;
 

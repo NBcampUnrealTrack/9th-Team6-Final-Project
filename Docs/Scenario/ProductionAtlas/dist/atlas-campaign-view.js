@@ -56,16 +56,15 @@
     if (tab === 'world' && detail === 'journey') return {key:'journey',active:'world/quests',selection:zone};
     if (tab === 'world' && ['quests','life'].includes(detail)) return {key:'map', active:'world/' + detail,
       mode:detail, region:normalizedRegion(zone), selection:topic, layer:entry};
-    if (tab === 'combat' && detail === 'design') return {key:'combat', active:'combat/design'};
-    if (tab === 'game-ui' && !detail) return {key:'interface', active:'game-ui'};
-    if (tab === 'skills') return {key:'skills', active:'skills'};
-    if (['production','recipes','icons'].includes(tab)) {
+    if (tab === 'combat' && detail === 'design') return {key:'combat', active:'combat/design', clip:zone};
+    if (tab === 'game-ui' && detail === 'guide') return {key:'interface', active:'game-ui/guide'};
+    if (tab === 'skills' && detail === 'guide') return {key:'skills', active:'skills', clip:zone};
+    if (tab === 'production') {
       if (detail === 'journal') return {key:'journal',active:'production/journal'};
-      const legacy = {crop:'farm', ore:'mine', food:'cook', assets:'gather', alchemy:'cook'};
-      const track = tab === 'recipes' ? (detail === 'food' ? 'cook' : 'craft') :
-        tab === 'icons' ? 'farm' : (legacy[detail] ?? detail ?? 'farm');
-      const id = [...Object.keys(tracks),'grades','build','achievements'].includes(track) ? track : 'farm';
-      return {key:'life', active:'production/' + id, id, region:normalizedRegion(zone)};
+      if (detail === 'achievements') return {key:'life',active:'production/achievements',id:'achievements'};
+      if (detail === 'rules' && [...Object.keys(tracks),'grades','build'].includes(zone)) {
+        return {key:'life',active:'production/' + zone,id:zone,region:normalizedRegion(topic)};
+      }
     }
     return null;
   }
@@ -407,10 +406,11 @@
       ])) + stationDesign('build');
     if (id === 'craft' || id === 'sew' || id === 'wood' || id === 'gem' || id === 'cook') content += stationDesign(id);
     if (id === 'craft') content += regionalCraft() + article('<h3>현재 설비·장비 원본</h3>' + showRecipes(data.life.recipes.filter(row => row.type === 'Craft')));
-    root.innerHTML = title(direct,region ? regionName(region) : '',link(jump,'생활 지도') + link('production/grades','등급·비용')) +
+    const gallery = id === 'achievements' ? '' : link('production/' + id + (region ? '/' + region : ''),'사진·제작 화면');
+    root.innerHTML = title(direct,region ? regionName(region) : '',gallery + link(jump,'생활 지도') + link('production/rules/grades','등급·비용')) +
       (filterable ? '<div class="atlas-controls">' + select('atlas-life-region','지역',regionOptions.filter(option => option[0] !== 'VOID'),region ?? '') + '</div>' : '') +
       (id === 'grades' ? '' : rules(id)) + content;
-    if (filterable) form('atlas-life-region').onchange = event => {location.hash = '#production/' + id + '/' + event.target.value;};
+    if (filterable) form('atlas-life-region').onchange = event => {location.hash = '#production/rules/' + id + '/' + event.target.value;};
     if (id === 'cook') bindCookCalculator();
   }
 
@@ -430,11 +430,64 @@
       [region + ' ' + regionName(region),name,station,materials,work,saleLadder(Number(sale)),use])));
   }
 
-  function renderCombat(root, skills) {
+  function renderSkillVideo(container, route, playbackIndex) {
+    const clips = window.SKILL_VIDEO_REVIEW ?? [];
+    if (!clips.length) return;
+    const groupLabel = clip => ({S:'전용기',F:'반친구 전용기'})[clip.group] ??
+      (clip.role === '생활 버프' ? '생활 버프' : '일반 공격');
+    const groups = Object.groupBy(clips,groupLabel);
+    const options = ['일반 공격','전용기','반친구 전용기','생활 버프'].filter(label => groups[label]).map(label =>
+      '<optgroup label="' + esc(label) + '">' + groups[label].map(clip =>
+        '<option value="' + esc(clip.id) + '">' + esc(clip.id + ' · ' + clip.title) + '</option>'
+      ).join('') + '</optgroup>').join('');
+    container.innerHTML =
+      '<section class="atlas-card atlas-skill-video" aria-labelledby="atlas-skill-video-heading">' +
+      '<h3 id="atlas-skill-video-heading">스킬 영상 <small>' + clips.length + '개</small></h3>' +
+      '<div class="atlas-layout"><div><video controls playsinline preload="auto" aria-label="스킬 시연 영상"></video>' +
+      '<p class="atlas-skill-video-error" role="status" hidden>영상이 재생되지 않으면 영상 파일을 직접 열어 주세요.</p></div>' +
+      '<div class="atlas-skill-video-info"><label for="atlas-skill-clip">스킬 선택</label>' +
+      '<select id="atlas-skill-clip">' + options + '</select>' +
+      '<div class="atlas-skill-caption" aria-live="polite"></div>' +
+      '<a class="atlas-skill-file" target="_blank" rel="noopener">영상 파일 열기</a></div></div></section>';
+    const media = container.querySelector('video');
+    const selector = container.querySelector('select');
+    const caption = container.querySelector('.atlas-skill-caption');
+    const file = container.querySelector('.atlas-skill-file');
+    const error = container.querySelector('.atlas-skill-video-error');
+    const byId = new Map(clips.map(clip => [clip.id,clip]));
+    const initial = byId.get(route.clip) ?? byId.get('S01') ?? clips[0];
+    function showClip(clip) {
+      const url = new URL(clip.file,playbackIndex).href;
+      selector.value = clip.id;
+      error.hidden = true;
+      media.setAttribute('aria-label',clip.title + ' 시연 영상');
+      media.src = url;
+      file.href = url;
+      const statuses = clip.status.map(status =>
+        '<li><img class="atlas-item-icon" src="status-icons/' + esc(status.icon) + '.png" alt=""> ' +
+        esc(status.name + ' · ' + status.time) + '</li>').join('');
+      caption.innerHTML = '<h4><img class="atlas-item-icon" src="skill-icons/' + esc(clip.id) + '.png" alt=""> ' +
+        esc(clip.title) + '</h4>' + para(clip.family + ' · ' + clip.role) + para(clip.effect) +
+        describe([['대상',clip.target],['지속 시간',clip.duration],['재사용 대기',clip.cooldown]]) +
+        (statuses ? '<ul class="atlas-skill-status" aria-label="상태 효과">' + statuses + '</ul>' : '');
+    }
+    media.addEventListener('error',() => {error.hidden = false;});
+    selector.addEventListener('change',() => {
+      showClip(byId.get(selector.value));
+      const path = route.key === 'skills' ? '#skills/guide/' : '#combat/design/';
+      history.replaceState(null,'',path + selector.value);
+    });
+    showClip(initial);
+  }
+
+  function renderCombat(root, route, playbackIndex) {
+    const skills = route.key === 'skills';
     root.innerHTML = title(skills ? '스킬과 상태 효과' : '전투 성장과 배치','무기·요리·펫·지역 목표의 연결',
       link('combat/field','지역 난이도') + link('combat/boss','보스 목록') + link('combat/weapons','제작 무기') + link('combat/pets','펫 도감') +
-      link('world/life/R01/all/monster','R01 배치 지도')) + rules('combat') + (skills ? article('<h3>기술과 내성</h3>' +
+      link('world/life/R01/all/monster','R01 배치 지도')) + '<div class="atlas-skill-player"></div>' +
+      rules('combat') + (skills ? article('<h3>기술과 내성</h3>' +
       textTable(['기술','비용·쿨다운','효과','상대 패턴·대응 재료'],data.life.skills)) : rules('breed'));
+    renderSkillVideo(root.querySelector('.atlas-skill-player'),route,playbackIndex);
   }
 
   function caseRules(chapter) {
@@ -603,7 +656,7 @@
         '<ol>' + steps.map(([href,label]) => '<li>' + link(href,label) + '</li>').join('') + '</ol>')).join('') + '</div>';
   }
 
-  function render(node,route) {
+  function render(node,route,playbackIndex) {
     if (route.key === 'play') {
       node.innerHTML = '<main class="opening-player" aria-label="오프닝 플레이 미리보기"></main>';
       window.ICAtlasOpening.render(node.firstElementChild);
@@ -621,7 +674,7 @@
     if (route.key === 'journal') renderJournal(root);
     if (route.key === 'life') renderLife(root,route);
     if (route.key === 'interface') renderInterface(root);
-    if (route.key === 'combat' || route.key === 'skills') renderCombat(root,route.key === 'skills');
+    if (route.key === 'combat' || route.key === 'skills') renderCombat(root,route,playbackIndex);
   }
 
   window.ICAtlasCampaign = {resolve,render};

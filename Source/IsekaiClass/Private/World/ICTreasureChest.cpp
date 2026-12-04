@@ -12,6 +12,21 @@ AICTreasureChest::AICTreasureChest()
     InteractionText = NSLOCTEXT("ICTreasure", "Open", "보물상자 열기");
 }
 
+void AICTreasureChest::BeginPlay()
+{
+    Super::BeginPlay();
+    if (auto* State = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>() : nullptr)
+        State->OnWorldRestored.AddUniqueDynamic(this, &ThisClass::RefreshCollectedVisibility);
+    RefreshCollectedVisibility();
+}
+
+void AICTreasureChest::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (auto* State = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>() : nullptr)
+        State->OnWorldRestored.RemoveDynamic(this, &ThisClass::RefreshCollectedVisibility);
+    Super::EndPlay(EndPlayReason);
+}
+
 bool AICTreasureChest::IsOpened() const
 {
     const auto* State = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>() : nullptr;
@@ -20,18 +35,27 @@ bool AICTreasureChest::IsOpened() const
 
 FText AICTreasureChest::GetInteractionText() const
 {
-    return IsOpened() ? NSLOCTEXT("ICTreasure", "Opened", "열린 보물상자") : Super::GetInteractionText();
+    return IsOpened() ? FText::GetEmpty() : Super::GetInteractionText();
+}
+
+void AICTreasureChest::RefreshCollectedVisibility()
+{
+    const bool bCollected = IsOpened();
+    if (bCollected == bHiddenByCollection) return;
+    if (bCollected)
+    {
+        bHiddenBeforeCollection = IsHidden();
+        bCollisionBeforeCollection = GetActorEnableCollision();
+    }
+    bHiddenByCollection = bCollected;
+    SetActorHiddenInGame(bCollected || bHiddenBeforeCollection);
+    SetActorEnableCollision(!bCollected && bCollisionBeforeCollection);
 }
 
 bool AICTreasureChest::TryInteract_Implementation(AICPlayerController* Controller)
 {
     auto* State = Controller ? Controller->GetWorldState() : nullptr;
-    if (!State || !Controller->bCreated) return false;
-    if (IsOpened())
-    {
-        Controller->ShowLocalized(NSLOCTEXT("ICTreasure", "AlreadyOpened", "이미 연 보물상자예요."));
-        return true;
-    }
+    if (!State || !Controller->bCreated || State->HasOpenedTreasure(ChestID)) return false;
     const auto* Row = ICAtlas::Chest(ChestID);
     const auto* Reward = Row ? ICAtlas::ChestReward(Row->RewardID) : nullptr;
     if (!Row || !Reward || Row->Type != ChestType || !ICAtlas::Region(Row->RegionID))
@@ -64,6 +88,7 @@ bool AICTreasureChest::TryInteract_Implementation(AICPlayerController* Controlle
             NSLOCTEXT("ICTreasure", "KnownRecipe", "이미 알고 있는 조합법이에요. 상자는 도감에 기록했어요."));
     else Controller->ShowLocalized(NSLOCTEXT("ICTreasure", "Collected", "보물상자를 도감에 기록했어요."));
     OnChestOpened();
+    RefreshCollectedVisibility();
     Controller->AutoSavePlayer();
     return true;
 }

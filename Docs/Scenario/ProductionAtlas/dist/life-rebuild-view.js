@@ -47,6 +47,8 @@
   };
   const unsupported = message => tag('p', escape(message), 'life-rebuild-status');
 
+  const rulesLink = (track, region) => link('#production/rules/' + track + (region && region !== 'all' ? '/' + region : ''), '등급별 수치·레시피 보기');
+
   const regionBar = (track, selected) => tag('nav', ['all',...data.regions.map(region => region.id)].map(id =>
     '<a href="#production/' + track + (id === 'all' ? '' : '/' + id) + '"' +
     (id === selected ? ' aria-current="page"' : '') + '>' + (id === 'all' ? '전체 지역' : id) + '</a>').join(''), 'life-rebuild-regions');
@@ -104,7 +106,7 @@
         : '';
       const lava = waters.find(area => area.damagePerSecond);
       const hazard = lava ? tag('p', `플레이어가 용암에 닿으면 초당 HP ${lava.damagePerSecond.toLocaleString('ko-KR')} 감소`) : '';
-      return areaList + hazard + (guide ? tag('details', tag('summary','기존 낚시 데이터') + guide) : '');
+      return (guide ? tag('h4','어종 사진') + guide : '') + areaList + hazard;
     }
     if (key === 'cook') return rows(['요리','주방 단계','재료','작업 시간','회복'],region.foods.map(recipe =>
       [{label:recipe.name,icon:recipe.id.replace('RCP_','ITM_')},recipe.tier,recipe.ingredients.join(' · '),
@@ -166,7 +168,7 @@
 
   window.renderAtlasLifeRebuild = (target, track, selected) => {
     if (track === 'grades') {
-      target.innerHTML=tag('section',qualityView(),'life-rebuild');
+      target.innerHTML=tag('section',qualityView() + tag('p',rulesLink('grades')),'life-rebuild');
       return;
     }
     if (track === 'build') {
@@ -216,7 +218,8 @@
             tag('h4','테마 해금 도안') + displayRecipe(plan) + play + parts + otherParts,id);
         }))).join('');
       target.innerHTML=tag('section',tag('h2','건축') +
-        tag('p','건축 도안을 한 번 제작하면 테마 전용 부품과 벽 마감 제작법이 열립니다. 부품에 맞는 지역 판재를 사용합니다.') + original + galleries,'life-rebuild');
+        tag('p','건축 도안을 한 번 제작하면 테마 전용 부품과 벽 마감 제작법이 열립니다. 부품에 맞는 지역 판재를 사용합니다.') +
+        tag('p',rulesLink('build')) + original + galleries,'life-rebuild');
       return;
     }
     const id = Object.hasOwn(data.tracks,track) ? track : 'farm';
@@ -224,7 +227,8 @@
     const trackInfo = data.tracks[id];
     const gradeGuide = quality.activities.some(([activity])=>activity===id)
       ? tag('p',link('#production/grades','C~R 품질과 판매가 기준 보기')) : '';
-    const heading = tag('h2',escape(trackInfo.name)) + tag('p',escape(trackInfo.rule)) + gradeGuide + masteryView(id);
+    const heading = tag('h2',escape(trackInfo.name)) + tag('p',escape(trackInfo.rule)) +
+      tag('p',rulesLink(id,activeRegion)) + gradeGuide;
     let content = '';
     if (['farm','gather','mine','fish','cook','wood'].includes(id)) {
       content = regionBar(id, activeRegion) + data.regions.filter(region => activeRegion === 'all' || activeRegion === region.id).map(region => {
@@ -264,7 +268,9 @@
       cards([card('참나무 어항',installedFurniture('OakAquarium','참나무 어항') +
         text('사용','낚은 물고기를 선택해 어항 안에서 헤엄치는 모습을 봅니다.'), 'BP_NewHome_Aquarium')]) +
       tag('p',link('#combat/weapons','제작 무기 40종과 재료 보기') + ' · ' + link('#production/build','건축 부품과 테마 보기'));
-    target.innerHTML = tag('section', heading + content, 'life-rebuild');
+    const photosFirst = ['farm','gather','mine','fish','wood'].includes(id);
+    const mastery = masteryView(id);
+    target.innerHTML = tag('section', heading + (photosFirst ? content + mastery : mastery + content), 'life-rebuild');
   };
 
   window.renderAtlasRebuildCombat = (target, view) => {

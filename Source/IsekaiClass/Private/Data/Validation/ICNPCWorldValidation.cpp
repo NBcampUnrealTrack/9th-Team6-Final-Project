@@ -112,8 +112,8 @@ namespace ICDefinitionValidation
             if (Row.Type == EICNPCType::Background && (Row.InitialAffinity != 0 || Row.bEndingTarget || !Row.GiftPreferenceID.IsNone()))
                 Check.Add(TEXT("Relationship"), TEXT("Background NPCs cannot have affinity, gifts or an ending target role."));
             Check.Require(!Row.RegionID.IsNone(), TEXT("RegionID"), TEXT("NPC region must be assigned."));
-            Check.Require(!Row.InitialAnchorID.IsNone(), TEXT("InitialAnchorID"), TEXT("NPC initial placement requires a stable anchor."));
             const bool bUsesSchedule = !Row.ScheduleID.IsNone() || !Row.ScheduleStateTree.IsNull();
+            if (bUsesSchedule) Check.Require(!Row.InitialAnchorID.IsNone(), TEXT("InitialAnchorID"), TEXT("Scheduled NPCs need a stable initial anchor."));
             if (bUsesSchedule) Check.Require(!Row.ScheduleID.IsNone(), TEXT("ScheduleID"), TEXT("NPC daily activities require a schedule definition."));
             Check.Require(Row.DialogueIDs.Num() > 0, TEXT("DialogueIDs"), TEXT("NPCs need at least a dialogue or reusable background dialogue template."));
             Check.UniqueIDs(Row.DialogueIDs, TEXT("DialogueIDs"));

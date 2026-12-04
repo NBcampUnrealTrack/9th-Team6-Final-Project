@@ -20,4 +20,15 @@ public:
 
     virtual FText GetInteractionText() const override;
     virtual bool TryInteract_Implementation(AICPlayerController* Controller) override;
+
+protected:
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+private:
+    UFUNCTION() void RefreshCollectedVisibility();
+
+    bool bHiddenByCollection = false;
+    bool bHiddenBeforeCollection = false;
+    bool bCollisionBeforeCollection = true;
 };

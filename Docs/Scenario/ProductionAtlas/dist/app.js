@@ -75,8 +75,8 @@
     world:[['world','전체 지도'],['world/quests','퀘스트 지도'],['world/life','생활 지도'],['world/treasure','보물 지도']],
     story:[['plan','오프닝 플레이'],['story/questbook','퀘스트 1,500개'],['story/cinematics','시네마틱']],
     characters:[['npc','캐릭터 설정']],
-    interface:[['game-ui','UI 개편'],['game-ui/preview','기존 시안']],
-    life:[['production/journal','생활 수첩'],['production/grades','등급 기준'],...Object.entries(window.ATLAS_LIFE_REBUILD.tracks).filter(([id])=>id!=='alchemy').map(([id,{name}])=>[`production/${id}`,name]),['production/build','건축'],['production/achievements','업적']],
+    interface:[['game-ui','UI 시안'],['game-ui/guide','구현 기준']],
+    life:[['production/grades','등급 기준'],...Object.entries(window.ATLAS_LIFE_REBUILD.tracks).filter(([id])=>id!=='alchemy').map(([id,{name}])=>[`production/${id}`,name]),['production/build','건축'],['production/journal','생활 수첩'],['production/achievements','업적']],
     combat:[['combat/design','성장·배치'],['combat/field','지역 난이도'],['combat/monsters','일반 몬스터'],['combat/boss','보스'],
       ['combat/stats','스탯'],['combat/weapons','제작 무기'],['combat/pets','펫'],['skills','스킬']]
   };
@@ -862,8 +862,8 @@
     ]);
     const protagonistBuffs=skillPlan.skills.filter(s=>s.design.NPC);
     const coverage=skillPlan.sourceCoverage;
-    const playback=skillVideos.size?`<a class="link-btn" href="${skillPlayback}">스킬 100개 영상</a>`:'';
-    view.innerHTML=section('스킬 라이브러리','콘텐츠 드로어의 New_Skill/Library에서 번호별 AM 몽타주를 재생합니다.',playback+download('스킬 100종 목록 CSV','skill-library.csv'))
+    const playback=skillVideos.size?`<a class="link-btn" href="#combat/design">스킬 100개 영상</a>`:'';
+    view.innerHTML=section('스킬 라이브러리','콘텐츠 드로어의 New_Skill/Library에서 번호별 AM 몽타주를 재생합니다.',playback+'<a class="link-btn" href="#skills/guide">스킬 효과표</a>'+download('스킬 100종 목록 CSV','skill-library.csv'))
       +`<p class="note">생활 버프 40개 · 일반 공격 20개 · 전용기 ${counts.S}개 · 반친구 전용기 ${counts.F}개. 플레이어는 계열에 맞는 검·활·마법봉·완드를 장착하고 Q로 시전합니다.</p>`
       +`<p class="note">전용기 및 반친구 콤보 중 30개는 강화·약화·회복을 적용합니다. 순수 공격기는 10개입니다.</p>`
       +`<p class="note">파티 회복·강화의 마무리 효과는 실제 적용 대상마다 표시됩니다. 발밑 문양과 지속 효과는 각 대상의 위치를 기준으로 재생됩니다.</p>`
@@ -907,7 +907,7 @@
     else if(d.HitCoefficients)timing.push(['공격력 계수',clean(d.HitCoefficients)]);
     if(Number(d.TickPlaySeconds)>0)timing.push(['지속 효과 간격',`${n(d.TickPlaySeconds)}초`]);
     const thumbnail=video?`<img src="skill-icons/${clean(id)}.png" alt="" width="52" height="52" style="vertical-align:middle;margin-right:10px">`:'';
-    const playback=video?`<p><a class="link-btn" href="${skillPlayback}#${clean(id)}">이 스킬 영상 재생</a></p>`:'';
+    const playback=video?`<p><a class="link-btn" href="#combat/design/${clean(id)}">이 스킬 영상 재생</a></p>`:'';
     const detail=`<div class="tags">${tag(s.id,'solid')}${tag(skillGroup[s.group],'warm')}${tag(skillFamily[s.family])}</div><h2 class="detail-title">${thumbnail}${clean(s.title)}</h2>${playback}`;
     modalOpen('스킬 라이브러리',detail+`<p>${clean(d.Rule)}</p>`+defs(timing)+defs([
       ['새 몽타주',paths([s.montage])],['원본 시퀀스',paths(s.sourceAnimations)],
@@ -1361,11 +1361,11 @@ return `<section class="box cut-reference"><h3>의상·신발 제작 참고</h3>
     const route=window.ICAtlasCampaign.resolve(which,detail,zone,topic,entry);
     if(route){
       setAtlasNavigation(which,detail,route.active);
-      window.ICAtlasCampaign.render(view,route);
+      window.ICAtlasCampaign.render(view,route,skillPlayback);
       return;
     }
     if(['production','recipes','icons'].includes(which)){
-      const legacy={crop:'farm',ore:'mine',assets:'gather'};
+      const legacy={crop:'farm',ore:'mine',food:'cook',assets:'gather',alchemy:'cook'};
       const track=which==='recipes'?(detail==='food'?'cook':'craft'):
         which==='icons'?'craft':legacy[detail]??detail??'farm';
       const id=['build','grades'].includes(track)||Object.hasOwn(window.ATLAS_LIFE_REBUILD.tracks,track)?track:'farm';

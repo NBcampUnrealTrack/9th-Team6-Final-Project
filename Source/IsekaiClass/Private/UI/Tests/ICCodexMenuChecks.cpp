@@ -191,10 +191,21 @@ bool FICCodexMenuCheck::RunTest(const FString&)
             if (TestNotNull(TEXT("The B blueprint is spawnable"), Chest))
             {
                 Chest->ChestID = TEXT("CH_R01_003");
+                if (!Chest->HasActorBegunPlay()) Chest->DispatchBeginPlay();
+                const auto BeforeOpening = State->ExportState();
                 TestTrue(TEXT("Chest interaction grants its recipe"), Chest->TryInteract(PC));
                 TestTrue(TEXT("Learned recipe and first-time opening persist"), C->IsRecipeKnown(CookRecipe) && Chest->IsOpened());
-                TestTrue(TEXT("The same chest can be inspected again"), Chest->TryInteract(PC));
+                TestTrue(TEXT("A collected chest is hidden"), Chest->IsHidden());
+                TestFalse(TEXT("A collected chest has no collision"), Chest->GetActorEnableCollision());
+                TestTrue(TEXT("A collected chest has no prompt"), Chest->GetInteractionText().IsEmpty());
+                TestFalse(TEXT("A collected chest cannot be opened again"), Chest->TryInteract(PC));
                 TestEqual(TEXT("The reward is counted once"), State->ExportState().Codex.OpenedTreasureIDs.Num(), 1);
+                const auto AfterOpening = State->ExportState();
+                TestTrue(TEXT("Restore the state before looting"), State->RestoreState(BeforeOpening));
+                TestFalse(TEXT("The unopened chest is visible again"), Chest->IsHidden());
+                TestTrue(TEXT("The unopened chest has collision again"), Chest->GetActorEnableCollision());
+                TestTrue(TEXT("Restore the state after looting"), State->RestoreState(AfterOpening));
+                TestTrue(TEXT("The looted chest stays hidden after restore"), Chest->IsHidden());
             }
         }
         UI->SelectCategory(7);
