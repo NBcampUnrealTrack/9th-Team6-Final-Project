@@ -180,7 +180,7 @@ void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& Stat
                     Badges.Add({FName(*Effect.InstanceID.ToString()),Name(*Rule),Rule->Presentation.Icon.LoadSynchronous(),Effect.bHarmful,Effect.Stacks,Effect.bInfinite?-1.:Effect.ExpiresAtPlaySecond-Now});
         for(const auto* Rule:ICPartyStatus::ActiveSynergies(World,Definitions))
             Badges.Add({Rule->ID,Name(*Rule)});
-        if(const auto* Pet=World.Codex.CharacterPets.Find(State.CharacterId);Pet&&World.Codex.PetEssence.FindRef(*Pet)>=100)
+        if(const auto* Pet=World.Codex.CharacterPets.Find(State.CharacterId);Pet&&(World.Codex.Individuals.Contains(*Pet)))
             Badges.Add({FName(*FString::Printf(TEXT("PetBuff_%d"),*Pet)),NSLOCTEXT("ICStatus","PetBuff","펫 버프")});
     }
     // A compact HUD card cannot grow forever. Show dangerous effects first,

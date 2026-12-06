@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Data/Rows/Life/ICProductionTypes.h"
+#include "Inventory/Types/ICInventoryTypes.h"
 #include "ICLifeStateTypes.generated.h"
 
 UENUM(BlueprintType)
@@ -35,6 +36,14 @@ struct FICProductionJobState
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bCostsCommitted = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bResultsCommitted = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) FGuid CompletionTransactionID;
+    UPROPERTY(SaveGame) bool bAtlasJob = false;
+    UPROPERTY(SaveGame) bool bMasteryAwarded = false;
+    UPROPERTY(SaveGame) int32 ResultGrade = 0;
+    UPROPERTY(SaveGame) double DurationPlaySeconds = 0;
+    UPROPERTY(SaveGame) bool bEnhancementJob = false;
+    UPROPERTY(SaveGame) FPlayerItemInstance EnhancementWeapon;
+    UPROPERTY(SaveGame) bool bEnhancementSucceeded = false;
+    UPROPERTY(SaveGame) int32 EnhancementXP = 0;
 };
 
 USTRUCT(BlueprintType)

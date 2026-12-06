@@ -6,6 +6,7 @@
 #include "Data/Rows/Combat/ICSynergyRow.h"
 #include "Data/Rows/Combat/ICMonsterRows.h"
 #include "UObject/UnrealType.h"
+#include "Enemy/Patterns/ICPatternEnemy.h"
 
 namespace ICDefinitionValidation
 {
@@ -367,13 +368,16 @@ void ValidateCombat(const TArray<FICDefinitionTable>& Tables, bool bComplete, TA
     EachRow<FICStatusEffectRow>(Tables, [&](const FICStatusEffectRow& Row, const FLocation& At)
     {
         IC_TRACE_FUNCTION();
-        if (Row.bPermanent && Row.PermanentEndConditions.Conditions.IsEmpty()) Missing(Issues, At, TEXT("PermanentEndConditions"), TEXT("Permanent effects require an explicit end condition."), bComplete);
+        if (Row.bPermanent && Row.PermanentEndConditions.Conditions.IsEmpty() && Row.LifeActionTrack.IsNone()) Missing(Issues, At, TEXT("PermanentEndConditions"), TEXT("Permanent effects require an explicit end condition."), bComplete);
         if (!Row.bPermanent && Row.DurationPlaySeconds <= 0.0) Missing(Issues, At, TEXT("DurationPlaySeconds"), TEXT("Timed effects require a positive PlayClock duration."), bComplete);
         const bool bPeriodic = Row.Kind == EICStatusKind::DamageOverTime || Row.Kind == EICStatusKind::HealOverTime;
         if (bPeriodic && Row.TickIntervalPlaySeconds <= 0.0) Issue(Issues, At, TEXT("TickIntervalPlaySeconds"), TEXT("Periodic effects require a positive tick interval."));
         if (bPeriodic) ValidateMagnitude(Row.PeriodicMagnitude, At, TEXT("PeriodicMagnitude"), true, bComplete, Issues);
         if (Row.Kind == EICStatusKind::Shield) ValidateMagnitude(Row.InitialShieldMagnitude, At, TEXT("InitialShieldMagnitude"), true, bComplete, Issues);
-        if (Row.Kind == EICStatusKind::StatModifier && Row.StatModifiers.IsEmpty()) Missing(Issues, At, TEXT("StatModifiers"), TEXT("Stat modifier effects require at least one authored modifier."), bComplete);
+        const bool bLifeModifier=!Row.MasteryXPBonus.IsEmpty()||!Row.LifeActionTrack.IsNone();
+        const bool bOutputModifier=!Row.FinalStatMultipliers.IsEmpty()||Row.DamageDealtMultiplier!=1||Row.DamageReceivedMultiplier!=1||Row.HealingReceivedMultiplier!=1||Row.RewardGoldMultiplier!=1;
+        if (Row.Kind == EICStatusKind::StatModifier && Row.StatModifiers.IsEmpty()&&!bLifeModifier&&!bOutputModifier) Missing(Issues, At, TEXT("StatModifiers"), TEXT("Stat modifier effects require at least one authored modifier."), bComplete);
+        if(!Row.LifeActionTrack.IsNone()&&(Row.LifeSPDiscountRatio<0||Row.LifeSPDiscountRatio>1||Row.LifeSPDiscountCap<0||Row.LifeDurationMultiplier<=0||Row.LifeDurationMultiplier>1))Issue(Issues,At,TEXT("LifeActionTrack"),TEXT("Life action modifiers require bounded cost and duration factors."));
         ValidateModifiers(Row.StatModifiers, At, TEXT("StatModifiers"), false, Issues);
         if (Row.Kind == EICStatusKind::Control && Row.GrantedStateTags.IsEmpty()) Missing(Issues, At, TEXT("GrantedStateTags"), TEXT("Control effects require an explicit state tag."), bComplete);
         if (Row.bHarmful && !Row.bRemovedByLivingTargetSleep) Issue(Issues, At, TEXT("bRemovedByLivingTargetSleep"), TEXT("Harmful effects must be removable by sleep for living targets."));
@@ -441,7 +445,13 @@ void ValidateCombat(const TArray<FICDefinitionTable>& Tables, bool bComplete, TA
             }
             if (!Phase.Patterns.IsEmpty() && WeightSum <= 0.0) Issue(Issues, At, Field + TEXT(".Patterns"), TEXT("A weighted pattern pool requires a positive total weight."));
         }
-        if (Row.Kind != EICMonsterKind::Normal && Row.BossPhases.IsEmpty()) Missing(Issues, At, TEXT("BossPhases"), TEXT("Author the boss's phase and pattern definitions."), bComplete);
+        if (Row.Kind != EICMonsterKind::Normal && Row.BossPhases.IsEmpty())
+        {
+            const auto* PatternsTable=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Combat/DT_IC_RegionalBossPatterns.DT_IC_RegionalBossPatterns"));
+            const auto* Profile=PatternsTable?PatternsTable->FindRow<FICMonsterPatternProfileRow>(Row.ID,TEXT("Boss validation"),false):nullptr;
+            if(!Profile||Profile->Patterns.Num()!=FICRegionalBossScheduler::SkillCount||Profile->Patterns.ContainsByPredicate([](const auto& Pattern){return Pattern.SkillSequence.IsEmpty();}))
+                Missing(Issues, At, TEXT("BossPhases"), TEXT("Author the boss's phase and pattern definitions."), bComplete);
+        }
         if (bComplete && Row.PawnClass.IsNull() && Row.Mesh.IsNull()) Issue(Issues, At, TEXT("PawnClass"), TEXT("A complete monster requires an actual pawn class or mesh."));
     });
 

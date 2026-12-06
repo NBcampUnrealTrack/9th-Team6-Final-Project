@@ -40,6 +40,7 @@ struct ISEKAICLASS_API FICHomeRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NPCContainers", meta=(ClampMin="0", ClampMax="500")) int32 ContainerAccessAffinity = 200;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NPCContainers") TArray<FICHomeContainerDefinition> NPCContainers;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="PlayerHome", meta=(EditCondition="Type == EICHomeType::Player")) TArray<FName> StorageInstallAnchorIDs;
+    /** Compatibility field only. Player farm plots use persistent construction-piece GUIDs. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="PlayerHome", meta=(EditCondition="Type == EICHomeType::Player")) TArray<FName> FarmPlotAnchorIDs;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="PlayerHome", meta=(ClampMin="1")) int32 StorageSlotsPerInstallation = 40;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="PlayerHome", meta=(ClampMin="1", ClampMax="3")) int32 MaximumStorageInstallations = 3;

@@ -30,11 +30,16 @@ struct FICHousePiece
     UPROPERTY(SaveGame) FName Variant;
     UPROPERTY(SaveGame) FName WallFinish;
     UPROPERTY(SaveGame) bool bLightOff = false;
+    /** Continuous plot-local placement, relative to the legacy cell centre. */
+    UPROPERTY(SaveGame) bool bFreePlacement = false;
+    UPROPERTY(SaveGame) FVector PlacementOffset = FVector::ZeroVector;
+    UPROPERTY(SaveGame) FGuid SupportPieceID;
 
     bool IsWall() const { return Kind == EICHousePiece::Wall || Kind == EICHousePiece::Doorway ||
         Kind == EICHousePiece::Window || Kind == EICHousePiece::Beam; }
     bool IsLight() const { return Kind == EICHousePiece::Lamp || Kind == EICHousePiece::WallLamp || Kind == EICHousePiece::CeilingLamp; }
-    bool IsWallMounted() const { return Kind == EICHousePiece::Curtain || Kind == EICHousePiece::WallLamp; }
+    bool IsWallMounted() const { return Kind == EICHousePiece::WallLamp || (Kind == EICHousePiece::Curtain && !bFreePlacement); }
+    bool AllowsFreePlacement() const { return !IsFloorSurface() && !IsWall() && Kind != EICHousePiece::WallLamp && Kind != EICHousePiece::Roof; }
     bool IsRoofSection() const { return Kind == EICHousePiece::Roof && Variant.ToString().StartsWith(TEXT("STARTER_Roof_")); }
     bool UsesFloorEdge() const { return IsWall() || IsWallMounted() || Kind == EICHousePiece::Railing; }
     bool IsWorkshopPiece() const { return Kind >= EICHousePiece::Aquarium && Kind <= EICHousePiece::GemBench; }
@@ -67,22 +72,33 @@ struct FICHouseBuildState
     static constexpr double StoreyHeight = 320.0;
     static constexpr double FoundationDepth = 100.0;
     static constexpr int32 MaxPlotTier = 3;
-    static constexpr int32 CurrentLayoutVersion = 2;
+    static constexpr int32 CurrentLayoutVersion = 7;
+    static constexpr int32 MaxFarmPlots = 30;
 
     UPROPERTY(SaveGame) int32 PlotTier = 1;
     UPROPERTY(SaveGame) TArray<FICHousePiece> Pieces;
     UPROPERTY(SaveGame) TMap<FName, FGuid> Beds;
     UPROPERTY(SaveGame) TMap<FGuid, FName> FarmWorkers;
     UPROPERTY(SaveGame) int32 LayoutVersion = 0;
+    /** Construction stock never enters the bag, has no grade and cannot be sold or discarded. */
+    UPROPERTY(SaveGame) TMap<FName,int32> ConstructionStock;
+    UPROPERTY(SaveGame) TSet<FName> FirstPlacedVariants;
+    int32 OwnedCount(FName Variant) const;
+    static bool IsFarmVariant(FName Variant);
+    int32 PlacedFarmCount() const;
+    int32 OwnedFarmCount() const;
+    bool CanAddStock(FName Variant, int32 Count, int32 PendingCount = 0) const;
+    bool ApplyStockDelta(const FICHouseBuildState& Previous);
 
     static bool InBounds(FIntPoint Cell);
     FIntRect GetBuildBounds() const;
     static FIntRect GetBuildBoundsForTier(int32 Tier);
+    static bool ContainsBuildPositionForTier(int32 Tier, const FVector& PlotPosition);
     bool SetStarterLayout();
     bool UpgradeLegacyCells();
     const FICHousePiece* Find(FGuid ID) const;
     bool HasFloor(FIntPoint Cell, uint8 Storey = 0) const;
-    bool HasUpperFloorSupport(FIntPoint Cell) const;
+    bool HasUpperFloorSupport(FIntPoint Cell, uint8 UpperStorey = 1) const;
     bool CanPlace(const FICHousePiece& Piece, FGuid Ignore = {}) const;
     void Remove(FGuid ID);
     bool IsValid() const;

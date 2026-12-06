@@ -4,6 +4,7 @@
 #include "UI/Gameplay/ICGameMenuWidget.h"
 #include "UI/Gameplay/ICGameplayWidget.h"
 #include "Codex/ICCodexSubsystem.h"
+#include "Codex/ICPetActivitySubsystem.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Save/ICSaveGame.h"
@@ -124,11 +125,14 @@ bool FICCodexMenuCheck::RunTest(const FString&)
         UI->SelectCategory(1);auto* Grid=CastChecked<UUniformGridPanel>(UI->GetWidgetFromName(TEXT("CellsGrid")));TestEqual(TEXT("Pet codex uses the actual monster definitions"),Grid->GetChildrenCount(),C->GetPetIDs().Num());
         TestTrue(TEXT("Locked pet is unknown"),CastChecked<UICCodexCellWidget>(Grid->GetChildAt(0))->bUnknown);TestFalse(TEXT("Locked pet opens no detail"),UI->OpenCell(0));
         TestFalse(TEXT("Nonexistent individual rejects essence"),C->AddPetEssence(1000,100));TestFalse(TEXT("Negative essence rejected"),C->AddPetEssence(0,-1));TestTrue(TEXT("Three essence recorded"),C->AddPetEssence(0,3));UI->RefreshCodex();
-        TestEqual(TEXT("Locked progress shows actual 3/100"),CastChecked<UTextBlock>(CastChecked<UICCodexCellWidget>(Grid->GetChildAt(0))->GetWidgetFromName(TEXT("TXT_Progress")))->GetText().ToString(),FString(TEXT("3/100")));
-        TestTrue(TEXT("One hundred essence unlocks"),C->AddPetEssence(0,97));C->AddPetEssence(1,101);UI->RefreshCodex();TestTrue(TEXT("Unlocked pet opens detail"),UI->OpenCell(0));Primary();TestEqual(TEXT("Only genuine party members appear"),Targets->Members.Num(),1);
-        Press(EKeys::Enter);TestEqual(TEXT("Confirmation starts on cancel"),Confirm->Choice,1);Press(EKeys::Enter);TestEqual(TEXT("Cancel returns to targets"),UI->Popup,2);TestEqual(TEXT("Cancel preserves no assigned pet"),C->GetEquippedPet(P.CharacterId),INDEX_NONE);
-        Press(EKeys::Enter);Press(EKeys::A);Press(EKeys::Enter);TestEqual(TEXT("Confirm assigns selected pet"),C->GetEquippedPet(P.CharacterId),0);TestEqual(TEXT("Pet assignment does not consume essence"),C->GetPetEssence(0),100);Press(EKeys::Escape);
-        UI->OpenCell(1);Primary();Press(EKeys::Enter);TestTrue(TEXT("Replacement names old and new pets"),CastChecked<UTextBlock>(Confirm->GetWidgetFromName(TEXT("TXT_Description")))->GetText().ToString().Contains(C->PetName(0).ToString()));Press(EKeys::A);Press(EKeys::Enter);TestEqual(TEXT("Confirmed replacement applied"),C->GetEquippedPet(P.CharacterId),1);Press(EKeys::Escape);
+        TestFalse(TEXT("Essence progress alone does not unlock"),C->IsPetUnlocked(0));
+        C->AddPetEssence(0,97);C->AddPetEssence(1,101);FText PetReason;
+        auto* Pets=GI->GetSubsystem<UICPetActivitySubsystem>();
+        TestTrue(TEXT("Synthesis creates first owned pet"),Pets->Synthesize(0,PetReason));
+        TestTrue(TEXT("Synthesis creates second owned pet"),Pets->Synthesize(1,PetReason));
+        UI->RefreshCodex();TestTrue(TEXT("Synthesized pet opens codex detail"),UI->OpenCell(0));
+        TestTrue(TEXT("Codex is history; direct equip action absent"),Detail->GetWidgetFromName(TEXT("BTN_Primary"))->GetVisibility()==ESlateVisibility::Collapsed);
+        UI->ClosePopup();TestTrue(TEXT("Owned pet equips from management"),C->EquipPet(1001,P.CharacterId));
         {
             TArray<FName> Monsters=C->GetPetIDs();auto* Monster=const_cast<FICMonsterRow*>(D->Find<FICMonsterRow>(Monsters[1],R));const auto* NPCPortrait=D->Find<FICNPCRow>(TEXT("NPC_R01_002"),R);
             auto* ASC=Player->GetICAbilitySystem();const double Before=ASC->Stat(EICStat::STR);
@@ -140,7 +144,7 @@ bool FICCodexMenuCheck::RunTest(const FString&)
             Menu->SelectTab(TEXT("Codex"));UI->SelectCategory(1);
         }
         Player->GetICAbilitySystem()->RebuildDerivedStats();
-        const FName NPC=TEXT("NPC_R01_002");State->EnsureCharacter(NPC,EICCharacterKind::Recruitable);State->SetAffinity(NPC,300);State->SetPartySlot(NPC,0);TestEqual(TEXT("Actual companion joins selector"),C->GetPartyMembers().Num(),2);TestTrue(TEXT("Actual companion can equip pet"),C->EquipPet(0,NPC));State->SetPartySlot(NPC,INDEX_NONE);TestEqual(TEXT("Dismissed companion leaves selector"),C->GetPartyMembers().Num(),1);TestFalse(TEXT("Dismissed companion cannot be assigned a pet"),C->EquipPet(1,NPC));
+        const FName NPC=TEXT("NPC_R01_002");State->EnsureCharacter(NPC,EICCharacterKind::Recruitable);State->SetAffinity(NPC,300);State->SetPartySlot(NPC,0);TestEqual(TEXT("Actual companion joins selector"),C->GetPartyMembers().Num(),2);TestTrue(TEXT("Actual companion can equip pet"),C->EquipPet(1000,NPC));State->SetPartySlot(NPC,INDEX_NONE);TestEqual(TEXT("Dismissed companion leaves selector"),C->GetPartyMembers().Num(),1);TestFalse(TEXT("Dismissed companion cannot be assigned a pet"),C->EquipPet(1001,NPC));
         FICDefinitionResult Result;auto* Product=const_cast<FICItemRow*>(D->Find<FICItemRow>(TEXT("ITM_R01_CROP_01"),Result));TGuardValue<EICCodexProductCategory> ProductType(Product->CodexProductCategory,EICCodexProductCategory::Ranching);
         UI->SelectCategory(2);UI->SelectSubTab(4);const int32 ProductIndex=UI->Cells.IndexOfByKey(Product->ID);TestTrue(TEXT("DT supports explicit ranching category"),ProductIndex>=0);TestFalse(TEXT("Unseen product cannot open"),UI->OpenCell(ProductIndex));
         Inv->AddItem(Product->ID,3,false);TestTrue(TEXT("Acquisition records permanent discovery"),C->HasAcquiredItem(Product->ID));const int32 BagIndex=Inv->GetSnapshot().Bag.Slots.IndexOfByPredicate([&](const auto& Item){return Item.ItemID==Product->ID;});Inv->TrashItem(BagIndex);TestTrue(TEXT("Discovery survives disposing the last stack"),C->HasAcquiredItem(Product->ID));UI->RefreshCodex();TestTrue(TEXT("Discovered product opens detail"),UI->OpenCell(ProductIndex));UI->ClosePopup();
@@ -279,7 +283,7 @@ bool FICCodexMenuCheck::RunTest(const FString&)
             }
         }
         auto* Save=NewObject<UICSaveGame>();Save->WorldState=State->ExportState();TArray<uint8> Bytes;TestTrue(TEXT("Codex serializes in actual save"),UGameplayStatics::SaveGameToMemory(Save,Bytes));auto* Loaded=Cast<UICSaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes));
-        if(TestNotNull(TEXT("Saved codex reloads"),Loaded)){TestTrue(TEXT("Item discovery retained"),Loaded->WorldState.Codex.AcquiredItemIDs.Contains(Product->ID));TestTrue(TEXT("Opened chest ID retained"),Loaded->WorldState.Codex.OpenedTreasureIDs.Contains(TEXT("CH_R01_003")));TestEqual(TEXT("Essence retained"),Loaded->WorldState.Codex.PetEssence.FindRef(0),100);TestEqual(TEXT("Character pet retained"),Loaded->WorldState.Codex.CharacterPets.FindRef(P.CharacterId),1);TestTrue(TEXT("Saved codex validates on restore"),State->RestoreState(Loaded->WorldState));}
+        if(TestNotNull(TEXT("Saved codex reloads"),Loaded)){TestTrue(TEXT("Item discovery retained"),Loaded->WorldState.Codex.AcquiredItemIDs.Contains(Product->ID));TestTrue(TEXT("Opened chest ID retained"),Loaded->WorldState.Codex.OpenedTreasureIDs.Contains(TEXT("CH_R01_003")));TestEqual(TEXT("Essence retained"),Loaded->WorldState.Codex.PetEssence.FindRef(0),0);TestEqual(TEXT("Character pet retained"),Loaded->WorldState.Codex.CharacterPets.FindRef(P.CharacterId),1001);TestTrue(TEXT("Saved codex validates on restore"),State->RestoreState(Loaded->WorldState));}
         FString CaptureDirectory;
         if (FParse::Value(FCommandLine::Get(), TEXT("ICAtlasCaptureDir="), CaptureDirectory))
         {

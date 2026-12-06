@@ -26,7 +26,8 @@ enum class EICProductionResultKind : uint8
     PlantCrop ,
     HarvestCrop ,
     FishingCatch ,
-    GatherResource
+    GatherResource,
+    HousingPart
 };
 
 

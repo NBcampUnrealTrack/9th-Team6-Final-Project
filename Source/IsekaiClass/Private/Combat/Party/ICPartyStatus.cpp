@@ -5,6 +5,8 @@
 #include "Data/Rows/Combat/ICStatusEffectRow.h"
 #include "Data/Text/ICLocalization.h"
 #include "World/State/ICWorldStateSubsystem.h"
+#include "Codex/ICCodexSubsystem.h"
+#include "Engine/GameInstance.h"
 
 namespace
 {
@@ -69,7 +71,7 @@ bool ICPartyStatus::HasBuff(const FICCharacterState& S,const FICWorldState& W,UI
 {
     if(!LivingMember(S))return false;
     const auto* Pet=W.Codex.CharacterPets.Find(S.CharacterId);
-    if(!ActiveSynergies(W,D).IsEmpty()||(Pet&&W.Codex.PetEssence.FindRef(*Pet)>=100))return true;
+    if(!ActiveSynergies(W,D).IsEmpty()||(Pet&&(W.Codex.Individuals.Contains(*Pet))))return true;
     return S.Combat.Effects.ContainsByPredicate([](const auto& E){return !E.bHarmful;});
 }
 FText ICPartyStatus::Describe(const FICCharacterState& S,const FICWorldState& W,UICDefinitionSubsystem* D,double Now,const UICAbilitySystemComponent* Recipient)
@@ -77,10 +79,10 @@ FText ICPartyStatus::Describe(const FICCharacterState& S,const FICWorldState& W,
     TArray<FText> Lines;if(!D)return FText::GetEmpty();FICDefinitionResult Lookup;
     if(S.IsDowned())Lines.Add(NSLOCTEXT("ICPartyStatus","Downed","전투불능 · 부활서로 소생 가능 · 퇴출 불가"));
     if(LivingMember(S))for(const auto* R:ActiveSynergies(W,D,Recipient))Lines.Add(FText::Format(NSLOCTEXT("ICPartyStatus","Synergy","[파티 버프] {0}\n{1}"),Name(*R),Modifiers(R->StatModifiers)));
-    if(const auto* Pet=W.Codex.CharacterPets.Find(S.CharacterId);Pet&&LivingMember(S)&&W.Codex.PetEssence.FindRef(*Pet)>=100)
+    if(const auto* Pet=W.Codex.CharacterPets.Find(S.CharacterId);Pet&&LivingMember(S))
     {
-        TArray<FName> IDs;D->GetDefinitionIDs(EICDefinitionType::Monster,IDs);
-        for(FName ID:IDs)if(const auto* M=D->Find<FICMonsterRow>(ID,Lookup);M&&M->PetCodexIndex==*Pet)Lines.Add(FText::Format(NSLOCTEXT("ICPartyStatus","Pet","[펫 버프] {0}\n{1}"),M->PetName,Modifiers(M->PetBuffs)));
+        auto* Codex=D->GetGameInstance()->GetSubsystem<UICCodexSubsystem>();
+        if(Codex&&Codex->IsPetUnlocked(*Pet))if(const auto* M=Codex->FindPet(*Pet))Lines.Add(FText::Format(NSLOCTEXT("ICPartyStatus","Pet","[펫 버프] {0}\n{1}"),M->PetName,Modifiers(M->PetBuffs)));
     }
     for(const auto& E:S.Combat.Effects)if(const auto* R=D->Find<FICStatusEffectRow>(E.EffectID,Lookup);R&&(E.bInfinite||E.ExpiresAtPlaySecond>Now))
     {

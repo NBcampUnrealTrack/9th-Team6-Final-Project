@@ -32,6 +32,8 @@ struct ISEKAICLASS_API FICRecipeRow : public FPlayerRecipeDefinition
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bCollectAtStation = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bExperimental = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1",ClampMax="3")) int32 StationTier = 1;
+    /** Zero preserves the mastery-track default; positive values award XP for this recipe. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) int32 CompletionMasteryXP = 0;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FICGemFusionOutput> GemOutputs;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FName RequiredDiscoveredItem;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FICItemAmount> Ingredients;
@@ -50,4 +52,12 @@ struct ISEKAICLASS_API FICRecipeRow : public FPlayerRecipeDefinition
     /** Number of additional chests already installed; -1 does not gate this recipe. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 RequiredExtraStorage=INDEX_NONE;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FName InstalledContainerID;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bAtlasProduction = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bRollResultGrade = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bMaterialQualityAffectsResult = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 RequiredMasteryLevel = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName StationType;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName HousingVariant;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 HousingCount = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName CreatedStationType;
 };

@@ -16,6 +16,7 @@
 #include "UI/Quest/ICQuestTrackerWidget.h"
 #include "UI/Map/ICMapWidget.h"
 #include "UI/Map/ICMapPlayerMarkerShape.h"
+#include "UI/Map/ICMapTextureImage.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -376,8 +377,8 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
     TestNotNull(TEXT("Minimap widget exists"),Minimap);
     TestTrue(TEXT("HUD map always initializes in minimap mode"),Minimap&&Minimap->bMinimap);
     TestEqual(TEXT("Radar minimap uses the readable close-range zoom"),Minimap?Minimap->MinimapZoom:0.f,4.f);
-    TestNotNull(TEXT("Radar minimap has a north indicator"),Minimap?Minimap->GetWidgetFromName(TEXT("TXT_MiniNorth")):nullptr);
-    TestNotNull(TEXT("Radar minimap explains world marker colours"),Minimap?Minimap->GetWidgetFromName(TEXT("TXT_MiniLegend")):nullptr);
+    TestNotNull(TEXT("HUD minimap has one native drawing surface"),Minimap?Cast<UICMapTextureImage>(Minimap->GetRootWidget()):nullptr);
+    TestNull(TEXT("HUD minimap no longer has the square frame"),Minimap?Minimap->GetWidgetFromName(TEXT("MinimapFrameTop")):nullptr);
     TestNull(TEXT("Standalone Q skill panel is removed"), HUD ? HUD->GetWidgetFromName(TEXT("HUD_SkillCooldown")) : nullptr);
     TestNotNull(TEXT("Player portrait contains the Q cooldown overlay"), Status ? Status->GetWidgetFromName(TEXT("PortraitCooldownOverlay")) : nullptr);
     TestNotNull(TEXT("Player portrait contains remaining seconds"), Status ? Status->GetWidgetFromName(TEXT("TXT_SkillCooldown")) : nullptr);

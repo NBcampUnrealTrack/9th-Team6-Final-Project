@@ -28,7 +28,8 @@ int32 UICCodexSubsystem::GetPetEssence(int32 Index) const
 bool UICCodexSubsystem::IsPetUnlocked(int32 Index) const
 {
     if (Index >= 1000) return GetGameInstance()->GetSubsystem<UICPetActivitySubsystem>()->IsPetAlive(Index) && FindPet(Index);
-    return GetPetEssence(Index)>=EssenceRequired && FindPet(Index);
+    const auto& Codex=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->GetCodexState();
+    return Index>=0&&Codex.UnlockedPets.Contains(Index)&&FindPet(Index);
 }
 bool UICCodexSubsystem::AddPetEssence(int32 Index,int32 Amount)
 {
@@ -62,8 +63,10 @@ TArray<const FICMonsterRow*> UICCodexSubsystem::PetDefinitions() const
     Pets.Sort([](const FICMonsterRow& A,const FICMonsterRow& B){return A.PetCodexIndex<B.PetCodexIndex;});
     return Pets;
 }
+TArray<const FICMonsterRow*> UICCodexSubsystem::PetSpecies() const
+{auto Rows=PetDefinitions();Rows.RemoveAll([](const auto* R){return R->PetCodexIndex>=1000;});return Rows;}
 TArray<FName> UICCodexSubsystem::GetPetIDs() const
-{TArray<FName> IDs;for(const auto* Pet:PetDefinitions())IDs.Add(Pet->ID);return IDs;}
+{TArray<FName> IDs;for(const auto* Pet:PetSpecies())IDs.Add(Pet->ID);return IDs;}
 FText UICCodexSubsystem::PetUsageText(int32 Index) const
 {
     const auto State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();TArray<FText> Names;
@@ -77,7 +80,7 @@ FText UICCodexSubsystem::PetBuffText(int32 Index) const
     const auto* Row=FindPet(Index);if(Row&&!Row->PetBuffDescription.IsEmpty())return Row->PetBuffDescription;
     TArray<FText> Lines;if(Row)for(const auto& M:Row->PetBuffs)
         Lines.Add(FText::FromString(FString::Printf(TEXT("%s  %+.2f  (%+.1f%%)"),*StaticEnum<EICStat>()->GetNameStringByValue(int64(M.Stat)),M.Flat,M.Percent*100)));
-    return Lines.IsEmpty()?NSLOCTEXT("ICCodex","NoPetBuff","버프 능력 미등록"):FText::Join(FText::FromString(TEXT("\n")),Lines);
+    return Lines.IsEmpty()?ICText::Get(TEXT("PetRosterNoBonus")):FText::Join(FText::FromString(TEXT("\n")),Lines);
 }
 TArray<FName> UICCodexSubsystem::GetPartyMembers() const
 {
@@ -104,13 +107,13 @@ UTexture2D* UICCodexSubsystem::GetEquippedPetPortrait(FName ID) const
 {const int32 Index=GetEquippedPet(ID);const auto* Row=IsPetUnlocked(Index)?FindPet(Index):nullptr;return Row?Row->Portrait.LoadSynchronous():nullptr;}
 bool UICCodexSubsystem::EquipPet(int32 Index,FName ID)
 {
-    if(!IsPetUnlocked(Index)||!GetPartyMembers().Contains(ID))return false;
+    if(Index<1000||!IsPetUnlocked(Index)||!GetPartyMembers().Contains(ID))return false;
     auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();if(!State->FlushParticipants())return false;
     auto Next=State->ExportState();
     if (Index==Next.Codex.Tracking.Pet || Index==Next.Codex.FarmPet) return false;
     for (const auto& Pair : Next.Codex.Breeding)
-        if (Pair.Value.ParentA==Index || Pair.Value.ParentB==Index) return false;
-    if (Index>=1000) for (const auto& Pair : Next.Codex.CharacterPets)
+        if (!Pair.Value.bAtlasJob&&(Pair.Value.ParentA==Index || Pair.Value.ParentB==Index)) return false;
+    for (const auto& Pair : Next.Codex.CharacterPets)
         if (Pair.Value==Index && Pair.Key!=ID) return false;
     Next.Codex.CharacterPets.Add(ID,Index);return State->CommitGameplayTransaction(Next,FGuid::NewGuid());
 }
@@ -156,7 +159,14 @@ bool UICCodexSubsystem::SetPlayerSkill(FName ID,FText& Error)
     Error=FText::GetEmpty();return true;
 }
 bool UICCodexSubsystem::IsSkillUnlocked(FName ID) const
-{return !ID.IsNone()&&GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->GetSnapshot(UICWorldStateSubsystem::PlayerId()).UnlockedSkillIDs.Contains(ID);}
+{
+    if(ID.IsNone())return false;
+    const auto* PC=GetWorld()?GetWorld()->GetFirstPlayerController():nullptr;
+    const auto* Player=PC?Cast<AICPlayerCharacter>(PC->GetPawn()):nullptr;
+    const auto* ASC=Player?Player->GetICAbilitySystem():nullptr;
+    if(ASC)return ASC->Capture().UnlockedSkillIDs.Contains(ID);
+    return GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->GetSnapshot(UICWorldStateSubsystem::PlayerId()).UnlockedSkillIDs.Contains(ID);
+}
 bool UICCodexSubsystem::IsPlayerSkillEquipped(FName ID) const
 {return !ID.IsNone()&&EquippedSkills().Contains(ID);}
 bool UICCodexSubsystem::UnsetPlayerSkill(FName ID)

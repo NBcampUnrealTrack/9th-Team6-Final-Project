@@ -1,5 +1,6 @@
 #include "UI/Life/ICLifeWidgets.h"
 #include "UI/Framework/ICWidgetTemplates.h"
+#include "UI/Framework/ICText.h"
 #include "Settings/ICGameUserSettings.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -196,7 +197,7 @@ bool UICShopWidget::Open(AICPlayerController* Player,FName ServiceID)
     auto* Type=LoadClass<UICShopWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_Shop.WBP_IC_Shop_C"));auto* Widget=CreateWidget<UICShopWidget>(Player,Type);if(!Widget)return false;
     Player->SetMenu(TEXT(""));Widget->Service=ServiceID;auto* UI=ICExpandedLifeUI::LifeUI(Widget);if(!UI||!UI->OpenScreen(Widget,true,180))return false;Widget->Refresh();Widget->SetKeyboardFocus();return true;
 }
-void UICShopWidget::SelectTab(bool Sell){if(bSubmitting)return;bSelling=Sell;Selected=0;Cart.Reset();ICExpandedLifeUI::LifeCaption(this,TEXT("TXT_ShopNotice"),FText::GetEmpty());Refresh();}
+void UICShopWidget::SelectTab(bool Sell){if(bSubmitting)return;bSelling=Sell;Selected=0;Cart.Reset();ICExpandedLifeUI::LifeCaption(this,TEXT("TXT_ShopNotice"),Sell?ICText::Get(TEXT("AtlasShopLowGradeSale")):FText::GetEmpty());Refresh();}
 void UICShopWidget::Refresh()
 {
     using namespace ICExpandedLifeUI;auto* PC=Cast<AICPlayerController>(GetOwningPlayer());if(!PC)return;auto* Shop=GetGameInstance()->GetSubsystem<UICShopSubsystem>();
@@ -205,7 +206,7 @@ void UICShopWidget::Refresh()
     if(bSelling)
     {
         for(const auto& ItemSlot:PC->GetInventory()->GetSnapshot().Bag.Slots)if(!ItemSlot.IsEmpty()&&!Items.Contains(ItemSlot.ItemID))
-            if(const auto* Item=PC->GetInventory()->Find(ItemSlot.ItemID);Item&&Item->bCanSell&&Item->SellPrice>0&&Item->Kind!=EPlayerItemKind::Quest&&Shop->GetSellableCount(PC,ItemSlot.ItemID)>0){Items.Add(ItemSlot.ItemID);Prices.Add(ItemSlot.ItemID,Item->SellPrice);}
+            if(const auto* Item=PC->GetInventory()->Find(ItemSlot.ItemID);Item&&Item->bCanSell&&Item->SellPrice>0&&Item->Kind!=EPlayerItemKind::Quest&&Shop->GetSellableCount(PC,ItemSlot.ItemID)>0){int64 Quote=0;if(Shop->GetSellQuote(PC,ItemSlot.ItemID,1,Quote)){Items.Add(ItemSlot.ItemID);Prices.Add(ItemSlot.ItemID,static_cast<int32>(Quote));}}
     }
     else for(const auto& Offer:Offers){Items.Add(Offer.ItemID);Prices.Add(Offer.ItemID,Offer.FinalPrice);}
     for(int32 Index=0;Index<Items.Num();++Index)
@@ -216,8 +217,10 @@ void UICShopWidget::Refresh()
     auto* CartList=CastChecked<UScrollBox>(GetWidgetFromName(TEXT("ShopCart")));CartList->ClearChildren();int64 Total=0;
     for(int32 Index=0;Index<Cart.Num();++Index)
     {
-        const auto& Entry=Cart[Index];Total+=int64(Prices.FindRef(Entry.ItemID))*Entry.Count;auto* Button=ICWidgetTemplates::Create<UICLifeChoiceButton>(this,TEXT("WBP_IC_LifeChoice"));
-        Button->Configure(10000+Index,FText::Format(NSLOCTEXT("ICShop","CartLine","{0} × {1}   {2} G"),LifeItem(this,Entry.ItemID),FText::AsNumber(Entry.Count),FText::AsNumber(int64(Prices.FindRef(Entry.ItemID))*Entry.Count)));
+        const auto& Entry=Cart[Index];int64 LineTotal=int64(Prices.FindRef(Entry.ItemID))*Entry.Count;
+        if(bSelling&&!Shop->GetSellQuote(PC,Entry.ItemID,Entry.Count,LineTotal))LineTotal=0;
+        Total+=LineTotal;auto* Button=ICWidgetTemplates::Create<UICLifeChoiceButton>(this,TEXT("WBP_IC_LifeChoice"));
+        Button->Configure(10000+Index,FText::Format(NSLOCTEXT("ICShop","CartLine","{0} × {1}   {2} G"),LifeItem(this,Entry.ItemID),FText::AsNumber(Entry.Count),FText::AsNumber(LineTotal)));
         Button->OnChoice.AddUniqueDynamic(this,&ThisClass::ItemPicked);CartList->AddChild(Button);
     }
     LifeCaption(this,TEXT("TXT_ShopGold"),FText::Format(NSLOCTEXT("ICShop","Gold","보유 골드 {0} G"),FText::AsNumber(PC->Gold)));

@@ -1,4 +1,6 @@
-#include "Life/Production/ICProductionSubsystem.h"
+﻿#include "Life/Production/ICProductionSubsystem.h"
+#include "Life/Production/ICBuiltInTools.h"
+#include "Life/Production/ICConstructionCapacity.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"
 #include "Life/Crafting/ICCraftingStation.h"
 #include "UI/Framework/ICText.h"
@@ -14,12 +16,34 @@
 #include "Engine/GameInstance.h"
 #include "Subsystems/SubsystemCollection.h"
 #include "Quest/ICQuestSubsystem.h"
+#include "Life/Production/ICAtlasAchievementLibrary.h"
 
 namespace
 {
+void AwardRecipeCompletion(FICWorldState& Next,FICProductionJobState& Job,const FICRecipeRow* Recipe,UICDefinitionSubsystem* Definitions,UICLifeMasterySubsystem* Mastery,double Minute)
+{
+    if(Job.bMasteryAwarded||!Recipe||!Mastery)return;
+    Mastery->Award(Next,Recipe->MasteryTrack,Recipe->CompletionMasteryXP);Job.bMasteryAwarded=true;
+    FICDefinitionResult Lookup;
+                    FICAtlasAchievementEvent E;E.ActionID=Job.JobID;E.Event=TEXT("recipe_completed");E.TargetID=Job.RecipeID;
+                    E.Values.Add(TEXT("grade"),FString::Chr(TEXT("CBASR")[FMath::Clamp(Job.ResultGrade,0,4)]));
+                    E.Values.Add(TEXT("quantity"),TEXT("1"));
+                    if(!Recipe->Results.IsEmpty())if(const auto* Item=Definitions->Find<FICItemRow>(Recipe->Results[0].ItemID,Lookup))
+                        if(const auto* Gear=Definitions->Find<FICEquipmentRow>(Item->EquipmentID,Lookup))E.Values.Add(TEXT("weaponFamily"),StaticEnum<EICWeaponFamily>()->GetNameStringByValue(int64(Gear->WeaponFamily)));
+                    E.Values.Add(TEXT("gameDay"),FString::FromInt(FMath::FloorToInt(Minute/1440)));
+                    E.Values.Add(TEXT("gameMinute"),FString::SanitizeFloat(FMath::Fmod(Minute,1440.)));
+                    UICAtlasAchievementLibrary::Record(Next,E);
+                    if(Recipe->ResultKind==EICProductionResultKind::HousingPart)
+                    {
+                        E.Event=TEXT("housing_piece_crafted");E.TargetID=Recipe->HousingVariant;E.Values.Add(TEXT("quantity"),FString::FromInt(Recipe->HousingCount));UICAtlasAchievementLibrary::Record(Next,E);
+                    }
+                    if(!Recipe->CreatedStationType.IsNone())
+                    {E.Event=TEXT("station_completed");E.TargetID=Recipe->HousingVariant;UICAtlasAchievementLibrary::Record(Next,E);}
+}
+
 FName RecipeAnchor(UWorld* World, FName WorkAnchor)
 {
-    if (World && WorkAnchor.ToString().StartsWith(TEXT("HOUSE_WORK_")))
+    if (World && (WorkAnchor.ToString().StartsWith(TEXT("HOUSE_WORK_"))||WorkAnchor.ToString().StartsWith(TEXT("ATLAS_WORK_"))))
     {
         for (TActorIterator<AICCraftingStation> Station(World); Station; ++Station)
             if (Station->WorkAnchorID==WorkAnchor) return Station->RecipeAnchorID;
@@ -64,7 +88,8 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
     const auto* Anchor=Definitions->Find<FICAnchorRow>(BaseAnchor,R);
     if(!Recipe||!Production||!Anchor)return Fail(*ICText::Get(TEXT("Native_da3541bc00b0")).ToString());
     const bool Storage=Recipe->ResultKind==EICProductionResultKind::InstallStorage;
-    if((!Storage&&Recipe->ResultKind!=EICProductionResultKind::BagItems)||Production->ResultKind!=Recipe->ResultKind)
+    const bool Housing=Recipe->ResultKind==EICProductionResultKind::HousingPart;
+    if((!Storage&&!Housing&&Recipe->ResultKind!=EICProductionResultKind::BagItems)||Production->ResultKind!=Recipe->ResultKind)
         return Fail(*ICText::Get(TEXT("Native_ed13b90bdcba")).ToString());
     if(!Recipe->UnlockConditions.IsEmpty()||!Production->StartConditions.IsEmpty())
         return Fail(*ICText::Get(TEXT("Native_adde31bc12cb")).ToString());
@@ -77,8 +102,16 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
         return Fail(*ICText::Get(TEXT("Native_8420321993ee")).ToString());
     if(!State->FlushParticipants())return Fail(*ICText::Get(TEXT("Native_ed7cb0d52fdb")).ToString());
     FICWorldState Next=State->ExportState();
+    if(Housing&&!ICConstructionCapacity::CanAdd(Next,Recipe->HousingVariant,Recipe->HousingCount))return Fail(*ICText::Get(FICHouseBuildState::IsFarmVariant(Recipe->HousingVariant)?TEXT("AtlasFarmCapacity"):TEXT("AtlasHousingCapacity")).ToString());
     if(Storage&&(Recipe->RequiredExtraStorage<0||Recipe->RequiredExtraStorage>=2||Next.ProgressionStages.FindRef(TEXT("PLAYER_STORAGE"))!=Recipe->RequiredExtraStorage||Recipe->InstalledContainerID.IsNone()||Next.Inventory.Storage.Contains(Recipe->InstalledContainerID)||Recipe->InstallationAnchorIDs.Num()!=1||Recipe->HomeID.IsNone()))return Fail(TEXT("현재 설치할 수 없는 창고입니다."));
     if(!Next.bPlayerCreated)return Fail(*ICText::Get(TEXT("Native_44dad2d7eb9d")).ToString());
+    if(Recipe->bDeprecated)return false;
+    if(Recipe->bAtlasProduction)
+    {
+        auto* Mastery=GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>();
+        if(!Mastery||Mastery->Resolve(Next,Recipe->MasteryTrack).Level<Recipe->RequiredMasteryLevel)
+            return Fail(*ICText::Get(TEXT("AtlasProductionMasteryRequired")).ToString());
+    }
     if(!bExperiment&&!Recipe->bUnlockedByDefault&&!Next.UnlockedRecipeIDs.Contains(RecipeID))
         return Fail(*ICText::Get(TEXT("Native_3186c7959639")).ToString());
     if(!Recipe->RequiredDiscoveredItem.IsNone()&&!Next.Codex.AcquiredItemIDs.Contains(Recipe->RequiredDiscoveredItem))
@@ -101,16 +134,18 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
             if (Material.Timing!=EICProductionMaterialTiming::ConsumeAtStart || !Pending.bCostsCommitted)
                 ReservedCounts.FindOrAdd(Material.ItemInstanceID) += Material.Count;
     }
-    if (Queued >= 1) return Fail(*NSLOCTEXT("ICCraft","QueueFull","이 제작대의 대기열이 가득 찼습니다.").ToString());
+    if (Queued >= 1) return Fail(*ICText::Get(TEXT("AtlasProductionQueueFull")).ToString());
+    double ActionSP=Recipe->SPCost,ActionDuration=Recipe->WorkDurationPlaySeconds;
+    if(Housing&&Recipe->CreatedStationType.IsNone())GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>()->ConsumeActionBonus(Next,TEXT("build"),Clock->GetClock().PlaySecond,ActionSP,ActionDuration);
     auto* Player=Next.Characters.Find(UICWorldStateSubsystem::PlayerId());
-    if(!Player||Player->HP<=0||Player->IsDowned()||Player->SP<Recipe->SPCost)return Fail(*ICText::Get(TEXT("Native_f17087bb7433")).ToString());
+    if(!Player||Player->HP<=0||Player->IsDowned()||Player->SP<ActionSP)return Fail(*ICText::Get(TEXT("Native_f17087bb7433")).ToString());
     if(Recipe->RequiredMainStatValue>0&&Player->MainStats.Get(Recipe->RequiredMainStat)<Recipe->RequiredMainStatValue)return Fail(TEXT("제작에 필요한 능력치가 부족합니다."));
-    for(const auto& Tool:Recipe->Tools)if(!Definitions->Find<FICItemRow>(Tool.ItemID,R)||Tool.Count<=0||Inventory->CountItem(Tool.ItemID)<Tool.Count)
+    for(const auto& Tool:Recipe->Tools)if(!ICBuiltInTools::IsTool(Tool.ItemID)&&(!Definitions->Find<FICItemRow>(Tool.ItemID,R)||Tool.Count<=0||Inventory->CountItem(Tool.ItemID)<Tool.Count))
         return Fail(*ICText::Get(TEXT("Native_b6a433a1e2f6")).ToString());
-    for(const auto& Tool:Production->Tools)if(!Definitions->Find<FICItemRow>(Tool.ItemID,R)||Tool.Count<=0||Inventory->CountItem(Tool.ItemID)<Tool.Count)
+    for(const auto& Tool:Production->Tools)if(!ICBuiltInTools::IsTool(Tool.ItemID)&&(!Definitions->Find<FICItemRow>(Tool.ItemID,R)||Tool.Count<=0||Inventory->CountItem(Tool.ItemID)<Tool.Count))
         return Fail(*ICText::Get(TEXT("Native_7cfdcdab4ecb")).ToString());
 
-    if((Recipe->Ingredients.IsEmpty()&&Recipe->IngredientGroups.IsEmpty())||(!Storage&&Recipe->Results.IsEmpty()))return Fail(*ICText::Get(TEXT("Native_adb58b3f2cfa")).ToString());
+    if((Recipe->Ingredients.IsEmpty()&&Recipe->IngredientGroups.IsEmpty())||(!Storage&&!Housing&&Recipe->Results.IsEmpty()))return Fail(*ICText::Get(TEXT("Native_adb58b3f2cfa")).ToString());
     TMap<FName,int64> Costs;
     for(const auto& Cost:Recipe->Ingredients)
     {
@@ -144,15 +179,19 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
     }
     for(const auto& Result:Recipe->Results)
     {
+        if(Housing)break;
         const auto* Item=Definitions->Find<FICItemRow>(Result.ItemID,R);
         if(!Item||Item->Kind==EPlayerItemKind::Quest||Result.Count<=0||Inventory->Insert(Preview.Bag,Result.ItemID,Result.Count)!=Result.Count)
             return Fail(*ICText::Get(TEXT("Native_d290b2e0fe80")).ToString());
     }
     FICProductionJobState Job;Job.JobID=FGuid::NewGuid();Job.OwnerCharacterID=Player->CharacterId;
     Job.RecipeID=RecipeID;Job.ProductionID=Recipe->ProductionID;Job.WorkAnchorID=WorkAnchorID;
-    Job.StartedAtPlaySecond=Clock->GetClock().PlaySecond;Job.CompletesAtPlaySecond=FinishFrom+Recipe->WorkDurationPlaySeconds;
+    Job.StartedAtPlaySecond=Clock->GetClock().PlaySecond;Job.CompletesAtPlaySecond=FinishFrom+ActionDuration;
 
-    Job.ReservedSP=Recipe->SPCost;Job.bCostsCommitted=true;Player->SP-=Recipe->SPCost;
+    Job.ReservedSP=ActionSP;
+    Job.bAtlasJob=Recipe->bAtlasProduction;Job.DurationPlaySeconds=ActionDuration;
+    Job.bCostsCommitted=true;
+    if(Job.bCostsCommitted)Player->SP-=ActionSP;
     for(const auto& Cost:Costs)
     {
         int32 Remaining=Cost.Value;
@@ -165,9 +204,30 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
         }
         if(Remaining)return Fail(*ICText::Get(TEXT("Native_7be88f327b17")).ToString());
     }
+    if(Job.bAtlasJob)
+    {
+        double WeightedGrade=0;int32 Count=0;
+        for(auto& Material:Job.Materials)
+        {
+            auto* Item=Next.Inventory.Bag.Slots.FindByPredicate([&](const auto& I){return I.InstanceID==Material.ItemInstanceID;});
+            if(!Item||Item->Count<Material.Count)return false;
+            Count+=Material.Count;WeightedGrade+=FMath::Clamp(Item->Grade,0,4)*Material.Count;
+            Item->Count-=Material.Count;if(Item->Count==0)*Item=FPlayerItemInstance();
+            Material.Timing=EICProductionMaterialTiming::ConsumeAtStart;
+        }
+        auto Rank=GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>()->Resolve(Next,Recipe->MasteryTrack);
+        if(Recipe->bMaterialQualityAffectsResult&&Count>0&&Rank.RanchGradeWeights.Num()==5)
+        {
+            for(int32 Step=0;Step<WeightedGrade/Count;++Step)
+            {const auto Base=Rank.RanchGradeWeights;for(int32 G=0;G<5;++G)Rank.RanchGradeWeights[G]=Base[G]*(G==4?1:.8)+(G>0?Base[G-1]*.2:0);}
+        }
+        FRandomStream Random(GetTypeHash(Job.JobID));Job.ResultGrade=Recipe->bRollResultGrade?UICLifeMasterySubsystem::RollMaterialGrade(Rank,Random.FRand()):0;
+    }
     Next.ProductionJobs.Add(Job.JobID,Job);
     if(!Inventory->ValidateSnapshot(Next.Inventory)||!State->CommitGameplayTransaction(Next,Job.JobID))return Fail(*ICText::Get(TEXT("Native_a03ef09e44cf")).ToString());
-    RuntimeInventory=Inventory;JobID=Job.JobID;UE_LOG(LogICProduction, Log, TEXT("[Production.Started] Job=%s Recipe=%s Anchor=%s CompleteAt=%.2f SPCost=%.2f"),*JobID.ToString(),*RecipeID.ToString(),*WorkAnchorID.ToString(),Job.CompletesAtPlaySecond,Job.ReservedSP);OnProductionChanged.Broadcast(JobID,ICText::Get(TEXT("Production_Started")).ToString());return true;
+    RuntimeInventory=Inventory;JobID=Job.JobID;
+    if(Job.bAtlasJob)PlaySecondsAdvanced(0);
+    UE_LOG(LogICProduction, Log, TEXT("[Production.Started] Job=%s Recipe=%s Anchor=%s CompleteAt=%.2f SPCost=%.2f"),*JobID.ToString(),*RecipeID.ToString(),*WorkAnchorID.ToString(),Job.CompletesAtPlaySecond,Job.ReservedSP);OnProductionChanged.Broadcast(JobID,ICText::Get(TEXT("Production_Started")).ToString());return true;
 }
 
 bool UICProductionSubsystem::StartExperiment(const TArray<FName>& Ingredients,EPlayerRecipeType Type,
@@ -176,7 +236,11 @@ bool UICProductionSubsystem::StartExperiment(const TArray<FName>& Ingredients,EP
     JobID.Invalidate();
     Reason.Reset();
     if (!State || !Definitions || !Inventory || Ingredients.IsEmpty() || Ingredients.Num() > 5) return false;
+    for(const auto& Pair:State->ExportState().ProductionJobs)
+        if(Pair.Value.WorkAnchorID==WorkAnchorID&&(Pair.Value.Status==EICProductionJobStatus::Running||Pair.Value.Status==EICProductionJobStatus::Ready))
+        {Reason=ICText::Get(TEXT("AtlasProductionQueueFull")).ToString();return false;}
     const FName BaseAnchor=RecipeAnchor(GetWorld(),WorkAnchorID);
+    if(!BaseAnchor.ToString().Contains(TEXT("_COOK_"))&&Ingredients.Num()>1){Reason=ICText::Get(TEXT("AtlasSingleProcessingInput")).ToString();return false;}
     TMap<FName,int32> Picked;
     FICDefinitionResult Result;
     for (FName ID:Ingredients)
@@ -201,28 +265,8 @@ bool UICProductionSubsystem::StartExperiment(const TArray<FName>& Ingredients,EP
         }
         return StartRecipeInternal(ID,WorkAnchorID,Inventory,JobID,Reason,true);
     }
-    const auto* Anchor = Definitions->Find<FICAnchorRow>(BaseAnchor,Result);
-    if (!Anchor || !State->FlushParticipants()) return false;
-    auto Next = State->ExportState();
-    if (!Next.bPlayerCreated) return false;
-    for (const auto& Cost:Picked)
-        if (!Inventory->Remove(Next.Inventory.Bag,Cost.Key,Cost.Value))
-        {
-            Reason = NSLOCTEXT("ICCraft","ExperimentNotEnough","가방에 재료가 부족합니다.").ToString();
-            return false;
-        }
-    FICItemAmount Waste;
-    Waste.ItemID = Type == EPlayerRecipeType::Cook ? TEXT("ITM_NEW_FAILED_FOOD") : TEXT("ITM_NEW_FAILED_CRAFT");
-    Waste.Count = 1;
-    if (Inventory->Insert(Next.Inventory.Bag,Waste.ItemID,Waste.Count)!=Waste.Count ||
-        !State->CommitGameplayTransaction(Next,FGuid::NewGuid()))
-    {
-        Reason = NSLOCTEXT("ICCraft","ExperimentUnavailable","가방의 빈 공간과 예약된 재료를 확인하세요.").ToString();
-        return false;
-    }
-    State->OnItemsReceived.Broadcast({Waste});
-    Reason = NSLOCTEXT("ICCraft","ExperimentFailed","등록된 조합법과 일치하지 않았습니다.").ToString();
-    return true;
+    Reason=ICText::Get(TEXT("AtlasUnknownRecipe")).ToString();
+    return false;
 }
 
 bool UICProductionSubsystem::CompleteJob(FGuid JobID,UICInventoryComponent* Inventory,FString& Reason)
@@ -234,9 +278,10 @@ bool UICProductionSubsystem::CompleteJob(FGuid JobID,UICInventoryComponent* Inve
     FICWorldState Next=State->ExportState();auto* Job=Next.ProductionJobs.Find(JobID);
     if(!Job || Job->Status==EICProductionJobStatus::Cancelled || Job->Status==EICProductionJobStatus::Completed)return Fail(*ICText::Get(TEXT("Native_2003cd00007c")).ToString());
     if(Clock->GetClock().PlaySecond<Job->CompletesAtPlaySecond)return Fail(*ICText::Get(TEXT("Native_b7ee8700f83d")).ToString());
+    if(Job->bEnhancementJob)return CompleteEnhancement(JobID,Inventory,Reason);
     const auto* Recipe=Definitions->Find<FICRecipeRow>(Job->RecipeID,R);
     const auto* Production=Definitions->Find<FICProductionRow>(Job->ProductionID,R);
-    if(!Recipe||!Production||Recipe->ProductionID!=Job->ProductionID||(Recipe->ResultKind!=EICProductionResultKind::BagItems&&Recipe->ResultKind!=EICProductionResultKind::InstallStorage)||(Recipe->ResultKind==EICProductionResultKind::BagItems&&Recipe->Results.IsEmpty()))
+    if(!Recipe||!Production||Recipe->ProductionID!=Job->ProductionID||(Recipe->ResultKind!=EICProductionResultKind::BagItems&&Recipe->ResultKind!=EICProductionResultKind::InstallStorage&&Recipe->ResultKind!=EICProductionResultKind::HousingPart)||(Recipe->ResultKind==EICProductionResultKind::BagItems&&Recipe->Results.IsEmpty()))
         return Fail(*ICText::Get(TEXT("Native_9bd6a6be260b")).ToString());
     if(Job->OwnerCharacterID!=UICWorldStateSubsystem::PlayerId())return Fail(*ICText::Get(TEXT("Native_0b3335415e48")).ToString());
     if(Recipe->ResultKind==EICProductionResultKind::InstallStorage)
@@ -265,6 +310,11 @@ bool UICProductionSubsystem::CompleteJob(FGuid JobID,UICInventoryComponent* Inve
         Item->Count-=Reserved.Count;if(Item->Count==0)*Item=FPlayerItemInstance();
     }
     TArray<FICItemAmount> Rewards = Recipe->Results;
+    if(Recipe->ResultKind==EICProductionResultKind::HousingPart)
+    {
+        if(!ICConstructionCapacity::CanAdd(Next,Recipe->HousingVariant,Recipe->HousingCount,JobID))return Fail(*ICText::Get(FICHouseBuildState::IsFarmVariant(Recipe->HousingVariant)?TEXT("AtlasFarmCapacity"):TEXT("AtlasHousingCapacity")).ToString());
+        Next.PlayerHouse.ConstructionStock.FindOrAdd(Recipe->HousingVariant)+=Recipe->HousingCount;Rewards.Reset();
+    }
     if (!Recipe->GemOutputs.IsEmpty() && GetGameInstance())
     {
         auto* Mastery = GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>();
@@ -294,8 +344,16 @@ bool UICProductionSubsystem::CompleteJob(FGuid JobID,UICInventoryComponent* Inve
         Rewards = {Output};
     }
     for(const auto& Result:Rewards)
-        if(Result.Count<=0||Inventory->Insert(Next.Inventory.Bag,Result.ItemID,Result.Count)!=Result.Count)
+    {
+        FPlayerItemInstance Graded;
+        const FPlayerItemInstance* Original=nullptr;
+        if(Job->bAtlasJob&&Recipe->bRollResultGrade)
+        {
+            Graded.ItemID=Result.ItemID;Graded.Count=1;Graded.InstanceID=FGuid::NewGuid();Graded.Grade=Job->ResultGrade;Graded.bSelfCrafted=true;Original=&Graded;
+        }
+        if(Result.Count<=0||Inventory->Insert(Next.Inventory.Bag,Result.ItemID,Result.Count,Original)!=Result.Count)
             return Fail(*ICText::Get(TEXT("Native_58afefb41c27")).ToString());
+    }
     Job->Status=EICProductionJobStatus::Completed;Job->bResultsCommitted=Job->bCostsCommitted=true;Job->CompletionTransactionID=FGuid::NewGuid();
     const FGuid Transaction=Job->CompletionTransactionID;
     if (Recipe->bExperimental) Next.UnlockedRecipeIDs.Add(Recipe->RecipeID);
@@ -303,7 +361,7 @@ bool UICProductionSubsystem::CompleteJob(FGuid JobID,UICInventoryComponent* Inve
     {
         const FName Track = !Recipe->MasteryTrack.IsNone() ? Recipe->MasteryTrack :
             Production->Activity==EICLifeActivity::Cooking ? TEXT("cook") : TEXT("craft");
-        if (auto* Mastery = GI->GetSubsystem<UICLifeMasterySubsystem>()) Mastery->Award(Next,Track);
+        AwardRecipeCompletion(Next,*Job,Recipe,Definitions,GI->GetSubsystem<UICLifeMasterySubsystem>(),Clock->GetClock().GameMinute);
     }
     if(!Inventory->ValidateSnapshot(Next.Inventory)||!State->CommitGameplayTransaction(Next,Transaction))return Fail(*ICText::Get(TEXT("Native_92ba81004379")).ToString());
     UE_LOG(LogICProduction, Log, TEXT("[Production.Completed] Job=%s Transaction=%s"),*JobID.ToString(),*Transaction.ToString());
@@ -321,6 +379,8 @@ bool UICProductionSubsystem::CancelJob(FGuid JobID)
     IC_TRACE_FUNCTION();
     if(!State)return false;FICWorldState Next=State->ExportState();auto* Job=Next.ProductionJobs.Find(JobID);
     if(!Job||Job->Status==EICProductionJobStatus::Completed||Job->Status==EICProductionJobStatus::Cancelled)return false;
+    // A weapon is held by its workbench until collection; cancellation cannot destroy it or reroll the result.
+    if(Job->bEnhancementJob)return false;
     Job->Status=EICProductionJobStatus::Cancelled;
     if(!State->CommitGameplayTransaction(Next,FGuid::NewGuid()))return false;
     UE_LOG(LogICProduction, Log, TEXT("[Production.Cancelled] Job=%s: 예약 재료 해제"),*JobID.ToString());OnProductionChanged.Broadcast(JobID,ICText::Get(TEXT("Production_Cancelled")).ToString());return true;
@@ -333,9 +393,35 @@ void UICProductionSubsystem::PlaySecondsAdvanced(double Seconds)
     UICInventoryComponent* Inventory=RuntimeInventory.Get();
     if(!Inventory&&GetWorld())if(auto* PC=Cast<AICPlayerController>(GetWorld()->GetFirstPlayerController()))Inventory=PC->GetInventory();
     if(!Inventory)return;
+    // Each station owns one job, including completed goods awaiting collection.
+    // Materials/SP and the result quality were committed when the job was started.
+    {
+        auto Next=State->ExportState();bool Changed=false;
+        TArray<FGuid> Ordered;for(const auto& Pair:Next.ProductionJobs)if(Pair.Value.bAtlasJob&&Pair.Value.Status==EICProductionJobStatus::Running)Ordered.Add(Pair.Key);
+        for(FGuid ID:Ordered)
+        {
+            auto& Job=Next.ProductionJobs[ID];FICDefinitionResult Lookup;
+            if(Job.bEnhancementJob)
+            {
+                if(Clock->GetClock().PlaySecond>=Job.CompletesAtPlaySecond){Job.Status=EICProductionJobStatus::Ready;Changed=true;}
+                continue;
+            }
+            const auto* Recipe=Definitions->Find<FICRecipeRow>(Job.RecipeID,Lookup);if(!Recipe)continue;
+            auto* Mastery=GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>();
+            if(Clock->GetClock().PlaySecond>=Job.CompletesAtPlaySecond)
+            {
+                Job.Status=EICProductionJobStatus::Ready;
+                AwardRecipeCompletion(Next,Job,Recipe,Definitions,Mastery,Clock->GetClock().GameMinute);
+                Changed=true;continue;
+            }
+
+        }
+        if(Changed)State->CommitGameplayTransaction(Next,FGuid::NewGuid());
+    }
     const FICWorldState Snapshot=State->ExportState();
     for(const auto& Pair:Snapshot.ProductionJobs)
     {
+        if(Pair.Value.bAtlasJob)continue;
         if(Pair.Value.OwnerCharacterID!=UICWorldStateSubsystem::PlayerId())continue;
         if(Pair.Value.Status!=EICProductionJobStatus::Running||Clock->GetClock().PlaySecond<Pair.Value.CompletesAtPlaySecond)continue;
         FString Reason;

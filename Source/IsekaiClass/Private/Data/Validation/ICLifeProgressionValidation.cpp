@@ -361,6 +361,7 @@ void ValidateLifeProgression(const TArray<FICDefinitionTable>& Tables, bool bCom
         {
         case EICProductionResultKind::BagItems:
         case EICProductionResultKind::InstallStorage:
+        case EICProductionResultKind::HousingPart:
             bActivityMatchesResult = Row.Activity == EICLifeActivity::Crafting || Row.Activity == EICLifeActivity::Cooking;
             break;
         case EICProductionResultKind::PlantCrop:
@@ -418,6 +419,11 @@ void ValidateLifeProgression(const TArray<FICDefinitionTable>& Tables, bool bCom
                 AddIssue(Issues, Site, TEXT("Type"), TEXT("Storage installation requires a crafting recipe."));
             }
 
+        }
+        else if (Row.ResultKind == EICProductionResultKind::HousingPart)
+        {
+            if(Row.HousingVariant.IsNone()||Row.HousingCount<1||Row.HousingCount>999||!Row.Results.IsEmpty())
+                AddIssue(Issues,Site,TEXT("HousingVariant"),TEXT("Housing output requires one valid variant counter and no bag result."));
         }
         else if (Row.ResultKind != EICProductionResultKind::BagItems)
         {

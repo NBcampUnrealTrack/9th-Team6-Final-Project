@@ -6,6 +6,8 @@
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Life/World/ICRanchAnimal.h"
 #include "Life/World/ICLifeActor.h"
+#include "Life/World/ICFishingCatch.h"
+#include "Life/Production/ICLifeMasterySubsystem.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Inventory/Rewards/ICRewardService.h"
 #include "Inventory/Use/ICItemUseService.h"
@@ -15,6 +17,31 @@
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Time/ICTimeSubsystem.h"
 #include "Save/ICSaveGame.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICMaterialGradeCheck,"IC.Life.MaterialGrade",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICMaterialGradeCheck::RunTest(const FString&)
+{
+    FICLifeMasteryRow Row;Row.RanchGradeWeights={70,20,8,1.9,.1};
+    TestEqual(TEXT("C interval"),UICLifeMasterySubsystem::RollMaterialGrade(Row,.69),0);
+    TestEqual(TEXT("B interval"),UICLifeMasterySubsystem::RollMaterialGrade(Row,.71),1);
+    TestEqual(TEXT("A interval"),UICLifeMasterySubsystem::RollMaterialGrade(Row,.91),2);
+    TestEqual(TEXT("S interval"),UICLifeMasterySubsystem::RollMaterialGrade(Row,.981),3);
+    TestEqual(TEXT("R interval"),UICLifeMasterySubsystem::RollMaterialGrade(Row,.9999),4);
+    Row.RanchGradeWeights={-1,20,8,1.9,.1};
+    TestEqual(TEXT("Invalid weights fall back to C"),UICLifeMasterySubsystem::RollMaterialGrade(Row,.9),0);
+    const auto* Table=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Life/DT_IC_LifeMastery.DT_IC_LifeMastery"));
+    if(!TestNotNull(TEXT("Life mastery table"),Table))return false;
+    const double Expected[10][5]={{70,20,8,1.9,.1},{67,21,9,2.8,.2},{64,22,10,3.7,.3},{60,23,11,5.5,.5},{56,24,12,7.3,.7},{52,25,13,9,1},{48,26,14,10.5,1.5},{44,27,15,12,2},{40,28,17,12.5,2.5},{36,29,19,13,3}};
+    for(const TCHAR* Track:{TEXT("gather"),TEXT("mine"),TEXT("wood"),TEXT("fish")})for(int32 Level=1;Level<=10;++Level)
+    {
+        const FName Name(*FString::Printf(TEXT("%s_%02d"),Track,Level));
+        const auto* Actual=Table->FindRow<FICLifeMasteryRow>(Name,TEXT("Atlas grade test"),false);
+        if(!TestTrue(*FString::Printf(TEXT("%s has five grades"),*Name.ToString()),Actual&&Actual->RanchGradeWeights.Num()==5))continue;
+        for(int32 Grade=0;Grade<5;++Grade)
+            TestTrue(*FString::Printf(TEXT("%s grade %d"),*Name.ToString(),Grade),FMath::IsNearlyEqual(double(Actual->RanchGradeWeights[Grade]),Expected[Level-1][Grade],.0001));
+    }
+    return !HasAnyErrors();
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICLifeCalendarCheck,"IC.Life.CalendarResourceRegeneration",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICLifeCalendarCheck::RunTest(const FString&)
@@ -26,7 +53,21 @@ bool FICLifeCalendarCheck::RunTest(const FString&)
     auto* PC=World->SpawnActor<AICPlayerController>();FICDefinitionResult R;const auto* Row=D->Find<FICResourceRow>(TEXT("RES_R01_GATHER_01"),R);
     auto* Plant=World->SpawnActor<AICLifeActor>(Row->ResourceActorClass.LoadSynchronous());Plant->PointID=TEXT("TEST_CALENDAR_RESOURCE");FText Failure;
     TestTrue(TEXT("Resource initially available"),Plant->IsResourceAvailable());
-    TestTrue(TEXT("Harvest grants resource"),Plant->CompleteResourceGather(PC,Failure));
+    auto* MasteryTable=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Life/DT_IC_LifeMastery.DT_IC_LifeMastery"));
+    auto* GatherRule=MasteryTable?MasteryTable->FindRow<FICLifeMasteryRow>(TEXT("gather_01"),TEXT("Grade integration"),false):nullptr;
+    if(!TestNotNull(TEXT("Gather mastery rule"),GatherRule)){GI->Shutdown();World->DestroyWorld(false);return false;}
+    {
+        TGuardValue<TArray<double>> RestoreWeights(GatherRule->RanchGradeWeights,TArray<double>{0,0,0,0,100});
+        TestTrue(TEXT("Harvest grants resource"),Plant->CompleteResourceGather(PC,Failure));
+    }
+    const auto GradedState=State->ExportState();
+    const auto* Graded=GradedState.Inventory.Bag.Slots.FindByPredicate([&](const auto& Slot){return Slot.ItemID==Row->Yields[0].ItemID&&Slot.Count>0;});
+    TestTrue(TEXT("Actual gather awards the selected R grade"),Graded&&Graded->Grade==static_cast<int32>(EPlayerItemGrade::Legendary));
+    FICFishingCatch Catch;Catch.FishID=TEXT("FSH_R01_01");Catch.Reward={TEXT("ITM_R01_FISH_01"),1};Catch.Receipt=FGuid::NewGuid();Catch.Grade=4;
+    TestTrue(TEXT("Fish reward can be committed"),Plant->GrantFishingCatch(Catch,Failure));
+    const auto FishState=State->ExportState();
+    const auto* Fish=FishState.Inventory.Bag.Slots.FindByPredicate([&](const auto& Slot){return Slot.ItemID==Catch.Reward.ItemID&&Slot.Count>0;});
+    TestTrue(TEXT("Fishing reward retains selected R grade"),Fish&&Fish->Grade==static_cast<int32>(EPlayerItemGrade::Legendary));
     TestFalse(TEXT("Just harvested resource is unavailable"),Plant->IsResourceAvailable());
     const double PlayBefore=Time->GetClock().PlaySecond;Time->JumpGameMinutes(119);
     TestFalse(TEXT("119 game minutes is still depleted"),Plant->IsResourceAvailable());
@@ -36,6 +77,30 @@ bool FICLifeCalendarCheck::RunTest(const FString&)
     Time->JumpGameMinutes(1);TestEqual(TEXT("Sleeping does not advance play seconds"),Time->GetClock().PlaySecond,PlayBefore);
     TestTrue(TEXT("Exactly two game hours restores availability"),Plant->IsResourceAvailable());
     TestTrue(TEXT("A regenerated resource can be harvested again"),Plant->CompleteResourceGather(PC,Failure));
+    GI->Shutdown();World->DestroyWorld(false);return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICAtlasCropGradeCheck,"IC.Life.AtlasCropGrade",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICAtlasCropGradeCheck::RunTest(const FString&)
+{
+    auto* GI=NewObject<UGameInstance>(GEngine);GI->InitializeStandalone();auto* World=GI->GetWorld();World->InitializeActorsForPlay(FURL(),false);
+    auto* D=GI->GetSubsystem<UICDefinitionSubsystem>();auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();auto* Time=GI->GetSubsystem<UICTimeSubsystem>();
+    FICDefinitionResult Result;const auto* Crop=D->Find<FICCropRow>(TEXT("CRP_NEW_R01_01_B"),Result);
+    if(!TestNotNull(TEXT("B crop definition"),Crop)){GI->Shutdown();World->DestroyWorld(false);return false;}
+    const auto* Seed=D->Find<FICItemRow>(Crop->SeedItemID,Result);
+    TestTrue(TEXT("B seed definition carries grade"),Seed&&Seed->DefaultGrade==EPlayerItemGrade::Uncommon);
+    FICWorldState Initial;Initial.bPlayerCreated=true;Initial.PlayerName=TEXT("수확 등급 검증");Initial.FirstSkill=TEXT("SKL_NPC_R01_002");
+    FICCharacterState Player;Player.CharacterId=UICWorldStateSubsystem::PlayerId();Player.Kind=EICCharacterKind::Player;Initial.Characters.Add(Player.CharacterId,Player);
+    FICCropState Plot;Plot.CropID=Crop->ID;Plot.OwnerCharacterID=Player.CharacterId;Plot.PlantedAtGameMinute=0;Plot.HarvestableAtGameMinute=1;
+    Initial.Crops.Add(TEXT("ATLAS_GRADE_TEST"),Plot);State->RestoreState(Initial);Time->JumpGameMinutes(10000);
+    auto* PC=World->SpawnActor<AICPlayerController>();auto* Actor=World->SpawnActor<AICLifeActor>();
+    Actor->LifeType=EICDefinitionType::Crop;Actor->DefinitionID=Crop->ID;Actor->PointID=TEXT("ATLAS_GRADE_TEST");Actor->bPlantingPlot=true;
+    FText Failure;TestTrue(TEXT("B crop is ready"),Actor->IsHarvestable());
+    TestTrue(TEXT("Harvest succeeds"),Actor->CompletePlayerAction(PC,NAME_None,Failure));
+    const auto After=State->ExportState();
+    const FName Item=Crop->HarvestYields.IsEmpty()?NAME_None:Crop->HarvestYields[0].ItemID;
+    const auto* Harvest=After.Inventory.Bag.Slots.FindByPredicate([&](const auto& Slot){return Slot.ItemID==Item&&Slot.Count>0;});
+    TestTrue(TEXT("Harvest retains B quality"),Harvest&&Harvest->Grade==static_cast<int32>(EPlayerItemGrade::Uncommon));
     GI->Shutdown();World->DestroyWorld(false);return !HasAnyErrors();
 }
 

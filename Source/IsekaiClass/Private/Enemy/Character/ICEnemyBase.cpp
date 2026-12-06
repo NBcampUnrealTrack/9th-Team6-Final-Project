@@ -1,4 +1,4 @@
-#include "Enemy/Character/ICEnemyBase.h"
+﻿#include "Enemy/Character/ICEnemyBase.h"
 #include "Enemy/ICMonsterPresentation.h"
 #include "Audio/ICBGMSubsystem.h"
 #include "Time/ICTimeSubsystem.h"
@@ -120,7 +120,7 @@ bool AICEnemyBase::InitializeEnemy(FName SpawnerID,const FICSpawnSlotDefinition&
         const auto Bounds=GetMesh()->CalcBounds(GetMesh()->GetComponentTransform());
         HealthBar->SetWorldLocation(FVector(GetActorLocation().X,GetActorLocation().Y,Bounds.Origin.Z+Bounds.BoxExtent.Z+30));
     }
-    auto Next=WorldState()->ExportState();auto& InitialSlot=Next.SpawnSlots.FindOrAdd(SpawnKey);InitialSlot.SpawnerID=SpawnerID;InitialSlot.SlotIndex=Slot.SpawnSlotIndex;InitialSlot.MonsterID=Definition.ID;InitialSlot.MaxHP=State.MaxHP;InitialSlot.HP=State.HP;InitialSlot.MaxMP=State.MaxMP;InitialSlot.MP=State.MP;InitialSlot.bDefeated=false;InitialSlot.bRewardPending=false;InitialSlot.IncarnationID=bRestore&&Saved->IncarnationID.IsValid()?Saved->IncarnationID:FGuid::NewGuid();InitialSlot.RespawnReadyAtPlaySecond=0;InitialSlot.RespawnReadyAtGameMinute=0;if(!WorldState()->ApplyWorldProgress(Next))return false;
+    auto Next=WorldState()->ExportState();auto& InitialSlot=Next.SpawnSlots.FindOrAdd(SpawnKey);InitialSlot.SpawnerID=SpawnerID;InitialSlot.SlotIndex=Slot.SpawnSlotIndex;InitialSlot.MonsterID=Definition.ID;InitialSlot.MaxHP=State.MaxHP;InitialSlot.HP=State.HP;InitialSlot.MaxMP=State.MaxMP;InitialSlot.MP=State.MP;InitialSlot.bDefeated=false;InitialSlot.bRewardPending=false;if(!bRestore){InitialSlot.bAtlasEncounterTracked=false;InitialSlot.EncounterCounters.Reset();}InitialSlot.IncarnationID=bRestore&&Saved->IncarnationID.IsValid()?Saved->IncarnationID:FGuid::NewGuid();InitialSlot.RespawnReadyAtPlaySecond=0;InitialSlot.RespawnReadyAtGameMinute=0;if(!WorldState()->ApplyWorldProgress(Next))return false;
     if(!FlushToWorldState_Implementation(WorldState()))return false;
     if(!GetController())SpawnDefaultController();if(auto* AI=Cast<AICAIController>(GetController()))AI->StartExecution(nullptr,Definition.BehaviorTree.LoadSynchronous());
     SetActorHiddenInGame(false);SetActorEnableCollision(true);
@@ -148,7 +148,7 @@ void AICEnemyBase::BeginReturn()
     AbilitySystem->SetLooseGameplayTagCount(ICTags::Returning,1);AbilitySystem->SetVitals(C.MaxHP,C.MaxMP,0);
     HitAnimationUntil=0;
 }
-void AICEnemyBase::FinishReturn() { IC_TRACE_FUNCTION();bReturning=false;SetActorRotation(OriginTransform.Rotator());if(auto* AI=Cast<AICAIController>(GetController()))AI->SetControlRotation(OriginTransform.Rotator());AbilitySystem->SetLooseGameplayTagCount(ICTags::Returning,0);FlushToWorldState_Implementation(WorldState()); }
+void AICEnemyBase::FinishReturn() { IC_TRACE_FUNCTION();if(WorldState()){auto Next=WorldState()->ExportState();if(auto* Slot=Next.SpawnSlots.Find(SpawnKey)){Slot->bAtlasEncounterTracked=false;Slot->EncounterCounters.Reset();WorldState()->ApplyWorldProgress(Next);}}bReturning=false;SetActorRotation(OriginTransform.Rotator());if(auto* AI=Cast<AICAIController>(GetController()))AI->SetControlRotation(OriginTransform.Rotator());AbilitySystem->SetLooseGameplayTagCount(ICTags::Returning,0);FlushToWorldState_Implementation(WorldState()); }
 void AICEnemyBase::HandleZeroHP()
 {
     IC_TRACE_FUNCTION();if(bDefeatCommitted||!WorldState())return;bDefeatCommitted=true;if(auto* AI=Cast<AICAIController>(GetController()))AI->StopExecution();
@@ -191,7 +191,9 @@ void AICEnemyBase::PlayHitReaction()
     const FVector Impact=GetMesh()->Bounds.Origin;
     if(auto* VFX=Definition.HitVFX.LoadSynchronous())UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(),VFX,Impact);
     if(auto* Sound=Definition.HitSound.LoadSynchronous())UGameplayStatics::PlaySoundAtLocation(this,Sound,GetActorLocation());
-    if(!bDefeatCommitted)
+    float SkillRate=1.f;
+    const bool bR17SkillAnimation=AbilitySystem->GetR17SkillAnimation(SkillRate)!=nullptr;
+    if(!bDefeatCommitted && !bR17SkillAnimation)
         if(auto* Animation=Definition.HitAnimation.LoadSynchronous())
         {
             HitAnimationUntil=AbilitySystem->PlaySecond()+.3;
@@ -200,6 +202,7 @@ void AICEnemyBase::PlayHitReaction()
 }
 bool AICEnemyBase::ShouldShowHealthBar() const
 {
+    if (Definition.Kind != EICMonsterKind::Normal) return false;
     if(!bEnemyInitialized||bDefeatCommitted||bReturning||!AbilitySystem||!AbilitySystem->IsAlive()
         ||!UICGameUserSettings::Get()->bEnemyHealthBars)return false;
     const auto* AI=Cast<AICAIController>(GetController());
@@ -217,15 +220,19 @@ void AICEnemyBase::Tick(float DeltaSeconds)
         if(Show)if(auto* Widget=Cast<UICMonsterHealthWidget>(HealthBar->GetUserWidgetObject()))Widget->RefreshHealth();
     }
     if(!bEnemyInitialized||bDefeatCommitted||!AbilitySystem->IsAlive()||!Definition.AnimationClass.IsNull())return;
-    if(AbilitySystem->PlaySecond()<HitAnimationUntil)return;
+    float PendingSkillRate=1.f;
+    if(AbilitySystem->PlaySecond()<HitAnimationUntil && !AbilitySystem->GetR17SkillAnimation(PendingSkillRate))return;
     const FGuid Action=AbilitySystem->GetActionID();
     if(Action.IsValid()&&!IsReturning())
     {
         if(Action!=PresentedAction)
         {
             PresentedAction=Action;
-            if(auto* Animation=Definition.AttackAnimation.LoadSynchronous())
-                PresentAnimation(Animation,false,Animation->GetPlayLength()/.8f);
+            float SkillRate=1.f;
+            if(auto* Animation=AbilitySystem->GetR17SkillAnimation(SkillRate))
+                PresentAnimation(Animation,false,SkillRate);
+            else if(auto* AttackAnimation=Definition.AttackAnimation.LoadSynchronous())
+                PresentAnimation(AttackAnimation,false,AttackAnimation->GetPlayLength()/.8f);
         }
         return;
     }

@@ -32,12 +32,14 @@ private:
     UPROPERTY(Transient) FName SelectedTab = TEXT("Party");
     FString LastSessionMenu;
     void RefreshNavigation();
+    void RefreshMastery();
     UFUNCTION() void CodexNavigationChanged();
     UFUNCTION() void InventoryNavigationChanged();
     UFUNCTION() void Party();
     UFUNCTION() void Inventory();
     UFUNCTION() void Quest();
     UFUNCTION() void Codex();
+    UFUNCTION() void Mastery();
     UFUNCTION() void Settings();
     UFUNCTION() void Resume();
     UFUNCTION() void Save();

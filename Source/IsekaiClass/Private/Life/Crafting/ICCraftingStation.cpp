@@ -5,6 +5,7 @@
 #include "Components/ChildActorComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Life/World/ICHouseStyleRow.h"
 
 AICCraftingStation::AICCraftingStation()
 {
@@ -19,6 +20,14 @@ AICCraftingStation::AICCraftingStation()
 void AICCraftingStation::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
+    if(!StationType.IsNone())
+    {
+        if(!StationInstanceID.IsValid())StationInstanceID=FGuid::NewGuid();
+        WorkAnchorID=FName(*(TEXT("ATLAS_WORK_")+StationInstanceID.ToString(EGuidFormats::Digits)));
+        RecipeAnchorID=FName(*FString::Printf(TEXT("ANC_ATLAS_%s_%02d"),*StationType.ToString(),StationTier));
+        const FName Variant(*FString::Printf(TEXT("ATLAS_STATION_%s_%02d"),*StationType.ToString(),StationTier));
+        if(const auto* Table=FICHouseStyleRow::GetTable())if(const auto* Style=Table->FindRow<FICHouseStyleRow>(Variant,TEXT("Station name"),false))InteractionText=Style->DisplayName;
+    }
     if (VisualBlueprint.IsNull()) return;
     if (UClass* Class = VisualBlueprint.LoadSynchronous())
     {
@@ -42,4 +51,13 @@ bool AICCraftingStation::TryInteract_Implementation(AICPlayerController* Control
     }
     if(!OpenWidget)return false;
     OpenWidget->OpenStation(this);return OpenWidget->IsOpen();
+}
+
+void AICCraftingStation::PostDuplicate(EDuplicateMode::Type Mode)
+{
+    Super::PostDuplicate(Mode);if(Mode!=EDuplicateMode::PIE&&!StationType.IsNone())StationInstanceID.Invalidate();
+}
+void AICCraftingStation::PostEditImport()
+{
+    Super::PostEditImport();if(!StationType.IsNone())StationInstanceID.Invalidate();
 }

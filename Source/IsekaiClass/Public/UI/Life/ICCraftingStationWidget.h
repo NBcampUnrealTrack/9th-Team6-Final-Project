@@ -51,6 +51,7 @@ protected:
     virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event) override;
 private:
     UPROPERTY(Transient) TObjectPtr<AICCraftingStation> Workstation;
+    UPROPERTY(Transient) TObjectPtr<class UICEnhancementWidget> EnhancementScreen;
     TArray<FName> Recipes;
     TArray<FName> ExperimentIngredients;
     bool bExperimentPage=false;

@@ -179,6 +179,21 @@ void UICSpawnSubsystem::RefreshSpawns()
         else
         {
             const bool bFixedPlacement = Row->ScheduleID.IsNone() && Row->ScheduleStateTree.IsNull();
+            // Older saves may still point at deleted staging/lineup anchors.
+            // Repair only missing definitions, never a valid but unloaded WP anchor.
+            if (!bFixedPlacement && Stored && !Stored->CurrentAnchorID.IsNone()
+                && !D->Find<FICAnchorRow>(Stored->CurrentAnchorID, R))
+            {
+                FTransform Home;
+                if (ResolveLoadedAnchor(Row->InitialAnchorID, Home))
+                {
+                    auto Restored = *Stored;
+                    Restored.CurrentAnchorID = Row->InitialAnchorID;
+                    Restored.Position = Home.GetLocation();
+                    Restored.Rotation = Home.Rotator();
+                    if (S->SetCharacterState(Restored)) Stored = S->GetStoredCharacter(ID);
+                }
+            }
             const FName RequiredAnchor = !bFixedPlacement && Stored && !Stored->CurrentAnchorID.IsNone()
                 ? Stored->CurrentAnchorID : Row->InitialAnchorID;
             Wanted=ResolveLoadedAnchor(RequiredAnchor,Position);

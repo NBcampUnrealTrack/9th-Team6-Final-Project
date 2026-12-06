@@ -18,9 +18,12 @@ public:
     UFUNCTION(BlueprintCallable,Category="IC|Life") bool TrySlaughter(class AICPlayerController* Player);
     UFUNCTION(BlueprintPure,Category="IC|Life") bool IsSlaughtering() const{return bSlaughtering;}
 private:
+    friend class UICGatheringSubsystem;
+    bool CompleteHarvest(class AICPlayerController* Player);
     FTimerHandle RefreshTimer;
     FTimerHandle SlaughterTimer;
     bool bSlaughtering=false;
+    bool bHarvestAnimation=false;
     bool BeginSlaughter();
     void FinishSlaughter();
     UFUNCTION() void RestoreAnimal();

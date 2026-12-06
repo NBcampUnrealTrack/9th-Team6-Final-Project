@@ -28,6 +28,7 @@ struct ISEKAICLASS_API FICHouseStyleRow : public FTableRowBase
     UPROPERTY(EditAnywhere, BlueprintReadOnly) uint8 WidthCells = 0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly) uint8 LengthCells = 0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bFullWallPanel = false;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, meta=(ClampMin="1", ClampMax="999")) int32 MaximumOwnedCount = 999;
 
     static const UDataTable* GetTable();
     static const FICHouseStyleRow* Find(const FICHousePiece& Piece);

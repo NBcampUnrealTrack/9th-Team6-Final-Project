@@ -86,7 +86,7 @@ bool UICPlayerLifeComponent::AttachFishingLine(AICLifeActor* Zone,const FVector&
 
 bool UICPlayerLifeComponent::HasWorkHandGrip(bool bLeft) const
 {
-    return bWorking && IsValid(Tool) && (WorkActivity==EICLifeActivity::Woodcutting
+    return (bWorking || bFishingRodEquipped) && IsValid(Tool) && (WorkActivity==EICLifeActivity::Woodcutting || WorkActivity==EICLifeActivity::Mining
         || (WorkActivity==EICLifeActivity::Fishing && (!bLeft || (FishingLine && FishingLine->IsReeling()))));
 }
 
@@ -114,7 +114,12 @@ void UICPlayerLifeComponent::RefreshHeldTool(const AICPlayerCharacter& Player)
     const FTransform Hand=Mesh->GetSocketTransform(TEXT("weapon_r"));
     const FVector Forward=Player.GetActorForwardVector();
     FQuat Orientation;
-    if (WorkActivity==EICLifeActivity::Woodcutting)
+    if (WorkActivity==EICLifeActivity::Mining || FishingDrawRemaining>0.f)
+    {
+        // The tool follows the animated wrist during the pick swing / rod draw.
+        Orientation=Hand.GetRotation();
+    }
+    else if (WorkActivity==EICLifeActivity::Woodcutting)
     {
         const FVector SocketAxis=Hand.GetUnitAxis(EAxis::Z);
         const FVector OtherHand=Mesh->GetSocketLocation(TEXT("weapon_l"))-Hand.GetLocation();
@@ -150,6 +155,8 @@ void UICPlayerLifeComponent::RefreshHeldTool(const AICPlayerCharacter& Player)
 bool UICPlayerLifeComponent::BeginWork(EICLifeActivity Activity,const FICProductionRow* Production,AActor* Focus,UAnimMontage* SpecificMontage)
 {
     auto* Player=Cast<AICPlayerCharacter>(GetOwner());if(!Player||bWorking||bSleeping||IsSeated())return false;
+    if(Activity==EICLifeActivity::Fishing && !IsFishingRodReady())return false;
+    if(Activity!=EICLifeActivity::Fishing && bFishingRodEquipped)EndWork();
     if(auto* ASC=Player->GetICAbilitySystem())ASC->CancelAction();
     Player->CancelWeaponTransition();Player->GetCharacterMovement()->StopMovementImmediately();
     if(Focus){const FVector Direction=(Focus->GetActorLocation()-Player->GetActorLocation()).GetSafeNormal2D();if(!Direction.IsNearlyZero())Player->SetActorRotation(Direction.Rotation());}
@@ -161,28 +168,58 @@ bool UICPlayerLifeComponent::BeginWork(EICLifeActivity Activity,const FICProduct
     if(!WorkMontage&&Profile)WorkMontage=Profile->LifeActions.FindRef(Activity);
     if(!WorkMontage&&Production)WorkMontage=Production->WorkMontage.LoadSynchronous();
     if(auto* Anim=Player->GetMesh()->GetAnimInstance();Anim&&WorkMontage)Anim->Montage_Play(WorkMontage);
-    if(Production)if(auto* ToolClass=Production->WorkToolClass.LoadSynchronous())
-    {
-        FActorSpawnParameters Params;Params.Owner=Player;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-        Tool=GetWorld()->SpawnActor<AActor>(ToolClass,Player->GetActorTransform(),Params);
-        if (Tool)
-        {
-            const FName Socket=HasWorkHandGrip(false)?FName(TEXT("weapon_r")):Production->WorkToolSocket;
-            Tool->SetActorEnableCollision(false);
-            Tool->AttachToComponent(Player->GetMesh(),FAttachmentTransformRules::SnapToTargetNotIncludingScale,Socket);
-            Tool->SetActorRelativeTransform(Production->WorkToolTransform);
-            RefreshHeldTool(*Player);
-        }
-    }
+    if(!Tool && !SpawnWorkTool(Activity,Production)){EndWork();return false;}
+    if(Tool)Tool->SetActorHiddenInGame(false);
     if(Player->EquippedWeaponActor)Player->EquippedWeaponActor->SetActorHiddenInGame(true);
     return true;
 }
-void UICPlayerLifeComponent::EndWork()
+bool UICPlayerLifeComponent::SpawnWorkTool(EICLifeActivity Activity,const FICProductionRow* Production)
+{
+    auto* Player=Cast<AICPlayerCharacter>(GetOwner());if(!Player)return false;
+    UClass* Type=Production?Production->WorkToolClass.LoadSynchronous():nullptr;
+    const TCHAR* Fallback=Activity==EICLifeActivity::Mining?TEXT("/Game/IsekaiClass/Life/Mining/Blueprints/BP_IC_Pickaxe.BP_IC_Pickaxe_C"):
+        Activity==EICLifeActivity::Fishing?TEXT("/Game/IsekaiClass/Life/Fishing/Blueprints/FishingPole/BP_IC_FishingPole.BP_IC_FishingPole_C"):nullptr;
+    if(!Type && Fallback)Type=LoadClass<AActor>(nullptr,Fallback);
+    if(!Type)return Fallback==nullptr;
+    FActorSpawnParameters Params;Params.Owner=Player;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    Tool=GetWorld()->SpawnActor<AActor>(Type,Player->GetActorTransform(),Params);if(!Tool)return false;
+    FName Socket=Production?Production->WorkToolSocket:NAME_None;
+    if(Socket.IsNone() || !Player->GetMesh()->DoesSocketExist(Socket))Socket=TEXT("weapon_r");
+    Tool->SetActorEnableCollision(false);Tool->SetActorHiddenInGame(false);
+    Tool->AttachToComponent(Player->GetMesh(),FAttachmentTransformRules::SnapToTargetNotIncludingScale,Socket);
+    Tool->SetActorRelativeTransform(Production?Production->WorkToolTransform:FTransform::Identity);
+    RefreshHeldTool(*Player);return true;
+}
+bool UICPlayerLifeComponent::ToggleFishingRod()
+{
+    auto* Player=Cast<AICPlayerCharacter>(GetOwner());auto* PC=Player?Cast<AICPlayerController>(Player->GetController()):nullptr;
+    if(!PC || !PC->CanHandleGameplayInput() || bWorking || bSleeping || IsSeated())return false;
+    if(bFishingRodEquipped){EndWork();return true;}
+    auto* ASC=Player->GetICAbilitySystem();
+    if(!ASC || !ASC->CanAcceptInteractionInput() || ASC->HasRecentCombat() || PC->bInCombat
+        || PC->bInDialogue || PC->bInEvent || Player->IsSwitchingWeapon())return false;
+    const auto* Profile=Player->GetAnimationProfile();auto* Anim=Player->GetMesh()->GetAnimInstance();
+    if(!Profile || !Profile->FishingDraw || !Anim)return false;
+    ASC->CancelAction();Player->CancelWeaponTransition();Player->GetCharacterMovement()->StopMovementImmediately();
+    WorkActivity=EICLifeActivity::Fishing;bFishingRodEquipped=true;
+    if(!SpawnWorkTool(WorkActivity,nullptr)){bFishingRodEquipped=false;return false;}
+    WorkMontage=Profile->FishingDraw;
+    if(Anim->Montage_Play(WorkMontage)<=0.f){EndWork();return false;}
+    FishingDrawDuration=WorkMontage->GetPlayLength()/FMath::Max(.01f,WorkMontage->RateScale);
+    FishingDrawRemaining=FishingDrawDuration;Tool->SetActorHiddenInGame(true);
+    AddTickPrerequisiteComponent(Player->GetMesh());SetComponentTickEnabled(true);
+    if(Player->EquippedWeaponActor)Player->EquippedWeaponActor->SetActorHiddenInGame(true);
+    return true;
+}
+void UICPlayerLifeComponent::EndWork(bool bKeepFishingRod)
 {
     auto* Player=Cast<AICPlayerCharacter>(GetOwner());
-    if (Player) RemoveTickPrerequisiteComponent(Player->GetMesh());
+    const bool KeepRod=bKeepFishingRod && bFishingRodEquipped && IsValid(Tool) && WorkActivity==EICLifeActivity::Fishing;
+    if (Player && !KeepRod) RemoveTickPrerequisiteComponent(Player->GetMesh());
     if(Player&&WorkMontage)if(auto* Anim=Player->GetMesh()->GetAnimInstance())Anim->Montage_Stop(.15f,WorkMontage);
-    WorkMontage=nullptr;if(Tool)Tool->Destroy();Tool=nullptr;bWorking=false;
+    WorkMontage=nullptr;if(Tool && !KeepRod)Tool->Destroy();if(!KeepRod)Tool=nullptr;bWorking=false;
+    bFishingRodEquipped=KeepRod;FishingDrawRemaining=0.f;
+    if(KeepRod)Tool->SetActorHiddenInGame(false);
     if(FishingLine)FishingLine->Destroy();FishingLine=nullptr;
     if(Fade)Fade->RemoveFromParent();Fade=nullptr;
     PendingSleepSummary.Reset();
@@ -194,7 +231,7 @@ void UICPlayerLifeComponent::EndWork()
         if(SleepingLifeBed.IsValid())if(auto* Life=UICLifeObjectSubsystem::Get(SleepingLifeBed.Get()))Life->UnlockForPlayer(*SleepingLifeBed);
     }
     SleepingLifeBed.Reset();
-    bSleeping=bSleepPoseActive=false;SetComponentTickEnabled(false);
+    bSleeping=bSleepPoseActive=false;SetComponentTickEnabled(KeepRod);
     if(SleepCamera)
     {
         if(Player)if(auto* PC=Cast<AICPlayerController>(Player->GetController()))
@@ -204,13 +241,14 @@ void UICPlayerLifeComponent::EndWork()
         }
         SleepCamera->Destroy();SleepCamera=nullptr;SleepPreviousViewTarget.Reset();
     }
-    if(Player)Player->RefreshWeaponAppearance();
+    if(Player && !KeepRod)Player->RefreshWeaponAppearance();
 }
 bool UICPlayerLifeComponent::BeginSleep(AActor* Bed)
 {
     auto* Player=Cast<AICPlayerCharacter>(GetOwner());auto* PC=Player?Cast<AICPlayerController>(Player->GetController()):nullptr;
     if(!PC||!IsValid(Bed)||bWorking||bSleeping||IsSeated()||!PC->bCreated||PC->bDead||PC->bInCombat||PC->bInDialogue||PC->bInEvent||!PC->Menu.IsEmpty())return false;
     if(FVector::DistSquared(Player->GetActorLocation(),Bed->GetActorLocation())>FMath::Square(350.f))return false;
+    if(bFishingRodEquipped)EndWork();
     if (auto* Summary = SleepSummaryWidget.Get()) Summary->RemoveFromParent();
     SleepSummaryWidget.Reset();
     if(auto* ASC=Player->GetICAbilitySystem())ASC->CancelAction();Player->CancelWeaponTransition();
@@ -250,6 +288,7 @@ bool UICPlayerLifeComponent::BeginSeat(AICLifeObjectActor& Seat)
         FVector::DistSquared(Player->GetActorLocation(), Seat.GetActorLocation()) > FMath::Square(250.f))
         return false;
 
+    if(bFishingRodEquipped)EndWork();
     auto* Montage = Seat.ResolveSeatMontage(*Player);
     auto* Life = UICLifeObjectSubsystem::Get(&Seat);
     FTransform Slot;
@@ -368,6 +407,16 @@ void UICPlayerLifeComponent::SetSleepPresentation(bool bInBed)
 void UICPlayerLifeComponent::TickComponent(float Delta,ELevelTick TickType,FActorComponentTickFunction* Tick)
 {
     Super::TickComponent(Delta,TickType,Tick);auto* Player=Cast<AICPlayerCharacter>(GetOwner());if(!Player){EndWork();return;}
+    if(bFishingRodEquipped && !bWorking)
+    {
+        const auto* PC=Cast<AICPlayerController>(Player->GetController());const auto* ASC=Player->GetICAbilitySystem();
+        if(!PC || !PC->CanHandleGameplayInput() || PC->bInCombat || PC->bInDialogue || PC->bInEvent
+            || !ASC || ASC->HasRecentCombat() || Player->IsSwitchingWeapon()) {EndWork();return;}
+        FishingDrawRemaining=FMath::Max(0.f,FishingDrawRemaining-Delta);
+        if(Tool && FishingDrawRemaining<=FishingDrawDuration*.65f)Tool->SetActorHiddenInGame(false);
+        if(FishingDrawRemaining<=0.f)WorkMontage=nullptr;
+        RefreshHeldTool(*Player);
+    }
     if(Player->EquippedWeaponActor)Player->EquippedWeaponActor->SetActorHiddenInGame(true);
     if (IsSeated())
     {

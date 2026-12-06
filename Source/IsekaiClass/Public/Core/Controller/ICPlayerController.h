@@ -53,6 +53,7 @@ class ISEKAICLASS_API AICPlayerController : public APlayerController, public IIC
 {
     GENERATED_BODY()
 public:
+    class AICPlayerHouse* GetAvailablePlayerHouse() const;
     friend class UICPlayerLifeComponent;
     TWeakObjectPtr<UICChestPresentationComponent> ActiveChestPresentation;
     void CloseChestPresentation();
@@ -90,6 +91,7 @@ public:
     UPROPERTY(EditDefaultsOnly,BlueprintReadOnly,Category="IC|Input") TArray<FICInputCommandBinding> CommandActions;
     UPROPERTY(BlueprintAssignable, Category="IC|Fishing") FICFishingInputRequested OnFishingRequested;
     UFUNCTION(BlueprintCallable, Category="IC|Fishing") void RequestFishing();
+    UFUNCTION(BlueprintCallable, Category="IC|Fishing") void RequestFishingRod();
     UPROPERTY(EditDefaultsOnly,BlueprintReadOnly,Category="IC|Dialogue") TSoftObjectPtr<UDataTable> DialoguePresentationTable;
     UFUNCTION(BlueprintPure,Category="IC|Dialogue") FICDialoguePresentationRow GetDialoguePresentation() const;
     UFUNCTION(BlueprintPure,Category="IC|Dialogue") bool IsLiveNPCDialogue() const;

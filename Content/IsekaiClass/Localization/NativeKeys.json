@@ -190,19 +190,9 @@
     "source": "목축 수확"
   },
   {
-    "namespace": "ICFishing",
-    "key": "InteractionChoiceNew",
-    "source": "낚시 가능"
-  },
-  {
     "namespace": "ICInteraction",
     "key": "WheelChoice",
     "source": "\n휠 ↑↓ 선택"
-  },
-  {
-    "namespace": "ICFishing",
-    "key": "AimWater",
-    "source": "화면 중앙으로 물고기 구역을 조준한 뒤 상호작용하세요. 찌가 구역에 닿아야 낚시할 수 있습니다."
   },
   {
     "namespace": "ICFishing",
@@ -376,11 +366,6 @@
   },
   {
     "namespace": "ICFishing",
-    "key": "NeedRod",
-    "source": "낚싯대가 필요합니다."
-  },
-  {
-    "namespace": "ICFishing",
     "key": "PadCancel",
     "source": "이동 / X  낚시 취소"
   },
@@ -411,11 +396,6 @@
   },
   {
     "namespace": "ICCraft",
-    "key": "QueueFull",
-    "source": "이 제작대의 대기열이 가득 찼습니다."
-  },
-  {
-    "namespace": "ICCraft",
     "key": "GroupMissing",
     "source": "{0} 재료가 부족합니다. 합계 {1}개가 필요합니다."
   },
@@ -423,21 +403,6 @@
     "namespace": "ICCraft",
     "key": "ExperimentNeedsStation",
     "source": "이 조합에 맞는 제작대 또는 상위 단계가 필요합니다."
-  },
-  {
-    "namespace": "ICCraft",
-    "key": "ExperimentNotEnough",
-    "source": "가방에 재료가 부족합니다."
-  },
-  {
-    "namespace": "ICCraft",
-    "key": "ExperimentUnavailable",
-    "source": "가방의 빈 공간과 예약된 재료를 확인하세요."
-  },
-  {
-    "namespace": "ICCraft",
-    "key": "ExperimentFailed",
-    "source": "등록된 조합법과 일치하지 않았습니다."
   },
   {
     "namespace": "ICAquarium",
@@ -1306,11 +1271,6 @@
   },
   {
     "namespace": "ICInventory",
-    "key": "FilterElixir",
-    "source": "분류: 엘릭서"
-  },
-  {
-    "namespace": "ICInventory",
     "key": "FilterMaterial",
     "source": "분류: 재료"
   },
@@ -1526,11 +1486,6 @@
   },
   {
     "namespace": "ICEnhance",
-    "key": "PickWeapon",
-    "source": "강화할 무기를 선택하세요. 장착 중인 무기도 강화할 수 있습니다."
-  },
-  {
-    "namespace": "ICEnhance",
     "key": "PickOre",
     "source": "보유한 광석을 선택하세요. 실패해도 표시된 비용은 소모됩니다."
   },
@@ -1553,16 +1508,6 @@
     "namespace": "ICEnhance",
     "key": "NoWeapons",
     "source": "강화할 무기가 없습니다."
-  },
-  {
-    "namespace": "ICEnhance",
-    "key": "OreRow",
-    "source": "{0} · 보유 {1}개 · 소모 {2}개 · 확률 +{3}%"
-  },
-  {
-    "namespace": "ICEnhance",
-    "key": "Offer",
-    "source": "다음 +{0} · 성공 확률 {1}% · {2}G / 보유 {3}G"
   },
   {
     "namespace": "ICEnhance",
@@ -1773,21 +1718,6 @@
     "namespace": "ICMap",
     "key": "Loading",
     "source": "이동 중 · 로딩 중…"
-  },
-  {
-    "namespace": "ICMap",
-    "key": "MiniHelp",
-    "source": "M · 전체 지도"
-  },
-  {
-    "namespace": "ICMap",
-    "key": "MiniLegend",
-    "source": "■ 건물  ● NPC  ◆ 적"
-  },
-  {
-    "namespace": "ICMap",
-    "key": "VillageShortcut",
-    "source": "N 지도 · M 워프"
   },
   {
     "namespace": "ICMap",
@@ -2851,16 +2781,6 @@
   },
   {
     "namespace": "ICTreasure",
-    "key": "Opened",
-    "source": "열린 보물상자"
-  },
-  {
-    "namespace": "ICTreasure",
-    "key": "AlreadyOpened",
-    "source": "이미 연 보물상자예요."
-  },
-  {
-    "namespace": "ICTreasure",
     "key": "Invalid",
     "source": "상자 ID와 유형, 보상 데이터를 확인하세요."
   },
@@ -3071,21 +2991,6 @@
   },
   {
     "namespace": "ICPetBalance",
-    "key": "MON_R01_001",
-    "source": "물리 공격력 +7 · 최대 HP +26"
-  },
-  {
-    "namespace": "ICPetBalance",
-    "key": "MON_R01_002",
-    "source": "마법 공격력 +7 · 최대 MP +9"
-  },
-  {
-    "namespace": "ICPetBalance",
-    "key": "MON_R01_003",
-    "source": "방어력 +4 · 최대 HP +35"
-  },
-  {
-    "namespace": "ICPetBalance",
     "key": "MON_R01_004",
     "source": "물리 공격력 +5 · 치명타 확률 +1%p"
   },
@@ -3118,16 +3023,6 @@
     "namespace": "ICPetBalance",
     "key": "MON_R01_010",
     "source": "마법 공격력 +6 · 최대 HP +29 · 최대 MP +10"
-  },
-  {
-    "namespace": "DT_IC_Monster [948388DF200053A5DF77589F18FBBEB2]",
-    "key": "MON_R01_BOSS_001_PetName",
-    "source": "R01 보스"
-  },
-  {
-    "namespace": "ICPetBalance",
-    "key": "MON_R01_BOSS_001",
-    "source": "물리 공격력 +16 · 마법 공격력 +16 · 방어력 +9 · 최대 HP +68 · 최대 MP +21 · 치명타 확률 +2.3%p"
   },
   {
     "namespace": "DT_IC_FurnitureLoot [ACCF7EDE0B4FC07FE250FBE9A7A23D70]",

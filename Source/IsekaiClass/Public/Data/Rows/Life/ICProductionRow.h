@@ -37,6 +37,8 @@ struct ISEKAICLASS_API FICProductionRow : public FICDefinitionRow
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cost", meta=(ClampMin="0.0"))
     double SPCost = 5.0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cost")
+    int32 CompletionMasteryXP = 0;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Production")
     bool bAllowRepeat = true;

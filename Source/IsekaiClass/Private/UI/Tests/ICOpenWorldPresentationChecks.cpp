@@ -373,6 +373,37 @@ bool FICNPCStockClockCheck::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICResidentAnchorRestoreCheck, "IC.NPC.Spawn.RestoredHomeAfterRetiredAnchor",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICResidentAnchorRestoreCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    auto* Spawns = F.World->GetSubsystem<UICSpawnSubsystem>();
+    const FName ID(TEXT("NPC_R01_004"));
+    Spawns->OnWorldBeginPlay(*F.World);
+    if (!TestTrue(TEXT("Create the restored resident state"), F.State->EnsureCharacter(ID, EICCharacterKind::Recruitable))) return false;
+    auto* Home = F.World->SpawnActor<AICWorldAnchor>();
+    Home->AnchorID = TEXT("ANC_R01_004_HOME");
+    Home->SetActorLocation(FVector(3000, 0, 150));
+    TestTrue(TEXT("Register the resident's actual home"), Spawns->RegisterAnchor(Home));
+
+    auto Resident = F.State->GetSnapshot(ID);
+    Resident.CurrentAnchorID = TEXT("ANC_R01_004_WORK");
+    Resident.Affinity = 217;
+    TestTrue(TEXT("Keep a valid unloaded destination"), F.State->SetCharacterState(Resident));
+    Spawns->RefreshSpawns();
+    TestNull(TEXT("A valid unloaded destination must not spawn at home"), Spawns->FindCharacter(ID));
+    TestEqual(TEXT("Do not rewrite a valid unloaded anchor"), F.State->GetStoredCharacter(ID)->CurrentAnchorID, Resident.CurrentAnchorID);
+
+    Resident.CurrentAnchorID = TEXT("ANC_R01_LINE_R01_004");
+    TestTrue(TEXT("Restore a save from the removed lineup"), F.State->SetCharacterState(Resident));
+    Spawns->RefreshSpawns();
+    TestNotNull(TEXT("A resident with a deleted anchor can spawn again"), Spawns->FindCharacter(ID));
+    TestEqual(TEXT("Deleted staging anchor returns to the configured home"), F.State->GetStoredCharacter(ID)->CurrentAnchorID, Home->AnchorID);
+    TestEqual(TEXT("Restoration preserves earned affinity"), F.State->GetStoredCharacter(ID)->Affinity, 217);
+    return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICOpenWorldGuideCheck,"IC.OpenWorld.GuideInputAndPersistence",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICOpenWorldGuideCheck::RunTest(const FString&)
 {
@@ -664,11 +695,21 @@ bool FICMinimapWheelCheck::RunTest(const FString&)
     TestEqual(TEXT("Ordinary wheel leaves zoom unchanged"),Map->MinimapZoom,4.f);
     TestTrue(TEXT("Alt wheel up is consumed"),Map->HandleMinimapWheel(Wheel(1,true)));
     TestEqual(TEXT("One notch enlarges by 25 percent"),Map->MinimapZoom,5.f);
-    TestTrue(TEXT("Player remains centred after zoom"),Map->DisplayUV(PlayerPosition).Equals({.5,.5},1.e-6));
     if(auto* Image=Cast<UICMapTextureImage>(Map->GetWidgetFromName(TEXT("IMG_Map"))))
     {
-        TestTrue(TEXT("Background updates immediately"),(Image->UVMax-Image->UVMin).Equals({.2,.2},1.e-6));
-        TestTrue(TEXT("Background and markers share centre"),((Image->UVMin+Image->UVMax)*.5).Equals(Map->WorldToMapUV(PlayerPosition),1.e-6));
+        const auto& View = Image->GetMinimapView();
+        if (TestTrue(TEXT("HUD uses the circular renderer"), View.IsSet()))
+        {
+            TestEqual(TEXT("Background updates immediately"), View->WidthCm, 13000.);
+            TestTrue(TEXT("Player remains centred after zoom"), View->CenterUV.Equals(Map->WorldToMapUV(PlayerPosition), 1.e-6));
+            F.PC->SetControlRotation(FRotator(40, 90, 0));
+            F.Player->SetActorRotation(FRotator::ZeroRotator);
+            Map->RefreshMinimap();
+            TestTrue(TEXT("East moves to the top as the camera turns east"), View->ProjectOffset({0, 1000}).Equals({0, -1000. / 13000.}, 1.e-6));
+            TestTrue(TEXT("Player arrow still faces north relative to the rotating map"), View->PlayerAngle && FMath::IsNearlyEqual(*View->PlayerAngle, -90.));
+            TestTrue(TEXT("Rotated markers and aerial texture stay aligned"),
+                View->SampleUV(View->ProjectOffset({-600, 2000})).Equals(Map->WorldToMapUV(PlayerPosition + FVector(-600, 2000, 0)), 1.e-6));
+        }
     }
     else AddError(TEXT("Actual minimap image is missing"));
     TestTrue(TEXT("Alt wheel down is consumed"),Map->HandleMinimapWheel(Wheel(-1,true)));

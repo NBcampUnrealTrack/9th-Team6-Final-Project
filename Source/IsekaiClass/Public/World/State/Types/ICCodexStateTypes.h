@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Data/Rows/Common/ICDefinitionTypes.h"
 #include "ICCodexStateTypes.generated.h"
 
 USTRUCT()
@@ -12,6 +13,14 @@ struct FICPetIndividual
     UPROPERTY(SaveGame) FIntVector Genes = FIntVector::ZeroValue;
     UPROPERTY(SaveGame) FSoftObjectPath BossColor;
     UPROPERTY(SaveGame) double ExpiresAtMinute = 0;
+    UPROPERTY(SaveGame) bool bAtlasPermanent = false;
+    UPROPERTY(SaveGame) bool bRare = false;
+    UPROPERTY(SaveGame) bool bGenetic = false;
+    UPROPERTY(SaveGame) FName ColorSource;
+    UPROPERTY(SaveGame) FName FaceSource;
+    UPROPERTY(SaveGame) TArray<FICStatModifier> InheritedStats;
+    UPROPERTY(SaveGame) int32 ParentA = INDEX_NONE;
+    UPROPERTY(SaveGame) int32 ParentB = INDEX_NONE;
 };
 
 USTRUCT()
@@ -23,6 +32,9 @@ struct FICPetBreedJob
     UPROPERTY(SaveGame) double ReadyAtMinute = 0;
     UPROPERTY(SaveGame) double LifeMinutes = 0;
     UPROPERTY(SaveGame) FICPetIndividual Pending;
+    UPROPERTY(SaveGame) bool bAtlasJob = false;
+    UPROPERTY(SaveGame) double ReadyAtPlaySecond = 0;
+    UPROPERTY(SaveGame) bool bLegacyHatch = false;
 };
 
 USTRUCT()
@@ -45,6 +57,8 @@ struct FICCodexState
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) TSet<FName> OpenedTreasureIDs;
     /** Stable zero-based slots, 0..54, assigned explicitly in the monster DT. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) TMap<int32,int32> PetEssence;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) TSet<int32> UnlockedPets;
+    UPROPERTY(SaveGame) TSet<FName> UnlockedRarePets;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) TMap<FName,int32> CharacterPets;
     UPROPERTY(SaveGame) FICPetTrackJob Tracking;
     UPROPERTY(SaveGame) TMap<FGuid, FICPetBreedJob> Breeding;
@@ -54,4 +68,11 @@ struct FICCodexState
     UPROPERTY(SaveGame) int32 FarmPet = INDEX_NONE;
     UPROPERTY(SaveGame) int32 FarmLastWorkDay = INDEX_NONE;
     UPROPERTY(SaveGame) int32 NextIndividualID = 1000;
+    UPROPERTY(SaveGame) int32 PetRosterVersion = 0;
+    UPROPERTY(SaveGame) int32 LegacyOwnedAllowance = 10;
+
+    void PreservePetUnlocks()
+    {
+        // Discovery is explicitly recorded only when synthesis succeeds.
+    }
 };

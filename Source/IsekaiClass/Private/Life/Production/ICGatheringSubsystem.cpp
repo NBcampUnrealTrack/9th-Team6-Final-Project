@@ -1,5 +1,9 @@
-#include "Life/Production/ICGatheringSubsystem.h"
+﻿#include "Life/Production/ICGatheringSubsystem.h"
+#include "Life/Production/ICAtlasAchievementLibrary.h"
+#include "Life/Production/ICBuiltInTools.h"
+#include "Life/Production/ICLifeMasterySubsystem.h"
 #include "Life/World/ICLifeActor.h"
+#include "Life/World/ICRanchAnimal.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
@@ -15,6 +19,7 @@
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Components/TextBlock.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
+#include "UI/Framework/ICText.h"
 
 namespace
 {
@@ -55,6 +60,33 @@ void UICGatheringSubsystem::Deinitialize()
 
 bool UICGatheringSubsystem::StartGather(AICLifeActor* Resource, AICPlayerController* Player)
 {return Resource&&Resource->LifeType!=EICDefinitionType::FishingPoint&&StartAction(Resource,Player,NAME_None);}
+bool UICGatheringSubsystem::StartRanchHarvest(AICRanchAnimal* Animal,AICPlayerController* Player)
+{
+    if(IsGathering() || !IsValid(Animal) || !IsValid(Player) || !Player->CanHandleGameplayInput()
+        || Animal->GetWorld()!=Player->GetWorld() || Animal->IsHidden() || Animal->IsSlaughtering()) return false;
+    auto* Character=Cast<AICPlayerCharacter>(Player->GetPawn());
+    if(!Character || !Character->LifeActions || IsInCombatForGathering(*Player,Character)
+        || FVector::DistSquared(Character->GetActorLocation(),Animal->GetActorLocation())>FMath::Square(300.f)) return false;
+    auto* GI=GetGameInstance();auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();
+    auto* Clock=GI->GetSubsystem<UICTimeSubsystem>();FICDefinitionResult Result;
+    const auto* Row=GI->GetSubsystem<UICDefinitionSubsystem>()->Find<FICRanchingRow>(Animal->DefinitionID,Result);
+    if(!Row || !Clock->IsRunning() || !State->FlushParticipants())return false;
+    auto Preview=State->ExportState();const auto* Vitals=Preview.Characters.Find(UICWorldStateSubsystem::PlayerId());
+    double Cost=Row->SPCost,WorkDuration=Row->HarvestSeconds;
+    GI->GetSubsystem<UICLifeMasterySubsystem>()->ConsumeActionBonus(Preview,TEXT("ranch"),Clock->GetClock().PlaySecond,Cost,WorkDuration);
+    if(!Vitals || Vitals->SP<Cost){Player->ShowLocalized(ICText::Get(TEXT("AtlasLifeNeedSP")));return false;}
+    const FName HarvestKey(*(TEXT("Ranch.")+Animal->PointKey().ToString()));
+    if(Preview.ResourceReadyAtGameMinute.FindRef(HarvestKey)>Clock->GetClock().GameMinute)return false;
+    CancelGather();
+    if(!Character->LifeActions->BeginWork(EICLifeActivity::Gathering,nullptr,Animal))return false;
+    ActiveAnimal=Animal;Controller=Player;GatheringPawn=Character;
+    GatheringDefinition=Animal->DefinitionID;GatheringPoint=Animal->PointKey();
+    Duration=FMath::Max(.1f,Row->HarvestSeconds);StartedAt=Clock->GetClock().PlaySecond;
+    StartLocation=Character->GetActorLocation();
+    ProgressWidget=CreateWidget<UICGatherProgressWidget>(Player,ProgressWidgetClass?ProgressWidgetClass.Get():UICGatherProgressWidget::StaticClass());
+    if(ProgressWidget){ProgressWidget->SetGatherProgress(ICText::Get(TEXT("RanchHarvestProgress")),0);ProgressWidget->SetVisibility(ESlateVisibility::HitTestInvisible);ProgressWidget->AddToViewport(20);}
+    return true;
+}
 bool UICGatheringSubsystem::StartPlant(AICLifeActor* Plot,AICPlayerController* Player,FName CropID)
 {
     if(!IsValid(Plot)||!IsValid(Player)||CropID.IsNone())return false;
@@ -118,16 +150,38 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
             Player->ShowLocalized(NSLOCTEXT("ICFishing","ClosedFishingPoint","지금은 이곳에서 물고기가 활동하지 않는 시간입니다."));
             return false;
         }
-        if(!Row->FishingRodItemID.IsNone()&&Player->GetInventory()->CountItem(Row->FishingRodItemID)<1){Player->ShowLocalized(NSLOCTEXT("ICFishing","NeedRod","낚싯대가 필요합니다."));return false;}
+        // The rod is an always-available action prop, not a bag item.
         ProductionID=Row->ProductionID;Activity=EICLifeActivity::Fishing;
         DirectionsTotal = FMath::Clamp(Row->DirectionCount,0,12);
         DirectionSeconds = FMath::Max(.5f,Row->DirectionSeconds);
     }
     else return false;
     const auto* Production=ProductionID.IsNone()?nullptr:Definitions->Find<FICProductionRow>(ProductionID,Result);
-    if(Production)for(const auto& Tool:Production->Tools)if(Player->GetInventory()->CountItem(Tool.ItemID)<Tool.Count)return false;
+    if(Production)for(const auto& Tool:Production->Tools)if(!ICBuiltInTools::IsTool(Tool.ItemID)&&Player->GetInventory()->CountItem(Tool.ItemID)<Tool.Count)return false;
     Duration = Production && FMath::IsFinite(Production->DurationPlaySeconds) && Production->DurationPlaySeconds > 0
         ? Production->DurationPlaySeconds : Activity==EICLifeActivity::Fishing?20.:Activity==EICLifeActivity::Planting?2.:5.;
+    if(Production&&Activity!=EICLifeActivity::Fishing)
+    {
+        auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();if(!State->FlushParticipants())return false;
+        auto Preview=State->ExportState();double Cost=Production->SPCost,WorkDuration=Duration;
+        const FName Track=Activity==EICLifeActivity::Mining?TEXT("mine"):Activity==EICLifeActivity::Woodcutting?TEXT("wood"):(Activity==EICLifeActivity::Planting||Activity==EICLifeActivity::Harvesting)?TEXT("farm"):TEXT("gather");
+        GI->GetSubsystem<UICLifeMasterySubsystem>()->ConsumeActionBonus(Preview,Track,Clock->GetClock().PlaySecond,Cost,WorkDuration);
+        const auto* Vitals=Preview.Characters.Find(UICWorldStateSubsystem::PlayerId());
+        if(!Vitals||Vitals->SP<Cost){Player->ShowLocalized(ICText::Get(TEXT("AtlasLifeNeedSP")));return false;}
+    }
+    TOptional<FICFishingCatch> Selected;
+    if(Activity==EICLifeActivity::Fishing)
+    {
+        FICFishingCatch Catch;if(!Resource->SelectFishingCatch(*Player,Catch))return false;
+        Selected=Catch;
+        if(const auto* Fish=Definitions->Find<FICFishRow>(Catch.FishID,Result))
+        {
+            const auto Snapshot=GI->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
+            const auto* Vitals=Snapshot.Characters.Find(UICWorldStateSubsystem::PlayerId());
+            if(!Vitals||Vitals->SP<Fish->CatchSPCost){Player->ShowLocalized(ICText::Get(TEXT("AtlasFishingNeedSP")));return false;}
+            Duration=FMath::Max(.1,Fish->CatchPlaySeconds);
+        }
+    }
     if(Character&&Character->LifeActions&&!Character->LifeActions->BeginWork(Activity,Production,Resource))return false;
     if(FishingLanding)
     {
@@ -135,6 +189,7 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
         if(!Character->LifeActions->AttachFishingLine(Resource,*FishingLanding)){Character->LifeActions->EndWork();return false;}
     }
     PendingCrop=CropID;
+    SelectedFishingCatch=Selected;bPerfectFishing=DirectionsTotal>0;
     ActiveResource = Resource; Controller = Player; GatheringPawn = Player->GetPawn();
     GatheringDefinition = Resource->DefinitionID; GatheringPoint = Resource->PointKey();
     StartLocation = GatheringPawn->GetActorLocation(); StartedAt = Clock->GetClock().PlaySecond;
@@ -164,14 +219,22 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
 
 void UICGatheringSubsystem::CancelGather()
 {
+    if(SelectedFishingCatch.IsSet()&&!SelectedFishingCatch->FishID.IsNone())
+    {
+        auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
+        if(State&&!State->ExportState().CompletedTransactionIDs.Contains(SelectedFishingCatch->Receipt))
+        {auto E=UICAtlasAchievementLibrary::Make(SelectedFishingCatch->Receipt,TEXT("fish_caught"),SelectedFishingCatch->FishID,NAME_None,0,0,SelectedFishingCatch->SelectedAtGameMinute);E.bSuccess=false;UICAtlasAchievementLibrary::ReportEvent(this,E);}
+    }
     if (DirectionsTotal > 0 && Controller.IsValid()) Controller->bShowMouseCursor = bSavedMouseCursor;
     DirectionsRemaining = DirectionsTotal = 0;
     DirectionIndex = INDEX_NONE;
     bAwaitingFishingLanding = false;
     PendingFishingCatch.Reset();
-    if(auto* Player=Cast<AICPlayerCharacter>(GatheringPawn.Get());Player&&Player->LifeActions)Player->LifeActions->EndWork();
+    SelectedFishingCatch.Reset();bPerfectFishing=false;
+    const bool KeepRod=ActiveResource.IsValid() && ActiveResource->LifeType==EICDefinitionType::FishingPoint;
+    if(auto* Player=Cast<AICPlayerCharacter>(GatheringPawn.Get());Player&&Player->LifeActions)Player->LifeActions->EndWork(KeepRod);
     if (ProgressWidget) ProgressWidget->RemoveFromParent();
-    ProgressWidget = nullptr; ActiveResource.Reset(); Controller.Reset(); GatheringPawn.Reset();PendingCrop=NAME_None;
+    ProgressWidget = nullptr; ActiveResource.Reset(); ActiveAnimal.Reset(); Controller.Reset(); GatheringPawn.Reset();PendingCrop=NAME_None;
 }
 
 float UICGatheringSubsystem::GetProgress() const
@@ -185,6 +248,21 @@ float UICGatheringSubsystem::GetProgress() const
 
 void UICGatheringSubsystem::Tick(float DeltaTime)
 {
+    if(ActiveAnimal.IsValid())
+    {
+        auto* Animal=ActiveAnimal.Get();auto* Player=Controller.Get();auto* Character=Cast<AICPlayerCharacter>(GatheringPawn.Get());
+        if(!Player || !Character || !Player->CanHandleGameplayInput() || Player->GetPawn()!=Character
+            || Animal->GetWorld()!=GetWorld() || Animal->IsHidden() || Animal->IsSlaughtering()
+            || Animal->DefinitionID!=GatheringDefinition || Animal->PointKey()!=GatheringPoint
+            || IsInCombatForGathering(*Player,Character) || !Character->LifeActions || !Character->LifeActions->IsWorking()
+            || FVector::DistSquared(StartLocation,Character->GetActorLocation())>FMath::Square(15.f)
+            || FVector::DistSquared(Animal->GetActorLocation(),Character->GetActorLocation())>FMath::Square(300.f))
+        {CancelGather();return;}
+        const float Progress=GetProgress();
+        if(ProgressWidget)ProgressWidget->SetGatherProgress(ICText::Get(TEXT("RanchHarvestProgress")),Progress);
+        if(Progress>=1.f){CancelGather();Animal->CompleteHarvest(Player);}
+        return;
+    }
     if (!Controller.IsValid() || !ActiveResource.IsValid() || !GatheringPawn.IsValid()
         || !Controller->CanHandleGameplayInput() || Controller->GetPawn() != GatheringPawn.Get()
         || ActiveResource->GetWorld() != GetWorld() || ActiveResource->DefinitionID != GatheringDefinition
@@ -272,9 +350,8 @@ void UICGatheringSubsystem::BeginFishingReel()
     auto* Resource=ActiveResource.Get();
     auto* Player=Controller.Get();
     auto* Character=Cast<AICPlayerCharacter>(GatheringPawn.Get());
-    FICFishingCatch Catch;
-    if (!Resource || !Player || !Character || !Character->LifeActions ||
-        !Resource->SelectFishingCatch(*Player,Catch) || !Catch.Receipt.IsValid())
+    FICFishingCatch Catch=SelectedFishingCatch.Get(FICFishingCatch());
+    if (!Resource || !Player || !Character || !Character->LifeActions || !Catch.Receipt.IsValid())
     {
         CancelGather();
         return;
@@ -288,7 +365,7 @@ void UICGatheringSubsystem::BeginFishingReel()
         CancelGather();
         return;
     }
-    PendingFishingCatch=Catch;
+    Catch.bPerfect=bPerfectFishing;PendingFishingCatch=Catch;
     DirectionIndex=INDEX_NONE;
     ReelStartedAt=GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond;
 }
@@ -332,8 +409,12 @@ bool UICGatheringSubsystem::HandleFishingKey(const FKey& Key,bool Pressed)
                     Controller->ShowLocalized(NSLOCTEXT("ICFishing","WrongDirection","반대쪽으로 줄이 풀렸습니다."));
                 CancelGather();
             }
-            else if (--DirectionsRemaining == 0) BeginFishingReel();
-            else NextFishingDirection(GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond);
+            else
+            {
+                const double Now=GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond;
+                bPerfectFishing&=(DirectionEndsAt-Now)>=DirectionSeconds*.5;
+                if(--DirectionsRemaining==0)BeginFishingReel();else NextFishingDirection(Now);
+            }
         }
         return true;
     }
@@ -344,7 +425,7 @@ void UICGatheringSubsystem::OnDamaged(AActor* Victim, float Amount)
 { if (Amount > 0 && Victim == GatheringPawn.Get()) CancelGather(); }
 
 bool UICGatheringSubsystem::IsTickable() const
-{ return !IsTemplate() && (ActiveResource.IsValid() || ProgressWidget != nullptr); }
+{ return !IsTemplate() && (IsGathering() || ProgressWidget != nullptr); }
 
 TStatId UICGatheringSubsystem::GetStatId() const
 { RETURN_QUICK_DECLARE_CYCLE_STAT(UICGatheringSubsystem, STATGROUP_Tickables); }

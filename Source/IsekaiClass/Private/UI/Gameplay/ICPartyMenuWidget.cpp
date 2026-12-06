@@ -7,6 +7,7 @@
 #include "Data/Rows/Character/ICCharacterProfileRow.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Data/Text/ICTextLibrary.h"
+#include "UI/Framework/ICText.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Character/Base/ICCharacterBase.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
@@ -178,13 +179,13 @@ void UICPartyMenuWidget::NativeOnInitialized()
         WidgetTree->RootWidget = Shell;
         auto* Tabs = WidgetTree->ConstructWidget<UHorizontalBox>();
         Add(Shell, Tabs, 9);
-        const TCHAR* Captions[] = {TEXT("편성"), TEXT("스킬"), TEXT("추적")};
+        const TCHAR* Captions[] = {TEXT("편성"), TEXT("스킬"), TEXT("추적"),TEXT("보유 펫 관리")};
         const FName Functions[] = {GET_FUNCTION_NAME_CHECKED(ThisClass, OpenFormation),
-            GET_FUNCTION_NAME_CHECKED(ThisClass, OpenSkills), GET_FUNCTION_NAME_CHECKED(ThisClass, OpenTracking)};
-        for (int32 Index = 0; Index < 3; ++Index)
+            GET_FUNCTION_NAME_CHECKED(ThisClass, OpenSkills), GET_FUNCTION_NAME_CHECKED(ThisClass, OpenTracking),GET_FUNCTION_NAME_CHECKED(ThisClass, OpenPets)};
+        for (int32 Index = 0; Index < 4; ++Index)
         {
             auto* Tab = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), FName(*FString::Printf(TEXT("PartyPage%d"), Index)));
-            Tab->SetContent(Text(WidgetTree, NAME_None, ICLocalization::Localize(FText::FromString(Captions[Index])), 18));
+            Tab->SetContent(Text(WidgetTree, NAME_None, Index==3?ICText::Get(TEXT("PetRosterManage")):ICLocalization::Localize(FText::FromString(Captions[Index])), 18));
             auto* TabSlot = Tabs->AddChildToHorizontalBox(Tab);
             TabSlot->SetPadding(FMargin(0, 0, 8, 0));
             TabSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -200,8 +201,7 @@ void UICPartyMenuWidget::NativeOnInitialized()
         PetEquipment = UICPetActivitiesWidget::Create(GetOwningPlayer(), EICPetPanel::Equipment);
         if (PlayerSkills) PartyPages->AddChild(PlayerSkills);
         if (PetTracking) PartyPages->AddChild(PetTracking);
-        if (PetEquipment)
-            if (auto* Panel = Cast<UVerticalBox>(GetWidgetFromName(TEXT("CharacterDetails")))) Add(Panel, PetEquipment, 0);
+        if (PetEquipment) PartyPages->AddChild(PetEquipment);
         OpenFormation();
     }
     for(int32 Index=0;Index<4;++Index)if(auto* Card=Cast<UICPartyPortraitWidget>(GetWidgetFromName(FName(*FString::Printf(TEXT("Member%d"),Index)))))
@@ -211,11 +211,12 @@ void UICPartyMenuWidget::NativeOnInitialized()
 void UICPartyMenuWidget::OpenFormation(){SelectPartyPage(0);if(PetEquipment)PetEquipment->RefreshChoices();}
 void UICPartyMenuWidget::OpenSkills(){SelectPartyPage(1);if(PlayerSkills)PlayerSkills->RefreshChoices();}
 void UICPartyMenuWidget::OpenTracking(){SelectPartyPage(2);if(PetTracking)PetTracking->RefreshChoices();}
+void UICPartyMenuWidget::OpenPets(){SelectPartyPage(3);if(PetEquipment)PetEquipment->RefreshChoices();}
 void UICPartyMenuWidget::SelectPartyPage(int32 Index)
 {
     if (!PartyPages || Index >= PartyPages->GetNumWidgets()) return;
     PartyPages->SetActiveWidgetIndex(Index);
-    for (int32 I = 0; I < 3; ++I)
+    for (int32 I = 0; I < 4; ++I)
         if (auto* Tab = Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("PartyPage%d"), I)))))
             Tab->SetBackgroundColor(I == Index ? FLinearColor(.79f, .60f, .26f) : FLinearColor(.16f, .24f, .33f));
 }

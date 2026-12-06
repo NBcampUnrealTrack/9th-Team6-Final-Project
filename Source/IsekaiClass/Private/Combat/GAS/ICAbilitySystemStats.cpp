@@ -137,6 +137,12 @@ void UICAbilitySystemComponent::UnlockSkills()
         const auto* State = GetWorld()->GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
         const FName InitialSkill = State ? State->ExportState().FirstSkill : NAME_None;
         if (!InitialSkill.IsNone() && Definitions()->Find<FICSkillRow>(InitialSkill, R)) Runtime.UnlockedSkillIDs.Add(InitialSkill);
+        // Atlas starter skills belong to weapon families, not the selected NPC skill.
+        // Leave the rest of the catalogue's acquisition rules untouched.
+        for(int32 Pass=0;Pass<4;++Pass)for(FName ID:IDs)if(ID.ToString().StartsWith(TEXT("SKL_ATLAS_")))
+            if(const auto* S=Definitions()->Find<FICSkillRow>(ID,R);S&&S->OwnerType==EICSkillOwner::CharacterClass)
+                if(S->bInitiallyUnlocked || (!S->PreviousSkillID.IsNone()&&Runtime.UnlockedSkillIDs.Contains(S->PreviousSkillID)&&Conditions(S->UnlockConditions,nullptr,true)))
+                    Runtime.UnlockedSkillIDs.Add(ID);
         return;
     }
     for(int32 Pass=0;Pass<4;++Pass)for(FName ID:IDs)if(const auto* S=Definitions()->Find<FICSkillRow>(ID,R))

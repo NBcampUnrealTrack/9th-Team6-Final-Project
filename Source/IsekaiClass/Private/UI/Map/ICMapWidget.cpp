@@ -19,6 +19,7 @@
 #include "Components/SizeBox.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Core/Controller/ICPlayerController.h"
+#include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Data/Text/ICLocalization.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Data/Rows/World/ICWarpRow.h"
@@ -30,6 +31,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/Character/ICPlayerCharacter.h"
+#include "Quest/ICQuestGuideComponent.h"
 #include "Life/Production/ICPlayerLifeComponent.h"
 #include "Rendering/DrawElementTypes.h"
 #include "Framework/Application/SlateApplication.h"
@@ -161,34 +163,15 @@ UICMapWidget* UICMapWidget::CreateVillageMap(APlayerController* PC)
 void UICMapWidget::BuildLayout(UWidgetTree* Tree,bool Mini)
 {
     if(!Mini){BuildWarpListLayout(Tree);return;}
-    auto* Root=Tree->ConstructWidget<UCanvasPanel>();Tree->RootWidget=Root;
-    auto Fill=[&](UWidget* W,FAnchors A=FAnchors(0,0,1,1),FMargin M=FMargin(0))
-    {auto* S=Root->AddChildToCanvas(W);S->SetAnchors(A);S->SetOffsets(M);return S;};
-    auto* Background=Tree->ConstructWidget<UBorder>();Background->SetBrushColor(FLinearColor(.018f,.026f,.045f,Mini?.82f:.98f));Fill(Background);
-    auto* Surface=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("MapSurface"));Surface->SetBrushColor(FLinearColor(.055f,.075f,.095f,Mini?.88f:1.f));
-    Fill(Surface,Mini?FAnchors(0,0,1,1):FAnchors(.035f,.17f,.965f,.87f));
-    auto* Content=Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(),TEXT("MapContent"));Content->SetVisibility(ESlateVisibility::HitTestInvisible);Fill(Content);
-    auto* Image=Tree->ConstructWidget<UICMapTextureImage>(UICMapTextureImage::StaticClass(),TEXT("IMG_Map"));Image->bFadeEdges=false;Content->AddChildToCanvas(Image);
-    if(Mini)
-    {
-        const TCHAR* EdgeNames[]={TEXT("MinimapFrameTop"),TEXT("MinimapFrameBottom"),TEXT("MinimapFrameLeft"),TEXT("MinimapFrameRight")};
-        const FAnchors EdgeAnchors[]={FAnchors(0,0,1,0),FAnchors(0,1,1,1),FAnchors(0,0,0,1),FAnchors(1,0,1,1)};
-        const FMargin EdgeOffsets[]={FMargin(0,0,0,2),FMargin(0,-2,0,2),FMargin(0,0,2,0),FMargin(-2,0,2,0)};
-        for(int32 Index=0;Index<4;++Index){auto* Edge=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),EdgeNames[Index]);Edge->SetBrushColor(FLinearColor(.48f,.62f,.68f,.72f));Fill(Edge,EdgeAnchors[Index],EdgeOffsets[Index])->SetZOrder(5);}
-        auto* North=Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),TEXT("TXT_MiniNorth"));North->SetFont(ICFrontendLayout::Font(12,true));North->SetText(FText::FromString(TEXT("N")));North->SetJustification(ETextJustify::Center);North->SetColorAndOpacity(FLinearColor(.95f,.78f,.28f));Fill(North,FAnchors(.5f,0),FMargin(-10,4,20,18))->SetZOrder(6);
-        auto* Help=Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),TEXT("TXT_MiniHelp"));Help->SetFont(ICFrontendLayout::Font(11));Help->SetText(NSLOCTEXT("ICMap","MiniHelp","M · 전체 지도"));Help->SetColorAndOpacity(FLinearColor(.82f,.87f,.9f));Fill(Help,FAnchors(0,1),FMargin(8,-21,100,18))->SetZOrder(6);
-        auto* Legend=Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),TEXT("TXT_MiniLegend"));Legend->SetFont(ICFrontendLayout::Font(9,true));Legend->SetText(NSLOCTEXT("ICMap","MiniLegend","■ 건물  ● NPC  ◆ 적"));Legend->SetJustification(ETextJustify::Right);Legend->SetColorAndOpacity(FLinearColor(.8f,.86f,.9f));Fill(Legend,FAnchors(1,1),FMargin(-158,-20,150,18))->SetZOrder(6);
-    }
+    auto* Image = Tree->ConstructWidget<UICMapTextureImage>(UICMapTextureImage::StaticClass(), TEXT("IMG_Map"));
+    Image->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Tree->RootWidget = Image;
 }
 void UICMapWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
-    // Blueprint defaults can be reset when the native parent gains new properties.
-    // The minimap-only help widget is a stable runtime signal, so do not let the
-    // HUD silently fall back to full-map coordinates when that happens.
-    bMinimap=bMinimap||GetWidgetFromName(TEXT("TXT_MiniHelp"))!=nullptr||GetClass()->GetName().Contains(TEXT("Minimap"));
+    bMinimap=bMinimap||GetClass()->GetName().Contains(TEXT("Minimap"));
     SetIsFocusable(!bMinimap);
-    if(bMinimap)if(auto* Help=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MiniHelp"))))Help->SetText(NSLOCTEXT("ICMap","VillageShortcut","N 지도 · M 워프"));
 
     if (auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_MapClose"))))
     {
@@ -202,12 +185,14 @@ void UICMapWidget::NativeOnInitialized()
     for(int32 I=0;I<4;++I)if(auto* B=Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Warp%d"),I)))))
     {FScriptDelegate Click;Click.BindUFunction(this,Actions[I]);B->OnClicked.AddUnique(Click);}
     RefreshMap();RefreshLabels();
+    if (bMinimap) RefreshMinimap();
 }
 void UICMapWidget::NativeConstruct()
 {
     Super::NativeConstruct();
     // Nested HUD widgets may initialize before their owning player is assigned.
     RefreshMap();RefreshLabels();UpdateCanTick();
+    if (bMinimap) RefreshMinimap();
     MountAtlasView();
     if(bMinimap&&!MinimapWheelInput&&FSlateApplication::IsInitialized())
     {
@@ -276,7 +261,7 @@ void UICMapWidget::RefreshMap()
     Portals.Sort([](const auto& A,const auto& B){return A->GetEffectiveWarpID().LexicalLess(B->GetEffectiveWarpID());});
     SelectedPortal=FMath::Clamp(SelectedPortal,0,FMath::Max(0,Portals.Num()-1));
     Buildings.Reset();NPCs.Reset();Monsters.Reset();
-    if(bMinimap||bVillageMap)if(auto* World=GetWorld())
+    if(bVillageMap)if(auto* World=GetWorld())
     {
         for(TActorIterator<AActor> It(World);It;++It)if(It->ActorHasTag(TEXT("IC.Map.Building")))Buildings.Add(*It);
         // L_OpenWorld's houses are modular kits rather than one tagged root actor.
@@ -293,14 +278,20 @@ void UICMapWidget::RefreshMap()
             if(!bSameBuilding)Buildings.Add(Actor);
         }
         for(TActorIterator<AICNPCBase> It(World);It;++It)NPCs.Add(*It);
-        for(TActorIterator<AICEnemyBase> It(World);It;++It)Monsters.Add(*It);
     }
+    if (bMinimap || bVillageMap) RefreshMinimapMonsters();
     if(!bRegistered&&Rules.bUnlockPlacedPortals)if(auto* PC=Cast<AICPlayerController>(GetOwningPlayer());PC&&PC->bCreated&&PC->GetWorldState())
     {
         auto Next=PC->GetWorldState()->ExportState();bool Changed=false;
         for(const auto& P:Portals)if(P.IsValid()&&P->AtlasRegionID.IsNone()&&!Next.UnlockedWarps.Contains(P->WarpID)){Next.UnlockedWarps.Add(P->WarpID);Changed=true;}
         bRegistered=!Changed||PC->GetWorldState()->ApplyWorldProgress(Next);
     }
+}
+void UICMapWidget::RefreshMinimapMonsters()
+{
+    Monsters.Reset();
+    if (UWorld* World = GetWorld())
+        for (TActorIterator<AICEnemyBase> It(World); It; ++It) Monsters.Add(*It);
 }
 bool UICMapWidget::IsAutomaticBuildingMeshPath(const FString& AssetPath)
 {
@@ -398,7 +389,7 @@ FVector2D UICMapWidget::MinimapDisplayUV(FVector2D MapUV,FVector2D CenterUV,floa
 FVector2D UICMapWidget::DisplayUV(FVector P) const
 {
     const FVector2D MapUV=WorldToMapUV(P);
-    return bMinimap?MinimapDisplayUV(MapUV,MinimapCenterUV,FMath::Clamp(double(MinimapZoom),MapMinimumZoom,MapMaximumZoom)):bVillageMap?MinimapDisplayUV(MapUV,VillageCenterUV,VillageZoom):MapUV;
+    return bVillageMap?MinimapDisplayUV(MapUV,VillageCenterUV,VillageZoom):MapUV;
 }
 FSlateRect UICMapWidget::ImageRect(const FGeometry& G) const
 {
@@ -406,7 +397,6 @@ FSlateRect UICMapWidget::ImageRect(const FGeometry& G) const
     // Paint-space geometries share a window origin; cached tick geometry includes the desktop offset.
     const auto& SG=Surface->GetPaintSpaceGeometry();const auto& Root=GetPaintSpaceGeometry();
     const FVector2D A=Root.AbsoluteToLocal(SG.LocalToAbsolute(FVector2D::ZeroVector)),B=Root.AbsoluteToLocal(SG.LocalToAbsolute(SG.GetLocalSize()));
-    if(bMinimap)return FSlateRect(A.X,A.Y,B.X,B.Y);
     FVector2D Size=B-A;const double Aspect=MapTexture?double(MapTexture->GetSizeX())/FMath::Max(1,MapTexture->GetSizeY()):2.;
     const double W=FMath::Min(Size.X,Size.Y*Aspect),H=W/Aspect;const FVector2D Min=A+(Size-FVector2D(W,H))*.5;
     return FSlateRect(Min.X,Min.Y,Min.X+W,Min.Y+H);
@@ -420,24 +410,21 @@ float UICMapWidget::MinimapOpacity(FVector2D UV)
 }
 void UICMapWidget::RefreshVisuals(const FGeometry& G)
 {
-    if(!bMinimap&&!bVillageMap)return;
+    if (bMinimap)
+    {
+        RefreshMinimap();
+        return;
+    }
+    if(!bVillageMap)return;
     auto* Canvas=Cast<UCanvasPanel>(GetWidgetFromName(TEXT("MapContent")));
     auto* Image=Cast<UICMapTextureImage>(GetWidgetFromName(TEXT("IMG_Map")));if(!Canvas||!Image)return;
     auto* PC=Cast<AICPlayerController>(GetOwningPlayer());auto* Player=PC?Cast<AICPlayerCharacter>(PC->GetPawn()):nullptr;
-    const double Zoom=bMinimap?FMath::Clamp(double(MinimapZoom),MapMinimumZoom,MapMaximumZoom):bVillageMap?VillageZoom:1.;
-    if(bMinimap&&Player)
-    {
-        // The image and every marker use the same player-centred UV window.
-        MinimapCenterUV=WorldToMapUV(Player->GetActorLocation());
-    }
     const auto Rect=ImageRect(G);const FVector2D Size(Rect.Right-Rect.Left,Rect.Bottom-Rect.Top);
-    // Saved minimap blueprints may still contain the old edge-fade setting.
     if(Image->bFadeEdges){Image->bFadeEdges=false;Image->SynchronizeProperties();}
     Image->SetTexture(MapTexture);
     Image->SetVisibility(ESlateVisibility::HitTestInvisible);
-    const FVector2D HalfUV(.5/Zoom,.5/Zoom);
-    const FVector2D Center=bMinimap?MinimapCenterUV:VillageCenterUV;
-    Image->SetUVRegion(Center-HalfUV,Center+HalfUV);
+    const FVector2D HalfUV(.5/VillageZoom,.5/VillageZoom);
+    Image->SetUVRegion(VillageCenterUV-HalfUV,VillageCenterUV+HalfUV);
     if(auto* S=Cast<UCanvasPanelSlot>(Image->Slot)){S->SetPosition({Rect.Left,Rect.Top});S->SetSize(Size);}
     TSet<FName> Active;
     for(int32 I=0;I<Portals.Num();++I)if(auto* Portal=Portals[I].Get())
@@ -453,15 +440,14 @@ void UICMapWidget::RefreshVisuals(const FGeometry& G)
         const auto UV=DisplayUV(Portal->GetActorLocation());
         Marker->SetVisibility(UV.X>=0&&UV.X<=1&&UV.Y>=0&&UV.Y<=1?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
         const bool Unlocked=Player&&Player->PartyWarp&&Player->PartyWarp->IsWarpUnlocked(WarpID);
-        const bool Selected=!bMinimap&&!bVillageMap&&I==SelectedPortal;
         for(const auto* Name:{TEXT("PortalUnlocked"),TEXT("PortalLocked"),TEXT("PortalSelected")})
         {
-            const bool Show=FString(Name)==TEXT("PortalSelected")?Selected:FString(Name)==TEXT("PortalUnlocked")?Unlocked&&!Selected:!Unlocked&&!Selected;
+            const bool Show=FString(Name)==TEXT("PortalSelected")?false:FString(Name)==TEXT("PortalUnlocked")?Unlocked:!Unlocked;
             if(auto* W=Marker->GetWidgetFromName(Name))W->SetVisibility(Show?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
         }
         if(auto* Label=Cast<UTextBlock>(Marker->GetWidgetFromName(TEXT("TXT_Label"))))
-        {Label->SetText(Local(Portal->InteractionText));Label->SetVisibility(bMinimap?ESlateVisibility::Collapsed:ESlateVisibility::HitTestInvisible);}
-        Marker->SetRenderScale(bMinimap?FVector2D(.65f):FVector2D(1));Marker->SetRenderOpacity(1.f);
+        {Label->SetText(Local(Portal->InteractionText));Label->SetVisibility(ESlateVisibility::HitTestInvisible);}
+        Marker->SetRenderScale(FVector2D(1));Marker->SetRenderOpacity(1.f);
         CastChecked<UCanvasPanelSlot>(Marker->Slot)->SetPosition(MarkerPosition(Rect,Portal->GetActorLocation()));
     }
     for(auto It=PortalMarkers.CreateIterator();It;++It)if(!Active.Contains(It.Key())){It.Value()->RemoveFromParent();It.RemoveCurrent();}
@@ -484,12 +470,9 @@ void UICMapWidget::RefreshVisuals(const FGeometry& G)
             CastChecked<UCanvasPanelSlot>(Marker->Slot)->SetPosition(MarkerPosition(Rect,Actor->GetActorLocation()));
         }
     };
-    if(bMinimap||bVillageMap)
-    {
-        AddWorldMarkers(Buildings,TEXT("■"),FLinearColor(1.f,.7f,.18f),1,NSLOCTEXT("ICMap","BuildingMarker","건물"));
-        AddWorldMarkers(NPCs,TEXT("●"),FLinearColor(.2f,.85f,1.f),2,NSLOCTEXT("ICMap","NPCMarker","NPC"));
-        AddWorldMarkers(Monsters,TEXT("◆"),FLinearColor(1.f,.2f,.18f),3,NSLOCTEXT("ICMap","MonsterMarker","몬스터"));
-    }
+    AddWorldMarkers(Buildings,TEXT("■"),FLinearColor(1.f,.7f,.18f),1,NSLOCTEXT("ICMap","BuildingMarker","건물"));
+    AddWorldMarkers(NPCs,TEXT("●"),FLinearColor(.2f,.85f,1.f),2,NSLOCTEXT("ICMap","NPCMarker","NPC"));
+    AddWorldMarkers(Monsters,TEXT("◆"),FLinearColor(1.f,.2f,.18f),3,NSLOCTEXT("ICMap","MonsterMarker","몬스터"));
     for(auto It=WorldActorMarkers.CreateIterator();It;++It)if(!IsValid(It.Key())||!ActiveWorldActors.Contains(It.Key())){It.Value()->RemoveFromParent();It.RemoveCurrent();}
     if(!PlayerMarker)
     {
@@ -508,10 +491,55 @@ void UICMapWidget::RefreshVisuals(const FGeometry& G)
         {
             const auto Forward=Player->GetActorForwardVector();const FVector2D Direction(Forward.X*Layer.WorldAxisU.X+Forward.Y*Layer.WorldAxisU.Y,Forward.X*Layer.WorldAxisV.X+Forward.Y*Layer.WorldAxisV.Y);
             PlayerMarker->SetRenderTransformAngle(FMath::RadiansToDegrees(FMath::Atan2(Direction.X,-Direction.Y)));
-            PlayerMarker->SetRenderScale(bMinimap?FVector2D(.85f):FVector2D(1));PlayerMarker->SetRenderOpacity(1.f);
+            PlayerMarker->SetRenderScale(FVector2D(1));PlayerMarker->SetRenderOpacity(1.f);
             CastChecked<UCanvasPanelSlot>(PlayerMarker->Slot)->SetPosition(MarkerPosition(Rect,Player->GetActorLocation()));
         }
     }
+}
+void UICMapWidget::RefreshMinimap()
+{
+    auto* Image = Cast<UICMapTextureImage>(GetWidgetFromName(TEXT("IMG_Map")));
+    if (!Image) return;
+    Image->SetTexture(MapTexture);
+
+    FICMinimapView View;
+    const double Zoom = FMath::Clamp(double(MinimapZoom), MapMinimumZoom, MapMaximumZoom);
+    View.WidthCm = FMath::Max(1., FMath::Min3(65000., Layer.WorldCmPerUV.X, Layer.WorldCmPerUV.Y)) / Zoom;
+    const auto* PC = GetOwningPlayer();
+    const auto* Player = PC ? Cast<AICPlayerCharacter>(PC->GetPawn()) : nullptr;
+    if (Player)
+    {
+        const FVector Location = Player->GetActorLocation();
+        const double Heading = PC->GetControlRotation().Yaw;
+        const FVector Forward = FRotator(0, Heading, 0).Vector();
+        View.Forward = FVector2D(Forward);
+        View.PlayerAngle = FRotator::NormalizeAxis(Player->GetActorRotation().Yaw - Heading);
+        MinimapCenterUV = WorldToMapUV(Location);
+
+        const auto AddMarker = [&View, &Location](FVector WorldLocation, EICMinimapMarker Type, double Limit)
+        {
+            const FVector2D Offset = View.ProjectOffset(FVector2D(WorldLocation - Location));
+            if (Offset.SizeSquared() <= FMath::Square(Limit))
+                View.Markers.Add({Offset, Type});
+        };
+        for (const auto& Entry : Monsters)
+        {
+            const auto* Enemy = Cast<AICEnemyBase>(Entry.Get());
+            if (!Enemy || !Enemy->GetICAbilitySystem() || !Enemy->GetICAbilitySystem()->IsAlive()) continue;
+            const bool bBoss = Enemy->GetMonsterDefinition().Kind != EICMonsterKind::Normal;
+            AddMarker(Enemy->GetActorLocation(), bBoss ? EICMinimapMarker::Boss : EICMinimapMarker::Monster, bBoss ? .435 : .475);
+        }
+        if (Player->QuestGuide)
+            if (const auto& Target = Player->QuestGuide->GetGuidedTargetLocation(); Target)
+                AddMarker(*Target, EICMinimapMarker::Quest, .4);
+
+        View.Markers.StableSort([](const FICMinimapMarker& A, const FICMinimapMarker& B) { return A.Type < B.Type; });
+    }
+    View.CenterUV = MinimapCenterUV;
+    const FVector2D OriginUV = WorldToMapUV(FVector::ZeroVector);
+    View.RightUV = WorldToMapUV(FVector(-View.Forward.Y, View.Forward.X, 0) * View.WidthCm) - OriginUV;
+    View.DownUV = WorldToMapUV(FVector(-View.Forward.X, -View.Forward.Y, 0) * View.WidthCm) - OriginUV;
+    Image->SetMinimapView(MoveTemp(View));
 }
 void UICMapWidget::ChoosePortal(int32 Index)
 {if(Portals.IsValidIndex(Index)&&Portals[Index].IsValid()){SelectedPortal=Index;RequestTravel(Portals[Index]->WarpID);}}
@@ -563,7 +591,12 @@ bool UICMapWidget::BeginTravel(FName ID)
 void UICMapWidget::NativeTick(const FGeometry& G,float Delta)
 {
     Super::NativeTick(G,Delta);RefreshElapsed+=Delta;
-    if(RefreshElapsed>.5f){RefreshElapsed=0;RefreshMap();RefreshLabels();}
+    if(RefreshElapsed>.5f)
+    {
+        RefreshElapsed=0;
+        if (bMinimap && (bRegistered || !Rules.bUnlockPlacedPortals)) RefreshMinimapMonsters();
+        else { RefreshMap(); RefreshLabels(); }
+    }
     RefreshVisuals(G);
     if(!bTraveling)return;
     auto* PC=Cast<AICPlayerController>(GetOwningPlayer());auto* Player=PC?Cast<AICPlayerCharacter>(PC->GetPawn()):nullptr;

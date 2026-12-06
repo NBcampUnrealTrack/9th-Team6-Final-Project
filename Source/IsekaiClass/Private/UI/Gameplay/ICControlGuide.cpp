@@ -2,6 +2,7 @@
 #include "UI/Gameplay/ICGameplayWidget.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Framework/ICInputPresentation.h"
+#include "UI/Framework/ICText.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "InputMappingContext.h"
@@ -40,6 +41,8 @@ TArray<FICControlGuidePage> ICControlGuide::Pages(const AICPlayerController* PC)
     }
     const FText Finish=ICInputPresentation::CommandLabel(PC,EICInputCommand::Confirm);
     Pages.Last().Body=FText::Format(NSLOCTEXT("ICGuide","LifeDevices","{0}: 상호작용/낚시\nNPC·채집물·워프돌 가까이에서 안내 문구를 확인하세요. {1}로 인벤토리를 엽니다. 준비됐다면 {2}를 눌러 안내를 마치세요."),
+        ICInputPresentation::CommandLabel(PC,EICInputCommand::Interact),ICInputPresentation::CommandLabel(PC,EICInputCommand::Inventory),Finish);
+    if(!PC || !PC->IsUsingGamepad())Pages.Last().Body=FText::Format(ICText::Get(TEXT("FishingLifeGuide")),
         ICInputPresentation::CommandLabel(PC,EICInputCommand::Interact),ICInputPresentation::CommandLabel(PC,EICInputCommand::Inventory),Finish);
     return Pages;
 }

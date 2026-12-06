@@ -19,11 +19,17 @@ public:
     virtual void Deinitialize() override;
 
     static const FICPetActivityRow* Rules(FName Region);
+    static constexpr int32 OwnedLimit = 10;
+    TArray<int32> OwnedPets() const;
+    bool Synthesize(int32 Species, FText& Reason);
+    bool ReleasePet(int32 Pet, FText& Reason);
+    FText LastFailure;
     TArray<FName> TrackingRegions() const;
     TArray<int32> IdlePets() const;
     bool StartTracking(int32 Pet, FName Region);
     bool ClaimTracking();
     bool StartBreeding(FGuid Fence, int32 ParentA, int32 ParentB);
+    UFUNCTION(BlueprintCallable,Category="IC|Pets") bool StartAtlasBreeding(FGuid Fence, int32 Pet);
     bool ClaimHatch(FGuid Fence, const FString& Name);
     bool CancelBreeding(FGuid Fence);
     bool BreedReady(const FICPetBreedJob& Job) const;
@@ -36,6 +42,7 @@ public:
     void ApplyAppearance(USkeletalMeshComponent& Visual, const FICPetIndividual& Pet) const;
 
 private:
+    friend class FICPetGeneticsCheck;
     UFUNCTION() void OnClock();
     UFUNCTION() void OnPlay(double Seconds);
     UFUNCTION() void OnRestore();

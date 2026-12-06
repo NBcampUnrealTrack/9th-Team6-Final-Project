@@ -16,4 +16,8 @@ struct ISEKAICLASS_API FICLifeAchievementRow : public FTableRowBase
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FName> NeededRecipes;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FICItemAmount> Rewards;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 Gold = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName AchievementID;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FText Description;
+    /** Versioned recursive sum/distinct/max/streak/all condition, authored by the atlas. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FString ConditionJSON;
 };

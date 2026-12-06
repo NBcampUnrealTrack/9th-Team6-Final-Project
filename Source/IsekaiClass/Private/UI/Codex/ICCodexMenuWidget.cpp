@@ -1,5 +1,6 @@
 #include "UI/Codex/ICCodexMenuWidget.h"
 #include "Data/Rows/Life/ICLifeAchievementRow.h"
+#include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Settings/ICGameUserSettings.h"
@@ -101,6 +102,7 @@ FName AchievementClaimKey(FName ID)
 
 FIntPoint AchievementProgress(const FICLifeAchievementRow& Row,const FICWorldState& State)
 {
+    if(!Row.ConditionJSON.IsEmpty())return UICAtlasAchievementLibrary::Progress(Row,State);
     int32 Current=0;
     if (!Row.Track.IsNone() && Row.TargetActions > 0)
     {
@@ -383,13 +385,13 @@ void UICCodexMenuWidget::RefreshGrid()
     if(Grid->GetChildrenCount()!=Cells.Num()||GridColumns!=Columns())
     {Grid->ClearChildren();GridColumns=Columns();for(int32 I=0;I<Cells.Num();++I){auto* W=WidgetTree->ConstructWidget<UICCodexCellWidget>(WClass(TEXT("WBP_IC_CodexCell"),UICCodexCellWidget::StaticClass()));W->OnPicked.AddUniqueDynamic(this,&ThisClass::CellPicked);Grid->AddChildToUniformGrid(W,I/Columns(),I%Columns());}}
     FICDefinitionResult R;const auto World=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
-    const auto Pets=Category==1?C->PetDefinitions():TArray<const FICMonsterRow*>();
+    const auto Pets=Category==1?C->PetSpecies():TArray<const FICMonsterRow*>();
     UTexture2D* RecipeFallback = nullptr;
     for(int32 I=0;I<Cells.Num();++I)
     {
         FText Name,Progress;UTexture2D* Icon=nullptr;bool Unknown=false;
         if(Category==0){const auto* Player=World.Characters.Find(UICWorldStateSubsystem::PlayerId());Unknown=Cells[I].IsNone()||!Player||!Player->UnlockedSkillIDs.Contains(Cells[I]);if(!Unknown)if(const auto* S=D->Find<FICSkillRow>(Cells[I],R)){Name=C->DefinitionText(S->NameKey,S->ID);Icon=S->Presentation.Icon.LoadSynchronous();}}
-        else if(Category==1){const auto* M=Pets[I];const int32 Count=C->GetPetEssence(M->PetCodexIndex);const bool Bred=M->PetCodexIndex>=1000;Unknown=!Bred&&Count<100;Progress=Bred?Txt(C->IsPetUnlocked(M->PetCodexIndex)?TEXT("부화한 펫"):TEXT("수명 종료")):FText::Format(Txt(TEXT("{0}/100")),FText::AsNumber(Count));const auto Used=C->PetUsageText(M->PetCodexIndex);if(!Used.IsEmpty())Progress=Used;Name=C->PetName(M->PetCodexIndex);Icon=M->Portrait.LoadSynchronous();}
+        else if(Category==1){const auto* M=Pets[I];const int32 Count=C->GetPetEssence(M->PetCodexIndex);const bool Bred=M->PetCodexIndex>=1000;Unknown=!C->IsPetUnlocked(M->PetCodexIndex);Progress=ICText::Get(Unknown?TEXT("PetRosterUndiscovered"):TEXT("PetRosterDiscovered"));const auto Used=C->PetUsageText(M->PetCodexIndex);if(!Used.IsEmpty())Progress=Used;Name=C->PetName(M->PetCodexIndex);Icon=M->Portrait.LoadSynchronous();}
         else if(Category==2){Unknown=!World.Codex.AcquiredItemIDs.Contains(Cells[I]);if(!Unknown){Name=C->ItemName(Cells[I]);if(const auto* Item=D->Find<FICItemRow>(Cells[I],R))Icon=Item->Icon.LoadSynchronous();}}
         else if(Category==8)
         {
@@ -419,7 +421,7 @@ bool UICCodexMenuWidget::OpenCell(int32 Index)
     if(IsModalOpen()||!Codex())return false;auto* C=Codex();DetailID=NAME_None;DetailPet=INDEX_NONE;
     if(Index>=1000&&Index<1004&&Category==0){const auto Equipped=C->EquippedSkills();DetailID=Equipped[Index-1000];if(DetailID.IsNone())return false;EquippedIndex=Index-1000;}
     else{if(!Cells.IsValidIndex(Index))return false;SelectedCell=Index;NavigationArea=2;
-        if(Category==1){const auto Pets=C->PetDefinitions();if(!Pets.IsValidIndex(Index)||Pets[Index]->ID!=Cells[Index])return false;const int32 Pet=Pets[Index]->PetCodexIndex;if(Pet<1000&&!C->IsPetUnlocked(Pet))return false;DetailPet=Pet;}
+        if(Category==1){const auto Pets=C->PetSpecies();if(!Pets.IsValidIndex(Index)||Pets[Index]->ID!=Cells[Index])return false;const int32 Pet=Pets[Index]->PetCodexIndex;if(Pet<1000&&!C->IsPetUnlocked(Pet))return false;DetailPet=Pet;}
         else{DetailID=Cells[Index];if(DetailID.IsNone()||(Category==0&&!C->IsSkillUnlocked(DetailID))||(Category==2&&!C->HasAcquiredItem(DetailID))||((Category==3||Category==5)&&!C->IsRecipeKnown(DetailID)))return false;}}
     Popup=1;RefreshDetail();RefreshCodex();NotifyNavigation();return true;
 }
@@ -427,7 +429,7 @@ void UICCodexMenuWidget::RefreshDetail()
 {
     auto* C=Codex();auto* D=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;FText Name,Description,Action;UTexture2D* Icon=nullptr;
     if(Category==0){if(const auto* S=D->Find<FICSkillRow>(DetailID,R)){Name=C->DefinitionText(S->NameKey,S->ID);Description=C->SkillDescription(DetailID);Icon=S->Presentation.Icon.LoadSynchronous();Action=Txt(C->IsPlayerSkillEquipped(DetailID)?TEXT("스킬 해제하기"):TEXT("스킬 설정하기"));}}
-    else if(Category==1){Name=C->PetName(DetailPet);Description=DetailPet>=1000?C->PetBuffText(DetailPet):FText::Format(NSLOCTEXT("ICCodex","PetDetailProgress","{0}\n\n정수 {1}/100\n{2}"),C->PetBuffText(DetailPet),FText::AsNumber(C->GetPetEssence(DetailPet)),C->PetUsageText(DetailPet));if(C->IsPetUnlocked(DetailPet))Action=Txt(TEXT("펫 설정"));if(const auto* M=C->FindPet(DetailPet))Icon=M->Portrait.LoadSynchronous();}
+    else if(Category==1){Name=C->PetName(DetailPet);Description=DetailPet>=1000?C->PetBuffText(DetailPet):FText::Format(NSLOCTEXT("ICCodex","PetDetailProgress","{0}\n\n정수 {1}/100\n{2}"),C->PetBuffText(DetailPet),FText::AsNumber(C->GetPetEssence(DetailPet)),C->PetUsageText(DetailPet));if(const auto* M=C->FindPet(DetailPet))Icon=M->Portrait.LoadSynchronous();}
     else if(Category==2)
     {
         Name=C->ItemName(DetailID);
@@ -497,7 +499,7 @@ void UICCodexMenuWidget::RefreshDetail()
         Description=FText::Join(FText::FromString(TEXT("\n")),Entries);
     }
     else{if(const auto* Recipe=D->Find<FICRecipeRow>(DetailID,R))Name=C->DefinitionText(Recipe->NameKey,Recipe->ID);Description=C->RecipeDescription(DetailID);}
-    CastChecked<UICCodexPopupWidget>(GetWidgetFromName(TEXT("DetailPopup")))->Present(Name,Description,Icon,Action,Txt(TEXT("뒤로가기")),Category<2||(Category==8&&!Action.IsEmpty()),true);
+    CastChecked<UICCodexPopupWidget>(GetWidgetFromName(TEXT("DetailPopup")))->Present(Name,Description,Icon,Action,Txt(TEXT("뒤로가기")),Category==0||(Category==8&&!Action.IsEmpty()),true);
 }
 void UICCodexMenuWidget::ClosePopup()
 {if(bNoticeOpen){DismissNotice();return;}if(Popup==3){CancelPet();return;}Popup=Popup==2?1:0;RefreshCodex();NotifyNavigation();}
@@ -508,7 +510,6 @@ void UICCodexMenuWidget::DetailAction()
 {
     if(Popup!=1||bNoticeOpen)return;
     if(Category==0){const bool Removing=Codex()->IsPlayerSkillEquipped(DetailID);FText Error;const bool Done=Removing?Codex()->UnsetPlayerSkill(DetailID):Codex()->SetPlayerSkill(DetailID,Error);if(!Done)ShowNotice(Error.IsEmpty()?Txt(TEXT("스킬을 설정할 수 없습니다.")):Error);else{RefreshDetail();RefreshCodex();ShowNotice(Txt(Removing?TEXT("스킬을 해제했습니다."):TEXT("스킬을 설정했습니다.")));}}
-    else if(Category==1){Popup=2;CastChecked<UICCodexTargetsWidget>(GetWidgetFromName(TEXT("TargetPopup")))->Present(Codex());RefreshCodex();NotifyNavigation();}
     else if (Category==8)
     {
         const auto* Entry=Achievement(DetailID);

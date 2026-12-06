@@ -30,6 +30,7 @@ struct FICAttackCapture
     UPROPERTY(BlueprintReadOnly) double CriticalChance = 0;
     UPROPERTY(BlueprintReadOnly) double CriticalMultiplier = 1;
     UPROPERTY(BlueprintReadOnly) double OutputMultiplier = 1;
+    UPROPERTY(BlueprintReadOnly) bool bIgnoreDefense = false;
 };
 
 UCLASS()
@@ -75,6 +76,8 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|Combat") bool NotifyCombatEvent(FGuid ActionID, FName Event, int32 HitIndex);
     UFUNCTION(BlueprintPure, Category="IC|Combat") FGuid GetActionID() const;
     AICCharacterBase* GetActionTarget() const;
+    /** R17 single-node enemies cannot play montages; expose the authored source sequence. */
+    UAnimSequence* GetR17SkillAnimation(float& OutRate) const;
     UFUNCTION(BlueprintCallable, Category="IC|Combat") bool ApplyStatus(FName EffectID, UICAbilitySystemComponent* Source);
     bool CanApplyStatus(FName EffectID,UICAbilitySystemComponent* Source) const;
     UFUNCTION(BlueprintCallable, Category="IC|Combat") bool RemoveStatus(FGuid InstanceID);

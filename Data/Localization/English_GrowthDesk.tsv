@@ -1,0 +1,27 @@
+성장의 서 책상 사용	Use growth-book desk
+성장의 서 적용	Apply a Growth Book
+01  성장시킬 대상 선택	01  Choose a character
+플레이어 또는 현재 동행 중인 동료 한 명을 선택하세요.	Choose the player or one currently accompanying companion.
+성장의 서를 선택하세요	Choose a growth book
+02  {0}에게 적용할 성장의 서 선택	02  Choose a growth book for {0}
+왼쪽에서 책을 고르면 적용 전후의 능력치를 확인할 수 있습니다.	Choose a book on the left to preview the stat change.
+선택한 한 명에게만 적용 · 책 1권 소모\n기본 능력치가 영구 상승하며 관련 파생 능력치는 자동으로 다시 계산됩니다.	Applies to one selected character; consumes one book.\nPermanently increases the base stat and recalculates related derived stats.
+성장의 서 적용	Apply growth book
+대상 다시 선택	Choose another character
+방향키 선택 · Enter 확인 / 적용 · Esc 뒤로 / 닫기	Arrow keys: select · Enter: confirm / apply · Esc: back / close
+닫기	Close
+성장의 서는 책상에서 플레이어 또는 현재 동행 중인 동료를 선택해 사용하세요.	Use a growth book at a desk, selecting the player or a currently accompanying companion.
+지금은 이 책상을 사용할 수 없습니다.	This desk cannot be used right now.
+사용할 수 있는 성장의 서가 없습니다. 잠긴 책은 먼저 잠금을 해제하세요.	No usable growth books. Unlock any locked books first.
+현재 동행 중이며 행동 가능한 대상만 선택할 수 있습니다.	Only an available current party member can be selected.
+이미 능력치 상한에 도달했거나 적용할 수 없는 대상입니다. 책은 소모되지 않습니다.	The stat is already capped or the target is unavailable. The book is not consumed.
+{0}초 후에 같은 성장의 서를 다시 사용할 수 있습니다.	This growth book can be used again in {0} seconds.
+적용 완료 · {0} {1} → {2}	Applied · {0} {1} → {2}
+성장의 서 · {0} +{1}	Growth Book · {0} +{1}
+{0}\n보유 {1}권	{0}\nOwned: {1}
+{0}\n{1} → {2}\n영구 증가 +{3}	{0}\n{1} → {2}\nPermanent gain +{3}
+힘	Strength
+민첩	Dexterity
+지력	Intelligence
+체력	Constitution
+운	Luck

@@ -289,7 +289,7 @@ bool AICPlayerController::OpenPlayerHouse(AICPlayerHouse* House)
 {
     if (!IsValid(House) || !CanHandleGameplayInput() || bInCombat || bInEvent || bInDialogue ||
         GetViewTarget() != GetPawn() ||
-        FVector::DistSquared(GetPawn()->GetActorLocation(), House->GetActorLocation()) > FMath::Square(275.0))
+        !House->CanOpenFrom(GetPawn()->GetActorLocation()))
         return false;
     ActiveHouse = House;
     SetMenu(TEXT("PlayerHouse"));
@@ -299,6 +299,15 @@ bool AICPlayerController::OpenPlayerHouse(AICPlayerHouse* House)
     if (Menu == TEXT("PlayerHouse"))
         SetMenu(TEXT(""));
     return false;
+}
+
+AICPlayerHouse* AICPlayerController::GetAvailablePlayerHouse() const
+{
+    if (!GetWorld() || !GetPawn() || GetViewTarget() != GetPawn() ||
+        !CanHandleGameplayInput() || bInCombat || bInEvent || bInDialogue) return nullptr;
+    for (TActorIterator<AICPlayerHouse> It(GetWorld()); It; ++It)
+        if (It->CanOpenFrom(GetPawn()->GetActorLocation())) return *It;
+    return nullptr;
 }
 
 bool AICPlayerController::IsAimingHouseBuild() const

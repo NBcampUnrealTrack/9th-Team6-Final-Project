@@ -43,20 +43,22 @@ bool FICStaticMapProjectionCheck::RunTest(const FString&)
     TestTrue(TEXT("Elevation does not shift the map"),Map->WorldToMapUV({-56000,610000,10000}).Equals({.5,.5},1.e-6));
     const FVector2D PlayerUV=Map->WorldToMapUV({-56000,610000,0});
     Map->MinimapCenterUV=PlayerUV;
-    TestTrue(TEXT("Moving player stays centred"),Map->DisplayUV({-56000,610000,0}).Equals({.5,.5},1.e-6));
-    TestTrue(TEXT("Positive Y moves right by matching image zoom"),Map->DisplayUV({-56000,611000,0}).Equals({.5+4000./65000.,.5},1.e-6));
     Map->WidgetTree=NewObject<UWidgetTree>(Map);
     UICMapWidget::BuildLayout(Map->WidgetTree,true);
     Map->RefreshVisuals(FGeometry());
     auto* Image=Cast<UICMapTextureImage>(Map->GetWidgetFromName(TEXT("IMG_Map")));
     if(TestNotNull(TEXT("Minimap image exists"),Image))
     {
-        Image->bFadeEdges=true;Image->SynchronizeProperties();
-        Map->RefreshVisuals(FGeometry());
-        TestFalse(TEXT("Saved legacy fade setting is disabled at runtime"),Image->bFadeEdges);
         TestEqual(TEXT("Minimap image is visible"),Image->GetVisibility(),ESlateVisibility::HitTestInvisible);
         TestEqual(TEXT("Minimap uses the captured texture"),Image->Texture.Get(),Texture);
-        TestTrue(TEXT("Image samples around the same player centre"),((Image->UVMin+Image->UVMax)*.5).Equals(PlayerUV,1.e-6));
+        const auto& View = Image->GetMinimapView();
+        if (TestTrue(TEXT("Circular view is active"), View.IsSet()))
+        {
+            TestTrue(TEXT("Image samples around the same player centre"), View->SampleUV(FVector2D::ZeroVector).Equals(PlayerUV, 1.e-6));
+            const FVector2D Right = View->ProjectOffset({0, 1000});
+            TestTrue(TEXT("East is to the right when looking north"), Right.Equals({4000./65000., 0}, 1.e-6));
+            TestTrue(TEXT("Background and marker sample the same world position"), View->SampleUV(Right).Equals(Map->WorldToMapUV({-56000,611000,0}), 1.e-6));
+        }
     }
     auto* WarpList=NewObject<UICMapWidget>(World);
     WarpList->WidgetTree=NewObject<UWidgetTree>(WarpList);
@@ -81,6 +83,15 @@ bool FICStaticMapProjectionCheck::RunTest(const FString&)
             auto* Target=Renderer.DrawWidget(Surface,FVector2D(Size));
             if(!Target)return false;
             Preview->RefreshVisuals(Preview->GetPaintSpaceGeometry());
+            if (Mini)
+            {
+                auto* PreviewImage = CastChecked<UICMapTextureImage>(Preview->GetWidgetFromName(TEXT("IMG_Map")));
+                FICMinimapView View = *PreviewImage->GetMinimapView();
+                View.PlayerAngle = 25.;
+                View.Markers = {{{-.28, .2}, EICMinimapMarker::Monster}, {{.27, -.2}, EICMinimapMarker::Boss},
+                    {{-.27, -.15}, EICMinimapMarker::Quest}};
+                PreviewImage->SetMinimapView(MoveTemp(View));
+            }
             Renderer.DrawWidget(Target,Surface,FVector2D(Size),.1f);
             FlushRenderingCommands();
             TArray<FColor> Pixels;FReadSurfaceDataFlags Flags;Flags.SetLinearToGamma(false);
@@ -92,7 +103,7 @@ bool FICStaticMapProjectionCheck::RunTest(const FString&)
             return Saved;
         };
         TestTrue(TEXT("Render dev warp list preview"),Render(false,{1920,1080},TEXT("WarpList.png")));
-        TestTrue(TEXT("Render village minimap preview"),Render(true,{320,320},TEXT("Minimap.png")));
+        TestTrue(TEXT("Render village minimap preview"),Render(true,{276,240},TEXT("Minimap.png")));
     }
     World->DestroyWorld(false);
 

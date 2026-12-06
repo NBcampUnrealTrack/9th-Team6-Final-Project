@@ -25,6 +25,8 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UBlendSpace1D* CreateLocomotion(const FString& Path, UAnimSequence* Idle, UAnimSequence* Walk, UAnimSequence* Run);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UBlendSpace* CreateCombatLocomotion(const FString& Path,UAnimSequence* Idle,const TArray<UAnimSequence*>& Directions);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UAnimMontage* CreateActionMontage(const FString& Path, UAnimSequence* Sequence, bool bCombatNotify);
+    /** Reuse a draw motion without its combat weapon visibility/state notifies. */
+    UFUNCTION(BlueprintCallable, Category="IC|Editor") static UAnimMontage* CreateLifeDrawMontage(const FString& Path, UAnimMontage* Source);
     /** Life action montage: one DefaultSlot segment and one composite section per clip, in order.
      *  Sections link Start->Loop->...; LoopSection links to itself so the Start clip never replays while looping. */
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UAnimMontage* CreateSectionedMontage(const FString& Path, const TArray<UAnimSequence*>& Sequences, const TArray<FName>& SectionNames, FName LoopSection, float BlendIn=0.2f, float BlendOut=0.25f, float PlayRate=1.f, float FirstSectionPlayRate=0.f);

@@ -1,4 +1,5 @@
 #include "Save/ICSaveGame.h"
+#include "Save/Compatibility/ICPetRosterMigration.h"
 #include "Debug/ICLog.h"
 #include "Save/Compatibility/ICSaveDataMigration.h"
 #include "Kismet/GameplayStatics.h"
@@ -55,6 +56,7 @@ UICSaveGame* UICSaveGame::DecodeFile(const TArray<uint8>& Bytes)
     }
     else if (Save->SaveVersion != CurrentVersion) return nullptr;
     ICSaveDataMigration::NormalizeInventoryIDs(Save->WorldState);
+    ICPetRosterMigration::Normalize(Save->WorldState,Save->Clock.GameMinute);
     if (!Save->WorldState.PlayerHouse.UpgradeLegacyCells()) return nullptr;
     const bool bValid=UICWorldStateSubsystem::ValidateState(Save->WorldState) && UICWorldStateSubsystem::ValidateStateClock(Save->WorldState, Save->Clock);
     UE_LOG(LogICSave, VeryVerbose, TEXT("[Save.Decoded] EnvelopeVersion=%u CurrentVersion=%d Bytes=%d StateValid=%d"),Format,Save->SaveVersion,Bytes.Num(),bValid);
@@ -102,6 +104,7 @@ bool UICSaveGame::UpgradeFromVersion2()
     }
     SaveVersion = CurrentVersion;
     ICSaveDataMigration::NormalizeWeaponOnly(WorldState);
+    ICPetRosterMigration::Normalize(WorldState,Clock.GameMinute);
     UE_LOG(LogICSave, Log, TEXT("[Save.Upgraded] FromVersion=2 ToVersion=%d Characters=%d Quests=%d"),SaveVersion,WorldState.Characters.Num(),WorldState.Quests.Num());
     return UICWorldStateSubsystem::ValidateState(WorldState) && UICWorldStateSubsystem::ValidateStateClock(WorldState, Clock);
 }

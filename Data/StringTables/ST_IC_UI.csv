@@ -1,4 +1,5 @@
 ﻿Key,SourceString
+AtlasShopLowGradeSale,판매 시 낮은 등급부터 선택됩니다.
 AtlasCodexMapPrompt,지역을 고르면 그곳의 보물상자 기록을 열 수 있어요.
 AtlasCodexRegionTreasure,{0} 보물상자 · {1}
 AtlasCodexTimber,벌목
@@ -546,3 +547,135 @@ AtlasOpening.Narration.03,"광룡 때문에 차원이 뒤틀렸고, 돌아갈 �
 AtlasOpening.Narration.04,"여기서 계속 살아야 한다면, 우선 지낼 곳부터 필요했다."
 AtlasOpening.Narration.05,그렇게 이장에게 돈을 빌려 이 마을에 집을 마련했다.
 AtlasOpening.Narration.06,오늘도 그 대출금을 갚으러 간다
+GrowthDesk_Interact,성장의 서 책상 사용
+GrowthDesk_Title,성장의 서 적용
+GrowthDesk_SelectTarget,01  성장시킬 대상 선택
+GrowthDesk_TargetHelp,플레이어 또는 현재 동행 중인 동료 한 명을 선택하세요.
+GrowthDesk_SelectBook,성장의 서를 선택하세요
+GrowthDesk_TargetChosen,02  {0}에게 적용할 성장의 서 선택
+GrowthDesk_PreviewHelp,왼쪽에서 책을 고르면 적용 전후의 능력치를 확인할 수 있습니다.
+GrowthDesk_OneBook,"선택한 한 명에게만 적용 · 책 1권 소모
+기본 능력치가 영구 상승하며 관련 파생 능력치는 자동으로 다시 계산됩니다."
+GrowthDesk_Apply,성장의 서 적용
+GrowthDesk_ChangeTarget,대상 다시 선택
+GrowthDesk_Keys,방향키 선택 · Enter 확인 / 적용 · Esc 뒤로 / 닫기
+GrowthDesk_Close,닫기
+GrowthDesk_Required,성장의 서는 책상에서 플레이어 또는 현재 동행 중인 동료를 선택해 사용하세요.
+GrowthDesk_Unavailable,지금은 이 책상을 사용할 수 없습니다.
+GrowthDesk_NoBook,사용할 수 있는 성장의 서가 없습니다. 잠긴 책은 먼저 잠금을 해제하세요.
+GrowthDesk_TargetUnavailable,현재 동행 중이며 행동 가능한 대상만 선택할 수 있습니다.
+GrowthDesk_Cap,이미 능력치 상한에 도달했거나 적용할 수 없는 대상입니다. 책은 소모되지 않습니다.
+GrowthDesk_Cooldown,{0}초 후에 같은 성장의 서를 다시 사용할 수 있습니다.
+GrowthDesk_Applied,적용 완료 · {0} {1} → {2}
+GrowthDesk_BookName,성장의 서 · {0} +{1}
+GrowthDesk_BookCount,"{0}
+보유 {1}권"
+GrowthDesk_Preview,"{0}
+{1} → {2}
+영구 증가 +{3}"
+GrowthDesk_STR,힘
+GrowthDesk_DEX,민첩
+GrowthDesk_INT,지력
+GrowthDesk_CON,체력
+GrowthDesk_LUK,운
+GrowthDesk_InventoryFilter,분류: 성장의 서
+AtlasProductionQueueFull,이 설비에서는 작업 하나만 진행할 수 있습니다. 완료품을 먼저 수령해 주세요.
+AtlasProductionMasteryRequired,이 조리법이나 제작법에 필요한 숙련도가 부족합니다.
+AtlasLifeNeedSP,SP가 부족합니다.
+AtlasFishingNeedSP,이 물고기를 낚는 데 필요한 SP가 부족합니다.
+AtlasHousingCapacity,이 건축 부품은 설치된 수량을 포함해 최대 999개까지 보유할 수 있습니다.
+AtlasHousingStock,{0} · 보관 {1}개
+AtlasEnhanceUnavailable,공예대 근처에서 무기를 강화할 수 있습니다.
+AtlasEnhancePickBag,강화할 무기를 장착 해제한 뒤 가방에서 선택하세요.
+AtlasEnhanceOreTier,공예대 단계와 필요한 광석·수량을 확인하세요.
+AtlasEnhanceStarted,강화를 시작했습니다. 완료 후 이 공예대에서 무기를 수령하세요.
+AtlasEnhanceSuccess,강화에 성공했습니다.
+AtlasEnhanceFailure,강화에 실패했습니다. 무기의 기존 강화 단계는 유지됩니다.
+AtlasEnhanceWork,무기 강화 중
+AtlasEnhanceBag,가방의 무기
+AtlasEnhanceOre,강화 광석
+AtlasEnhanceOffer,+{0} 강화 · 성공률 {1}% · 광석 {2}개 · SP {3} · {4}분 · 공예대 {5}단계
+AtlasHatchClaim,부화 결과 받기
+AtlasHatchStart,부화 시작
+AtlasHatchCancel,부화 취소
+AtlasHatchRemaining,{0} · 완료까지 {1}분
+AtlasHatchCost,해당 종 정수 20개 + {0} 2개 · SP 20 · 플레이 시간 6시간. 희귀 확률은 숙련 1단계마다 0.05%p 증가합니다.
+AtlasHatchNeedPet,정수 100개로 영구 해금한 펫을 선택하세요.
+AtlasHatchBlocked,"펫 해금, 정수·작물·SP 또는 진행 중인 부화 작업을 확인하세요."
+AtlasUnknownRecipe,등록된 조합법과 일치하지 않습니다. 재료는 소비되지 않았습니다.
+AtlasSingleProcessingInput,이 가공 설비에는 한 종류의 재료를 넣을 수 있습니다.
+AtlasFarmCapacity,밭은 설치·보관·제작 중인 수량을 합쳐 최대 30개까지 보유할 수 있습니다.
+AtlasFarmStock,{0} · 보관 {1}개 · 보유 {2}/{3}
+AtlasFarmBuildHelp,건축대 1단계에서 제작한 뒤 빈 땅에 배치하세요. 밭 1개에 작물 1개를 심습니다. 설치·보관·제작 중 수량을 합쳐 최대 30개입니다. 작물이 있는 밭은 수확 후 회수할 수 있습니다.
+RanchHarvestProgress,가축 수확 중 · 5초
+FishingControlsKeys,[H] 낚싯대 꺼내기 / 넣기 · [J] 찌 던지기 · 낚시
+FishingControlsPad,상호작용: 낚싯대 꺼내기 → 다시 눌러 찌 던지기
+FishingRodReady,[J] 찌 던지기 · [H] 낚싯대 넣기
+FishingRodPreparing,낚싯대를 꺼내는 중
+FishingEquipFirst,먼저 H로 낚싯대를 꺼내세요.
+FishingAimWater,화면 중앙으로 낚시 수역을 조준하고 J로 찌를 던지세요.
+FishingLifeGuide,"{0}: 상호작용 · {1}: 인벤토리
+낚시는 H로 낚싯대를 꺼내고 J로 찌를 던집니다. NPC·채집물·워프돌의 안내 문구를 확인하세요. 준비됐다면 {2}로 안내를 마치세요."
+HouseAreaShortcut,C  집 꾸미기
+HouseAutomaticHeight,바닥·벽 높이에 자동 맞춤
+Mastery,숙련도
+MasteryMenuRow,{0}  ·  Lv.{1}  ·  누적 {2} XP
+MasteryMenuNext,다음 단계까지 {0} XP · 다음 누적 기준 {1} XP
+MasteryMenuMax,최고 숙련도에 도달했습니다.
+MasteryTrack_farm,농사
+MasteryTrack_gather,채집
+MasteryTrack_mine,채광
+MasteryTrack_wood,벌목
+MasteryTrack_fish,낚시
+MasteryTrack_cook,요리·가공
+MasteryTrack_craft,제작
+MasteryTrack_build,건축
+MasteryTrack_carpentry,목공
+MasteryTrack_sew,재봉
+MasteryTrack_gem,공예·강화
+MasteryTrack_ranch,목축
+MasteryTrack_breed,사육
+HouseActionMove,이동
+HouseActionRemove,철거 · X
+HouseActionFinish,외장 변경
+HouseActionBed,침대 배정
+HouseThemeCycle,테마 · {0}  ›
+HouseStockCount,보유 {0}개
+HouseFarmCount,보유 {0} · 밭 {1}/{2}
+HouseFreePlacementHint,표면에 자유 배치 · 클릭 설치 · R 회전
+PetRosterMachine,정수조합기
+PetRosterUnavailable,가까이 있는 정수조합기 또는 사육장과 상호작용해 주세요.
+PetRosterFull,펫은 최대 10마리까지 보유할 수 있습니다. 파티 메뉴에서 펫을 방생한 뒤 다시 시도하세요. 정수와 수령 대기 중인 자식은 그대로 유지됩니다.
+PetRosterEssence,이 몬스터의 정수 100개가 필요합니다.
+PetRosterCreated,정수 100개로 펫 1마리를 만들었습니다. 최초 조합 기록은 도감에 영구 보관됩니다.
+PetRosterBusy,교배·추적·농장 작업 중인 펫은 방생할 수 없습니다. 먼저 해당 활동을 마치거나 해제해 주세요.
+PetRosterReleased,펫을 방생했습니다. 도감의 최초 조합 기록은 남습니다.
+PetRosterParents,서로 다른 보유 펫 2마리를 선택하세요. 동행·교배·추적·농장 작업 중인 펫은 선택할 수 없습니다.
+PetRosterName,자식의 이름을 1~24자로 입력하세요. 줄바꿈은 사용할 수 없습니다.
+PetRosterNotReady,아직 자식을 받을 수 없습니다. 게임 시간 7일이 지나면 사육장에 다시 방문하세요.
+PetRosterRelease,선택한 펫 방생
+PetRosterConfirmRelease,방생 확정
+PetRosterCloseNotice,닫기 / 취소
+PetRosterReleaseWarning,{0}을(를) 영구히 방생할까요? 장착 중이면 자동 해제되며 되돌릴 수 없습니다. 정수는 반환되지 않습니다.
+PetRosterCount,보유 펫 {0} / 10 · 교배 부모 포함
+PetRosterSynthesisInfo,"선택 종의 정수: {0}개
+정수 100개 → 보유 펫 1마리. 남은 정수는 유지됩니다. 처음 성공하면 도감 이미지가 열립니다."
+PetRosterSynthesize,정수 100개로 조합
+PetRosterBreed,사육장 · 부모 유전 조합
+PetRosterClaim,이름 짓고 자식 받기
+PetRosterBreedStart,부모 2마리로 교배 시작
+PetRosterBreedCancel,교배 취소 · 부모 돌려받기
+PetRosterReady,자식이 태어났습니다. 이름을 입력해 수령하세요. 부모는 그대로 남고 자식만 보유 칸 1개를 추가로 사용합니다.
+PetRosterRemaining,"부모: {0} + {1}
+완료까지 게임 시간 {2}분. 부모는 보유 수에 포함되며 교배가 끝날 때까지 다른 활동에 사용할 수 없습니다."
+PetRosterBreedInfo,"부모 1 → 부모 2 순서로 선택하세요. 게임 시간 7일 뒤 자식을 받을 수 있습니다. 정수·작물·SP는 소비하지 않습니다. 부모는 사라지지 않으며, 교배 자식은 도감에 등록되지 않습니다."
+PetRosterManage,보유 펫 관리
+PetRosterEquipmentInfo,"대상: {0} · 장착: {1}
+선택 펫의 주스탯 보너스
+{2}"
+PetRosterNone,없음
+PetRosterClaimed,자식을 보유 펫에 추가했습니다. 부모는 다시 활동할 수 있습니다. 교배 자식은 도감에 추가되지 않습니다.
+PetRosterStarted,교배를 시작했습니다. 게임 시간 7일 뒤 이 사육장에서 이름을 짓고 자식을 받으세요.
+PetRosterUndiscovered,최초 조합 전
+PetRosterDiscovered,최초 조합 완료
+PetRosterNoBonus,주스탯 보너스 없음

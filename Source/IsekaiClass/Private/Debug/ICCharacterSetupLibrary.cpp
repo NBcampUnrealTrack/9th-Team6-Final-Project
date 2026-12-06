@@ -330,6 +330,19 @@ UAnimMontage* UICCharacterSetupLibrary::CreateActionMontage(const FString& Path,
 #endif
 }
 
+UAnimMontage* UICCharacterSetupLibrary::CreateLifeDrawMontage(const FString& Path,UAnimMontage* Source)
+{
+#if WITH_EDITOR
+    if(!Source || Source->SlotAnimTracks.IsEmpty() || Source->SlotAnimTracks[0].AnimTrack.AnimSegments.IsEmpty())return nullptr;
+    auto* Sequence=Cast<UAnimSequence>(Source->SlotAnimTracks[0].AnimTrack.AnimSegments[0].GetAnimReference());
+    auto* Montage=CreateActionMontage(Path,Sequence,false);if(!Montage)return nullptr;
+    Montage->Notifies.Reset();Montage->RateScale=FMath::Max(.1f,Montage->GetPlayLength());
+    Montage->PostEditChange();Montage->MarkPackageDirty();return Montage;
+#else
+    return nullptr;
+#endif
+}
+
 UAnimMontage* UICCharacterSetupLibrary::CreateSectionedMontage(const FString& Path,const TArray<UAnimSequence*>& Sequences,const TArray<FName>& SectionNames,FName LoopSection,float BlendIn,float BlendOut,float PlayRate,float FirstSectionPlayRate)
 {
 #if WITH_EDITOR

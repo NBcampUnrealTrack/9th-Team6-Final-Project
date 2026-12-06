@@ -20,6 +20,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "Materials/MaterialExpressionNamedReroute.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavigationData.h"
 #include "NavigationSystem.h"
@@ -93,6 +94,79 @@ ULandscapeLayerInfoObject* UICRoyalCityLandscape::CreateCityLayerInfo(const FStr
     FAssetRegistryModule::AssetCreated(Asset);
     Package->MarkPackageDirty();
     return Asset;
+#else
+    return nullptr;
+#endif
+}
+
+int32 UICRoyalCityLandscape::RemovePlacementFoliage(UInstancedStaticMeshComponent* Component,
+    const TArray<int32>& Indices, const TArray<FVector>& ExpectedWorldLocations)
+{
+#if WITH_EDITOR
+    auto* Owner = Component ? Cast<AInstancedFoliageActor>(Component->GetOwner()) : nullptr;
+    if (!Owner || Indices.Num() != ExpectedWorldLocations.Num()) return -1;
+    TSet<int32> Unique;
+    for (int32 I = 0; I < Indices.Num(); ++I)
+    {
+        FTransform Transform;
+        if (Unique.Contains(Indices[I]) || !Component->GetInstanceTransform(Indices[I], Transform, true) ||
+            !Transform.GetLocation().Equals(ExpectedWorldLocations[I], 0.1)) return -1;
+        Unique.Add(Indices[I]);
+    }
+    int32 Removed = -1;
+    Owner->ForEachFoliageInfo([&](UFoliageType*, FFoliageInfo& Info)
+    {
+        if (Info.GetComponent() != Component) return true;
+        Owner->Modify();
+        Component->Modify();
+        if (Indices.Num()) Info.RemoveInstances(Indices, true);
+        Removed = Indices.Num();
+        if (Removed) Owner->MarkPackageDirty();
+        return false;
+    });
+    return Removed;
+#else
+    return -1;
+#endif
+}
+
+bool UICRoyalCityLandscape::RegisterPaintLayer(ALandscape* Landscape, ULandscapeLayerInfoObject* LayerInfo)
+{
+#if WITH_EDITOR
+    if (!Landscape || !LayerInfo || LayerInfo->GetLayerName().IsNone()) return false;
+    auto* Info = Landscape->GetLandscapeInfo();
+    if (!Info) return false;
+    const FName Name = LayerInfo->GetLayerName();
+    if (!Landscape->RetrieveTargetLayerNamesFromMaterials().Contains(Name)) return false;
+    if (Landscape->HasTargetLayer(Name))
+    {
+        const auto* Existing = Landscape->GetTargetLayers().Find(Name);
+        if (!Existing) return false;
+        if (Existing->LayerInfoObj) return Existing->LayerInfoObj == LayerInfo;
+        Landscape->Modify();
+        if (!Landscape->UpdateTargetLayer(Name, FLandscapeTargetLayerSettings(LayerInfo))) return false;
+        Info->UpdateLayerInfoMap(Landscape, true);
+        Landscape->MarkPackageDirty();
+        return Landscape->HasTargetLayer(LayerInfo);
+    }
+    Landscape->Modify();
+    Landscape->AddTargetLayer(Name, FLandscapeTargetLayerSettings(LayerInfo));
+    Info->UpdateLayerInfoMap(Landscape, true);
+    Landscape->MarkPackageDirty();
+    return Landscape->HasTargetLayer(LayerInfo);
+#else
+    return false;
+#endif
+}
+
+UMaterialExpression* UICRoyalCityLandscape::GetPaintRerouteInput(UMaterialExpression* Expression, int32& OutputIndex)
+{
+    OutputIndex = INDEX_NONE;
+#if WITH_EDITOR
+    const auto* Usage = Cast<UMaterialExpressionNamedRerouteUsage>(Expression);
+    if (!Usage || !Usage->Declaration) return nullptr;
+    OutputIndex = Usage->Declaration->Input.OutputIndex;
+    return Usage->Declaration->Input.Expression;
 #else
     return nullptr;
 #endif

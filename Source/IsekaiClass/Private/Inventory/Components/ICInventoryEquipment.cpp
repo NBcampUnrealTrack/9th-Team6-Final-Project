@@ -120,6 +120,15 @@ FPlayerEquipmentStats UICInventoryComponent::GetEquipmentStats() const
         if(Item.IsEmpty())continue;
         TArray<FICStatModifier> Fixed;
         if(!GetFixedEquipmentModifiers(Item.ItemID,Item.Upgrade,Fixed))return FPlayerEquipmentStats();
+        const auto* Definition=Find(Item.ItemID);
+        const auto* Gear=Definition?Service->Find<FICEquipmentRow>(Definition->EquipmentID,R):nullptr;
+        if(Gear&&Gear->bAtlasBalance)
+        {
+            static constexpr double GradeScales[]={1.,1.12,1.25,1.45,1.7};
+            for(auto& Modifier:Fixed)if(Modifier.Stat==EICStat::PhysicalAttack||Modifier.Stat==EICStat::MagicAttack)
+                if(const auto* Base=Gear->BaseModifiers.FindByPredicate([&](const auto& M){return M.Stat==Modifier.Stat;}))
+                    Modifier.Flat=FMath::RoundToDouble(FMath::CeilToDouble(Base->Flat*GradeScales[FMath::Clamp(Item.Grade,0,4)])*(1.+.05*Item.Upgrade));
+        }
         for(const auto& M:Fixed)
         {Flat.FindOrAdd(M.Stat)+=M.Flat;Percent.FindOrAdd(M.Stat)+=M.Percent;}
         if (const auto* Gem = Item.SocketedGemID.IsNone() ? nullptr : Find(Item.SocketedGemID);

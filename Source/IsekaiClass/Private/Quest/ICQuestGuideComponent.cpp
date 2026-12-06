@@ -77,6 +77,7 @@ void UICQuestGuideComponent::ResetPulse(bool bImmediate)
     StopActiveLights(bImmediate);
     GuidedQuestID = NAME_None;
     GuidedTargetKey = NAME_None;
+    GuidedTargetLocation.Reset();
     NextPulseTime = 0;
 }
 
@@ -472,6 +473,7 @@ void UICQuestGuideComponent::RefreshGuide()
         GuidedQuestID = SelectedQuest;
         GuidedTargetKey = TargetKey;
     }
+    GuidedTargetLocation = Goal;
     const double Now = World->GetTimeSeconds();
     if (FVector::DistSquared(Pawn->GetActorLocation(), Goal) <= FMath::Square(FMath::Max(0.f, ArrivalRadius)))
     {

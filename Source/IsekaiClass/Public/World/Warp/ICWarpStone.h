@@ -18,6 +18,9 @@ class ISEKAICLASS_API AICWarpStone : public AICInteractionActor
 
 public:
     AICWarpStone();
+    virtual void OnConstruction(const FTransform& Transform) override;
+    virtual void BeginPlay() override;
+    UFUNCTION(BlueprintCallable, CallInEditor, Category="IC|Warp") void RefreshPortalAppearance();
 
     /** Stable endpoint ID authored in DT_IC_Warp. */
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category="IC|Warp", meta=(ExposeOnSpawn="true")) FName WarpID;
@@ -29,6 +32,8 @@ public:
 
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category="IC|Warp", meta=(ClampMin="0")) int32 CostGold = 0;
     UPROPERTY(EditDefaultsOnly, Category="IC|Warp|Presentation") TSoftObjectPtr<UNiagaraSystem> DiscoveryEffect;
+    UPROPERTY(EditDefaultsOnly, Category="IC|Warp|Presentation") TSoftObjectPtr<UNiagaraSystem> DiscoveryRingEffect;
+    UPROPERTY(EditDefaultsOnly, Category="IC|Warp|Presentation") TSoftObjectPtr<UNiagaraSystem> DiscoverySparkEffect;
     UPROPERTY(EditDefaultsOnly, Category="IC|Warp|Presentation") TSoftObjectPtr<USoundBase> DiscoverySound;
 
     virtual bool TryInteract_Implementation(AICPlayerController* Controller) override;
@@ -41,5 +46,6 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|Warp")
     bool WarpToDestination(AICPlayerCharacter* Player, FName DestinationWarpID, FString& OutReason);
 private:
+    void PlayDiscoveryBurst();
     FTimerHandle DiscoveryMapTimer;
 };

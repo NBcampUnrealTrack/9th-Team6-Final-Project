@@ -8,6 +8,7 @@
 #include "Data/Rows/NPC/ICServiceRow.h"
 #include "Data/Rows/NPC/ICShopRow.h"
 #include "Inventory/Components/ICInventoryComponent.h"
+#include "Inventory/Types/ICGradePricing.h"
 #include "Time/ICTimeSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -15,12 +16,42 @@
 
 namespace ICShopCart
 {
+bool EntryUnlocked(const FICShopEntry& Entry,const FICWorldState& State)
+{
+    return Entry.RequiredRegionID.IsNone() || Entry.RequiredRegionID==TEXT("R01") || State.DiscoveredRegionIDs.Contains(Entry.RequiredRegionID);
+}
+
 TMap<FGuid,int32> Reservations(const FICWorldState& State)
 {
     TMap<FGuid,int32> Counts;
     for(const auto& Pair:State.ProductionJobs)if(Pair.Value.Status==EICProductionJobStatus::Running||Pair.Value.Status==EICProductionJobStatus::Ready)
         for(const auto& Cost:Pair.Value.Materials)if(Cost.Timing!=EICProductionMaterialTiming::ConsumeAtStart||!Pair.Value.bCostsCommitted)Counts.FindOrAdd(Cost.ItemInstanceID)+=Cost.Count;
     return Counts;
+}
+
+bool SelectSale(FICWorldState& State,const FICItemRow& Item,FName ItemID,int32 Count,int64& Total)
+{
+    Total=0;if(Count<=0||!Item.bCanSell||Item.SellPrice<=0||Item.Kind==EPlayerItemKind::Quest)return false;
+    const auto Reserved=Reservations(State);TArray<int32> Slots;
+    for(int32 Index=0;Index<State.Inventory.Bag.Slots.Num();++Index)
+    {
+        const auto& Slot=State.Inventory.Bag.Slots[Index];
+        if(Slot.ItemID==ItemID&&!Slot.bLocked&&Slot.Count>Reserved.FindRef(Slot.InstanceID))Slots.Add(Index);
+    }
+    // Deterministic order gives the same quotation and removal, retaining higher grades first.
+    Slots.StableSort([&](int32 A,int32 B){return State.Inventory.Bag.Slots[A].Grade<State.Inventory.Bag.Slots[B].Grade;});
+    int32 Remaining=Count;
+    for(int32 Index:Slots)
+    {
+        auto& Slot=State.Inventory.Bag.Slots[Index];
+        const int32 Take=FMath::Min(Remaining,FMath::Max(0,Slot.Count-Reserved.FindRef(Slot.InstanceID)));
+        const int32 Price=(Item.Kind==EPlayerItemKind::Material || Item.Kind==EPlayerItemKind::Equipment || Item.bAtlasFood) && Item.CropID.IsNone()
+            ? ICGradePricing::MaterialSalePrice(Item.SellPrice,Slot.Grade) : Item.SellPrice;
+        Total+=int64(Price)*Take;Slot.Count-=Take;Remaining-=Take;
+        if(Slot.Count==0)Slot=FPlayerItemInstance();
+        if(Remaining==0)return true;
+    }
+    Total=0;return false;
 }
 }
 
@@ -29,6 +60,12 @@ int32 UICShopSubsystem::GetSellableCount(AICPlayerController* Player,FName ItemI
     if(!Player||!Player->GetWorldState())return 0;const auto State=Player->GetWorldState()->ExportState();const auto Reserved=ICShopCart::Reservations(State);int32 Count=0;
     for(const auto& Slot:State.Inventory.Bag.Slots)if(Slot.ItemID==ItemID&&!Slot.bLocked)Count+=FMath::Max(0,Slot.Count-Reserved.FindRef(Slot.InstanceID));return Count;
 }
+bool UICShopSubsystem::GetSellQuote(AICPlayerController* Player,FName ItemID,int32 Count,int64& Total) const
+{
+    Total=0;auto* Inventory=Player?Player->GetInventory():nullptr;auto* State=Player?Player->GetWorldState():nullptr;
+    const auto* Item=Inventory?Inventory->Find(ItemID):nullptr;if(!State||!Item)return false;
+    auto Snapshot=State->ExportState();return ICShopCart::SelectSale(Snapshot,*Item,ItemID,Count,Total);
+}
 bool UICShopSubsystem::Checkout(AICPlayerController* Player,FName ServiceID,const TArray<FICItemAmount>& Cart,bool bSell,FText& Reason)
 {
     Reason=FText::GetEmpty();auto Fail=[&](const TCHAR* Text){Reason=FText::FromString(Text);return false;};
@@ -36,7 +73,7 @@ bool UICShopSubsystem::Checkout(AICPlayerController* Player,FName ServiceID,cons
     if(!State||!Inventory||Cart.IsEmpty()||Player->IsDead())return Fail(TEXT("장바구니를 확인하세요."));
     TArray<FICShopOffer> Offers;FString Failure;if(!GetOffers(ServiceID,Offers,Failure)){Reason=FText::FromString(Failure);return false;}
     if(!State->FlushParticipants())return Fail(TEXT("현재 상태를 확인할 수 없습니다."));
-    auto Next=State->ExportState();const auto Reserved=ICShopCart::Reservations(Next);TMap<FName,int64> Counts;int64 Total=0;
+    auto Next=State->ExportState();TMap<FName,int64> Counts;int64 Total=0;
     for(const auto& Line:Cart){if(Line.ItemID.IsNone()||Line.Count<=0||Line.Count>999)return Fail(TEXT("수량을 확인하세요."));Counts.FindOrAdd(Line.ItemID)+=Line.Count;}
     auto* Staging=NewObject<UICInventoryComponent>();Staging->BeginStaging(Inventory->GetDefinitions(),Next.Job);if(!Staging->ApplySnapshot(Next.Inventory))return false;
     for(const auto& Line:Counts)
@@ -44,11 +81,8 @@ bool UICShopSubsystem::Checkout(AICPlayerController* Player,FName ServiceID,cons
         const auto* Item=Inventory->Find(Line.Key);if(!Item||Line.Value>999)return Fail(TEXT("아이템 또는 수량을 확인하세요."));
         if(bSell)
         {
-            if(!Item->bCanSell||Item->SellPrice<=0||Item->Kind==EPlayerItemKind::Quest||GetSellableCount(Player,Line.Key)<Line.Value)return Fail(TEXT("판매할 수 없는 아이템이거나 수량이 부족합니다."));
-            int32 Remaining=Line.Value;
-            for(auto& Slot:Next.Inventory.Bag.Slots)if(Slot.ItemID==Line.Key&&!Slot.bLocked&&Remaining>0)
-            {const int32 Take=FMath::Min(Remaining,FMath::Max(0,Slot.Count-Reserved.FindRef(Slot.InstanceID)));Slot.Count-=Take;Remaining-=Take;if(Slot.Count==0)Slot=FPlayerItemInstance();}
-            if(Remaining>0)return Fail(TEXT("제작 예약 재료는 판매할 수 없습니다."));Total+=int64(Item->SellPrice)*Line.Value;
+            int64 Quote=0;if(!ICShopCart::SelectSale(Next,*Item,Line.Key,static_cast<int32>(Line.Value),Quote))return Fail(TEXT("판매할 수 없는 아이템이거나 수량이 부족합니다."));
+            Total+=Quote;
         }
         else
         {
@@ -130,8 +164,10 @@ bool UICShopSubsystem::GetOffers(FName ServiceID,TArray<FICShopOffer>& Offers,FS
     TArray<FICShopEntry> Entries=Shop->Entries;
     Entries.StableSort([](const FICShopEntry& A,const FICShopEntry& B){return A.DisplayOrder<B.DisplayOrder;});
     const double Ratio=DiscountRatioFor(*Service);
+    const auto Snapshot=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
     for(const auto& Entry:Entries)
     {
+        if(!ICShopCart::EntryUnlocked(Entry,Snapshot))continue;
         const auto* Item=D->Find<FICItemRow>(Entry.ItemID,R);
         if(!Item||Item->BuyPrice<=0)
         {UE_LOG(LogICData,Warning,TEXT("[Shop.EntrySkipped] Service=%s Item=%s Reason=아이템 정의가 없거나 BuyPrice가 0 이하입니다."),*ServiceID.ToString(),*Entry.ItemID.ToString());continue;}
@@ -168,24 +204,41 @@ bool UICShopSubsystem::Buy(AICPlayerController* Player,FName ServiceID,FName Ite
 
 bool UICShopSubsystem::Sell(AICPlayerController* Player,FName ServiceID,FName ItemID,int32 Count,FString& Reason)
 {
-    IC_TRACE_FUNCTION();
-    auto* Inventory=Player?Player->GetInventory():nullptr;
-    if(!Inventory||Count<=0){Reason=ICText::Get(TEXT("Native_7400376ae37f")).ToString();return false;}
-    const FICServiceRow* Service=nullptr;
-    if(!ResolveService(ServiceID,Service,Reason))return false;
-    const auto* Item=Inventory->Find(ItemID);
-    if(!Item||!Item->bCanSell||Item->SellPrice<=0){Reason=ICText::Get(TEXT("Native_25b5f09ab4e5")).ToString();return false;}
-    if(Inventory->CountItem(ItemID)<Count){Reason=ICText::Get(TEXT("Native_0d533fd103ed")).ToString();return false;}
-    const int64 Total=int64(Item->SellPrice)*Count;
-    const int32 Before=Player->Gold;
-    if(int64(Before)+Total>MAX_int32){Reason=ICText::Get(TEXT("Native_3d428eb4fe40")).ToString();return false;}
-
-    if(!Inventory->Consume(ItemID,Count)){Reason=ICText::Get(TEXT("Native_1aefea6d1ba4")).ToString();return false;}
-    if(!Player->SetGold(Before+int32(Total)))
-    {
-        if(!Inventory->AddItem(ItemID,Count,false))UE_LOG(LogICInventory,Error,TEXT("[Shop.RollbackFailed] Service=%s Item=%s Count=%d"),*ServiceID.ToString(),*ItemID.ToString(),Count);
-        Reason=ICText::Get(TEXT("Native_eb279504d649")).ToString();return false;
-    }
-    UE_LOG(LogICInventory,Log,TEXT("[Shop.Sell] Service=%s Item=%s Count=%d Total=%lld Gold=%d->%d"),*ServiceID.ToString(),*ItemID.ToString(),Count,Total,Before,Player->Gold);
-    return true;
+    IC_TRACE_FUNCTION();FICItemAmount Line;Line.ItemID=ItemID;Line.Count=Count;FText Failure;
+    const bool bSuccess=Checkout(Player,ServiceID,{Line},true,Failure);Reason=Failure.ToString();return bSuccess;
 }
+
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+#include "Misc/AutomationTest.h"
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICShopGradedSaleCheck,"IC.Life.ShopGradedSale",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICShopGradedSaleCheck::RunTest(const FString&)
+{
+    FICWorldState Discovery;FICShopEntry RegionalSeed;RegionalSeed.RequiredRegionID=TEXT("R01");
+    TestTrue(TEXT("Starting village seeds are always available"),ICShopCart::EntryUnlocked(RegionalSeed,Discovery));
+    RegionalSeed.RequiredRegionID=TEXT("R03");
+    TestFalse(TEXT("Unvisited region seeds cannot bypass progression"),ICShopCart::EntryUnlocked(RegionalSeed,Discovery));
+    Discovery.DiscoveredRegionIDs.Add(TEXT("R03"));
+    TestTrue(TEXT("Discovered region seeds are available"),ICShopCart::EntryUnlocked(RegionalSeed,Discovery));
+    TestEqual(TEXT("C price"),ICGradePricing::MaterialSalePrice(2,0),2);
+    TestEqual(TEXT("B price increases even for low values"),ICGradePricing::MaterialSalePrice(2,1),3);
+    TestEqual(TEXT("A price"),ICGradePricing::MaterialSalePrice(2,2),4);
+    TestEqual(TEXT("S price"),ICGradePricing::MaterialSalePrice(2,3),5);
+    TestEqual(TEXT("R price rounds up the atlas 3.6 multiplier"),ICGradePricing::MaterialSalePrice(2,4),8);
+    TestEqual(TEXT("Unsellable remains zero"),ICGradePricing::MaterialSalePrice(0,4),0);
+    FICItemRow Item;Item.ItemID=TEXT("TEST_CROP");Item.Kind=EPlayerItemKind::Material;Item.SellPrice=2;
+    FICWorldState State;State.Inventory.Bag.Slots.Reset();
+    for(int32 Grade: {4,0,1}){FPlayerItemInstance Slot;Slot.ItemID=Item.ItemID;Slot.InstanceID=FGuid::NewGuid();Slot.Count=2;Slot.Grade=Grade;State.Inventory.Bag.Slots.Add(Slot);}
+    FICProductionJobState Job;Job.JobID=FGuid::NewGuid();FICMaterialReservationState Cost;
+    Cost.ItemInstanceID=State.Inventory.Bag.Slots[1].InstanceID;Cost.ItemID=Item.ItemID;Cost.Count=1;Job.Materials.Add(Cost);State.ProductionJobs.Add(Job.JobID,Job);
+    int64 Total=0;auto Quoted=State;
+    TestTrue(TEXT("Mixed-grade quote respects reservation"),ICShopCart::SelectSale(Quoted,Item,Item.ItemID,4,Total));
+    TestEqual(TEXT("Mixed C/B/R value"),Total,int64(16));
+    TestEqual(TEXT("Reserved C stays"),Quoted.Inventory.Bag.Slots[1].Count,1);
+    TestEqual(TEXT("Two B sold before R"),Quoted.Inventory.Bag.Slots[2].Count,0);
+    TestEqual(TEXT("One R remains"),Quoted.Inventory.Bag.Slots[0].Count,1);
+    Item.CropID=TEXT("TEST_SEED_CROP");Item.SellPrice=3;auto Seed=State;
+    TestTrue(TEXT("Seed quote succeeds"),ICShopCart::SelectSale(Seed,Item,Item.ItemID,1,Total));
+    TestEqual(TEXT("Seed definition price is not multiplied again"),Total,int64(3));
+    return !HasAnyErrors();
+}
+#endif

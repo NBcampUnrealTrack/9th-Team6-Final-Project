@@ -86,6 +86,8 @@ private:
     FVector2D VillageCenterUV=FVector2D(.5,.5);
     TSharedPtr<IInputProcessor> MinimapWheelInput;
     void RefreshMap();
+    void RefreshMinimapMonsters();
+    void RefreshMinimap();
     void RefreshVisuals(const FGeometry& Geometry);
     FVector2D DisplayUV(FVector Position) const;
     FSlateRect ImageRect(const FGeometry&) const;

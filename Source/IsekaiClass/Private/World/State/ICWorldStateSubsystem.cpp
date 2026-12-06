@@ -1,4 +1,6 @@
 #include "World/State/ICWorldStateSubsystem.h"
+#include "Save/Compatibility/ICPetRosterMigration.h"
+#include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "Audio/ICBGMSubsystem.h"
 #include "Engine/World.h"
 #include "Combat/GAS/Simulation/ICCombatSimulation.h"
@@ -337,7 +339,9 @@ bool UICWorldStateSubsystem::CommitGameplayTransaction(const FICWorldState& Cand
     IC_TRACE_FUNCTION();
     if(!TransactionID.IsValid() || State.CompletedTransactionIDs.Contains(TransactionID)){UE_LOG(LogICWorldState, Verbose, TEXT("[State.Transaction.Rejected] Transaction=%s: 무효 또는 이미 처리된 거래"),*TransactionID.ToString());return false;}
     FICWorldState Next=Candidate;Next.CompletedTransactionIDs.Add(TransactionID);
+    Next.Codex.PreservePetUnlocks();
     RecordAcquiredItems(Next);
+    UICAtlasAchievementLibrary::ObserveTransaction(Next,State,TransactionID,GetGameInstance());
     if(!ValidateState(Next)){UE_LOG(LogICWorldState, Verbose, TEXT("[State.Transaction.Rejected] Transaction=%s: 후보 상태 검증 실패, 원본 유지"),*TransactionID.ToString());return false;}
     bool MonsterReward=false;
     FName RewardMonsterID;int32 ReceivedEssence=0;
@@ -396,8 +400,20 @@ bool UICWorldStateSubsystem::SetPlayerHouse(const FICHouseBuildState& House)
 {
     if (bRestoringState || !State.bPlayerCreated || !House.IsValid())
         return false;
-    State.PlayerHouse = House;
-    return true;
+    auto Next=State;Next.PlayerHouse=House;
+    if(!Next.PlayerHouse.ApplyStockDelta(State.PlayerHouse))return false;
+    const FGuid Receipt=FGuid::NewGuid();
+    const double Minute=GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute;
+    for(const auto& Piece:House.Pieces)
+    {
+        if(State.PlayerHouse.Find(Piece.ID)||Piece.Variant.IsNone())continue;
+        const bool First=!Next.PlayerHouse.FirstPlacedVariants.Contains(Piece.Variant);
+        Next.PlayerHouse.FirstPlacedVariants.Add(Piece.Variant);
+        auto Event=UICAtlasAchievementLibrary::Make(Receipt,TEXT("housing_piece_placed"),Piece.Variant,NAME_None,1,0,Minute);
+        Event.Values.Add(TEXT("firstPlacement"),First?TEXT("true"):TEXT("false"));Event.Values.Add(TEXT("playerHome"),TEXT("true"));
+        UICAtlasAchievementLibrary::Record(Next,Event);
+    }
+    return CommitGameplayTransaction(Next,Receipt);
 }
 
 void UICWorldStateSubsystem::UnregisterStateParticipant(FName ID, UObject* Participant)
@@ -466,6 +482,12 @@ bool UICWorldStateSubsystem::RestoreState(const FICWorldState& Candidate)
         Slots.SetNum(40);
     }
     else Inventory.Bag.Slots.SetNum(40);
+    ICPetRosterMigration::Normalize(Normalized,GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute);
+    if(!Normalized.Flags.FindRef(TEXT("ATLAS_STATION_STARTER")))
+    {
+        if(Normalized.PlayerHouse.OwnedCount(TEXT("ATLAS_STATION_CRAFT_01"))==0)Normalized.PlayerHouse.ConstructionStock.Add(TEXT("ATLAS_STATION_CRAFT_01"),1);
+        Normalized.Flags.Add(TEXT("ATLAS_STATION_STARTER"),true);
+    }
     if (!Normalized.PlayerHouse.UpgradeLegacyCells()) return false;
     if (!CanRestoreState(Normalized)){UE_LOG(LogICWorldState, Verbose, TEXT("[State.Restore.Rejected] Characters=%d Jobs=%d Gold=%d: 규격/활성 참여자 검사 실패"),Candidate.Characters.Num(),Candidate.ProductionJobs.Num(),Candidate.Gold);return false;}
     TGuardValue<bool> RestoringGuard(bRestoringState,true);
@@ -526,3 +548,5 @@ bool UICWorldStateSubsystem::AdvanceOfflineCharacter(FName ID)
     auto C=*Stored;if(!ICCombatSimulation::Advance(C,State,D,Clock.PlaySecond,Clock.GameMinute))return false;
     auto Next=State;Next.Characters.Add(ID,C);if(!ValidateState(Next))return false;State=MoveTemp(Next);return true;
 }
+
+

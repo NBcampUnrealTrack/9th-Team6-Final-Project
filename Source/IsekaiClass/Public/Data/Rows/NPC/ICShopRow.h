@@ -11,6 +11,8 @@ struct ISEKAICLASS_API FICShopEntry
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Shop") FName ItemID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Shop") int32 DisplayOrder = 0;
+    /** Regional seeds enter the catalogue after that region has been discovered. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Shop") FName RequiredRegionID;
 };
 
 

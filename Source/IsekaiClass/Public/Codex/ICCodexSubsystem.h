@@ -35,6 +35,7 @@ public:
     UFUNCTION(BlueprintPure,Category="Codex") bool IsSkillUnlocked(FName SkillID) const;
     const FICMonsterRow* FindPet(int32 Index) const;
     TArray<const FICMonsterRow*> PetDefinitions() const;
+    TArray<const FICMonsterRow*> PetSpecies() const;
     FText PetName(int32 Index) const;
     FText PetBuffText(int32 Index) const;
     FText CharacterName(FName ID) const;
