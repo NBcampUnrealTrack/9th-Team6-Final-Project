@@ -663,11 +663,12 @@ void UICPlayerHouseWidget::BuildCatalog()
     for (int32 Index = 0; Index <= static_cast<int32>(EICHousePiece::StorageChest); ++Index)
     {
         const auto PieceKind = static_cast<EICHousePiece>(Index);
+        if (PieceKind == EICHousePiece::Beam || PieceKind == EICHousePiece::Railing) continue;
         const int32 Count = Catalog.Num();
         for (FName Row : Rows)
         {
             const auto* Style = Table->FindRow<FICHouseStyleRow>(Row, TEXT("House catalog"));
-            if (Style->Kind != PieceKind || Style->Mesh.IsNull() || Row == TEXT("STARTER_CottageRoof") ||
+            if (Style->bRetiredFromConstruction || Style->Kind != PieceKind || Style->Mesh.IsNull() || Row == TEXT("STARTER_CottageRoof") ||
                 Row == TEXT("BASE_Floor_06")) continue;
             Catalog.Add({PieceKind, Row, ICLocalization::Localize(Style->DisplayName)});
         }

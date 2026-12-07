@@ -67,6 +67,7 @@ struct FGASFixture
     {
         IC_TRACE_FUNCTION();GI=NewObject<UGameInstance>(GEngine);GI->InitializeStandalone();World=GI->GetWorld();Catalog=NewObject<UICDefinitionCatalog>(GI);
         Definitions=GI->GetSubsystem<UICDefinitionSubsystem>();State=GI->GetSubsystem<UICWorldStateSubsystem>();Time=GI->GetSubsystem<UICTimeSubsystem>();
+        Table<FICQuestRow>(EICDefinitionType::Quest,{});
         FICStatSettingsRow Stats;Stats.ID=TEXT("CFG_STAT_001");Table<FICStatSettingsRow>(EICDefinitionType::Settings,{Stats});
         FICCombatSettingsRow Combat;Combat.ID=TEXT("CFG_COMBAT_001");Table<FICCombatSettingsRow>(EICDefinitionType::Settings,{Combat});
         FICNewGameRow NewGame;NewGame.ID=TEXT("CFG_NEWGAME_001");NewGame.InitialMaxHP=100;NewGame.InitialMaxMP=100;NewGame.InitialMaxSP=100;Table<FICNewGameRow>(EICDefinitionType::Settings,{NewGame});
@@ -99,6 +100,24 @@ bool FICGASCommitCheck::RunTest(const FString& Parameters)
     TestTrue(TEXT("First hit commits"),F.ASC->NotifyCombatEvent(A.ActionID,TEXT("AN_HitStart"),0));TestEqual(TEXT("MP paid once"),F.ASC->Capture().MP,90.f);TestEqual(TEXT("First recovery applies once"),F.ASC->Capture().HP,70.f);
     TestFalse(TEXT("Duplicate notify rejected"),F.ASC->NotifyCombatEvent(A.ActionID,TEXT("AN_HitStart"),0));TestTrue(TEXT("Next repeat hits"),F.ASC->NotifyCombatEvent(A.ActionID,TEXT("AN_HitStart"),1));TestEqual(TEXT("Repeat does not charge again"),F.ASC->Capture().MP,90.f);TestEqual(TEXT("Two distinct recoveries"),F.ASC->Capture().HP,80.f);
     F.ASC->CancelAction();TestFalse(TEXT("Old action notify rejected"),F.ASC->NotifyCombatEvent(A.ActionID,TEXT("AN_HitStart"),2));TestFalse(TEXT("Full cooldown persists after committed cancellation"),F.ASC->RequestAction(TEXT("Skill"),F.SkillID,F.Player).bSuccess);TestTrue(TEXT("Cooldown is captured by definition ID"),F.ASC->Capture().Combat.SkillReadyAtPlaySecond.FindRef(F.SkillID)>F.Time->GetClock().PlaySecond);
+    return !HasAnyErrors();
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICGASSkillMovementCheck,"IC.GAS.SkillMovementDurationCollisionCancel",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICGASSkillMovementCheck::RunTest(const FString&)
+{
+    FGASFixture F;F.Player->SetActorLocation(FVector(0,0,100));F.Player->SetActorRotation(FRotator::ZeroRotator);
+    FICSkillEffectRow Movement;Movement.Kind=EICSkillEffectKind::Movement;Movement.MovementDistanceCm=600;Movement.MovementPlaySeconds=.3;
+    TestTrue(TEXT("Movement is scheduled"),F.ASC->ExecuteEffect(Movement,F.ASC));
+    TestEqual(TEXT("No instant teleport"),F.Player->GetActorLocation().X,0.);
+    F.Step(.15);TestTrue(TEXT("Half duration reaches half distance"),FMath::IsNearlyEqual(F.Player->GetActorLocation().X,300.,1.));
+    F.ASC->CancelAction();const double CancelX=F.Player->GetActorLocation().X;F.Step(.3);
+    TestEqual(TEXT("Cancellation stops remaining displacement"),F.Player->GetActorLocation().X,CancelX);
+    auto* Obstacle=F.World->SpawnActor<AActor>();auto* Box=NewObject<UBoxComponent>(Obstacle);
+    Obstacle->SetRootComponent(Box);Box->SetBoxExtent(FVector(20,200,200));Box->SetCollisionProfileName(TEXT("BlockAll"));Box->RegisterComponent();Obstacle->SetActorLocation(FVector(500,0,100));
+    TestTrue(TEXT("Second movement begins"),F.ASC->ExecuteEffect(Movement,F.ASC));F.Step(.3);
+    TestTrue(TEXT("Collision prevents crossing the wall"),F.Player->GetActorLocation().X<480.);
+    const double WallX=F.Player->GetActorLocation().X;F.Step(.3);TestEqual(TEXT("No travel remains after wall impact"),F.Player->GetActorLocation().X,WallX);
+    Movement.MovementPlaySeconds=0;TestFalse(TEXT("Zero-duration movement is rejected"),F.ASC->ExecuteEffect(Movement,F.ASC));
     return !HasAnyErrors();
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICGASDataTimingCheck,"IC.GAS.DataTableCastTimingAndFinalRepeat",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)

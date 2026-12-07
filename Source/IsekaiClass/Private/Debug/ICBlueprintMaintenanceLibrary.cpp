@@ -11,6 +11,7 @@
 #include "UI/Life/ICGrowthDeskWidget.h"
 #include "NPC/LifeObject/ICLifeObjectActor.h"
 #include "SmartObjectComponent.h"
+#include "SmartObjectSubsystem.h"
 #include "Components/StaticMeshComponent.h"
 #include "Internationalization/StringTable.h"
 #include "Internationalization/StringTableCore.h"
@@ -562,11 +563,23 @@ bool UICBlueprintMaintenanceLibrary::ApplyFrontendTheme(UBlueprint* Blueprint)
 
 bool UICBlueprintMaintenanceLibrary::SetLifeObjectDefinition(AICLifeObjectActor* Object,USmartObjectDefinition* Definition)
 {
-    if(!Object||!Object->SmartObject||!Definition)return false;Object->SmartObject->Modify();Object->SmartObject->SetDefinition(Definition);
+    if(!Object||!Object->SmartObject||!Definition||!Definition->Validate())return false;
+    auto* Component=Object->SmartObject.Get();
+    if(Component->GetDefinition()!=Definition)
+    {
+        // SetDefinition deliberately refuses a registered simulation component.
+        // Report success only after the requested slot definition really sticks.
+        auto* Subsystem=USmartObjectSubsystem::GetCurrent(Object->GetWorld());
+        const bool bWasBound=Component->IsBoundToSimulation();
+        if(bWasBound&&(!Subsystem||!Subsystem->RemoveSmartObject(Component)))return false;
+        Component->Modify();Component->SetDefinition(Definition);
+        if(bWasBound&&!Subsystem->RegisterSmartObject(Component))return false;
+        if(Component->GetDefinition()!=Definition)return false;
+    }
     if(Object->ObjectType==EICLifeObjectType::Bed&&Object->Shape)
     {
-        Object->Shape->SetCollisionEnabled(ECollisionEnabled::QueryOnly);Object->Shape->SetCollisionResponseToAllChannels(ECR_Ignore);
-        Object->Shape->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+        Object->Shape->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+        Object->Shape->SetCanEverAffectNavigation(false);
     }
     return true;
 }

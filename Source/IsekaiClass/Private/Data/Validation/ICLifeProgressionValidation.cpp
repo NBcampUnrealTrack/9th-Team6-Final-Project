@@ -258,9 +258,13 @@ void CheckQuestObjective(const FICQuestObjectiveDefinition& Objective, const FSt
         }
     }
     if (Objective.Type == EICQuestObjectiveType::Affinity
-        && (Objective.RequiredValue < 0.0 || Objective.RequiredValue > 100.0))
+        && (Objective.RequiredValue < 0.0 || Objective.RequiredValue > 500.0))
     {
-        AddIssue(Issues, Site, Prefix + TEXT(".RequiredValue"), TEXT("Current affinity thresholds must be between 0 and 100."));
+        AddIssue(Issues, Site, Prefix + TEXT(".RequiredValue"), TEXT("Current affinity thresholds must be between 0 and 500."));
+    }
+    if (Objective.Type == EICQuestObjectiveType::Companion && Objective.RequiredCount != 1)
+    {
+        AddIssue(Issues, Site, Prefix + TEXT(".RequiredCount"), TEXT("Companion objectives require exactly one named, currently accompanying NPC."));
     }
     if (Objective.bFilterLifeActivity && Objective.Type != EICQuestObjectiveType::Collect
         && Objective.Type != EICQuestObjectiveType::Craft)
@@ -279,6 +283,7 @@ void CheckQuestObjective(const FICQuestObjectiveDefinition& Objective, const FSt
         {
         case EICQuestObjectiveType::Talk:
         case EICQuestObjectiveType::Affinity:
+        case EICQuestObjectiveType::Companion:
         case EICQuestObjectiveType::DeliverCargo:
             bCorrectType = Objective.Target.Type == EICDefinitionType::NPC;
             break;

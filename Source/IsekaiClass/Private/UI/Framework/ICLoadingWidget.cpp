@@ -15,6 +15,8 @@
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Player/Character/ICPlayerAppearance.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "WorldPartition/WorldPartitionSubsystem.h"
+#include "WorldPartition/WorldPartitionRuntimeCell.h"
 
 void UICLoadingWidget::NativeConstruct()
 {
@@ -29,6 +31,14 @@ void UICLoadingWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
     if(Flow->Phase!=EICGameFlowPhase::Initializing||!PC||!PC->bCreated||PC->Menu!=TEXT("Loading"))return;
     UWorld* World = GetWorld();
     auto* Player=Cast<AICPlayerCharacter>(PC->GetPawn());auto* Mesh=Player?Player->GetMesh():nullptr;
+    if (Player && PC->PlayerCameraManager) PC->PlayerCameraManager->UpdateCamera(0.f);
+    // Level travel can finish before the destination partition cells activate.
+    // Keep the existing loading screen until their collision/actors are available.
+    if(World->IsPartitionedWorld())
+        if(auto* Partition=World->GetSubsystem<UWorldPartitionSubsystem>();Partition&&
+            (!Partition->IsAllStreamingCompleted() || (Player && !Partition->IsStreamingCompleted(EWorldPartitionRuntimeCellState::Activated,
+                {FWorldPartitionStreamingQuerySource(Player->GetActorLocation())}, false))))
+            {FirstPoseFrame=MAX_uint64;PreparedAnimation.Reset();return;}
     if(!World->AreActorsInitialized()||World->GetNumStreamingLevelsBeingLoaded()>0||World->IsVisibilityRequestPending()||
         (!ICPlayerAppearance::IsFirstPoseReady(Mesh)&&!ICPlayerAppearance::PrepareFirstPose(Mesh)))
         {FirstPoseFrame=MAX_uint64;PreparedAnimation.Reset();return;}

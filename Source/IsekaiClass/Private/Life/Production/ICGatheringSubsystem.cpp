@@ -2,6 +2,7 @@
 #include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "Life/Production/ICBuiltInTools.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"
+#include "Life/Production/ICLifeSkillBonuses.h"
 #include "Life/World/ICLifeActor.h"
 #include "Life/World/ICRanchAnimal.h"
 #include "Core/Controller/ICPlayerController.h"
@@ -166,6 +167,7 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
         auto Preview=State->ExportState();double Cost=Production->SPCost,WorkDuration=Duration;
         const FName Track=Activity==EICLifeActivity::Mining?TEXT("mine"):Activity==EICLifeActivity::Woodcutting?TEXT("wood"):(Activity==EICLifeActivity::Planting||Activity==EICLifeActivity::Harvesting)?TEXT("farm"):TEXT("gather");
         GI->GetSubsystem<UICLifeMasterySubsystem>()->ConsumeActionBonus(Preview,Track,Clock->GetClock().PlaySecond,Cost,WorkDuration);
+        Duration=WorkDuration*FICLifeSkillBonuses::Resolve(Preview,Definitions,Clock->GetClock().PlaySecond).WorkDuration(Track);
         const auto* Vitals=Preview.Characters.Find(UICWorldStateSubsystem::PlayerId());
         if(!Vitals||Vitals->SP<Cost){Player->ShowLocalized(ICText::Get(TEXT("AtlasLifeNeedSP")));return false;}
     }

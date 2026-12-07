@@ -32,6 +32,8 @@ public:
     UFUNCTION(BlueprintPure, Category="IC|State") FICWorldState ExportState() const { IC_TRACE_FUNCTION(); return State; }
     const FICCharacterState* GetStoredCharacter(FName ID) const { IC_TRACE_FUNCTION(); return State.Characters.Find(ID); }
     UFUNCTION(BlueprintCallable, Category="IC|State") bool EnsureCharacter(FName ID, EICCharacterKind Kind);
+    /** Build an unspawned NPC state for atomic rewards and streaming-safe initialization. */
+    static bool BuildInitialNPCState(FName ID, class UICDefinitionSubsystem* Definitions, FICCharacterState& Out);
     UFUNCTION(BlueprintCallable, Category="IC|State") bool SetCharacterState(const FICCharacterState& Character);
     UFUNCTION(BlueprintCallable, Category="IC|State") bool SetAffinity(FName ID, int32 Value);
     UFUNCTION(BlueprintCallable, Category="IC|State") bool SetMainStat(FName ID, EICMainStat Stat, int32 Value);

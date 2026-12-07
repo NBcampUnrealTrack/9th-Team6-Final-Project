@@ -1,4 +1,6 @@
 #include "World/State/ICWorldStateSubsystem.h"
+#include "World/ICAtlasCatalog.h"
+#include "Data/Rows/Rewards/ICRewardRows.h"
 #include "Save/Compatibility/ICPetRosterMigration.h"
 #include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "Audio/ICBGMSubsystem.h"
@@ -16,6 +18,7 @@
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Engine/GameInstance.h"
 #include "Save/Compatibility/ICSaveDataMigration.h"
+#include "NPC/World/ICNPCSkillLearning.h"
 
 namespace
 {
@@ -45,13 +48,8 @@ bool ValidCharacter(const FICCharacterState& C)
         || C.PartySlot < INDEX_NONE || C.PartySlot > 3 || !C.MainStats.IsValid()
         || !FMath::IsFinite(C.LastSimGameMinute) || C.LastSimGameMinute < 0) return false;
     if ((C.CharacterId == UICWorldStateSubsystem::PlayerId()) != (C.Kind == EICCharacterKind::Player)) return false;
-    if (C.Kind != EICCharacterKind::Player)
-    {
-        const int32 Serial = FCString::Atoi(*C.CharacterId.ToString().Right(3));
-        if ((C.Kind == EICCharacterKind::Recruitable && (Serial < 1 || Serial > 99))
-            || (C.Kind == EICCharacterKind::Resident && (Serial < 101 || Serial > 199))
-            || (C.Kind == EICCharacterKind::Background && (Serial < 201 || Serial > 299))) return false;
-    }
+    // Role comes from the NPC definition (checked by EnsureCharacter), never
+    // from an ID suffix. Fresh IDs must not inherit a retired resident's save.
     if (C.Kind != EICCharacterKind::Recruitable && (C.PartySlot != INDEX_NONE || C.Mode != EICCharacterMode::Scheduled)) return false;
     if (C.Kind == EICCharacterKind::Recruitable)
     {
@@ -96,7 +94,7 @@ bool UICWorldStateSubsystem::IsCharacterIdValid(FName ID)
     IC_TRACE_FUNCTION();
     if (ID == PlayerId()) return true;
     const FString Text = ID.ToString();
-    FRegexMatcher Match(FRegexPattern(TEXT("^NPC_R0[0-8]_[0-9]{3}$")), Text);
+    FRegexMatcher Match(FRegexPattern(TEXT("^NPC_R(?:0[1-9]|1[0-7])_[0-9]{3}$")), Text);
     return Match.FindNext() && !Text.EndsWith(TEXT("_000"));
 }
 
@@ -131,9 +129,18 @@ bool UICWorldStateSubsystem::EnsureCharacter(FName ID, EICCharacterKind Kind)
     UE_LOG(LogICWorldState, Verbose, TEXT("[State.Character.Ensure.Request] ID=%s Kind=%d"),*ID.ToString(),static_cast<int32>(Kind));
     if (const auto* Existing = State.Characters.Find(ID)) return Existing->Kind == Kind;
     if(ID==PlayerId()||!IsCharacterIdValid(ID))return false;
-    auto* Definitions=GetGameInstance()?GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>():nullptr;FICDefinitionResult R;
+    auto* Definitions=GetGameInstance()?GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>():nullptr;
+    FICCharacterState C;
+    return BuildInitialNPCState(ID,Definitions,C)&&C.Kind==Kind&&SetCharacterState(C);
+}
+
+bool UICWorldStateSubsystem::BuildInitialNPCState(FName ID,UICDefinitionSubsystem* Definitions,FICCharacterState& Out)
+{
+    if(ID==PlayerId()||!IsCharacterIdValid(ID))return false;
+    FICDefinitionResult R;
     const auto* NPC=Definitions?Definitions->Find<FICNPCRow>(ID,R):nullptr;
-    if(!NPC||static_cast<int32>(NPC->Type)+1!=static_cast<int32>(Kind))return false;
+    if(!NPC)return false;
+    const auto Kind=static_cast<EICCharacterKind>(static_cast<int32>(NPC->Type)+1);
     const auto* Anchor=Definitions->Find<FICAnchorRow>(NPC->InitialAnchorID,R);if(!Anchor)return false;
     FICCharacterState C;C.CharacterId=ID;C.Kind=Kind;C.Affinity=NPC->InitialAffinity;C.CurrentAnchorID=NPC->InitialAnchorID;
     C.Position=Anchor->WorldTransform.GetLocation();C.Rotation=Anchor->WorldTransform.Rotator();
@@ -155,12 +162,24 @@ bool UICWorldStateSubsystem::EnsureCharacter(FName ID, EICCharacterKind Kind)
         for(FName GearID:GearIDs)if(!GearID.IsNone())
         {
             const auto* Gear=Definitions->Find<FICEquipmentRow>(GearID,R);
-            if(!Gear||!Staging->AddItem(Gear->ItemID,1,false)||!Staging->Equip(0))return false;
+            if(!Gear||Gear->Slot!=EPlayerEquipSlot::Weapon||Gear->WeaponFamily!=Base->WeaponFamily
+                ||(Gear->RequiredClass!=EICCharacterClass::None&&Gear->RequiredClass!=Class->CharacterClass)
+                ||!Staging->AddItem(Gear->ItemID,1,false))return false;
+            // An authored resident loadout is not a player inventory action.
+            // Equip() checks the player's main stats, which do not exist in this
+            // staging inventory and prevented regional NPCs from spawning.
+            // Preserve the resident's authored stats and validate the full item
+            // snapshot; ordinary player/companion equipment changes still use
+            // MeetsEquipmentRequirements.
+            auto Loadout=Staging->GetSnapshot();
+            Loadout.Equipment[static_cast<int32>(EPlayerEquipSlot::Weapon)]=Loadout.Bag.Slots[0];
+            Loadout.Bag.Slots[0]=FPlayerItemInstance();
+            if(!Staging->ApplySnapshot(Loadout))return false;
         }
         C.Equipment=Staging->GetSnapshot().Equipment;
     }
     else {C.HP=0;C.MP=0;C.SP=0;C.MaxHP=1;C.MaxMP=0;C.MaxSP=1;}
-    return SetCharacterState(C);
+    Out=MoveTemp(C);return true;
 }
 
 bool UICWorldStateSubsystem::SetCharacterState(const FICCharacterState& Character)
@@ -169,10 +188,16 @@ bool UICWorldStateSubsystem::SetCharacterState(const FICCharacterState& Characte
     if (!ValidCharacter(Character)){UE_LOG(LogICWorldState, Verbose, TEXT("[State.Character.Rejected] ID=%s Kind=%d Mode=%d Slot=%d HP=%.2f MP=%.2f SP=%.2f: 캐릭터 규격 위반"),*Character.CharacterId.ToString(),static_cast<int32>(Character.Kind),static_cast<int32>(Character.Mode),Character.PartySlot,Character.HP,Character.MP,Character.SP);return false;}
     FICWorldState Next = State;
     Next.Characters.Add(Character.CharacterId, Character);
+    // Runtime actor snapshots may predate a gift/quest unlock. Learning is permanent.
+    if(Character.CharacterId==PlayerId())
+        if(const auto* Previous=State.Characters.Find(PlayerId()))
+            Next.Characters.FindChecked(PlayerId()).UnlockedSkillIDs.Append(Previous->UnlockedSkillIDs);
+    const bool bLearned=ICNPCSkillLearning::Apply(Next,GetGameInstance()?GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>():nullptr);
     if (!ValidateState(Next)) return false;
     State = MoveTemp(Next);
     UE_LOG(LogICWorldState, VeryVerbose, TEXT("[State.Character.Committed] ID=%s HP=%.2f MP=%.2f SP=%.2f Affinity=%d"),*Character.CharacterId.ToString(),Character.HP,Character.MP,Character.SP,Character.Affinity);
     OnCharacterChanged.Broadcast(Character.CharacterId);
+    if(bLearned && Character.CharacterId!=PlayerId())OnCharacterChanged.Broadcast(PlayerId());
     return true;
 }
 
@@ -339,6 +364,7 @@ bool UICWorldStateSubsystem::CommitGameplayTransaction(const FICWorldState& Cand
     IC_TRACE_FUNCTION();
     if(!TransactionID.IsValid() || State.CompletedTransactionIDs.Contains(TransactionID)){UE_LOG(LogICWorldState, Verbose, TEXT("[State.Transaction.Rejected] Transaction=%s: 무효 또는 이미 처리된 거래"),*TransactionID.ToString());return false;}
     FICWorldState Next=Candidate;Next.CompletedTransactionIDs.Add(TransactionID);
+    ICNPCSkillLearning::Apply(Next,GetGameInstance()?GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>():nullptr);
     Next.Codex.PreservePetUnlocks();
     RecordAcquiredItems(Next);
     UICAtlasAchievementLibrary::ObserveTransaction(Next,State,TransactionID,GetGameInstance());
@@ -459,6 +485,12 @@ bool UICWorldStateSubsystem::RestoreState(const FICWorldState& Candidate)
 {
     IC_TRACE_FUNCTION();
     FICWorldState Normalized=Candidate;ICSaveDataMigration::NormalizeInventoryIDs(Normalized);
+    // Changed chest contents must not strand a recipe behind an already-opened chest.
+    // Reconcile unlocks only: never repeat item, gold or growth-book rewards.
+    for(FName ChestID:Normalized.Codex.OpenedTreasureIDs)
+        if(const auto* Chest=ICAtlas::Chest(ChestID))
+            if(const auto* Reward=ICAtlas::ChestReward(Chest->RewardID))
+                for(FName RecipeID:Reward->UnlockRecipeIDs)Normalized.UnlockedRecipeIDs.Add(RecipeID);
     auto& Inventory=Normalized.Inventory;
     if (Inventory.Bag.Slots.Num()>40)
     {
@@ -482,13 +514,17 @@ bool UICWorldStateSubsystem::RestoreState(const FICWorldState& Candidate)
         Slots.SetNum(40);
     }
     else Inventory.Bag.Slots.SetNum(40);
-    ICPetRosterMigration::Normalize(Normalized,GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute);
+    // A restored state is also inspected before runtime subsystems are ready.
+    // Do not dereference the clock during a standalone validation/test load.
+    const auto* RestoreClock = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICTimeSubsystem>() : nullptr;
+    ICPetRosterMigration::Normalize(Normalized, RestoreClock ? RestoreClock->GetClock().GameMinute : 0.0);
     if(!Normalized.Flags.FindRef(TEXT("ATLAS_STATION_STARTER")))
     {
         if(Normalized.PlayerHouse.OwnedCount(TEXT("ATLAS_STATION_CRAFT_01"))==0)Normalized.PlayerHouse.ConstructionStock.Add(TEXT("ATLAS_STATION_CRAFT_01"),1);
         Normalized.Flags.Add(TEXT("ATLAS_STATION_STARTER"),true);
     }
     if (!Normalized.PlayerHouse.UpgradeLegacyCells()) return false;
+    ICNPCSkillLearning::Apply(Normalized,GetGameInstance()?GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>():nullptr);
     if (!CanRestoreState(Normalized)){UE_LOG(LogICWorldState, Verbose, TEXT("[State.Restore.Rejected] Characters=%d Jobs=%d Gold=%d: 규격/활성 참여자 검사 실패"),Candidate.Characters.Num(),Candidate.ProductionJobs.Num(),Candidate.Gold);return false;}
     TGuardValue<bool> RestoringGuard(bRestoringState,true);
     if(GetWorld())if(auto* Audio=GetWorld()->GetSubsystem<UICBGMSubsystem>())Audio->ResetForRestore();

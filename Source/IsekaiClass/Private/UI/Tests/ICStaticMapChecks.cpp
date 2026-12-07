@@ -27,8 +27,10 @@ bool FICStaticMapProjectionCheck::RunTest(const FString&)
     auto* Texture=Row->Layers[0].MapTexture.LoadSynchronous();
     if(!TestNotNull(TEXT("Captured texture loads"),Texture))return false;
     FAssetCompilingManager::Get().FinishAllCompilation();
-    TestEqual(TEXT("Capture width"),Texture->GetSizeX(),3072);
-    TestEqual(TEXT("Capture height"),Texture->GetSizeY(),3072);
+    // NullRHI deliberately has no GPU texture resource. Validate the saved
+    // source dimensions there, and the rendered resource in an RHI session.
+    TestEqual(TEXT("Capture width"),GUsingNullRHI?int32(Texture->Source.GetSizeX()):Texture->GetSizeX(),3072);
+    TestEqual(TEXT("Capture height"),GUsingNullRHI?int32(Texture->Source.GetSizeY()):Texture->GetSizeY(),3072);
 
     // A PIE name must select the same projection as a packaged L_OpenWorld level.
     auto* World=UWorld::CreateWorld(EWorldType::Game,false,FName(TEXT("UEDPIE_0_L_OpenWorld")),CreatePackage(TEXT("/Temp/UIMapReview/UEDPIE_0_L_OpenWorld")));

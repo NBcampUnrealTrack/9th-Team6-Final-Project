@@ -60,4 +60,14 @@ struct ISEKAICLASS_API FICStatusEffectRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double LifeSPDiscountRatio = 0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double LifeSPDiscountCap = 0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double LifeDurationMultiplier = 1;
+    /** Persistent skill bonuses: best value wins; never multiplied across skills. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") TMap<FName,double> LifeDurationMultipliers;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") TMap<FName,double> LifeQualityUpgradeChances;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") TMap<FName,double> LifeExtraYieldChances;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") TMap<FName,double> LifeRareYieldBonus;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double FoodDurationMultiplier = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double FoodPotencyMultiplier = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double ShopSellMultiplier = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double ShopBuyMultiplier = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double LootChanceMultiplier = 1;
 };

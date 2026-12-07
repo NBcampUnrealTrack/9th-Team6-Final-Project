@@ -14,6 +14,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/SkeletalMesh.h"
 #include "StateTree.h"
+#include "NPC/World/ICNPCStoryGate.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "TimerManager.h"
@@ -73,6 +74,7 @@ void AICNPCBase::BeginPlay()
 void AICNPCBase::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (bInitialized && bLastRoutineUnlocked != IsRoutineUnlocked()) RefreshExecution();
     UpdateMovementSpeed();
 }
 bool AICNPCBase::IsFollowingPlayerSprint() const
@@ -119,8 +121,9 @@ bool AICNPCBase::InitializeNPC(FName ID)
 
     auto State=WorldState()->GetSnapshot(ID);
     const bool bFixedPlacement = NPC->ScheduleID.IsNone() && NPC->ScheduleStateTree.IsNull();
-    const FName AnchorID = !bFixedPlacement && !State.CurrentAnchorID.IsNone()
-        ? State.CurrentAnchorID : NPC->InitialAnchorID;
+    const FName AnchorID = !ICNPCStoryGate::CanRunRoutine(*NPC, WorldState()->GetQuestStates())
+        ? ICNPCStoryGate::InitialAnchor(*NPC, WorldState()->GetQuestStates())
+        : (!bFixedPlacement && !State.CurrentAnchorID.IsNone() ? State.CurrentAnchorID : NPC->InitialAnchorID);
     if(State.Mode==EICCharacterMode::Scheduled&&!AnchorID.IsNone())if(auto* Spawns=GetWorld()->GetSubsystem<UICSpawnSubsystem>())
     {
         FTransform AnchorTransform;
@@ -175,7 +178,7 @@ bool AICNPCBase::InitializeNPC(FName ID)
 void AICNPCBase::HandleTimeJumped(double FromGameMinute, double ToGameMinute)
 {
     IC_TRACE_FUNCTION();
-    if (!bInitialized || !WorldState()) return;
+    if (!bInitialized || !WorldState() || !IsRoutineUnlocked()) return;
     const FICCharacterState Previous = WorldState()->GetSnapshot(CharacterID);
     if (Previous.IsDowned() || Previous.Mode != EICCharacterMode::Scheduled) return;
     if (LifeObjectUser)
@@ -219,11 +222,17 @@ void AICNPCBase::HandleTimeJumped(double FromGameMinute, double ToGameMinute)
 void AICNPCBase::RefreshExecution()
 {
     IC_TRACE_FUNCTION();if(!bInitialized||!WorldState())return;const auto S=WorldState()->GetSnapshot(CharacterID);
+    bLastRoutineUnlocked = IsRoutineUnlocked();
     UpdateMovementSpeed();
     if(S.IsDowned()){if(auto* AI=Cast<AICAIController>(GetController()))AI->StopExecution();return;}
     GetWorldTimerManager().ClearTimer(DefeatTimer);SetActorEnableCollision(true);
     if(!GetController())SpawnDefaultController();if(auto* AI=Cast<AICAIController>(GetController()))AI->StartExecution(
-        S.Mode==EICCharacterMode::Companion?nullptr:Cast<UStateTree>(Definition.ScheduleStateTree.LoadSynchronous()),nullptr);
+        S.Mode==EICCharacterMode::Companion || !bLastRoutineUnlocked ? nullptr : Cast<UStateTree>(Definition.ScheduleStateTree.LoadSynchronous()),nullptr);
+}
+bool AICNPCBase::IsRoutineUnlocked() const
+{
+    const auto* State = WorldState();
+    return bInitialized && State && ICNPCStoryGate::CanRunRoutine(Definition, State->GetQuestStates());
 }
 void AICNPCBase::HandleZeroHP()
 {
@@ -245,7 +254,7 @@ void AICNPCBase::RestoreFromWorldState_Implementation(const FICWorldState& Candi
 TArray<FName> AICNPCBase::GetAvailableServices() const
 {
     IC_TRACE_FUNCTION();
-    if (!WorldState()) return {};
+    if (!WorldState() || !IsRoutineUnlocked()) return {};
     const FICCharacterState State = WorldState()->GetSnapshot(CharacterID);
     if (State.Mode == EICCharacterMode::Companion && !State.IsDowned()) return Definition.ServiceIDs;
     if (State.Mode != EICCharacterMode::Scheduled || State.IsDowned()) return {};
@@ -318,8 +327,6 @@ bool AICNPCBase::TryGiveGift(AICPlayerController* Requester, FName ItemID)
     const int32 PreviousAffinity=NPC->Affinity;
     NPC->Affinity=static_cast<int32>(FMath::Clamp<int64>(int64(NPC->Affinity)+Delta,0,500));
     const int32 ActualDelta=NPC->Affinity-PreviousAffinity;
-    if(Delta>0&&NPC->Affinity>=100)if(const auto* Combat=D->Find<FICRecruitCombatRow>(Definition.RecruitCombatID,Result))
-        if(auto* Player=Next.Characters.Find(UICWorldStateSubsystem::PlayerId()))Player->UnlockedSkillIDs.Add(Combat->UniqueSkillID);
     if(!WorldState()->CommitGameplayTransaction(Next,FGuid::NewGuid()))return Fail(NSLOCTEXT("ICGift","CommitFailed","선물을 전달하지 못했습니다. 다시 시도해 주세요."));
     const FText Name=Item->DisplayName.IsEmpty()?FText::FromName(ItemID):Item->DisplayName;
     FNumberFormattingOptions Signed;Signed.SetAlwaysSign(true);
@@ -331,7 +338,7 @@ bool AICNPCBase::CanRecruit() const
 {
     const auto* State = WorldState();
     const auto* Character = State ? State->GetStoredCharacter(CharacterID) : nullptr;
-    return bInitialized && Definition.Type == EICNPCType::Recruitable && Definition.bRecruitable && Character
+    return bInitialized && IsRoutineUnlocked() && Definition.Type == EICNPCType::Recruitable && Definition.bRecruitable && Character
         && Character->Kind == EICCharacterKind::Recruitable && Character->Affinity >= 300
         && Character->Mode == EICCharacterMode::Scheduled && Character->PartySlot == INDEX_NONE
         && !Character->IsDowned();

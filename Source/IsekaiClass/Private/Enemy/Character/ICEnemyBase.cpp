@@ -1,5 +1,6 @@
 ﻿#include "Enemy/Character/ICEnemyBase.h"
 #include "Enemy/ICMonsterPresentation.h"
+#include "Quest/ICFinalTrial.h"
 #include "Audio/ICBGMSubsystem.h"
 #include "Time/ICTimeSubsystem.h"
 #include "Settings/ICGameUserSettings.h"
@@ -151,6 +152,17 @@ void AICEnemyBase::BeginReturn()
 void AICEnemyBase::FinishReturn() { IC_TRACE_FUNCTION();if(WorldState()){auto Next=WorldState()->ExportState();if(auto* Slot=Next.SpawnSlots.Find(SpawnKey)){Slot->bAtlasEncounterTracked=false;Slot->EncounterCounters.Reset();WorldState()->ApplyWorldProgress(Next);}}bReturning=false;SetActorRotation(OriginTransform.Rotator());if(auto* AI=Cast<AICAIController>(GetController()))AI->SetControlRotation(OriginTransform.Rotator());AbilitySystem->SetLooseGameplayTagCount(ICTags::Returning,0);FlushToWorldState_Implementation(WorldState()); }
 void AICEnemyBase::HandleZeroHP()
 {
+    if (!bDefeatCommitted && GetGameInstance())
+    if (auto* Trial = GetGameInstance()->GetSubsystem<UICFinalTrialSubsystem>(); Trial && Trial->OnEnemyDefeated(this))
+    {
+        bDefeatCommitted = true;
+        if (auto* AI = Cast<AICAIController>(GetController())) AI->StopExecution();
+        SetActorEnableCollision(false); GetCharacterMovement()->StopMovementImmediately(); HealthBar->SetVisibility(false);
+        auto* Death = Definition.DeathAnimation.LoadSynchronous(); PresentAnimation(Death, false);
+        SetLifeSpan(Death ? FMath::Max(2.f, Death->GetPlayLength()) : 2.f);
+        Super::HandleZeroHP();
+        return;
+    }
     IC_TRACE_FUNCTION();if(bDefeatCommitted||!WorldState())return;bDefeatCommitted=true;if(auto* AI=Cast<AICAIController>(GetController()))AI->StopExecution();
     WorldState()->FlushParticipants();
     FlushToWorldState_Implementation(WorldState());auto State=WorldState()->ExportState();auto& S=State.SpawnSlots.FindChecked(SpawnKey);S.bDefeated=true;S.HP=0;

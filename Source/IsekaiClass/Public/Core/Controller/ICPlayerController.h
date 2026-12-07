@@ -96,6 +96,7 @@ public:
     UFUNCTION(BlueprintPure,Category="IC|Dialogue") FICDialoguePresentationRow GetDialoguePresentation() const;
     UFUNCTION(BlueprintPure,Category="IC|Dialogue") bool IsLiveNPCDialogue() const;
     void FocusDialogueCameraOnPlayer(bool bFocusPlayer);
+    void SetDialogueCinematicActive(bool bActive);
     bool ForwardDialogueMovementKey(FKey Key,bool Pressed);
     UFUNCTION(BlueprintPure, Category="IC|Input") bool HasTargetSelection() const { return !PendingItem.IsNone() || !PendingSkill.IsNone(); }
     UFUNCTION(BlueprintCallable, Category="IC|Input") bool SelectTarget(FName CharacterID);
@@ -328,6 +329,7 @@ private:
     void SetDialogueHiddenActor(AActor* ActorToHide);
     TWeakObjectPtr<AICNPCBase> DialogueNPC;
     bool bDialogueCameraOnPlayer = false;
+    bool bDialogueCinematicActive = false;
     UPROPERTY(Transient) TObjectPtr<ACameraActor> NPCDialogueCamera;
     UPROPERTY(Transient) TArray<TObjectPtr<AActor>> DialogueHiddenActors;
     TWeakObjectPtr<AActor> DialoguePreviousViewTarget;

@@ -15,7 +15,9 @@ DATA = ROOT / 'Data/Localization'
 HANGUL = re.compile(r'[가-힣]')
 LITERAL = r'"(?:\\.|[^"\\])*"'
 NATIVE = re.compile(r'\b(NSLOCTEXT|LOCTEXT)\s*\(\s*(' + LITERAL + r'(?:\s*,\s*' + LITERAL + r')+)\s*\)')
-ARG = re.compile(r'\{[a-zA-Z_0-9]+\}|%(?:[-+0# ]*\d*(?:\.\d+)?)[sdfiuxXc]|%%|</?(?:[a-zA-Z][^<>]*?)?>')
+# "180% damage" is ordinary prose, not a printf argument "% d".
+# A conversion specifier followed by an English word must not be split off.
+ARG = re.compile(r'\{[a-zA-Z_0-9]+\}|%(?:[-+0# ]*\d*(?:\.\d+)?)[sdfiuxXc](?![A-Za-z])|%%|</?(?:[a-zA-Z][^<>]*?)?>')
 
 
 def read_json(path):

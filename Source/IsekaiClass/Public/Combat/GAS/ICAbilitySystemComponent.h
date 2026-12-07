@@ -123,6 +123,8 @@ private:
     double StartedAt = 0, RecentCombatAt = -100, DodgeReadyAt = 0, StaggerReadyAt = 0, StaggerUntil = 0;
     double ActionEndsAt = 0;
     double MovementCooldownDuration = 0, MovementDuration = 0, MovementDistance = 0, MovementAlpha = 0;
+    double SkillMovementStarted = 0, SkillMovementDuration = 0, SkillMovementDistance = 0, SkillMovementAlpha = 0;
+    FVector SkillMovementDirection = FVector::ZeroVector;
     double DodgeInvulnerableUntil = 0;
     TArray<double> DodgeMovementCurve;
     int32 ComboIndex = 0;
@@ -141,6 +143,7 @@ private:
     FVector StartLocation = FVector::ZeroVector, DodgeDirection = FVector::ZeroVector;
     double LastTickAt = 0;
     void AdvanceAction(double Now);
+    void AdvanceSkillMovement(double Now);
     bool ValidateAction(FString& Reason) const;
     bool CommitFirstEffect();
     bool EmitHit(int32 Index,bool ContinueTrace=false);

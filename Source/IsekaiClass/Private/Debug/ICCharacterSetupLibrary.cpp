@@ -17,6 +17,7 @@
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavigationSystem.h"
 #include "NavigationData.h"
+#include "AI/Navigation/NavigationDirtyArea.h"
 #include "EngineUtils.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Save/ICSaveSubsystem.h"
@@ -35,6 +36,25 @@
 #include "ImageUtils.h"
 #include "Misc/FileHelper.h"
 #endif
+
+bool UICCharacterSetupLibrary::RebuildLocalNavigation(UWorld* World,FVector Center,FVector Extent)
+{
+#if WITH_EDITOR
+    auto* Navigation=World?FNavigationSystem::GetCurrent<UNavigationSystemV1>(World):nullptr;
+    if(!Navigation||Center.ContainsNaN()||Extent.ContainsNaN()||Extent.GetMin()<=0.||Extent.GetMax()>25000.)return false;
+    Navigation->RemoveNavigationBuildLock(ENavigationBuildLock::AsyncLoadLock,UNavigationSystemV1::ELockRemovalRebuildAction::NoRebuild);
+    Navigation->ProcessPendingOctreeUpdates();
+    const TArray<FNavigationDirtyArea> Areas{FNavigationDirtyArea(FBox(Center-Extent,Center+Extent),ENavigationDirtyFlag::All)};
+    bool bFound=false;
+    for(TActorIterator<ANavigationData> It(World);It;++It)
+    {
+        It->RebuildDirtyAreas(Areas);It->EnsureBuildCompletion();It->MarkPackageDirty();bFound=true;
+    }
+    return bFound;
+#else
+    return false;
+#endif
+}
 
 bool UICCharacterSetupLibrary::SetUIReviewWindowSize(UWorld* World,int32 Width,int32 Height)
 {

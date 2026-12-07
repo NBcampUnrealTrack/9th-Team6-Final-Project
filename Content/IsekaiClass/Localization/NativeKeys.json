@@ -11,11 +11,6 @@
   },
   {
     "namespace": "ICCodex",
-    "key": "NoPetBuff",
-    "source": "버프 능력 미등록"
-  },
-  {
-    "namespace": "ICCodex",
     "key": "WeaponMissing",
     "source": "해당 무기가 장착 안되어있습니다."
   },
@@ -2756,53 +2751,8 @@
   },
   {
     "namespace": "ICTreasure",
-    "key": "TypeA",
-    "source": "물자 상자"
-  },
-  {
-    "namespace": "ICTreasure",
-    "key": "TypeB",
-    "source": "조합법 상자"
-  },
-  {
-    "namespace": "ICTreasure",
-    "key": "TypeC",
-    "source": "드래곤 상자"
-  },
-  {
-    "namespace": "ICTreasure",
-    "key": "TypeD",
-    "source": "성장 상자"
-  },
-  {
-    "namespace": "ICTreasure",
     "key": "Open",
     "source": "보물상자 열기"
-  },
-  {
-    "namespace": "ICTreasure",
-    "key": "Invalid",
-    "source": "상자 ID와 유형, 보상 데이터를 확인하세요."
-  },
-  {
-    "namespace": "ICTreasure",
-    "key": "RewardFailed",
-    "source": "보상을 받을 수 없어요. 가방 공간을 확인하세요."
-  },
-  {
-    "namespace": "ICTreasure",
-    "key": "NewRecipe",
-    "source": "새 조합법을 배웠어요."
-  },
-  {
-    "namespace": "ICTreasure",
-    "key": "KnownRecipe",
-    "source": "이미 알고 있는 조합법이에요. 상자는 도감에 기록했어요."
-  },
-  {
-    "namespace": "ICTreasure",
-    "key": "Collected",
-    "source": "보물상자를 도감에 기록했어요."
   },
   {
     "namespace": "ICWarpStone",

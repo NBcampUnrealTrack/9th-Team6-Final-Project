@@ -22,6 +22,8 @@ struct ISEKAICLASS_API FICSkillRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Presentation", meta=(ClampMin="-1",ClampMax="14")) int32 CodexIndex=INDEX_NONE;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Owner") bool bRequiresEquippedWeapon = true;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Unlock") bool bInitiallyUnlocked = false;
+    /** Permanent player unlock through this NPC; initial character choice is separate. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Unlock", meta=(ClampMin="0",ClampMax="500")) int32 LearnAffinity = 100;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Unlock") FName PreviousSkillID;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Unlock") FICConditionGroup UnlockConditions;

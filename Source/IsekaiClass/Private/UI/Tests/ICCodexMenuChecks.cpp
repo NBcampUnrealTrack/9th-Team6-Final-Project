@@ -8,6 +8,7 @@
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Save/ICSaveGame.h"
+#include "Save/ICSaveSubsystem.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Inventory/Components/ICInventoryComponent.h"
@@ -165,12 +166,12 @@ bool FICCodexMenuCheck::RunTest(const FString&)
         if(TestTrue(TEXT("Existing recipe data"),TutorialRecipe != nullptr))
         {
             auto* Recipe=const_cast<FICRecipeRow*>(D->Find<FICRecipeRow>(*TutorialRecipe,Result));TGuardValue<bool> DefaultUnlock(Recipe->bUnlockedByDefault,false);int32 Kind=0;for(;Kind<2;++Kind)if(C->Recipes(Kind).Contains(Recipe->ID))break;
-            UI->SelectCategory(3);UI->SelectSubTab(Kind);int32 Index=UI->Cells.IndexOfByKey(Recipe->ID);TestFalse(TEXT("Unlearned question-mark recipe produces NO popup"),UI->OpenCell(Index));TestEqual(TEXT("Unknown recipe leaves modal closed"),UI->Popup,0);TestTrue(TEXT("Unknown recipe does not reveal ingredients"),C->RecipeDescription(Recipe->ID).IsEmpty());
+            UI->SelectCategory(3);UI->SelectSubTab(Kind);int32 Index=UI->Cells.IndexOfByKey(Recipe->ID);TestTrue(TEXT("Unknown recipe opens acquisition guidance"),UI->OpenCell(Index));TestTrue(TEXT("Unknown recipe points to a treasure source"),C->RecipeDescription(Recipe->ID).ToString().Contains(TEXT("레시피 상자")));TestFalse(TEXT("Unknown recipe does not reveal ingredients"),C->RecipeDescription(Recipe->ID).ToString().Contains(TEXT("재료")));UI->ClosePopup();
             auto Next=State->ExportState();Next.UnlockedRecipeIDs.Add(Recipe->ID);TestTrue(TEXT("Unlock actual recipe"),State->CommitGameplayTransaction(Next,FGuid::NewGuid()));UI->RefreshCodex();TestTrue(TEXT("Learned recipe opens its popup"),UI->OpenCell(Index));TestTrue(TEXT("Recipe popup includes actual ingredient section"),CastChecked<UTextBlock>(Detail->GetWidgetFromName(TEXT("TXT_Description")))->GetText().ToString().Contains(TEXT("재료")));UI->ClosePopup();
         }
         UI->SelectCategory(5);
         TestTrue(TEXT("Cooking has a dedicated category"), UI->Cells.Contains(CookRecipe));
-        TestFalse(TEXT("An unlearned treasure recipe stays hidden"), UI->OpenCell(UI->Cells.IndexOfByKey(CookRecipe)));
+        TestTrue(TEXT("An unlearned cooking recipe shows its acquisition route"), UI->OpenCell(UI->Cells.IndexOfByKey(CookRecipe)));UI->ClosePopup();
         UI->SelectCategory(3);
         TestTrue(TEXT("Crafting has its own recipe list"), UI->Cells.Contains(TEXT("RCP_NEW_FASTENERS")) && !UI->Cells.Contains(CookRecipe));
         UI->SelectCategory(6);
@@ -179,25 +180,28 @@ bool FICCodexMenuCheck::RunTest(const FString&)
         if (UI->Cells.Num() == 17)
         {
             const auto* Cell = CastChecked<UICCodexCellWidget>(Grid->GetChildAt(1));
-            TestEqual(TEXT("An unvisited region shows a hidden count"), CastChecked<UTextBlock>(Cell->GetWidgetFromName(TEXT("TXT_Progress")))->GetText().ToString(), FString(TEXT("?/20")));
+            TestEqual(TEXT("An unvisited region shows the planned treasure total"), CastChecked<UTextBlock>(Cell->GetWidgetFromName(TEXT("TXT_Progress")))->GetText().ToString(), FString(TEXT("0/20")));
         }
         TSet<UStaticMesh*> ChestMeshes;
-        for (const TCHAR* Letter : {TEXT("A"), TEXT("B"), TEXT("C"), TEXT("D")})
+        for (const TCHAR* Letter : {TEXT("Recipe"), TEXT("Items"), TEXT("Growth")})
         {
-            const FString Path = FString::Printf(TEXT("/Game/IsekaiClass/World/Blueprints/Treasure/BP_IC_Chest_%s.BP_IC_Chest_%s_C"), Letter, Letter);
+            const FString Path = FString::Printf(TEXT("/Game/IsekaiClass/World/Blueprints/Treasure/BP_IC_Treasure_%s.BP_IC_Treasure_%s_C"), Letter, Letter);
             if (auto* ChestClass = LoadClass<AICTreasureChest>(nullptr, *Path))
                 ChestMeshes.Add(ChestClass->GetDefaultObject<AICTreasureChest>()->Shape->GetStaticMesh());
         }
-        TestEqual(TEXT("A–D have four distinct real meshes"), ChestMeshes.Num(), 4);
-        if (auto* RecipeChestClass = LoadClass<AICTreasureChest>(nullptr, TEXT("/Game/IsekaiClass/World/Blueprints/Treasure/BP_IC_Chest_B.BP_IC_Chest_B_C")))
+        TestEqual(TEXT("Three treasure types have distinct real meshes"), ChestMeshes.Num(), 3);
+        if (auto* RecipeChestClass = LoadClass<AICTreasureChest>(nullptr, TEXT("/Game/IsekaiClass/World/Blueprints/Treasure/BP_IC_Treasure_Recipe.BP_IC_Treasure_Recipe_C")))
         {
             auto* Chest = World->SpawnActor<AICTreasureChest>(RecipeChestClass, FVector(0, 600, 100), FRotator::ZeroRotator);
             if (TestNotNull(TEXT("The B blueprint is spawnable"), Chest))
             {
-                Chest->ChestID = TEXT("CH_R01_003");
+                for(FName ID:ICAtlas::ChestIDs(TEXT("R01")))
+                    if(const auto* Reward=ICAtlas::ChestReward(ICAtlas::Chest(ID)->RewardID);Reward&&Reward->UnlockRecipeIDs.Contains(CookRecipe))Chest->ChestID=ID;
+                PC->Menu.Empty();Player->SetActorLocation(Chest->GetActorLocation()+FVector(150,0,0));
+                GI->GetSubsystem<UICSaveSubsystem>()->AutoSaveHealthThreshold=1.f;
                 if (!Chest->HasActorBegunPlay()) Chest->DispatchBeginPlay();
                 const auto BeforeOpening = State->ExportState();
-                TestTrue(TEXT("Chest interaction grants its recipe"), Chest->TryInteract(PC));
+                TestTrue(TEXT("Chest interaction begins opening"), Chest->TryInteract(PC));Chest->Tick(1.f);Chest->Tick(1.1f);
                 TestTrue(TEXT("Learned recipe and first-time opening persist"), C->IsRecipeKnown(CookRecipe) && Chest->IsOpened());
                 TestTrue(TEXT("A collected chest is hidden"), Chest->IsHidden());
                 TestFalse(TEXT("A collected chest has no collision"), Chest->GetActorEnableCollision());
@@ -210,6 +214,7 @@ bool FICCodexMenuCheck::RunTest(const FString&)
                 TestTrue(TEXT("The unopened chest has collision again"), Chest->GetActorEnableCollision());
                 TestTrue(TEXT("Restore the state after looting"), State->RestoreState(AfterOpening));
                 TestTrue(TEXT("The looted chest stays hidden after restore"), Chest->IsHidden());
+                PC->Menu=TEXT("Pause");
             }
         }
         UI->SelectCategory(7);

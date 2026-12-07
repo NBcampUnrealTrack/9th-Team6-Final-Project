@@ -33,6 +33,7 @@ public:
     UFUNCTION(BlueprintPure,Category="Map|Minimap") int32 GetTrackedBuildingCount() const;
     UFUNCTION(BlueprintPure,Category="Map|Minimap") int32 GetTrackedNPCCount() const;
     UFUNCTION(BlueprintPure,Category="Map|Minimap") int32 GetTrackedMonsterCount() const;
+    static int32 FindTerrainLayer(const TArray<FICMapLayerDefinition>& Layers, FVector2D Position, double ViewWidthCm);
     /** Alt + wheel is consumed by the HUD before camera/interaction input. */
     bool HandleMinimapWheel(const FPointerEvent& Event);
     bool HandleVillageMapShortcut(const FKeyEvent& Event);
@@ -57,6 +58,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UWidget> PlayerMarker;
     UPROPERTY(Transient) TMap<TObjectPtr<AActor>,TObjectPtr<UTextBlock>> WorldActorMarkers;
     FICMapLayerDefinition Layer;
+    TArray<FICMapLayerDefinition> TerrainLayers;
     FICMapPresentationRow Rules;
     UPROPERTY(Transient) TObjectPtr<UICAtlasMapView> AtlasView;
     FName SourcePortal;
@@ -70,6 +72,7 @@ private:
     TArray<TWeakObjectPtr<AActor>> Buildings;
     TArray<TWeakObjectPtr<AActor>> NPCs;
     TArray<TWeakObjectPtr<AActor>> Monsters;
+    TArray<TWeakObjectPtr<AActor>> TreasureChests;
     bool bTraveling=false,bMoved=false,bRegistered=false,bConfirming=false,bConfirmSelected=true;
     float TravelElapsed=0,RefreshElapsed=1;
     int32 SelectedPortal=0;

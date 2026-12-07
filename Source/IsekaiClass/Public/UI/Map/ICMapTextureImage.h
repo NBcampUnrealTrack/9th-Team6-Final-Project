@@ -5,7 +5,7 @@
 class UTexture2D;
 class SICMapTextureImage;
 
-enum class EICMinimapMarker : uint8 { Monster, Boss, Quest };
+enum class EICMinimapMarker : uint8 { Monster, Boss, RecipeChest, ItemChest, GrowthChest, Quest };
 
 struct FICMinimapMarker
 {

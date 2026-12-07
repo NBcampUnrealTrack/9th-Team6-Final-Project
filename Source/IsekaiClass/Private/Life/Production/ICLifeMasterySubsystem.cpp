@@ -4,6 +4,8 @@
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Data/Rows/Combat/ICStatusEffectRow.h"
+#include "Life/Production/ICLifeSkillBonuses.h"
+#include "Time/ICTimeSubsystem.h"
 
 namespace
 {
@@ -70,11 +72,8 @@ void UICLifeMasterySubsystem::Award(FICWorldState& State, FName Track, int32 Rec
     const FName CountKey(*(TEXT("Life.Actions.") + Track.ToString()));
     const int32 Count = State.ProgressionStages.FindRef(CountKey);
     State.ProgressionStages.Add(CountKey,Count<MAX_int32?Count+1:Count);
-    double Bonus=0;
-    if(const auto* Player=State.Characters.Find(UICWorldStateSubsystem::PlayerId()))
-        if(auto* D=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>())
-            for(const auto& Effect:Player->Combat.Effects)
-            {FICDefinitionResult R;if(const auto* Rule=D->Find<FICStatusEffectRow>(Effect.EffectID,R))Bonus=FMath::Max(Bonus,Rule->MasteryXPBonus.FindRef(Track));}
+    const auto* Time=GetGameInstance()->GetSubsystem<UICTimeSubsystem>();
+    const double Bonus=Time?FICLifeSkillBonuses::Resolve(State,GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>(),Time->GetClock().PlaySecond).MasteryXP.FindRef(Track):0.;
     const int32 GrantedXP = FMath::FloorToInt(AwardAmount(Current, RecipeXP)*(1+FMath::Clamp(Bonus,0.,1.)));
     if (GrantedXP <= 0) return;
     const FName Key = KeyFor(Track);

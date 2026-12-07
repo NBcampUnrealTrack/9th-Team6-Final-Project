@@ -14,6 +14,7 @@
 #include "Animation/AnimSequence.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"
+#include "Life/Production/ICLifeSkillBonuses.h"
 #include "Life/Production/ICGatheringSubsystem.h"
 #include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "UI/Framework/ICText.h"
@@ -98,6 +99,7 @@ bool AICRanchAnimal::CompleteHarvest(AICPlayerController* Player)
     }
     auto* Mastery = GI->GetSubsystem<UICLifeMasterySubsystem>();
     const auto Rank = Mastery->Resolve(Next,TEXT("ranch"));
+    const auto SkillBonus=FICLifeSkillBonuses::Resolve(Next,Definitions,GI->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond);
     if (Row->bIndependentHarvest)
     {
         auto* Character=Next.Characters.Find(UICWorldStateSubsystem::PlayerId());
@@ -119,6 +121,7 @@ bool AICRanchAnimal::CompleteHarvest(AICPlayerController* Player)
         TArray<FICItemAmount> Received;
         const FGuid Receipt = FGuid::NewGuid();
         FRandomStream Random(GetTypeHash(Receipt));
+        bool bExtraYieldRolled=false;
         for (const auto& Product : Row->WeightedProducts)
         {
             if (Product.Count <= 0 || !FMath::IsFinite(Product.Weight) || Product.Weight < 0 || Product.Weight > 1)
@@ -133,11 +136,14 @@ bool AICRanchAnimal::CompleteHarvest(AICPlayerController* Player)
                 Roll -= Rank.RanchGradeWeights[Grade];
                 if (Roll < 0) break;
             }
-            if (!Inventory->AddGradedMaterial(Harvest.ItemID,Product.Count,static_cast<EPlayerItemGrade>(Harvest.Grade))) return false;
+            Harvest.Grade=SkillBonus.UpgradeGrade(Harvest.Grade,TEXT("ranch"),Random.FRand());
+            const int32 Count=Product.Count+(bExtraYieldRolled?0:SkillBonus.BonusYield(TEXT("ranch"),Random.FRand()));
+            bExtraYieldRolled=true;
+            if (!Inventory->AddGradedMaterial(Harvest.ItemID,Count,static_cast<EPlayerItemGrade>(Harvest.Grade))) return false;
             FICItemAmount& Yield = Received.AddDefaulted_GetRef();
             Yield.ItemID = Harvest.ItemID;
-            Yield.Count = Product.Count;
-            UICAtlasAchievementLibrary::Record(Next,UICAtlasAchievementLibrary::Make(Receipt,TEXT("ranch_product_acquired"),Product.ItemID,Row->RegionID,Product.Count,Harvest.Grade,Now));
+            Yield.Count = Count;
+            UICAtlasAchievementLibrary::Record(Next,UICAtlasAchievementLibrary::Make(Receipt,TEXT("ranch_product_acquired"),Product.ItemID,Row->RegionID,Count,Harvest.Grade,Now));
         }
         Next.Inventory = Inventory->GetSnapshot();
         Next.ResourceReadyAtGameMinute.Add(HarvestKey,Now+Row->ProductionIntervalGameMinutes);
@@ -169,6 +175,7 @@ bool AICRanchAnimal::CompleteHarvest(AICPlayerController* Player)
         Yield.ItemID = Product.ItemID;
         Yield.Count = Product.Count;
         if (FMath::FRand() < Rank.ExtraYieldChance) ++Yield.Count;
+        Yield.Count+=SkillBonus.BonusYield(TEXT("ranch"),FMath::FRand());
         if (!Inventory->AddItem(Yield.ItemID,Yield.Count,false)) return false;
         Next.Inventory = Inventory->GetSnapshot();
         Next.ResourceReadyAtGameMinute.Add(HarvestKey, Now + Row->ProductionIntervalGameMinutes);

@@ -841,7 +841,8 @@ bool AICPlayerHouse::CanPlace(const FICHousePiece& Candidate, FGuid Moving) cons
     Piece.SetPlacementSize();
     const FICHouseBuildState* Saved = GetHouseState();
     const auto* Style = FICHouseStyleRow::Find(Piece);
-    if (!Saved || (!Piece.Variant.IsNone() && !Style) || !GetPieceMesh(Piece))
+    if (!Saved || (!Piece.Variant.IsNone() && !Style) || !GetPieceMesh(Piece) ||
+        (!Moving.IsValid() && Style && Style->bRetiredFromConstruction))
         return false;
     const FName StockID=Piece.Variant.IsNone()?FName(*StaticEnum<EICHousePiece>()->GetNameStringByValue(int64(Piece.Kind))):Piece.Variant;
     if(!Moving.IsValid()&&Saved->ConstructionStock.FindRef(StockID)<=0)return false;

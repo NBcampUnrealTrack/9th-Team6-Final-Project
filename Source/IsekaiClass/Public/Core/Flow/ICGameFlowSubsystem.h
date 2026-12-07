@@ -23,6 +23,9 @@ public:
     TSoftObjectPtr<UDataTable> CreationOptions = TSoftObjectPtr<UDataTable>(
         FSoftObjectPath(TEXT("/Game/IsekaiClass/Data/DataTable/Settings/DT_IC_CreationOptions.DT_IC_CreationOptions")));
     UPROPERTY(Config, EditAnywhere, Category = "Creation")
+    TSoftObjectPtr<UDataTable> CreationResults = TSoftObjectPtr<UDataTable>(
+        FSoftObjectPath(TEXT("/Game/IsekaiClass/Data/DataTable/Settings/DT_IC_CreationResults.DT_IC_CreationResults")));
+    UPROPERTY(Config, EditAnywhere, Category = "Creation")
     bool bUseScenarioPrologue = true;
 };
 
@@ -65,6 +68,21 @@ struct ISEKAICLASS_API FICCreationOptionRow : public FTableRowBase
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FName RecipeID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FName CodexID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bTestReward = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bCorrectAnswer = false;
+};
+
+/** Quiz answers and class rewards are independent: changing an option order must not change its reward. */
+USTRUCT(BlueprintType)
+struct ISEKAICLASS_API FICCreationResultRow : public FTableRowBase
+{
+    GENERATED_BODY()
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 CorrectAnswers = 0;
+    /** Inventory job indices: warrior 0, archer 1, mage 2, healer 3. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 JobIndex = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName NPCID;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName SkillID;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName WeaponItemID;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 AffinityBonus = 300;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FICGameFlowChanged);
@@ -86,6 +104,9 @@ public:
     UFUNCTION(BlueprintCallable) void ReturnToTitle(AICPlayerController* Controller);
     UFUNCTION(BlueprintPure) FICCreationOptionRow GetOption(int32 Question, int32 Option) const;
     const FICCreationOptionRow* FindOption(int32 Question, int32 Option) const;
+    UFUNCTION(BlueprintPure) int32 GetCorrectAnswerCount() const;
+    UFUNCTION(BlueprintPure) int32 GetStartingJob() const;
+    const FICCreationResultRow* FindStartingResult() const;
     void ShowLoadingThen(AICPlayerController* Controller, FSimpleDelegate Work, float Delay = .15f);
     void BeginInitialization(bool bRetry = false);
     void CompleteNewGame();
@@ -93,6 +114,7 @@ public:
 
 private:
     UPROPERTY(Transient) TObjectPtr<UDataTable> Options;
+    UPROPERTY(Transient) TObjectPtr<UDataTable> Results;
     FTSTicker::FDelegateHandle PendingTravel;
     void CancelPendingTravel();
     UDataTable* GetOptions() const;

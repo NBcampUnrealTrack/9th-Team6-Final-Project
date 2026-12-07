@@ -160,13 +160,14 @@ void ValidateCombat(const TArray<FICDefinitionTable>& Tables, bool bComplete, TA
             Issue(Issues, At, TEXT("NormalAttackDamageType"), TEXT("Sword/bow attacks are physical; staff/wand attacks are magical."));
         }
         const FName Slots[] = {Row.SkillSlot1ID, Row.SkillSlot2ID, Row.SkillSlot3ID, Row.SkillSlot4ID};
+        const bool bHasClassSlots=!Row.SkillSlot1ID.IsNone()||!Row.SkillSlot2ID.IsNone()||!Row.SkillSlot3ID.IsNone()||!Row.SkillSlot4ID.IsNone();
         TSet<FName> Seen;
         for (int32 Index = 0; Index < UE_ARRAY_COUNT(Slots); ++Index)
         {
             const FString Field = FString::Printf(TEXT("SkillSlot%dID"), Index + 1);
             if (Slots[Index].IsNone())
             {
-                Missing(Issues, At, Field, TEXT("Each class requires four authored skills."), bComplete);
+                if(bHasClassSlots)Missing(Issues, At, Field, TEXT("Legacy class slots must contain four skills, or all be empty for NPC learning."), bComplete);
                 continue;
             }
             if (Seen.Contains(Slots[Index])) Issue(Issues, At, Field, TEXT("Class skills must be unique across four slots."));
@@ -267,6 +268,7 @@ void ValidateCombat(const TArray<FICDefinitionTable>& Tables, bool bComplete, TA
         {
             if (Row.ClassSlotIndex != 0) Issue(Issues, At, TEXT("ClassSlotIndex"), TEXT("Only player class skills occupy class slots."));
             if (Row.OwnerType == EICSkillOwner::RecruitUnique && Row.NPCID.IsNone()) Missing(Issues, At, TEXT("NPCID"), TEXT("A unique skill requires its recruit NPC owner."), bComplete);
+            if (Row.OwnerType == EICSkillOwner::RecruitUnique && (Row.LearnAffinity<0 || Row.LearnAffinity>500)) Issue(Issues,At,TEXT("LearnAffinity"),TEXT("NPC learning affinity must be between 0 and 500."));
             if (Row.OwnerType == EICSkillOwner::Monster && Row.MonsterID.IsNone()) Missing(Issues, At, TEXT("MonsterID"), TEXT("A monster skill requires its monster owner."), bComplete);
             if (Row.OwnerType == EICSkillOwner::RecruitUnique && !Row.MonsterID.IsNone()) Issue(Issues, At, TEXT("MonsterID"), TEXT("A recruit unique skill cannot also belong to a monster."));
             if (Row.OwnerType == EICSkillOwner::Monster && !Row.NPCID.IsNone()) Issue(Issues, At, TEXT("NPCID"), TEXT("A monster skill cannot also belong to a recruit NPC."));
@@ -289,6 +291,17 @@ void ValidateCombat(const TArray<FICDefinitionTable>& Tables, bool bComplete, TA
             Issue(Issues, At, TEXT("TargetRules"), TEXT("Revival must allow only Downed targets and bypass range checks."));
         if (Row.FirstEffectOffsetPlaySeconds > Row.CastPlaySeconds) Issue(Issues, At, TEXT("FirstEffectOffsetPlaySeconds"), TEXT("First effect commit must occur within the cast/preparation span."));
         if (Row.Hits.IsEmpty()) Missing(Issues, At, TEXT("Hits"), TEXT("A usable skill must reference at least one actual effect emission."), bComplete);
+        // Data-timed skills recover after their final authored contact, matching
+        // UICAbilitySystemComponent::RequestAction. Notify-timed actions retain
+        // the fixed cast + recovery window.
+        double Release = Row.CastPlaySeconds;
+        if (Row.bUseDataTableTiming)
+        {
+            Release = FMath::Max(Release, Row.FirstEffectOffsetPlaySeconds);
+            for (const FICSkillHitDefinition& Hit : Row.Hits)
+                Release = FMath::Max(Release, Hit.StartOffsetPlaySeconds + FMath::Max(0, Hit.RepeatCount - 1) * Hit.RepeatIntervalPlaySeconds);
+        }
+        const double ActionDuration = Release + Row.RecoveryPlaySeconds;
         for (int32 Index = 0; Index < Row.Hits.Num(); ++Index)
         {
             const FICSkillHitDefinition& Hit = Row.Hits[Index];
@@ -297,8 +310,8 @@ void ValidateCombat(const TArray<FICDefinitionTable>& Tables, bool bComplete, TA
             if (Hit.StartOffsetPlaySeconds < Row.FirstEffectOffsetPlaySeconds)
                 Issue(Issues, At, Field + TEXT(".StartOffsetPlaySeconds"), TEXT("Hit emission cannot precede the first effect/cost commit."));
             const double LastEmission = Hit.StartOffsetPlaySeconds + FMath::Max(0, Hit.RepeatCount - 1) * Hit.RepeatIntervalPlaySeconds;
-            if (LastEmission > Row.CastPlaySeconds + Row.RecoveryPlaySeconds)
-                Issue(Issues, At, Field + TEXT(".StartOffsetPlaySeconds"), TEXT("All authored emissions must finish within CastPlaySeconds + RecoveryPlaySeconds; projectile flight may continue afterward."));
+            if (LastEmission > ActionDuration)
+                Issue(Issues, At, Field + TEXT(".StartOffsetPlaySeconds"), TEXT("All authored emissions must finish within the runtime action duration; projectile flight may continue afterward."));
             if (Hit.RepeatCount > 1 && Hit.RepeatIntervalPlaySeconds <= 0.0)
                 Issue(Issues, At, Field + TEXT(".RepeatIntervalPlaySeconds"), TEXT("Repeated emissions require a positive interval."));
             if(Hit.Shape==EICHitShape::WeaponTrace)
@@ -372,12 +385,27 @@ void ValidateCombat(const TArray<FICDefinitionTable>& Tables, bool bComplete, TA
         if (!Row.bPermanent && Row.DurationPlaySeconds <= 0.0) Missing(Issues, At, TEXT("DurationPlaySeconds"), TEXT("Timed effects require a positive PlayClock duration."), bComplete);
         const bool bPeriodic = Row.Kind == EICStatusKind::DamageOverTime || Row.Kind == EICStatusKind::HealOverTime;
         if (bPeriodic && Row.TickIntervalPlaySeconds <= 0.0) Issue(Issues, At, TEXT("TickIntervalPlaySeconds"), TEXT("Periodic effects require a positive tick interval."));
-        if (bPeriodic) ValidateMagnitude(Row.PeriodicMagnitude, At, TEXT("PeriodicMagnitude"), true, bComplete, Issues);
+        if (bPeriodic) ValidateMagnitude(Row.PeriodicMagnitude, At, TEXT("PeriodicMagnitude"), Row.PeriodicTargetMaxHPRatio<=0, bComplete, Issues);
         if (Row.Kind == EICStatusKind::Shield) ValidateMagnitude(Row.InitialShieldMagnitude, At, TEXT("InitialShieldMagnitude"), true, bComplete, Issues);
-        const bool bLifeModifier=!Row.MasteryXPBonus.IsEmpty()||!Row.LifeActionTrack.IsNone();
-        const bool bOutputModifier=!Row.FinalStatMultipliers.IsEmpty()||Row.DamageDealtMultiplier!=1||Row.DamageReceivedMultiplier!=1||Row.HealingReceivedMultiplier!=1||Row.RewardGoldMultiplier!=1;
+        const bool bLifeModifier=!Row.MasteryXPBonus.IsEmpty()||!Row.LifeActionTrack.IsNone()||!Row.LifeDurationMultipliers.IsEmpty()||!Row.LifeQualityUpgradeChances.IsEmpty()||!Row.LifeExtraYieldChances.IsEmpty()||!Row.LifeRareYieldBonus.IsEmpty()||Row.FoodDurationMultiplier!=1||Row.FoodPotencyMultiplier!=1||Row.ShopSellMultiplier!=1||Row.ShopBuyMultiplier!=1||Row.LootChanceMultiplier!=1;
+        const bool bOutputModifier=!Row.FinalStatMultipliers.IsEmpty()||Row.DamageDealtMultiplier!=1||Row.DamageReceivedMultiplier!=1||Row.HealingReceivedMultiplier!=1||Row.RewardGoldMultiplier!=1||!Row.GrantedStatusImmunityIDs.IsEmpty()||!Row.GrantedStatusImmunityTags.IsEmpty();
         if (Row.Kind == EICStatusKind::StatModifier && Row.StatModifiers.IsEmpty()&&!bLifeModifier&&!bOutputModifier) Missing(Issues, At, TEXT("StatModifiers"), TEXT("Stat modifier effects require at least one authored modifier."), bComplete);
         if(!Row.LifeActionTrack.IsNone()&&(Row.LifeSPDiscountRatio<0||Row.LifeSPDiscountRatio>1||Row.LifeSPDiscountCap<0||Row.LifeDurationMultiplier<=0||Row.LifeDurationMultiplier>1))Issue(Issues,At,TEXT("LifeActionTrack"),TEXT("Life action modifiers require bounded cost and duration factors."));
+        const TSet<FName> Tracks={TEXT("farm"),TEXT("ranch"),TEXT("breed"),TEXT("gather"),TEXT("mine"),TEXT("wood"),TEXT("fish"),TEXT("craft"),TEXT("carpentry"),TEXT("sew"),TEXT("build"),TEXT("cook"),TEXT("gem"),TEXT("alchemy"),TEXT("smoke"),TEXT("dry"),TEXT("ferment")};
+        auto CheckMap=[&](const TMap<FName,double>& Values,const TCHAR* Field,double Min,double Max)
+        {for(const auto& P:Values)if(!Tracks.Contains(P.Key)||!FMath::IsFinite(P.Value)||P.Value<Min||P.Value>Max)Issue(Issues,At,Field,TEXT("Unknown life track or out-of-range skill bonus."));};
+        CheckMap(Row.MasteryXPBonus,TEXT("MasteryXPBonus"),0,1);
+        CheckMap(Row.LifeDurationMultipliers,TEXT("LifeDurationMultipliers"),.5,1);
+        CheckMap(Row.LifeQualityUpgradeChances,TEXT("LifeQualityUpgradeChances"),0,.25);
+        CheckMap(Row.LifeExtraYieldChances,TEXT("LifeExtraYieldChances"),0,1);
+        CheckMap(Row.LifeRareYieldBonus,TEXT("LifeRareYieldBonus"),0,.1);
+        auto CheckScalar=[&](double Value,const TCHAR* Field,double Min,double Max)
+        {if(!FMath::IsFinite(Value)||Value<Min||Value>Max)Issue(Issues,At,Field,TEXT("Life skill multiplier is not finite or exceeds its balance limit."));};
+        CheckScalar(Row.FoodDurationMultiplier,TEXT("FoodDurationMultiplier"),1,1.5);
+        CheckScalar(Row.FoodPotencyMultiplier,TEXT("FoodPotencyMultiplier"),1,1.25);
+        CheckScalar(Row.ShopSellMultiplier,TEXT("ShopSellMultiplier"),1,1.15);
+        CheckScalar(Row.ShopBuyMultiplier,TEXT("ShopBuyMultiplier"),.85,1);
+        CheckScalar(Row.LootChanceMultiplier,TEXT("LootChanceMultiplier"),1,1.25);
         ValidateModifiers(Row.StatModifiers, At, TEXT("StatModifiers"), false, Issues);
         if (Row.Kind == EICStatusKind::Control && Row.GrantedStateTags.IsEmpty()) Missing(Issues, At, TEXT("GrantedStateTags"), TEXT("Control effects require an explicit state tag."), bComplete);
         if (Row.bHarmful && !Row.bRemovedByLivingTargetSleep) Issue(Issues, At, TEXT("bRemovedByLivingTargetSleep"), TEXT("Harmful effects must be removable by sleep for living targets."));

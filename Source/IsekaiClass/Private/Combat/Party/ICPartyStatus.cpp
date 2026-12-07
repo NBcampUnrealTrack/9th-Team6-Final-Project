@@ -86,11 +86,11 @@ FText ICPartyStatus::Describe(const FICCharacterState& S,const FICWorldState& W,
     }
     for(const auto& E:S.Combat.Effects)if(const auto* R=D->Find<FICStatusEffectRow>(E.EffectID,Lookup);R&&(E.bInfinite||E.ExpiresAtPlaySecond>Now))
     {
-        auto Stacked=R->StatModifiers;for(auto& M:Stacked){M.Flat*=E.Stacks;M.Percent*=E.Stacks;}FText Detail=Modifiers(Stacked);TArray<FText> Extra;
+        auto Stacked=R->StatModifiers;for(auto& M:Stacked){M.Flat*=E.Stacks*E.ModifierPotency();M.Percent*=E.Stacks*E.ModifierPotency();}FText Detail=Modifiers(Stacked);TArray<FText> Extra;
         if(!Detail.IsEmpty())Extra.Add(Detail);
-        if(R->DamageDealtMultiplier!=1)Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","DamageDealt","주는 피해 ×{0}"),FText::AsNumber(R->DamageDealtMultiplier)));
-        if(R->DamageReceivedMultiplier!=1)Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","DamageReceived","받는 피해 ×{0}"),FText::AsNumber(R->DamageReceivedMultiplier)));
-        if(R->HealingReceivedMultiplier!=1)Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","Healing","받는 회복 ×{0}"),FText::AsNumber(R->HealingReceivedMultiplier)));
+        if(R->DamageDealtMultiplier!=1)Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","DamageDealt","주는 피해 ×{0}"),FText::AsNumber(E.ScaleMultiplier(R->DamageDealtMultiplier))));
+        if(R->DamageReceivedMultiplier!=1)Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","DamageReceived","받는 피해 ×{0}"),FText::AsNumber(E.ScaleMultiplier(R->DamageReceivedMultiplier))));
+        if(R->HealingReceivedMultiplier!=1)Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","Healing","받는 회복 ×{0}"),FText::AsNumber(E.ScaleMultiplier(R->HealingReceivedMultiplier))));
         if(E.RemainingShield>0)Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","Shield","보호막 {0}"),FText::AsNumber(E.RemainingShield)));
         for(const auto& P:E.CapturedMagnitudes)if(P.Key==TEXT("Magnitude"))Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","Magnitude","효과량 {0}"),FText::AsNumber(P.Value)));
         const auto Duration=E.bInfinite?NSLOCTEXT("ICPartyStatus","Permanent","지속"):FText::Format(NSLOCTEXT("ICPartyStatus","Remaining","남은 {0}초"),FText::AsNumber(FMath::CeilToInt(E.ExpiresAtPlaySecond-Now)));

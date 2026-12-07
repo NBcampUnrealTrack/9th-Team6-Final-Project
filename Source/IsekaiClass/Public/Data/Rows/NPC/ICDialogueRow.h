@@ -5,6 +5,7 @@
 #include "ICDialogueRow.generated.h"
 
 class UAnimMontage;
+class ULevelSequence;
 
 UENUM(BlueprintType)
 enum class EICDialogueExpression : uint8
@@ -55,5 +56,11 @@ struct ISEKAICLASS_API FICDialogueRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Dialogue") FName EntryNodeID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Dialogue") FICConditionGroup Availability;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Dialogue") int32 SelectionPriority = 0;
+    /** Present the authored dialogue pages as a full-screen story. Closing early never completes Talk. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Dialogue") bool bFullScreenText = false;
+    /** Plays before the first line. Interrupted playback never reports a Talk completion. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cinematic") TSoftObjectPtr<ULevelSequence> OpeningCinematic;
+    /** Sequence binding tag -> NPC ID. CHR_PLAYER binds the current player pawn. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cinematic") TMap<FName, FName> CinematicNPCBindings;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Dialogue") TArray<FICDialogueNode> Nodes;
 };

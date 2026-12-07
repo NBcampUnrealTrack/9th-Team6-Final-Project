@@ -2,6 +2,7 @@
 #include "Life/Production/ICBuiltInTools.h"
 #include "Life/Production/ICConstructionCapacity.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"
+#include "Life/Production/ICLifeSkillBonuses.h"
 #include "Life/Crafting/ICCraftingStation.h"
 #include "UI/Framework/ICText.h"
 #include "Debug/ICLog.h"
@@ -112,7 +113,7 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
         if(!Mastery||Mastery->Resolve(Next,Recipe->MasteryTrack).Level<Recipe->RequiredMasteryLevel)
             return Fail(*ICText::Get(TEXT("AtlasProductionMasteryRequired")).ToString());
     }
-    if(!bExperiment&&!Recipe->bUnlockedByDefault&&!Next.UnlockedRecipeIDs.Contains(RecipeID))
+    if((!bExperiment||Recipe->bRequiresRecipeDiscovery)&&!Recipe->bUnlockedByDefault&&!Next.UnlockedRecipeIDs.Contains(RecipeID))
         return Fail(*ICText::Get(TEXT("Native_3186c7959639")).ToString());
     if(!Recipe->RequiredDiscoveredItem.IsNone()&&!Next.Codex.AcquiredItemIDs.Contains(Recipe->RequiredDiscoveredItem))
         return Fail(*ICText::Get(TEXT("HouseThemePlanNeeded")).ToString());
@@ -136,6 +137,8 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
     }
     if (Queued >= 1) return Fail(*ICText::Get(TEXT("AtlasProductionQueueFull")).ToString());
     double ActionSP=Recipe->SPCost,ActionDuration=Recipe->WorkDurationPlaySeconds;
+    const auto SkillBonus=FICLifeSkillBonuses::Resolve(Next,Definitions,Clock->GetClock().PlaySecond);
+    ActionDuration*=SkillBonus.RecipeDuration(*Recipe);
     if(Housing&&Recipe->CreatedStationType.IsNone())GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>()->ConsumeActionBonus(Next,TEXT("build"),Clock->GetClock().PlaySecond,ActionSP,ActionDuration);
     auto* Player=Next.Characters.Find(UICWorldStateSubsystem::PlayerId());
     if(!Player||Player->HP<=0||Player->IsDowned()||Player->SP<ActionSP)return Fail(*ICText::Get(TEXT("Native_f17087bb7433")).ToString());
@@ -222,6 +225,7 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
             {const auto Base=Rank.RanchGradeWeights;for(int32 G=0;G<5;++G)Rank.RanchGradeWeights[G]=Base[G]*(G==4?1:.8)+(G>0?Base[G-1]*.2:0);}
         }
         FRandomStream Random(GetTypeHash(Job.JobID));Job.ResultGrade=Recipe->bRollResultGrade?UICLifeMasterySubsystem::RollMaterialGrade(Rank,Random.FRand()):0;
+        if(Recipe->bRollResultGrade&&Random.FRand()<SkillBonus.RecipeQuality(*Recipe))Job.ResultGrade=FMath::Min(4,Job.ResultGrade+1);
     }
     Next.ProductionJobs.Add(Job.JobID,Job);
     if(!Inventory->ValidateSnapshot(Next.Inventory)||!State->CommitGameplayTransaction(Next,Job.JobID))return Fail(*ICText::Get(TEXT("Native_a03ef09e44cf")).ToString());

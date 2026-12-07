@@ -24,7 +24,7 @@ FICAttackCapture UICAbilitySystemComponent::CaptureAttack(const FICCombatMagnitu
     // PersonalCHA and the serialized magnitude flag remain readable for older assets.
     Result.CriticalChance=Stat(EICStat::CriticalChance);Result.CriticalMultiplier=Stat(EICStat::CriticalMultiplier);
     if(Survival&&Survival->GetSP()<=0)Result.OutputMultiplier*=Rules->ExhaustedDamageMultiplier;
-    for(const auto& E:Runtime.Combat.Effects)if(const auto* Rule=Definitions()?Definitions()->Find<FICStatusEffectRow>(E.EffectID,R):nullptr)Result.OutputMultiplier*=Rule->DamageDealtMultiplier;
+    for(const auto& E:Runtime.Combat.Effects)if(const auto* Rule=Definitions()?Definitions()->Find<FICStatusEffectRow>(E.EffectID,R):nullptr)Result.OutputMultiplier*=E.ScaleMultiplier(Rule->DamageDealtMultiplier);
     return Result;
 }
 bool UICAbilitySystemComponent::ApplyDamage(const FICAttackCapture& Attack, UICAbilitySystemComponent* Source, bool Critical, bool Guardable, bool AutoDodge, bool CancelCasting)
@@ -41,7 +41,7 @@ bool UICAbilitySystemComponent::ApplyDamage(const FICAttackCapture& Attack, UICA
     if(Guardable&&bGuarding&&Source&&GetAvatarActor()&&Source->GetAvatarActor())
     {const FVector Incoming=(Source->GetAvatarActor()->GetActorLocation()-GetAvatarActor()->GetActorLocation()).GetSafeNormal2D();
      if(FVector::DotProduct(GetAvatarActor()->GetActorForwardVector(),Incoming)>=FMath::Cos(FMath::DegreesToRadians(Rules->GuardArcDegrees*.5)))Guard=Rules->GuardDamageMultiplier;}
-    double Received=1;for(const auto& E:Runtime.Combat.Effects)if(const auto* Def=Definitions()?Definitions()->Find<FICStatusEffectRow>(E.EffectID,R):nullptr)Received*=Def->DamageReceivedMultiplier;
+    double Received=1;for(const auto& E:Runtime.Combat.Effects)if(const auto* Def=Definitions()?Definitions()->Find<FICStatusEffectRow>(E.EffectID,R):nullptr)Received*=E.ScaleMultiplier(Def->DamageReceivedMultiplier);
     const double DefenseMultiplier=Attack.bIgnoreDefense?1.:Rules->DefenseFormulaK/(Rules->DefenseFormulaK+FMath::Max(0.,Stat(EICStat::Defense)));
     double Damage=Attack.Magnitude*DefenseMultiplier*Guard*Received*Attack.OutputMultiplier;
     if(Critical&&FMath::FRand()<Attack.CriticalChance)Damage*=Attack.CriticalMultiplier;
@@ -96,7 +96,7 @@ bool UICAbilitySystemComponent::ExecuteEffect(const FICSkillEffectRow& Effect, U
             if(Definitions())for(const auto& Weapon:Equipment)
                 if(const auto* Item=Definitions()->Find<FICItemRow>(Weapon.ItemID,R);Item&&Item->EquipSlot==EPlayerEquipSlot::Weapon)
                     if(const auto* Gear=Definitions()->Find<FICEquipmentRow>(Item->EquipmentID,R))Multiplier*=FMath::Max(0.,Gear->HealingDoneMultiplier);
-            for(const auto& E:Target->Runtime.Combat.Effects)if(const auto* Def=Target->Definitions()?Target->Definitions()->Find<FICStatusEffectRow>(E.EffectID,R):nullptr)Multiplier*=Def->HealingReceivedMultiplier;
+            for(const auto& E:Target->Runtime.Combat.Effects)if(const auto* Def=Target->Definitions()?Target->Definitions()->Find<FICStatusEffectRow>(E.EffectID,R):nullptr)Multiplier*=E.ScaleMultiplier(Def->HealingReceivedMultiplier);
             if(Runtime.Mode==EICCharacterMode::Companion&&Runtime.PartySlot>=0&&Target->Runtime.Kind==EICCharacterKind::Player&&Target->Combat->GetHealth()<Target->Combat->GetMaxHealth()&&FMath::RoundToDouble(Attack.Magnitude*Multiplier)>0)
                 UICAtlasAchievementLibrary::CombatMetric(this,TEXT("companionHealsReceived"));
             bool bApplied=Target->ChangeResource(TEXT("HP"),FMath::RoundToDouble(Attack.Magnitude*Multiplier));
@@ -115,9 +115,13 @@ bool UICAbilitySystemComponent::ExecuteEffect(const FICSkillEffectRow& Effect, U
         {
             FICDefinitionResult R;TArray<FGuid> Remove;
             for(const auto& E:Target->Runtime.Combat.Effects)if(const auto* Def=Target->Definitions()?Target->Definitions()->Find<FICStatusEffectRow>(E.EffectID,R):nullptr)
-                if(Effect.DispellableStatusEffectIDs.Contains(E.EffectID)||Def->DispelTags.HasAny(Effect.DispellableEffectTags))Remove.Add(E.InstanceID);
+                if((Def->AllowedDispelSkillIDs.IsEmpty()||Def->AllowedDispelSkillIDs.Contains(Skill.ID)) &&
+                    (Effect.DispellableStatusEffectIDs.Contains(E.EffectID)||Def->DispelTags.HasAny(Effect.DispellableEffectTags)))Remove.Add(E.InstanceID);
             if(Effect.MaximumDispelCount>0&&Remove.Num()>Effect.MaximumDispelCount)Remove.SetNum(Effect.MaximumDispelCount);
-            for(FGuid ID:Remove)Target->RemoveStatus(ID);return !Remove.IsEmpty();
+            for(FGuid ID:Remove)Target->RemoveStatus(ID);
+            bool bApplied=!Remove.IsEmpty();
+            for(FName ID:Effect.AppliedStatusEffectIDs)bApplied|=Target->ApplyStatus(ID,this);
+            return bApplied;
         }
         case EICSkillEffectKind::Revive:
             if(!Target->Runtime.IsDowned()||!Target->Combat||!GetWorld()->GetSubsystem<UICSpawnSubsystem>()->CanReviveAtCurrentPlacement(Cast<AICCharacterBase>(Target->GetAvatarActor())))return false;
@@ -126,8 +130,15 @@ bool UICAbilitySystemComponent::ExecuteEffect(const FICSkillEffectRow& Effect, U
                 Effect.ReviveMPPolicy==EICReviveMPPolicy::Preserve?Target->Combat->GetMana():Effect.ReviveMPPolicy==EICReviveMPPolicy::AtLeastMaxMPRatio?FMath::Max<double>(Target->Combat->GetMana(),Target->Combat->GetMaxMana()*Effect.ReviveMPRatio):Target->Combat->GetMaxMana()*Effect.ReviveMPRatio,0);
             if(auto* NPC=Cast<AICNPCBase>(Target->GetAvatarActor())){NPC->SetActorEnableCollision(true);NPC->FlushToWorldState_Implementation(GetWorld()->GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>());NPC->RefreshExecution();}return true;
         case EICSkillEffectKind::Movement:
-            if(!Target->GetAvatarActor())return false;
-            return Target->GetAvatarActor()->SetActorLocation(Target->GetAvatarActor()->GetActorLocation()+Target->GetAvatarActor()->GetActorForwardVector()*Effect.MovementDistanceCm,true);
+            if(!Target->GetAvatarActor()||!Target->IsAlive()||!FMath::IsFinite(Effect.MovementDistanceCm)
+                ||!FMath::IsFinite(Effect.MovementPlaySeconds)||Effect.MovementDistanceCm<=0||Effect.MovementPlaySeconds<=0)return false;
+            Target->SkillMovementStarted=Target->PlaySecond();
+            Target->SkillMovementDuration=Effect.MovementPlaySeconds;
+            Target->SkillMovementDistance=Effect.MovementDistanceCm;
+            Target->SkillMovementAlpha=0;
+            Target->SkillMovementDirection=Target->GetAvatarActor()->GetActorForwardVector().GetSafeNormal2D();
+            for(FName ID:Effect.AppliedStatusEffectIDs)Target->ApplyStatus(ID,this);
+            return true;
         default:UE_LOG(LogICCore, Warning, TEXT("[GAS.UnsupportedEffect] ID=%s Custom=%s"),*Effect.ID.ToString(),*Effect.CustomExecutionTag.ToString());return false;
     }
 }

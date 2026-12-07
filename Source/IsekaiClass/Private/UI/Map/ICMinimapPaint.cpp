@@ -143,6 +143,40 @@ void DrawBoss(FMinimapMesh& Mesh, FVector2D Center, double Unit)
     Mesh.Polygon(Center, Scale, FColor(91, 34, 62), {{.1, -.23}, {.36, -.19}, {.25, -.06}});
 }
 
+void DrawTreasure(FMinimapMesh& Mesh, FVector2D Center, double Unit, EICMinimapMarker Type)
+{
+    const FColor Ink(22, 28, 39), Paper(255, 248, 218);
+    Mesh.Disk(Center, 12. * Unit, Ink, 2);
+    if (Type == EICMinimapMarker::RecipeChest)
+    {
+        // A rolled parchment, not a chest with a badge.
+        Mesh.Polygon(Center, Unit, FColor(88,187,190), {{-8,-10},{6,-10},{8,-7},{6,10},{-8,10}});
+        Mesh.Polygon(Center, Unit, Paper, {{-6,-8},{5,-8},{5,8},{-6,8}});
+        Mesh.Polygon(Center, Unit, FColor(215,174,103), {{-8,-9},{8,-9},{8,-5},{-8,-5}});
+        Mesh.Polygon(Center, Unit, FColor(215,174,103), {{-8,6},{6,6},{6,10},{-8,10}});
+        Mesh.Polygon(Center, Unit, Ink, {{-3,-2},{3,-2},{3,-1},{-3,-1}});
+        Mesh.Polygon(Center, Unit, Ink, {{-3,1},{2,1},{2,2},{-3,2}});
+    }
+    else if (Type == EICMinimapMarker::ItemChest)
+    {
+        Mesh.Polygon(Center, Unit, FColor(255,211,112), {{-6,-8},{6,-8},{10,-2},{0,10},{-10,-2}});
+        Mesh.Polygon(Center, Unit, FColor(118,236,236), {{-5,-6},{5,-6},{8,-2},{-8,-2}});
+        Mesh.Polygon(Center, Unit, FColor(27,133,188), {{-8,-1},{0,8},{-3,-1}});
+        Mesh.Polygon(Center, Unit, FColor(59,201,220), {{-3,-1},{0,8},{3,-1}});
+        Mesh.Polygon(Center, Unit, FColor(15,91,151), {{3,-1},{0,8},{8,-1}});
+        Mesh.Polygon(Center, Unit, Paper, {{-5,-6},{-1,-6},{-3,-3}});
+    }
+    else
+    {
+        Mesh.Polygon(Center, Unit, FColor(176,119,242), {{-11,-7},{0,-4},{0,10},{-11,7}});
+        Mesh.Polygon(Center, Unit, FColor(128,89,208), {{0,-4},{11,-7},{11,7},{0,10}});
+        Mesh.Polygon(Center, Unit, Paper, {{-9,-7},{-1,-4},{-1,7},{-9,5}});
+        Mesh.Polygon(Center, Unit, FColor(230,218,201), {{1,-4},{9,-7},{9,5},{1,7}});
+        Mesh.Polygon(Center, Unit, FColor(130,105,168), {{-7,-2},{-3,-1},{-3,0},{-7,-1}});
+        Mesh.Polygon(Center, Unit, FColor(130,105,168), {{3,-1},{7,-2},{7,-1},{3,0}});
+    }
+}
+
 void DrawCenteredText(FSlateWindowElementList& Elements, int32 Layer, const FGeometry& Geometry,
     FVector2D Center, const FText& Text, const FSlateFontInfo& Font, FLinearColor Color)
 {
@@ -199,6 +233,11 @@ int32 ICMinimapPaint::Draw(const FGeometry& Geometry, FSlateWindowElementList& E
             Symbols.Polygon(Position, Unit, FColor(36, 25, 17), {{0, 1}, {-7, -9}, {0, -16}, {7, -9}});
             Symbols.Disk(*QuestLabel, 9.2 * Unit, FColor(36, 25, 17), 2);
             Symbols.Disk(*QuestLabel, 7.7 * Unit, FColor(255, 209, 111), 2);
+            break;
+        case EICMinimapMarker::RecipeChest:
+        case EICMinimapMarker::ItemChest:
+        case EICMinimapMarker::GrowthChest:
+            DrawTreasure(Symbols, Position, Unit, Marker.Type);
             break;
         }
     }

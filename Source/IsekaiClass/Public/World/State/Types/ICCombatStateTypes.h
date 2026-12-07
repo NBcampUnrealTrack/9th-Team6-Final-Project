@@ -18,6 +18,13 @@ struct FICActiveEffectState
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) double NextTickPlaySecond = 0;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) double RemainingShield = 0;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) TMap<FName, double> CapturedMagnitudes;
+    /** Food preparation captures this once; later buff changes cannot alter the meal. */
+    double ModifierPotency() const
+    {
+        const double* Value=CapturedMagnitudes.Find(TEXT("ItemPotency"));
+        return Value&&FMath::IsFinite(*Value)?FMath::Clamp(*Value,1.,1.25):1.;
+    }
+    double ScaleMultiplier(double Base) const { return FMath::Max(.01,1.+(Base-1.)*ModifierPotency()); }
 };
 
 USTRUCT(BlueprintType)

@@ -8,6 +8,7 @@
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "UI/Framework/ICText.h"
+#include "World/ICAtlasCatalog.h"
 #include "Algo/Count.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
@@ -332,7 +333,18 @@ FText UICCodexSubsystem::SkillDescription(FName ID) const
 }
 FText UICCodexSubsystem::RecipeDescription(FName ID) const
 {
-    FICDefinitionResult R;const auto* Row=Definitions()->Find<FICRecipeRow>(ID,R);if(!Row||!IsRecipeKnown(ID))return FText::GetEmpty();
+    FICDefinitionResult R;const auto* Row=Definitions()->Find<FICRecipeRow>(ID,R);if(!Row)return FText::GetEmpty();
+    if(!IsRecipeKnown(ID))
+    {
+        for(FName RegionID:ICAtlas::RegionIDs())for(FName ChestID:ICAtlas::ChestIDs(RegionID))
+        {
+            const auto* Chest=ICAtlas::Chest(ChestID);
+            const auto* Reward=Chest?ICAtlas::ChestReward(Chest->RewardID):nullptr;
+            if(Reward&&Reward->UnlockRecipeIDs.Contains(ID))
+                return ICText::FormatText(TEXT("TreasureRecipeSource"),ICAtlas::Region(RegionID)->GetDisplayName());
+        }
+        return ICText::Get(TEXT("TreasureRecipeLocked"));
+    }
     auto Ingredients=Row->Ingredients,Results=Row->Results;auto Tools=Row->Tools;double Duration=Row->WorkDurationPlaySeconds,SP=Row->SPCost;
     if(const auto* Production=Definitions()->Find<FICProductionRow>(Row->ProductionID,R))
     {if(Ingredients.IsEmpty()&&Row->IngredientGroups.IsEmpty())for(const auto& M:Production->Materials)Ingredients.Add(M.Item);if(Results.IsEmpty())Results=Production->Results;if(Tools.IsEmpty())Tools=Production->Tools;}

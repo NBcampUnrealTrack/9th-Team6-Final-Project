@@ -146,7 +146,7 @@ float UICAbilitySystemComponent::GetMovementCooldownProgress() const
 void UICAbilitySystemComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Function)
 {
     IC_TRACE_FUNCTION(); Super::TickComponent(DeltaTime, TickType, Function); if (!bReady || bRestoring) return;
-    const double Now = PlaySecond(); if (Now > LastTickAt) { AdvanceEffects(Now); SyncCooldownEffects(); AdvanceAction(Now); LastTickAt = Now; }
+    const double Now = PlaySecond(); if (Now > LastTickAt) { AdvanceEffects(Now); SyncCooldownEffects(); AdvanceSkillMovement(Now); AdvanceAction(Now); LastTickAt = Now; }
     if (Now >= StaggerUntil) SetLooseGameplayTagCount(ICTags::Staggered, 0);
     if (Combat->GetHealth() <= 0)
     {
@@ -161,6 +161,7 @@ void UICAbilitySystemComponent::ResetExecutionForLoad()
 {
     IC_TRACE_FUNCTION();CancelAction();SetGuarding(false);RecentCombatAt=-100;DodgeReadyAt=StaggerReadyAt=StaggerUntil=0;
     MovementCooldownDuration=MovementDuration=MovementDistance=MovementAlpha=0;
+    SkillMovementStarted=SkillMovementDuration=SkillMovementDistance=SkillMovementAlpha=0;
     DodgeInvulnerableUntil=0;
     DodgeMovementCurve.Reset();
     ComboIndex=0;ComboReadyUntil=BufferedAttackUntil=0;SetLooseGameplayTagCount(ICTags::Staggered,0);

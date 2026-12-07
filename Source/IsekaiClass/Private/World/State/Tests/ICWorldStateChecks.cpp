@@ -275,7 +275,14 @@ bool FICSchemaInvariantCheck::RunTest(const FString& Parameters)
     FICWorldState S=PlayerWorld();TestTrue(TEXT("Initial character/resources unchanged"),UICWorldStateSubsystem::ValidateState(S));
     TestEqual(TEXT("Storage capacity forty"),S.Inventory.Storage.FindChecked(TEXT("PlayerHome")).Slots.Num(),40);
     TestTrue(TEXT("R08 NPC ID allowed"),UICWorldStateSubsystem::IsCharacterIdValid(TEXT("NPC_R08_001")));
-    TestFalse(TEXT("R09 NPC ID rejected"),UICWorldStateSubsystem::IsCharacterIdValid(TEXT("NPC_R09_001")));
+    for (int32 Region=1; Region<=17; ++Region)
+        TestTrue(TEXT("Every authored region supports fresh resident IDs"),UICWorldStateSubsystem::IsCharacterIdValid(
+            FName(*FString::Printf(TEXT("NPC_R%02d_201"),Region))));
+    TestFalse(TEXT("Unknown R18 is rejected; epilogue residents belong to R05"),UICWorldStateSubsystem::IsCharacterIdValid(TEXT("NPC_R18_001")));
+    TestFalse(TEXT("Zero serial is rejected"),UICWorldStateSubsystem::IsCharacterIdValid(TEXT("NPC_R05_000")));
+    FICCharacterState Fresh;Fresh.CharacterId=TEXT("NPC_R14_201");Fresh.Kind=EICCharacterKind::Recruitable;
+    auto WithFresh=S;WithFresh.Characters.Add(Fresh.CharacterId,Fresh);
+    TestTrue(TEXT("An ID suffix no longer overrides its explicit recruitable role"),UICWorldStateSubsystem::ValidateState(WithFresh));
     auto Bad=S;Bad.Characters.FindChecked(UICWorldStateSubsystem::PlayerId()).SPDrainElapsedPlaySeconds=10;
     TestFalse(TEXT("Invalid SP partial interval rejected"),UICWorldStateSubsystem::ValidateState(Bad));
     Bad=S;Bad.CompletedTransactionIDs.Add(FGuid());TestFalse(TEXT("Invalid receipt rejected"),UICWorldStateSubsystem::ValidateState(Bad));

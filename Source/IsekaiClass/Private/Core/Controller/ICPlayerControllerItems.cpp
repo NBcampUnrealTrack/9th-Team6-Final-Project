@@ -1,5 +1,6 @@
 ﻿#include "Core/Controller/ICPlayerController.h"
 #include "Life/Production/ICAtlasAchievementLibrary.h"
+#include "Quest/ICFinalTrial.h"
 #include "Life/Production/ICConstructionCapacity.h"
 #include "Audio/ICBGMSubsystem.h"
 #include "Inventory/Actors/ICChestPresentationComponent.h"
@@ -230,6 +231,7 @@ void AICPlayerController::PlayerDied()
     if(bDead)return;
     UE_LOG(LogICCore, Log, TEXT("[Player.Died] Controller=%s"),*GetNameSafe(this));
     bDead=true;bExitAfterSave=false;bQuitAfterWrite=false;
+    if (auto* Trial = GetGameInstance()->GetSubsystem<UICFinalTrialSubsystem>(); Trial && Trial->OnPlayerDefeated(this)) return;
     if(auto* Audio=GetWorld()->GetSubsystem<UICBGMSubsystem>())Audio->SilenceForDeath();
     LoadReturnMenu=SaveReturnMenu=TEXT("Death");
     SetMenu(TEXT("Death"));ShowLocalized(ICText::Get(TEXT("Native_2a469f1dc6da")));

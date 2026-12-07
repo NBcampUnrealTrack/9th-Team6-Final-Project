@@ -1,4 +1,5 @@
 #include "UI/Map/ICMapWidget.h"
+#include "World/ICTreasureChest.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "Engine/LocalPlayer.h"
 #include "UI/Map/ICMapTextureImage.h"
@@ -213,7 +214,8 @@ void UICMapWidget::MountAtlasView()
 {
     if (bMinimap || bVillageMap || AtlasView || !GetOwningPlayer()) return;
     const bool bAtlasSource = ICAtlas::RegionForWarp(SourcePortal) != nullptr;
-    if (!bAtlasSource && (!SourcePortal.IsNone() || UGameplayStatics::GetCurrentLevelName(this, true) != TEXT("L_NewOpenWorld"))) return;
+    const FString WorldName = UGameplayStatics::GetCurrentLevelName(this, true);
+    if (!bAtlasSource && (!SourcePortal.IsNone() || (WorldName != TEXT("L_NewOpenWorld") && WorldName != TEXT("L_NewOpenWorld_WP")))) return;
     auto* Root = Cast<UCanvasPanel>(GetRootWidget());
     if (!Root) return;
     AtlasView = CreateWidget<UICAtlasMapView>(GetOwningPlayer(), UICAtlasMapView::StaticClass());
@@ -244,15 +246,18 @@ void UICMapWidget::RefreshMap()
     if(auto* T=PresentationTable.LoadSynchronous())if(auto* R=T->FindRow<FICMapPresentationRow>(TEXT("Default"),TEXT("Map"),false))Rules=*R;
     const FICMapRow* MapRow=nullptr;
     ActiveLevelMap=NAME_None;
-    const FName LevelName(*UGameplayStatics::GetCurrentLevelName(this,true));
+    FString MapName = UGameplayStatics::GetCurrentLevelName(this,true);
+    if (MapName == TEXT("L_NewOpenWorld_WP")) MapName = TEXT("L_NewOpenWorld");
+    const FName LevelName(*MapName);
     if(auto* T=LevelMapTable.LoadSynchronous())
         if(const auto* R=T->FindRow<FICMapRow>(LevelName,TEXT("Level map"),false);R&&!R->Layers.IsEmpty())
         {MapRow=R;ActiveLevelMap=LevelName;}
     if(!MapRow)if(auto* T=MapTable.LoadSynchronous())MapRow=T->FindRow<FICMapRow>(Rules.MapID,TEXT("Map"),false);
-    Layer=FICMapLayerDefinition();MapTexture=nullptr;MapMinimumZoom=1.;MapMaximumZoom=4.;
+    Layer=FICMapLayerDefinition();TerrainLayers.Reset();MapTexture=nullptr;MapMinimumZoom=1.;MapMaximumZoom=4.;
     if(MapRow&&!MapRow->Layers.IsEmpty())
     {
         Layer=MapRow->Layers[0];MapTexture=Layer.MapTexture.LoadSynchronous();
+        if(bMinimap)TerrainLayers=MapRow->Layers;
         MapMinimumZoom=FMath::Max(1.,MapRow->MinimumZoom);MapMaximumZoom=FMath::Max(MapMinimumZoom,MapRow->MaximumZoom);
     }
     const bool bLegacyPortalList = !bMinimap && !bVillageMap && !SourcePortal.IsNone() && !ICAtlas::RegionForWarp(SourcePortal);
@@ -290,8 +295,13 @@ void UICMapWidget::RefreshMap()
 void UICMapWidget::RefreshMinimapMonsters()
 {
     Monsters.Reset();
+    TreasureChests.Reset();
     if (UWorld* World = GetWorld())
+    {
         for (TActorIterator<AICEnemyBase> It(World); It; ++It) Monsters.Add(*It);
+        for (TActorIterator<AICTreasureChest> It(World); It; ++It)
+            if (ICAtlas::Chest(It->ChestID)) TreasureChests.Add(*It);
+    }
 }
 bool UICMapWidget::IsAutomaticBuildingMeshPath(const FString& AssetPath)
 {
@@ -496,17 +506,43 @@ void UICMapWidget::RefreshVisuals(const FGeometry& G)
         }
     }
 }
+int32 UICMapWidget::FindTerrainLayer(const TArray<FICMapLayerDefinition>& Layers, FVector2D Position, double ViewWidthCm)
+{
+    int32 Best = INDEX_NONE;
+    double BestArea = TNumericLimits<double>::Max(), BestDistance = TNumericLimits<double>::Max();
+    // Require the whole circular view to fit. The world overview covers gaps and
+    // border crossings, while the smaller regional captures retain local detail.
+    const double Radius = ViewWidthCm * .5;
+    for (int32 I = 0; I < Layers.Num(); ++I)
+    {
+        const auto& Candidate = Layers[I];
+        if (Candidate.MapTexture.IsNull() || Position.X-Radius < Candidate.WorldBoundsMinCm.X
+            || Position.Y-Radius < Candidate.WorldBoundsMinCm.Y || Position.X+Radius > Candidate.WorldBoundsMaxCm.X
+            || Position.Y+Radius > Candidate.WorldBoundsMaxCm.Y) continue;
+        const double Area = Candidate.WorldCmPerUV.X * Candidate.WorldCmPerUV.Y;
+        const double Distance = FVector2D::DistSquared(Position, (Candidate.WorldBoundsMinCm + Candidate.WorldBoundsMaxCm) * .5);
+        if (Area < BestArea || (FMath::IsNearlyEqual(Area,BestArea) && Distance < BestDistance))
+        { Best=I; BestArea=Area; BestDistance=Distance; }
+    }
+    return Best == INDEX_NONE && !Layers.IsEmpty() ? 0 : Best;
+}
+
 void UICMapWidget::RefreshMinimap()
 {
     auto* Image = Cast<UICMapTextureImage>(GetWidgetFromName(TEXT("IMG_Map")));
     if (!Image) return;
-    Image->SetTexture(MapTexture);
-
-    FICMinimapView View;
     const double Zoom = FMath::Clamp(double(MinimapZoom), MapMinimumZoom, MapMaximumZoom);
-    View.WidthCm = FMath::Max(1., FMath::Min3(65000., Layer.WorldCmPerUV.X, Layer.WorldCmPerUV.Y)) / Zoom;
     const auto* PC = GetOwningPlayer();
     const auto* Player = PC ? Cast<AICPlayerCharacter>(PC->GetPawn()) : nullptr;
+    if (Player && !TerrainLayers.IsEmpty())
+    {
+        const int32 Index=FindTerrainLayer(TerrainLayers,FVector2D(Player->GetActorLocation()),65000./Zoom);
+        if(TerrainLayers.IsValidIndex(Index) && Layer.MapTexture!=TerrainLayers[Index].MapTexture)
+        {Layer=TerrainLayers[Index];MapTexture=Layer.MapTexture.LoadSynchronous();}
+    }
+    Image->SetTexture(MapTexture);
+    FICMinimapView View;
+    View.WidthCm = FMath::Max(1., FMath::Min3(65000., Layer.WorldCmPerUV.X, Layer.WorldCmPerUV.Y)) / Zoom;
     if (Player)
     {
         const FVector Location = Player->GetActorLocation();
@@ -528,6 +564,14 @@ void UICMapWidget::RefreshMinimap()
             if (!Enemy || !Enemy->GetICAbilitySystem() || !Enemy->GetICAbilitySystem()->IsAlive()) continue;
             const bool bBoss = Enemy->GetMonsterDefinition().Kind != EICMonsterKind::Normal;
             AddMarker(Enemy->GetActorLocation(), bBoss ? EICMinimapMarker::Boss : EICMinimapMarker::Monster, bBoss ? .435 : .475);
+        }
+        for (const auto& Entry : TreasureChests)
+        {
+            const auto* Chest = Cast<AICTreasureChest>(Entry.Get());
+            if (!Chest || Chest->IsOpened() || Chest->IsHidden()) continue;
+            const auto Type = Chest->GetTreasureType();
+            AddMarker(Chest->GetActorLocation(), Type == EICTreasureType::B ? EICMinimapMarker::RecipeChest :
+                Type == EICTreasureType::A ? EICMinimapMarker::ItemChest : EICMinimapMarker::GrowthChest, .435);
         }
         if (Player->QuestGuide)
             if (const auto& Target = Player->QuestGuide->GetGuidedTargetLocation(); Target)

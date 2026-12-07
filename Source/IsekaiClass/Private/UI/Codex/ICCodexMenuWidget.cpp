@@ -119,7 +119,7 @@ FText TreasureProgress(const FICWorldState& State, FName RegionID, const TArray<
 {
     int32 Count = 0;
     for (FName ID : IDs) Count += State.Codex.OpenedTreasureIDs.Contains(ID);
-    const FText Found = ICAtlas::IsRegionKnown(RegionID, State) ? FText::AsNumber(Count) : Txt(TEXT("?"));
+    const FText Found = FText::AsNumber(Count);
     return FText::Format(NSLOCTEXT("ICTreasure", "Progress", "{0}/{1}"), Found, FText::AsNumber(IDs.Num()));
 }
 }
@@ -406,7 +406,7 @@ void UICCodexMenuWidget::RefreshGrid()
         }
         else if(Category==4){Name=C->CharacterName(Cells[I]);Icon=C->CharacterPortrait(Cells[I]);Progress=FText::Format(NSLOCTEXT("ICCodex","NPCGridAffinity","호감도 {0}"),FText::AsNumber(C->NPCAffinity(Cells[I])));}
         else if(Category==6){if(const auto* Region=ICAtlas::Region(Cells[I]))Name=Region->GetDisplayName();Progress=TreasureProgress(World,Cells[I],ICAtlas::ChestIDs(Cells[I]));}
-        else{if(const auto* Recipe=D->Find<FICRecipeRow>(Cells[I],R)){Unknown=!Recipe->bUnlockedByDefault&&!World.UnlockedRecipeIDs.Contains(Cells[I]);if(!Unknown){Name=C->DefinitionText(Recipe->NameKey,Recipe->ID);auto Results=Recipe->Results;if(Results.IsEmpty())if(const auto* P=D->Find<FICProductionRow>(Recipe->ProductionID,R))Results=P->Results;if(!Results.IsEmpty())if(const auto* Item=D->Find<FICItemRow>(Results[0].ItemID,R))Icon=Item->Icon.LoadSynchronous();}}}
+        else{if(const auto* Recipe=D->Find<FICRecipeRow>(Cells[I],R)){Unknown=false;{Name=C->DefinitionText(Recipe->NameKey,Recipe->ID);auto Results=Recipe->Results;if(Results.IsEmpty())if(const auto* P=D->Find<FICProductionRow>(Recipe->ProductionID,R))Results=P->Results;if(!Results.IsEmpty())if(const auto* Item=D->Find<FICItemRow>(Results[0].ItemID,R))Icon=Item->Icon.LoadSynchronous();}}}
         if((Category==3||Category==5)&&!Unknown&&!Icon)
         {
             if(!RecipeFallback)RecipeFallback=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/SampleUI/MorpheusGUI/textures/Icons/64/t_Scroll_64.t_Scroll_64"));
@@ -422,7 +422,7 @@ bool UICCodexMenuWidget::OpenCell(int32 Index)
     if(Index>=1000&&Index<1004&&Category==0){const auto Equipped=C->EquippedSkills();DetailID=Equipped[Index-1000];if(DetailID.IsNone())return false;EquippedIndex=Index-1000;}
     else{if(!Cells.IsValidIndex(Index))return false;SelectedCell=Index;NavigationArea=2;
         if(Category==1){const auto Pets=C->PetSpecies();if(!Pets.IsValidIndex(Index)||Pets[Index]->ID!=Cells[Index])return false;const int32 Pet=Pets[Index]->PetCodexIndex;if(Pet<1000&&!C->IsPetUnlocked(Pet))return false;DetailPet=Pet;}
-        else{DetailID=Cells[Index];if(DetailID.IsNone()||(Category==0&&!C->IsSkillUnlocked(DetailID))||(Category==2&&!C->HasAcquiredItem(DetailID))||((Category==3||Category==5)&&!C->IsRecipeKnown(DetailID)))return false;}}
+        else{DetailID=Cells[Index];if(DetailID.IsNone()||(Category==0&&!C->IsSkillUnlocked(DetailID))||(Category==2&&!C->HasAcquiredItem(DetailID)))return false;}}
     Popup=1;RefreshDetail();RefreshCodex();NotifyNavigation();return true;
 }
 void UICCodexMenuWidget::RefreshDetail()
@@ -480,8 +480,8 @@ void UICCodexMenuWidget::RefreshDetail()
             const bool Opened=World.Codex.OpenedTreasureIDs.Contains(ID);
             ++Totals[int32(Chest->Type)];
             OpenedTotals[int32(Chest->Type)]+=Opened;
-            Entries.Add(FText::FromString(FString::Printf(TEXT("%02d    %s"),Chest->DisplayOrder,
-                Opened?*ICAtlas::ChestTypeName(Chest->Type).ToString():TEXT("???"))));
+            Entries.Add(ICText::FormatText(TEXT("TreasureCodexEntry"), Chest->DisplayOrder,
+                ICAtlas::ChestTypeName(Chest->Type), ICText::Get(Opened ? TEXT("TreasureFound") : TEXT("TreasureUnopened"))));
             if(!Opened)continue;
             if(const auto* Reward=ICAtlas::ChestReward(Chest->RewardID))
             {
@@ -493,9 +493,9 @@ void UICCodexMenuWidget::RefreshDetail()
                         ICText::FormatText(TEXT("AtlasCodexTreasureRecipe"),C->DefinitionText(Recipe->NameKey,RecipeID))));
             }
         }
-        if(ICAtlas::IsRegionKnown(DetailID,World))
-            Entries.Insert(FText::Format(FText::FromString(TEXT("A  {0}/{1}    B  {2}/{3}    C  {4}/{5}    D  {6}/{7}\n")),
-                OpenedTotals[0],Totals[0],OpenedTotals[1],Totals[1],OpenedTotals[2],Totals[2],OpenedTotals[3],Totals[3]),0);
+        Entries.Insert(ICText::FormatText(TEXT("TreasureCodexTotals"),
+            OpenedTotals[1],Totals[1],OpenedTotals[0],Totals[0],OpenedTotals[3],Totals[3]),0);
+        Icon=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/SampleUI/FantasyIconPack/Textures/Treasure_Chest.Treasure_Chest"));
         Description=FText::Join(FText::FromString(TEXT("\n")),Entries);
     }
     else{if(const auto* Recipe=D->Find<FICRecipeRow>(DetailID,R))Name=C->DefinitionText(Recipe->NameKey,Recipe->ID);Description=C->RecipeDescription(DetailID);}

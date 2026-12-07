@@ -1,6 +1,7 @@
 ﻿#include "Life/World/ICLifeActor.h"
 #include "Life/World/ICFishingCatch.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"
+#include "Life/Production/ICLifeSkillBonuses.h"
 #include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "Life/World/ICLifeTargetSubsystem.h"
 #include "Life/Production/ICGatheringSubsystem.h"
@@ -23,9 +24,25 @@
 #include "UI/Framework/ICText.h"
 #include "Data/Text/ICTextLibrary.h"
 #include "Internationalization/StringTable.h"
+#include "Quest/ICQuestSubsystem.h"
 
 namespace
 {
+void ReportCollectedActivity(UGameInstance* GI, const TArray<FICItemAmount>& Items,
+    EICLifeActivity Activity, const FGuid& Receipt)
+{
+    auto* Quests = GI ? GI->GetSubsystem<UICQuestSubsystem>() : nullptr;
+    if (!Quests) return;
+    TMap<FName, int32> Counts;
+    for (const auto& Item : Items) Counts.FindOrAdd(Item.ItemID) += Item.Count;
+    for (const auto& Item : Counts)
+    {
+        const FGuid Event = FGuid::NewDeterministicGuid(Receipt.ToString() + TEXT(":collect:") + Item.Key.ToString());
+        Quests->ReportObjectiveEvent(EICQuestObjectiveType::Collect, Item.Key, Item.Value,
+            Event, Activity, Item.Key, NAME_None, true);
+    }
+}
+
 bool PayLifeAction(UGameInstance* GI,FICWorldState& Next,const FICProductionRow* Production,FName Track,FText& Failure)
 {
     if(!Production)return false;
@@ -384,6 +401,10 @@ bool AICLifeActor::CompletePlayerAction(AICPlayerController* Controller,FName Cr
     if(Yields.IsEmpty()||!Staging->ApplySnapshot(Next.Inventory))return false;
     auto* Mastery = GI->GetSubsystem<UICLifeMasterySubsystem>();
     if (FMath::FRand() < Mastery->Resolve(Next,TEXT("farm")).ExtraYieldChance) ++Yields[0].Count;
+    const int32 HarvestSeedGrade=int32(HarvestGrade);
+    const auto FarmBonus=FICLifeSkillBonuses::Resolve(Next,D,GI->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond);
+    Yields[0].Count+=FarmBonus.BonusYield(TEXT("farm"),FMath::FRand());
+    HarvestGrade=static_cast<EPlayerItemGrade>(FarmBonus.UpgradeGrade(int32(HarvestGrade),TEXT("farm"),FMath::FRand()));
     for(int32 Index=0;Index<Yields.Num();++Index)
     {
         const auto& Item=Yields[Index];const auto* Definition=D->Find<FICItemRow>(Item.ItemID,R);
@@ -400,10 +421,14 @@ bool AICLifeActor::CompletePlayerAction(AICPlayerController* Controller,FName Cr
     HarvestEvent.Values.Add(TEXT("selfPlanted"),bPlantingPlot?TEXT("true"):TEXT("false"));
     if(FarmWorkDay==INDEX_NONE)UICAtlasAchievementLibrary::Record(Next,HarvestEvent);
     if(FarmWorkDay==INDEX_NONE&&CropDefinition&&!CropDefinition->NextGradeSeedItemID.IsNone()&&Yields.ContainsByPredicate([&](const FICItemAmount& Y){return Y.ItemID==CropDefinition->NextGradeSeedItemID;}))
-    {HarvestEvent.Event=TEXT("seed_upgraded");HarvestEvent.Values.Add(TEXT("fromGrade"),FString::Chr(TEXT("CBASR")[int32(HarvestGrade)]));HarvestEvent.Values.Add(TEXT("toGrade"),FString::Chr(TEXT("CBASR")[FMath::Min(4,int32(HarvestGrade)+1)]));UICAtlasAchievementLibrary::Record(Next,HarvestEvent);}
+    {HarvestEvent.Event=TEXT("seed_upgraded");HarvestEvent.Values.Add(TEXT("fromGrade"),FString::Chr(TEXT("CBASR")[HarvestSeedGrade]));HarvestEvent.Values.Add(TEXT("toGrade"),FString::Chr(TEXT("CBASR")[FMath::Min(4,HarvestSeedGrade+1)]));UICAtlasAchievementLibrary::Record(Next,HarvestEvent);}
     if (FarmWorkDay != INDEX_NONE) Next.Codex.FarmLastWorkDay = FarmWorkDay;
     Next.Inventory=Staging->GetSnapshot();const bool Success=State->CommitGameplayTransaction(Next,FGuid::NewGuid());
-    if(Success)State->OnItemsReceived.Broadcast(Yields);
+    if(Success)
+    {
+        State->OnItemsReceived.Broadcast(Yields);
+        ReportCollectedActivity(GI, Yields, EICLifeActivity::Harvesting, HarvestReceipt);
+    }
     RefreshLife();return Success;
 }
 
@@ -456,6 +481,9 @@ bool AICLifeActor::SelectFishingCatch(AICPlayerController& Controller, FICFishin
         const auto Rank=Mastery->Resolve(State,TEXT("fish"));
         if (Random.FRand()<Rank.ExtraYieldChance) ++Catch.Reward.Count;
         Catch.Grade=UICLifeMasterySubsystem::RollMaterialGrade(Rank,Random.FRand());
+        const auto Bonus=FICLifeSkillBonuses::Resolve(State,Definitions,GI->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond);
+        Catch.Reward.Count+=Bonus.BonusYield(TEXT("fish"),Random.FRand());
+        Catch.Grade=Bonus.UpgradeGrade(Catch.Grade,TEXT("fish"),Random.FRand());
         Catch.Receipt=Receipt;
         return true;
     }
@@ -530,6 +558,7 @@ bool AICLifeActor::GrantFishingCatch(const FICFishingCatch& Catch, FText& Failur
     Next.Inventory=Inventory->GetSnapshot();
     if (!State->CommitGameplayTransaction(Next,Catch.Receipt)) return false;
     State->OnItemsReceived.Broadcast(Received);
+    if (Fish) ReportCollectedActivity(GI, {Catch.Reward}, EICLifeActivity::Fishing, Catch.Receipt);
     return true;
 }
 
@@ -549,8 +578,9 @@ bool AICLifeActor::CompleteResourceGather(AICPlayerController* Controller, FText
     const FName Track = Resource->Activity == EICLifeActivity::Mining ? TEXT("mine") :
         Resource->Activity == EICLifeActivity::Woodcutting ? TEXT("wood") : TEXT("gather");
     if(!PayLifeAction(GI,Next,Definitions->Find<FICProductionRow>(Resource->ProductionID,Result),Track,Failure))return false;
+    const auto SkillBonus=FICLifeSkillBonuses::Resolve(Next,Definitions,Clock->GetClock().PlaySecond);
     const bool bFoundRare = Resource->Activity == EICLifeActivity::Gathering && !Resource->RareYield.ItemID.IsNone()
-        && Resource->RareYield.Count > 0 && FMath::FRand() < Resource->RareChance;
+        && Resource->RareYield.Count > 0 && Resource->RareChance>0 && FMath::FRand() < FMath::Min(1.,Resource->RareChance+SkillBonus.RareYield.FindRef(Track));
     if (bFoundRare && !Resource->bAddRareYield)
     {
         Yields = {Resource->RareYield};
@@ -560,16 +590,20 @@ bool AICLifeActor::CompleteResourceGather(AICPlayerController* Controller, FText
         if (FMath::FRand() < Mastery->Resolve(Next,Track).ExtraYieldChance) ++Yields[0].Count;
         if (bFoundRare) Yields.Add(Resource->RareYield);
     }
+    Yields[0].Count+=SkillBonus.BonusYield(Track,FMath::FRand());
     const auto Rank=Mastery->Resolve(Next,Track);
     const FGuid GatherReceipt=FGuid::NewGuid();
     for(const auto& Item:Yields)
     {
         const auto* Definition=Definitions->Find<FICItemRow>(Item.ItemID,Result);
-        const bool bMaterial=Definition&&Definition->Kind==EPlayerItemKind::Material;
-        const auto Grade=static_cast<EPlayerItemGrade>(bMaterial?UICLifeMasterySubsystem::RollMaterialGrade(Rank,FMath::FRand()):0);
+        // A seed already encodes its crop grade. Resource quality rolls must not
+        // turn a C-grade seed into an A-labelled stack that still plants a C crop.
+        const bool bMaterial=Definition&&Definition->Kind==EPlayerItemKind::Material&&Definition->CropID.IsNone();
+        const auto Grade=static_cast<EPlayerItemGrade>(bMaterial?SkillBonus.UpgradeGrade(UICLifeMasterySubsystem::RollMaterialGrade(Rank,FMath::FRand()),Track,FMath::FRand()):0);
         if(bMaterial ? !Staging->AddGradedMaterial(Item.ItemID,Item.Count,Grade) : !Staging->AddItem(Item.ItemID,Item.Count,false))
         {Failure=ICText::Get(TEXT("Life_BagFull"));return false;}
-        UICAtlasAchievementLibrary::Record(Next,UICAtlasAchievementLibrary::Make(GatherReceipt,TEXT("resource_collected"),DefinitionID,Resource->RegionID,Item.Count,int32(Grade),Clock->GetClock().GameMinute));
+        if(!Definition||Definition->CropID.IsNone())
+            UICAtlasAchievementLibrary::Record(Next,UICAtlasAchievementLibrary::Make(GatherReceipt,TEXT("resource_collected"),DefinitionID,Resource->RegionID,Item.Count,int32(Grade),Clock->GetClock().GameMinute));
     }
     Next.Inventory=Staging->GetSnapshot();
     Next.ResourceReadyAt.Remove(PointKey());
@@ -584,6 +618,7 @@ bool AICLifeActor::CompleteResourceGather(AICPlayerController* Controller, FText
     const bool Success=State->CommitGameplayTransaction(Next,FGuid::NewGuid());
     if (Success)
     {
+        ReportCollectedActivity(GI, Yields, Resource->Activity, GatherReceipt);
         if (Resource->Activity == EICLifeActivity::Woodcutting && Controller->GetPawn())
             StartTreeFall(Controller->GetPawn()->GetActorLocation());
         if (Resource->Activity == EICLifeActivity::Mining)

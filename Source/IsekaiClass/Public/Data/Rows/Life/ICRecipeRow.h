@@ -31,6 +31,8 @@ struct ISEKAICLASS_API FICRecipeRow : public FPlayerRecipeDefinition
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FName MasteryTrack;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bCollectAtStation = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bExperimental = false;
+    /** Authored recipes require a chest/quest reward even when ingredients are entered manually. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bRequiresRecipeDiscovery = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1",ClampMax="3")) int32 StationTier = 1;
     /** Zero preserves the mastery-track default; positive values award XP for this recipe. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) int32 CompletionMasteryXP = 0;

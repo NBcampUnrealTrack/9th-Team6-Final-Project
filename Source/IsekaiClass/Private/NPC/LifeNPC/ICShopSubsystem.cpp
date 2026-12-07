@@ -9,6 +9,7 @@
 #include "Data/Rows/NPC/ICShopRow.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Inventory/Types/ICGradePricing.h"
+#include "Life/Production/ICLifeSkillBonuses.h"
 #include "Time/ICTimeSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -29,7 +30,7 @@ TMap<FGuid,int32> Reservations(const FICWorldState& State)
     return Counts;
 }
 
-bool SelectSale(FICWorldState& State,const FICItemRow& Item,FName ItemID,int32 Count,int64& Total)
+bool SelectSale(FICWorldState& State,const FICItemRow& Item,FName ItemID,int32 Count,int64& Total,double Multiplier=1.)
 {
     Total=0;if(Count<=0||!Item.bCanSell||Item.SellPrice<=0||Item.Kind==EPlayerItemKind::Quest)return false;
     const auto Reserved=Reservations(State);TArray<int32> Slots;
@@ -47,7 +48,7 @@ bool SelectSale(FICWorldState& State,const FICItemRow& Item,FName ItemID,int32 C
         const int32 Take=FMath::Min(Remaining,FMath::Max(0,Slot.Count-Reserved.FindRef(Slot.InstanceID)));
         const int32 Price=(Item.Kind==EPlayerItemKind::Material || Item.Kind==EPlayerItemKind::Equipment || Item.bAtlasFood) && Item.CropID.IsNone()
             ? ICGradePricing::MaterialSalePrice(Item.SellPrice,Slot.Grade) : Item.SellPrice;
-        Total+=int64(Price)*Take;Slot.Count-=Take;Remaining-=Take;
+        Total+=int64(FMath::FloorToDouble(Price*FMath::Clamp(Multiplier,1.,1.15)))*Take;Slot.Count-=Take;Remaining-=Take;
         if(Slot.Count==0)Slot=FPlayerItemInstance();
         if(Remaining==0)return true;
     }
@@ -64,7 +65,9 @@ bool UICShopSubsystem::GetSellQuote(AICPlayerController* Player,FName ItemID,int
 {
     Total=0;auto* Inventory=Player?Player->GetInventory():nullptr;auto* State=Player?Player->GetWorldState():nullptr;
     const auto* Item=Inventory?Inventory->Find(ItemID):nullptr;if(!State||!Item)return false;
-    auto Snapshot=State->ExportState();return ICShopCart::SelectSale(Snapshot,*Item,ItemID,Count,Total);
+    auto Snapshot=State->ExportState();
+    const auto Bonus=FICLifeSkillBonuses::Resolve(Snapshot,Inventory->GetDefinitions(),GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond);
+    return ICShopCart::SelectSale(Snapshot,*Item,ItemID,Count,Total,Bonus.Sell);
 }
 bool UICShopSubsystem::Checkout(AICPlayerController* Player,FName ServiceID,const TArray<FICItemAmount>& Cart,bool bSell,FText& Reason)
 {
@@ -74,6 +77,7 @@ bool UICShopSubsystem::Checkout(AICPlayerController* Player,FName ServiceID,cons
     TArray<FICShopOffer> Offers;FString Failure;if(!GetOffers(ServiceID,Offers,Failure)){Reason=FText::FromString(Failure);return false;}
     if(!State->FlushParticipants())return Fail(TEXT("현재 상태를 확인할 수 없습니다."));
     auto Next=State->ExportState();TMap<FName,int64> Counts;int64 Total=0;
+    const auto Bonus=FICLifeSkillBonuses::Resolve(Next,Inventory->GetDefinitions(),GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond);
     for(const auto& Line:Cart){if(Line.ItemID.IsNone()||Line.Count<=0||Line.Count>999)return Fail(TEXT("수량을 확인하세요."));Counts.FindOrAdd(Line.ItemID)+=Line.Count;}
     auto* Staging=NewObject<UICInventoryComponent>();Staging->BeginStaging(Inventory->GetDefinitions(),Next.Job);if(!Staging->ApplySnapshot(Next.Inventory))return false;
     for(const auto& Line:Counts)
@@ -81,7 +85,7 @@ bool UICShopSubsystem::Checkout(AICPlayerController* Player,FName ServiceID,cons
         const auto* Item=Inventory->Find(Line.Key);if(!Item||Line.Value>999)return Fail(TEXT("아이템 또는 수량을 확인하세요."));
         if(bSell)
         {
-            int64 Quote=0;if(!ICShopCart::SelectSale(Next,*Item,Line.Key,static_cast<int32>(Line.Value),Quote))return Fail(TEXT("판매할 수 없는 아이템이거나 수량이 부족합니다."));
+            int64 Quote=0;if(!ICShopCart::SelectSale(Next,*Item,Line.Key,static_cast<int32>(Line.Value),Quote,Bonus.Sell))return Fail(TEXT("판매할 수 없는 아이템이거나 수량이 부족합니다."));
             Total+=Quote;
         }
         else
@@ -165,6 +169,7 @@ bool UICShopSubsystem::GetOffers(FName ServiceID,TArray<FICShopOffer>& Offers,FS
     Entries.StableSort([](const FICShopEntry& A,const FICShopEntry& B){return A.DisplayOrder<B.DisplayOrder;});
     const double Ratio=DiscountRatioFor(*Service);
     const auto Snapshot=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
+    const auto Bonus=FICLifeSkillBonuses::Resolve(Snapshot,D,GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond);
     for(const auto& Entry:Entries)
     {
         if(!ICShopCart::EntryUnlocked(Entry,Snapshot))continue;
@@ -172,8 +177,10 @@ bool UICShopSubsystem::GetOffers(FName ServiceID,TArray<FICShopOffer>& Offers,FS
         if(!Item||Item->BuyPrice<=0)
         {UE_LOG(LogICData,Warning,TEXT("[Shop.EntrySkipped] Service=%s Item=%s Reason=아이템 정의가 없거나 BuyPrice가 0 이하입니다."),*ServiceID.ToString(),*Entry.ItemID.ToString());continue;}
         FICShopOffer Offer;Offer.ItemID=Entry.ItemID;Offer.BasePrice=Item->BuyPrice;
-        Offer.FinalPrice=FMath::Max(1,FMath::FloorToInt(Item->BuyPrice*(1.-Ratio)));
-        Offer.SellPrice=Item->bCanSell?FMath::Max(0,Item->SellPrice):0;Offer.DiscountRatio=float(Ratio);
+        const int32 BaseSale=Item->bCanSell?((Item->Kind==EPlayerItemKind::Material||Item->Kind==EPlayerItemKind::Equipment||Item->bAtlasFood)&&Item->CropID.IsNone()?ICGradePricing::MaterialSalePrice(Item->SellPrice,int32(Item->DefaultGrade)):Item->SellPrice):0;
+        Offer.FinalPrice=Bonus.PurchasePrice(Item->BuyPrice,BaseSale,Ratio);
+        Offer.SellPrice=FMath::Max(0,FMath::FloorToInt(BaseSale*Bonus.Sell));
+        Offer.DiscountRatio=FMath::Clamp(1.f-float(Offer.FinalPrice)/Offer.BasePrice,0.f,1.f);
         Offers.Add(Offer);
     }
     return true;

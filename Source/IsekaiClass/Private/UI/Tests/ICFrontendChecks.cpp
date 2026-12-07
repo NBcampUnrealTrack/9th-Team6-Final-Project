@@ -47,37 +47,31 @@ bool FICCreationRewardCheck::RunTest(const FString& Parameters)
     auto* Flow = NewObject<UICGameFlowSubsystem>(GI);
     auto* Definitions = NewObject<UICDefinitionSubsystem>(GI);
     Definitions->ConfigureCatalog(GetDefault<UICDefinitionSettings>()->Catalog.LoadSynchronous());
-    const EICWeaponFamily Families[] = {EICWeaponFamily::Sword, EICWeaponFamily::Bow, EICWeaponFamily::Staff,
-                                        EICWeaponFamily::Wand};
-    const FName StartingNPCs[]={TEXT("NPC_R01_002"),TEXT("NPC_R01_004"),TEXT("NPC_R01_001"),TEXT("NPC_R01_003")};
-    for (int32 I = 0; I < 4; ++I)
+    const EICWeaponFamily Families[] = {EICWeaponFamily::Sword, EICWeaponFamily::Bow, EICWeaponFamily::Wand, EICWeaponFamily::Staff};
+    const FName NPCs[]={TEXT("NPC_R01_008"),TEXT("NPC_R01_007"),TEXT("NPC_R01_003"),TEXT("NPC_R01_001")};
+    const int32 Jobs[]={0,1,3,2};
+    for(int32 A=0;A<4;++A)for(int32 B=0;B<4;++B)for(int32 C=0;C<4;++C)
     {
-        const auto* Row = Flow->FindOption(3, I);
-        if (!TestNotNull(TEXT("Music choice exists"), Row))
-            continue;
-        TestFalse(TEXT("Weapon configured"), Row->WeaponItemID.IsNone());
-        TestFalse(TEXT("Skill configured"), Row->SkillID.IsNone());
-        TestEqual(TEXT("Approved music NPC mapping"),Row->NPCID,StartingNPCs[I]);
-        FICDefinitionResult Result;
-        const auto* Skill = Definitions->Find<FICSkillRow>(Row->SkillID, Result);
-        const auto* Item = Definitions->Find<FICItemRow>(Row->WeaponItemID, Result);
-        const auto* Equipment = Item ? Definitions->Find<FICEquipmentRow>(Item->EquipmentID, Result) : nullptr;
-        if (TestNotNull(TEXT("Starting skill resolves in actual catalog"), Skill))
-        {
-            TestEqual(TEXT("Skill family matches choice"), Skill->RequiredWeaponFamily, Families[I]);
-            TestFalse(TEXT("Starting skill has an effect"), Skill->Hits.IsEmpty());
-            TestEqual(TEXT("Starting skill is the chosen NPC unique skill"),Skill->NPCID,Row->NPCID);
-        }
-        if (TestNotNull(TEXT("Starting weapon resolves in actual catalog"), Equipment))
-            TestEqual(TEXT("Weapon family matches choice"), Equipment->WeaponFamily, Families[I]);
-        TestTrue(TEXT("Temporary NPC reward explicitly marked"), Row->bTestReward || !Row->NPCID.IsNone());
-        TestFalse(TEXT("Visible label present"), Row->Label.IsEmpty());
-        const auto* Happy = Flow->FindOption(4, I);
-        if (TestNotNull(TEXT("Happiness choice exists"), Happy))
-            TestTrue(TEXT("Happiness has no gameplay reward"), Happy->NPCID.IsNone() && Happy->WeaponItemID.IsNone() &&
-                                                                   Happy->SkillID.IsNone() &&
-                                                                   Happy->RecipeID.IsNone() && Happy->CodexID.IsNone());
+        FICCreationAnswers Answers;Answers.Name=TEXT("퀴즈검증");Answers.Gender=0;
+        Answers.Story=A;Answers.Music=B;Answers.Happiness=C;Flow->SetAnswers(Answers);
+        const int32 Score=int32(A==1)+int32(B==3)+int32(C==0);
+        TestEqual(TEXT("All 64 answer combinations count the actual math answers"),Flow->GetCorrectAnswerCount(),Score);
+        TestEqual(TEXT("Score determines the class independently of the second answer"),Flow->GetStartingJob(),Jobs[Score]);
+        const auto* Row=Flow->FindStartingResult();
+        if(!TestNotNull(TEXT("A score result exists"),Row))continue;
+        TestEqual(TEXT("The approved class mentor receives affinity"),Row->NPCID,NPCs[Score]);
+        TestEqual(TEXT("Initial affinity bonus remains 300"),Row->AffinityBonus,300);
+        FICDefinitionResult Lookup;
+        const auto* Skill=Definitions->Find<FICSkillRow>(Row->SkillID,Lookup);
+        const auto* Item=Definitions->Find<FICItemRow>(Row->WeaponItemID,Lookup);
+        const auto* Gear=Item?Definitions->Find<FICEquipmentRow>(Item->EquipmentID,Lookup):nullptr;
+        if(TestNotNull(TEXT("Starting weapon resolves"),Gear))TestEqual(TEXT("Weapon agrees with scored class"),Gear->WeaponFamily,Families[Score]);
+        if(TestNotNull(TEXT("Starting skill resolves"),Skill))
+        {TestEqual(TEXT("Skill agrees with scored class"),Skill->RequiredWeaponFamily,Families[Score]);TestEqual(TEXT("Skill belongs to the affinity mentor"),Skill->NPCID,Row->NPCID);}
     }
+    Flow->SetAnswers(FICCreationAnswers());
+    TestEqual(TEXT("Incomplete answers cannot resolve a class"),Flow->GetStartingJob(),INDEX_NONE);
+    TestNull(TEXT("Incomplete answers do not grant a reward"),Flow->FindStartingResult());
     return !HasAnyErrors();
 }
 
@@ -466,7 +460,7 @@ public:
             }
             else
             {
-                const int32 Answers[] = {0, 1, 2, 2, 3};
+                const int32 Answers[] = {0, 1, 1, 3, 0};
                 const int32 Choice = Answers[Question];
                 for (int32 I = 0; I < (Question == 1 ? 2 : 4); ++I)
                 {
@@ -523,10 +517,10 @@ public:
             Test->TestTrue(TEXT("Playable pawn possessed"), PC->GetPawn() != nullptr);
             Test->TestTrue(TEXT("Gameplay input unlocked"), PC->Menu.IsEmpty() && !World->IsPaused());
             const auto Snapshot = PC->GetWorldState()->ExportState();
-            Test->TestEqual(TEXT("Answers survive map travel"), Snapshot.CreationAnswers.Music, 2);
+            Test->TestEqual(TEXT("Answers survive map travel"), Snapshot.CreationAnswers.Music, 3);
             Test->TestEqual(TEXT("Gender follows answer"), PC->Preset, 1);
-            Test->TestEqual(TEXT("No NPC fabricated for unconfigured choice"), Snapshot.CreationAnswers.Story, 2);
-            Test->TestEqual(TEXT("Staff granted by music choice"), PC->GetInventory()->GetSelectedWeaponFamily(),
+            Test->TestEqual(TEXT("No NPC fabricated for unconfigured choice"), Snapshot.CreationAnswers.Story, 1);
+            Test->TestEqual(TEXT("Three correct answers grant the mage staff"), PC->GetInventory()->GetSelectedWeaponFamily(),
                             EICWeaponFamily::Staff);
             Test->TestEqual(TEXT("New game starts with empty hands"), PC->GetInventory()->GetEquippedWeaponFamily(),
                             EICWeaponFamily::None);
@@ -589,7 +583,7 @@ public:
             Test->TestFalse(TEXT("Cursor returns to gameplay"), PC->bShowMouseCursor);
             Test->TestTrue(TEXT("Initial save loads through save service"), PC->GetSaves()->LoadSlot(0));
             Test->TestEqual(TEXT("Questionnaire retained on load"),
-                            PC->GetWorldState()->ExportState().CreationAnswers.Happiness, 3);
+                            PC->GetWorldState()->ExportState().CreationAnswers.Happiness, 0);
             Flow->ReturnToTitle(PC);
             NextStage(4);
             return false;

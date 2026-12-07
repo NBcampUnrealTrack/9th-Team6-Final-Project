@@ -180,6 +180,7 @@ FICCombatResult UICAbilitySystemComponent::RequestAction(FName Action,FName Skil
         const auto* Row=Definitions()?Definitions()->Find<FICSkillRow>(SkillID,R):nullptr;
         if(!Row){Result.Reason=R.Reason;return Result;}
         Skill=*Row;
+        if(Skill.TargetRules.Target==EICCombatTarget::Self)TargetActor=Cast<AICCharacterBase>(GetAvatarActor());
         if (!Target && Skill.IsPartySupport() && Skill.Purpose != EICSkillPurpose::Revive)
             TargetActor = Cast<AICCharacterBase>(GetAvatarActor());
         if (!Target && Skill.IsPartySupport() && Skill.Purpose == EICSkillPurpose::Revive)
@@ -213,7 +214,7 @@ bool UICAbilitySystemComponent::ValidateAction(FString& Reason) const
         if(!Combat||Combat->GetMana()<Skill.MPCost){Reason=ICText::Get(TEXT("Native_6d37f45c924e")).ToString();return false;}
         auto* Target=TargetActor.Get();auto* ASC=Target?Target->GetICAbilitySystem():nullptr;
         if(Skill.TargetRules.bRequiresTarget&&!ASC){Reason=ICText::Get(TEXT("Native_d595b8878bc4")).ToString();return false;}
-        const bool bGroupSupport = Skill.IsPartySupport() &&
+        const bool bGroupSupport = Skill.IsPartySupport() && Skill.TargetRules.Target==EICCombatTarget::LivingParty &&
             (Runtime.Kind == EICCharacterKind::Player || (Runtime.Mode == EICCharacterMode::Companion && Runtime.PartySlot >= 0));
         if(ASC && !bGroupSupport)
         {
@@ -488,11 +489,11 @@ void UICAbilitySystemComponent::SetGuarding(bool Guarding)
 void UICAbilitySystemComponent::ClearActionTags()
 { IC_TRACE_FUNCTION();SetLooseGameplayTagCount(ICTags::Attacking,0);SetLooseGameplayTagCount(ICTags::Casting,0);SetLooseGameplayTagCount(ICTags::Dodging,0);SetLooseGameplayTagCount(ICTags::Invulnerable,0); }
 void UICAbilitySystemComponent::CancelAction()
-{ IC_TRACE_FUNCTION();ClearBufferedInput();if(RunningAbility)RunningAbility->Finish(true);else ClearActionTags(); }
+{ IC_TRACE_FUNCTION();SkillMovementDuration=0;ClearBufferedInput();if(RunningAbility)RunningAbility->Finish(true);else ClearActionTags(); }
 void UICAbilitySystemComponent::EndCurrentAction(bool Cancelled)
 {
     IC_TRACE_FUNCTION();if(bEnding||!CurrentID.IsValid())return;TGuardValue<bool> Guard(bEnding,true);
-    if(Cancelled)ClearBufferedInput();
+    if(Cancelled){SkillMovementDuration=0;ClearBufferedInput();}
     if(Cancelled&&RequestedAction==TEXT("Skill")&&!bCommitted)
         ApplySkillCooldown(Skill,FMath::Max(GetSkillCooldownRemaining(Skill.ID),Skill.BeforeFirstEffectRetryPlaySeconds));
     if(RequestedAction==TEXT("Attack")){FICDefinitionResult R;const auto* Settings=Definitions()?Definitions()->Find<FICCombatSettingsRow>(TEXT("CFG_COMBAT_001"),R):nullptr;ComboIndex=Cancelled?0:(ComboIndex+1)%3;ComboReadyUntil=PlaySecond()+(Settings?Settings->ComboWindowPlaySeconds:.8);}
@@ -500,6 +501,19 @@ void UICAbilitySystemComponent::EndCurrentAction(bool Cancelled)
     // would replace that recovery with a sudden .05-second blend.
     if(Cancelled)if(auto* C=Cast<AICCharacterBase>(GetAvatarActor()))if(auto* Anim=C->GetMesh()->GetAnimInstance())if(auto* Montage=Skill.Montage.Get())Anim->Montage_Stop(RequestedAction==TEXT("Dodge")?.12f:.05f,Montage);
     ClearActionTags();OpenTraceHits.Reset();ActiveMontageInstanceID=INDEX_NONE;CurrentID.Invalidate();RunningAbility=nullptr;OnStateChanged.Broadcast();
+}
+void UICAbilitySystemComponent::AdvanceSkillMovement(double Now)
+{
+    if(SkillMovementDuration<=0)return;
+    auto* Actor=GetAvatarActor();
+    if(!Actor||!IsAlive()||HasMatchingGameplayTag(ICTags::Staggered)||HasMatchingGameplayTag(ICTags::Returning))
+    {SkillMovementDuration=0;return;}
+    const double Progress=FMath::Clamp((Now-SkillMovementStarted)/SkillMovementDuration,0.,1.);
+    const double Alpha=Progress*Progress*(3.-2.*Progress);
+    FHitResult Hit;
+    Actor->AddActorWorldOffset(SkillMovementDirection*SkillMovementDistance*(Alpha-SkillMovementAlpha),true,&Hit);
+    SkillMovementAlpha=Alpha;
+    if(Hit.bBlockingHit||Progress>=1.)SkillMovementDuration=0;
 }
 void UICAbilitySystemComponent::AdvanceAction(double Now)
 {
@@ -637,10 +651,11 @@ bool UICAbilitySystemComponent::EmitHit(int32 Index,bool ContinueTrace)
     if (!ContinueTrace && RequestedAction==TEXT("Skill"))
     {
         const auto* VFX=ICCombatVFX::Resolve(Skill.Presentation);
-        if (VFX && !VFX->ReleaseSound.IsNull() && UICBGMSubsystem::CanPlayEffects(C->GetWorld()))
+        if (VFX)
         {
-            if (auto* Sound=VFX->ReleaseSound.LoadSynchronous())
-                UGameplayStatics::PlaySoundAtLocation(C,Sound,C->GetActorLocation(),.66f);
+            if (!VFX->ReleaseSound.IsNull() && UICBGMSubsystem::CanPlayEffects(C->GetWorld()))
+                if (auto* Sound=VFX->ReleaseSound.LoadSynchronous())
+                    UGameplayStatics::PlaySoundAtLocation(C,Sound,C->GetActorLocation(),.66f);
             if (Hit->Shape!=EICHitShape::Projectile && VFX->Slash.bEnabled && !VFX->Slash.System.IsNull())
                 AICAttackEffect::SpawnSlash(C,Hit->RadiusCm,Hit->ConeAngleDegrees,Index,Skill.Presentation);
             if (Hit->Shape!=EICHitShape::Projectile && VFX->Range.bEnabled && !VFX->Range.System.IsNull())
@@ -715,12 +730,11 @@ bool UICAbilitySystemComponent::EmitHit(int32 Index,bool ContinueTrace)
         }
     }
     TArray<AICCharacterBase*> Targets;
-    const bool bAtlasSkill=Skill.ID.ToString().StartsWith(TEXT("SKL_ATLAS_"));
     const bool bGroupSupport = RequestedAction == TEXT("Skill") && Skill.IsPartySupport() &&
         (Runtime.Kind == EICCharacterKind::Player || (Runtime.Mode == EICCharacterMode::Companion && Runtime.PartySlot >= 0)) &&
         Effect->Kind != EICSkillEffectKind::Damage && Effect->Kind != EICSkillEffectKind::Movement &&
-        !(bAtlasSkill&&Skill.TargetRules.Target==EICCombatTarget::Self);
-    const int32 MaximumTargets = bGroupSupport&&!bAtlasSkill ? MAX_int32 : Hit->MaximumTargets;
+        Skill.TargetRules.Target==EICCombatTarget::LivingParty;
+    const int32 MaximumTargets = Hit->MaximumTargets;
     if (bGroupSupport)
     {
         const bool bRevive = Effect->Kind == EICSkillEffectKind::Revive;
@@ -739,11 +753,11 @@ bool UICAbilitySystemComponent::EmitHit(int32 Index,bool ContinueTrace)
         else
             for (TActorIterator<AICCharacterBase> It(GetWorld()); It; ++It)
                 if (auto* Member = It->GetICAbilitySystem(); Member && Member->IsAlive() && !C->IsHostileTo(*It) &&
-                    (!bAtlasSkill||Hit->RadiusCm<=0||FVector::DistSquared(C->GetActorLocation(),It->GetActorLocation())<=FMath::Square(Hit->RadiusCm)) &&
+                    (Hit->RadiusCm<=0||FVector::DistSquared(C->GetActorLocation(),It->GetActorLocation())<=FMath::Square(Hit->RadiusCm)) &&
                     (Member->Runtime.Kind == EICCharacterKind::Player ||
                         (Member->Runtime.Mode == EICCharacterMode::Companion && Member->Runtime.PartySlot >= 0)))
                     Targets.Add(*It);
-        if(bAtlasSkill)Targets.Sort([&](const AICCharacterBase& A,const AICCharacterBase& B){return FVector::DistSquared(C->GetActorLocation(),A.GetActorLocation())<FVector::DistSquared(C->GetActorLocation(),B.GetActorLocation());});
+        Targets.Sort([&](const AICCharacterBase& A,const AICCharacterBase& B){return FVector::DistSquared(C->GetActorLocation(),A.GetActorLocation())<FVector::DistSquared(C->GetActorLocation(),B.GetActorLocation());});
     }
     else if(Hit->Shape==EICHitShape::Direct){if(TargetActor.IsValid())Targets.Add(TargetActor.Get());else if(Skill.TargetRules.Target==EICCombatTarget::Self)Targets.Add(C);}
     else if(Hit->Shape==EICHitShape::WeaponTrace)
