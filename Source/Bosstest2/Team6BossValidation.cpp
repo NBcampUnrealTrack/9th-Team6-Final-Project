@@ -39,7 +39,7 @@ bool UTeam6BossValidation::EnsureBossDefinition()
     FICMonsterRow Row;Row.ID=TEXT("MON_BOSS_SEVAROG_001");Row.NameKey=TEXT("Sevarog");Row.RegionID=TEXT("R01");Row.Kind=EICMonsterKind::FinalBoss;
     Row.CombatStats.MaxHP=1800;Row.CombatStats.PhysicalAttack=32;Row.CombatStats.MagicAttack=32;
     Row.CombatStats.Defense=0;Row.CombatStats.MoveSpeedCmPerSecond=310;Row.CombatStats.AttackSpeedMultiplier=1;Row.CombatStats.CriticalMultiplier=1.5;
-    Row.DetectionRangeCm=6500;Row.ChaseLimitCm=7200;Row.MaximumHitDistanceCm=7200;Row.HitChaseDistanceCm=6500;
+    Row.DetectionRangeCm=6500;Row.ChaseLimitCm=7200; // 피격 거리 판정은 ChaseLimit/Detection 값으로 대체됨
     Row.AttackRangeCm=1800;Row.bImmuneToOrdinaryHitStagger=true;Row.RespawnPlaySeconds=86400;Row.RespawnGameMinutes=86400;
     Row.PawnClass=TSoftClassPtr<APawn>(FSoftObjectPath(TEXT("/Game/Team6BossArena/Combat/BP_ArenaCombatSevarog.BP_ArenaCombatSevarog_C")));
     Row.Mesh=FSoftObjectPath(TEXT("/Game/ParagonSevarog/Characters/Heroes/Sevarog/Meshes/Sevarog.Sevarog"));
