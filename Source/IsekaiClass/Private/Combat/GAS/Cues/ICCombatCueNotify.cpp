@@ -13,7 +13,11 @@
 bool UICCombatCueNotify::OnExecute_Implementation(AActor* MyTarget, const FGameplayCueParameters& Parameters) const
 {
     const auto* Payload = Cast<UICCombatCuePayload>(Parameters.SourceObject.Get());
-    if (!Payload || !MyTarget||!UICBGMSubsystem::CanPlayEffects(MyTarget->GetWorld())) return false;
+    // Gameplay cues may be dispatched after their source world begins unloading.
+    // Do not create visual components in a world whose actors are being torn down.
+    if (!Payload || !IsValid(MyTarget) || MyTarget->IsActorBeingDestroyed()) return false;
+    const UWorld* CueWorld=MyTarget->GetWorld();
+    if (!IsValid(CueWorld) || CueWorld->bIsTearingDown || CueWorld->IsCleanedUp() || !UICBGMSubsystem::CanPlayEffects(CueWorld)) return false;
     const FVector Location = Parameters.Location.IsNearlyZero() ? MyTarget->GetActorLocation() : FVector(Parameters.Location);
     const auto& ChosenVisual = Payload->bImpact ? Payload->Presentation.ImpactVFX : Payload->Presentation.CastVFX;
     const auto& ChosenSound = Payload->bImpact ? Payload->Presentation.ImpactSound : Payload->Presentation.CastSound;

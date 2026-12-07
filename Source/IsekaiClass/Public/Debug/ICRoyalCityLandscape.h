@@ -8,6 +8,8 @@ class ALandscape;
 class ULevel;
 class ULandscapeLayerInfoObject;
 class UStaticMesh;
+class UMaterialExpression;
+class UInstancedStaticMeshComponent;
 
 USTRUCT(BlueprintType)
 struct FICRoyalCityParcel
@@ -28,6 +30,14 @@ class ISEKAICLASS_API UICRoyalCityLandscape : public UBlueprintFunctionLibrary
 public:
     UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
     static ULandscapeLayerInfoObject* CreateCityLayerInfo(const FString& PackagePath, FName LayerName);
+
+    /** Register an already-authored paint target without changing existing weights or height data. */
+    UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
+    static bool RegisterPaintLayer(ALandscape* Landscape, ULandscapeLayerInfoObject* LayerInfo);
+
+    /** Resolve a named reroute without altering the source material graph. */
+    UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
+    static UMaterialExpression* GetPaintRerouteInput(UMaterialExpression* Expression, int32& OutputIndex);
 
     UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
     static FString ExportTerrainSamples(ALandscape* Landscape, const FString& OutputDirectory);
@@ -61,4 +71,9 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
     static FString RefineMeadowCollision(ULevel* Level, const TMap<UStaticMesh*, UStaticMesh*>& Replacements);
+
+    /** Remove only surveyed foliage instances, after checking their identity and location. Editor only. */
+    UFUNCTION(BlueprintCallable, Category="IC|Authoring", meta=(DevelopmentOnly))
+    static int32 RemovePlacementFoliage(UInstancedStaticMeshComponent* Component,
+        const TArray<int32>& Indices, const TArray<FVector>& ExpectedWorldLocations);
 };

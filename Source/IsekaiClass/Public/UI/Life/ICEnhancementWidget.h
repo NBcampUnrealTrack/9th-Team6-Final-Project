@@ -29,6 +29,7 @@ public:
     UPROPERTY(BlueprintReadOnly) FGuid SelectedWeapon;
     UPROPERTY(BlueprintReadOnly) FName SelectedOre;
     UPROPERTY(BlueprintReadOnly) bool bDetails=false;
+    TWeakObjectPtr<class UICCraftingStationWidget> StationScreen;
 protected:
     virtual void NativeConstruct() override;
 private:

@@ -9,7 +9,7 @@ class AICWeaponActor;
 UENUM(BlueprintType)
 enum class EICItemTarget : uint8 { None , PlayerOnly , LivingParty , DownedCompanion , NonCompanionRecruit  };
 UENUM(BlueprintType)
-enum class EICItemEffect : uint8 { None , Recovery , GrowthElixir , Revival , Dispel , Expansion  };
+enum class EICItemEffect : uint8 { None , Recovery , GrowthElixir UMETA(Hidden), Revival , Dispel , Expansion , GrowthBook };
 UENUM(BlueprintType)
 enum class EICCodexProductCategory : uint8 { Automatic, Gathering, Farming, Fishing, Mining, Ranching };
 
@@ -43,6 +43,10 @@ struct ISEKAICLASS_API FICItemRow : public FPlayerItemDefinition
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0", ClampMax="1")) double RevivalMinimumMPRatio = 0;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FName EquipmentID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FName CropID;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName RecipeUnlockID;
+    /** Unpacks into the house construction stock, without spawning a world actor. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName ConstructionVariant;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bAtlasFood = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FGameplayTagContainer ToolTags;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bConsumeAtGrowthCap = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bRejectWhenNoEffect = true;
@@ -71,6 +75,9 @@ struct ISEKAICLASS_API FICEquipmentRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FName EnhancementID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FName OptionPoolID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) EPlayerItemGrade DefaultGrade = EPlayerItemGrade::Common;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bAtlasBalance = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 WeaponTier = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) double HealingDoneMultiplier = 1;
 };
 
 USTRUCT(BlueprintType)
@@ -82,6 +89,12 @@ struct ISEKAICLASS_API FICEnhancementStep
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0", ClampMax="1")) double SuccessProbability = 1;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) double OriginalBaseBonusRatio = 0.05;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 StationTier = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FName> AllowedOreIDs;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 OreCount = 2;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) double WorkSeconds = 900;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) double SPCost = 5;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 MasteryXP = 10;
 };
 
 USTRUCT(BlueprintType)

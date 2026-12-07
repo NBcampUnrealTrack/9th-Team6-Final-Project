@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Life/Survival/ICPlayerSurvival.h"
+#include "Life/Production/ICLifeMasterySubsystem.h"
 #include "Combat/GAS/Simulation/ICCombatSimulation.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Inventory/Components/ICInventoryComponent.h"
@@ -55,6 +56,53 @@ bool FICPlanRulesCheck::RunTest(const FString& Parameters)
     if(TestNotNull(TEXT("Actual inventory DT resolves"),Rules))TestEqual(TEXT("Actual drop lifetime is ten PlayClock minutes"),Rules->DropLifetimePlaySeconds,600.);
     const auto* Recipe=Definitions->Find<FICRecipeRow>(TEXT("RCP_R01_COOK_19"),Result);
     if(TestNotNull(TEXT("Chicken recipe resolves"),Recipe))TestTrue(TEXT("Roast chicken needs two real chicken meat"),Recipe->Ingredients.Num()==1&&Recipe->Ingredients[0].ItemID==TEXT("ITM_R01_CHICKEN_MEAT")&&Recipe->Ingredients[0].Count==2);
+    return !HasAnyErrors();
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICRetiredGatheringItemsMigrationCheck,"IC.Runtime.RetiredGatheringItemsMigration",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICRetiredGatheringItemsMigrationCheck::RunTest(const FString& Parameters)
+{
+    const TArray<TPair<FName,FName>> Cases={
+        {TEXT("ITM_R01_FISH_01"),TEXT("ITM_FSH_NEW_R01_01")},{TEXT("ITM_R01_FISH_02"),TEXT("ITM_FSH_NEW_R01_02")},
+        {TEXT("ITM_R01_FISH_03"),TEXT("ITM_FSH_NEW_R01_03")},{TEXT("ITM_R01_FISH_04"),TEXT("ITM_FSH_NEW_R01_01")},
+        {TEXT("ITM_R01_FISH_05"),TEXT("ITM_FSH_NEW_R01_02")},{TEXT("ITM_R01_FISH_06"),TEXT("ITM_FSH_NEW_R01_03")},
+        {TEXT("ITM_R01_FISH_07"),TEXT("ITM_FSH_NEW_R01_01")},{TEXT("ITM_R01_FISH_08"),TEXT("ITM_FSH_NEW_R01_02")},
+        {TEXT("ITM_R01_FISH_09"),TEXT("ITM_FSH_NEW_R01_03")},{TEXT("ITM_R01_FISH_10"),TEXT("ITM_FSH_NEW_R01_01")},
+        {TEXT("ITM_R01_ORE_01"),TEXT("ITM_NEW_R01_M01")},{TEXT("ITM_R01_ORE_02"),TEXT("ITM_NEW_R01_M02")},
+        {TEXT("ITM_R01_ORE_03"),TEXT("ITM_NEW_R01_M03")},{TEXT("ITM_R01_ORE_04"),TEXT("ITM_NEW_R01_M04")},
+        {TEXT("ITM_R01_ORE_05"),TEXT("ITM_NEW_R01_M05")},{TEXT("ITM_R01_ORE_06"),TEXT("ITM_NEW_R02_M01")},
+        {TEXT("ITM_MAT_003"),TEXT("ITM_NEW_R01_M01")}};
+    FICWorldState State;
+    State.Inventory.Bag.Slots.Reset();
+    for(const auto& Case:Cases)
+    {
+        auto& Item=State.Inventory.Bag.Slots.AddDefaulted_GetRef();
+        Item.ItemID=Case.Key;Item.Count=3;Item.InstanceID=FGuid::NewGuid();
+    }
+    const FGuid JobKey=FGuid::NewGuid();
+    auto& Job=State.ProductionJobs.Add(JobKey);Job.ProductionID=TEXT("PRD_R01_MINE_06");
+    Job.Materials.AddDefaulted_GetRef().ItemID=TEXT("ITM_R01_ORE_06");
+    ICSaveDataMigration::NormalizeInventoryIDs(State);
+    for(int32 Index=0;Index<Cases.Num();++Index)
+    {
+        TestEqual(TEXT("Retired item resolves to a surviving definition"),State.Inventory.Bag.Slots[Index].ItemID,Cases[Index].Value);
+        TestEqual(TEXT("Migration preserves the stack count"),State.Inventory.Bag.Slots[Index].Count,3);
+    }
+    TestEqual(TEXT("Queued production migrates"),State.ProductionJobs.FindChecked(JobKey).ProductionID,FName(TEXT("PRD_NEW_R02_M01")));
+    TestEqual(TEXT("Reserved material migrates"),State.ProductionJobs.FindChecked(JobKey).Materials[0].ItemID,FName(TEXT("ITM_NEW_R02_M01")));
+    ICSaveDataMigration::NormalizeInventoryIDs(State);
+    for(int32 Index=0;Index<Cases.Num();++Index)
+        TestEqual(TEXT("Repeated migration is stable"),State.Inventory.Bag.Slots[Index].ItemID,Cases[Index].Value);
+    return !HasAnyErrors();
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICRecipeMasteryXPCheck,"IC.Runtime.RecipeMasteryXP",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICRecipeMasteryXPCheck::RunTest(const FString& Parameters)
+{
+    FICLifeMasteryRow Rank;Rank.Level=1;Rank.GrantedXP=5;
+    TestEqual(TEXT("Existing recipes use track XP"),UICLifeMasterySubsystem::AwardAmount(Rank,0),5);
+    TestEqual(TEXT("A recipe can specify its own XP"),UICLifeMasterySubsystem::AwardAmount(Rank,23),23);
+    TestEqual(TEXT("Negative recipe values do not subtract XP"),UICLifeMasterySubsystem::AwardAmount(Rank,-1),5);
+    Rank.Level=10;
+    TestEqual(TEXT("The level cap is preserved"),UICLifeMasterySubsystem::AwardAmount(Rank,23),0);
     return !HasAnyErrors();
 }
 #endif

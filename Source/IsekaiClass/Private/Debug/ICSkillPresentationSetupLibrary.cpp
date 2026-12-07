@@ -4,6 +4,7 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/Skeleton.h"
 #include "Engine/SkeletalMesh.h"
+#include "Components/SkeletalMeshComponent.h"
 #if WITH_EDITOR
 #include "Animation/AnimData/IAnimationDataController.h"
 #include "Animation/AnimData/IAnimationDataModel.h"
@@ -114,6 +115,71 @@ bool UICSkillPresentationSetupLibrary::BakeSkillMotion(UAnimSequence* Output,
     Controller.CloseBracket(false);
     Output->MarkPackageDirty();
     return bWritten;
+#else
+    return false;
+#endif
+}
+
+bool UICSkillPresentationSetupLibrary::AddBossBoneMotion(UAnimSequence* Output,
+    const TArray<FICBossBoneMotion>& Motions)
+{
+#if WITH_EDITOR
+    if (!Output || Motions.IsEmpty()) return false;
+    const IAnimationDataModel* Model=Output->GetDataModel();
+    if (!Model) return false;
+    const int32 Frames=Model->GetNumberOfFrames();
+    if (Frames<1) return false;
+    TArray<FName> TrackNames;
+    Model->GetBoneTrackNames(TrackNames);
+    TSet<FName> Unique;
+    for (const auto& Motion : Motions)
+    {
+        if (Motion.Bone.IsNone() || !TrackNames.Contains(Motion.Bone) || Unique.Contains(Motion.Bone)
+            || Motion.Rotation.ContainsNaN() || !FMath::IsFinite(Motion.PhaseRadians)) return false;
+        Unique.Add(Motion.Bone);
+    }
+    auto& Controller=Output->GetController();
+    Controller.OpenBracket(FText::FromString(TEXT("Author boss bone motion")),false);
+    bool bWritten=true;
+    for (const auto& Motion : Motions)
+    {
+        TArray<FVector3f> Translations,Scales;
+        TArray<FQuat4f> Rotations;
+        Translations.Reserve(Frames+1); Scales.Reserve(Frames+1); Rotations.Reserve(Frames+1);
+        for (int32 Frame=0; Frame<=Frames; ++Frame)
+        {
+            FTransform Pose=Model->EvaluateBoneTrackTransform(Motion.Bone,FFrameTime(Frame),EAnimInterpolationType::Linear);
+            const float Alpha=float(Frame)/float(Frames);
+            const float Envelope=Motion.bSingleStroke ? FMath::Sin(PI*Alpha)
+                : FMath::Sin(PI*Alpha)*FMath::Sin(2.f*PI*Alpha+Motion.PhaseRadians);
+            const FQuat Adjustment=(Motion.Rotation*Envelope).Quaternion();
+            Pose.SetRotation((Pose.GetRotation()*Adjustment).GetNormalized());
+            Translations.Add(FVector3f(Pose.GetTranslation()));
+            Rotations.Add(FQuat4f(Pose.GetRotation()));
+            Scales.Add(FVector3f(Pose.GetScale3D()));
+        }
+        bWritten &= Controller.SetBoneTrackKeys(Motion.Bone,Translations,Rotations,Scales,false);
+    }
+    Controller.NotifyPopulated();
+    Controller.CloseBracket(false);
+    Output->MarkPackageDirty();
+    return bWritten;
+#else
+    return false;
+#endif
+}
+
+bool UICSkillPresentationSetupLibrary::SetBossPreviewTime(USkeletalMeshComponent* Component, float TimeSeconds)
+{
+#if WITH_EDITOR
+    if (!Component || !FMath::IsFinite(TimeSeconds) || TimeSeconds < 0.f) return false;
+    Component->SetPosition(TimeSeconds,false);
+    Component->TickAnimation(0.f,false);
+    Component->RefreshBoneTransforms();
+    Component->FinalizeBoneTransform();
+    Component->MarkRenderTransformDirty();
+    Component->MarkRenderDynamicDataDirty();
+    return true;
 #else
     return false;
 #endif

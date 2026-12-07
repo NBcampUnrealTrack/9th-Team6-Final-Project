@@ -23,6 +23,8 @@ public:
         EPlayerRecipeType Type,FName WorkAnchorID,UICInventoryComponent* Inventory,FGuid& JobID,FString& Reason);
     UFUNCTION(BlueprintCallable,Category="IC|Production") bool CompleteJob(FGuid JobID,UICInventoryComponent* Inventory,FString& Reason);
     UFUNCTION(BlueprintCallable,Category="IC|Production") bool CancelJob(FGuid JobID);
+    UFUNCTION(BlueprintCallable,Category="IC|Production") bool StartEnhancement(FGuid WeaponID,FName OreID,FName WorkAnchorID,UICInventoryComponent* Inventory,FGuid& JobID,FText& Reason);
+    bool CompleteEnhancement(FGuid JobID,UICInventoryComponent* Inventory,FString& Reason);
     UFUNCTION() void PlaySecondsAdvanced(double Seconds);
 private:
     bool StartRecipeInternal(FName RecipeID,FName WorkAnchorID,UICInventoryComponent* Inventory,

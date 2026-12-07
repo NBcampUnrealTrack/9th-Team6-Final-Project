@@ -10,6 +10,11 @@
 			"LoadingPhase": "Default"
 		},
 		{
+			"Name": "IsekaiClassEditor",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
+		},
+		{
 			"Name": "Bosstest2",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"

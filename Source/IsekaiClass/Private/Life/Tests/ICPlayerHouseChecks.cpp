@@ -1400,6 +1400,7 @@ bool FICHouseGridCompatibilityCheck::RunTest(const FString&)
 {
     auto* Save = NewObject<UICSaveGame>();
     auto& Old = Save->WorldState.PlayerHouse;
+    Old.PlotTier = 3;
     const auto Add = [&Old](FIntPoint Cell, EICHousePiece Kind)
     {
         auto& Piece = Old.Pieces.AddDefaulted_GetRef();
@@ -1462,6 +1463,7 @@ bool FICHouseUpperFloorCheck::RunTest(const FString&)
 {
     auto* Save = NewObject<UICSaveGame>();
     auto& House = Save->WorldState.PlayerHouse;
+    House.PlotTier = 3;
     const auto Piece = [](EICHousePiece Kind, FIntPoint Cell, uint8 Storey = 0, uint8 Rotation = 0)
     {
         FICHousePiece Part;
@@ -1510,6 +1512,105 @@ bool FICHouseUpperFloorCheck::RunTest(const FString&)
     TestEqual(TEXT("The upstairs window retains the selected exterior"),LoadedWindow->Variant,Window.Variant);
     TestEqual(TEXT("The upstairs window retains the interior finish"),LoadedWindow->WallFinish,Window.WallFinish);
     TestEqual(TEXT("The upstairs window retains its level"),LoadedWindow->Storey,uint8(1));
+    return !HasAnyErrors();
+}
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICHouseBuildWorkflowV7Check, "IC.House.BuildWorkflowV7",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICHouseBuildWorkflowV7Check::RunTest(const FString&)
+{
+    const FVector Purple(6600,-1400,90), GreenOnly(5800,1400,90), BlackOnly(1000,-1400,90);
+    const auto Initial=FICHouseBuildState::GetBuildBoundsForTier(1);
+    const auto Second=FICHouseBuildState::GetBuildBoundsForTier(2);
+    TestEqual(TEXT("Initial plot is exactly one quarter of tier two"),Initial.Area()*4,Second.Area());
+    TestEqual(TEXT("Initial plot occupies the northern half of tier two"),Initial.Width()*2,Second.Width());
+    TestEqual(TEXT("Initial plot occupies the western half of tier two"),Initial.Height()*2,Second.Height());
+    for (int32 Tier=1; Tier<=3; ++Tier)
+    {
+        const auto Bounds=FICHouseBuildState::GetBuildBoundsForTier(Tier);
+        TestTrue(TEXT("Red house position is accessible from the beginning"), FICHouseBuildState::ContainsBuildPositionForTier(Tier,Purple));
+        TestEqual(TEXT("Green-only area unlocks at tier two"), FICHouseBuildState::ContainsBuildPositionForTier(Tier,GreenOnly), Tier>=2);
+        TestEqual(TEXT("Former blue location unlocks only with the full plot"), FICHouseBuildState::ContainsBuildPositionForTier(Tier,BlackOnly), Tier==3);
+        for (double X : {double(Bounds.Min.X)*200, double(Bounds.Max.X)*200})
+            for (double Y : {double(Bounds.Min.Y)*200, double(Bounds.Max.Y)*200})
+                TestTrue(TEXT("Every unlocked corner is included"), FICHouseBuildState::ContainsBuildPositionForTier(Tier,{X,Y,90}));
+        for (const FVector Outside : {FVector(Bounds.Min.X*200-.1,Bounds.Min.Y*200,90),
+            FVector(Bounds.Max.X*200+.1,Bounds.Min.Y*200,90),FVector(Bounds.Min.X*200,Bounds.Min.Y*200-.1,90),
+            FVector(Bounds.Min.X*200,Bounds.Max.Y*200+.1,90)})
+            TestFalse(TEXT("HUD/shortcut has no extra margin beyond the purchased border"), FICHouseBuildState::ContainsBuildPositionForTier(Tier,Outside));
+    }
+    FICHouseBuildState House;
+    TestTrue(TEXT("Empty house migration succeeds"),House.UpgradeLegacyCells());
+    TestTrue(TEXT("Empty migration cannot insert orphan farms"),House.Pieces.IsEmpty());
+    if (!TestTrue(TEXT("Complete starter cottage is valid"), House.SetStarterLayout())) return false;
+    TestEqual(TEXT("Six starter fields"), House.PlacedFarmCount(), 6);
+    TestTrue(TEXT("Starter lies entirely inside unlocked plot"), !House.Pieces.ContainsByPredicate([&House](const auto& P)
+        { return !House.GetBuildBounds().Contains(P.Cell) || !House.GetBuildBounds().Contains(P.Footprint().Max-FIntPoint(1,1)); }));
+    TestEqual(TEXT("Every tier one production station is installed downstairs"),House.Pieces.FilterByPredicate([](const auto& P)
+        {return P.Storey==0 && P.Variant.ToString().StartsWith(TEXT("ATLAS_STATION_"));}).Num(),9);
+    TestTrue(TEXT("The growth desk is downstairs"),House.Pieces.ContainsByPredicate([](const auto& P)
+        {return P.Storey==0 && P.Variant==TEXT("ATLAS_GROWTH_DESK");}));
+    for (const auto Kind:{EICHousePiece::Bed,EICHousePiece::StorageChest})
+        TestEqual(TEXT("Exactly one bed and one chest are upstairs"),House.Pieces.FilterByPredicate([Kind](const auto& P)
+            {return P.Kind==Kind && P.Storey==1;}).Num(),1);
+    TestTrue(TEXT("Stairs occupy row four"),House.Pieces.ContainsByPredicate([](const auto& P)
+        {return P.Kind==EICHousePiece::Stairs && P.Cell==FIntPoint(31,-6);}));
+    for(int32 X=31;X<=33;++X)
+    {
+        TestFalse(TEXT("Stairs have headroom in row four"),House.HasFloor({X,-6},1));
+        TestTrue(TEXT("Former opening is closed in row three"),House.HasFloor({X,-7},1));
+    }
+    TestFalse(TEXT("Second row is a continuous walking aisle"),House.Pieces.ContainsByPredicate([](const auto& P)
+        {return P.Storey==0 && P.OccupiesFurnitureSpace() && P.Footprint().Contains(FIntPoint(32,-8));}));
+    auto Legacy=House;Legacy.LayoutVersion=6;
+    Legacy.Pieces.RemoveAll([](const auto& P){return P.Variant.ToString().StartsWith(TEXT("ATLAS_STATION_")) ||
+        P.Variant==TEXT("ATLAS_GROWTH_DESK") || P.Kind==EICHousePiece::Bed || P.Kind==EICHousePiece::StorageChest ||
+        (P.Kind==EICHousePiece::FarmPlot && P.Cell.Y==-3);});
+    for(auto& P:Legacy.Pieces)
+    {
+        if(P.Kind==EICHousePiece::Stairs) --P.Cell.Y;
+        if(P.Storey==1 && P.Variant==TEXT("STARTER_CottageFloorTile") && P.Cell.Y==-7 && P.Cell.X>=31 && P.Cell.X<=33) ++P.Cell.Y;
+        if(P.Variant==TEXT("STARTER_CeilingLantern") && P.Cell.Y==-7) ++P.Cell.Y;
+    }
+    Legacy.ConstructionStock.Add(TEXT("ATLAS_STATION_CRAFT_01"),1);
+    const auto* Farm=Legacy.Pieces.FindByPredicate([](const auto& P){return P.Kind==EICHousePiece::FarmPlot;});
+    const FGuid FarmID=Farm->ID;const FIntPoint FarmCell=Farm->Cell;
+    Legacy.FarmWorkers.Add(FarmID,TEXT("NPC_R01_001"));
+    TestTrue(TEXT("Version six fixture is a valid original layout"),Legacy.IsValid());
+    TestTrue(TEXT("Existing house is furnished and stair opening moved"),Legacy.UpgradeLegacyCells());
+    TestEqual(TEXT("All six farms exist after upgrade"),Legacy.PlacedFarmCount(),6);
+    TestEqual(TEXT("Migration keeps original planted plot identity and location"),Legacy.Find(FarmID)->Cell,FarmCell);
+    TestEqual(TEXT("Migration keeps farm worker assignment"),Legacy.FarmWorkers.FindRef(FarmID),FName(TEXT("NPC_R01_001")));
+    TestEqual(TEXT("The supplied first workbench is installed instead of duplicated in stock"),Legacy.ConstructionStock.FindRef(TEXT("ATLAS_STATION_CRAFT_01")),0);
+    TestEqual(TEXT("Upgrade reaches current layout"),Legacy.LayoutVersion,FICHouseBuildState::CurrentLayoutVersion);
+    const int32 Count=Legacy.Pieces.Num();
+    TestTrue(TEXT("Upgrade is repeat safe"),Legacy.UpgradeLegacyCells() && Legacy.Pieces.Num()==Count);
+
+    FICHouseBuildState Free;
+    Free.LayoutVersion = FICHouseBuildState::CurrentLayoutVersion;
+    FICHousePiece Table;
+    Table.ID = FGuid::NewGuid(); Table.Kind = EICHousePiece::Desk; Table.Cell = {30,-11};
+    Table.SetPlacementSize(); Table.bFreePlacement = true; Table.PlacementOffset = FVector(13,-24,-25);
+    TestTrue(TEXT("Furniture can stand on terrain without grid floor"), Free.CanPlace(Table));
+    Free.Pieces.Add(Table);
+    FICHousePiece Ornament = Table;
+    Ornament.ID = FGuid::NewGuid(); Ornament.Kind = EICHousePiece::Decor;
+    Ornament.SupportPieceID = Table.ID; Ornament.PlacementOffset.Z = 80;
+    TestTrue(TEXT("Small object can rest on furniture"), Free.CanPlace(Ornament));
+    Free.Pieces.Add(Ornament);
+    TestTrue(TEXT("Exact offsets form a valid saved layout"), Free.IsValid());
+    auto Cycle = Free; Cycle.Pieces[0].SupportPieceID = Ornament.ID;
+    TestFalse(TEXT("Support cycles are rejected"), Cycle.IsValid());
+    Free.Remove(Table.ID);
+    TestTrue(TEXT("Removing a support also returns supported objects"), Free.Pieces.IsEmpty());
+    auto* Save = NewObject<UICSaveGame>();
+    Save->WorldState.PlayerHouse = House;
+    TArray<uint8> Bytes;
+    TestTrue(TEXT("Starter state serializes"), UICSaveGame::EncodeForFile(Save, Bytes));
+    const auto* Loaded = UICSaveGame::DecodeFile(Bytes);
+    TestTrue(TEXT("Starter and six farms survive save/load"), Loaded && Loaded->WorldState.PlayerHouse.IsValid() &&
+        Loaded->WorldState.PlayerHouse.PlacedFarmCount() == 6);
     return !HasAnyErrors();
 }
 

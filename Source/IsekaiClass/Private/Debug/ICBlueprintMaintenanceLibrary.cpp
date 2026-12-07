@@ -1,10 +1,17 @@
 #include "Debug/ICBlueprintMaintenanceLibrary.h"
+#include "Components/WidgetComponent.h"
+#include "Engine/DataTable.h"
+#include "Enemy/ICMonsterPresentation.h"
+#include "Enemy/Character/ICEnemyBase.h"
+#include "Components/CapsuleComponent.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Framework/ICUITheme.h"
 #include "UI/Gameplay/ICGameplayLayout.h"
 #include "UI/Life/ICPlayerHouseWidget.h"
+#include "UI/Life/ICGrowthDeskWidget.h"
 #include "NPC/LifeObject/ICLifeObjectActor.h"
 #include "SmartObjectComponent.h"
+#include "SmartObjectSubsystem.h"
 #include "Components/StaticMeshComponent.h"
 #include "Internationalization/StringTable.h"
 #include "Internationalization/StringTableCore.h"
@@ -23,6 +30,8 @@
 #include "LandscapeInfo.h"
 #include "LandscapeLayerInfoObject.h"
 #include "Life/World/ICPlayerHouse.h"
+#include "Life/World/ICHouseStyleRow.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/FontFace.h"
 #include "Misc/Paths.h"
 #include "WidgetBlueprint.h"
@@ -55,12 +64,69 @@
 #include "Framework/Application/SlateApplication.h"
 #include "RenderingThread.h"
 #include "AssetCompilingManager.h"
+#include "ShaderCompiler.h"
 #include "Engine/Blueprint.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "EdGraph/EdGraph.h"
 #include "EdGraph/EdGraphNode.h"
 #include "EdGraphNode_Comment.h"
 #endif
+
+int32 UICBlueprintMaintenanceLibrary::RefreshRegionalBossVisuals(UWorld* World)
+{
+#if WITH_EDITOR
+    if (!World || World->WorldType != EWorldType::Editor) return 0;
+    const auto* Table=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Combat/DT_IC_Monster.DT_IC_Monster"));
+    if (!Table) return 0;
+    int32 Changed=0;
+    for (TActorIterator<AICEnemyBase> It(World);It;++It)
+    {
+        auto* Enemy=*It;
+        const auto* Row=Table->FindRow<FICMonsterRow>(Enemy->MonsterID,TEXT("Boss appearance"));
+        if (!Row || Row->Kind==EICMonsterKind::Normal) continue;
+        auto* Mesh=Enemy->GetMesh();
+        const double FeetZ=Enemy->GetActorLocation().Z-Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+        Enemy->Modify(); Mesh->Modify();
+        if (!ICMonsterPresentation::FitHeight(Mesh,ICMonsterPresentation::NormalFieldHeightCm*Row->VisualScaleMultiplier)) continue;
+        ICMonsterPresentation::SetFeetHeight(Mesh,FeetZ);
+        if(Enemy->HealthBar){Enemy->HealthBar->Modify();Enemy->HealthBar->SetVisibility(false);}
+        Enemy->MarkPackageDirty();++Changed;
+    }
+    return Changed;
+#else
+    return 0;
+#endif
+}
+
+TArray<AActor*> UICBlueprintMaintenanceLibrary::BuildStarterHouseEditorPreview(AICPlayerHouse* House)
+{
+    TArray<AActor*> Actors;
+#if WITH_EDITOR
+    if (!House || House->GetWorld()->WorldType != EWorldType::Editor) return Actors;
+    FICHouseBuildState Layout;
+    if (!Layout.SetStarterLayout()) return Actors;
+    for (const auto& Piece : Layout.Pieces)
+    {
+        auto* Mesh = House->GetPieceMesh(Piece);
+        if (!Mesh) continue;
+        FActorSpawnParameters Params; Params.ObjectFlags |= RF_Transient;
+        auto* Actor = House->GetWorld()->SpawnActor<AStaticMeshActor>(Params);
+        if (!Actor) continue;
+        auto* Shape=Actor->GetStaticMeshComponent();
+        Shape->SetMobility(EComponentMobility::Movable);
+        Shape->SetStaticMesh(Mesh);
+        Shape->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        if (const auto* Style=FICHouseStyleRow::Find(Piece))
+            if (auto* Finish=Style->Finish.LoadSynchronous()) Shape->SetMaterial(Piece.IsRoofSection()?2:0,Finish);
+        Actor->SetActorTransform(House->MeshTransform(Piece,*Mesh));
+        Actor->SetActorLabel(FString::Printf(TEXT("HousePreview_%s_%d_%d"),
+            *StaticEnum<EICHousePiece>()->GetNameStringByValue(int64(Piece.Kind)),Piece.Cell.X,Piece.Cell.Y));
+        Actor->Tags.Add(TEXT("IC_HousePlacementPreview"));
+        Actors.Add(Actor);
+    }
+#endif
+    return Actors;
+}
 
 bool UICBlueprintMaintenanceLibrary::PrepareHousePlot(AICPlayerHouse* House, FName PavingLayer)
 {
@@ -72,9 +138,7 @@ bool UICBlueprintMaintenanceLibrary::PrepareHousePlot(AICPlayerHouse* House, FNa
     constexpr double Width = FICHouseBuildState::GridWidth * Cell;
     constexpr double South = FICHouseBuildState::FirstRow * Cell;
     constexpr double North = FICHouseBuildState::LastRow * Cell;
-    constexpr double GradePadding = 110;
     constexpr double GradeBlend = 360;
-    constexpr double Margin = GradePadding + GradeBlend;
     const FTransform Plot = House->GetPlotTransform();
     for (TActorIterator<ALandscape> It(House->GetWorld()); It; ++It)
     {
@@ -85,6 +149,12 @@ bool UICBlueprintMaintenanceLibrary::PrepareHousePlot(AICPlayerHouse* House, FNa
             continue;
 
         const FTransform LandscapeTransform = Landscape.LandscapeActorToWorld();
+        const FVector VertexScale = LandscapeTransform.GetScale3D().GetAbs();
+        // The surface is interpolated between landscape vertices. Keep those
+        // vertices flat and fully painted even for cells at the plot boundary.
+        const double GradePadding = FMath::Max(120.0, FMath::Max(VertexScale.X, VertexScale.Y) * 1.5);
+        const double PaintPadding = FMath::Max(VertexScale.X, VertexScale.Y) * .75;
+        const double Margin = GradePadding + GradeBlend;
         FBox Bounds(ForceInit);
         for (const double X : {-Margin, Width + Margin})
             for (const double Y : {South - Margin, North + Margin})
@@ -142,8 +212,20 @@ bool UICBlueprintMaintenanceLibrary::PrepareHousePlot(AICPlayerHouse* House, FNa
             if (!PlotEditLayer)
                 return false;
             EditGuid = PlotEditLayer->GetGuid();
+            // A later lawn restoration layer can otherwise cover a strip of the
+            // construction area. This dedicated plot layer owns the final grade.
+            const int32 PlotIndex = Landscape.GetLayerIndex(EditGuid);
+            const int32 TopIndex = Landscape.GetEditLayers().Num()-1;
+            UE_LOG(LogTemp, Display, TEXT("IC_HOUSE_PLOT_EDIT_ORDER %d -> %d"), PlotIndex, TopIndex);
+            if (PlotIndex != TopIndex && !Landscape.ReorderLayer(PlotIndex, TopIndex)) return false;
         }
 
+        TMap<FIntPoint, uint16> ExistingPlotHeights;
+        if (bRepainting)
+        {
+            FLandscapeEditDataInterface PlotRead(Info, EditGuid);
+            PlotRead.GetHeightDataFast(Min.X, Min.Y, Max.X, Max.Y, ExistingPlotHeights);
+        }
         TArray<uint16> Heights;
         TArray<uint8> Weights;
         Heights.Reserve(BaseHeights.Num());
@@ -156,17 +238,18 @@ bool UICBlueprintMaintenanceLibrary::PrepareHousePlot(AICPlayerHouse* House, FNa
                 const FVector Local = Plot.InverseTransformPosition(LandscapeTransform.TransformPosition({double(X), double(Y), 0}));
                 const double Distance = FMath::Max(FMath::Max(-Local.X, Local.X - Width), FMath::Max(South - Local.Y, Local.Y - North));
                 const double Grade = 1 - FMath::SmoothStep(GradePadding, Margin, Distance);
-                const double Pave = 1 - FMath::SmoothStep(0.0, GradePadding, Distance);
+                const double Pave = 1 - FMath::SmoothStep(PaintPadding, GradePadding, Distance);
                 const int32 Base = BaseHeights.FindChecked({X, Y});
                 const int32 BaseWeight = bLayered ? 0 : BasePaint[Heights.Num()];
-                Heights.Add(uint16(FMath::Clamp((bLayered ? 32768 : Base) + FMath::RoundToInt((Target - Base) * Grade), 0, 65535)));
+                const uint16* Prior = ExistingPlotHeights.Find({X,Y});
+                const int32 Existing = bLayered ? (Prior ? int32(*Prior) : 32768) : Base;
+                Heights.Add(uint16(FMath::Clamp(Existing + FMath::RoundToInt((Target - Base) * Grade), 0, 65535)));
                 Weights.Add(uint8(FMath::RoundToInt(FMath::Lerp(double(BaseWeight), 255.0, Pave))));
             }
 
         FLandscapeEditDataInterface Edit(Info, EditGuid);
-        if (!bRepainting)
-            Edit.SetHeightData(Min.X, Min.Y, Max.X, Max.Y, Heights.GetData(), Stride, true);
-        else
+        Edit.SetHeightData(Min.X, Min.Y, Max.X, Max.Y, Heights.GetData(), Stride, true);
+        if (bRepainting)
         {
             if (PreviousPaving)
             {
@@ -197,20 +280,30 @@ bool UICBlueprintMaintenanceLibrary::PrepareHousePlot(AICPlayerHouse* House, FNa
         Landscape.MarkPackageDirty();
         FLandscapeEditDataInterface Verify(Info, FGuid());
         TArray<uint8> NewPaint;
+        TMap<FIntPoint, uint16> NewHeights;
+        Verify.GetHeightDataFast(Min.X, Min.Y, Max.X, Max.Y, NewHeights);
         NewPaint.Init(0, Weights.Num());
         Verify.GetWeightDataFast(Paint, Min.X, Min.Y, Max.X, Max.Y, NewPaint.GetData(), Stride);
         int32 PaintedCells = 0;
+        int32 FlatCells = 0;
         for (int32 Row = FICHouseBuildState::FirstRow; Row < FICHouseBuildState::LastRow; ++Row)
             for (int32 Column = 0; Column < FICHouseBuildState::GridWidth; ++Column)
             {
                 const FVector Sample = LandscapeTransform.InverseTransformPosition(Plot.TransformPosition({(Column + .5) * Cell, (Row + .5) * Cell, 0}));
                 const int32 Index = (FMath::RoundToInt(Sample.Y) - Min.Y) * Stride + FMath::RoundToInt(Sample.X) - Min.X;
                 if (NewPaint.IsValidIndex(Index) && NewPaint[Index] >= 240) ++PaintedCells;
+                else UE_LOG(LogTemp, Warning, TEXT("IC_HOUSE_PLOT_PAINT_MISS Cell=%d,%d Weight=%d"),
+                    Column, Row, NewPaint.IsValidIndex(Index) ? int32(NewPaint[Index]) : -1);
+                const uint16* Height = NewHeights.Find({FMath::RoundToInt32(Sample.X), FMath::RoundToInt32(Sample.Y)});
+                if (Height && FMath::Abs(int32(*Height) - Target) <= 1) ++FlatCells;
             }
         UE_LOG(LogTemp, Display, TEXT("IC_HOUSE_PLOT_PAINT %s %d/%d cells"), *Paint->GetLayerName().ToString(),
             PaintedCells, FICHouseBuildState::GridWidth * FICHouseBuildState::GridDepth);
+        UE_LOG(LogTemp, Display, TEXT("IC_HOUSE_PLOT_FLAT %d/%d cells"), FlatCells,
+            FICHouseBuildState::GridWidth * FICHouseBuildState::GridDepth);
         if (bRepainting && PaintedCells != FICHouseBuildState::GridWidth * FICHouseBuildState::GridDepth)
             return false;
+        if (FlatCells != FICHouseBuildState::GridWidth * FICHouseBuildState::GridDepth) return false;
         return true;
     }
 #endif
@@ -441,6 +534,10 @@ bool UICBlueprintMaintenanceLibrary::BuildFrontendWidget(UBlueprint* Blueprint,F
     Widget->WidgetTree=NewObject<UWidgetTree>(Widget,NAME_None,RF_Transactional);
     if (Kind == TEXT("PlayerHouse"))
         UICPlayerHouseWidget::BuildLayout(*Widget->WidgetTree);
+    else if(Kind==TEXT("GrowthDesk"))
+        UICGrowthDeskWidget::BuildLayout(Widget->WidgetTree);
+    else if(Kind==TEXT("GrowthBookChoice"))
+        UICGrowthBookChoice::BuildLayout(Widget->WidgetTree);
     else
         ICFrontendLayout::Build(Widget->WidgetTree,Kind);
     TSet<FName> Names;
@@ -466,11 +563,23 @@ bool UICBlueprintMaintenanceLibrary::ApplyFrontendTheme(UBlueprint* Blueprint)
 
 bool UICBlueprintMaintenanceLibrary::SetLifeObjectDefinition(AICLifeObjectActor* Object,USmartObjectDefinition* Definition)
 {
-    if(!Object||!Object->SmartObject||!Definition)return false;Object->SmartObject->Modify();Object->SmartObject->SetDefinition(Definition);
+    if(!Object||!Object->SmartObject||!Definition||!Definition->Validate())return false;
+    auto* Component=Object->SmartObject.Get();
+    if(Component->GetDefinition()!=Definition)
+    {
+        // SetDefinition deliberately refuses a registered simulation component.
+        // Report success only after the requested slot definition really sticks.
+        auto* Subsystem=USmartObjectSubsystem::GetCurrent(Object->GetWorld());
+        const bool bWasBound=Component->IsBoundToSimulation();
+        if(bWasBound&&(!Subsystem||!Subsystem->RemoveSmartObject(Component)))return false;
+        Component->Modify();Component->SetDefinition(Definition);
+        if(bWasBound&&!Subsystem->RegisterSmartObject(Component))return false;
+        if(Component->GetDefinition()!=Definition)return false;
+    }
     if(Object->ObjectType==EICLifeObjectType::Bed&&Object->Shape)
     {
-        Object->Shape->SetCollisionEnabled(ECollisionEnabled::QueryOnly);Object->Shape->SetCollisionResponseToAllChannels(ECR_Ignore);
-        Object->Shape->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+        Object->Shape->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+        Object->Shape->SetCanEverAffectNavigation(false);
     }
     return true;
 }
@@ -492,7 +601,7 @@ bool UICBlueprintMaintenanceLibrary::AddAdventureHUD(UBlueprint* Blueprint)
     BP->Modify();BP->WidgetTree->Modify();
     if(!ICGameplayLayout::EnsureAdventureHUD(BP->WidgetTree))return false;
     for(const auto* Name:{TEXT("HUD_BossBar"),TEXT("BAR_BossHP"),TEXT("TXT_BossName"),TEXT("TXT_BossHP"),
-        TEXT("HUD_ControlGuide"),TEXT("TXT_GuideTitle"),TEXT("TXT_GuideBody"),TEXT("TXT_GuideNext"),TEXT("GuideFocus")})
+        TEXT("HUD_ControlGuide"),TEXT("TXT_GuideTitle"),TEXT("TXT_GuideBody"),TEXT("TXT_GuideNext"),TEXT("GuideFocus"),TEXT("TXT_HouseBuildHint")})
         if(auto* Widget=BP->WidgetTree->FindWidget(Name))
         {Widget->bIsVariable=true;BP->WidgetVariableNameToGuidMap.FindOrAdd(Widget->GetFName(),FGuid::NewGuid());}
     FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);return true;
@@ -607,4 +716,13 @@ int32 UICBlueprintMaintenanceLibrary::ClearBlueprintDocumentation(UBlueprint* Bl
     if(Count)FBlueprintEditorUtils::MarkBlueprintAsModified(Blueprint);
 #endif
     return Count;
+}
+
+void UICBlueprintMaintenanceLibrary::FinishAtlasCaptureAssets()
+{
+#if WITH_EDITOR
+    FAssetCompilingManager::Get().FinishAllCompilation();
+    if(GShaderCompilingManager)GShaderCompilingManager->FinishAllCompilation();
+    FlushRenderingCommands();
+#endif
 }

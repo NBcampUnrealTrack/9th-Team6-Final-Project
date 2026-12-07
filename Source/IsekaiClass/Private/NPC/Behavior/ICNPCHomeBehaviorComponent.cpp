@@ -74,7 +74,7 @@ bool UICNPCHomeBehaviorComponent::CanRun(FTransform& OutHomeTransform)
     UICDefinitionSubsystem* Definitions = GameInstance ? GameInstance->GetSubsystem<UICDefinitionSubsystem>() : nullptr;
     UICTimeSubsystem* Time = GameInstance ? GameInstance->GetSubsystem<UICTimeSubsystem>() : nullptr;
     UICSpawnSubsystem* Spawns = GetWorld() ? GetWorld()->GetSubsystem<UICSpawnSubsystem>() : nullptr;
-    if (!NPC || !WorldState || !Definitions || !Time || !Spawns) return false;
+    if (!NPC || !WorldState || !Definitions || !Time || !Spawns || !NPC->IsRoutineUnlocked()) return false;
     if (ResolvedHomeAnchorID.IsNone())
         ResolvedHomeAnchorID = HomeAnchorID.IsNone() ? NPC->GetNPCDefinition().InitialAnchorID : HomeAnchorID;
     if (ResolvedHomeAnchorID.IsNone()) return false;

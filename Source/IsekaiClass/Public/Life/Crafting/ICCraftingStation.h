@@ -16,6 +16,10 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="IC|Crafting") EPlayerRecipeType RecipeType=EPlayerRecipeType::Craft;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="IC|Crafting") TSubclassOf<UICCraftingStationWidget> StationWidgetClass;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="IC|Crafting") FName StationTrack;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="IC|Crafting") FName StationType;
+    UPROPERTY(VisibleInstanceOnly,Category="IC|Crafting") FGuid StationInstanceID;
+    virtual void PostDuplicate(EDuplicateMode::Type DuplicateMode) override;
+    virtual void PostEditImport() override;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="IC|Crafting",meta=(ClampMin="1",ClampMax="3")) int32 StationTier = 1;
     FName RecipeAnchorID;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="IC|Crafting") TSoftClassPtr<AActor> VisualBlueprint;

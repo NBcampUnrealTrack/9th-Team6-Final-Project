@@ -81,6 +81,13 @@ void UICGameplayWidget::NativeTick(const FGeometry& Geometry, float DeltaSeconds
     RefreshSkillCooldown();
     RefreshTargetInfo();
     RefreshControlGuide();
+    if (auto* Hint=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_HouseBuildHint"))))
+    {
+        const auto* PC=GetICPlayerController();
+        const bool Available=PC && PC->GetAvailablePlayerHouse();
+        Hint->SetVisibility(Available?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
+        if (Available) Hint->SetText(ICText::Get(TEXT("HouseAreaShortcut")));
+    }
 }
 FText UICGameplayWidget::FormatGameClock(double GameMinute)
 {

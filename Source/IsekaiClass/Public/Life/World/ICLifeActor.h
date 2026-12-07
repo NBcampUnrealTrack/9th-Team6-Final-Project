@@ -25,6 +25,8 @@ public:
     /** Show the first stage before a player has created the saved world state. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|Life|Preview") bool bPreviewUnplantedCrop=false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|Life|Presentation") bool bShowLifeLabel=false;
+    /** Solid timber/ore while available; gathering plants remain pass-through. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|Life|Presentation") bool bBlocksPawnWhileAvailable=false;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<class UWidgetComponent> LifeLabel;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<class UStaticMeshComponent> VisualMesh;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<class USkeletalMeshComponent> AnimalMesh;

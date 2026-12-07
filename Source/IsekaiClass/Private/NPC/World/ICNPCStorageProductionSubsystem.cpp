@@ -80,7 +80,15 @@ void UICNPCStorageProductionSubsystem::Settle(double GameMinute, double InitialG
         const auto& Row = *reinterpret_cast<const FICNPCStorageProductionRow*>(Entry.Value);
         if (Row.ContainerID.IsNone() || Row.ItemID.IsNone() || Row.GameMinuteOfDay < 0 || Row.GameMinuteOfDay >= MinutesPerDay ||
             Row.Count <= 0 || Row.MaxStoredCount <= 0 || Row.MaxStoredCount > 3960) continue;
-        const int64 Due = LastDueDay(Now, Row.GameMinuteOfDay) - LastDueDay(Previous, Row.GameMinuteOfDay);
+        int64 EligiblePrevious = Previous;
+        if (!Row.UnlockQuestID.IsNone())
+        {
+            const auto* Unlock = State->GetQuestStates().Find(Row.UnlockQuestID);
+            if (!Unlock || !Unlock->bCompleted) continue;
+            // No retroactive production for all the days before the reunion.
+            EligiblePrevious = FMath::Max(EligiblePrevious, FMath::FloorToInt64(Unlock->CompletedAtGameMinute));
+        }
+        const int64 Due = LastDueDay(Now, Row.GameMinuteOfDay) - LastDueDay(EligiblePrevious, Row.GameMinuteOfDay);
         if (Due <= 0) continue;
         if (!Snapshot.IsSet())
         {

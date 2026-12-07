@@ -4,6 +4,7 @@
 #include "Audio/ICBGMSubsystem.h"
 #include "Character/Base/ICCharacterBase.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/SplineComponent.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "NiagaraComponent.h"
@@ -34,6 +35,58 @@ void UICAnimNotifySkillPresentation::Notify(USkeletalMeshComponent* Mesh, UAnimS
     FVector Direction = Facing.Vector();
     float Distance = Beat.TravelDistance;
     float TravelSeconds = Beat.TravelSeconds;
+    if (auto* PathClass = Beat.PathEffectBlueprint.LoadSynchronous(); PathClass && Beat.PathLifetimeSeconds > 0.f)
+    {
+        UWorld* World = Mesh->GetWorld();
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        if (AActor* Path = World->SpawnActor<AActor>(PathClass, Position, Facing, Params))
+        {
+            Path->SetLifeSpan(Beat.PathLifetimeSeconds);
+            TWeakObjectPtr<AActor> WeakPath(Path);
+            TWeakObjectPtr<USkeletalMeshComponent> WeakMesh(Mesh);
+            const FName Socket = Beat.Socket;
+            const FVector Offset = Beat.Offset;
+            const float Maximum = FMath::Max(1.f, Beat.PathMaximumDistance);
+            FVector End = Actor ? Actor->GetActorLocation()+Facing.Vector()*Maximum : Position+Facing.Vector()*Maximum;
+            if (const auto* Caster=Cast<AICCharacterBase>(Actor))
+                if (const auto* ASC=Caster->GetICAbilitySystem())
+                    if (const auto* Target=ASC->GetActionTarget(); Target && Caster->IsHostileTo(Target))
+                        End.Z=Target->GetActorLocation().Z;
+            const auto Handle = MakeShared<FTimerHandle>();
+            const TWeakObjectPtr<UWorld> WeakWorld(World);
+            auto UpdatePath = [WeakPath, WeakMesh, WeakWorld, Handle, Socket, Offset, End]()
+            {
+                UWorld* LiveWorld=WeakWorld.Get();
+                AActor* LivePath=WeakPath.Get();
+                USkeletalMeshComponent* LiveMesh=WeakMesh.Get();
+                if (!LiveWorld) return;
+                if (!LivePath || !LiveMesh || !LiveMesh->GetOwner())
+                {
+                    LiveWorld->GetTimerManager().ClearTimer(*Handle);
+                    return;
+                }
+                AActor* Owner=LiveMesh->GetOwner();
+                const FRotator Direction(0,Owner->GetActorRotation().Yaw,0);
+                const FVector Start=(LiveMesh->DoesSocketExist(Socket)?LiveMesh->GetSocketLocation(Socket):LiveMesh->GetComponentLocation())+Direction.RotateVector(Offset);
+                if (auto* Spline=LivePath->FindComponentByClass<USplineComponent>())
+                {
+                    const int32 Count=Spline->GetNumberOfSplinePoints();
+                    for (int32 Index=0; Index<Count; ++Index)
+                    {
+                        const float Alpha=Count>1?float(Index)/float(Count-1):0.f;
+                        Spline->SetLocationAtSplinePoint(Index,FMath::Lerp(Start,End,Alpha),ESplineCoordinateSpace::World,false);
+                    }
+                    Spline->UpdateSpline();
+                }
+            };
+            UpdatePath();
+            TArray<UNiagaraComponent*> PathComponents;
+            Path->GetComponents<UNiagaraComponent>(PathComponents);
+            for (UNiagaraComponent* Component : PathComponents) if (Component) Component->Activate(true);
+            World->GetTimerManager().SetTimer(*Handle,FTimerDelegate::CreateLambda(UpdatePath),1.f/60.f,true);
+        }
+    }
     if (!bPreview && Distance > 0.f && TravelSeconds > 0.f)
     {
         const auto* Caster = Cast<AICCharacterBase>(Actor);

@@ -143,6 +143,7 @@ private:
     bool bRestoreOrientToMovement = false;
     bool bOccupiedMarked = false;
     bool bCollisionIgnored = false;
+    bool bPreviouslyIgnoredObject = false;
     bool bFloorSleeping = false;
     bool bRescheduleRequested = false;
     bool bReleasing = false;

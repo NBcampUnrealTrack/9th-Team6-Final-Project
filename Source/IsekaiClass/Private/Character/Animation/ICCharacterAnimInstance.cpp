@@ -148,7 +148,7 @@ struct FICCharacterAnimProxy : FAnimInstanceProxy
             bUpperBodyWeapon=WeaponMontage||Player->IsSwitchingWeapon()
                 ||(!Montage&&LastWeaponMontage.IsValid()&&Instance->Montage_IsActive(LastWeaponMontage.Get()));
         }
-        const bool Working=Player&&Player->LifeActions&&(Player->LifeActions->IsWorking()||Player->LifeActions->IsSleeping());
+        const bool Working=Player&&Player->LifeActions&&(Player->LifeActions->IsWorking()||Player->LifeActions->IsSleeping()||Player->LifeActions->IsFishingRodEquipped());
         ReelBendRadians=0.f;
         if (const auto* Line=Working?Player->LifeActions->GetFishingLine():nullptr; Line && Line->IsReeling())
         {

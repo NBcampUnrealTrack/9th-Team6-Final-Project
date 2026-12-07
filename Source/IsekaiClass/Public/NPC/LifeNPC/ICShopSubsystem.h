@@ -29,6 +29,7 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|Shop") bool Sell(AICPlayerController* Player, FName ServiceID, FName ItemID, int32 Count, FString& Reason);
     UFUNCTION(BlueprintCallable, Category="IC|Shop") bool Checkout(AICPlayerController* Player,FName ServiceID,const TArray<FICItemAmount>& Cart,bool bSell,FText& Reason);
     UFUNCTION(BlueprintPure, Category="IC|Shop") int32 GetSellableCount(AICPlayerController* Player,FName ItemID) const;
+    bool GetSellQuote(AICPlayerController* Player,FName ItemID,int32 Count,int64& Total) const;
 private:
     bool ResolveService(FName ServiceID, const FICServiceRow*& Service, FString& Reason) const;
     double DiscountRatioFor(const FICServiceRow& Service) const;

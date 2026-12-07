@@ -1,6 +1,7 @@
 #include "World/Warp/ICPartyWarpComponent.h"
 
 #include "Components/CapsuleComponent.h"
+#include "Quest/ICFinalTrial.h"
 #include "Character/Base/ICCharacterBase.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Data/Rows/World/ICWarpRow.h"
@@ -16,6 +17,7 @@
 #include "World/Warp/ICWarpStone.h"
 #include "World/State/ICStateParticipant.h"
 #include "World/State/ICWorldStateSubsystem.h"
+#include "World/Streaming/ICDestinationStreaming.h"
 
 namespace
 {
@@ -31,7 +33,7 @@ const AICWarpStone* FindAtlasStone(UWorld& World, FName WarpID)
     return Found;
 }
 
-bool ResolveArrival(const AICPlayerCharacter& Player, const FICWarpRow& Destination, FTransform& Arrival)
+bool ResolveArrival(const AICPlayerCharacter& Player, const FICWarpRow& Destination, FTransform& Arrival, bool bRequireGround = true)
 {
     UWorld* World = Player.GetWorld();
     if (!World) return false;
@@ -44,6 +46,11 @@ bool ResolveArrival(const AICPlayerCharacter& Player, const FICWarpRow& Destinat
     const auto* Stone = FindAtlasStone(*World, Destination.ID);
     if (!Stone || !Stone->ArrivalPoint) return false;
     const FVector At = Stone->ArrivalPoint->GetComponentLocation();
+    if (!bRequireGround)
+    {
+        Arrival = FTransform(Stone->ArrivalPoint->GetComponentRotation(), At);
+        return true;
+    }
     FCollisionQueryParams Query(SCENE_QUERY_STAT(AtlasWarpGround), false, &Player);
     Query.AddIgnoredActor(Stone);
     FHitResult Hit;
@@ -154,6 +161,9 @@ bool UICPartyWarpComponent::IsWarpUnlocked(FName WarpID) const
 
 bool UICPartyWarpComponent::CanWarp(FName DestinationWarpID, int32 CostGold, FString& OutReason) const
 {
+    if (GetWorld() && GetWorld()->GetGameInstance())
+    if (auto* Trial = GetWorld()->GetGameInstance()->GetSubsystem<UICFinalTrialSubsystem>(); Trial && Trial->IsSaveForbidden())
+    { OutReason = ICText::Get(TEXT("FinalTrialNoSave")).ToString(); return false; }
     const auto* Carrier = GetPlayerCharacter();
     const auto* Instance = Carrier ? Carrier->GetGameInstance() : nullptr;
     const auto* Quests = Instance ? Instance->GetSubsystem<UICQuestSubsystem>() : nullptr;
@@ -172,7 +182,7 @@ bool UICPartyWarpComponent::CanWarp(FName DestinationWarpID, int32 CostGold, FSt
 
     const AICPlayerCharacter* Player = GetPlayerCharacter();
     FTransform ArrivalTransform;
-    if (!Player || !ResolveArrival(*Player, Destination, ArrivalTransform))
+    if (!Player || !ResolveArrival(*Player, Destination, ArrivalTransform, !GetWorld()->IsPartitionedWorld()))
     {
         OutReason = TEXT("워프 도착 지점이 현재 맵에 준비되지 않았습니다.");
         return false;
@@ -201,6 +211,13 @@ bool UICPartyWarpComponent::WarpPartyInternal(FName DestinationWarpID, int32 Cos
     UICWorldStateSubsystem* State = GetWorldState();
     UICSpawnSubsystem* Spawns = Player ? Player->GetWorld()->GetSubsystem<UICSpawnSubsystem>() : nullptr;
     FTransform ArrivalTransform;
+    if (!Player || !ResolveArrival(*Player, Destination, ArrivalTransform, !GetWorld()->IsPartitionedWorld())) return false;
+    FICDestinationStreaming DestinationCells(GetWorld(), ArrivalTransform.GetLocation());
+    if (!DestinationCells.Load())
+    {
+        OutReason = TEXT("워프 도착 지점이 현재 맵에 준비되지 않았습니다.");
+        return false;
+    }
     if (!Player || !State || !Spawns || !ResolveArrival(*Player, Destination, ArrivalTransform))
     {
         OutReason = TEXT("워프 도착 지점을 준비할 수 없습니다.");

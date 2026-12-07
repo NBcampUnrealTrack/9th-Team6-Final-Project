@@ -73,6 +73,8 @@ bool AICPlayerController::DebugCreatePlayer()
 void AICPlayerController::CreatePlayer()
 {
     IC_TRACE_FUNCTION();
+    if (const auto* Flow = GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>(); Flow && Flow->bPendingNewGame)
+        Job = Flow->GetStartingJob();
     UE_LOG(LogICCore, Log, TEXT("[Player.Create.Request] Preset=%d Job=%d NameLength=%d Rule=%s RetrySave=%d"),Preset,Job,PlayerName.Len(),*NewGameDefinitionID.ToString(),bInitialSavePending);
     FString Reason;
     if (!ValidateCreationRequest(Reason)) { ReportCreationFailure(Reason); return; }
@@ -89,8 +91,8 @@ void AICPlayerController::CreatePlayer()
         {ReportCreationFailure(*ICText::Get(TEXT("Native_441ae20e4d47")).ToString());return;}
 
         auto* Flow=GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>();
-        const bool UseScenarioRewards = Flow->bPendingNewGame && GetDefault<UICGameFlowSettings>()->bUseScenarioPrologue;
-        const auto* Choice=UseScenarioRewards?Flow->FindOption(3,Flow->Answers.Music):nullptr;
+        const bool UseScenarioRewards = Flow->bPendingNewGame;
+        const auto* Choice=UseScenarioRewards?Flow->FindStartingResult():nullptr;
         const auto* Story=UseScenarioRewards?Flow->FindOption(2,Flow->Answers.Story):nullptr;
         if(Flow->bPendingNewGame&&(!Flow->Answers.IsComplete()||(UseScenarioRewards&&(!Choice||!Story))))
         {ReportCreationFailure(*ICText::Get(TEXT("Native_914e4fd91023")).ToString());return;}
@@ -134,7 +136,7 @@ void AICPlayerController::CreatePlayer()
                 const auto* Combat=NPC?Inventory->GetDefinitions()->Find<FICRecruitCombatRow>(NPC->RecruitCombatID,Result):nullptr;
                 if(!NPC||!Combat||Combat->UniqueSkillID!=StartingSkill||!State->EnsureCharacter(Choice->NPCID,EICCharacterKind::Recruitable))
                 {ReportCreationFailure(*ICText::Get(TEXT("Native_0e2e404d5095")).ToString());return;}
-                auto NPCState=State->GetSnapshot(Choice->NPCID);NPCState.Affinity=FMath::Clamp(NPCState.Affinity+300,0,500);
+                auto NPCState=State->GetSnapshot(Choice->NPCID);NPCState.Affinity=FMath::Clamp(NPCState.Affinity+Choice->AffinityBonus,0,500);
                 Initial.Characters.Add(Choice->NPCID,NPCState);
             }
             if(Story&&!Story->RecipeID.IsNone())

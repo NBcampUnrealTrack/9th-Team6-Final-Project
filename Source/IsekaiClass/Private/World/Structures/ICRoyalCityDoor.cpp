@@ -72,12 +72,21 @@ void AICRoyalCityDoor::OnConstruction(const FTransform& Transform)
 void AICRoyalCityDoor::BeginPlay()
 {
     Super::BeginPlay();
-    Approach->OnComponentBeginOverlap.AddDynamic(this, &AICRoyalCityDoor::OnApproachBegin);
-    Approach->OnComponentEndOverlap.AddDynamic(this, &AICRoyalCityDoor::OnApproachEnd);
+    // A streamed-out actor can be reused when its cell becomes visible again.
+    Approach->OnComponentBeginOverlap.AddUniqueDynamic(this, &AICRoyalCityDoor::OnApproachBegin);
+    Approach->OnComponentEndOverlap.AddUniqueDynamic(this, &AICRoyalCityDoor::OnApproachEnd);
     if (HasApproachingCharacter())
     {
         Open();
     }
+}
+
+void AICRoyalCityDoor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    GetWorldTimerManager().ClearTimer(CloseTimer);
+    Approach->OnComponentBeginOverlap.RemoveDynamic(this, &AICRoyalCityDoor::OnApproachBegin);
+    Approach->OnComponentEndOverlap.RemoveDynamic(this, &AICRoyalCityDoor::OnApproachEnd);
+    Super::EndPlay(EndPlayReason);
 }
 
 void AICRoyalCityDoor::DestroyAttachedDoor(AActor*)

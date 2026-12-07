@@ -64,6 +64,8 @@ public:
     UFUNCTION(BlueprintPure, Category="IC|Quest Guide")
     FName GetGuidedQuestID() const { return GuidedQuestID; }
 
+    const TOptional<FVector>& GetGuidedTargetLocation() const { return GuidedTargetLocation; }
+
     UFUNCTION(BlueprintPure, Category="IC|Quest Guide")
     bool IsQuestGuideEnabled(FName QuestID) const { return bGuideEnabled && !PausedQuestIDs.Contains(QuestID); }
 
@@ -101,6 +103,7 @@ private:
     FTimerHandle PulseTimer;
     FName GuidedQuestID;
     FName GuidedTargetKey;
+    TOptional<FVector> GuidedTargetLocation;
     UPROPERTY(Transient) TSet<FName> PausedQuestIDs;
     double NextPulseTime = 0;
 };

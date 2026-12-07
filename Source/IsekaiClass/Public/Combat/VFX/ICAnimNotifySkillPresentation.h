@@ -18,6 +18,10 @@ struct FICSkillPresentationBeat
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float TravelDistance = 0.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float TravelSeconds = 0.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FICNiagaraEffect> Effects;
+    /** Optional in-world spline effect whose endpoints follow the casting socket and target. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) TSoftClassPtr<AActor> PathEffectBlueprint;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) float PathLifetimeSeconds = 0.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) float PathMaximumDistance = 1800.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TSoftObjectPtr<USoundBase> Sound;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float Volume = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float Pitch = 1.f;

@@ -1,0 +1,2 @@
+---,Patterns
+MON_R17_BOSS_001,"((PatternID=""R17_Reserved01"",bEnabled=False,MaxHPRatio=1),(PatternID=""R17_Reserved02"",bEnabled=False,MaxHPRatio=1),(PatternID=""R17_Roar"",bEnabled=True,MaxHPRatio=1,MaxDistanceCm=1800,CooldownSeconds=40,InitialDelaySeconds=30,bRequireLineOfSight=False,SkillSequence=(""SKL_MON_R17_ROAR"")),(PatternID=""R17_Breath"",bEnabled=True,MaxHPRatio=0.7,MaxDistanceCm=1800,CooldownSeconds=35,InitialDelaySeconds=25,bRequireLineOfSight=False,SkillSequence=(""SKL_MON_R17_BREATH"")))"

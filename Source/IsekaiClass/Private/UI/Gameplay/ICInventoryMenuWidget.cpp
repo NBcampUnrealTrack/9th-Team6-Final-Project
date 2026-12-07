@@ -270,10 +270,11 @@ FText UICInventoryMenuWidget::ItemName(const FPlayerItemInstance& Item) const
     auto* Inv = Inventory();
     const auto* Definition = Inv ? Inv->Find(Item.ItemID) : nullptr;
     const FText Name = ItemName(Item.ItemID);
-    if (!Definition || Definition->CodexProductCategory != EICCodexProductCategory::Ranching) return Name;
+    if (!Definition || Definition->Kind != EPlayerItemKind::Material) return Name;
     constexpr const TCHAR* Grades[] = {TEXT("C"),TEXT("B"),TEXT("A"),TEXT("S"),TEXT("R")};
+    const int32 Grade=Definition->CropID.IsNone()?Item.Grade:static_cast<int32>(Definition->DefaultGrade);
     return FText::Format(NSLOCTEXT("ICInventory","RanchGrade","{0} · {1}"),Name,
-        FText::FromString(Grades[FMath::Clamp(Item.Grade,0,int32(UE_ARRAY_COUNT(Grades)-1))]));
+        FText::FromString(Grades[FMath::Clamp(Grade,0,int32(UE_ARRAY_COUNT(Grades)-1))]));
 }
 void UICInventoryMenuWidget::NativeOnInitialized()
 {
@@ -379,7 +380,7 @@ void UICInventoryMenuWidget::RefreshItems()
     for(int32 I=0;I<Data.Bag.Slots.Num();++I)
     {const auto& S=Data.Bag.Slots[I];const auto* D=Inv?Inv->Find(S.ItemID):nullptr;
      const bool Tab=ItemTab==EPlayerItemTab::Normal?(!D||D->Tab==EPlayerItemTab::Normal):(D&&D->Tab==EPlayerItemTab::Quest);
-     const bool Filter=FilterKind==0||(D&&(FilterKind==1?D->Kind==EPlayerItemKind::Equipment:FilterKind==2?D->Kind==EPlayerItemKind::Consumable:FilterKind==3?D->Category==EPlayerItemCategory::Food:FilterKind==4?D->Category==EPlayerItemCategory::Elixir:FilterKind==5?D->Kind==EPlayerItemKind::Material:S.bLocked));
+     const bool Filter=FilterKind==0||(D&&(FilterKind==1?D->Kind==EPlayerItemKind::Equipment:FilterKind==2?D->Kind==EPlayerItemKind::Consumable:FilterKind==3?D->Category==EPlayerItemCategory::Food:FilterKind==4?(D->Category==EPlayerItemCategory::GrowthBook||D->Category==EPlayerItemCategory::Elixir):FilterKind==5?D->Kind==EPlayerItemKind::Material:S.bLocked));
      if(Tab&&Filter)VisibleBagIndices.Add(I);}
     if(ItemTab==EPlayerItemTab::Quest&&FilterKind==0)for(int32 I=0;I<Data.QuestItems.Num();++I)
         VisibleBagIndices.Add(-I-1);

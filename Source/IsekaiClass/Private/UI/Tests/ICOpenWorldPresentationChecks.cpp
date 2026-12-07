@@ -19,6 +19,7 @@
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "InputKeyEventArgs.h"
 #include "AI/ICAIController.h"
 #include "Time/ICTimeSubsystem.h"
@@ -73,6 +74,9 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Animation/AnimInstance.h"
 #include "SmartObjectSubsystem.h"
+#include "SmartObjectComponent.h"
+#include "SmartObjectDefinition.h"
+#include "Debug/ICBlueprintMaintenanceLibrary.h"
 #include "Components/StateTreeAIComponent.h"
 #include "NPC/World/ICNPCStorageProductionSubsystem.h"
 #include "Save/ICSaveGame.h"
@@ -177,33 +181,17 @@ bool FICVillageLoanCheck::RunTest(const FString&)
     FOpenWorldUIFixture F;
     F.GI->GetSubsystem<UICSaveSubsystem>()->SetAutoSaveSuspended(true);
     auto* Quests = F.GI->GetSubsystem<UICQuestSubsystem>();
-    const FName RoyalCity(TEXT("QST_MAIN_R05_ARRIVAL"));
-    const FName Successor(TEXT("QST_MAIN_R06_ARRIVAL"));
-    const auto OpenRoyalCity = [&]
-    {
-        auto State = F.State->ExportState();
-        State.DiscoveredRegionIDs.Add(TEXT("R05"));
-        TestTrue(TEXT("Royal City discovery is recorded"), F.State->ApplyWorldProgress(State));
-        Quests->RefreshAvailableQuests();
-    };
     Quests->RefreshAvailableQuests();
     TestEqual(TEXT("New saves start with a ten thousand gold balance"),
         UICQuestSubsystem::GetVillageLoanBalance(F.State->ExportState()), 10000);
-    TestTrue(TEXT("The Royal City chapter is available while the loan is open"),
-        F.State->ExportState().Quests.FindRef(RoyalCity).bAccepted);
-    OpenRoyalCity();
-    TestTrue(TEXT("Reaching Royal City completes the first chapter with debt outstanding"),
-        F.State->ExportState().Quests.FindRef(RoyalCity).bCompleted);
-    TestTrue(TEXT("The tracker can show the loan gate"),
+    TestFalse(TEXT("House debt does not inject a retired campaign's story gate"),
         UICQuestSubsystem::IsVillageLoanBlockingStory(F.State->ExportState()));
-    TestFalse(TEXT("The post-Royal City chapter is still locked"), F.State->ExportState().Quests.FindRef(Successor).bAccepted);
     F.PC->SetGold(11000);
     for (int32 Index = 0; Index < 10; ++Index)
         if (!TestTrue(TEXT("An installment pays exactly one thousand gold"), Quests->PayVillageLoan(*F.PC))) return false;
     TestEqual(TEXT("The balance is zero after ten installments"),
         UICQuestSubsystem::GetVillageLoanBalance(F.State->ExportState()), 0);
     TestEqual(TEXT("Ten thousand gold was deducted"), F.State->ExportState().Gold, 1000);
-    TestTrue(TEXT("The next main chapter opens automatically"), F.State->ExportState().Quests.FindRef(Successor).bAccepted);
     TestFalse(TEXT("An already paid loan cannot charge another installment"), Quests->PayVillageLoan(*F.PC));
     return !HasAnyErrors();
 }
@@ -329,6 +317,55 @@ bool FICSharedTavernSeatCheck::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICResidentSlotReplacementCheck, "IC.NPC.LifeObject.RegisteredDefinitionReplacement",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICResidentSlotReplacementCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    F.World->BeginPlay();
+    auto* Template=LoadObject<USmartObjectDefinition>(nullptr,TEXT("/Game/IsekaiClass/NPC/LifeObject/Definitions/SOD_Single.SOD_Single"));
+    if(!TestNotNull(TEXT("Load the production Smart Object definition"),Template))return false;
+    auto* Definition=DuplicateObject<USmartObjectDefinition>(Template,GetTransientPackage());
+    const FVector Offset(210,-70,0);
+    Definition->GetMutableSlot(0).Offset=FVector3f(Offset);
+    auto* FurnitureClass=LoadClass<AICLifeObjectActor>(nullptr,TEXT("/Game/IsekaiClass/NPC/LifeObject/SmartObjects/BP_IC_LO_Bed01.BP_IC_LO_Bed01_C"));
+    if(!TestNotNull(TEXT("Load the same furnishing class used by the map"),FurnitureClass))return false;
+    const FTransform Placement(FVector(2000,3000,90));
+    auto* Object=F.World->SpawnActorDeferred<AICLifeObjectActor>(FurnitureClass,Placement,
+        nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+    if(!TestNotNull(TEXT("The furnishing spawns"),Object))return false;
+    Object->ObjectID=TEXT("TEST_RESIDENT_SLOT");
+    Object->FinishSpawning(Placement);
+    TestTrue(TEXT("Set the original definition"),UICBlueprintMaintenanceLibrary::SetLifeObjectDefinition(Object,Template));
+    auto* SO=USmartObjectSubsystem::GetCurrent(F.World);
+    if(!TestNotNull(TEXT("Smart Object simulation exists"),SO))return false;
+    SO->RegisterSmartObject(Object->SmartObject.Get());SO->DebugInitializeRuntime();
+    if(!TestTrue(TEXT("Exercise a bound component, not an unregistered asset"),Object->SmartObject->IsBoundToSimulation()))return false;
+    TestTrue(TEXT("Registered definition replacement succeeds"),UICBlueprintMaintenanceLibrary::SetLifeObjectDefinition(Object,Definition));
+    TestTrue(TEXT("The assigned definition really changed"),Object->SmartObject->GetDefinition()==Definition);
+    FTransform Slot;
+    TestTrue(TEXT("Replacement has a registered runtime slot"),Object->GetSlotTransform(0,Slot));
+    TestTrue(TEXT("The runtime slot uses the resident's approach offset"),Slot.GetLocation().Equals(Object->SmartObject->GetComponentTransform().TransformPosition(Offset),.1));
+    TestTrue(TEXT("Repeated assignment is safe"),UICBlueprintMaintenanceLibrary::SetLifeObjectDefinition(Object,Definition));
+    TestFalse(TEXT("Missing definition is rejected"),UICBlueprintMaintenanceLibrary::SetLifeObjectDefinition(Object,nullptr));
+    auto* Resident=F.World->SpawnActor<AICNPCBase>();
+    if(!TestNotNull(TEXT("A resident can use the replaced runtime slot"),Resident))return false;
+    auto* User=Resident->GetLifeObjectUser();
+    auto* Capsule=Resident->GetCapsuleComponent();
+    for(bool PreviouslyIgnored : {true,false})
+    {
+        Capsule->IgnoreActorWhenMoving(Object,PreviouslyIgnored);
+        TestTrue(TEXT("Resident reserves the replaced bed"),User->ClaimHomeFurniture(*Object));
+        TestTrue(TEXT("Resident occupies the replaced bed"),User->BeginUse());
+        TestTrue(TEXT("Furniture is ignored during use"),Capsule->GetMoveIgnoreActors().Contains(Object));
+        User->ReleaseAll(TEXT("DefinitionReplacementCheck"));
+        TestEqual(TEXT("Leaving restores the prior collision policy"),Capsule->GetMoveIgnoreActors().Contains(Object),PreviouslyIgnored);
+        TestFalse(TEXT("Leaving releases the bed"),Object->IsOccupiedByAnyNPC());
+    }
+    Resident->ReleaseForLoad();
+    return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICNPCStockClockCheck, "IC.NPC.Storage.DailyProduction",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FICNPCStockClockCheck::RunTest(const FString&)
@@ -370,6 +407,37 @@ bool FICNPCStockClockCheck::RunTest(const FString&)
     TestEqual(TEXT("The same delivery cannot replay after loading"), CountStock(), 1);
     Time->JumpGameMinutes(20.0 * 1440.0);
     TestEqual(TEXT("Long time skips respect the DT stock limit"), CountStock(), 4);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICResidentAnchorRestoreCheck, "IC.NPC.Spawn.RestoredHomeAfterRetiredAnchor",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICResidentAnchorRestoreCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    auto* Spawns = F.World->GetSubsystem<UICSpawnSubsystem>();
+    const FName ID(TEXT("NPC_R01_004"));
+    Spawns->OnWorldBeginPlay(*F.World);
+    if (!TestTrue(TEXT("Create the restored resident state"), F.State->EnsureCharacter(ID, EICCharacterKind::Recruitable))) return false;
+    auto* Home = F.World->SpawnActor<AICWorldAnchor>();
+    Home->AnchorID = TEXT("ANC_R01_004_HOME");
+    Home->SetActorLocation(FVector(3000, 0, 150));
+    TestTrue(TEXT("Register the resident's actual home"), Spawns->RegisterAnchor(Home));
+
+    auto Resident = F.State->GetSnapshot(ID);
+    Resident.CurrentAnchorID = TEXT("ANC_R01_004_WORK");
+    Resident.Affinity = 217;
+    TestTrue(TEXT("Keep a valid unloaded destination"), F.State->SetCharacterState(Resident));
+    Spawns->RefreshSpawns();
+    TestNull(TEXT("A valid unloaded destination must not spawn at home"), Spawns->FindCharacter(ID));
+    TestEqual(TEXT("Do not rewrite a valid unloaded anchor"), F.State->GetStoredCharacter(ID)->CurrentAnchorID, Resident.CurrentAnchorID);
+
+    Resident.CurrentAnchorID = TEXT("ANC_R01_LINE_R01_004");
+    TestTrue(TEXT("Restore a save from the removed lineup"), F.State->SetCharacterState(Resident));
+    Spawns->RefreshSpawns();
+    TestNotNull(TEXT("A resident with a deleted anchor can spawn again"), Spawns->FindCharacter(ID));
+    TestEqual(TEXT("Deleted staging anchor returns to the configured home"), F.State->GetStoredCharacter(ID)->CurrentAnchorID, Home->AnchorID);
+    TestEqual(TEXT("Restoration preserves earned affinity"), F.State->GetStoredCharacter(ID)->Affinity, 217);
     return !HasAnyErrors();
 }
 
@@ -664,11 +732,21 @@ bool FICMinimapWheelCheck::RunTest(const FString&)
     TestEqual(TEXT("Ordinary wheel leaves zoom unchanged"),Map->MinimapZoom,4.f);
     TestTrue(TEXT("Alt wheel up is consumed"),Map->HandleMinimapWheel(Wheel(1,true)));
     TestEqual(TEXT("One notch enlarges by 25 percent"),Map->MinimapZoom,5.f);
-    TestTrue(TEXT("Player remains centred after zoom"),Map->DisplayUV(PlayerPosition).Equals({.5,.5},1.e-6));
     if(auto* Image=Cast<UICMapTextureImage>(Map->GetWidgetFromName(TEXT("IMG_Map"))))
     {
-        TestTrue(TEXT("Background updates immediately"),(Image->UVMax-Image->UVMin).Equals({.2,.2},1.e-6));
-        TestTrue(TEXT("Background and markers share centre"),((Image->UVMin+Image->UVMax)*.5).Equals(Map->WorldToMapUV(PlayerPosition),1.e-6));
+        const auto& View = Image->GetMinimapView();
+        if (TestTrue(TEXT("HUD uses the circular renderer"), View.IsSet()))
+        {
+            TestEqual(TEXT("Background updates immediately"), View->WidthCm, 13000.);
+            TestTrue(TEXT("Player remains centred after zoom"), View->CenterUV.Equals(Map->WorldToMapUV(PlayerPosition), 1.e-6));
+            F.PC->SetControlRotation(FRotator(40, 90, 0));
+            F.Player->SetActorRotation(FRotator::ZeroRotator);
+            Map->RefreshMinimap();
+            TestTrue(TEXT("East moves to the top as the camera turns east"), View->ProjectOffset({0, 1000}).Equals({0, -1000. / 13000.}, 1.e-6));
+            TestTrue(TEXT("Player arrow still faces north relative to the rotating map"), View->PlayerAngle && FMath::IsNearlyEqual(*View->PlayerAngle, -90.));
+            TestTrue(TEXT("Rotated markers and aerial texture stay aligned"),
+                View->SampleUV(View->ProjectOffset({-600, 2000})).Equals(Map->WorldToMapUV(PlayerPosition + FVector(-600, 2000, 0)), 1.e-6));
+        }
     }
     else AddError(TEXT("Actual minimap image is missing"));
     TestTrue(TEXT("Alt wheel down is consumed"),Map->HandleMinimapWheel(Wheel(-1,true)));

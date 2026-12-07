@@ -82,6 +82,9 @@ struct ISEKAICLASS_API FICFishingPointRow : public FICDefinitionRow
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fishing")
     TArray<FICItemAmount> RegionalItems;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<double> RegionalItemWeights;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName RecipeClueItemID;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 RecipeCluePity = 40;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fishing", meta=(ClampMin="0", ClampMax="12"))
     int32 DirectionCount = 0;

@@ -1,4 +1,5 @@
 #include "Life/World/ICPlayerHouse.h"
+#include "Life/Crafting/ICPetEssenceCombiner.h"
 #include "Engine/StaticMeshActor.h"
 #include "Life/World/ICHouseStyleRow.h"
 #include "Life/World/ICHouseFurnishing.h"
@@ -9,6 +10,7 @@
 #include "Life/World/ICAquarium.h"
 #include "Life/World/ICHouseWorkshopRow.h"
 #include "Life/Crafting/ICCraftingStation.h"
+#include "Life/Crafting/ICGrowthDesk.h"
 
 #include "AIController.h"
 #include "Animation/AnimMontage.h"
@@ -44,7 +46,7 @@ constexpr double PlotEndY = Cell * FICHouseBuildState::LastRow;
 constexpr double WallHeight = FICHouseBuildState::WallHeight;
 constexpr double StoreyHeight = FICHouseBuildState::StoreyHeight;
 constexpr double BuildTraceRange = 15000;
-constexpr double FarmWidthPerCell = Cell * .93;
+constexpr double FarmWidthPerCell = Cell;
 constexpr double FarmActorHeight = 40;
 constexpr double FarmSoilCenter = -16;
 constexpr float PlotExpansionSeconds = .85f;
@@ -204,6 +206,7 @@ void AICPlayerHouse::EndPlay(const EEndPlayReason::Type Reason)
         if (IsValid(Pair.Value.Get()))
             Pair.Value->Destroy();
     Placed.Reset();
+    RenderedPieces.Reset();
     Super::EndPlay(Reason);
 }
 
@@ -327,7 +330,7 @@ FVector AICPlayerHouse::PieceCenter(const FICHousePiece& Piece) const
 {
     const FIntPoint Size = Piece.FootprintSize();
     return GetPlotTransform().TransformPosition(FVector((Piece.Cell.X + Size.X * .5) * Cell,
-        (Piece.Cell.Y + Size.Y * .5) * Cell,Piece.Storey*StoreyHeight));
+        (Piece.Cell.Y + Size.Y * .5) * Cell,Piece.Storey*StoreyHeight) + Piece.PlacementOffset);
 }
 
 FTransform AICPlayerHouse::GetPlotTransform() const
@@ -386,9 +389,16 @@ bool AICPlayerHouse::IsInPlot(const FVector& Position, double Margin) const
         Local.Y <= PlotEndY + Margin && Local.Z >= -550 && Local.Z < StoreyHeight + WallHeight + 500;
 }
 
+bool AICPlayerHouse::CanOpenFrom(const FVector& Position) const
+{
+    const FVector Local = GetPlotTransform().InverseTransformPosition(Position);
+    return FICHouseBuildState::ContainsBuildPositionForTier(GetPlotTier(), Local);
+}
+
 bool AICPlayerHouse::BeginEditing(AICPlayerController& Controller)
 {
-    if (!GetHouseState() || !Controller.GetPawn() || Builder.IsValid())
+    if (!GetHouseState() || !Controller.GetPawn() || Builder.IsValid() ||
+        !CanOpenFrom(Controller.GetPawn()->GetActorLocation()))
         return false;
     Builder = &Controller;
     for (ULevel* Level : GetWorld()->GetLevels()) FindPlotPlants(Level, GetWorld());
@@ -460,7 +470,41 @@ bool AICPlayerHouse::AimPiece(AICPlayerController& Controller, const FVector2D& 
     Out.Kind = Kind;
     Out.SetPlacementSize();
     Out.Rotation = Rotation % 4;
+    Out.bFreePlacement = Out.AllowsFreePlacement();
+    Out.PlacementOffset = FVector::ZeroVector;
+    Out.SupportPieceID.Invalidate();
     const FTransform Plot = GetPlotTransform();
+    FHitResult Surface;
+    const bool bSurface = TraceAim(Controller, Screen, Surface);
+    const FICHousePiece* Support = nullptr;
+    if (bSurface)
+        for (const auto& Pair : Placed)
+            if (Pair.Value == Surface.GetActor() || (Surface.GetActor() && Surface.GetActor()->IsAttachedTo(Pair.Value)))
+            { Support = GetHouseState() ? GetHouseState()->Find(Pair.Key) : nullptr; break; }
+    Out.Storey = Support ? Support->Storey : 0;
+    if (Kind == EICHousePiece::Floor && Support && (Support->IsWall() || Support->Kind == EICHousePiece::CornerPost))
+        Out.Storey = Support->Storey + 1;
+    if (Kind == EICHousePiece::Floor && Support && Support->Kind == EICHousePiece::Stairs &&
+        Surface.ImpactPoint.Z - Plot.GetLocation().Z > (Support->Storey + .8) * StoreyHeight)
+        Out.Storey = Support->Storey + 1;
+    if (Out.Storey > 1) return false;
+    if (Out.bFreePlacement)
+    {
+        if (!bSurface || (Kind != EICHousePiece::CeilingLamp && Kind != EICHousePiece::Curtain && Surface.ImpactNormal.Z < .6)) return false;
+        if (Support && Kind == EICHousePiece::FarmPlot) return false;
+        FVector LocalCm = Plot.InverseTransformPosition(Surface.ImpactPoint);
+        if (Kind == EICHousePiece::CeilingLamp)
+        {
+            if (!Support || (Support->Kind != EICHousePiece::Roof && !(Support->IsFloorSurface() && Support->Storey > 0))) return false;
+            Out.Storey = Support->Kind == EICHousePiece::Roof ? Support->Storey : Support->Storey-1;
+            LocalCm.Z = (Out.Storey+1)*StoreyHeight - 20;
+        }
+        Out.Cell = FIntPoint(FMath::FloorToInt32(LocalCm.X/Cell), FMath::FloorToInt32(LocalCm.Y/Cell));
+        const auto Size = Out.FootprintSize();
+        Out.PlacementOffset = LocalCm - FVector((Out.Cell.X+Size.X*.5)*Cell,(Out.Cell.Y+Size.Y*.5)*Cell,Out.Storey*StoreyHeight);
+        if (Support) Out.SupportPieceID = Support->ID;
+        return IsInPlot(Surface.ImpactPoint);
+    }
     FVector Point;
     if (Out.Storey > 0 || Out.UsesFloorEdge() || (Out.IsFurniture() && !Out.OccupiesGround()) ||
         Kind == EICHousePiece::Roof || Kind == EICHousePiece::CornerPost)
@@ -472,7 +516,7 @@ bool AICPlayerHouse::AimPiece(AICPlayerController& Controller, const FVector2D& 
             return false;
         const double Distance = (Plot.GetLocation().Z + Out.Storey*StoreyHeight - Eye.Z) / Direction.Z;
         if (Distance < 0 || Distance > BuildTraceRange) return false;
-        Point = Eye + Direction * Distance;
+        Point = bSurface && Support ? Surface.ImpactPoint : Eye + Direction * Distance;
     }
     else
     {
@@ -541,6 +585,7 @@ FTransform AICPlayerHouse::PieceTransform(const FICHousePiece& Piece) const
 {
     double Yaw = GetActorRotation().Yaw + Piece.Rotation * 90.0;
     FVector Pos = PieceCenter(Piece);
+    if (Piece.bFreePlacement) return FTransform(FRotator(0,Yaw,0),Pos);
     if (Piece.Kind == EICHousePiece::CornerPost)
     {
         const FIntPoint Vertex = Piece.Corner();
@@ -556,7 +601,7 @@ FTransform AICPlayerHouse::PieceTransform(const FICHousePiece& Piece) const
         Pos.Z += StoreyHeight - 20;
     if (Piece.Kind == EICHousePiece::Roof)
     {
-        Pos.Z += Piece.IsRoofSection() ? StoreyHeight : WallHeight;
+        Pos.Z += StoreyHeight;
         // The starter roof has a deep eave above its bounds origin. Seat it on
         // the upper wall rather than leaving the whole roof visibly suspended.
         if (Piece.Variant == TEXT("STARTER_CottageRoof")) Pos.Z -= 60.;
@@ -634,7 +679,7 @@ FTransform AICPlayerHouse::MeshTransform(const FICHousePiece& Piece, const UStat
     if (Piece.IsFurniture() || Piece.Kind == EICHousePiece::Roof || Piece.IsWallMounted())
     {
         if (Piece.IsFurniture() && Piece.Variant.IsNone()) return Result;
-        if (Piece.Kind == EICHousePiece::Curtain) Result.AddToTranslation(FVector(0,0,90));
+        if (Piece.Kind == EICHousePiece::Curtain && !Piece.bFreePlacement) Result.AddToTranslation(FVector(0,0,90));
         if (Piece.Kind == EICHousePiece::WallLamp) Result.ConcatenateRotation(FRotator(0,90,0).Quaternion());
         FIntPoint Footprint = Piece.FootprintSize();
         if (Piece.Rotation % 2 != 0) Swap(Footprint.X,Footprint.Y);
@@ -682,7 +727,7 @@ FTransform AICPlayerHouse::MeshTransform(const FICHousePiece& Piece, const UStat
     const bool bStarterPanel = bFullPanel && Style->Theme == TEXT("StarterCottage");
     const double Height = Piece.Kind == EICHousePiece::Beam ? 25.0 :
         Piece.Kind == EICHousePiece::Railing ? 105.0 : bWindowInsert ? 132.0 : bDoorInsert ? 238.0 :
-        bStarterPanel ? StoreyHeight : WallHeight;
+        StoreyHeight;
     const double VisibleWidth = bWindowInsert ? 142.0 : bDoorInsert ? 142.0 : Width;
     const double Thickness = bFullPanel ? FMath::Min(Bounds.X, Bounds.Y) : 20.0;
     const FVector Size = !bVerticalEdge ? FVector(Width, Width, StoreyHeight-WallHeight) :
@@ -796,16 +841,49 @@ bool AICPlayerHouse::CanPlace(const FICHousePiece& Candidate, FGuid Moving) cons
     Piece.SetPlacementSize();
     const FICHouseBuildState* Saved = GetHouseState();
     const auto* Style = FICHouseStyleRow::Find(Piece);
-    if (!Saved || (!Piece.Variant.IsNone() && !Style) || !GetPieceMesh(Piece))
+    if (!Saved || (!Piece.Variant.IsNone() && !Style) || !GetPieceMesh(Piece) ||
+        (!Moving.IsValid() && Style && Style->bRetiredFromConstruction))
         return false;
+    const FName StockID=Piece.Variant.IsNone()?FName(*StaticEnum<EICHousePiece>()->GetNameStringByValue(int64(Piece.Kind))):Piece.Variant;
+    if(!Moving.IsValid()&&Saved->ConstructionStock.FindRef(StockID)<=0)return false;
     if (Moving.IsValid())
     {
+        Piece.ID = Moving;
+        // Items resting on this object must be moved first, so they never float after a move.
+        if (Piece.SupportPieceID == Moving || Saved->Pieces.ContainsByPredicate([Moving](const FICHousePiece& P)
+            { return P.SupportPieceID == Moving; })) return false;
         const FICHousePiece* Old = Saved->Find(Moving);
-        if (!Old || !Old->IsFurniture() || Old->Kind != Piece.Kind || Old->Variant != Piece.Variant)
+        if (!Old || !Old->AllowsFreePlacement() || Old->Kind != Piece.Kind || Old->Variant != Piece.Variant)
             return false;
     }
     if (!Saved->CanPlace(Piece, Moving))
         return false;
+    if (Piece.bFreePlacement)
+    {
+        const auto* Mesh = GetPieceMesh(Piece);
+        if (!Mesh) return false;
+        FBox Box = Mesh->GetBoundingBox().TransformBy(MeshTransform(Piece,*Mesh));
+        const FVector Extent = (Box.GetExtent()-FVector(3)).ComponentMax(FVector(1));
+        Box = FBox::BuildAABB(Box.GetCenter(),Extent);
+        const FVector Local = GetPlotTransform().InverseTransformPosition(Box.GetCenter());
+        const auto Bounds = GetPlotSizeCm(GetPlotTier());
+        // The rendered object, not just its pivot, must stay inside the purchased plot.
+        for (int32 I=0;I<8;++I)
+        {
+            const FVector Corner((I&1)?Box.Max.X:Box.Min.X,(I&2)?Box.Max.Y:Box.Min.Y,(I&4)?Box.Max.Z:Box.Min.Z);
+            if (!Bounds.ExpandBy(2).IsInsideOrOn(FVector2D(GetPlotTransform().InverseTransformPosition(Corner)))) return false;
+        }
+        if (IsPawnInWay(*GetWorld(),Box.GetCenter(),FQuat::Identity,Extent)) return false;
+        for (const auto& Pair : Placed)
+        {
+            if (!Pair.Value || Pair.Key==Moving || Pair.Key==Piece.SupportPieceID) continue;
+            const auto* Other=Saved->Find(Pair.Key);
+            if (!Other || Other->IsFloorSurface() || Other->Kind==EICHousePiece::Roof) continue;
+            const FBox OtherBox=Pair.Value->GetComponentsBoundingBox(true);
+            if (Box.Intersect(OtherBox)) return false;
+        }
+        return true;
+    }
     if (Piece.OccupiesGround())
     {
         if (Piece.Kind == EICHousePiece::GardenTree)
@@ -1026,6 +1104,15 @@ AActor* AICPlayerHouse::SpawnPiece(const FICHousePiece& Piece)
     if (!Mesh)
         return nullptr;
     const auto* Style = FICHouseStyleRow::Find(Piece);
+    UClass* FunctionalClass=Style?Style->PlacementClass.LoadSynchronous():nullptr;
+    if(FunctionalClass&&(FunctionalClass->IsChildOf(AICCraftingStation::StaticClass())||FunctionalClass->IsChildOf(AICGrowthDesk::StaticClass())||FunctionalClass->IsChildOf(AICPetEssenceCombiner::StaticClass())))
+    {
+        const FTransform Transform=PlacedTransform(Piece,*Mesh);
+        auto* Actor=GetWorld()->SpawnActorDeferred<AActor>(FunctionalClass,Transform,this,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+        if(!Actor)return nullptr;
+        if(auto* Station=Cast<AICCraftingStation>(Actor))Station->StationInstanceID=Piece.ID;
+        Actor->FinishSpawning(Transform);return Actor;
+    }
     if (Piece.Kind == EICHousePiece::StorageChest)
     {
         UClass* Type = HouseStorageClass();
@@ -1052,6 +1139,7 @@ AActor* AICPlayerHouse::SpawnPiece(const FICHousePiece& Piece)
         if (auto* Aquarium = Cast<AICAquarium>(Actor)) Aquarium->PieceID = Piece.ID;
         if (auto* Station = Cast<AICCraftingStation>(Actor))
         {
+            Station->StationInstanceID=Piece.ID;
             Station->RecipeAnchorID=Station->WorkAnchorID;
             Station->WorkAnchorID=FName(*(TEXT("HOUSE_WORK_")+Piece.ID.ToString(EGuidFormats::Digits)));
         }
@@ -1094,9 +1182,13 @@ AActor* AICPlayerHouse::SpawnPiece(const FICHousePiece& Piece)
         Object->ObjectID = FName(*FString::Printf(TEXT("HOUSE_%s"), *Piece.ID.ToString(EGuidFormats::Digits)));
         Object->RegionID = HouseRegion;
         const bool bStyledFurniture = Style && (PlacementClass || Piece.Variant.ToString().StartsWith(TEXT("MX_")));
-        Object->bPlayerCanSleep = Piece.Kind == EICHousePiece::Bed && bStyledFurniture;
+        // Every bed installed in the player's house is usable without NPC assignment or affinity.
+        Object->bPlayerCanSleep = Piece.Kind == EICHousePiece::Bed;
         if (Object->bPlayerCanSleep)
+        {
+            Object->ObjectType = EICLifeObjectType::Bed;
             Object->OwnerNPCID = NAME_None;
+        }
         if (bStyledFurniture && (Piece.Kind == EICHousePiece::Chair || Piece.Kind == EICHousePiece::Sofa))
         {
             Object->ObjectType = EICLifeObjectType::Seat;
@@ -1172,7 +1264,7 @@ AActor* AICPlayerHouse::SpawnPiece(const FICHousePiece& Piece)
     {
         // The grid defines the solid panel even when the source mesh has sparse collision.
         const bool bStarterPanel = bFullPanel && Style->Theme == TEXT("StarterCottage");
-        const double Height = bStarterPanel ? StoreyHeight : WallHeight;
+        const double Height = StoreyHeight;
         const FVector MeshSize = Mesh->GetBoundingBox().GetSize();
         const double Thickness = bFullPanel ? FMath::Min(MeshSize.X, MeshSize.Y) : 20.;
         auto* Panel = NewObject<UBoxComponent>(Actor);
@@ -1228,10 +1320,10 @@ AActor* AICPlayerHouse::SpawnPiece(const FICHousePiece& Piece)
         const double ClearWidth = bAutomaticDoor ? (bFullPanel ? 170.0 : 116.0) : 140.0;
         const double PanelWidth = Cell * Piece.Span();
         const double SideWidth = (PanelWidth-ClearWidth)/2;
-        AddPanel(-(PanelWidth-SideWidth)/2,WallHeight/2,SideWidth,WallHeight);
-        AddPanel((PanelWidth-SideWidth)/2,WallHeight/2,SideWidth,WallHeight);
+        AddPanel(-(PanelWidth-SideWidth)/2,StoreyHeight/2,SideWidth,StoreyHeight);
+        AddPanel((PanelWidth-SideWidth)/2,StoreyHeight/2,SideWidth,StoreyHeight);
         const double OpeningHeight = bFullPanel ? 210.0 : 226.0;
-        AddPanel(0,(WallHeight+OpeningHeight)/2,ClearWidth,WallHeight-OpeningHeight);
+        AddPanel(0,(StoreyHeight+OpeningHeight)/2,ClearWidth,StoreyHeight-OpeningHeight);
         if (!bAutomaticDoor) AddPanel(0,47,ClearWidth,94);
     }
     if (bAutomaticDoor)
@@ -1326,20 +1418,30 @@ void AICPlayerHouse::Rebuild()
 {
     const auto* Layout = GetHouseState();
     if (!Layout) return;
+    const FTransform Plot = GetPlotTransform();
+    const bool bSamePlot = RenderedPlot.Equals(Plot, .01);
+    TMap<FGuid, const FICHousePiece*> Desired;
+    Desired.Reserve(Layout->Pieces.Num());
+    for (const auto& Piece : Layout->Pieces) Desired.Add(Piece.ID, &Piece);
     for (auto It = Placed.CreateIterator(); It; ++It)
     {
-        const auto* Piece = Layout->Find(It.Key());
+        const auto* Found = Desired.Find(It.Key());
+        const auto* Before = RenderedPieces.Find(It.Key());
         auto* Actor = It.Value().Get();
-        UStaticMesh* Mesh = Piece ? GetPieceMesh(*Piece) : nullptr;
-        if (IsValid(Actor) && Mesh && Actor->GetActorTransform().Equals(PlacedTransform(*Piece, *Mesh), .1))
-            continue;
+        if (bSamePlot && IsValid(Actor) && Found && Before &&
+            FICHousePiece::StaticStruct()->CompareScriptStruct(Before, *Found, 0)) continue;
         if (IsValid(Actor)) Actor->Destroy();
+        RenderedPieces.Remove(It.Key());
         It.RemoveCurrent();
     }
     for (const auto& Piece : Layout->Pieces)
         if (!Placed.Contains(Piece.ID))
             if (auto* Actor = SpawnPiece(Piece))
+            {
                 Placed.Add(Piece.ID, Actor);
+                RenderedPieces.Add(Piece.ID, Piece);
+            }
+    RenderedPlot = Plot;
     SetBuildCutaway(BuildCutaway);
 }
 

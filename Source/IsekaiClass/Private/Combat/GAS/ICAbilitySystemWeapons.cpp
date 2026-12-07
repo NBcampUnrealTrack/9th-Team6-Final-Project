@@ -1,7 +1,9 @@
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Inventory/Components/ICInventoryComponent.h"
+#include "World/State/ICWorldStateSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "Engine/World.h"
 #include "GameFramework/Actor.h"
 
 EICWeaponFamily UICAbilitySystemComponent::GetEquippedWeaponFamily() const
@@ -36,6 +38,11 @@ FName UICAbilitySystemComponent::GetCurrentWeaponSkill() const
     if (Family == EICWeaponFamily::None) return NAME_None;
     if (const FName* Equipped = Runtime.EquippedWeaponSkills.Find(Family))
         return Runtime.UnlockedSkillIDs.Contains(*Equipped) && GetSkillWeaponFamily(*Equipped) == Family ? *Equipped : NAME_None;
+    if(const auto* WorldState=GetWorld()&&GetWorld()->GetGameInstance()?GetWorld()->GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>():nullptr)
+    {
+        const FName Initial=WorldState->ExportState().FirstSkill;
+        if(!Initial.IsNone()&&Runtime.UnlockedSkillIDs.Contains(Initial)&&GetSkillWeaponFamily(Initial)==Family)return Initial;
+    }
     TArray<FName> Skills = Runtime.UnlockedSkillIDs.Array();
     Skills.Sort(FNameLexicalLess());
     for (FName ID : Skills) if (GetSkillWeaponFamily(ID) == Family) return ID;

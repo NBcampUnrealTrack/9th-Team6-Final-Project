@@ -42,6 +42,7 @@ void AICPatternEnemy::Tick(float DeltaSeconds)
   ActivePattern=INDEX_NONE;
   StepIndex=0;
   NextStepAt=0;
+  if (bRegionalBossProfile) RegionalScheduler.Reset();
  }
  auto* TelegraphASC=GetICAbilitySystem();
  if (bAwaitingTelegraph && (IsReturning() || !TelegraphASC || !TelegraphASC->IsAlive())) CancelPatternWindup();
@@ -67,18 +68,43 @@ void AICPatternEnemy::Tick(float DeltaSeconds)
   }
   else TelegraphDecal->SetVisibility(false);
  }
- if (!bUseAttackPatterns || !HasInitializedEnemy()) return;
+ if (!HasInitializedEnemy()) return;
  if (!bProfileLoaded)
  {
   bProfileLoaded = true;
   if (TelegraphDecal && !TelegraphDecal->GetDecalMaterial()) TelegraphDecal->SetDecalMaterial(TelegraphMaterial.LoadSynchronous());
-  if (PatternProfile.DataTable)
+  // The new profile is opt-in per monster ID. Existing enemies keep
+  // their original profiles if the new table or a matching row is absent.
+  const FString MonsterDefinitionID = GetMonsterDefinition().ID.ToString();
+  const FString Prefix = TEXT("MON_R");
+  const bool bRegionalID = MonsterDefinitionID.StartsWith(Prefix) && MonsterDefinitionID.EndsWith(TEXT("_BOSS_001")) &&
+      MonsterDefinitionID.Len() == 16 && FCString::Atoi(*MonsterDefinitionID.Mid(5,2)) >= 1 && FCString::Atoi(*MonsterDefinitionID.Mid(5,2)) <= 17;
+  if (bRegionalID && !bRegionalProfileChecked)
+  {
+   // An absent optional table must not be loaded again every tick.
+   bRegionalProfileChecked = true;
+   if (auto* RegionalTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/IsekaiClass/Data/DataTable/Combat/DT_IC_RegionalBossPatterns.DT_IC_RegionalBossPatterns")))
+    if (const auto* Regional = RegionalTable->FindRow<FICMonsterPatternProfileRow>(GetMonsterDefinition().ID, TEXT("Regional boss profile"));
+        Regional && Regional->Patterns.Num() == FICRegionalBossScheduler::SkillCount)
+    {
+     AttackPatterns = Regional->Patterns;
+     bRegionalBossProfile = true;
+     bUseAttackPatterns = true;
+    }
+  }
+  if (!bRegionalBossProfile && !bUseAttackPatterns)
+  {
+   // Preserve the old lazy-load behavior if a Blueprint enables patterns later.
+   bProfileLoaded = false;
+   return;
+  }
+  if (!bRegionalBossProfile && bUseAttackPatterns && PatternProfile.DataTable)
   {
    const auto* Profile = PatternProfile.GetRow<FICMonsterPatternProfileRow>(TEXT("Local monster patterns"));
    AttackPatterns = Profile ? Profile->Patterns : TArray<FICAttackPatternDefinition>();
    UE_LOG(LogTemp,Log,TEXT("[MonsterPattern.Profile] Actor=%s Row=%s Patterns=%d"),*GetName(),*PatternProfile.RowName.ToString(),AttackPatterns.Num());
   }
-  if (auto* ASC=GetICAbilitySystem())
+  if (bUseAttackPatterns) if (auto* ASC=GetICAbilitySystem())
    for (const auto& Pattern:AttackPatterns)
     for (FName SkillID:Pattern.SkillSequence)
     {
@@ -96,7 +122,15 @@ void AICPatternEnemy::Tick(float DeltaSeconds)
       }
     }
  }
+ if (!bUseAttackPatterns) return;
  auto* AI=Cast<AICAIController>(GetController());
+ if (bRegionalBossProfile && AI && AI->GetAttackTarget() && !IsReturning() && !RegionalScheduler.IsActive())
+ {
+  TArray<FICRegionalBossSkillTiming> Timing;
+  for (const auto& Pattern : AttackPatterns)
+   Timing.Add({Pattern.InitialDelaySeconds, Pattern.CooldownSeconds, Pattern.MaxHPRatio});
+  if (auto* ASC=GetICAbilitySystem()) RegionalScheduler.Begin(ASC->PlaySecond(), Timing);
+ }
  if (!AI || LocalBehavior) return;
  auto* Original=GetMonsterDefinition().BehaviorTree.LoadSynchronous();
  if (!Original) return;
@@ -136,14 +170,29 @@ bool AICPatternEnemy::TryAttackPattern(AICCharacterBase* Target)
     if (!AttackPatterns.IsValidIndex(ActivePattern))
     {
         ActivePattern = INDEX_NONE;
+        TArray<bool> RegionalEligible;
         for (int32 Index=0; Index<AttackPatterns.Num(); ++Index)
         {
             const auto& Pattern = AttackPatterns[Index];
-            if (!Pattern.bEnabled || Pattern.SkillSequence.IsEmpty() || Pattern.MinHPRatio>Pattern.MaxHPRatio || Pattern.MinDistanceCm>Pattern.MaxDistanceCm
+            const bool bEligible = !(!Pattern.bEnabled || Pattern.SkillSequence.IsEmpty() || Pattern.MinHPRatio>Pattern.MaxHPRatio || Pattern.MinDistanceCm>Pattern.MaxDistanceCm
                 || HP<Pattern.MinHPRatio || HP>Pattern.MaxHPRatio || Distance<Pattern.MinDistanceCm || Distance>Pattern.MaxDistanceCm
-                || Now<ReadyAt.FindRef(Index) || (Pattern.bRequireLineOfSight&&!AI->LineOfSightTo(Target))
-                || !ASC->Conditions(Pattern.Conditions,Target->GetICAbilitySystem())) continue;
+                || (!bRegionalBossProfile && Now<ReadyAt.FindRef(Index)) || (Pattern.bRequireLineOfSight&&!AI->LineOfSightTo(Target))
+                || !ASC->Conditions(Pattern.Conditions,Target->GetICAbilitySystem()));
+            if (bRegionalBossProfile) { RegionalEligible.Add(bEligible); continue; }
+            if (!bEligible) continue;
             if (ActivePattern==INDEX_NONE || Pattern.Priority>AttackPatterns[ActivePattern].Priority) ActivePattern=Index;
+        }
+        if (bRegionalBossProfile)
+        {
+            if (!RegionalScheduler.IsActive())
+            {
+                TArray<FICRegionalBossSkillTiming> Timing;
+                for (const auto& Pattern : AttackPatterns)
+                    Timing.Add({Pattern.InitialDelaySeconds, Pattern.CooldownSeconds, Pattern.MaxHPRatio});
+                RegionalScheduler.Begin(Now, Timing);
+            }
+            ActivePattern = RegionalScheduler.Select(Now, HP, RegionalEligible);
+            if (ActivePattern != INDEX_NONE && !RegionalScheduler.Commit(ActivePattern, Now)) ActivePattern = INDEX_NONE;
         }
         StepIndex=0;
     }
@@ -152,6 +201,7 @@ bool AICPatternEnemy::TryAttackPattern(AICCharacterBase* Target)
     if (!Pattern.SkillSequence.IsValidIndex(StepIndex)) { ActivePattern=INDEX_NONE; return true; }
     const FRotator Facing=(Target->GetActorLocation()-GetActorLocation()).Rotation();
     SetActorRotation(FRotator(0,Facing.Yaw,0));
+    if (GetMonsterDefinition().ID==TEXT("MON_R17_BOSS_001")) AI->SetControlRotation(FRotator(0,Facing.Yaw,0));
     const FName SkillID = Pattern.SkillSequence[StepIndex];
     AI->StopMovement();
     GetCharacterMovement()->StopMovementImmediately();
@@ -176,7 +226,14 @@ bool AICPatternEnemy::TryAttackPattern(AICCharacterBase* Target)
             return true;
         }
     }
-    const auto Result=ASC->RequestAction(SkillID.IsNone() ? FName(TEXT("Attack")) : FName(TEXT("Skill")),SkillID,bReleasingTelegraph&&!bTelegraphNeedsTarget?nullptr:Target);
+    AICCharacterBase* ActionTarget=bReleasingTelegraph&&!bTelegraphNeedsTarget?nullptr:Target;
+    if (bRegionalBossProfile && !SkillID.IsNone())
+    {
+        FICDefinitionResult Lookup;
+        if (const auto* Skill=ASC->Definitions()->Find<FICSkillRow>(SkillID,Lookup); Skill && Skill->TargetRules.Target==EICCombatTarget::Self)
+            ActionTarget=this;
+    }
+    const auto Result=ASC->RequestAction(SkillID.IsNone() ? FName(TEXT("Attack")) : FName(TEXT("Skill")),SkillID,ActionTarget);
     if (!Result.bSuccess)
     {
         if (bShowAttackLog && GEngine)

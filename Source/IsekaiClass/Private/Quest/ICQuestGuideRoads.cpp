@@ -316,7 +316,8 @@ bool BuildPath(const APawn& Pawn, UNavigationSystemV1* Navigation, const ARecast
     const FVector& Start, const FVector& Goal, double DirectLength, double VisibleDistance, TArray<FVector>& Points)
 {
     if ((DirectLength > 0. && DirectLength <= LocalGuideDistance)
-        || UGameplayStatics::GetCurrentLevelName(&Pawn) != PlayMap) return false;
+        || (UGameplayStatics::GetCurrentLevelName(&Pawn) != PlayMap
+            && UGameplayStatics::GetCurrentLevelName(&Pawn) != TEXT("L_NewOpenWorld_WP"))) return false;
     static const TArray<FRoadPoint> Road = ReadRoads();
     return BuildRoadRoute(Road, Pawn, Navigation, Mesh, Start, Goal, DirectLength, VisibleDistance, Points);
 }

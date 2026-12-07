@@ -1,0 +1,11 @@
+[Input.MappingMissing] Controller=%s: BP 컨트롤러의 Default Mapping Context를 지정하세요.	[Input.MappingMissing] Controller=%s: BPコントローラーのDefault Mapping Contextを設定してください。
+[Player.Flush.Rejected] Pawn=%s State=%s Inventory=%s: 인벤토리/능력치/자원/골드 검사 실패	[Player.Flush.Rejected] Pawn=%s State=%s Inventory=%s: インベントリ・能力値・資源・ゴールドの検証に失敗しました。
+[Input.Setup.Failed] Controller=%s: EnhancedInputComponent가 필요합니다.	[Input.Setup.Failed] Controller=%s: EnhancedInputComponentが必要です。
+[Input.Setup.Failed] MoveAction=%s: Axis2D가 필요합니다.	[Input.Setup.Failed] MoveAction=%s: Axis2Dが必要です。
+[Input.Setup.Failed] LookAction=%s: Axis2D가 필요합니다.	[Input.Setup.Failed] LookAction=%s: Axis2Dが必要です。
+[MainMenu.WidgetMissing] Controller=%s: BP_ICPlayerController의 MainMenuWidgetClass를 지정하세요.	[MainMenu.WidgetMissing] Controller=%s: BP_ICPlayerControllerのMainMenuWidgetClassを設定してください。
+[Row.Validation] ID=%s DataVersion=%d: ID 형식 또는 버전 검사 실패	[Row.Validation] ID=%s DataVersion=%d: ID形式またはバージョンの検証に失敗しました。
+[Appearance.PresetMissing] Character=%s Preset=%d Available=%d: BP Appearance Presets 확인 필요	[Appearance.PresetMissing] Character=%s Preset=%d Available=%d: BPのAppearance Presetsを確認してください。
+[Save.Decode.Rejected] Format=%u: SaveGame 자료형 복원 실패	[Save.Decode.Rejected] Format=%u: SaveGameのデータ型を復元できませんでした。
+%s: 상호작용/낚시\nNPC·채집물·워프돌 가까이에서 안내 문구를 확인하세요. %s로 인벤토리, Esc로 메뉴를 열 수 있습니다. 준비됐다면 F를 눌러 안내를 마치세요.	%s: 調べる／釣り\nNPC・採集物・ワープ石の近くで案内を確認してください。%sでインベントリ、Escでメニューを開けます。準備ができたらFで案内を終了します。
+[State.Participant.Rejected] ID=%s Object=%s: ID/객체/인터페이스 확인 필요	[State.Participant.Rejected] ID=%s Object=%s: ID・オブジェクト・インターフェースを確認してください。

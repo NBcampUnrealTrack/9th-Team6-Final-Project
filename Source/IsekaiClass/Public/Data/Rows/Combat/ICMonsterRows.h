@@ -158,5 +158,6 @@ struct ISEKAICLASS_API FICMonsterRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Pet") FText PetName;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Pet", meta=(MultiLine=true)) FText PetBuffDescription;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Pet") TArray<FICStatModifier> PetBuffs;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Pet") FName BreedingCropItemID;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TSoftObjectPtr<USoundBase> BattleBGM;
 };

@@ -13,10 +13,16 @@
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Components/WidgetSwitcher.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Components/ProgressBar.h"
+#include "Components/ScrollBox.h"
+#include "Life/Production/ICLifeMasterySubsystem.h"
+#include "Engine/GameInstance.h"
 
 const TArray<FName>& UICGameMenuWidget::Tabs()
 {
-    static const TArray<FName> Names = {TEXT("Party"), TEXT("Inventory"), TEXT("Quest"), TEXT("Codex"), TEXT("Settings")};
+    static const TArray<FName> Names = {TEXT("Party"), TEXT("Inventory"), TEXT("Quest"), TEXT("Codex"), TEXT("Mastery"), TEXT("Settings")};
     return Names;
 }
 
@@ -59,6 +65,7 @@ bool UICGameMenuWidget::SelectTab(FName Tab)
     if(Tab==TEXT("Inventory"))if(auto* Inventory=Cast<UICInventoryMenuWidget>(GetWidgetFromName(TEXT("InventoryContent"))))Inventory->Activate();
     if(Tab==TEXT("Quest"))if(auto* Quests=Cast<UICQuestMenuWidget>(GetWidgetFromName(TEXT("QuestContent"))))Quests->Activate();
     if(Tab==TEXT("Codex"))if(auto* Content=Cast<UICCodexMenuWidget>(GetWidgetFromName(TEXT("CodexContent"))))Content->Activate();
+    if(Tab==TEXT("Mastery"))RefreshMastery();
     RefreshNavigation();
     if(GetOwningPlayer()&&(HasAnyUserFocus()||HasFocusedDescendants()))SetUserFocus(GetOwningPlayer());
     return true;
@@ -191,6 +198,12 @@ bool UICGameMenuWidget::HandleMenuKey(FKey Key,bool bRepeat)
         else if(Up||Down)SettingsActionIndex=FMath::Clamp(SettingsActionIndex+(Down?1:-1),0,FMath::Max(0,Actions.Num()-1));
         else if(Accept&&!bRepeat&&Actions.IsValidIndex(SettingsActionIndex))Actions[SettingsActionIndex]->OnClicked.Broadcast();
     }
+    else if(SelectedTab==TEXT("Mastery"))
+    {
+        if(Left||Right)NavigationArea=0;
+        else if(auto* Scroll=Cast<UScrollBox>(GetWidgetFromName(TEXT("MasteryScroll")));Scroll&&(Up||Down))
+            Scroll->SetScrollOffset(FMath::Max(0.f,Scroll->GetScrollOffset()+(Down?110.f:-110.f)));
+    }
     else if(Inventory)NavigationArea=0;
     else if(Quests)NavigationArea=0;
     else if(CodexContent)NavigationArea=0;
@@ -222,6 +235,39 @@ void UICGameMenuWidget::Party() { SelectTab(TEXT("Party")); }
 void UICGameMenuWidget::Inventory() { SelectTab(TEXT("Inventory")); }
 void UICGameMenuWidget::Quest() { SelectTab(TEXT("Quest")); }
 void UICGameMenuWidget::Codex() { SelectTab(TEXT("Codex")); }
+void UICGameMenuWidget::Mastery() { SelectTab(TEXT("Mastery")); }
+
+void UICGameMenuWidget::RefreshMastery()
+{
+    auto* List=Cast<UVerticalBox>(GetWidgetFromName(TEXT("MasteryList")));
+    const auto* Mastery=GetGameInstance()?GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>():nullptr;
+    const auto* Table=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Life/DT_IC_LifeMastery.DT_IC_LifeMastery"));
+    if(!List||!Mastery||!Table||Table->GetRowStruct()!=FICLifeMasteryRow::StaticStruct())return;
+    List->ClearChildren();
+    TArray<FName> Tracks;
+    for(const auto& Entry:Table->GetRowMap())
+    {
+        const FName Track=reinterpret_cast<const FICLifeMasteryRow*>(Entry.Value)->Track;
+        if(Track!=TEXT("alchemy"))Tracks.AddUnique(Track);
+    }
+    Tracks.Sort(FNameLexicalLess());
+    for(FName Track:Tracks)
+    {
+        const auto Current=Mastery->GetMastery(Track);const int32 XP=Mastery->GetExperience(Track);
+        const auto* Next=Table->FindRow<FICLifeMasteryRow>(FName(*FString::Printf(TEXT("%s_%02d"),*Track.ToString(),Current.Level+1)),TEXT("Mastery menu"),false);
+        auto* Text=WidgetTree->ConstructWidget<UTextBlock>();Text->SetFont(ICFrontendLayout::Font(20));Text->SetColorAndOpacity(FLinearColor(.9f,.95f,1.f));
+        Text->SetText(FText::Format(ICFrontendLayout::Text(TEXT("MasteryMenuRow")),
+            ICFrontendLayout::Text(*(TEXT("MasteryTrack_")+Track.ToString())),FText::AsNumber(Current.Level),FText::AsNumber(XP)));
+        List->AddChildToVerticalBox(Text)->SetPadding(FMargin(0,12,0,5));
+        auto* Bar=WidgetTree->ConstructWidget<UProgressBar>();
+        Bar->SetPercent(Next?FMath::Clamp(float(XP-Current.RequiresXP)/FMath::Max(1,Next->RequiresXP-Current.RequiresXP),0.f,1.f):1.f);
+        Bar->SetFillColorAndOpacity(FLinearColor(.24f,.75f,.62f));List->AddChildToVerticalBox(Bar)->SetPadding(FMargin(0,0,0,5));
+        auto* Detail=WidgetTree->ConstructWidget<UTextBlock>();Detail->SetFont(ICFrontendLayout::Font(15));Detail->SetColorAndOpacity(FLinearColor(.62f,.74f,.8f));
+        Detail->SetText(Next?FText::Format(ICFrontendLayout::Text(TEXT("MasteryMenuNext")),FText::AsNumber(FMath::Max(0,Next->RequiresXP-XP)),FText::AsNumber(Next->RequiresXP)):
+            ICFrontendLayout::Text(TEXT("MasteryMenuMax")));
+        List->AddChildToVerticalBox(Detail)->SetPadding(FMargin(0,0,0,14));
+    }
+}
 void UICGameMenuWidget::Settings() { SelectTab(TEXT("Settings")); }
 void UICGameMenuWidget::Resume() { if (OnResumeRequested.IsBound()) OnResumeRequested.Broadcast(); else SetVisibility(ESlateVisibility::Collapsed); }
 void UICGameMenuWidget::Save() { OnSaveRequested.Broadcast(); }

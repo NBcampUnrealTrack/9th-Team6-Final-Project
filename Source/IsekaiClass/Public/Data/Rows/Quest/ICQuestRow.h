@@ -26,7 +26,9 @@ enum class EICQuestObjectiveType : uint8
     Stat ,
     Visit ,
     PossessItem ,
-    DeliverCargo
+    DeliverCargo,
+    // Append to preserve serialized values in existing saves and DataTables.
+    Companion
 };
 
 UENUM(BlueprintType)
@@ -134,6 +136,10 @@ struct ISEKAICLASS_API FICQuestRow : public FICDefinitionRow
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Acceptance")
     TArray<FName> PrerequisiteQuestIDs;
+
+    /** Includes undiscovered classmates: a missing resident state cannot satisfy the gate. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Acceptance")
+    bool bRequireAllClassmatesAtMaxAffinity = false;
 
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Acceptance")

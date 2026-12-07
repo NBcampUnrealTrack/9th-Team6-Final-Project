@@ -5,6 +5,7 @@
 #include "World/Spawn/ICPlacedMonsterSpawnPoint.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "NPC/Character/ICNPCBase.h"
+#include "NPC/World/ICNPCStoryGate.h"
 #include "Enemy/Character/ICEnemyBase.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
@@ -18,6 +19,7 @@
 #include "Debug/ICLog.h"
 #include "NPC/LifeObject/ICLifeObjectActor.h"
 #include "Engine/OverlapResult.h"
+#include "Quest/ICFinalTrial.h"
 
 namespace ICSpawnNPC
 {
@@ -110,7 +112,14 @@ bool UICSpawnSubsystem::RegisterPlacedMonster(AICEnemyBase* Monster)
     auto* GI=GetWorld()->GetGameInstance();auto* D=GI?GI->GetSubsystem<UICDefinitionSubsystem>():nullptr;FICDefinitionResult R;
     if(!D||!D->Find<FICMonsterRow>(Monster->MonsterID,R))
     {UE_LOG(LogICData,Warning,TEXT("[Spawn.PlacedMonsterMissingDefinition] Actor=%s MonsterID=%s"),*Monster->GetPathName(),*Monster->MonsterID.ToString());return false;}
-    const FString Level=UWorld::RemovePIEPrefix(Monster->GetLevel()->GetOutermost()->GetName());
+    // Runtime WP cells have generated package names. Retain the source world's
+    // identity so respawn/save IDs do not change whenever the actor streams in.
+    FString Level=UWorld::RemovePIEPrefix(Monster->GetLevel()->GetOutermost()->GetName());
+    if (GetWorld()->IsPartitionedWorld())
+    {
+        Level=UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName());
+        Level.RemoveFromEnd(TEXT("_WP"));
+    }
     const FName ID(*(TEXT("PLACED_MONSTER_")+FGuid::NewDeterministicGuid(Level+TEXT(":")+Monster->PlacementGuid.ToString(EGuidFormats::Digits)).ToString(EGuidFormats::Digits)));
     if(const auto* Existing=PlacedMonsterPoints.Find(ID);Existing&&Existing->IsValid())
     {UE_LOG(LogICData,Warning,TEXT("[Spawn.PlacedMonsterDuplicateID] Actor=%s ID=%s"),*Monster->GetPathName(),*ID.ToString());return false;}
@@ -166,21 +175,63 @@ bool UICSpawnSubsystem::FindSafePartyPlacement(FName ID,FTransform& Transform) c
 void UICSpawnSubsystem::RefreshSpawns()
 {
     IC_TRACE_FUNCTION();if(!bReady||bRefreshing||bTearingDown)return;TGuardValue<bool> Guard(bRefreshing,true);auto* GI=GetWorld()->GetGameInstance();auto* S=GI?GI->GetSubsystem<UICWorldStateSubsystem>():nullptr;auto* D=GI?GI->GetSubsystem<UICDefinitionSubsystem>():nullptr;auto* T=GI?GI->GetSubsystem<UICTimeSubsystem>():nullptr;if(!S||!D||!T||!S->ExportState().bPlayerCreated)return;
+    // Keep the current party, but leave village schedules and pending rewards outside.
+    const auto* Trial=GI->GetSubsystem<UICFinalTrialSubsystem>();
+    const bool bFinalArena=Trial && Trial->IsArena();
     FICDefinitionResult R;
-    for(const auto& Pair:S->ExportState().SpawnSlots)if(Pair.Value.bDefeated&&Pair.Value.bRewardPending)if(const auto* Monster=D->Find<FICMonsterRow>(Pair.Value.MonsterID,R))
+    if(!bFinalArena)for(const auto& Pair:S->ExportState().SpawnSlots)if(Pair.Value.bDefeated&&Pair.Value.bRewardPending)if(const auto* Monster=D->Find<FICMonsterRow>(Pair.Value.MonsterID,R))
     {auto Rewards=S->ExportState();FString Reason;if(FICRewardService::PrepareMonsterDefeat(Rewards,Pair.Key,*Monster,D,T->GetClock().PlaySecond,Reason))S->CommitGameplayTransaction(Rewards,Pair.Value.IncarnationID);}
     TArray<FName> IDs;D->GetDefinitionIDs(EICDefinitionType::NPC,IDs);
     for(FName ID:IDs)
     {
         const auto* Row=D->Find<FICNPCRow>(ID,R);if(!Row||Row->InitialAnchorID.IsNone())continue;const auto* Stored=S->GetStoredCharacter(ID);FTransform Position;bool Wanted=false;
+        if (!ICNPCStoryGate::CanSpawn(*Row, S->GetQuestStates()))
+        {
+            if (AActor* Existing = FindCharacter(ID); Existing && !Existing->IsActorBeingDestroyed()) Existing->Destroy();
+            continue;
+        }
+        const bool bRoutineUnlocked = ICNPCStoryGate::CanRunRoutine(*Row, S->GetQuestStates());
         const bool Party=Stored&&Stored->PartySlot>=0;
+        if(bFinalArena && !Party)continue;
+        // The reunion's text scene includes the journey home. Recreate the two
+        // residents at their existing homes instead of making them walk across
+        // the entire world from the jungle. Other residents are unaffected.
+        if (bRoutineUnlocked && !Party && Stored && !Row->IntroductionAnchorID.IsNone()
+            && Stored->CurrentAnchorID == Row->IntroductionAnchorID)
+        {
+            FTransform Home;
+            if (ResolveLoadedAnchor(Row->InitialAnchorID, Home))
+            {
+                auto Arrived = *Stored;
+                if (auto* Existing = Cast<AICNPCBase>(FindCharacter(ID))) Existing->ReleaseForLoad();
+                Arrived.CurrentAnchorID = Row->InitialAnchorID;
+                Arrived.Position = Home.GetLocation(); Arrived.Rotation = Home.Rotator();
+                if (S->SetCharacterState(Arrived)) Stored = S->GetStoredCharacter(ID);
+            }
+        }
         const auto* Reservation=ReviveReservations.Find(ID);const bool Reserved=Reservation&&Reservation->IsValid()&&Reservation->Get()->GetActionID().IsValid();
         if(Party)Wanted=Reserved||(!Stored->IsDowned()&&(FindCharacter(ID)||FindSafePartyPlacement(ID,Position)));
         else
         {
             const bool bFixedPlacement = Row->ScheduleID.IsNone() && Row->ScheduleStateTree.IsNull();
-            const FName RequiredAnchor = !bFixedPlacement && Stored && !Stored->CurrentAnchorID.IsNone()
-                ? Stored->CurrentAnchorID : Row->InitialAnchorID;
+            // Older saves may still point at deleted staging/lineup anchors.
+            // Repair only missing definitions, never a valid but unloaded WP anchor.
+            if (!bFixedPlacement && Stored && !Stored->CurrentAnchorID.IsNone()
+                && !D->Find<FICAnchorRow>(Stored->CurrentAnchorID, R))
+            {
+                FTransform Home;
+                if (ResolveLoadedAnchor(Row->InitialAnchorID, Home))
+                {
+                    auto Restored = *Stored;
+                    Restored.CurrentAnchorID = Row->InitialAnchorID;
+                    Restored.Position = Home.GetLocation();
+                    Restored.Rotation = Home.Rotator();
+                    if (S->SetCharacterState(Restored)) Stored = S->GetStoredCharacter(ID);
+                }
+            }
+            const FName RequiredAnchor = !bRoutineUnlocked ? ICNPCStoryGate::InitialAnchor(*Row, S->GetQuestStates())
+                : (!bFixedPlacement && Stored && !Stored->CurrentAnchorID.IsNone()
+                    ? Stored->CurrentAnchorID : Row->InitialAnchorID);
             Wanted=ResolveLoadedAnchor(RequiredAnchor,Position);
             if(!Wanted)
             {
@@ -227,6 +278,7 @@ void UICSpawnSubsystem::RefreshSpawns()
             UE_LOG(LogICWorldState,Log,TEXT("[Spawn.NPCCreated] NPC=%s Actor=%s AnchorLocation=%s"),*ID.ToString(),*Actor->GetName(),*Position.GetLocation().ToCompactString());
         }
     }
+    if(bFinalArena)return; // The final encounter subsystem owns its single dragon.
     D->GetDefinitionIDs(EICDefinitionType::Spawner,IDs);TSet<FName> WantedKeys;
     auto* Player=Cast<AICCharacterBase>(UGameplayStatics::GetPlayerPawn(GetWorld(),0));
     for(FName ID:IDs)if(const auto* Row=D->Find<FICSpawnerRow>(ID,R))for(const auto& Slot:Row->Slots)

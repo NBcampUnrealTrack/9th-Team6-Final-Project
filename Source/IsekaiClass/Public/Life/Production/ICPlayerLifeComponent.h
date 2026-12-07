@@ -32,7 +32,10 @@ public:
     virtual void TickComponent(float DeltaTime,ELevelTick TickType,FActorComponentTickFunction* Tick) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     bool BeginWork(EICLifeActivity Activity,const FICProductionRow* Production,AActor* Focus,UAnimMontage* SpecificMontage=nullptr);
-    UFUNCTION(BlueprintCallable) void EndWork();
+    UFUNCTION(BlueprintCallable) void EndWork(bool bKeepFishingRod=false);
+    UFUNCTION(BlueprintCallable,Category="Fishing") bool ToggleFishingRod();
+    UFUNCTION(BlueprintPure,Category="Fishing") bool IsFishingRodEquipped() const {return bFishingRodEquipped;}
+    UFUNCTION(BlueprintPure,Category="Fishing") bool IsFishingRodReady() const {return bFishingRodEquipped && FishingDrawRemaining<=0.f && !bWorking;}
     UFUNCTION(BlueprintCallable) bool BeginSleep(AActor* Bed);
     UFUNCTION(BlueprintPure) bool IsWorking() const {return bWorking;}
     UFUNCTION(BlueprintPure) bool IsSleeping() const {return bSleeping;}
@@ -51,6 +54,10 @@ public:
     bool HasWorkHandGrip(bool bLeft) const;
     FTransform GetSleepAnchor() const;
 private:
+    bool bFishingRodEquipped=false;
+    float FishingDrawRemaining=0.f;
+    float FishingDrawDuration=0.f;
+    bool SpawnWorkTool(EICLifeActivity Activity,const FICProductionRow* Production);
     bool bWorking=false,bSleeping=false,bSleepCommitted=false;
     float SleepElapsed=0;
     bool bSleepPoseActive=false;

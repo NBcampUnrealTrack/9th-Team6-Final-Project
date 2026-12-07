@@ -1,4 +1,8 @@
 #include "UI/Life/ICCraftingStationWidget.h"
+#include "Life/World/ICHouseStyleRow.h"
+#include "UI/Life/ICEnhancementWidget.h"
+#include "UI/Framework/ICText.h"
+#include "Components/Border.h"
 #include "UI/Framework/ICWidgetTemplates.h"
 #include "Settings/ICGameUserSettings.h"
 #include "Components/HorizontalBox.h"
@@ -122,6 +126,7 @@ void UICCraftingStationWidget::BuildLayout(UWidgetTree* T)
     Add(Experiment,ActionButton(T,TEXT("BTN_SubmitExperiment"),NSLOCTEXT("ICCraft","ExperimentSubmit","조합 시도")),6);
     Add(Experiment,ActionButton(T,TEXT("BTN_ClearExperiment"),NSLOCTEXT("ICCraft","ExperimentClear","재료 비우기")),6);
     Add(Experiment,ActionButton(T,TEXT("BTN_ExperimentBack"),NSLOCTEXT("ICCraft","QueueBack","제작 목록으로")),6);
+    Pages->AddChild(T->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("EnhancementHost")));
     Add(Body,Caption(T,TEXT("TXT_Error"),FText::GetEmpty(),18),8);
     Add(Body,ActionButton(T,TEXT("BTN_CloseStation"),NSLOCTEXT("ICCraft","Close","닫기")),0);
 }
@@ -165,11 +170,12 @@ void UICCraftingStationWidget::RefreshList()
     const auto State=PC->GetWorldState()->ExportState();
     Recipes.RemoveAll([&](FName ID){
         const auto* R=PC->GetCrafting()->Find(ID);
-        if(!R || (R->ResultKind!=EICProductionResultKind::BagItems&&R->ResultKind!=EICProductionResultKind::InstallStorage)
+        if(!R || R->bDeprecated || (R->ResultKind!=EICProductionResultKind::BagItems&&R->ResultKind!=EICProductionResultKind::InstallStorage&&R->ResultKind!=EICProductionResultKind::HousingPart)
             || (!R->bUnlockedByDefault&&!State.UnlockedRecipeIDs.Contains(ID))
             || (!R->RequiredDiscoveredItem.IsNone()&&!State.Codex.AcquiredItemIDs.Contains(R->RequiredDiscoveredItem))) return true;
         if (R->MasteryTrack.IsNone()) return !Workstation->StationTrack.IsNone();
         if (R->StationTier > Workstation->StationTier) return true;
+        if(R->bAtlasProduction&&!Workstation->StationType.IsNone()&&R->StationType!=Workstation->StationType)return true;
         const FName Track = R->MasteryTrack == TEXT("alchemy") ? FName(TEXT("cook")) : R->MasteryTrack;
         return !Workstation->StationTrack.IsNone() && Track != Workstation->StationTrack;
     });
@@ -220,7 +226,18 @@ void UICCraftingStationWidget::SelectRecipe(FName RecipeID)
 {if(ActiveJob.IsValid()||!Recipes.Contains(RecipeID))return;SelectedRecipe=RecipeID;SetPage(1);RefreshDetails();SetKeyboardFocus();}
 void UICCraftingStationWidget::ShowRecipeList()
 {
-    ActiveJob.Invalidate();SetPage(0);RefreshList();
+    if(Workstation)if(auto* PC=Cast<AICPlayerController>(GetOwningPlayer()))
+        for(const auto& Pair:PC->GetWorldState()->ExportState().ProductionJobs)
+            if(Pair.Value.WorkAnchorID==Workstation->WorkAnchorID&&(Pair.Value.Status==EICProductionJobStatus::Running||Pair.Value.Status==EICProductionJobStatus::Ready))
+            {SelectQueuedJob(Pair.Key);return;}
+    ActiveJob.Invalidate();
+    if(Workstation&&Workstation->StationType==TEXT("ENHANCE"))
+    {
+        if(!EnhancementScreen)EnhancementScreen=ICWidgetTemplates::Create<UICEnhancementWidget>(this,TEXT("WBP_IC_Enhancement"));
+        if(EnhancementScreen)if(auto* Host=Cast<UBorder>(GetWidgetFromName(TEXT("EnhancementHost"))))
+        {Host->SetContent(EnhancementScreen);EnhancementScreen->StationScreen=this;EnhancementScreen->Activate();SetPage(4);return;}
+    }
+    SetPage(0);RefreshList();
     ICCraftingLayout::Text(this,TEXT("TXT_StationTitle"),Workstation&&Workstation->RecipeType==EPlayerRecipeType::Cook?NSLOCTEXT("ICCraft","CookingRecipes","주방 · 요리 레시피"):NSLOCTEXT("ICCraft","CraftRecipes","제작대 · 만들 수 있는 레시피"));
     ICCraftingLayout::Text(this,TEXT("TXT_Error"),FText::GetEmpty());SetKeyboardFocus();
 }
@@ -317,6 +334,10 @@ void UICCraftingStationWidget::RefreshDetails()
         if(!Preview.IsEmpty())WeaponPreviews.Add(Preview);
     }
     if(R->ResultKind==EICProductionResultKind::InstallStorage)Output=NSLOCTEXT("ICCraft","StorageResult","개인 창고 1개 설치 · 40칸").ToString();
+    if(R->ResultKind==EICProductionResultKind::HousingPart)
+        if(const auto* Table=FICHouseStyleRow::GetTable())
+            if(const auto* Part=Table->FindRow<FICHouseStyleRow>(R->HousingVariant,TEXT("Construction result"),false))
+                Output=FText::Format(NSLOCTEXT("ICCraft","ResultLine","{0} × {1}  "),Part->DisplayName,FText::AsNumber(R->HousingCount)).ToString();
     Info=FText::Format(NSLOCTEXT("ICCraft","Info","{0}\n결과: {1}\n제작 시간 {2}초 · SP {3}"),Info,FText::FromString(Output),FText::AsNumber(R->WorkDurationPlaySeconds),FText::AsNumber(R->SPCost));
     if(!WeaponPreviews.IsEmpty())
         Info=FText::Format(NSLOCTEXT("ICCraft","RecipeAndWeaponBonuses","{0}\n\n{1}\n장비 고정 수치 기준"),Info,FText::Join(FText::FromString(TEXT("\n")),WeaponPreviews));
@@ -350,7 +371,7 @@ void UICCraftingStationWidget::RefreshProgress()
     using namespace ICCraftingLayout;auto* PC=Cast<AICPlayerController>(GetOwningPlayer());if(!PC||!PC->GetWorldState()||!PC->GetTime())return;
     const auto State=PC->GetWorldState()->ExportState();const auto* Job=State.ProductionJobs.Find(ActiveJob);if(!Job){CloseStation();return;}
     if(Job->Status==EICProductionJobStatus::Completed||Job->Status==EICProductionJobStatus::Cancelled){CloseStation();return;}
-    const auto* R=PC->GetCrafting()->Find(Job->RecipeID);Text(this,TEXT("TXT_WorkName"),R?R->DisplayName:FText::FromName(Job->RecipeID));
+    const auto* R=PC->GetCrafting()->Find(Job->RecipeID);Text(this,TEXT("TXT_WorkName"),Job->bEnhancementJob?ICText::Get(TEXT("AtlasEnhanceWork")):R?R->DisplayName:FText::FromName(Job->RecipeID));
     const double Total=FMath::Max(.001,Job->CompletesAtPlaySecond-Job->StartedAtPlaySecond),Left=FMath::Max(0.,Job->CompletesAtPlaySecond-PC->GetTime()->GetClock().PlaySecond);
     if(auto* Bar=Cast<UProgressBar>(GetWidgetFromName(TEXT("BAR_Work"))))Bar->SetPercent(FMath::Clamp(1.-Left/Total,0.,1.));
     const bool Pending=Job->Status==EICProductionJobStatus::Ready;
@@ -377,6 +398,8 @@ FReply UICCraftingStationWidget::NativeOnPreviewKeyDown(const FGeometry& Geometr
 bool UICCraftingStationWidget::HandleStationKey(FKey Key)
 {
     if(!bOpen)return false;
+    if(Workstation&&Workstation->StationType==TEXT("ENHANCE")&&!ActiveJob.IsValid()&&EnhancementScreen)
+    {if(EnhancementScreen->HandleKey(Key))return true;if(Key==EKeys::Escape){CloseStation();return true;}}
     if(Key==EKeys::Escape){if(bDetails||bExperimentPage||ActiveJob.IsValid())ShowRecipeList();else CloseStation();return true;}
     if(bDetails&&(Key==EKeys::G||Key==EKeys::F||Key==EKeys::Enter))
     {if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Make")));B&&B->GetIsEnabled())MakeRecipe();return true;}
