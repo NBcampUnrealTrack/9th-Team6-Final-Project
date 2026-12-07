@@ -25,6 +25,8 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UBlendSpace1D* CreateLocomotion(const FString& Path, UAnimSequence* Idle, UAnimSequence* Walk, UAnimSequence* Run);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UBlendSpace* CreateCombatLocomotion(const FString& Path,UAnimSequence* Idle,const TArray<UAnimSequence*>& Directions);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UAnimMontage* CreateActionMontage(const FString& Path, UAnimSequence* Sequence, bool bCombatNotify);
+    /** Reuse a draw motion without its combat weapon visibility/state notifies. */
+    UFUNCTION(BlueprintCallable, Category="IC|Editor") static UAnimMontage* CreateLifeDrawMontage(const FString& Path, UAnimMontage* Source);
     /** Life action montage: one DefaultSlot segment and one composite section per clip, in order.
      *  Sections link Start->Loop->...; LoopSection links to itself so the Start clip never replays while looping. */
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UAnimMontage* CreateSectionedMontage(const FString& Path, const TArray<UAnimSequence*>& Sequences, const TArray<FName>& SectionNames, FName LoopSection, float BlendIn=0.2f, float BlendOut=0.25f, float PlayRate=1.f, float FirstSectionPlayRate=0.f);
@@ -44,6 +46,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool PrepareImportedNPCMesh(USkeletalMesh* Mesh, UObject* Metadata);
     /** Flat-ground calibration only; does not change sleep poses or beds. */
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool CalibrateImportedNPC(USkeletalMesh* Mesh, UICCharacterAnimationProfile* Profile);
+    /** Fit this resident's sleep pose to a measured mattress and pillow, in bed-anchor space. */
+    UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool CalibrateImportedNPCSleep(USkeletalMesh* Mesh, UICCharacterAnimationProfile* Profile, FVector HeadTarget, float MattressHeightCm, float AnchorHeightCm=88.f);
+    /** Rebuild only navigation tiles affected by an existing-house doorway or furnishing edit. */
+    UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool RebuildLocalNavigation(UWorld* World, FVector Center, FVector Extent);
     /** Start a PIE-only visual review with an isolated save namespace. */
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool PrepareLiveCharacterReview(UWorld* World);
     UFUNCTION(BlueprintCallable, Category="IC|Editor",meta=(DevelopmentOnly)) static AICPlayerHouse* PrepareHousingWalkthrough(UWorld* World,FName Theme);

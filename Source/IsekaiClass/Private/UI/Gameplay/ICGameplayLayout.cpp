@@ -267,12 +267,12 @@ void GameMenu(UWidgetTree* Tree)
     auto* HeaderRule=Frame(Tree,TEXT("MenuHeaderRule"),FMargin(0));HeaderRule->SetBrushColor(FLinearColor(.15f,.5f,.6f,.4f));Row(Column,Size(Tree,HeaderRule,0,1),22);
     auto* Tabs = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("MenuTabs"));
     const FText Captions[] = {ICFrontendLayout::Text(TEXT("Party")), ICFrontendLayout::Text(TEXT("Inventory")),
-        ICFrontendLayout::Text(TEXT("Quest")), ICFrontendLayout::Text(TEXT("Codex")), ICFrontendLayout::Text(TEXT("Settings"))};
+        ICFrontendLayout::Text(TEXT("Quest")), ICFrontendLayout::Text(TEXT("Codex")), ICFrontendLayout::Text(TEXT("Mastery")), ICFrontendLayout::Text(TEXT("Settings"))};
     for (int32 Index = 0; Index < UICGameMenuWidget::Tabs().Num(); ++Index)
     {
         const FName Name(*(TEXT("TAB_") + UICGameMenuWidget::Tabs()[Index].ToString()));
         auto* Tab = Button(Tree, Name, Captions[Index], 16);
-        const TCHAR* Icons[]={TEXT("t_User_512"),TEXT("t_Backpack_512"),TEXT("t_Scroll_512"),TEXT("t_Compass_512"),TEXT("t_Settings_512")};
+        const TCHAR* Icons[]={TEXT("t_User_512"),TEXT("t_Backpack_512"),TEXT("t_Scroll_512"),TEXT("t_Compass_512"),TEXT("t_Scroll_512"),TEXT("t_Settings_512")};
         auto* Caption=Tab->GetContent();Tab->RemoveChild(Caption);
         auto* Content=Tree->ConstructWidget<UHorizontalBox>();Tab->SetContent(Content);
         auto* Icon=Tree->ConstructWidget<UImage>();const FString Asset=FString::Printf(TEXT("/Game/IsekaiClass/UI/SampleUI/MorpheusGUI/textures/Icons/512/%s.%s"),Icons[Index],Icons[Index]);
@@ -313,6 +313,13 @@ void GameMenu(UWidgetTree* Tree)
         if(Tab==TEXT("Codex"))if(auto* CodexContent=Child(Tree,TEXT("WBP_IC_CodexMenu"),TEXT("CodexContent")))
         {
             auto* Placement=Page->AddChildToCanvas(CodexContent);Placement->SetAnchors(FAnchors(0,0,1,1));Placement->SetOffsets(FMargin(0));
+        }
+        if (Tab == TEXT("Mastery"))
+        {
+            auto* Scroll=Tree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("MasteryScroll"));
+            auto* List=Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("MasteryList"));
+            Scroll->AddChild(List);auto* Placement=Page->AddChildToCanvas(Scroll);
+            Placement->SetAnchors(FAnchors(0,0,1,1));Placement->SetOffsets(FMargin(12));
         }
         if (Tab == TEXT("Settings"))
         {
@@ -372,6 +379,7 @@ void HUD(UWidgetTree* Tree)
         auto* Placement=Canvas->AddChildToCanvas(Feedback);Placement->SetAnchors(FAnchors(0,0,1,1));Placement->SetOffsets(FMargin(0));Placement->SetZOrder(5);
     }
     Place(Canvas, Label(Tree, TEXT("TXT_Hint"), FText::GetEmpty(), 22), {.5f, .76f}, {.5f, .5f}, {0, 0}, {680, 50});
+    Place(Canvas, Label(Tree, TEXT("TXT_HouseBuildHint"), FText::GetEmpty(), 22), {.5f, .69f}, {.5f, .5f}, {0, 0}, {680, 50});
     Place(Canvas, Label(Tree, TEXT("TXT_Notice"), FText::GetEmpty(), 18), {.5f, .9f}, {.5f, .5f}, {0, 0}, {700, 50});
     if (auto* Menu = Child(Tree, TEXT("WBP_IC_GameMenu"), TEXT("GameMenu")))
     {
@@ -538,6 +546,8 @@ bool EnsureAdventureHUD(UWidgetTree* Tree)
         auto* Health=Label(Tree,TEXT("TXT_BossHP"),FText::GetEmpty(),16);Health->SetJustification(ETextJustify::Right);
         Place(Boss,Health,{0,0},{0,0},{500,4},{220,25});Boss->SetVisibility(ESlateVisibility::Collapsed);
     }
+    if(!Tree->FindWidget(TEXT("TXT_HouseBuildHint")))
+        Place(Canvas, Label(Tree, TEXT("TXT_HouseBuildHint"), FText::GetEmpty(), 22), {.5f, .69f}, {.5f, .5f}, {0, 0}, {680, 50});
     if(!Tree->FindWidget(TEXT("HUD_ControlGuide")))ICControlGuide::Build(Tree,Canvas);
     return true;
 }

@@ -9,6 +9,8 @@ struct FICSpawnSlotState
 {
     GENERATED_BODY()
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) FGuid IncarnationID;
+    UPROPERTY(SaveGame) bool bAtlasEncounterTracked = false;
+    UPROPERTY(SaveGame) TMap<FName,int32> EncounterCounters;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) bool bRewardPending=false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) FName SpawnerID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) int32 SlotIndex = 0;

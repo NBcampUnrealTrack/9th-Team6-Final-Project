@@ -11,6 +11,29 @@
 #include "Life/World/ICPlayerHouse.h"
 #endif
 
+bool UICBlueprintMaintenanceLibrary::ClearDedicatedHousePlotLayer(AICPlayerHouse* House)
+{
+#if WITH_EDITOR
+    if (!IsValid(House) || House->GetWorld()->WorldType != EWorldType::Editor) return false;
+    const FVector Origin = House->GetPlotTransform().GetLocation();
+    for (TActorIterator<ALandscape> It(House->GetWorld()); It; ++It)
+    {
+        auto* Info=It->GetLandscapeInfo(); FIntRect Extent;
+        if (!Info || !Info->GetLandscapeExtent(Extent)) continue;
+        const FVector At=It->LandscapeActorToWorld().InverseTransformPosition(Origin);
+        if (!Extent.Contains(FIntPoint(FMath::RoundToInt(At.X),FMath::RoundToInt(At.Y)))) continue;
+        auto* Layer=It->GetEditLayer(TEXT("Player House Plot"));
+        if (!Layer) return false;
+        // Only the dedicated house grading/paint layer is cleared. Original terrain layers stay intact.
+        It->Modify();
+        It->ClearLayer(Layer->GetGuid(),nullptr,ELandscapeClearMode::Clear_All,true);
+        It->RequestLayersContentUpdateForceAll(); It->ForceUpdateLayersContent();
+        return true;
+    }
+#endif
+    return false;
+}
+
 bool UICBlueprintMaintenanceLibrary::SmoothHousePlotEdges(AICPlayerHouse* House)
 {
 #if WITH_EDITOR
@@ -135,7 +158,7 @@ bool UICBlueprintMaintenanceLibrary::SmoothHousePlotEdges(AICPlayerHouse* House)
 }
 
 bool UICBlueprintMaintenanceLibrary::RestoreLandscapeLawn(AICPlayerHouse* House, FVector Center,
-    FVector2D HalfExtent, double EdgeBlend, FName GrassLayer)
+    FVector2D HalfExtent, double EdgeBlend, FName GrassLayer, bool bFlattenGround)
 {
 #if WITH_EDITOR
     if (!IsValid(House) || House->GetWorld()->WorldType != EWorldType::Editor ||
@@ -176,6 +199,12 @@ bool UICBlueprintMaintenanceLibrary::RestoreLandscapeLawn(AICPlayerHouse* House,
         auto* Layer = Landscape.GetEditLayer(EditName);
         if (!Layer) Layer = Landscape.GetEditLayer(Landscape.CreateLayer(EditName));
         if (!Layer) return false;
+        // The lawn restoration must win over legacy paving outside the current plot.
+        // Inside the plot the mask below is zero, so construction paint remains visible.
+        const int32 LayerIndex=Landscape.GetLayerIndex(Layer->GetGuid());
+        const int32 TopIndex=Landscape.GetEditLayers().Num()-1;
+        if (LayerIndex!=TopIndex && !Landscape.ReorderLayer(LayerIndex,TopIndex)) return false;
+        Layer->AddOrUpdateWeightmapAllocationLayerBlend(Grass,false,true);
         const int32 Stride = Max.X-Min.X+1;
         const int32 Count = Stride*(Max.Y-Min.Y+1);
         FLandscapeEditDataInterface Read(Info, FGuid());
@@ -200,8 +229,8 @@ bool UICBlueprintMaintenanceLibrary::RestoreLandscapeLawn(AICPlayerHouse* House,
                 const FVector2D PlotPoint(Plot.InverseTransformPosition(At));
                 const double PlotGap = FVector2D::Distance(PlotBounds.GetClosestPointTo(PlotPoint),PlotPoint);
                 const double Strength = (1.-FMath::SmoothStep(0.,EdgeBlend,Edge))*FMath::SmoothStep(20.,220.,PlotGap);
-                Heights.Add(uint16(FMath::Clamp(int32(OldDelta.FindChecked(Vertex))+
-                    FMath::RoundToInt((Target-int32(Before.FindChecked(Vertex)))*Strength), 0, 65535)));
+                Heights.Add(bFlattenGround ? uint16(FMath::Clamp(int32(OldDelta.FindChecked(Vertex))+
+                    FMath::RoundToInt((Target-int32(Before.FindChecked(Vertex)))*Strength), 0, 65535)) : uint16(Neutral));
                 Paint.Add(uint8(FMath::RoundToInt(255.*Strength)));
             }
         Edit.SetHeightData(Min.X, Min.Y, Max.X, Max.Y, Heights.GetData(), Stride, true);

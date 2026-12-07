@@ -57,6 +57,7 @@ private:
     UFUNCTION() void OpenFormation();
     UFUNCTION() void OpenSkills();
     UFUNCTION() void OpenTracking();
+    UFUNCTION() void OpenPets();
     void SelectPartyPage(int32 Index);
     void RefreshDetails();
     UPROPERTY(Transient) TObjectPtr<UWidgetSwitcher> PartyPages;

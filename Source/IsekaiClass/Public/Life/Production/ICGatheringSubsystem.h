@@ -8,6 +8,7 @@
 #include "ICGatheringSubsystem.generated.h"
 
 class AICLifeActor;
+class AICRanchAnimal;
 class AICPlayerController;
 class APawn;
 class UICGatherProgressWidget;
@@ -26,10 +27,11 @@ public:
     virtual UWorld* GetTickableGameObjectWorld() const override { return GetWorld(); }
     virtual TStatId GetStatId() const override;
     UFUNCTION(BlueprintCallable, Category="IC|Life") bool StartGather(AICLifeActor* Resource, AICPlayerController* Player);
+    UFUNCTION(BlueprintCallable, Category="IC|Life") bool StartRanchHarvest(AICRanchAnimal* Animal, AICPlayerController* Player);
     UFUNCTION(BlueprintCallable, Category="IC|Life") bool StartPlant(AICLifeActor* Plot,AICPlayerController* Player,FName CropID);
     UFUNCTION(BlueprintCallable, Category="IC|Fishing") bool StartFishing(AICLifeActor* Zone,AICPlayerController* Player,FVector Landing);
     UFUNCTION(BlueprintCallable, Category="IC|Life") void CancelGather();
-    UFUNCTION(BlueprintPure, Category="IC|Life") bool IsGathering() const { return ActiveResource.IsValid(); }
+    UFUNCTION(BlueprintPure, Category="IC|Life") bool IsGathering() const { return ActiveResource.IsValid() || ActiveAnimal.IsValid(); }
     UFUNCTION(BlueprintPure, Category="IC|Life") float GetProgress() const;
     UFUNCTION(BlueprintPure, Category="IC|Life") UICGatherProgressWidget* GetProgressWidget() const { return ProgressWidget; }
     bool HandleFishingKey(const FKey& Key, bool Pressed);
@@ -38,6 +40,7 @@ private:
     FName PendingCrop;
     UFUNCTION() void OnDamaged(AActor* Victim, float Amount);
     TWeakObjectPtr<AICLifeActor> ActiveResource;
+    TWeakObjectPtr<AICRanchAnimal> ActiveAnimal;
     TWeakObjectPtr<AICPlayerController> Controller;
     TWeakObjectPtr<APawn> GatheringPawn;
     UPROPERTY(Transient) TObjectPtr<UICGatherProgressWidget> ProgressWidget;
@@ -49,6 +52,8 @@ private:
     double Duration = 5;
     bool bAwaitingFishingLanding = false;
     TOptional<FICFishingCatch> PendingFishingCatch;
+    TOptional<FICFishingCatch> SelectedFishingCatch;
+    bool bPerfectFishing = false;
     double ReelStartedAt = 0.;
     float ReelDuration = 1.7f;
     int32 DirectionsRemaining = 0;

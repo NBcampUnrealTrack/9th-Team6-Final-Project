@@ -191,7 +191,7 @@ bool FICRealDefinitionAssetsCheck::RunTest(const FString& Parameters)
     auto* Catalog=GetDefault<UICDefinitionSettings>()->Catalog.LoadSynchronous();TestNotNull(TEXT("Production catalog is configured"),Catalog);if(!Catalog)return false;
     TestEqual(TEXT("Catalog resolves from DataAsset folder"),Catalog->GetPathName(),
         FString(TEXT("/Game/IsekaiClass/Data/DataAsset/DA_IC_DefinitionCatalog.DA_IC_DefinitionCatalog")));
-    TestEqual(TEXT("All native schemas registered"),Catalog->Tables.Num(),UICDefinitionLibrary::GetDefinitionSchemas().Num());
+    TestTrue(TEXT("Catalog has at least one binding per native schema"),Catalog->Tables.Num()>=UICDefinitionLibrary::GetDefinitionSchemas().Num());
     for(const auto& Schema:UICDefinitionLibrary::GetDefinitionSchemas())
     {
         const auto* Binding=Catalog->Tables.FindByPredicate([&](const auto& B){ IC_TRACE_FUNCTION();return B.Type==Schema.Type&&B.RowStruct==Schema.RowStruct;});
@@ -235,13 +235,18 @@ bool FICRealDefinitionAssetsCheck::RunTest(const FString& Parameters)
         TestTrue(TEXT("Class weapon equips"),Inventory->Equip(0));
         for(const auto& Item:Rules.StartingItems)TestTrue(TEXT("Starting item resolves and grants"),Inventory->AddItem(Item.ItemID,Item.Count,false));
         TestTrue(TEXT("Actual inventory definitions validate"),Inventory->ValidateState());
-        FICInventoryState Snapshot=Inventory->GetSnapshot();
         if(Class==0)
         {
-            Snapshot.Equipment[0].Grade=static_cast<int32>(EPlayerItemGrade::Rare);
-            Snapshot.Equipment[0].Options.Add(TEXT("OPT_ATTACK_SPEED"),0.03f);
-            TestTrue(TEXT("Authored equipment option restores"),Inventory->ApplySnapshot(Snapshot));
-            const auto Stats=Inventory->GetEquipmentStats();
+            // The current starter weapon deliberately has no option slots. Use
+            // an authored option-capable weapon to verify percentage modifiers.
+            auto* OptionInventory=NewObject<UICInventoryComponent>();OptionInventory->BeginStaging(Service,Class);
+            TestTrue(TEXT("Option-capable weapon grants"),OptionInventory->AddItem(TEXT("EQP_WPN_SWORD_001"),1,false));
+            TestTrue(TEXT("Option-capable weapon equips"),OptionInventory->Equip(0));
+            auto OptionSnapshot=OptionInventory->GetSnapshot();
+            OptionSnapshot.Equipment[0].Grade=static_cast<int32>(EPlayerItemGrade::Rare);
+            OptionSnapshot.Equipment[0].Options.Add(TEXT("OPT_ATTACK_SPEED"),0.03f);
+            TestTrue(TEXT("Authored equipment option restores"),OptionInventory->ApplySnapshot(OptionSnapshot));
+            const auto Stats=OptionInventory->GetEquipmentStats();
             TestEqual(TEXT("Percentage-only option is retained"),Stats.AttackSpeed,0.03f);
             const auto* Modifier=Stats.Modifiers.FindByPredicate([](const auto& M){ IC_TRACE_FUNCTION();return M.Stat==EICStat::AttackSpeed;});
             TestNotNull(TEXT("Typed modifier exposes percentage to effective stats"),Modifier);

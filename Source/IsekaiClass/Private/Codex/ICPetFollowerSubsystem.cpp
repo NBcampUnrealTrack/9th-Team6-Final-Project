@@ -29,7 +29,7 @@ void UICPetFollowerSubsystem::RefreshFollowers()
     if(Snapshot.bPlayerCreated)for(FName ID:Codex->GetPartyMembers())
     {
         const auto* Member=Snapshot.Characters.Find(ID);const auto* PetIndex=Snapshot.Codex.CharacterPets.Find(ID);
-        if(!Member||Member->IsDowned()||!PetIndex||Snapshot.Codex.PetEssence.FindRef(*PetIndex)<UICCodexSubsystem::EssenceRequired)continue;
+        if(!Member||Member->IsDowned()||!PetIndex||!Codex->IsPetUnlocked(*PetIndex))continue;
         auto* Character=ID==UICWorldStateSubsystem::PlayerId()?Cast<AICCharacterBase>(UGameplayStatics::GetPlayerPawn(GetWorld(),0)):Spawns?Spawns->FindCharacter(ID):nullptr;
         if(!IsValid(Character)||!Character->GetICAbilitySystem()||!Character->GetICAbilitySystem()->IsAlive())continue;
         const auto* Definition=Codex->FindPet(*PetIndex);if(!Definition)continue;

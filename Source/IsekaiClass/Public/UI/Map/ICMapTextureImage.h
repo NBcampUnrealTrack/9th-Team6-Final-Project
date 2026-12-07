@@ -5,7 +5,32 @@
 class UTexture2D;
 class SICMapTextureImage;
 
-/** Image control placed and sized in WBP; optional edge fading supports the minimap. */
+enum class EICMinimapMarker : uint8 { Monster, Boss, RecipeChest, ItemChest, GrowthChest, Quest };
+
+struct FICMinimapMarker
+{
+    FVector2D Offset; // Relative to the centre, in map diameters.
+    EICMinimapMarker Type;
+
+    bool operator==(const FICMinimapMarker&) const = default;
+};
+
+struct FICMinimapView
+{
+    FVector2D CenterUV{.5, .5};
+    FVector2D RightUV = FVector2D::ZeroVector;
+    FVector2D DownUV = FVector2D::ZeroVector;
+    FVector2D Forward{1, 0};
+    double WidthCm = 16250.;
+    TOptional<double> PlayerAngle;
+    TArray<FICMinimapMarker> Markers;
+
+    FVector2D ProjectOffset(FVector2D WorldOffset) const;
+    FVector2D SampleUV(FVector2D Offset) const;
+    bool operator==(const FICMinimapView&) const = default;
+};
+
+/** Paints rectangular map images and the HUD's circular minimap. */
 UCLASS()
 class ISEKAICLASS_API UICMapTextureImage : public UWidget
 {
@@ -17,6 +42,8 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Map image") FVector2D UVMax=FVector2D(1.0,1.0);
     UFUNCTION(BlueprintCallable) void SetTexture(UTexture2D* Value);
     UFUNCTION(BlueprintCallable) void SetUVRegion(FVector2D Min,FVector2D Max);
+    void SetMinimapView(FICMinimapView View);
+    const TOptional<FICMinimapView>& GetMinimapView() const { return MinimapView; }
     /** Clip geometry, not the requested UV window, so map edges never stretch under markers. */
     static bool ClipUVRegion(FVector2D Min,FVector2D Max,FVector2D& LocalMin,FVector2D& LocalMax);
     virtual void SynchronizeProperties() override;
@@ -25,4 +52,5 @@ protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
 private:
     TSharedPtr<SICMapTextureImage> Image;
+    TOptional<FICMinimapView> MinimapView;
 };

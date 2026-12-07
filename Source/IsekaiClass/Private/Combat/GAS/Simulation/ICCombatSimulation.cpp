@@ -1,5 +1,6 @@
 #include "Combat/GAS/Simulation/ICCombatSimulation.h"
 #include "NPC/Schedule/ICNPCScheduleLibrary.h"
+#include "NPC/World/ICNPCStoryGate.h"
 #include "UI/Framework/ICText.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Inventory/Components/ICInventoryComponent.h"
@@ -16,7 +17,7 @@ TArray<FICStatModifier> Modifiers(const FICCharacterState& C,const FICWorldState
         auto* Staging=NewObject<UICInventoryComponent>(GetTransientPackage());Staging->BeginStaging(D,Class?static_cast<int32>(Class->CharacterClass)-1:World.Job);auto I=Staging->GetSnapshot();I.Equipment=Equipment;if(Staging->ApplySnapshot(I))Mods=Staging->GetEquipmentStats().Modifiers;
     }
     for(const auto& E:C.Combat.Effects)if(E.bInfinite||E.ExpiresAtPlaySecond>=At)if(const auto* Rule=D->Find<FICStatusEffectRow>(E.EffectID,R))for(auto M:Rule->StatModifiers)
-    {M.Flat*=E.Stacks;M.Percent*=E.Stacks;Mods.Add(M);}
+    {M.Flat*=E.Stacks*E.ModifierPotency();M.Percent*=E.Stacks*E.ModifierPotency();Mods.Add(M);}
     return Mods;
 }
 double Modified(EICStat Stat,double Base,const TArray<FICStatModifier>& Mods)
@@ -29,7 +30,7 @@ double MaxHPMultiplier(const FICCharacterState& C,UICDefinitionSubsystem* Defini
         if(Effect.bInfinite||Effect.ExpiresAtPlaySecond>At)
             if(const auto* Rule=Definitions->Find<FICStatusEffectRow>(Effect.EffectID,Result))
                 if(const auto* Value=Rule->FinalStatMultipliers.Find(EICStat::MaxHP))
-                    Multiplier*=FMath::Max(.01,*Value);
+                    Multiplier*=Effect.ScaleMultiplier(*Value);
     return Multiplier;
 }
 void Rebuild(FICCharacterState& C,const FICWorldState& World,UICDefinitionSubsystem* D,double At,double& Defense,double& PreviousHPMultiplier)
@@ -85,7 +86,7 @@ bool ICCombatSimulation::Advance(FICCharacterState& C,const FICWorldState& World
                 if(Rule&&Rule->TickIntervalPlaySeconds>0&&(Rule->Kind==EICStatusKind::DamageOverTime||Rule->Kind==EICStatusKind::HealOverTime)&&E.NextTickPlaySecond<=Now&&(E.bInfinite||E.NextTickPlaySecond<=E.ExpiresAtPlaySecond)&&E.NextTickPlaySecond<At){At=E.NextTickPlaySecond;Index=I;}}
             if(Index==INDEX_NONE)break;auto& E=C.Combat.Effects[Index];const auto* Rule=D->Find<FICStatusEffectRow>(E.EffectID,R);E.NextTickPlaySecond+=Rule->TickIntervalPlaySeconds;if(C.IsDowned())continue;
             double Defense=0;Rebuild(C,World,D,At,Defense,HPMultiplier);double Received=1;bool Immune=false;
-            for(const auto& Active:C.Combat.Effects)if(Active.bInfinite||Active.ExpiresAtPlaySecond>=At)if(const auto* AR=D->Find<FICStatusEffectRow>(Active.EffectID,R)){Received*=Rule->Kind==EICStatusKind::DamageOverTime?AR->DamageReceivedMultiplier:AR->HealingReceivedMultiplier;Immune|=AR->GrantedStateTags.HasTagExact(FGameplayTag::RequestGameplayTag(TEXT("IC.State.Invulnerable"),false));}
+            for(const auto& Active:C.Combat.Effects)if(Active.bInfinite||Active.ExpiresAtPlaySecond>=At)if(const auto* AR=D->Find<FICStatusEffectRow>(Active.EffectID,R)){Received*=Active.ScaleMultiplier(Rule->Kind==EICStatusKind::DamageOverTime?AR->DamageReceivedMultiplier:AR->HealingReceivedMultiplier);Immune|=AR->GrantedStateTags.HasTagExact(FGameplayTag::RequestGameplayTag(TEXT("IC.State.Invulnerable"),false));}
             double Amount=FMath::Max(0.,E.CapturedMagnitudes.FindRef(TEXT("Magnitude"))*E.Stacks)*Received;
             if(Rule->Kind==EICStatusKind::DamageOverTime)
             {
@@ -102,7 +103,7 @@ bool ICCombatSimulation::Advance(FICCharacterState& C,const FICWorldState& World
     }
     if(C.Mode==EICCharacterMode::Scheduled)
     {
-        const auto* NPC=D->Find<FICNPCRow>(C.CharacterId,R);const auto* Schedule=NPC?D->Find<FICScheduleRow>(NPC->ScheduleID,R):nullptr;
+        const auto* NPC=D->Find<FICNPCRow>(C.CharacterId,R);const auto* Schedule=NPC&&ICNPCStoryGate::CanRunRoutine(*NPC,World)?D->Find<FICScheduleRow>(NPC->ScheduleID,R):nullptr;
         if (const auto* Segment = Schedule ? UICNPCScheduleLibrary::FindActiveSegment(*Schedule, GameMinute) : nullptr)
             if (const auto* End = D->Find<FICAnchorRow>(Segment->DestinationAnchorID, R)) C.CurrentAnchorID = End->ID;
     }

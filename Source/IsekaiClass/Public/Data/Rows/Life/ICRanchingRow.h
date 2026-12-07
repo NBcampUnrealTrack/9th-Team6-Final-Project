@@ -23,6 +23,8 @@ struct ISEKAICLASS_API FICRanchingRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TSoftObjectPtr<class UAnimationAsset> IdleAnimation;
     UPROPERTY(EditAnywhere,BlueprintReadWrite) TSoftObjectPtr<class UAnimSequence> DeathAnimation;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,meta=(ClampMin="0.1")) float SlaughterSeconds=1.5f;
+    /** Player gathering duration; death/fade presentation follows successful completion. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,meta=(ClampMin="0.1")) float HarvestSeconds=5.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FTransform MeshTransform;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1")) float MaxHP=30;
     /** Hunting rewards use the same drop-table format as monsters. */
@@ -33,5 +35,8 @@ struct ISEKAICLASS_API FICRanchingRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FICRanchProduct> WeightedProducts;
     /** When enabled, each entry's Weight is its own chance in [0, 1]. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIndependentHarvest = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) double SPCost = 5;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 CompletionMasteryXP = 8;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName RegionID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1")) double ProductionIntervalGameMinutes=1440;
 };

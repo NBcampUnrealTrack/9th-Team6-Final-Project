@@ -57,6 +57,7 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadOnly) TObjectPtr<UAnimSequence> SleepExit;
     UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<EICLifeActivity,TObjectPtr<UAnimMontage>> LifeActions;
     UPROPERTY(EditAnywhere, BlueprintReadOnly) TObjectPtr<UAnimMontage> FishingReel;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly) TObjectPtr<UAnimMontage> FishingDraw;
     /** Mesh pose relative to a bed anchor (anchor origin is the standing capsule centre). */
     UPROPERTY(EditAnywhere, BlueprintReadOnly) FTransform SleepMeshTransform = FTransform(FRotator(0,-90,0), FVector(-35,-36,22));
     UPROPERTY(EditAnywhere, BlueprintReadOnly) EICWeaponFamily DefaultFamily = EICWeaponFamily::Sword;

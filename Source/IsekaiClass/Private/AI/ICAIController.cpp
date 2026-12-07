@@ -193,6 +193,7 @@ void AICAIController::Decide()
     IC_TRACE_FUNCTION();auto* C=Cast<AICCharacterBase>(GetPawn());if(!C)return;auto* ASC=C->GetICAbilitySystem();auto* D=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();auto* S=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();auto* T=GetGameInstance()->GetSubsystem<UICTimeSubsystem>();FICDefinitionResult R;
     if(auto* NPC=Cast<AICNPCBase>(C))
     {
+        if (!NPC->IsRoutineUnlocked()) { StopMovement(); return; }
         if(bInteractionHold){StopMovement();return;}
         const auto State=S->GetSnapshot(C->GetCharacterID());if(State.IsDowned()){StopExecution();return;}
         if(State.Mode==EICCharacterMode::Companion){DecideCompanionFollow(NPC);return;}

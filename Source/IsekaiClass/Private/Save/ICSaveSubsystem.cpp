@@ -1,5 +1,6 @@
 #include "Save/ICSaveSubsystem.h"
 #include "UI/Framework/ICText.h"
+#include "Quest/ICFinalTrial.h"
 #include "Debug/ICLog.h"
 #include "Save/Compatibility/ICSaveDataMigration.h"
 #include "Engine/World.h"
@@ -118,6 +119,8 @@ FString UICSaveSubsystem::GetSaveBlockReason(bool bAutoSave) const
 FText UICSaveSubsystem::GetSaveBlockReasonText(bool bAutoSave) const
 {
     IC_TRACE_FUNCTION();
+    if (GetGameInstance()) if (auto* Trial = GetGameInstance()->GetSubsystem<UICFinalTrialSubsystem>(); Trial && Trial->IsSaveForbidden())
+        return ICText::Get(TEXT("FinalTrialNoSave"));
     if (!WorldState || !Time) return ICText::Get(TEXT("Save_NotReady"));
     if (bSaving) return ICText::Get(TEXT("Save_Busy"));
     if (!WorldState->ExportState().bPlayerCreated) return ICText::Get(TEXT("Save_CreatePlayerFirst"));
@@ -310,6 +313,8 @@ void UICSaveSubsystem::FinishSave(int32 Slot, bool bSuccess, double CapturedPlay
 
 bool UICSaveSubsystem::LoadSlot(int32 Slot)
 {
+    if (GetGameInstance()) if (auto* Trial = GetGameInstance()->GetSubsystem<UICFinalTrialSubsystem>(); Trial && Trial->IsSaveForbidden())
+    { SetLastMessage(ICText::Get(TEXT("FinalTrialNoSave"))); return false; }
     IC_TRACE_FUNCTION();
     UE_LOG(LogICSave, Verbose, TEXT("[Save.Load.Request] Slot=%d File=%s"),Slot,*GetSlotPath(Slot));
     if (bSaving || !WorldState || !Time || Safety.bEffectPending) { SetLastMessage(ICText::Get(TEXT("Save_LoadBusy")));UE_LOG(LogICSave, Log, TEXT("[Save.Load.Rejected] Slot=%d Saving=%d EffectPending=%d Reason=%s"),Slot,bSaving,Safety.bEffectPending,*LastMessage); return false; }

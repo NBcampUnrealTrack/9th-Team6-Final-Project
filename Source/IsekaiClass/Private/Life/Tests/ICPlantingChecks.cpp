@@ -17,6 +17,22 @@
 #include "Life/World/ICPlayerHomeActors.h"
 #include "Time/ICTimeSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
+#include "Life/World/ICPlayerHouse.h"
+#include "Life/World/ICHouseStyleRow.h"
+#include "Engine/DataTable.h"
+#include "Save/ICSaveGame.h"
+#include "Save/ICSaveSubsystem.h"
+#include "Life/Crafting/ICCraftingStation.h"
+#include "Life/Crafting/ICGrowthDesk.h"
+#include "Life/Production/ICProductionSubsystem.h"
+#include "NPC/LifeObject/ICLifeObjectActor.h"
+#include "Inventory/Actors/ICChestPresentationComponent.h"
+#include "UI/Life/ICCraftingStationWidget.h"
+#include "UI/Life/ICGrowthDeskWidget.h"
+#include "UI/Life/ICStorageWidget.h"
+#include "UI/Life/ICEnhancementWidget.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Combat/GAS/ICAbilitySystemComponent.h"
 
 namespace ICPlantingChecks
 {
@@ -47,6 +63,9 @@ struct FSession
         FICWorldState Initial;Initial.bPlayerCreated=true;Initial.PlayerName=TEXT("심기 검증");Initial.FirstSkill=TEXT("SKL_NPC_R01_002");
         FICCharacterState Character;Character.CharacterId=UICWorldStateSubsystem::PlayerId();Character.Kind=EICCharacterKind::Player;
         Initial.Characters.Add(Character.CharacterId,Character);State->RestoreState(Initial);
+        // This isolated world deliberately does not begin gameplay; initialize the same
+        // GAS components that BeginPlay supplies before binding the character state.
+        Player->EnableCombat(true,true);
         Player->InitializeState(Character.CharacterId);Bag=Player->Inventory;Bag->BindWorldState(State);
         Time->SetRunning(true);Time->SetMenuPaused(false);
     }
@@ -156,6 +175,265 @@ bool FICPlantingCancellationCheck::RunTest(const FString&)
     F.Bag->AddItem(Seed,1,false);
     TestTrue(TEXT("Harvested plot can be replanted"),F.Gather->StartPlant(Plot,F.PC,CropID));F.Step(5);
     TestEqual(TEXT("Replanting consumes exactly one seed"),F.Bag->CountItem(Seed),0);
+    return !HasAnyErrors();
+}
+struct FICHouseRuntimeChecks
+{
+    static AActor* Spawn(AICPlayerHouse& House, const FICHousePiece& Piece)
+    {
+        auto* Actor=House.SpawnPiece(Piece);
+        if (Actor) House.Placed.Add(Piece.ID,Actor);
+        return Actor;
+    }
+};
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICFreeFurnitureRuntimeCheck,"IC.House.FreeFurnitureRuntime",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICFreeFurnitureRuntimeCheck::RunTest(const FString&)
+{
+    ICPlantingChecks::FSession F;
+    auto* House=F.World->SpawnActor<AICPlayerHouse>();
+    auto Snapshot=F.State->ExportState();Snapshot.PlayerHouse.SetStarterLayout();
+    Snapshot.PlayerHouse.ConstructionStock.Add(TEXT("BASE_Desk_01"),2);
+    Snapshot.PlayerHouse.ConstructionStock.Add(TEXT("BASE_Decor_01"),2);
+    F.State->RestoreState(Snapshot);
+    FICHousePiece Desk;Desk.ID=FGuid::NewGuid();Desk.Kind=EICHousePiece::Desk;Desk.Variant=TEXT("BASE_Desk_01");
+    Desk.Cell={30,-11};Desk.SetPlacementSize();Desk.bFreePlacement=true;Desk.PlacementOffset={13,-24,0};
+    TestTrue(TEXT("Actual placement accepts a desk between grid positions"),House->CanPlace(Desk));
+    Snapshot.PlayerHouse.Pieces.Add(Desk);F.State->RestoreState(Snapshot);
+    auto* Actor=FICHouseRuntimeChecks::Spawn(*House,Desk);
+    if(!TestNotNull(TEXT("Actual furniture actor is created"),Actor))return false;
+    auto Overlap=Desk;Overlap.ID=FGuid::NewGuid();Overlap.PlacementOffset.X+=10;
+    TestFalse(TEXT("Actual collision prevents intersecting furniture"),House->CanPlace(Overlap));
+    FICHousePiece Decor;Decor.ID=FGuid::NewGuid();Decor.Kind=EICHousePiece::Decor;Decor.Variant=TEXT("BASE_Decor_01");
+    Decor.Cell=Desk.Cell;Decor.SetPlacementSize();Decor.bFreePlacement=true;Decor.SupportPieceID=Desk.ID;
+    Decor.PlacementOffset={13,-24,Actor->GetComponentsBoundingBox(true).Max.Z-House->GetPlotTransform().GetLocation().Z};
+    TestTrue(TEXT("Actual placement permits a decoration on the supporting desk"),House->CanPlace(Decor));
+    auto Outside=Desk;Outside.ID=FGuid::NewGuid();Outside.Cell={36,-11};
+    TestFalse(TEXT("Furniture cannot cross the unlocked plot edge"),House->CanPlace(Outside));
+    auto* Save=NewObject<UICSaveGame>();Save->WorldState=Snapshot;TArray<uint8> Bytes;
+    UICSaveGame::EncodeForFile(Save,Bytes);const auto* Loaded=UICSaveGame::DecodeFile(Bytes);
+    const auto* Saved=Loaded?Loaded->WorldState.PlayerHouse.Find(Desk.ID):nullptr;
+    TestTrue(TEXT("Save/load preserves the exact free position"),Saved&&Saved->bFreePlacement&&Saved->PlacementOffset.Equals(Desk.PlacementOffset,.001));
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICBuiltFarmAtlasCycleCheck,"IC.Life.Planting.BuiltFarmAtlasCycle",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICBuiltFarmAtlasCycleCheck::RunTest(const FString&)
+{
+    ICPlantingChecks::FSession F;
+    auto* House=F.World->SpawnActor<AICPlayerHouse>();
+    auto Base=F.State->ExportState();
+    Base.PlayerHouse.SetStarterLayout();
+    TestTrue(TEXT("Starter house fixture restores"),F.State->RestoreState(Base));
+    TArray<AICFarmPlot*> Plots;
+    for(const auto& Piece:Base.PlayerHouse.Pieces) if(Piece.Kind==EICHousePiece::FarmPlot)
+    {
+        auto* Plot=Cast<AICFarmPlot>(FICHouseRuntimeChecks::Spawn(*House,Piece));
+        if(!TestNotNull(TEXT("Construction creates a functional farm actor"),Plot))return false;
+        TestTrue(TEXT("Construction farm has a persistent HOUSE_FIELD identity"),Plot->PointID.ToString().StartsWith(TEXT("HOUSE_FIELD_")));
+        Plots.Add(Plot);
+    }
+    if(!TestEqual(TEXT("Six starter farms are functional actors"),Plots.Num(),6))return false;
+    auto* Table=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Crop.DT_IC_Crop"));
+    if(!TestNotNull(TEXT("Live crop DataTable exists"),Table))return false;
+    int32 Audited=0,Exercised=0;
+    for(FName ID:Table->GetRowNames())
+    {
+        const auto* Row=Table->FindRow<FICCropRow>(ID,TEXT("Atlas farm audit"));
+        if(!Row||Row->bDeprecated||Row->bTestOnly||Row->RegionID.IsNone())continue;
+        FICDefinitionResult Lookup;
+        TestNotNull(*FString::Printf(TEXT("%s seed resolves"),*ID.ToString()),F.Definitions->Find<FICItemRow>(Row->SeedItemID,Lookup));
+        const auto* PlantWork=F.Definitions->Find<FICProductionRow>(Row->PlantingProductionID,Lookup);
+        const auto* HarvestWork=F.Definitions->Find<FICProductionRow>(Row->HarvestProductionID,Lookup);
+        if(!TestTrue(TEXT("Both production definitions resolve"),PlantWork&&HarvestWork))return false;
+        if(!TestTrue(TEXT("Crop has stages and yields"),Row->GrowthStages.Num()>1&&!Row->HarvestYields.IsEmpty()))return false;
+        double Total=0;
+        for(int32 I=0;I<Row->GrowthStages.Num();++I)
+        {
+            const auto& Stage=Row->GrowthStages[I];
+            TestFalse(TEXT("Growth stage mesh is assigned"),Stage.Mesh.IsNull());
+            TestTrue(TEXT("Only final stage is harvestable"),Stage.bHarvestable==(I==Row->GrowthStages.Num()-1));
+            if(I<Row->GrowthStages.Num()-1)TestTrue(TEXT("Growing stages take positive time"),Stage.DurationGameMinutes>0);
+            else TestEqual(TEXT("Mature stage has no extra hidden wait"),Stage.DurationGameMinutes,0.);
+            Total+=Stage.DurationGameMinutes;
+        }
+        for(const auto& Yield:Row->HarvestYields)TestTrue(TEXT("Harvest reward resolves with positive count"),Yield.Count>0&&F.Definitions->Find<FICItemRow>(Yield.ItemID,Lookup));
+        TestTrue(TEXT("Constructed farms are not restricted to old anchors"),Row->AllowedPlotAnchorIDs.IsEmpty());
+        ++Audited;
+        if(Row->RegionID!=TEXT("R01"))continue;
+        TestTrue(TEXT("Reset only the isolated test state"),F.State->RestoreState(Base));
+        auto* Plot=Plots[Exercised%Plots.Num()];
+        for(auto* Other:Plots)Other->RefreshLife();
+        F.Player->SetActorLocation(Plot->GetActorLocation()+FVector(150,0,120),false);
+        TestTrue(TEXT("Give the selected current seed"),F.Bag->AddItem(Row->SeedItemID,1,false));
+        if(!TestTrue(*FString::Printf(TEXT("%s starts planting on constructed plot"),*ID.ToString()),F.Gather->StartPlant(Plot,F.PC,ID)))return false;
+        F.Step(PlantWork->DurationPlaySeconds+.01);
+        TestEqual(TEXT("Exactly one seed is consumed"),F.Bag->CountItem(Row->SeedItemID),0);
+        TestEqual(TEXT("Planted crop starts at stage zero"),Plot->GetGrowthStage(),0);
+        TestFalse(TEXT("Unripe crop cannot be harvested"),Plot->IsHarvestable());
+        const auto* Record=F.State->GetCropAt(Plot->PointID);
+        if(!TestNotNull(TEXT("Stable construction ID holds the crop record"),Record))return false;
+        const double PlantedAt=Record->PlantedAtGameMinute;
+        double Elapsed=0;
+        for(int32 Stage=0;Stage<Row->GrowthStages.Num()-1;++Stage)
+        {
+            Elapsed+=Row->GrowthStages[Stage].DurationGameMinutes;
+            F.Time->JumpGameMinutes(PlantedAt+Elapsed+.001-F.Time->GetClock().GameMinute);
+            Plot->RefreshLife();
+            TestEqual(TEXT("Time advances the crop to the next real mesh"),Plot->GetGrowthStage(),Stage+1);
+            TestEqual(TEXT("Displayed mesh matches current DT stage"),Plot->VisualMesh->GetStaticMesh().Get(),Row->GrowthStages[Stage+1].Mesh.LoadSynchronous());
+        }
+        auto* Save=NewObject<UICSaveGame>();Save->WorldState=F.State->ExportState();Save->Clock=F.Time->GetClock();TArray<uint8> Bytes;
+        if(!TestTrue(TEXT("Crop state and clock serialize"),UICSaveGame::EncodeForFile(Save,Bytes)))return false;
+        auto* Loaded=UICSaveGame::DecodeFile(Bytes);
+        if(!TestNotNull(TEXT("Saved crop decodes"),Loaded))return false;
+        TestTrue(TEXT("Crop state restores"),F.State->RestoreState(Loaded->WorldState));F.Time->RestoreClock(Loaded->Clock);Plot->RefreshLife();
+        TestTrue(TEXT("Mature crop remains harvestable after loading"),Plot->IsHarvestable());
+        TestTrue(TEXT("Harvest starts through the real gathering subsystem"),F.Gather->StartGather(Plot,F.PC));
+        F.Step(HarvestWork->DurationPlaySeconds+.01);
+        for(const auto& Yield:Row->HarvestYields)TestTrue(TEXT("Harvest grants the DT yield to inventory"),F.Bag->CountItem(Yield.ItemID)>=Yield.Count);
+        TestFalse(TEXT("Harvest removes the crop record"),F.State->HasCropAt(Plot->PointID));
+        TestNull(TEXT("Harvest removes the visible plant"),Plot->VisualMesh->GetStaticMesh().Get());
+        FText Failure;TestFalse(TEXT("A second harvest cannot duplicate rewards"),Plot->CompletePlayerAction(F.PC,NAME_None,Failure));
+        F.Bag->AddItem(Row->SeedItemID,1,false);
+        TestTrue(TEXT("The same constructed farm accepts another seed"),F.Gather->StartPlant(Plot,F.PC,ID));
+        F.Step(PlantWork->DurationPlaySeconds+.01);
+        TestEqual(TEXT("Replanting returns to stage zero"),Plot->GetGrowthStage(),0);
+        ++Exercised;
+    }
+    AddInfo(FString::Printf(TEXT("Audited %d active atlas crop rows; exercised %d R01 seed grades on all six constructed farms"),Audited,Exercised));
+    TestTrue(TEXT("Current R01 grades were exercised"),Exercised>=20);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICStarterInstalledUtilitiesCheck,"IC.House.StarterInstalledUtilities",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICStarterInstalledUtilitiesCheck::RunTest(const FString&)
+{
+    ICPlantingChecks::FSession F;
+    // Sleep performs its full recovery flow, but this isolated test must never write a user's save.
+    auto* Saves=F.GI->GetSubsystem<UICSaveSubsystem>();
+    Saves->ConfigureServices(F.State,F.Time,TEXT("IC_HouseUtilities_Automation"));
+    Saves->AutoSaveHealthThreshold=1.f;
+    auto* House=F.World->SpawnActor<AICPlayerHouse>();
+    auto Snapshot=F.State->ExportState();
+    if(!TestTrue(TEXT("Create furnished starter house"),Snapshot.PlayerHouse.SetStarterLayout()))return false;
+    TestTrue(TEXT("Restore authored starter state"),F.State->RestoreState(Snapshot));
+    auto* Production=F.GI->GetSubsystem<UICProductionSubsystem>();
+    TSet<FName> WorkIDs;int32 StationCount=0,BedCount=0,ChestCount=0,DeskCount=0;
+    for(const auto& Piece:Snapshot.PlayerHouse.Pieces)
+    {
+        if(!Piece.IsFurniture()||Piece.Kind==EICHousePiece::Stairs||Piece.IsLight())continue;
+        auto* Actor=FICHouseRuntimeChecks::Spawn(*House,Piece);
+        if(!TestNotNull(*FString::Printf(TEXT("Spawn actual installed %s"),*Piece.Variant.ToString()),Actor))return false;
+        F.Player->SetActorLocation(Actor->GetActorLocation()+FVector(0,170,88),false);
+        auto* ASC=F.Player->GetICAbilitySystem();const auto Vitals=ASC->Capture();
+        ASC->SetVitals(Vitals.MaxHP,Vitals.MaxMP,Vitals.MaxSP);
+        if(auto* Station=Cast<AICCraftingStation>(Actor))
+        {
+            ++StationCount;
+            TestEqual(TEXT("Installed station is tier one"),Station->StationTier,1);
+            TestEqual(TEXT("Construction ID is the production instance ID"),Station->StationInstanceID,Piece.ID);
+            TestFalse(TEXT("Every station has an independent job slot"),WorkIDs.Contains(Station->WorkAnchorID));WorkIDs.Add(Station->WorkAnchorID);
+            if(!TestTrue(TEXT("Placed station interaction opens its actual WBP"),Station->TryInteract(F.PC)))return false;
+            TArray<UUserWidget*> Screens;UWidgetBlueprintLibrary::GetAllWidgetsOfClass(F.World,Screens,UICCraftingStationWidget::StaticClass(),false);
+            UICCraftingStationWidget* UI=nullptr;
+            for(auto* Screen:Screens)if(auto* Candidate=Cast<UICCraftingStationWidget>(Screen);Candidate&&Candidate->IsOpen())UI=Candidate;
+            if(!TestNotNull(TEXT("Actual workbench screen is open"),UI))return false;
+            if(Station->StationType==TEXT("ENHANCE"))
+            {
+                F.Bag->AddItem(TEXT("EQP_WPN_SWORD_001"),1,false);
+                const auto WeaponBag=F.Bag->GetSnapshot();
+                const auto* Weapon=WeaponBag.Bag.Slots.FindByPredicate([](const auto& Item){return Item.ItemID==TEXT("EQP_WPN_SWORD_001");});
+                if(!TestNotNull(TEXT("Enhancement weapon is in inventory"),Weapon))return false;
+                const FGuid WeaponID=Weapon->InstanceID;FICDefinitionResult Lookup;
+                const auto* Item=F.Definitions->Find<FICItemRow>(Weapon->ItemID,Lookup);
+                const auto* Gear=Item?F.Definitions->Find<FICEquipmentRow>(Item->EquipmentID,Lookup):nullptr;
+                const auto* Rule=Gear?F.Definitions->Find<FICEnhancementRow>(Gear->EnhancementID,Lookup):nullptr;
+                if(!TestTrue(TEXT("Actual weapon has enhancement steps"),Rule&&!Rule->Steps.IsEmpty()))return false;
+                const auto& Step=Rule->Steps[0];const FName Ore=Step.AllowedOreIDs[0];F.Bag->AddItem(Ore,Step.OreCount,false);
+                FGuid Job;FText Reason;
+                if(!TestTrue(*FString::Printf(TEXT("Actual enhancement starts: %s"),*Reason.ToString()),Production->StartEnhancement(WeaponID,Ore,Station->WorkAnchorID,F.Bag,Job,Reason)))return false;
+                F.Time->AdvanceClock(Step.WorkSeconds+.01,false);FString Message;
+                TestTrue(TEXT("Enhancement returns the weapon after its timer"),Production->CompleteJob(Job,F.Bag,Message));
+                TestTrue(TEXT("Returned weapon retains its identity"),F.Bag->GetSnapshot().Bag.Slots.ContainsByPredicate([WeaponID](const auto& Item){return Item.InstanceID==WeaponID;}));
+                TestFalse(TEXT("Enhancement cannot be collected twice"),Production->CompleteJob(Job,F.Bag,Message));
+            }
+            else
+            {
+                const FICRecipeRow* Recipe=nullptr;FName RecipeID;
+                for(FName ID:F.PC->GetCrafting()->GetRecipes(Station->RecipeType))
+                {
+                    const auto* Row=F.PC->GetCrafting()->Find(ID);
+                    if(Row&&!Row->bDeprecated&&Row->bAtlasProduction&&Row->StationType==Station->StationType&&Row->StationTier==1&&
+                        Row->RequiredMasteryLevel<=1&&Row->bUnlockedByDefault&&Row->RequiredDiscoveredItem.IsNone()&&Row->IngredientGroups.IsEmpty())
+                    {Recipe=Row;RecipeID=ID;break;}
+                }
+                if(!TestNotNull(*FString::Printf(TEXT("%s has an accessible current recipe"),*Station->StationType.ToString()),Recipe))return false;
+                for(const auto& Ingredient:Recipe->Ingredients)TestTrue(TEXT("Provide actual recipe material"),F.Bag->AddItem(Ingredient.ItemID,Ingredient.Count,false));
+                UI->SelectRecipe(RecipeID);
+                TestEqual(TEXT("The actual station list includes this recipe"),UI->SelectedRecipe,RecipeID);
+                const int32 Before=F.State->GetPlayerHouse().OwnedCount(Recipe->HousingVariant);
+                UI->MakeRecipe();const FGuid Job=UI->ActiveJob;
+                if(!TestTrue(*FString::Printf(TEXT("%s starts production from WBP"),*RecipeID.ToString()),Job.IsValid()))return false;
+                FGuid Duplicate;FString Reason;
+                TestFalse(TEXT("Occupied workstation rejects another job"),Production->StartRecipe(RecipeID,Station->WorkAnchorID,F.Bag,Duplicate,Reason));
+                F.Time->AdvanceClock(Recipe->WorkDurationPlaySeconds+.1,false);UI->NativeTick(FGeometry(),.1f);UI->MakeRecipe();
+                const auto Completed=F.State->ExportState();const auto* Receipt=Completed.ProductionJobs.Find(Job);
+                TestTrue(TEXT("Actual WBP collection commits the result"),Receipt&&Receipt->bResultsCommitted);
+                if(Recipe->ResultKind==EICProductionResultKind::HousingPart)
+                    TestEqual(TEXT("Building parts go into construction stock"),F.State->GetPlayerHouse().OwnedCount(Recipe->HousingVariant),Before+Recipe->HousingCount);
+                TestFalse(TEXT("Production cannot be collected twice"),Production->CompleteJob(Job,F.Bag,Reason));
+            }
+            UI->CloseStation();
+        }
+        else if(auto* Bed=Cast<AICLifeObjectActor>(Actor);Bed&&Piece.Kind==EICHousePiece::Bed)
+        {
+            ++BedCount;TestTrue(TEXT("Installed bed is player usable"),Bed->bPlayerCanSleep);
+            TestTrue(TEXT("Installed bed has no affinity owner"),Bed->OwnerNPCID.IsNone());
+            ASC->SetVitals(Vitals.MaxHP*.5f,Vitals.MaxMP*.5f,Vitals.MaxSP*.5f);
+            const double Before=F.Time->GetClock().GameMinute;
+            if(!TestTrue(TEXT("Bed interaction starts sleep without assignment"),Bed->TryInteract(F.PC)))return false;
+            TestTrue(TEXT("Player enters sleeping state"),F.Player->LifeActions->IsSleeping());
+            F.Player->LifeActions->TickComponent(60.f,LEVELTICK_All,nullptr);
+            TestFalse(TEXT("Player wakes after the sleep sequence"),F.Player->LifeActions->IsSleeping());
+            TestTrue(TEXT("Sleep advances game time"),F.Time->GetClock().GameMinute>Before);
+            const auto Recovered=ASC->Capture();
+            TestEqual(TEXT("Sleep restores HP"),Recovered.HP,Recovered.MaxHP);
+            TestEqual(TEXT("Sleep restores SP"),Recovered.SP,Recovered.MaxSP);
+        }
+        else if(auto* Chest=Cast<AICPlayerStorage>(Actor))
+        {
+            ++ChestCount;TestFalse(TEXT("Construction chest is an independent storage"),Chest->bHome);
+            if(!TestTrue(TEXT("Placed chest interaction starts opening"),Chest->TryInteract(F.PC)))return false;
+            Chest->ChestPresentation->TickComponent(1.f,LEVELTICK_All,nullptr);
+            if(!TestNotNull(TEXT("Installed chest opens storage WBP"),F.PC->StorageScreen.Get()))return false;
+            TestEqual(TEXT("UI opens this chest's persistent container"),F.PC->StorageScreen->ContainerID,Chest->ContainerID);
+            const FName Item(TEXT("ITM_NEW_R01_G01"));F.Bag->AddItem(Item,3,false);
+            const int32 Source=F.Bag->GetSnapshot().Bag.Slots.IndexOfByPredicate([Item](const auto& I){return I.ItemID==Item;});FText Reason;
+            TestTrue(TEXT("Deposit into this installed chest"),F.Bag->TransferAmount(Chest->ContainerID,Source,3,true,Reason));
+            auto* Save=NewObject<UICSaveGame>();Save->WorldState=F.State->ExportState();Save->Clock=F.Time->GetClock();TArray<uint8> Bytes;
+            TestTrue(TEXT("Chest contents serialize"),UICSaveGame::EncodeForFile(Save,Bytes));const auto* Loaded=UICSaveGame::DecodeFile(Bytes);
+            const auto* Container=Loaded?Loaded->WorldState.Inventory.Storage.Find(Chest->ContainerID):nullptr;
+            if(!TestNotNull(TEXT("Saved contents are attached to the same chest ID"),Container))return false;
+            const int32 Slot=Container->Slots.IndexOfByPredicate([Item](const auto& I){return I.ItemID==Item&&I.Count>=3;});
+            TestTrue(TEXT("Withdraw from the installed chest"),Slot!=INDEX_NONE&&F.Bag->TransferAmount(Chest->ContainerID,Slot,3,false,Reason));
+            F.PC->StorageScreen->CloseStorage();Chest->ChestPresentation->TickComponent(1.f,LEVELTICK_All,nullptr);
+            TestEqual(TEXT("Chest lid closes after use"),Chest->ChestPresentation->GetOpenAmount(),0.f);
+        }
+        else if(auto* Desk=Cast<AICGrowthDesk>(Actor))
+        {
+            ++DeskCount;TestTrue(TEXT("Installed growth desk opens"),Desk->TryInteract(F.PC));
+            F.Bag->AddItem(TEXT("ITM_GROWTH_STR_01"),1,false);FText Reason;
+            const int32 Before=F.State->GetSnapshot(UICWorldStateSubsystem::PlayerId()).MainStats.STR;
+            TestTrue(TEXT("Installed desk applies a real growth book"),Desk->ApplyBook(F.PC,UICWorldStateSubsystem::PlayerId(),TEXT("ITM_GROWTH_STR_01"),Reason));
+            TestEqual(TEXT("Growth is permanent in character state"),F.State->GetSnapshot(UICWorldStateSubsystem::PlayerId()).MainStats.STR,Before+1);
+            TArray<UUserWidget*> Screens;UWidgetBlueprintLibrary::GetAllWidgetsOfClass(F.World,Screens,UICGrowthDeskWidget::StaticClass(),false);
+            for(auto* Screen:Screens)CastChecked<UICGrowthDeskWidget>(Screen)->CloseDesk();
+        }
+    }
+    TestEqual(TEXT("All nine tier one stations exercised"),StationCount,9);
+    TestEqual(TEXT("Upstairs bed exercised"),BedCount,1);TestEqual(TEXT("Upstairs chest exercised"),ChestCount,1);
+    TestEqual(TEXT("Growth desk exercised"),DeskCount,1);
     return !HasAnyErrors();
 }
 #endif

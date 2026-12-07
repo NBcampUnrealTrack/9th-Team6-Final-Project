@@ -66,7 +66,8 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="IC|Quest")
     bool ReportObjectiveEvent(EICQuestObjectiveType Type, FName TargetID, int32 Count, FGuid EventID,
-        EICLifeActivity Activity = EICLifeActivity::Gathering, FName OutputItemID = NAME_None, FName DialogueID = NAME_None);
+        EICLifeActivity Activity = EICLifeActivity::Gathering, FName OutputItemID = NAME_None, FName DialogueID = NAME_None,
+        bool bActivityObjectivesOnly = false);
 
     UFUNCTION(BlueprintCallable, Category="IC|Quest")
     bool DeliverItem(FName QuestID, FName ObjectiveID);

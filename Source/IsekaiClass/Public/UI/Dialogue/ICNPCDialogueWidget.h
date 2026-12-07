@@ -14,6 +14,9 @@ class UICAffinityHeartsWidget;
 class UICWorldStateSubsystem;
 class UICNPCGiftWidget;
 class UICFacialAnimationComponent;
+class ULevelSequencePlayer;
+class ALevelSequenceActor;
+class UICStoryTextWidget;
 
 UCLASS(Blueprintable)
 class ISEKAICLASS_API UICNPCDialogueWidget : public UUserWidget
@@ -31,6 +34,7 @@ protected:
     virtual FReply NativeOnKeyUp(const FGeometry& Geometry,const FKeyEvent& KeyEvent) override;
 
 private:
+    friend class FICCampaignTextStoryCheck;
     UPROPERTY(meta=(BindWidget))
     TObjectPtr<UTextBlock> SpeakerText;
 
@@ -85,6 +89,18 @@ private:
     TWeakObjectPtr<UICDialogueEntryWidget> SelectedEntry;
     TWeakObjectPtr<UICFacialAnimationComponent> DialoguePlayerFace;
     UPROPERTY(Transient) TObjectPtr<UICNPCGiftWidget> GiftPicker;
+    UPROPERTY(Transient) TObjectPtr<ULevelSequencePlayer> CinematicPlayer;
+    UPROPERTY(Transient) TObjectPtr<ALevelSequenceActor> CinematicActor;
+    FName PendingCinematicDialogueID;
+    FName FinishedCinematicDialogueID;
+    bool bCinematicPending = false;
+    UPROPERTY(Transient) TObjectPtr<UICStoryTextWidget> StoryTextScreen;
+    FName StoryAdvanceEntry;
+    void StopTextStory();
+    UFUNCTION() void AdvanceTextStory();
+    UFUNCTION() void AbortTextStory();
+    UFUNCTION() void CinematicFinished();
+    void StopCinematic();
 
     void ShowInteractionOptions();
     void ShowInitialDialogue();

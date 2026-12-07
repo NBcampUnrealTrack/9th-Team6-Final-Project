@@ -1,5 +1,10 @@
 #include "Save/Compatibility/ICSaveDataMigration.h"
+#include "Life/Production/ICBuiltInTools.h"
+#include "Inventory/Types/ICGrowthBookIDs.h"
 #include "Debug/ICLog.h"
+#include "Engine/DataTable.h"
+#include "Data/Rows/Life/ICRecipeRow.h"
+#include "Data/Rows/Items/ICItemRows.h"
 
 namespace
 {
@@ -44,7 +49,16 @@ void ICSaveDataMigration::NormalizeInventoryIDs(FICWorldState& State)
         {TEXT("ITM_BOOK_010"),TEXT("ITM_ELIXIR_010")},{TEXT("ITM_BOOK_011"),TEXT("ITM_ELIXIR_011")},{TEXT("ITM_BOOK_012"),TEXT("ITM_ELIXIR_012")},
         {TEXT("ITM_BOOK_016"),TEXT("ITM_ELIXIR_016")},{TEXT("ITM_BOOK_017"),TEXT("ITM_ELIXIR_017")},{TEXT("ITM_BOOK_018"),TEXT("ITM_ELIXIR_018")},
         {TEXT("Wood"),TEXT("ITM_R01_PLANT_03")},{TEXT("Ticket"),TEXT("ITM_TKT_001")},{TEXT("QuestRing"),TEXT("ITM_QST_001")},
-        {TEXT("ITM_MAT_001"),TEXT("ITM_R01_PLANT_03")},{TEXT("ITM_MAT_002"),TEXT("ITM_R01_CROP_01")},{TEXT("ITM_MAT_003"),TEXT("ITM_R01_ORE_01")},
+        {TEXT("ITM_MAT_001"),TEXT("ITM_R01_PLANT_03")},{TEXT("ITM_MAT_002"),TEXT("ITM_R01_CROP_01")},{TEXT("ITM_MAT_003"),TEXT("ITM_NEW_R01_M01")},
+        // Preserve existing inventory and queued materials after the prototype fish and ore are retired.
+        {TEXT("ITM_R01_FISH_01"),TEXT("ITM_FSH_NEW_R01_01")},{TEXT("ITM_R01_FISH_02"),TEXT("ITM_FSH_NEW_R01_02")},
+        {TEXT("ITM_R01_FISH_03"),TEXT("ITM_FSH_NEW_R01_03")},{TEXT("ITM_R01_FISH_04"),TEXT("ITM_FSH_NEW_R01_01")},
+        {TEXT("ITM_R01_FISH_05"),TEXT("ITM_FSH_NEW_R01_02")},{TEXT("ITM_R01_FISH_06"),TEXT("ITM_FSH_NEW_R01_03")},
+        {TEXT("ITM_R01_FISH_07"),TEXT("ITM_FSH_NEW_R01_01")},{TEXT("ITM_R01_FISH_08"),TEXT("ITM_FSH_NEW_R01_02")},
+        {TEXT("ITM_R01_FISH_09"),TEXT("ITM_FSH_NEW_R01_03")},{TEXT("ITM_R01_FISH_10"),TEXT("ITM_FSH_NEW_R01_01")},
+        {TEXT("ITM_R01_ORE_01"),TEXT("ITM_NEW_R01_M01")},{TEXT("ITM_R01_ORE_02"),TEXT("ITM_NEW_R01_M02")},
+        {TEXT("ITM_R01_ORE_03"),TEXT("ITM_NEW_R01_M03")},{TEXT("ITM_R01_ORE_04"),TEXT("ITM_NEW_R01_M04")},
+        {TEXT("ITM_R01_ORE_05"),TEXT("ITM_NEW_R01_M05")},{TEXT("ITM_R01_ORE_06"),TEXT("ITM_NEW_R02_M01")},
         {TEXT("ITEM_P0_01"),TEXT("ITM_R01_FOOD_15")},{TEXT("ITM_MAT_PORK"),TEXT("ITM_R01_RANCH_03")},
         {TEXT("ITM_MAT_GREEN_HERB"),TEXT("ITM_R01_PLANT_05")},{TEXT("ITEM_HERO_GIFT"),TEXT("ITM_R01_FOOD_19")},
         {TEXT("ITM_BOOK_013"),TEXT("ITM_ELIXIR_001")},{TEXT("ITM_BOOK_014"),TEXT("ITM_ELIXIR_002")},{TEXT("ITM_BOOK_015"),TEXT("ITM_ELIXIR_003")},
@@ -59,7 +73,7 @@ void ICSaveDataMigration::NormalizeInventoryIDs(FICWorldState& State)
         {TEXT("Attack"),TEXT("OPT_ATTACK")},{TEXT("Defense"),TEXT("OPT_DEFENSE")},{TEXT("MaxHP"),TEXT("OPT_MAXHP")},
         {TEXT("MaxMP"),TEXT("OPT_MAXMP")},{TEXT("MaxSP"),TEXT("OPT_MAXSP")},{TEXT("AttackSpeed"),TEXT("OPT_ATTACK_SPEED")},
         {TEXT("MoveSpeed"),TEXT("OPT_MOVE_SPEED")},{TEXT("CriticalRate"),TEXT("OPT_CRITICAL")}};
-    auto ID=[&](FName& Value){ IC_TRACE_FUNCTION();if(const auto* New=ItemIDs.Find(Value)){UE_LOG(LogICSave, Verbose, TEXT("[Save.Migrate.ItemID] Before=%s After=%s"),*Value.ToString(),*New->ToString());Value=*New;}};
+    auto ID=[&](FName& Value){ IC_TRACE_FUNCTION();if(const auto* New=ItemIDs.Find(Value)){UE_LOG(LogICSave, Verbose, TEXT("[Save.Migrate.ItemID] Before=%s After=%s"),*Value.ToString(),*New->ToString());Value=*New;}Value=ICGrowthBooks::CanonicalID(Value);};
     auto Item=[&](FPlayerItemInstance& Value)
     {
         IC_TRACE_FUNCTION();
@@ -83,9 +97,16 @@ void ICSaveDataMigration::NormalizeInventoryIDs(FICWorldState& State)
     for(auto& Value:State.Inventory.WeaponSlots)Item(Value);
     for(auto& Container:State.Inventory.Storage)for(auto& Value:Container.Value.Slots)Item(Value);
     for(auto& Value:State.Inventory.QuickSlots)ID(Value);
+    TMap<FName,double> Ready;
+    for(const auto& Pair:State.Inventory.ItemReadyAtPlaySecond){FName Key=Pair.Key;ID(Key);Ready.FindOrAdd(Key)=FMath::Max(Ready.FindRef(Key),Pair.Value);}
+    State.Inventory.ItemReadyAtPlaySecond=MoveTemp(Ready);
     for(auto& Character:State.Characters)for(auto& Value:Character.Value.Equipment)Item(Value);
     for(auto& Drop:State.Drops)for(auto& Value:Drop.Contents)Item(Value);
-    for(auto& Job:State.ProductionJobs)for(auto& Value:Job.Value.Materials)ID(Value.ItemID);
+    for(auto& Job:State.ProductionJobs)
+    {
+        for(auto& Value:Job.Value.Materials)ID(Value.ItemID);
+        Job.Value.Materials.RemoveAll([](const auto& Value){return ICBuiltInTools::IsTool(Value.ItemID);});
+    }
     TSet<FName> Acquired;for(auto Value:State.Codex.AcquiredItemIDs){ID(Value);Acquired.Add(Value);}State.Codex.AcquiredItemIDs=MoveTemp(Acquired);
     auto RecipeID=[](FName& Value)
     {
@@ -98,6 +119,53 @@ void ICSaveDataMigration::NormalizeInventoryIDs(FICWorldState& State)
         auto& Job=Pair.Value;RecipeID(Job.RecipeID);
         if(Job.ProductionID==TEXT("PRD_HERO_GIFT"))Job.ProductionID=TEXT("PRD_R01_COOK_19");
         else if(Job.ProductionID==TEXT("PRD_GREEN_JUICE"))Job.ProductionID=TEXT("PRD_R01_COOK_15");
+        else if(Job.ProductionID==TEXT("PRD_R01_MINE_01"))Job.ProductionID=TEXT("PRD_NEW_R01_M01");
+        else if(Job.ProductionID==TEXT("PRD_R01_MINE_02"))Job.ProductionID=TEXT("PRD_NEW_R01_M02");
+        else if(Job.ProductionID==TEXT("PRD_R01_MINE_03"))Job.ProductionID=TEXT("PRD_NEW_R01_M03");
+        else if(Job.ProductionID==TEXT("PRD_R01_MINE_04"))Job.ProductionID=TEXT("PRD_NEW_R01_M04");
+        else if(Job.ProductionID==TEXT("PRD_R01_MINE_05"))Job.ProductionID=TEXT("PRD_NEW_R01_M05");
+        else if(Job.ProductionID==TEXT("PRD_R01_MINE_06"))Job.ProductionID=TEXT("PRD_NEW_R02_M01");
+    }
+    // Retired queued recipes are refunded once; active atlas jobs keep their fixed roll and timer.
+    if(auto* LegacyRecipes=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Recipes/DT_IC_Recipe.DT_IC_Recipe")))
+    for(auto& Pair:State.ProductionJobs)
+    {
+        auto& Job=Pair.Value;if(Job.bAtlasJob||Job.bEnhancementJob||(Job.Status!=EICProductionJobStatus::Running&&Job.Status!=EICProductionJobStatus::Ready))continue;
+        const auto* Row=LegacyRecipes->FindRow<FICRecipeRow>(Job.RecipeID,TEXT("Atlas migration"),false);
+        if(!Row||!Row->bDeprecated)continue;
+        if(Job.bCostsCommitted)
+        {
+            if(auto* Owner=State.Characters.Find(Job.OwnerCharacterID))Owner->SP=FMath::Min<double>(Owner->MaxSP,Owner->SP+Job.ReservedSP);
+            State.Gold=int32(FMath::Min<int64>(MAX_int32,int64(State.Gold)+Job.ReservedGold));
+            for(const auto& Material:Job.Materials)if(Material.Timing==EICProductionMaterialTiming::ConsumeAtStart&&Material.Count>0)
+            {
+                int32 Remaining=Material.Count,Page=1;
+                while(Remaining>0)
+                {
+                    auto& Slots=State.Inventory.Storage.FindOrAdd(FName(*FString::Printf(TEXT("PlayerBagOverflow_Atlas_%d"),Page++))).Slots;
+                    Slots.SetNum(40);
+                    for(auto& Slot:Slots)if(Slot.IsEmpty()&&Remaining>0){Slot.ItemID=Material.ItemID;Slot.InstanceID=FGuid::NewGuid();Slot.Count=FMath::Min(99,Remaining);Remaining-=Slot.Count;}
+                }
+            }
+        }
+        Job.Status=EICProductionJobStatus::Cancelled;
+    }
+    // Pack old building/station bag items into the construction inventory, leaving overflow intact.
+    if(auto* Items=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Items/DT_IC_Item.DT_IC_Item")))
+    {
+        TSet<FGuid> Reserved;
+        for(const auto& Pair:State.ProductionJobs)if(Pair.Value.Status==EICProductionJobStatus::Running||Pair.Value.Status==EICProductionJobStatus::Ready)
+            for(const auto& Material:Pair.Value.Materials)Reserved.Add(Material.ItemInstanceID);
+        auto Unpack=[&](TArray<FPlayerItemInstance>& Slots){for(auto& Item:Slots)
+        {
+            if(Item.IsEmpty()||Reserved.Contains(Item.InstanceID))continue;
+            if(!Item.ItemID.ToString().StartsWith(TEXT("ITM_NEW_BUILD_"))&&!Item.ItemID.ToString().StartsWith(TEXT("ITM_NEW_STATION_")))continue;
+            const auto* Row=Items->FindRow<FICItemRow>(Item.ItemID,TEXT("Construction migration"),false);
+            if(!Row||Row->ConstructionVariant.IsNone())continue;
+            const int32 Count=FMath::Min(Item.Count,FMath::Max(0,999-State.PlayerHouse.OwnedCount(Row->ConstructionVariant)));
+            State.PlayerHouse.ConstructionStock.FindOrAdd(Row->ConstructionVariant)+=Count;Item.Count-=Count;if(Item.Count==0)Item={};
+        }};
+        Unpack(State.Inventory.Bag.Slots);for(auto& Pair:State.Inventory.Storage)Unpack(Pair.Value.Slots);
     }
     NormalizeWeaponOnly(State);
     // Retired expanded containers become fixed chests without deleting overflow.
@@ -119,7 +187,7 @@ void ICSaveDataMigration::NormalizeInventoryIDs(FICWorldState& State)
 
 void ICSaveDataMigration::NormalizeWeaponOnly(FICWorldState& State)
 {
-    auto Retired=[](FName ID){const auto Name=ID.ToString();return Name.StartsWith(TEXT("EQP_ARM_"))||Name.StartsWith(TEXT("EQP_RNG_"))||Name.StartsWith(TEXT("EQP_NCK_"));};
+    auto Retired=[](FName ID){const auto Name=ID.ToString();return ICBuiltInTools::IsTool(ID)||Name.StartsWith(TEXT("EQP_ARM_"))||Name.StartsWith(TEXT("EQP_RNG_"))||Name.StartsWith(TEXT("EQP_NCK_"));};
     auto Clean=[&](TArray<FPlayerItemInstance>& Items){for(auto& Item:Items)if(Retired(Item.ItemID))Item={};};
     Clean(State.Inventory.Bag.Slots);Clean(State.Inventory.QuestItems);Clean(State.Inventory.Equipment);Clean(State.Inventory.WeaponSlots);
     if(State.Inventory.Equipment.Num()==4)State.Inventory.Equipment.SetNum(1);

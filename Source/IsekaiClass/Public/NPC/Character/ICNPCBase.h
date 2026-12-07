@@ -46,6 +46,7 @@ public:
     virtual void RestoreFromWorldState_Implementation(const FICWorldState& Candidate) override;
     bool InitializeNPC(FName ID);
     void RefreshExecution();
+    UFUNCTION(BlueprintPure, Category="IC|NPC|Story") bool IsRoutineUnlocked() const;
     void HoldDownedActor();
     bool IsFollowingPlayerSprint() const;
     void UpdateMovementSpeed();
@@ -100,5 +101,6 @@ private:
     UFUNCTION() void HandleTimeJumped(double FromGameMinute, double ToGameMinute);
     FICNPCRow Definition;
     bool bInitialized=false,bInteracting=false;
+    bool bLastRoutineUnlocked = true;
     FTimerHandle DefeatTimer;
 };

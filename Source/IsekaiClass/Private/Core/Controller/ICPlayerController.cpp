@@ -1,5 +1,6 @@
 #include "Core/Controller/ICPlayerController.h"
 #include "Camera/CameraActor.h"
+#include "Quest/ICFinalTrial.h"
 #include "UI/Framework/ICPrologueWidget.h"
 #include "UI/Life/ICStorageWidget.h"
 #include "UI/Life/ICPlayerHouseWidget.h"
@@ -201,7 +202,7 @@ void AICPlayerController::TryInitializeGameplay()
     if (Flow->bPendingNewGame)
     {
         Flow->BeginInitialization();
-        PlayerName=Flow->Answers.Name.TrimStartAndEnd();Preset=Flow->Answers.Gender;Job=Flow->Answers.Music;
+        PlayerName=Flow->Answers.Name.TrimStartAndEnd();Preset=Flow->Answers.Gender;Job=Flow->GetStartingJob();
         SetMenu(TEXT("Loading"));
         CreatePlayer();
     }
@@ -289,7 +290,7 @@ bool AICPlayerController::OpenPlayerHouse(AICPlayerHouse* House)
 {
     if (!IsValid(House) || !CanHandleGameplayInput() || bInCombat || bInEvent || bInDialogue ||
         GetViewTarget() != GetPawn() ||
-        FVector::DistSquared(GetPawn()->GetActorLocation(), House->GetActorLocation()) > FMath::Square(275.0))
+        !House->CanOpenFrom(GetPawn()->GetActorLocation()))
         return false;
     ActiveHouse = House;
     SetMenu(TEXT("PlayerHouse"));
@@ -299,6 +300,15 @@ bool AICPlayerController::OpenPlayerHouse(AICPlayerHouse* House)
     if (Menu == TEXT("PlayerHouse"))
         SetMenu(TEXT(""));
     return false;
+}
+
+AICPlayerHouse* AICPlayerController::GetAvailablePlayerHouse() const
+{
+    if (!GetWorld() || !GetPawn() || GetViewTarget() != GetPawn() ||
+        !CanHandleGameplayInput() || bInCombat || bInEvent || bInDialogue) return nullptr;
+    for (TActorIterator<AICPlayerHouse> It(GetWorld()); It; ++It)
+        if (It->CanOpenFrom(GetPawn()->GetActorLocation())) return *It;
+    return nullptr;
 }
 
 bool AICPlayerController::IsAimingHouseBuild() const
@@ -601,7 +611,7 @@ void AICPlayerController::OpenPortalMap(FName WarpID, bool bRevealDiscovery)
 void AICPlayerController::SetMenu(const FString& RequestedMenu)
 {
     IC_TRACE_FUNCTION();
-    const FString NewMenu=bDead&&!IsMainMenuLevel()&&RequestedMenu!=TEXT("Death")&&RequestedMenu!=TEXT("Load")&&RequestedMenu!=TEXT("Confirm")&&RequestedMenu!=TEXT("Loading")?TEXT("Death"):RequestedMenu;
+    const FString NewMenu=bDead&&!IsMainMenuLevel()&&RequestedMenu!=TEXT("FinalTrialStory")&&RequestedMenu!=TEXT("Death")&&RequestedMenu!=TEXT("Load")&&RequestedMenu!=TEXT("Confirm")&&RequestedMenu!=TEXT("Loading")?TEXT("Death"):RequestedMenu;
     if(MapScreen&&MapScreen->IsTraveling()&&NewMenu!=TEXT("Death")&&NewMenu!=TEXT("Loading"))return;
     if(!NewMenu.IsEmpty()&&StorageScreen)StorageScreen->CloseStorage();
     if(bItemTransactionInProgress&&NewMenu!=TEXT("Quit")&&NewMenu!=TEXT("Confirm")&&NewMenu!=TEXT("Death")){ShowLocalized(ICText::Get(TEXT("Native_bfb9fda0713f")));return;}
@@ -704,7 +714,7 @@ void AICPlayerController::RestoreFromWorldState_Implementation(const FICWorldSta
     }
     SelectedBag=SelectedStorage=MoveFrom=INDEX_NONE;
     if(auto* PlayerPawn=Cast<AICPlayerCharacter>(GetPawn()))
-    {PlayerPawn->InitializeState(UICWorldStateSubsystem::PlayerId());PlayerPawn->RestoreFromWorldState_Implementation(Candidate);PlayerPawn->ApplyPreset(Preset);PlayerPawn->SetActorLocation(Candidate.PlayerPosition);PlayerPawn->GetCharacterMovement()->StopMovementImmediately();}
+    {PlayerPawn->InitializeState(UICWorldStateSubsystem::PlayerId());PlayerPawn->RestoreFromWorldState_Implementation(Candidate);PlayerPawn->ApplyPreset(Preset);PlayerPawn->SetActorLocation(GetGameInstance()->GetSubsystem<UICFinalTrialSubsystem>()->GetArrivalLocation(Candidate.PlayerPosition));PlayerPawn->GetCharacterMovement()->StopMovementImmediately();}
     SynchronizeDrops();
     SetControlRotation(Candidate.PlayerRotation);
     if (Menu != TEXT("Loading"))

@@ -116,6 +116,7 @@ void AICPlayerController::FocusDialogueCameraOnPlayer(bool bFocusPlayer)
 
 void AICPlayerController::UpdateNPCDialogue(float DeltaSeconds)
 {
+    if (bDialogueCinematicActive) return;
     if(!IsLiveNPCDialogue())return;
     auto* NPC=DialogueNPC.Get();const auto Rules=GetDialoguePresentation();
     if(!IsValid(NPC)||!GetPawn()||NPC->IsSleepingForInteraction()||bDead
@@ -134,6 +135,7 @@ void AICPlayerController::UpdateNPCDialogue(float DeltaSeconds)
 }
 void AICPlayerController::EndNPCDialogueCamera()
 {
+    bDialogueCinematicActive = false;
     SetDialogueHiddenActor(nullptr);
     bDialogueCameraOnPlayer = false;
     DialogueNPC.Reset();
@@ -144,5 +146,12 @@ void AICPlayerController::EndNPCDialogueCamera()
         if(PlayerCameraManager){PlayerCameraManager->SetGameCameraCutThisFrame();PlayerCameraManager->UpdateCamera(0.f);}
     }
     NPCDialogueCamera->Destroy();NPCDialogueCamera=nullptr;DialoguePreviousViewTarget.Reset();
+}
+
+void AICPlayerController::SetDialogueCinematicActive(bool bActive)
+{
+    bDialogueCinematicActive = bActive;
+    SetDialogueHiddenActor(bActive ? nullptr : (GetDialoguePresentation().bHidePlayerInCamera ? GetPawn() : nullptr));
+    if (!bActive && IsValid(NPCDialogueCamera)) SetViewTarget(NPCDialogueCamera);
 }
 

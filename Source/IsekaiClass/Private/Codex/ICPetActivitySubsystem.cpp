@@ -1,5 +1,8 @@
 #include "Codex/ICPetActivitySubsystem.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"
+#include "Life/Production/ICAtlasAchievementLibrary.h"
+#include "Inventory/Components/ICInventoryComponent.h"
+#include "UI/Framework/ICText.h"
 
 #include "Codex/ICCodexSubsystem.h"
 #include "Codex/ICPetActivityRows.h"
@@ -84,12 +87,13 @@ TArray<int32> UICPetActivitySubsystem::IdlePets() const
     if (World.Codex.FarmPet != INDEX_NONE) Busy.Add(World.Codex.FarmPet);
     for (const auto& Pair : World.Codex.Breeding)
     {
+        if(Pair.Value.bAtlasJob)continue;
         Busy.Add(Pair.Value.ParentA);
         Busy.Add(Pair.Value.ParentB);
     }
     TArray<int32> Result;
     for (const auto* Pet : Codex->PetDefinitions())
-        if (!Busy.Contains(Pet->PetCodexIndex) && Codex->IsPetUnlocked(Pet->PetCodexIndex))
+        if (Pet->PetCodexIndex>=1000 && !Busy.Contains(Pet->PetCodexIndex) && Codex->IsPetUnlocked(Pet->PetCodexIndex))
             Result.Add(Pet->PetCodexIndex);
     return Result;
 }
@@ -218,115 +222,121 @@ FICPetIndividual UICPetActivitySubsystem::Parent(int32 Index, const FICWorldStat
 FICPetIndividual UICPetActivitySubsystem::Generate(const FICPetIndividual& A, const FICPetIndividual& B,
     const FICPetActivityRow& Rule, FName Region) const
 {
-    auto* Definitions = GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
-    FICDefinitionResult Result;
-    const auto* MonsterA = Definitions->Find<FICMonsterRow>(A.Monster, Result);
-    const auto* MonsterB = Definitions->Find<FICMonsterRow>(B.Monster, Result);
-    FICPetIndividual Child;
-    if (!MonsterA || !MonsterB) return Child;
-    const bool bBossA = MonsterA->Kind != EICMonsterKind::Normal;
-    const bool bBossB = MonsterB->Kind != EICMonsterKind::Normal;
-    Child.Region = Region;
-    if (bBossA != bBossB) return Child;
-    if (bBossA)
+    auto* D=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;
+    const auto* MA=D->Find<FICMonsterRow>(A.Monster,R);const auto* MB=D->Find<FICMonsterRow>(B.Monster,R);
+    if(!MA||!MB)return {};
+    const auto& Body=FMath::RandBool()?A:B;
+    FICPetIndividual Child=Body;Child.Name.Reset();Child.Region=Region;Child.bAtlasPermanent=true;Child.bGenetic=true;
+    Child.Genes=FIntVector::ZeroValue;Child.BossColor.Reset();Child.InheritedStats.Reset();Child.ExpiresAtMinute=0;
+    const auto& Color=FMath::RandBool()?A:B;const auto& Face=FMath::RandBool()?A:B;
+    // Tiny dragon UV layouts are shared. Different boss rigs retain the body donor's skin.
+    const bool Shared=MA->Kind==EICMonsterKind::Normal&&MB->Kind==EICMonsterKind::Normal;
+    Child.ColorSource=Shared?(Color.ColorSource.IsNone()?Color.Monster:Color.ColorSource):Body.Monster;
+    Child.FaceSource=Shared?(Face.FaceSource.IsNone()?Face.Monster:Face.FaceSource):Body.Monster;
+    FICMonsterRow RA=*MA,RB=*MB;BuildIndividual(A,RA);BuildIndividual(B,RB);
+    const double Bonus=GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>()->GetMastery(TEXT("breed")).RareHatchBonus;
+    Child.bRare=FMath::FRand()<FMath::Clamp(Rule.MutationChance+Bonus,0.,1.);
+    const auto Amount=[](const FICMonsterRow& Row,EICStat Stat){double V=0;for(const auto& M:Row.PetBuffs)if(M.Stat==Stat)V+=M.Flat;return V;};
+    const auto Species=GetGameInstance()->GetSubsystem<UICCodexSubsystem>()->PetSpecies();
+    for(EICStat Stat:{EICStat::STR,EICStat::CON,EICStat::INT,EICStat::DEX,EICStat::LUK})
     {
-        const bool bFinalA = MonsterA->Kind == EICMonsterKind::FinalBoss;
-        const bool bFinalB = MonsterB->Kind == EICMonsterKind::FinalBoss;
-        if (bFinalA && bFinalB) return Child;
-        const auto& Body = bFinalA ? B : bFinalB ? A : (FMath::RandBool() ? A : B);
-        Child.Monster = Body.Monster;
-        if (bFinalA || bFinalB) Child.BossColor = BossColor(Child.Monster, true);
-        else Child.BossColor = !Body.BossColor.IsNull() && FMath::RandBool() ? Body.BossColor : BossColor(Child.Monster, false);
-        return Child;
-    }
-    if (!Rule.RegionalBossPool.IsEmpty() && FMath::FRand() < Rule.RegionalBossChance)
-    {
-        Child.Monster = Rule.RegionalBossPool[FMath::RandRange(0, Rule.RegionalBossPool.Num() - 1)];
-        Child.BossColor = BossColor(Child.Monster, false);
-        return Child;
-    }
-    Child.Monster = (FMath::RandBool() ? A : B).Monster;
-    Child.Genes = FIntVector(FMath::RandBool() ? A.Genes.X : B.Genes.X,
-        FMath::RandBool() ? A.Genes.Y : B.Genes.Y, FMath::RandBool() ? A.Genes.Z : B.Genes.Z);
-    const double Bonus = GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>()->GetMastery(TEXT("breed")).RareHatchBonus;
-    if (FMath::FRand() < FMath::Clamp(Rule.MutationChance+Bonus,0.0,1.0))
-    {
-        TArray<int32> Possible;
-        for (int32 Axis = 0; Axis < 3; ++Axis)
-            if (Gene(Child.Genes[Axis] + 1)) Possible.Add(Axis);
-        if (!Possible.IsEmpty()) ++Child.Genes[Possible[FMath::RandRange(0, Possible.Num() - 1)]];
+        const bool FromA=Stat==EICStat::STR?&Color==&A:Stat==EICStat::CON?&Body==&A:Stat==EICStat::INT?&Face==&A:FMath::RandBool();
+        double Value=Amount(FromA?RA:RB,Stat),Cap=0;
+        for(const auto* Row:Species)Cap=FMath::Max(Cap,Amount(*Row,Stat)*1.2);
+        if(Child.bRare)Value=FMath::FloorToDouble(Value*1.2);
+        Value=FMath::Min(Value,FMath::FloorToDouble(Cap));
+        if(Value>0){auto& M=Child.InheritedStats.AddDefaulted_GetRef();M.Stat=Stat;M.Flat=Value;}
     }
     return Child;
 }
 
-bool UICPetActivitySubsystem::StartBreeding(FGuid Fence, int32 ParentA, int32 ParentB)
+TArray<int32> UICPetActivitySubsystem::OwnedPets() const
 {
-    if (ParentA == ParentB) return false;
-    const auto Idle = IdlePets();
-    if (!Idle.Contains(ParentA) || !Idle.Contains(ParentB)) return false;
-    auto* State = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
-    if (!State->FlushParticipants()) return false;
-    auto World = State->ExportState();
-    const auto* Piece = World.PlayerHouse.Find(Fence);
-    if (!Piece || Piece->Kind != EICHousePiece::PetFence || World.Codex.Breeding.Contains(Fence)) return false;
-    const auto A = Parent(ParentA, World), B = Parent(ParentB, World);
-    const auto* RegionA = ICAtlas::Region(A.Region);
-    const auto* RegionB = ICAtlas::Region(B.Region);
-    if (!RegionA || !RegionB) return false;
-    const FName Region = RegionA->Order >= RegionB->Order ? A.Region : B.Region;
-    const auto* Rule = Rules(Region);
-    if (!Rule || Rule->BreedMinutes <= 0 || Rule->PetLifeMinutes <= 0) return false;
-    const double ReadyAt = GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute + Rule->BreedMinutes;
-    if ((A.ExpiresAtMinute > 0 && A.ExpiresAtMinute < ReadyAt) || (B.ExpiresAtMinute > 0 && B.ExpiresAtMinute < ReadyAt)) return false;
-    auto Child = Generate(A, B, *Rule, Region);
-    if (Child.Monster.IsNone()) return false;
-    auto& Job = World.Codex.Breeding.Add(Fence);
-    Job.ParentA = ParentA;
-    Job.ParentB = ParentB;
-    Job.ReadyAtMinute = ReadyAt;
-    Job.LifeMinutes = Rule->PetLifeMinutes;
-    Job.Pending = MoveTemp(Child);
-    if (!State->CommitGameplayTransaction(World, FGuid::NewGuid())) return false;
-    AnnouncedHatches.Remove(Fence);
-    return true;
+    TArray<int32> IDs;GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->GetCodexState().Individuals.GetKeys(IDs);IDs.Sort();return IDs;
+}
+
+bool UICPetActivitySubsystem::Synthesize(int32 Species,FText& Reason)
+{
+    Reason=ICText::Get(TEXT("PetRosterUnavailable"));
+    auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
+    auto* Codex=GetGameInstance()->GetSubsystem<UICCodexSubsystem>();
+    if(Species<0||Species>=1000||!State->FlushParticipants())return false;
+    const auto* Row=Codex->FindPet(Species);if(!Row||Row->bDeprecated)return false;
+    auto W=State->ExportState();if(!W.bPlayerCreated)return false;
+    if(W.Codex.Individuals.Num()>=OwnedLimit){Reason=ICText::Get(TEXT("PetRosterFull"));return false;}
+    if(W.Codex.PetEssence.FindRef(Species)<100){Reason=ICText::Get(TEXT("PetRosterEssence"));return false;}
+    if(W.Codex.NextIndividualID>=MAX_int32)return false;
+    auto Pet=Parent(Species,W);Pet.Name=Codex->PetName(Species).ToString();Pet.Genes=FIntVector::ZeroValue;
+    Pet.bAtlasPermanent=true;Pet.ColorSource=Pet.FaceSource=Pet.Monster;
+    W.Codex.PetEssence.FindChecked(Species)-=100;
+    W.Codex.Individuals.Add(W.Codex.NextIndividualID++,Pet);W.Codex.UnlockedPets.Add(Species);
+    if(!State->CommitGameplayTransaction(W,FGuid::NewGuid()))return false;
+    Reason=ICText::Get(TEXT("PetRosterCreated"));return true;
+}
+
+bool UICPetActivitySubsystem::ReleasePet(int32 Pet,FText& Reason)
+{
+    Reason=ICText::Get(TEXT("PetRosterBusy"));
+    auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();if(!State->FlushParticipants())return false;
+    auto W=State->ExportState();if(!W.Codex.Individuals.Contains(Pet))return false;
+    if(W.Codex.Tracking.Pet==Pet||W.Codex.FarmPet==Pet)return false;
+    for(const auto& J:W.Codex.Breeding)if(J.Value.ParentA==Pet||J.Value.ParentB==Pet)return false;
+    for(auto It=W.Codex.CharacterPets.CreateIterator();It;++It)if(It.Value()==Pet)It.RemoveCurrent();
+    for(auto It=W.Codex.FenceCarePets.CreateIterator();It;++It)if(It.Value()==Pet)It.RemoveCurrent();
+    W.Codex.PetLastCareDay.Remove(Pet);W.Codex.Individuals.Remove(Pet);
+    if(!State->CommitGameplayTransaction(W,FGuid::NewGuid()))return false;
+    Reason=ICText::Get(TEXT("PetRosterReleased"));return true;
+}
+
+bool UICPetActivitySubsystem::StartBreeding(FGuid Fence,int32 ParentA,int32 ParentB)
+{
+    LastFailure=ICText::Get(TEXT("PetRosterParents"));
+    auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
+    if(ParentA==ParentB||!State->FlushParticipants())return false;
+    auto W=State->ExportState();const auto Idle=IdlePets();
+    if(!Idle.Contains(ParentA)||!Idle.Contains(ParentB))return false;
+    const auto* Piece=W.PlayerHouse.Find(Fence);
+    if(!Piece||Piece->Kind!=EICHousePiece::PetFence||W.Codex.Breeding.Contains(Fence))return false;
+    const auto A=Parent(ParentA,W),B=Parent(ParentB,W);const auto* Rule=Rules(A.Region);if(!Rule)return false;
+    auto Child=Generate(A,B,*Rule,A.Region);if(Child.Monster.IsNone())return false;
+    Child.ParentA=ParentA;Child.ParentB=ParentB;
+    auto& Job=W.Codex.Breeding.Add(Fence);Job.ParentA=ParentA;Job.ParentB=ParentB;
+    Job.ReadyAtMinute=GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute+Rule->BreedMinutes;
+    Job.Pending=MoveTemp(Child);
+    if(!State->CommitGameplayTransaction(W,FGuid::NewGuid()))return false;
+    LastFailure=FText::GetEmpty();AnnouncedHatches.Remove(Fence);return true;
+}
+
+bool UICPetActivitySubsystem::StartAtlasBreeding(FGuid Fence,int32 Pet)
+{
+    // Compatibility entry point deliberately rejects the retired essence/crop workflow.
+    LastFailure=ICText::Get(TEXT("PetRosterParents"));return false;
 }
 
 bool UICPetActivitySubsystem::BreedReady(const FICPetBreedJob& Job) const
 {
+    if(Job.bAtlasJob)return Job.ReadyAtPlaySecond>0&&GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond>=Job.ReadyAtPlaySecond;
     return Job.ReadyAtMinute > 0 && GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute >= Job.ReadyAtMinute;
 }
 
-bool UICPetActivitySubsystem::ClaimHatch(FGuid Fence, const FString& Name)
+bool UICPetActivitySubsystem::ClaimHatch(FGuid Fence,const FString& Name)
 {
-    auto SafeName = Name.TrimStartAndEnd();
-    if (SafeName.IsEmpty() || SafeName.Len() > 24 || SafeName.Contains(TEXT("\n")) || SafeName.Contains(TEXT("\r"))) return false;
-    auto* State = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
-    if (!State->FlushParticipants()) return false;
-    auto World = State->ExportState();
-    const auto* Job = World.Codex.Breeding.Find(Fence);
-    if (!Job || !BreedReady(*Job) || World.Codex.NextIndividualID >= MAX_int32) return false;
-    auto Baby = Job->Pending;
-    Baby.Name = MoveTemp(SafeName);
-    Baby.ExpiresAtMinute = GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute + Job->LifeMinutes;
-    World.Codex.Individuals.Add(World.Codex.NextIndividualID++, MoveTemp(Baby));
-    World.Codex.Breeding.Remove(Fence);
-    GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>()->Award(World, TEXT("breed"));
-    auto* Definitions = GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
-    const FName HatchMaterials(TEXT("DRP_LIFE_HATCH_MATERIAL"));
-    FICDefinitionResult Result;
-    TArray<FICItemAmount> Received;
-    if (Definitions->Find<FICDropTableRow>(HatchMaterials, Result))
-    {
-        const auto* Player = World.Characters.Find(UICWorldStateSubsystem::PlayerId());
-        const double PlaySecond = GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond;
-        FString Reason;
-        if (!Player || !FICRewardService::PrepareLifeLoot(World, HatchMaterials, FGuid::NewGuid(), Definitions,
-                Player->Position, PlaySecond, Received, Reason)) return false;
-    }
-    if (!State->CommitGameplayTransaction(World, FGuid::NewGuid())) return false;
-    if (!Received.IsEmpty()) State->OnItemsReceived.Broadcast(Received);
-    AnnouncedHatches.Remove(Fence);
-    return true;
+    LastFailure=ICText::Get(TEXT("PetRosterName"));const FString Safe=Name.TrimStartAndEnd();
+    if(Safe.IsEmpty()||Safe.Len()>24||Safe.Contains(TEXT("\n"))||Safe.Contains(TEXT("\r")))return false;
+    auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();if(!State->FlushParticipants())return false;
+    auto W=State->ExportState();const auto* Job=W.Codex.Breeding.Find(Fence);
+    LastFailure=ICText::Get(TEXT("PetRosterNotReady"));
+    if(!Job||!BreedReady(*Job)||W.Codex.NextIndividualID>=MAX_int32)return false;
+    if(W.Codex.Individuals.Num()>=OwnedLimit){LastFailure=ICText::Get(TEXT("PetRosterFull"));return false;}
+    auto Child=Job->Pending;Child.Name=Safe;Child.bAtlasPermanent=true;Child.ExpiresAtMinute=0;
+    const bool Cross=Job->ParentA>=1000&&Job->ParentB>=1000&&Parent(Job->ParentA,W).Region!=Parent(Job->ParentB,W).Region;
+    W.Codex.Individuals.Add(W.Codex.NextIndividualID++,Child);W.Codex.Breeding.Remove(Fence);
+    GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>()->Award(W,TEXT("breed"),40);
+    const FGuid Tx=FGuid::NewGuid();auto E=UICAtlasAchievementLibrary::Make(Tx,TEXT("egg_hatched"),Child.Monster,Child.Region,1,0,GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute);
+    E.Values.Add(TEXT("variant"),Child.bRare?TEXT("rare"):TEXT("normal"));E.Values.Add(TEXT("crossRegion"),Cross?TEXT("true"):TEXT("false"));
+    E.Values.Add(TEXT("generation"),Child.bGenetic?TEXT("genetic"):TEXT("legacy"));UICAtlasAchievementLibrary::Record(W,E);
+    if(!State->CommitGameplayTransaction(W,Tx))return false;
+    AnnouncedHatches.Remove(Fence);LastFailure=FText::GetEmpty();return true;
 }
 
 bool UICPetActivitySubsystem::CancelBreeding(FGuid Fence)
@@ -346,12 +356,31 @@ bool UICPetActivitySubsystem::IsPetAlive(int32 Index) const
 {
     const auto& Codex = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->GetCodexState();
     if (const auto* Individual = Codex.Individuals.Find(Index))
-        return Individual->ExpiresAtMinute > GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute;
+        return Individual->bAtlasPermanent||Individual->ExpiresAtMinute > GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute;
     return false;
 }
 
 void UICPetActivitySubsystem::BuildIndividual(const FICPetIndividual& Individual, FICMonsterRow& Out) const
 {
+    if(Individual.bGenetic)
+    {
+        Out.PetBuffs=Individual.InheritedStats;Out.PetBuffDescription=FText::GetEmpty();
+        auto* D=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;
+        if(Out.Kind==EICMonsterKind::Normal)
+        {
+            if(const auto* Color=D->Find<FICMonsterRow>(Individual.ColorSource,R);Color&&Color->MaterialOverrides.Num()>0)
+            {if(Out.MaterialOverrides.Num()<2)Out.MaterialOverrides.SetNum(2);Out.MaterialOverrides[0]=Color->MaterialOverrides[0];}
+            if(const auto* Face=D->Find<FICMonsterRow>(Individual.FaceSource,R);Face&&Face->MaterialOverrides.Num()>1)
+            {if(Out.MaterialOverrides.Num()<2)Out.MaterialOverrides.SetNum(2);Out.MaterialOverrides[1]=Face->MaterialOverrides[1];}
+        }
+        return;
+    }
+    if(Individual.bAtlasPermanent&&Individual.Genes.X<=0)
+    {
+        Out.PetBuffDescription=FText::GetEmpty();
+        if(Individual.bRare)for(auto& Modifier:Out.PetBuffs)Modifier.Flat=FMath::FloorToFloat(Modifier.Flat*1.2f);
+        return;
+    }
     if (Individual.Genes.X <= 0) return;
     const auto* Body = Gene(Individual.Genes.X);
     const auto* Color = Gene(Individual.Genes.Y);
@@ -377,6 +406,7 @@ void UICPetActivitySubsystem::ApplyAppearance(USkeletalMeshComponent& Visual, in
 
 void UICPetActivitySubsystem::ApplyAppearance(USkeletalMeshComponent& Visual, const FICPetIndividual& Pet) const
 {
+    if(Pet.bGenetic)return;
     const auto* ColorGene = Gene(Pet.Genes.Y);
     const auto* FaceGene = Gene(Pet.Genes.Z);
     UTexture2D* Color = ColorGene ? ColorGene->Color.LoadSynchronous() : Cast<UTexture2D>(Pet.BossColor.TryLoad());
@@ -444,7 +474,7 @@ void UICPetActivitySubsystem::AnnounceReadiness()
     TArray<FName> Expired;
     const double Now = GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute;
     for (const auto& Pair : Codex.CharacterPets)
-        if (const auto* Pet = Codex.Individuals.Find(Pair.Value); Pet && Pet->ExpiresAtMinute <= Now) Expired.Add(Pair.Key);
+        if (const auto* Pet = Codex.Individuals.Find(Pair.Value); Pet && !Pet->bAtlasPermanent&&Pet->ExpiresAtMinute <= Now) Expired.Add(Pair.Key);
     if (Expired.IsEmpty()) return;
     auto World = State->ExportState();
     for (FName Member : Expired) World.Codex.CharacterPets.Remove(Member);

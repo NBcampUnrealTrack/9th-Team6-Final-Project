@@ -11,6 +11,8 @@ struct ISEKAICLASS_API FICNPCStorageProductionRow : public FTableRowBase
     GENERATED_BODY()
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly) FName ContainerID;
+    /** Starts daily production after the resident has actually settled in. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly) FName UnlockQuestID;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, meta=(ClampMin="0", ClampMax="1439")) int32 GameMinuteOfDay = 720;
     UPROPERTY(EditAnywhere, BlueprintReadOnly) FName ItemID;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, meta=(ClampMin="1", ClampMax="3960")) int32 Count = 1;

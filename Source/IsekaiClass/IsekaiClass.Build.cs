@@ -34,6 +34,7 @@ public class IsekaiClass : ModuleRules
             "AIModule"
         });
         PrivateDependencyModuleNames.Add("Foliage");
+        PrivateDependencyModuleNames.AddRange(new string[] { "LevelSequence", "MovieScene" });
 
         if (Target.bBuildEditor)
         {

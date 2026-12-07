@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Enemy/Character/ICEnemyBase.h"
+#include "Enemy/Patterns/ICRegionalBossScheduler.h"
 #include "Engine/DataTable.h"
 #include "ICPatternEnemy.generated.h"
 
@@ -16,6 +17,8 @@ struct FICAttackPatternDefinition
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) float MinDistanceCm = 0.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) float MaxDistanceCm = 1000.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) float CooldownSeconds = 5.f;
+    /** Delay from engagement, used only by the regional-boss profile. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) float InitialDelaySeconds = 0.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) float StepIntervalSeconds = .5f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bRequireLineOfSight = true;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FICConditionGroup Conditions;
@@ -67,6 +70,9 @@ private:
     double TelegraphEndsAt = 0;
     float TelegraphRadiusCm = 0;
     TMap<int32,double> ReadyAt;
+    FICRegionalBossScheduler RegionalScheduler;
+    bool bRegionalBossProfile = false;
+    bool bRegionalProfileChecked = false;
     int32 ActivePattern = INDEX_NONE;
     int32 StepIndex = 0;
     double NextStepAt = 0;

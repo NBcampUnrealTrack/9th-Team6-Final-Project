@@ -1,4 +1,7 @@
-#include "Core/Controller/ICPlayerController.h"
+﻿#include "Core/Controller/ICPlayerController.h"
+#include "Life/Production/ICAtlasAchievementLibrary.h"
+#include "Quest/ICFinalTrial.h"
+#include "Life/Production/ICConstructionCapacity.h"
 #include "Audio/ICBGMSubsystem.h"
 #include "Inventory/Actors/ICChestPresentationComponent.h"
 #include "Life/Production/ICPlayerLifeComponent.h"
@@ -26,6 +29,15 @@ void AICPlayerController::BeginItem(FName ID,int32 Quick)
     if(bItemTransactionInProgress||bDead)return;
     auto* Inventory=GetInventory();const auto* Definition=Inventory?Inventory->Find(ID):nullptr;
     if(!Definition||Inventory->CountItem(ID)<=0){ShowLocalized(ICText::Get(TEXT("Native_5d5993cc77fe")));return;}
+    if(!Definition->ConstructionVariant.IsNone())
+    {
+        auto* State=GetWorldState();if(!State||!State->FlushParticipants())return;
+        auto Next=State->ExportState();
+        if(!ICConstructionCapacity::CanAdd(Next,Definition->ConstructionVariant,1)){ShowLocalized(ICText::Get(FICHouseBuildState::IsFarmVariant(Definition->ConstructionVariant)?TEXT("AtlasFarmCapacity"):TEXT("AtlasHousingCapacity")));return;}
+        if(!Inventory->BuildConsumption(ID,1,Next.Inventory))return;
+        Next.PlayerHouse.ConstructionStock.FindOrAdd(Definition->ConstructionVariant)++;
+        State->CommitGameplayTransaction(Next,FGuid::NewGuid());return;
+    }
     if (Definition->SocketStat != EICStat::None && Definition->SocketAmount > 0)
     {
         auto* State = GetWorldState();
@@ -148,12 +160,14 @@ bool AICPlayerController::UseInventoryItem(FName ItemID,FName Target,FText& Reas
     const auto* Item=Inventory->Find(ItemID);
     if(!Item||!FMath::IsFinite(Item->CooldownPlaySeconds)||Item->CooldownPlaySeconds<0)
         return Fail(NSLOCTEXT("ICInventory","InvalidItemCooldown","아이템의 재사용 대기시간 설정이 올바르지 않습니다."));
+    if(Item->UseEffect==EICItemEffect::GrowthBook||Item->UseEffect==EICItemEffect::GrowthElixir)
+        return Fail(ICText::Get(TEXT("GrowthDesk_Required")));
     FICWorldState Next=State->ExportState();
     TArray<FName> Members;
     if (bPartyUse)
     {
         Members.Add(UICWorldStateSubsystem::PlayerId());
-        for (const auto& Pair : Next.Characters)
+        if(!Item->bAtlasFood)for (const auto& Pair : Next.Characters)
             if (Pair.Value.Mode == EICCharacterMode::Companion && Pair.Value.PartySlot >= 0) Members.AddUnique(Pair.Key);
     }
     else Members.Add(Target);
@@ -189,8 +203,9 @@ bool AICPlayerController::UseInventoryItem(FName ItemID,FName Target,FText& Reas
     if (Item->CooldownPlaySeconds > 0)
     {
         const auto* Time = GetTime();
-        Next.Inventory.ItemReadyAtPlaySecond.Add(ItemID, (Time ? Time->GetClock().PlaySecond : 0.) + Item->CooldownPlaySeconds);
+        Next.Inventory.ItemReadyAtPlaySecond.Add(Item->bAtlasFood?FName(TEXT("ATLAS_MEAL")):ItemID, (Time ? Time->GetClock().PlaySecond : 0.) + Item->CooldownPlaySeconds);
     }
+    if(Item->UseEffect==EICItemEffect::Recovery)UICAtlasAchievementLibrary::CombatMetric(Next,TEXT("potionUses"));
     bool Applied=false;
     {
         TGuardValue<bool> Guard(bItemTransactionInProgress,true);
@@ -206,7 +221,8 @@ double AICPlayerController::GetItemCooldown(FName ItemID) const
 {
     const auto* State=GetWorldState();const auto* Time=GetTime();
     if(!State||ItemID.IsNone())return 0.;
-    const double Ready=State->GetInventorySnapshot().ItemReadyAtPlaySecond.FindRef(ItemID);
+    const auto* Item=GetInventory()?GetInventory()->Find(ItemID):nullptr;
+    const double Ready=State->GetInventorySnapshot().ItemReadyAtPlaySecond.FindRef(Item&&Item->bAtlasFood?FName(TEXT("ATLAS_MEAL")):ItemID);
     return FMath::Max(0.,Ready-(Time?Time->GetClock().PlaySecond:0.));
 }
 void AICPlayerController::PlayerDied()
@@ -215,6 +231,7 @@ void AICPlayerController::PlayerDied()
     if(bDead)return;
     UE_LOG(LogICCore, Log, TEXT("[Player.Died] Controller=%s"),*GetNameSafe(this));
     bDead=true;bExitAfterSave=false;bQuitAfterWrite=false;
+    if (auto* Trial = GetGameInstance()->GetSubsystem<UICFinalTrialSubsystem>(); Trial && Trial->OnPlayerDefeated(this)) return;
     if(auto* Audio=GetWorld()->GetSubsystem<UICBGMSubsystem>())Audio->SilenceForDeath();
     LoadReturnMenu=SaveReturnMenu=TEXT("Death");
     SetMenu(TEXT("Death"));ShowLocalized(ICText::Get(TEXT("Native_2a469f1dc6da")));

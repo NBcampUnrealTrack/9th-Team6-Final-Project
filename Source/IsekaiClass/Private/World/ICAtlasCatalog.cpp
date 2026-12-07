@@ -2,6 +2,7 @@
 
 #include "Data/Rows/Rewards/ICRewardRows.h"
 #include "Data/Text/ICLocalization.h"
+#include "UI/Framework/ICText.h"
 #include "World/State/ICWorldStateTypes.h"
 
 namespace
@@ -92,10 +93,10 @@ FText ICAtlas::ChestTypeName(EICTreasureType Type)
 {
     switch (Type)
     {
-        case EICTreasureType::A: return NSLOCTEXT("ICTreasure", "TypeA", "물자 상자");
-        case EICTreasureType::B: return NSLOCTEXT("ICTreasure", "TypeB", "조합법 상자");
-        case EICTreasureType::C: return NSLOCTEXT("ICTreasure", "TypeC", "드래곤 상자");
-        case EICTreasureType::D: return NSLOCTEXT("ICTreasure", "TypeD", "성장 상자");
+        case EICTreasureType::A: return ICText::Get(TEXT("TreasureItems"));
+        case EICTreasureType::B: return ICText::Get(TEXT("TreasureRecipes"));
+        case EICTreasureType::C: // Retained for old serialized assets only; no new C rows.
+        case EICTreasureType::D: return ICText::Get(TEXT("TreasureGrowth"));
     }
     return FText::GetEmpty();
 }

@@ -21,6 +21,9 @@ struct ISEKAICLASS_API FICFishRow : public FICDefinitionRow
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fish")
     FName RegionID;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) double CatchSPCost = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 CompletionMasteryXP = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) double CatchPlaySeconds = 10;
 
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fish")

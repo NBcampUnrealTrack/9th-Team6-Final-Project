@@ -73,9 +73,9 @@ void UICAbilitySystemComponent::RebuildDerivedStats()
     for(const auto& E:Runtime.Combat.Effects)
         if(const auto* R=Definitions()?Definitions()->Find<FICStatusEffectRow>(E.EffectID,Result):nullptr)
         {
-            for(auto M:R->StatModifiers){M.Flat*=E.Stacks;M.Percent*=E.Stacks;Mods.Add(M);}
+            for(auto M:R->StatModifiers){M.Flat*=E.Stacks*E.ModifierPotency();M.Percent*=E.Stacks*E.ModifierPotency();Mods.Add(M);}
             for(const auto& Pair:R->FinalStatMultipliers)
-                StatusMultipliers.FindOrAdd(Pair.Key,1.) *= FMath::Max(.01,Pair.Value);
+                StatusMultipliers.FindOrAdd(Pair.Key,1.) *= E.ScaleMultiplier(Pair.Value);
         }
     const auto StatusMultiplier=[&](EICStat Stat)
     {
@@ -137,14 +137,13 @@ void UICAbilitySystemComponent::UnlockSkills()
         const auto* State = GetWorld()->GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
         const FName InitialSkill = State ? State->ExportState().FirstSkill : NAME_None;
         if (!InitialSkill.IsNone() && Definitions()->Find<FICSkillRow>(InitialSkill, R)) Runtime.UnlockedSkillIDs.Add(InitialSkill);
+        if(State)if(const auto* Stored=State->GetStoredCharacter(Runtime.CharacterId))
+            Runtime.UnlockedSkillIDs.Append(Stored->UnlockedSkillIDs);
         return;
     }
     for(int32 Pass=0;Pass<4;++Pass)for(FName ID:IDs)if(const auto* S=Definitions()->Find<FICSkillRow>(ID,R))
     {
-        bool Owner= S->OwnerType==EICSkillOwner::RecruitUnique ? S->NPCID==Runtime.CharacterId : false;
-        if(S->OwnerType==EICSkillOwner::CharacterClass)if(const auto* C=Definitions()->Find<FICClassRow>(S->ClassID,R))
-        { if(Runtime.Kind==EICCharacterKind::Player)Owner=static_cast<int32>(C->CharacterClass)-1==GetWorld()->GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState().Job;
-          else if(const auto* NPC=Definitions()->Find<FICNPCRow>(Runtime.CharacterId,R))Owner=NPC->ClassID==S->ClassID; }
+        bool Owner= S->OwnerType==EICSkillOwner::RecruitUnique && S->NPCID==Runtime.CharacterId;
         if(Owner&&(S->bInitiallyUnlocked||((S->PreviousSkillID.IsNone()||Runtime.UnlockedSkillIDs.Contains(S->PreviousSkillID))&&Conditions(S->UnlockConditions,nullptr,true))))Runtime.UnlockedSkillIDs.Add(ID);
     }
 }

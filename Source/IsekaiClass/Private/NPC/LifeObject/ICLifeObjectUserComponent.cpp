@@ -136,7 +136,7 @@ bool UICLifeObjectUserComponent::RefreshRoutine(bool bForce)
     const UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     const UICDefinitionSubsystem* Definitions = GI ? GI->GetSubsystem<UICDefinitionSubsystem>() : nullptr;
     const UICTimeSubsystem* Time = GI ? GI->GetSubsystem<UICTimeSubsystem>() : nullptr;
-    if (NPC && Definitions && Time)
+    if (NPC && Definitions && Time && NPC->IsRoutineUnlocked())
     {
         FICDefinitionResult Result;
         if (const FICScheduleRow* Schedule = Definitions->Find<FICScheduleRow>(NPC->GetNPCDefinition().ScheduleID, Result))
@@ -167,7 +167,7 @@ bool UICLifeObjectUserComponent::RefreshRoutine(bool bForce)
 bool UICLifeObjectUserComponent::ShouldHoldLife() const
 {
     const AICNPCBase* NPC = GetNPC();
-    if (!NPC) return true;
+    if (!NPC || !NPC->IsRoutineUnlocked()) return true;
     if (NPC->IsInteracting()) return true;
     if (const AICAIController* AI = Cast<AICAIController>(NPC->GetController()); AI && AI->IsInteractionHeld()) return true;
     const UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
@@ -319,6 +319,7 @@ bool UICLifeObjectUserComponent::BeginUse()
         if (UCapsuleComponent* Capsule = Character->GetCapsuleComponent())
         {
             // 의자·침대 메시와 캡슐이 겹쳐도 밀려나지 않게 사용 중에만 서로 무시한다.
+            bPreviouslyIgnoredObject = Capsule->GetMoveIgnoreActors().Contains(Object);
             Capsule->IgnoreActorWhenMoving(Object, true);
             bCollisionIgnored = true;
         }
@@ -341,8 +342,9 @@ void UICLifeObjectUserComponent::EndUse()
     {
         if (ACharacter* Character = Cast<ACharacter>(GetOwner()))
             if (UCapsuleComponent* Capsule = Character->GetCapsuleComponent())
-                if (AICLifeObjectActor* Object = ClaimedObject.Get()) Capsule->IgnoreActorWhenMoving(Object, false);
+                if (AICLifeObjectActor* Object = ClaimedObject.Get()) Capsule->IgnoreActorWhenMoving(Object, bPreviouslyIgnoredObject);
         bCollisionIgnored = false;
+        bPreviouslyIgnoredObject = false;
     }
     if (bRestoreOrientToMovement)
     {
@@ -384,7 +386,8 @@ bool UICLifeObjectUserComponent::PlayPresentation()
     }
     UAnimMontage* Montage = Presentation->Montage.LoadSynchronous();
     if (!Montage) return false;
-    Character->PlayAnimMontage(Montage, Presentation->PlayRate, Presentation->StartSection);
+    if (Character->PlayAnimMontage(Montage, Presentation->PlayRate, Presentation->StartSection) <= 0.f)
+        return false;
     PlayingMontage = Montage;
     Say(FString::Printf(TEXT("[생활] %s : %s 재생"), *GetUserID().ToString(), *Montage->GetName()), FColor::Green);
     return true;

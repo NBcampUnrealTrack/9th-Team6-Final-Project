@@ -220,14 +220,14 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
         else if (Cast<AICRanchAnimal>(Choice))
             Label = NSLOCTEXT("ICInteraction","AnimalHarvestChoice","목축 수확").ToString();
         else if (auto* Zone = Cast<AICLifeActor>(Choice); Zone && Zone->LifeType == EICDefinitionType::FishingPoint)
-            Label = NSLOCTEXT("ICFishing","InteractionChoiceNew","낚시 가능").ToString();
+            Label = ICText::Get(IsUsingGamepad()?TEXT("FishingControlsPad"):TEXT("FishingControlsKeys")).ToString();
         else if (auto* Object = Cast<AICInteractionActor>(Choice))
             Label = Object->GetInteractionText().ToString();
         if (!Hint.IsEmpty()) Hint += TEXT("\n");
         if (SelectedInteraction.Get() == Choice)
         {
             if (const auto* Zone = Cast<AICLifeActor>(Choice); Zone && Zone->LifeType == EICDefinitionType::FishingPoint)
-                Hint += Choices.Num() > 1 ? TEXT("▶ [H] ") : TEXT("[H] ");
+                Hint += Choices.Num() > 1 ? TEXT("▶ ") : TEXT("");
             else
                 Hint += Choices.Num() > 1 ? TEXT("▶ [F] ") : TEXT("[F] ");
         }
@@ -235,6 +235,11 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
     }
     if (Choices.Num() > 1)
         Hint += NSLOCTEXT("ICInteraction","WheelChoice","\n휠 ↑↓ 선택").ToString();
+    if(const auto* P=Cast<AICPlayerCharacter>(GetPawn());P && P->LifeActions && P->LifeActions->IsFishingRodEquipped() && !P->LifeActions->IsWorking())
+    {
+        if(!Hint.IsEmpty())Hint+=TEXT("\n");
+        Hint+=ICText::Get(P->LifeActions->IsFishingRodReady()?(IsUsingGamepad()?TEXT("FishingControlsPad"):TEXT("FishingRodReady")):TEXT("FishingRodPreparing")).ToString();
+    }
     Hint.ReplaceInline(TEXT("[F]"),*FString::Printf(TEXT("[%s]"),*ICInputPresentation::CommandLabel(this,EICInputCommand::Interact).ToString()));
     if (Hint!=InteractionHint) { InteractionHint=Hint; bDirty=true; }
     auto* C=Cast<AICPlayerCharacter>(GetPawn());
@@ -362,6 +367,9 @@ void AICPlayerController::HandleInputCommand(EICInputCommand Command,int32 Slot)
         Gathering->CancelGather();
         if(Command==EICInputCommand::Interact||Command==EICInputCommand::Menu)return;
     }
+    if(auto* P=Cast<AICPlayerCharacter>(GetPawn());P && P->LifeActions && P->LifeActions->IsFishingRodEquipped()
+        && Command!=EICInputCommand::Interact && Command!=EICInputCommand::QuestFollow)
+        P->LifeActions->EndWork();
     if (Menu==TEXT("Confirm"))
     { if(Command==EICInputCommand::Confirm)ConfirmModal(true); else if(Command==EICInputCommand::Menu)ConfirmModal(false); return; }
     if (Menu==TEXT("Quit")) { if(Command==EICInputCommand::Menu)CloseSessionMenu(); return; }
@@ -670,7 +678,13 @@ void AICPlayerController::Interact()
     if (!Target && !Choices.IsEmpty()) Target = Choices[0];
     if (auto* Zone = Cast<AICLifeActor>(Target); Zone && Zone->LifeType == EICDefinitionType::FishingPoint)
     {
-        RequestFishing();
+        auto* P=Cast<AICPlayerCharacter>(GetPawn());
+        if(IsUsingGamepad())
+        {
+            if(P && P->LifeActions && P->LifeActions->IsFishingRodEquipped())RequestFishing();
+            else RequestFishingRod();
+        }
+        else ShowLocalized(ICText::Get(TEXT("FishingControlsKeys")));
         return;
     }
     if (auto* Drop = Cast<AICDroppedItem>(Target))
@@ -850,14 +864,26 @@ bool AICPlayerController::EquipWeaponSkill(EICWeaponFamily Family,FName SkillID)
     return true;
 }
 
+void AICPlayerController::RequestFishingRod()
+{
+    if(!CanHandleGameplayInput() || HasTargetSelection())return;
+    auto* Gathering=GetGameInstance()->GetSubsystem<UICGatheringSubsystem>();
+    if(Gathering->IsGathering())Gathering->CancelGather();
+    auto* P=Cast<AICPlayerCharacter>(GetPawn());
+    if(P && P->LifeActions)P->LifeActions->ToggleFishingRod();
+}
 void AICPlayerController::RequestFishing()
 {
     if(!CanHandleGameplayInput()||HasTargetSelection())return;
     auto* Gathering=GetGameInstance()->GetSubsystem<UICGatheringSubsystem>();
     if(Gathering->IsGathering()){Gathering->CancelGather();return;}
     auto* FishingCharacter=Cast<AICPlayerCharacter>(GetPawn());if(!FishingCharacter||!FishingCharacter->LifeActions)return;
+    if(!FishingCharacter->LifeActions->IsFishingRodEquipped())
+    {ShowLocalized(ICText::Get(TEXT("FishingEquipFirst")));return;}
+    if(!FishingCharacter->LifeActions->IsFishingRodReady())
+    {ShowLocalized(ICText::Get(TEXT("FishingRodPreparing")));return;}
     FVector Landing;auto* Zone=FishingCharacter->LifeActions->ResolveFishingCast(Landing);
-    if(!Zone){ShowLocalized(NSLOCTEXT("ICFishing","AimWater","화면 중앙으로 물고기 구역을 조준한 뒤 상호작용하세요. 찌가 구역에 닿아야 낚시할 수 있습니다."));return;}
+    if(!Zone){ShowLocalized(ICText::Get(TEXT("FishingAimWater")));return;}
     if(!Gathering->StartFishing(Zone,this,Landing))
     {ShowLocalized(NSLOCTEXT("ICFishing","BlockedCast","낚시를 시작할 수 없습니다. 전투·행동 상태, 장애물과 낚시 구역을 확인하세요."));return;}
     OnFishingRequested.Broadcast();

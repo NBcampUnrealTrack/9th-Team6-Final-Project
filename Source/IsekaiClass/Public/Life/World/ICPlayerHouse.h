@@ -45,6 +45,7 @@ public:
     int32 GetPlotTier() const;
     int32 GetDisplayedPlotTier() const;
     FIntRect GetBuildBounds() const;
+    bool CanOpenFrom(const FVector& Position) const;
     UFUNCTION(BlueprintCallable, Category="House") bool AdvancePlotTier();
     bool PurchasePlotTier(AICPlayerController& Player);
     static constexpr int32 PlotExpansionGold = 100000;
@@ -67,6 +68,8 @@ public:
 
 private:
     friend class UICCharacterSetupLibrary;
+    friend class UICBlueprintMaintenanceLibrary;
+    friend struct FICHouseRuntimeChecks;
     struct FHomeVisit
     {
         FGuid PieceID;
@@ -115,6 +118,8 @@ private:
     void LeaveHome(AICNPCBase& NPC);
 
     UPROPERTY() TMap<FGuid, TObjectPtr<AActor>> Placed;
+    UPROPERTY() TMap<FGuid, FICHousePiece> RenderedPieces;
+    FTransform RenderedPlot;
     TWeakObjectPtr<AICPlayerController> Builder;
     int32 BuildCutaway = INDEX_NONE;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Ghost;

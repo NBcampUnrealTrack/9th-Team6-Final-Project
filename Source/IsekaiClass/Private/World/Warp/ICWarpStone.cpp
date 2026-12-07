@@ -8,6 +8,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "NiagaraComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 #include "Quest/ICQuestSubsystem.h"
@@ -23,9 +25,49 @@ AICWarpStone::AICWarpStone()
     ArrivalPoint->SetupAttachment(Shape);
     ArrivalPoint->SetRelativeLocation(FVector(250, 0, 40));
     DiscoveryEffect=TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(TEXT(
-        "/Game/IsekaiClass/VFX/SampleVFX/Free/Free_Spells/VFX_Niagara/NS_Free_Spells_Buff_Healing.NS_Free_Spells_Buff_Healing")));
+        "/Game/IsekaiClass/VFX/SampleVFX/Free/Free_Spells/VFX_Niagara/NS_Free_Spells_Shockwave.NS_Free_Spells_Shockwave")));
+    DiscoveryRingEffect=TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(TEXT(
+        "/Game/IsekaiClass/VFX/SampleVFX/Free/Free_Magic/VFX_Niagara/NS_Free_Magic_Circle2.NS_Free_Magic_Circle2")));
+    DiscoverySparkEffect=TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(TEXT(
+        "/Game/IsekaiClass/VFX/SampleVFX/Free/Free_Magic/VFX_Niagara/NS_Free_Magic_Hit2.NS_Free_Magic_Hit2")));
     DiscoverySound=TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT(
         "/Game/IsekaiClass/Audio/SampleAudio/Strategy_Game_Sound_Pack/cues/Strategy_Game/Holy_Resurrection-001_Cue.Holy_Resurrection-001_Cue")));
+}
+
+void AICWarpStone::OnConstruction(const FTransform& Transform)
+{
+    Super::OnConstruction(Transform);RefreshPortalAppearance();
+}
+void AICWarpStone::BeginPlay()
+{
+    Super::BeginPlay();RefreshPortalAppearance();
+}
+void AICWarpStone::RefreshPortalAppearance()
+{
+    auto* Mesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Buildings/HouseModules/Decoration/SM_Farm_StonePost_01.SM_Farm_StonePost_01"));
+    if(!Mesh||!Shape)return;
+    const FTransform Arrival = ArrivalPoint->GetComponentTransform();
+    Shape->SetStaticMesh(Mesh);Shape->EmptyOverrideMaterials();
+    const auto Bounds=Mesh->GetBoundingBox();const double Scale=220./FMath::Max(1.,Bounds.GetSize().Z);
+    Shape->SetRelativeScale3D(FVector(Scale));
+    // Shape is the inherited root: never change its relative location (that would move the portal/warp endpoint).
+    // Arrival offsets are world metres, independent of the decorative mesh's native scale.
+    ArrivalPoint->AttachToComponent(GetRootComponent(),FAttachmentTransformRules::KeepWorldTransform);
+    ArrivalPoint->SetAbsolute(false,false,true);
+    ArrivalPoint->SetWorldTransform(Arrival);
+}
+void AICWarpStone::PlayDiscoveryBurst()
+{
+    const auto Spawn=[this](TSoftObjectPtr<UNiagaraSystem> Asset,FVector Offset,float Scale,float Speed,float Life)
+    {
+        auto* System=Asset.LoadSynchronous();if(!System)return;
+        auto* Effect=UNiagaraFunctionLibrary::SpawnSystemAtLocation(this,System,GetActorLocation()+Offset,FRotator::ZeroRotator,FVector(Scale));
+        if(!Effect)return;Effect->SetCustomTimeDilation(Speed);
+        FTimerHandle Cleanup;GetWorldTimerManager().SetTimer(Cleanup,FTimerDelegate::CreateWeakLambda(Effect,[Effect]{Effect->DestroyComponent();}),Life,false);
+    };
+    Spawn(DiscoveryEffect,FVector(0,0,45),1.35f,2.5f,.8f);
+    Spawn(DiscoveryRingEffect,FVector(0,0,15),.85f,3.f,.65f);
+    Spawn(DiscoverySparkEffect,FVector(0,0,175),1.1f,2.f,.7f);
 }
 
 FName AICWarpStone::GetEffectiveWarpID() const
@@ -71,15 +113,14 @@ bool AICWarpStone::TryInteract_Implementation(AICPlayerController* Controller)
             if (bFirst && ICAtlas::RegionForWarp(DestinationID))
             {
                 const FVector At=GetActorLocation()+FVector(0,0,62);
-                if (auto* Effect=DiscoveryEffect.LoadSynchronous())
-                    UNiagaraFunctionLibrary::SpawnSystemAtLocation(this,Effect,At);
+                PlayDiscoveryBurst();
                 if (auto* Sound=DiscoverySound.LoadSynchronous()) UGameplayStatics::PlaySoundAtLocation(this,Sound,At);
                 GetWorldTimerManager().SetTimer(DiscoveryMapTimer,
                     FTimerDelegate::CreateWeakLambda(Controller,[Controller,DestinationID]
                     {
                         if (Controller->Menu.IsEmpty() && !Controller->IsDead() && !Controller->bInCombat &&
                             !Controller->bInDialogue && !Controller->bInEvent) Controller->OpenPortalMap(DestinationID,true);
-                    }),.48f,false);
+                    }),.7f,false);
             }
             else Controller->OpenPortalMap(DestinationID);
             return true;

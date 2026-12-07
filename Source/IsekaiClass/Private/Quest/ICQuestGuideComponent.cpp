@@ -13,6 +13,8 @@
 #include "ICQuestGuideRoads.h"
 #include "Quest/ICQuestGuideLight.h"
 #include "Quest/ICQuestSubsystem.h"
+#include "Quest/ICFinalTrial.h"
+#include "EngineUtils.h"
 #include "ICQuestLifeTarget.h"
 #include "Life/World/ICLifeActor.h"
 #include "Life/World/ICLifeTargetSubsystem.h"
@@ -77,6 +79,7 @@ void UICQuestGuideComponent::ResetPulse(bool bImmediate)
     StopActiveLights(bImmediate);
     GuidedQuestID = NAME_None;
     GuidedTargetKey = NAME_None;
+    GuidedTargetLocation.Reset();
     NextPulseTime = 0;
 }
 
@@ -124,6 +127,12 @@ bool UICQuestGuideComponent::ResolveTarget(const FICQuestRow& Definition, const 
     UICSpawnSubsystem* Spawn = Level ? Level->GetSubsystem<UICSpawnSubsystem>() : nullptr;
     UICQuestSubsystem* Quests = GI ? GI->GetSubsystem<UICQuestSubsystem>() : nullptr;
     if (!Spawn || !Quests) return false;
+    if (auto* Trial = GI->GetSubsystem<UICFinalTrialSubsystem>(); Trial && Trial->GetDefinition()
+        && Definition.ID == Trial->GetDefinition()->QuestID && !Trial->IsArena())
+    {
+        for (TActorIterator<AICFinalTrialDoor> It(Level); It; ++It)
+        { Location = It->GetActorLocation(); TargetKey = Definition.ID; return true; }
+    }
     auto ResolveAnchor = [Spawn, &Location](FName ID)
     {
         FTransform Transform;
@@ -181,7 +190,8 @@ bool UICQuestGuideComponent::ResolveTarget(const FICQuestRow& Definition, const 
             TargetKey = Objective.ObjectiveID;
             // NPCs can leave their authored anchor as their schedule changes.
             // Follow the live actor first; the anchor is a fallback while it is unloaded.
-            if ((Objective.Type == EICQuestObjectiveType::Talk || Objective.Type == EICQuestObjectiveType::Affinity)
+            if ((Objective.Type == EICQuestObjectiveType::Talk || Objective.Type == EICQuestObjectiveType::Affinity
+                || Objective.Type == EICQuestObjectiveType::Companion)
                 && Objective.Target.Type == EICDefinitionType::NPC)
             {
                 if (ResolveNPC(Objective.Target.ID)) return true;
@@ -472,6 +482,7 @@ void UICQuestGuideComponent::RefreshGuide()
         GuidedQuestID = SelectedQuest;
         GuidedTargetKey = TargetKey;
     }
+    GuidedTargetLocation = Goal;
     const double Now = World->GetTimeSeconds();
     if (FVector::DistSquared(Pawn->GetActorLocation(), Goal) <= FMath::Square(FMath::Max(0.f, ArrivalRadius)))
     {

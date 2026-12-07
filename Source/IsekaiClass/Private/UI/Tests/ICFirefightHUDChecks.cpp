@@ -13,6 +13,7 @@
 #include "UI/Map/ICMapWidget.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Enemy/Character/ICEnemyBase.h"
+#include "World/ICTreasureChest.h"
 #include "NPC/Character/ICNPCBase.h"
 #include "GameFramework/Actor.h"
 #include "Components/TextBlock.h"
@@ -122,12 +123,18 @@ bool FICMinimapWorldMarkerCheck::RunTest(const FString&)
     auto* NPC=World->SpawnActor<AICNPCBase>();
     auto* Monster=World->SpawnActorDeferred<AICEnemyBase>(AICEnemyBase::StaticClass(),FTransform::Identity);Monster->bInitializeWhenPlaced=false;Monster->FinishSpawning(FTransform::Identity);
     auto* Map=NewObject<UICMapWidget>(GI);Map->bMinimap=true;Map->RefreshMap();
-    TestEqual(TEXT("Only explicitly tagged buildings are tracked"),Map->GetTrackedBuildingCount(),1);
-    TestEqual(TEXT("NPC actors are tracked automatically"),Map->GetTrackedNPCCount(),1);
+    TestEqual(TEXT("HUD minimap skips building discovery"),Map->GetTrackedBuildingCount(),0);
+    TestEqual(TEXT("HUD minimap skips NPC discovery"),Map->GetTrackedNPCCount(),0);
     TestEqual(TEXT("Monster actors are tracked automatically"),Map->GetTrackedMonsterCount(),1);
+    TestTrue(TEXT("Spawned monster is the tracked monster"),Map->Monsters.Contains(Monster));
+    auto* Chest=World->SpawnActor<AICTreasureChest>();Chest->ChestID=TEXT("CH_R01_001");
+    Map->RefreshMinimapMonsters();
+    TestTrue(TEXT("A user-placed chest ID is automatically tracked"),Map->TreasureChests.Contains(Chest));
+    Chest->Destroy();Map->RefreshMinimapMonsters();
+    TestEqual(TEXT("Removed or unloaded chests stop being tracked"),Map->TreasureChests.Num(),0);
+    Map->bMinimap=false;Map->bVillageMap=true;Map->RefreshMap();
     TestTrue(TEXT("Tagged building is the tracked building"),Map->Buildings.Contains(Building));
     TestTrue(TEXT("Spawned NPC is the tracked NPC"),Map->NPCs.Contains(NPC));
-    TestTrue(TEXT("Spawned monster is the tracked monster"),Map->Monsters.Contains(Monster));
     GI->Shutdown();World->DestroyWorld(false);return !HasAnyErrors();
 }
 

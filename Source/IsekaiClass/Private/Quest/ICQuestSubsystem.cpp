@@ -80,7 +80,6 @@ bool UICQuestSubsystem::CommitQuestState(const FICWorldState& Candidate, FGuid T
 namespace
 {
 const FName VillageLoanPayments(TEXT("VILLAGE_LOAN_PAYMENTS"));
-const FName RoyalCityChapter(TEXT("QST_MAIN_R05_ARRIVAL"));
 constexpr int32 VillageLoanInstallment = 1000;
 constexpr int32 VillageLoanInstallments = 10;
 }
@@ -93,8 +92,9 @@ int32 UICQuestSubsystem::GetVillageLoanBalance(const FICWorldState& World)
 
 bool UICQuestSubsystem::IsVillageLoanBlockingStory(const FICWorldState& World)
 {
-    const auto* Chapter = World.Quests.Find(RoyalCityChapter);
-    return Chapter && Chapter->bCompleted && GetVillageLoanBalance(World) > 0;
+    // Debt controls house expansion, not unrelated story chapters. The campaign
+    // defines its own prerequisites; retired quest IDs must not lock new stories.
+    return false;
 }
 
 bool UICQuestSubsystem::PayVillageLoan(AICPlayerController& Player)
@@ -126,8 +126,6 @@ bool UICQuestSubsystem::CanAccept(const FICQuestRow& Definition, const FICWorldS
         return false;
     }
     if (!Definition.TradeCargo.IsNull() && !GetActiveTradeQuest().IsNone()) return false;
-    if (Definition.QuestType == EICQuestType::Main && GetVillageLoanBalance(World) > 0)
-        if (const auto* Region = ICAtlas::Region(Definition.RegionID); Region && Region->Order > 5) return false;
     if (const FICQuestState* Existing = World.Quests.Find(Definition.ID))
     {
         if ((Existing->bAccepted && !Existing->bCompleted)
@@ -143,6 +141,22 @@ bool UICQuestSubsystem::CanAccept(const FICQuestRow& Definition, const FICWorldS
         {
             return false;
         }
+    }
+    if (Definition.bRequireAllClassmatesAtMaxAffinity)
+    {
+        TArray<FName> NPCIDs;
+        if (!Definitions->GetDefinitionIDs(EICDefinitionType::NPC, NPCIDs).bSuccess) return false;
+        int32 Classmates = 0;
+        for (FName ID : NPCIDs)
+        {
+            FICDefinitionResult Result;
+            const auto* NPC = Definitions->Find<FICNPCRow>(ID, Result);
+            if (!NPC || NPC->bDeprecated || !NPC->bClassmate) continue;
+            ++Classmates;
+            const auto* Character = World.Characters.Find(ID);
+            if (!Character || Character->Affinity < 500) return false;
+        }
+        if (Classmates == 0) return false;
     }
     if (Definition.AcceptanceConditions.IsEmpty())
     {
@@ -273,18 +287,15 @@ bool UICQuestSubsystem::StartQuest(FName QuestID)
     if (Selected->bStarted) return true;
     if (!GetActiveTradeQuest().IsNone()) return false;
 
-    // Switching the tracked quest restarts its event objectives by design.
+    // Tracking changes the HUD target, never erases earned objective progress.
     for (auto& Pair : Candidate.Quests)
     {
         if (Pair.Value.bStarted && !Pair.Value.bCompleted)
         {
             Pair.Value.bStarted = false;
-            Pair.Value.Objectives.Reset();
-            Pair.Value.AcceptedAtGameMinute = 0;
         }
     }
     Selected->bStarted = true;
-    Selected->Objectives.Reset();
     Selected->AcceptedAtGameMinute = Time->GetClock().GameMinute;
     if (!CommitQuestState(Candidate, FGuid::NewGuid())) return false;
     EvaluateQuests();
@@ -473,6 +484,11 @@ bool UICQuestSubsystem::CompleteQuest(FName QuestID, const FICQuestRow& Definiti
     Quest->RewardTransactionID = IsRewardApplied ? TransactionID : FGuid();
     Quest->CompletionCount++;
     Quest->CompletedAtGameMinute = Time->GetClock().GameMinute;
+    if (Definition.bEndingQuest && !IsForced)
+    {
+        Candidate.bEndingCleared = true;
+        Candidate.EndingKind = TEXT("Ending.Normal");
+    }
     ResumeQuestAfterTrade(Candidate, *Quest);
     if (!CommitQuestState(Candidate, TransactionID))
     {
@@ -605,11 +621,12 @@ bool UICQuestSubsystem::DeliverItem(FName QuestID, FName ObjectiveID)
 }
 
 bool UICQuestSubsystem::ReportObjectiveEvent(EICQuestObjectiveType Type, FName TargetID,
-    int32 Count, FGuid EventID, EICLifeActivity Activity, FName OutputItemID, FName DialogueID)
+    int32 Count, FGuid EventID, EICLifeActivity Activity, FName OutputItemID, FName DialogueID, bool bActivityObjectivesOnly)
 {
     if (!Definitions || !State || IsProcessing || !EventID.IsValid() || TargetID.IsNone() || Count <= 0
         || Type == EICQuestObjectiveType::DeliverItem || Type == EICQuestObjectiveType::DeliverCargo || Type == EICQuestObjectiveType::PossessItem
-        || Type == EICQuestObjectiveType::Affinity || Type == EICQuestObjectiveType::Stat)
+        || Type == EICQuestObjectiveType::Affinity || Type == EICQuestObjectiveType::Stat
+        || Type == EICQuestObjectiveType::Companion)
     {
         return false;
     }
@@ -642,6 +659,7 @@ bool UICQuestSubsystem::ReportObjectiveEvent(EICQuestObjectiveType Type, FName T
                             || (Objective.Target.Type == EICDefinitionType::Item
                                 && Objective.Target.ID == OutputItemID)));
                 if (Objective.Type != Type || !IsTargetMatch
+                    || (bActivityObjectivesOnly && !Objective.bFilterLifeActivity)
                     || (Objective.bFilterLifeActivity && Objective.LifeActivity != Activity)
                     || (!Objective.OutputItemID.IsNone() && Objective.OutputItemID != OutputItemID)
                     || (!Objective.DialogueID.IsNone() && Objective.DialogueID != DialogueID))
@@ -774,7 +792,9 @@ void UICQuestSubsystem::HandleCharacterChanged(FName CharacterID)
 {
     if (!CharacterID.IsNone())
     {
-        EvaluateQuests();
+        // A transaction broadcasts characters before inventory. Account for its
+        // item delta before evaluation can commit a reward and reset the baseline.
+        HandleInventoryChanged();
     }
 }
 
@@ -801,6 +821,9 @@ void UICQuestSubsystem::EvaluateQuests()
     for (int32 Pass = 0; Pass < QuestIDs.Num() * 2; ++Pass)
     {
         bool IsChanged = false;
+        // World includes inventories, residents and construction. Copy once per
+        // pass, then refresh only after a successful transaction (900 quests).
+        FICWorldState World = State->ExportState();
         for (FName QuestID : QuestIDs)
         {
             FICQuestRow Definition;
@@ -808,7 +831,6 @@ void UICQuestSubsystem::EvaluateQuests()
             {
                 continue;
             }
-            FICWorldState World = State->ExportState();
             const FICQuestState* Quest = World.Quests.Find(QuestID);
             if ((!Quest || (!Quest->bAccepted&&!Quest->bAbandoned)) && Definition.IsAutoAccept && CanAccept(Definition, World))
             {
@@ -825,6 +847,7 @@ void UICQuestSubsystem::EvaluateQuests()
                 && CompleteQuest(QuestID, Definition))
             {
                 IsChanged = true;
+                World = State->ExportState();
             }
         }
         if (!IsChanged)

@@ -8,8 +8,11 @@ class UTextBlock;
 class UVerticalBox;
 class UButton;
 class UEditableTextBox;
+class UImage;
+class UBorder;
+class AICPetEssenceCombiner;
 
-enum class EICPetPanel : uint8 { Tracking, Breeding, Skills, Equipment };
+enum class EICPetPanel : uint8 { Tracking, Breeding, Skills, Equipment, Synthesis };
 
 UCLASS(Blueprintable)
 class ISEKAICLASS_API UICPetActivitiesWidget : public UUserWidget
@@ -20,6 +23,7 @@ public:
     void SetFence(FGuid ID);
     void SetCompanion(FName ID);
     void RefreshChoices();
+    void SetCombiner(AICPetEssenceCombiner* Actor);
 
 protected:
     virtual void NativeOnInitialized() override;
@@ -33,6 +37,10 @@ private:
     UFUNCTION() void Care();
     UFUNCTION() void FarmWork();
     UFUNCTION() void Close();
+    UFUNCTION() void Release();
+    UFUNCTION() void ConfirmRelease();
+    UFUNCTION() void DismissNotice();
+    void ShowNotice(FText Message,bool bConfirm=false);
     UFUNCTION() UWidget* ChoiceLabel(FString Value);
     FText Text(const TCHAR* Korean) const;
 
@@ -50,6 +58,14 @@ private:
     UPROPERTY(Transient) TObjectPtr<UButton> CareButton;
     UPROPERTY(Transient) TObjectPtr<UButton> FarmButton;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> FarmLabel;
+    UPROPERTY(Transient) TObjectPtr<UButton> ReleaseButton;
+    UPROPERTY(Transient) TObjectPtr<UButton> ConfirmButton;
+    UPROPERTY(Transient) TObjectPtr<UBorder> Notice;
+    UPROPERTY(Transient) TObjectPtr<UTextBlock> NoticeText;
+    UPROPERTY(Transient) TObjectPtr<UImage> Portrait;
+    UPROPERTY(Transient) TObjectPtr<UTextBlock> RosterCount;
+    UPROPERTY(Transient) TWeakObjectPtr<AICPetEssenceCombiner> Combiner;
+    int32 PendingRelease=INDEX_NONE;
     EICPetPanel Mode = EICPetPanel::Tracking;
     FGuid Fence;
     FName Member;

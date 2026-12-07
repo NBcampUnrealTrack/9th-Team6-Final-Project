@@ -115,6 +115,8 @@ namespace ICDefinitionValidation
             const bool bUsesSchedule = !Row.ScheduleID.IsNone() || !Row.ScheduleStateTree.IsNull();
             if (bUsesSchedule) Check.Require(!Row.InitialAnchorID.IsNone(), TEXT("InitialAnchorID"), TEXT("Scheduled NPCs need a stable initial anchor."));
             if (bUsesSchedule) Check.Require(!Row.ScheduleID.IsNone(), TEXT("ScheduleID"), TEXT("NPC daily activities require a schedule definition."));
+            if (!Row.RoutineUnlockQuestID.IsNone())
+                Check.Require(!Row.IntroductionAnchorID.IsNone(), TEXT("IntroductionAnchorID"), TEXT("An introduction-gated NPC needs a waiting location before their routine begins."));
             Check.Require(Row.DialogueIDs.Num() > 0, TEXT("DialogueIDs"), TEXT("NPCs need at least a dialogue or reusable background dialogue template."));
             Check.UniqueIDs(Row.DialogueIDs, TEXT("DialogueIDs"));
             Check.UniqueIDs(Row.ServiceIDs, TEXT("ServiceIDs"));
@@ -243,8 +245,11 @@ namespace ICDefinitionValidation
             IC_TRACE_FUNCTION();
             const FRowChecks Check{Table, Name, bComplete, Issues};
             Check.Require(!Row.NPCID.IsNone(), TEXT("NPCID"), TEXT("A service provider NPC is required."));
-            Check.Require(!Row.WorkAnchorID.IsNone(), TEXT("WorkAnchorID"), TEXT("A fixed service workplace anchor is required."));
-            Check.Require(Row.OpeningHours.Num() > 0, TEXT("OpeningHours"), TEXT("Service opening intervals must be authored."));
+            if (Row.bRequireWorkSchedule)
+            {
+                Check.Require(!Row.WorkAnchorID.IsNone(), TEXT("WorkAnchorID"), TEXT("A scheduled service requires its workplace anchor."));
+                Check.Require(Row.OpeningHours.Num() > 0, TEXT("OpeningHours"), TEXT("Scheduled service opening intervals must be authored."));
+            }
             TArray<TPair<int32, int32>> Hours;
             for (int32 Index = 0; Index < Row.OpeningHours.Num(); ++Index)
             {
@@ -287,7 +292,8 @@ namespace ICDefinitionValidation
                     bool bHasWorkplace = false;
                     for (const FICScheduleSegment& Segment : (*Schedule)->Segments)
                         if (Segment.Activity == EICScheduleActivity::Work && Segment.DestinationAnchorID == Row.WorkAnchorID && (Segment.ServiceIDs.IsEmpty() || Segment.ServiceIDs.Contains(Row.ID))) bHasWorkplace = true;
-                    Check.Require(bHasWorkplace, TEXT("WorkAnchorID"), TEXT("Provider schedule has no Work interval at this service anchor."));
+                    if (Row.bRequireWorkSchedule)
+                        Check.Require(bHasWorkplace, TEXT("WorkAnchorID"), TEXT("Provider schedule has no Work interval at this service anchor."));
                 }
             }
         });
@@ -428,8 +434,8 @@ namespace ICDefinitionValidation
             if (Row.Type == EICHomeType::Player)
             {
                 Check.Require(Row.StorageInstallAnchorIDs.Num() == 3, TEXT("StorageInstallAnchorIDs"), TEXT("Player home must define exactly three fixed storage installation anchors."));
-                Check.Require(Row.FarmPlotAnchorIDs.Num() == 6, TEXT("FarmPlotAnchorIDs"), TEXT("Player home must define exactly six fixed farm plots."));
-                if (Row.StorageInstallAnchorIDs.Num() > 3 || Row.FarmPlotAnchorIDs.Num() > 6) Check.Add(TEXT("PlayerHome.Anchors"), TEXT("Player home cannot exceed three storage anchors or six farm plots."));
+                if (!Row.FarmPlotAnchorIDs.IsEmpty()) Check.Add(TEXT("FarmPlotAnchorIDs"), TEXT("Player farm plots are crafted and placed through construction; fixed plot anchors must be empty."));
+                if (Row.StorageInstallAnchorIDs.Num() > 3) Check.Add(TEXT("StorageInstallAnchorIDs"), TEXT("Legacy player storage cannot exceed three installation anchors."));
                 if (Row.MaximumStorageInstallations != 3 || Row.StorageSlotsPerInstallation != 40) Check.Add(TEXT("PlayerHome.Capacity"), TEXT("Player storage is three installations, 40 slots each, sharing at most 120 slots."));
                 Check.Require(!Row.SharedStorageGroupID.IsNone(), TEXT("SharedStorageGroupID"), TEXT("All player storage anchors must address one stable shared inventory group."));
                 if (!Row.OwnerNPCID.IsNone() || !Row.NPCContainers.IsEmpty()) Check.Add(TEXT("OwnerNPCID/NPCContainers"), TEXT("Player shared storage is separate from NPC ownership and one-time NPC container contents."));

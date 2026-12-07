@@ -1,4 +1,5 @@
 #include "UI/Dialogue/ICNPCDialogueWidget.h"
+#include "UI/Dialogue/ICStoryTextWidget.h"
 #include "Settings/ICGameUserSettings.h"
 
 #include "UI/Dialogue/ICDialogueEntryWidget.h"
@@ -23,6 +24,11 @@
 #include "Engine/GameInstance.h"
 #include "EngineUtils.h"
 #include "InputCoreTypes.h"
+#include "LevelSequence.h"
+#include "LevelSequenceActor.h"
+#include "LevelSequencePlayer.h"
+#include "MovieSceneSequencePlaybackSettings.h"
+#include "World/Spawn/ICSpawnSubsystem.h"
 
 static const FName DialogueQuestsEntry(TEXT("IC.Dialogue.Quests"));
 static const FName DialogueRecruitEntry(TEXT("IC.Dialogue.Recruit"));
@@ -33,7 +39,7 @@ static const FName DialogueTradeEntry(TEXT("IC.Dialogue.Trade"));
 static const FName DialogueGachaEntry(TEXT("IC.Dialogue.Gacha"));
 static const FName GachaHostID(TEXT("NPC_R01_007"));
 static const FName DialogueGachaRule(TEXT("GAC_R01_BASIC_001"));
-static const FName VillageHeadID(TEXT("NPC_R01_010"));
+static const FName VillageHeadID(TEXT("NPC_R01_004"));
 static const FName DialogueLoanEntry(TEXT("IC.Dialogue.VillageLoan"));
 static const FName DialoguePlotEntry(TEXT("IC.Dialogue.VillagePlot"));
 static const FName DialogueOptionsEntry(TEXT("IC.Dialogue.Options"));
@@ -64,8 +70,7 @@ void UICNPCDialogueWidget::OpenForNPC(AICNPCBase* InNPC)
 
     const FICNPCRow& Definition = NPC->GetNPCDefinition();
     const FICTextLookupResult Name = UICTextLibrary::ResolveText(NPCStringTable, Definition.NameKey);
-    SpeakerText->SetText(Definition.ID == VillageHeadID ? ICText::Get(TEXT("VillageHeadName"))
-        : Name.bSuccess ? Name.Text : FText::FromName(Definition.ID));
+    SpeakerText->SetText(Name.bSuccess ? Name.Text : FText::FromName(Definition.ID));
     RefreshAffinity();
 
     SelectedQuestID=NAME_None;
@@ -131,6 +136,7 @@ void UICNPCDialogueWidget::ShowInteractionOptions()
 
 void UICNPCDialogueWidget::ResetDialogue()
 {
+    StopTextStory();
     StopSpeaking();
     SelectedDialogueID = NAME_None;
     SelectedNodeID = NAME_None;
@@ -226,6 +232,8 @@ void UICNPCDialogueWidget::SetSpokenLine(const FText& Line, FName SpeakerID, EIC
 
 void UICNPCDialogueWidget::NativeDestruct()
 {
+    StopTextStory();
+    StopCinematic();
     StopSpeaking();
     if(GiftPicker)
     {
@@ -346,7 +354,7 @@ void UICNPCDialogueWidget::MoveSelection(int32 Direction)
 void UICNPCDialogueWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
 {
     Super::NativeTick(Geometry,DeltaSeconds);
-    if(GiftPicker)return;
+    if(GiftPicker||StoryTextScreen)return;
     // New choices join Slate after they are built. Focus them once their path exists.
     if(bEntryFocusPending&&SelectedEntry.IsValid())
     {
@@ -482,6 +490,39 @@ bool UICNPCDialogueWidget::TryShowNode(FName DialogueID, FName NodeID)
     }
 
     const FName CurrentNodeID = NodeID.IsNone() ? Dialogue.EntryNodeID : NodeID;
+    if (!Dialogue.bFullScreenText && NodeID.IsNone() && !Dialogue.OpeningCinematic.IsNull() && FinishedCinematicDialogueID != DialogueID)
+    {
+        if (bCinematicPending) return true;
+        ULevelSequence* Sequence = Dialogue.OpeningCinematic.LoadSynchronous();
+        if (!Sequence) return false;
+        auto* Spawns = GetWorld()->GetSubsystem<UICSpawnSubsystem>();
+        TMap<FName, AActor*> Bindings;
+        for (const auto& Binding : Dialogue.CinematicNPCBindings)
+        {
+            AActor* Actor = Binding.Value == UICWorldStateSubsystem::PlayerId() ? GetOwningPlayerPawn()
+                : (Spawns ? Spawns->FindCharacter(Binding.Value) : nullptr);
+            if (!IsValid(Actor)) return false; // Do not silently skip missing cast.
+            Bindings.Add(Binding.Key, Actor);
+        }
+        FMovieSceneSequencePlaybackSettings Settings;
+        Settings.bDisableMovementInput = true;
+        Settings.bDisableLookAtInput = true;
+        Settings.FinishCompletionStateOverride = EMovieSceneCompletionModeOverride::ForceRestoreState;
+        ALevelSequenceActor* SequenceActor = nullptr;
+        CinematicPlayer = ULevelSequencePlayer::CreateLevelSequencePlayer(GetWorld(), Sequence, Settings, SequenceActor);
+        CinematicActor = SequenceActor;
+        if (!CinematicPlayer || !CinematicActor) { StopCinematic(); return false; }
+        for (const auto& Binding : Bindings) CinematicActor->SetBindingByTag(Binding.Key, {Binding.Value}, false);
+        PendingCinematicDialogueID = DialogueID;
+        DialogueEventID.Invalidate();
+        bCinematicPending = true;
+        SetRenderOpacity(0.f);
+        ClearEntries();
+        if (auto* Controller = Cast<AICPlayerController>(GetOwningPlayer())) Controller->SetDialogueCinematicActive(true);
+        CinematicPlayer->OnFinished.AddUniqueDynamic(this, &ThisClass::CinematicFinished);
+        CinematicPlayer->Play();
+        return true;
+    }
     const FICDialogueNode* Node = Dialogue.Nodes.FindByPredicate(
         [CurrentNodeID](const FICDialogueNode& Candidate) { return Candidate.NodeID == CurrentNodeID; });
     if (!Node)
@@ -531,11 +572,41 @@ bool UICNPCDialogueWidget::TryShowNode(FName DialogueID, FName NodeID)
         AddEntry(DialogueBackEntry, BackText);
     }
     if(!SelectedQuestID.IsNone())AddEntry(DialogueCloseEntry, CloseText);
+    if (Dialogue.bFullScreenText)
+    {
+        if (!StoryTextScreen)
+        {
+            StoryTextScreen=CreateWidget<UICStoryTextWidget>(GetOwningPlayer(),UICStoryTextWidget::StaticClass());
+            if (!StoryTextScreen) return false;
+            StoryTextScreen->OnAdvance.AddUniqueDynamic(this,&ThisClass::AdvanceTextStory);
+            StoryTextScreen->OnAbort.AddUniqueDynamic(this,&ThisClass::AbortTextStory);
+            StoryTextScreen->AddToViewport(9000);
+        }
+        const auto Title=UICTextLibrary::ResolveText(NPCStringTable,Dialogue.NameKey);
+        FText Speaker=SpeakerText->GetText();
+        if(Node->SpeakerNPCID==UICWorldStateSubsystem::PlayerId())
+        {
+            if(auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>())Speaker=FText::FromString(State->ExportState().PlayerName);
+        }
+        else if(!Node->SpeakerNPCID.IsNone())
+        {
+            FICNPCRow SpeakingNPC;
+            if(Definitions->GetNPC(Node->SpeakerNPCID,SpeakingNPC).bSuccess)
+            {const auto Name=UICTextLibrary::ResolveText(NPCStringTable,SpeakingNPC.NameKey);if(Name.bSuccess)Speaker=Name.Text;}
+        }
+        StoryAdvanceEntry=SelectedEntry.IsValid()?SelectedEntry->GetEntryID():DialogueOptionsEntry;
+        const FText Label=SelectedEntry.IsValid()?SelectedEntry->GetEntryText():NextText;
+        const int32 Page=Dialogue.Nodes.IndexOfByPredicate([Node](const FICDialogueNode& Candidate){return Candidate.NodeID==Node->NodeID;})+1;
+        SetRenderOpacity(0.f);bEntryFocusPending=false;
+        StoryTextScreen->Present(Title.bSuccess?Title.Text:FText::GetEmpty(),Speaker,Line.Text,Label,Page,Dialogue.Nodes.Num());
+    }
+    else StopTextStory();
     return true;
 }
 
 void UICNPCDialogueWidget::HandleEntry(FName EntryID)
 {
+    if (bCinematicPending) return;
     if ((EntryID == DialogueLoanEntry || EntryID == DialoguePlotEntry) && NPC && NPC->GetNPCDefinition().ID == VillageHeadID)
     {
         if (auto* Player = Cast<AICPlayerController>(GetOwningPlayer()))
@@ -649,6 +720,7 @@ void UICNPCDialogueWidget::HandleEntry(FName EntryID)
 
 void UICNPCDialogueWidget::CompleteDialogue(bool IsTerminalChoice)
 {
+    if (bCinematicPending) return;
     if (!NPC || !GetGameInstance() || !DialogueEventID.IsValid()) return;
     UICQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UICQuestSubsystem>();
     if (!Quests) return;
@@ -670,6 +742,8 @@ void UICNPCDialogueWidget::CompleteDialogue(bool IsTerminalChoice)
 
 void UICNPCDialogueWidget::CloseDialogue()
 {
+    StopTextStory();
+    StopCinematic();
     StopSpeaking();
     if (AICPlayerController* Controller = Cast<AICPlayerController>(GetOwningPlayer()))
     {
@@ -681,6 +755,12 @@ void UICNPCDialogueWidget::CloseDialogue()
 FReply UICNPCDialogueWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& KeyEvent)
 {
     const FKey Key=KeyEvent.GetKey();
+    if (bCinematicPending)
+    {
+        // Escape aborts instead of completing the reunion. It can be retried.
+        if (Key == EKeys::Escape || UICGameUserSettings::IsGamepadBackKey(Key)) CloseDialogue();
+        return FReply::Handled();
+    }
     if(Key==EKeys::W||Key==EKeys::Up||Key==EKeys::Gamepad_DPad_Up)
     {MoveSelection(-1);return FReply::Handled();}
     if(Key==EKeys::S||Key==EKeys::Down||Key==EKeys::Gamepad_DPad_Down)
@@ -704,4 +784,44 @@ FReply UICNPCDialogueWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, c
 FReply UICNPCDialogueWidget::NativeOnKeyUp(const FGeometry& Geometry,const FKeyEvent& KeyEvent)
 {
     return Super::NativeOnKeyUp(Geometry,KeyEvent);
+}
+
+void UICNPCDialogueWidget::StopCinematic()
+{
+    if (CinematicPlayer)
+    {
+        CinematicPlayer->OnFinished.RemoveDynamic(this, &ThisClass::CinematicFinished);
+        CinematicPlayer->Stop();
+    }
+    if (CinematicActor) CinematicActor->Destroy();
+    CinematicPlayer = nullptr;
+    CinematicActor = nullptr;
+    bCinematicPending = false;
+    PendingCinematicDialogueID = NAME_None;
+    SetRenderOpacity(1.f);
+    if (auto* Controller = Cast<AICPlayerController>(GetOwningPlayer())) Controller->SetDialogueCinematicActive(false);
+}
+
+void UICNPCDialogueWidget::StopTextStory()
+{
+    if(StoryTextScreen)
+    {
+        StoryTextScreen->OnAdvance.RemoveDynamic(this,&ThisClass::AdvanceTextStory);
+        StoryTextScreen->OnAbort.RemoveDynamic(this,&ThisClass::AbortTextStory);
+        StoryTextScreen->RemoveFromParent();StoryTextScreen=nullptr;
+    }
+    StoryAdvanceEntry=NAME_None;SetRenderOpacity(1.f);
+}
+void UICNPCDialogueWidget::AdvanceTextStory()
+{
+    if(StoryTextScreen&&!StoryAdvanceEntry.IsNone())HandleEntry(StoryAdvanceEntry);
+}
+void UICNPCDialogueWidget::AbortTextStory(){CloseDialogue();}
+
+void UICNPCDialogueWidget::CinematicFinished()
+{
+    const FName DialogueID = PendingCinematicDialogueID;
+    FinishedCinematicDialogueID = DialogueID;
+    StopCinematic();
+    ShowNode(DialogueID);
 }

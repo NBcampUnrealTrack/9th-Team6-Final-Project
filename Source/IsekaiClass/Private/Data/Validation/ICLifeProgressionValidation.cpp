@@ -258,9 +258,13 @@ void CheckQuestObjective(const FICQuestObjectiveDefinition& Objective, const FSt
         }
     }
     if (Objective.Type == EICQuestObjectiveType::Affinity
-        && (Objective.RequiredValue < 0.0 || Objective.RequiredValue > 100.0))
+        && (Objective.RequiredValue < 0.0 || Objective.RequiredValue > 500.0))
     {
-        AddIssue(Issues, Site, Prefix + TEXT(".RequiredValue"), TEXT("Current affinity thresholds must be between 0 and 100."));
+        AddIssue(Issues, Site, Prefix + TEXT(".RequiredValue"), TEXT("Current affinity thresholds must be between 0 and 500."));
+    }
+    if (Objective.Type == EICQuestObjectiveType::Companion && Objective.RequiredCount != 1)
+    {
+        AddIssue(Issues, Site, Prefix + TEXT(".RequiredCount"), TEXT("Companion objectives require exactly one named, currently accompanying NPC."));
     }
     if (Objective.bFilterLifeActivity && Objective.Type != EICQuestObjectiveType::Collect
         && Objective.Type != EICQuestObjectiveType::Craft)
@@ -279,6 +283,7 @@ void CheckQuestObjective(const FICQuestObjectiveDefinition& Objective, const FSt
         {
         case EICQuestObjectiveType::Talk:
         case EICQuestObjectiveType::Affinity:
+        case EICQuestObjectiveType::Companion:
         case EICQuestObjectiveType::DeliverCargo:
             bCorrectType = Objective.Target.Type == EICDefinitionType::NPC;
             break;
@@ -361,6 +366,7 @@ void ValidateLifeProgression(const TArray<FICDefinitionTable>& Tables, bool bCom
         {
         case EICProductionResultKind::BagItems:
         case EICProductionResultKind::InstallStorage:
+        case EICProductionResultKind::HousingPart:
             bActivityMatchesResult = Row.Activity == EICLifeActivity::Crafting || Row.Activity == EICLifeActivity::Cooking;
             break;
         case EICProductionResultKind::PlantCrop:
@@ -418,6 +424,11 @@ void ValidateLifeProgression(const TArray<FICDefinitionTable>& Tables, bool bCom
                 AddIssue(Issues, Site, TEXT("Type"), TEXT("Storage installation requires a crafting recipe."));
             }
 
+        }
+        else if (Row.ResultKind == EICProductionResultKind::HousingPart)
+        {
+            if(Row.HousingVariant.IsNone()||Row.HousingCount<1||Row.HousingCount>999||!Row.Results.IsEmpty())
+                AddIssue(Issues,Site,TEXT("HousingVariant"),TEXT("Housing output requires one valid variant counter and no bag result."));
         }
         else if (Row.ResultKind != EICProductionResultKind::BagItems)
         {

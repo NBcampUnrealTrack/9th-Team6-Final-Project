@@ -25,6 +25,11 @@ struct ISEKAICLASS_API FICNPCRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NPC") FName HomeID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NPC") FName InitialAnchorID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NPC") FName ScheduleID;
+    /** Hidden until this quest has completed. Empty preserves ordinary residents. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Story") FName SpawnAfterQuestID;
+    /** Introduction actors wait at their encounter site until the full reunion ends. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Story") FName RoutineUnlockQuestID;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Story") FName IntroductionAnchorID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NPC") TArray<FName> DialogueIDs;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NPC") FName GiftPreferenceID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NPC") TArray<FName> ServiceIDs;

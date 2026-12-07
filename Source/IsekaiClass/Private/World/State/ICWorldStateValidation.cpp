@@ -79,7 +79,9 @@ bool UICWorldStateSubsystem::ValidateAdditionalState(const FICWorldState& S, FSt
                 if (!Item.IsEmpty()) BagItems.Add(Item.InstanceID, &Item);
     TMap<FGuid, int64> ReservedCounts;
     int64 ReservedGold = 0;
-    TSet<FGuid> CompletionIDs;
+    TSet<FGuid> CompletionIDs, HeldWeapons;
+    for(const auto& Counter:S.FishingCatchesSinceClue)if(Counter.Key.IsNone()||Counter.Value<0)return Fail(TEXT("FishingCatchesSinceClue"));
+    for(const auto& Counter:S.RanchLifetimeHarvests)if(Counter.Key.IsNone()||Counter.Value<0)return Fail(TEXT("RanchLifetimeHarvests"));
     for (const auto& Pair : S.ProductionJobs)
     {
         const auto& J = Pair.Value;
@@ -96,6 +98,14 @@ bool UICWorldStateSubsystem::ValidateAdditionalState(const FICWorldState& S, FSt
         {
             if (CompletionIDs.Contains(J.CompletionTransactionID)) return Fail(Field + TEXT(".CompletionTransactionID"));
             CompletionIDs.Add(J.CompletionTransactionID);
+        }
+        if(Active&&J.bEnhancementJob)
+        {
+            const auto& Held=J.EnhancementWeapon;
+            if(!J.bCostsCommitted||Held.IsEmpty()||Held.Count!=1||!Held.InstanceID.IsValid()||Held.Grade<0||Held.Grade>4||Held.Upgrade<0||Held.Upgrade>=10||J.EnhancementXP<0||HeldWeapons.Contains(Held.InstanceID)||BagItems.Contains(Held.InstanceID))return Fail(Field+TEXT(".EnhancementWeapon"));
+            for(const auto& I:S.Inventory.Equipment)if(!I.IsEmpty()&&I.InstanceID==Held.InstanceID)return Fail(Field+TEXT(".EnhancementWeaponEquipped"));
+            for(const auto& C:S.Inventory.Storage)for(const auto& I:C.Value.Slots)if(!I.IsEmpty()&&I.InstanceID==Held.InstanceID)return Fail(Field+TEXT(".EnhancementWeaponStored"));
+            HeldWeapons.Add(Held.InstanceID);
         }
         if (Active && !J.bCostsCommitted) ReservedGold += J.ReservedGold;
         TSet<FGuid> JobItems;
@@ -169,7 +179,7 @@ bool UICWorldStateSubsystem::ValidateAdditionalState(const FICWorldState& S, FSt
     {
         const auto* Character=S.Characters.Find(Pair.Key);
         if(!Character||!Character->HasStats()||Pair.Value<0||
-            (Pair.Value<1000 ? S.Codex.PetEssence.FindRef(Pair.Value)<100 : !S.Codex.Individuals.Contains(Pair.Value))) return Fail(TEXT("Codex.CharacterPets"));
+            (Pair.Value<1000 ? !S.Codex.UnlockedPets.Contains(Pair.Value)&&S.Codex.PetEssence.FindRef(Pair.Value)<100 : !S.Codex.Individuals.Contains(Pair.Value))) return Fail(TEXT("Codex.CharacterPets"));
     }
     if (S.Codex.NextIndividualID < 1000) return Fail(TEXT("Codex.NextIndividualID"));
     for (const auto& Pair : S.Codex.Individuals)
@@ -182,9 +192,35 @@ bool UICWorldStateSubsystem::ValidateAdditionalState(const FICWorldState& S, FSt
     {
         const auto* Fence = S.PlayerHouse.Find(Pair.Key);
         const auto& Job = Pair.Value;
-        if (!Fence || Fence->Kind != EICHousePiece::PetFence || Job.ParentA < 0 || Job.ParentB < 0 || Job.ParentA == Job.ParentB ||
-            !FMath::IsFinite(Job.ReadyAtMinute) || !FMath::IsFinite(Job.LifeMinutes) || Job.LifeMinutes <= 0 || Job.Pending.Monster.IsNone())
+        if(Job.bAtlasJob)
+        {
+            if(!Fence||Fence->Kind!=EICHousePiece::PetFence||Job.ParentA<0||Job.ParentA>=1000||!FMath::IsFinite(Job.ReadyAtPlaySecond)||Job.ReadyAtPlaySecond<=0||Job.Pending.Monster.IsNone()||!Job.Pending.bAtlasPermanent)return Fail(TEXT("Codex.Breeding.Atlas"));
+            continue;
+        }
+        if (!Fence || Fence->Kind != EICHousePiece::PetFence || (!Job.bLegacyHatch&&(Job.ParentA < 0 || Job.ParentB < 0 || Job.ParentA == Job.ParentB)) ||
+            !FMath::IsFinite(Job.ReadyAtMinute) || !FMath::IsFinite(Job.LifeMinutes) || (S.Codex.PetRosterVersion<2&&Job.LifeMinutes <= 0) || Job.ReadyAtMinute<=0 || Job.Pending.Monster.IsNone())
             return Fail(TEXT("Codex.Breeding"));
+    }
+    if(S.Codex.PetRosterVersion>=2)
+    {
+        if(S.Codex.Individuals.Num()>FMath::Max(10,S.Codex.LegacyOwnedAllowance))return Fail(TEXT("Codex.Capacity"));
+        TSet<int32> Busy;
+        for(const auto& P:S.Codex.CharacterPets)
+        {if(!S.Codex.Individuals.Contains(P.Value)||Busy.Contains(P.Value))return Fail(TEXT("Codex.EquippedOwned"));Busy.Add(P.Value);}
+        if(Tracking.ID.IsValid())
+        {if(!S.Codex.Individuals.Contains(Tracking.Pet)||Busy.Contains(Tracking.Pet))return Fail(TEXT("Codex.TrackingOwned"));Busy.Add(Tracking.Pet);}
+        if(S.Codex.FarmPet>=0)
+        {if(!S.Codex.Individuals.Contains(S.Codex.FarmPet)||Busy.Contains(S.Codex.FarmPet))return Fail(TEXT("Codex.FarmOwned"));Busy.Add(S.Codex.FarmPet);}
+        for(const auto& P:S.Codex.Breeding)
+        {
+            const auto& J=P.Value;if(J.bAtlasJob)return Fail(TEXT("Codex.RetiredBreeding"));
+            if(J.bLegacyHatch)continue;
+            for(int32 ID:{J.ParentA,J.ParentB})
+            {if(!S.Codex.Individuals.Contains(ID)||Busy.Contains(ID))return Fail(TEXT("Codex.ParentOwned"));Busy.Add(ID);}
+        }
+        for(const auto& P:S.Codex.Individuals)for(const auto& M:P.Value.InheritedStats)
+            if(!FMath::IsFinite(M.Flat)||M.Flat<0||M.Flat>10000||M.Percent!=0||
+                (M.Stat!=EICStat::STR&&M.Stat!=EICStat::CON&&M.Stat!=EICStat::INT&&M.Stat!=EICStat::DEX&&M.Stat!=EICStat::LUK))return Fail(TEXT("Codex.InheritedStats"));
     }
     for (const auto& Pair : S.ProgressionStages) if (Pair.Key.IsNone() || Pair.Value < 0) return Fail(TEXT("ProgressionStages"));
     for (const auto& Pair : S.Flags) if (Pair.Key.IsNone()) return Fail(TEXT("Flags"));

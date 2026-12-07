@@ -1,5 +1,6 @@
 #include "UI/Map/ICMapTextureImage.h"
 #include "UI/Map/ICMapWidget.h"
+#include "ICMinimapPaint.h"
 #include "Engine/Texture2D.h"
 #include "Widgets/SLeafWidget.h"
 #include "Rendering/DrawElementTypes.h"
@@ -15,9 +16,11 @@ public:
     bool bFade=false;
     FVector2D UVMin=FVector2D::ZeroVector;
     FVector2D UVMax=FVector2D(1.0,1.0);
+    TOptional<FICMinimapView> MinimapView;
     virtual FVector2D ComputeDesiredSize(float) const override{return {256,128};}
     virtual int32 OnPaint(const FPaintArgs&,const FGeometry& G,const FSlateRect&,FSlateWindowElementList& E,int32 L,const FWidgetStyle& Style,bool) const override
     {
+        if (MinimapView) return ICMinimapPaint::Draw(G, E, L, Style, Brush, *MinimapView);
         if(!Brush.GetResourceObject())return L;
         FVector2D LocalMin,LocalMax;
         if(!UICMapTextureImage::ClipUVRegion(UVMin,UVMax,LocalMin,LocalMax))return L;
@@ -40,11 +43,17 @@ public:
 };
 TSharedRef<SWidget> UICMapTextureImage::RebuildWidget(){Image=SNew(SICMapTextureImage);SynchronizeProperties();return Image.ToSharedRef();}
 void UICMapTextureImage::SynchronizeProperties()
-{Super::SynchronizeProperties();if(Image){Image->Brush.SetResourceObject(Texture);Image->Brush.DrawAs=ESlateBrushDrawType::Image;Image->bFade=bFadeEdges;Image->UVMin=UVMin;Image->UVMax=UVMax;Image->Invalidate(EInvalidateWidgetReason::Paint);}}
+{Super::SynchronizeProperties();if(Image){Image->Brush.SetResourceObject(Texture);Image->Brush.DrawAs=ESlateBrushDrawType::Image;Image->bFade=bFadeEdges;Image->UVMin=UVMin;Image->UVMax=UVMax;Image->MinimapView=MinimapView;Image->Invalidate(EInvalidateWidgetReason::Paint);}}
 void UICMapTextureImage::SetTexture(UTexture2D* Value){if(Texture!=Value){Texture=Value;SynchronizeProperties();}}
 void UICMapTextureImage::SetUVRegion(FVector2D Min,FVector2D Max)
 {
     if(!UVMin.Equals(Min)||!UVMax.Equals(Max)){UVMin=Min;UVMax=Max;SynchronizeProperties();}
+}
+void UICMapTextureImage::SetMinimapView(FICMinimapView View)
+{
+    if (MinimapView && *MinimapView == View) return;
+    MinimapView = MoveTemp(View);
+    SynchronizeProperties();
 }
 bool UICMapTextureImage::ClipUVRegion(FVector2D Min,FVector2D Max,FVector2D& LocalMin,FVector2D& LocalMax)
 {

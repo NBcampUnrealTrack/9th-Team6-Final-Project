@@ -28,6 +28,7 @@ public:
     FSimpleDelegate Click;
     UPROPERTY() TObjectPtr<UImage> Icon;
     UPROPERTY() TObjectPtr<UTextBlock> Caption;
+    UPROPERTY() TObjectPtr<UTextBlock> Quantity;
     UPROPERTY() TObjectPtr<UTextureRenderTarget2D> Thumbnail;
 
 private:
@@ -59,7 +60,8 @@ protected:
     UFUNCTION() virtual void GoBack() override;
 
 private:
-    enum class ETool : uint8 { Place, Remove, Move, Bed, WallFinish };
+    friend class UICBlueprintMaintenanceLibrary;
+    enum class ETool : uint8 { Place, Remove, Move };
     enum class EStructureFilter : uint8 { All, Foundation, Floor, Roof };
 
     void ApplyAtAim(const FVector2D& PointerPosition);
@@ -68,6 +70,8 @@ private:
     UFUNCTION() void ChangeTool(FString Value, ESelectInfo::Type SelectInfo);
     UFUNCTION() void ChangeStorey(FString Value, ESelectInfo::Type SelectInfo);
     UFUNCTION() void ChangeTheme(FString Value, ESelectInfo::Type SelectInfo);
+    void SelectTool(int32 Index);
+    void CycleTheme();
     void BuildCatalog();
     void RefreshCatalog();
     void SelectCatalogEntry(int32 Slot);
@@ -77,7 +81,6 @@ private:
     void ChangeCatalogPage(int32 Delta);
     void RenderCatalogIcon();
     void UpdateCutaway();
-    UFUNCTION() void ToggleCutaway();
     UFUNCTION() void PreviewTierTwo();
     UFUNCTION() void PreviewTierThree();
     UFUNCTION() void ReturnToActualPlot();
@@ -100,7 +103,6 @@ private:
     UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UButton> PreviewTierTwoButton;
     UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UButton> PreviewTierThreeButton;
     UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UButton> ActualPlotButton;
-    TArray<FName> NPCOptions;
     TArray<FName> ThemeOptions;
     struct FCatalogEntry
     {
@@ -121,11 +123,13 @@ private:
     UPROPERTY() TObjectPtr<UTextBlock> PageLabel;
     UPROPERTY() TObjectPtr<UButton> PreviousPage;
     UPROPERTY() TObjectPtr<UButton> NextPage;
-    UPROPERTY() TObjectPtr<UButton> CutawayButton;
-    UPROPERTY() TObjectPtr<UTextBlock> CutawayLabel;
     UPROPERTY() TObjectPtr<AActor> IconStage;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> IconMesh;
     UPROPERTY() TObjectPtr<USceneCaptureComponent2D> IconCapture;
+    UPROPERTY() TArray<TObjectPtr<UICHouseCatalogButton>> ActionButtons;
+    UPROPERTY() TObjectPtr<UTextBlock> ThemeCycleLabel;
+    UPROPERTY() TMap<FName, TObjectPtr<UTextureRenderTarget2D>> IconCache;
+    float PreviewElapsed = 0;
     int32 CatalogCategory = 0;
     int32 LightMount = 0;
     EStructureFilter StructureFilter = EStructureFilter::All;

@@ -19,7 +19,8 @@ bool ICCombatVFX::UsesAuthoredSpline(const UNiagaraSystem* System)
 UNiagaraComponent* ICCombatVFX::Attach(AActor* Owner,USceneComponent* Parent,const FICNiagaraEffect& Style,
     float DefaultDuration,float Radius,float Angle,float Floor,float Slope)
 {
-    if(!Owner||!Parent||!Style.bEnabled||Owner->GetNetMode()==NM_DedicatedServer)return nullptr;
+    if(!IsValid(Owner)||Owner->IsActorBeingDestroyed()||!IsValid(Parent)||!Style.bEnabled||Owner->GetNetMode()==NM_DedicatedServer)return nullptr;
+    if(!Owner->GetWorld()||Owner->GetWorld()->bIsTearingDown||Owner->GetWorld()->IsCleanedUp())return nullptr;
     auto* System=Style.System.LoadSynchronous();if(!System)return nullptr;
     // Imported systems can queue activation until their GPU scripts are ready.
     // Rejecting the first activation dropped their hit effects entirely.
@@ -57,7 +58,7 @@ UNiagaraComponent* ICCombatVFX::Attach(AActor* Owner,USceneComponent* Parent,con
 }
 void ICCombatVFX::Spawn(UWorld* World,const FTransform& Transform,const FICNiagaraEffect& Style,float DefaultDuration,USceneComponent* Follow)
 {
-    if(!World||!Style.bEnabled||Style.System.IsNull()||World->GetNetMode()==NM_DedicatedServer)return;
+    if(!IsValid(World)||World->bIsTearingDown||World->IsCleanedUp()||!Style.bEnabled||Style.System.IsNull()||World->GetNetMode()==NM_DedicatedServer)return;
     if(UsesAuthoredSpline(Style.System.LoadSynchronous()))
     {
         auto* Actor=World->SpawnActor<AActor>();
