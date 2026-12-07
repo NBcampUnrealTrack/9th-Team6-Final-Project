@@ -38,8 +38,26 @@ ASemiBossCharacter::ASemiBossCharacter()
     if (Death.Succeeded()) DeathAnimation=Death.Object;
 }
 
+void ASemiBossCharacter::SyncAfterEnemyInitialized()
+{
+    // The shared initializer owns GAS stats, persistence, rewards and quests;
+    // the research boss keeps its own mesh proportions and animation playback.
+    bEnemySyncDone=true;
+    MaxHealth=AbilitySystem->Capture().MaxHP;
+    CurrentHealth=AbilitySystem->Capture().HP;
+    HomeLocation=GetActorLocation();
+    GetMesh()->SetRelativeTransform(AuthoredMeshTransform);
+    GetCharacterMovement()->bUseControllerDesiredRotation=false;
+    GetCharacterMovement()->bOrientRotationToMovement=true;
+    GetCharacterMovement()->RotationRate=FRotator(0,300,0);
+    UCombatMotionLibrary::ConfigureNPC(GetMesh());
+    PlaySequence(IdleAnimation,true);
+    RefreshGASProtection();
+}
+
 void ASemiBossCharacter::BeginPlay()
 {
+    AuthoredMeshTransform=GetMesh()->GetRelativeTransform();
     Super::BeginPlay();
     HomeLocation=GetActorLocation();
     Tags.AddUnique(TEXT("IC.Enemy"));
@@ -148,6 +166,7 @@ bool ASemiBossCharacter::TryStartAttackPattern(AActor* Target,FName RequestedPat
 void ASemiBossCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if(!bEnemySyncDone && HasInitializedEnemy()) SyncAfterEnemyInitialized();
     if (bDead) return;
     if (!bAttackActive) { UpdateLocomotion(); return; }
     const double Now=GetWorld()->GetTimeSeconds();

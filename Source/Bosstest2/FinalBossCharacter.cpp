@@ -5,6 +5,7 @@
 #include "FinalBossSoulBolt.h"
 #include "AIController.h"
 #include "BrainComponent.h"
+#include "BehaviorTree/BlackboardComponent.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -47,6 +48,11 @@ AFinalBossCharacter::AFinalBossCharacter()
 void AFinalBossCharacter::BeginPlay()
 {
     Super::BeginPlay();
+    // 재도전 초기화용 원본 상태. 페이즈 머티리얼(MID)을 만들기 전에 저장한다.
+    SpawnTransform=GetActorTransform();
+    OriginalMesh=GetMesh()->GetSkeletalMeshAsset();
+    OriginalMaterials.Reset();
+    for(UMaterialInterface* Material:GetMesh()->GetMaterials()) OriginalMaterials.Add(Material);
     LoadedPhases=PhaseSetAsset.LoadSynchronous();
     if(!LoadedPhases || LoadedPhases->Phases.Num()!=3)
     {
@@ -65,6 +71,122 @@ void AFinalBossCharacter::BeginPlay()
         VeilMaterial=UMaterialInstanceDynamic::Create(LoadedPhases->AwakeningVeilMaterial,this);
         AwakeningVeil->SetMaterial(0,VeilMaterial);
     }
+}
+
+void AFinalBossCharacter::CompleteRoomReveal()
+{
+    bRoomRevealComplete=true;
+    // 실제 이동은 다음 Tick에서 시작한다. 입구 연출이 이 호출 직후 AI를 재시작하기 때문이다.
+    bDescentPending=bWalkDownOnReveal && !IsDead();
+    RefreshGASProtection();
+}
+
+void AFinalBossCharacter::ResetForRetry()
+{
+    if(IsDead() || !LoadedPhases) return;
+    CancelAttackPattern();
+    if(bVeilStarted) EndAwakeningVeil();
+    RestoreAwakeningCamera();
+    bTransitioning=false;bRestartBrainAfterTransition=false;
+    bDescentPending=false;bDescending=false;bRoomRevealComplete=false;
+    PhaseIndex=0;WaveIndex=0;ResolvedHits=0;Cooldowns.Reset();PreviousPattern=NAME_None;bAwakenedAppearanceApplied=false;
+    // 각성·부활 페이즈에서 바뀐 메시와 머티리얼(무기 숨김 포함)을 원래대로 되돌린다.
+    if(OriginalMesh && GetMesh()->GetSkeletalMeshAsset()!=OriginalMesh) GetMesh()->SetSkeletalMesh(OriginalMesh,true);
+    GetMesh()->SetOverlayMaterial(nullptr);
+    GetMesh()->EmptyOverrideMaterials();
+    for(int32 Index=0;Index<OriginalMaterials.Num();++Index) GetMesh()->SetMaterial(Index,OriginalMaterials[Index]);
+    PhaseMaterials.Reset();
+    for(int32 Index=0;Index<FMath::Min(5,GetMesh()->GetNumMaterials());++Index)
+        PhaseMaterials.Add(GetMesh()->CreateDynamicMaterialInstance(Index));
+    GetMesh()->SetVisibility(true,true);
+    ApplyPhaseAppearance();
+    RestoreHealthForPhase(MaxHealth);
+    TeleportTo(SpawnTransform.GetLocation(),SpawnTransform.Rotator(),false,true);
+    GetCharacterMovement()->StopMovementImmediately();
+    SetHomeLocation(SpawnTransform.GetLocation());
+    if(AAIController* AI=Cast<AAIController>(GetController()))
+    {
+        AI->StopMovement();
+        if(UBlackboardComponent* BB=AI->GetBlackboardComponent())
+        {
+            BB->SetValueAsVector(TEXT("HomeLocation"),SpawnTransform.GetLocation());
+            BB->ClearValue(TEXT("TargetActor"));
+            BB->SetValueAsBool(TEXT("ReturningHome"),false);
+        }
+    }
+    UCombatMotionLibrary::StopAction(GetMesh(),0.f);
+    UpdateLocomotion();
+    RefreshGASProtection();
+    UE_LOG(LogTemp,Display,TEXT("Final boss reset for retry: HP %.0f, phase 1"),GetCurrentHealth());
+}
+
+void AFinalBossCharacter::BeginDescent()
+{
+    bDescentPending=false;
+    AAIController* AI=Cast<AAIController>(GetController());
+    if(AI)
+    {
+        AI->StopMovement();
+        if(AI->GetBrainComponent()) AI->GetBrainComponent()->StopLogic(TEXT("Boss descending throne stairs"));
+    }
+    // 앞쪽 바닥 높이를 50cm 간격으로 재서, 가장 낮은 바닥(계단 아래)에 처음 닿는 지점을 찾는다.
+    const FVector Start=GetActorLocation();
+    const FVector Facing=GetActorForwardVector().GetSafeNormal2D();
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(FinalBossDescent),false,this);
+    TArray<TPair<float,float>> Samples;
+    float LowestGround=TNumericLimits<float>::Max();
+    for(float Distance=50.f;Distance<=DescentMaxDistanceCm;Distance+=50.f)
+    {
+        const FVector Point=Start+Facing*Distance;
+        FHitResult Hit;
+        if(!GetWorld()->LineTraceSingleByChannel(Hit,Point+FVector(0,0,300),Point-FVector(0,0,3000),ECC_Visibility,Params)) continue;
+        if(Cast<APawn>(Hit.GetActor())) continue;
+        Samples.Emplace(Distance,Hit.ImpactPoint.Z);
+        LowestGround=FMath::Min(LowestGround,static_cast<float>(Hit.ImpactPoint.Z));
+    }
+    const float StandingGround=Start.Z-GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    float FloorDistance=-1.f;
+    if(LowestGround<StandingGround-20.f)
+        for(const TPair<float,float>& Sample:Samples)
+            if(Sample.Value<=LowestGround+15.f) { FloorDistance=Sample.Key;break; }
+    if(FloorDistance<0.f)
+    {
+        UE_LOG(LogTemp,Display,TEXT("Final boss descent skipped: no lower floor ahead"));
+        FinishDescent();return;
+    }
+    DescentTarget=Start+Facing*FMath::Min(FloorDistance+DescentFloorMarginCm,DescentMaxDistanceCm);
+    DescentEndTime=GetWorld()->GetTimeSeconds()+FMath::Max(4.0,FVector::Dist2D(Start,DescentTarget)/FMath::Max(50.f,GetCharacterMovement()->MaxWalkSpeed)*2.0+2.0);
+    bDescending=true;
+    GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    GetCharacterMovement()->bOrientRotationToMovement=true;
+    RefreshGASProtection();
+    UE_LOG(LogTemp,Display,TEXT("Final boss descending throne stairs to %s"),*DescentTarget.ToString());
+}
+
+void AFinalBossCharacter::TickDescent(float DeltaSeconds)
+{
+    const FVector ToTarget=(DescentTarget-GetActorLocation())*FVector(1,1,0);
+    if(ToTarget.SizeSquared()<=FMath::Square(60.f) || GetWorld()->GetTimeSeconds()>=DescentEndTime)
+    {
+        FinishDescent();return;
+    }
+    AddMovementInput(ToTarget.GetSafeNormal(),1.f);
+    UpdateLocomotion();
+}
+
+void AFinalBossCharacter::FinishDescent()
+{
+    bDescentPending=false;bDescending=false;
+    GetCharacterMovement()->StopMovementImmediately();
+    SetHomeLocation(GetActorLocation());
+    if(AAIController* AI=Cast<AAIController>(GetController()))
+    {
+        // 귀환 기준점을 계단 아래로 옮겨, 대상이 없을 때 왕좌로 다시 올라가지 않게 한다.
+        if(UBlackboardComponent* BB=AI->GetBlackboardComponent()) BB->SetValueAsVector(TEXT("HomeLocation"),GetActorLocation());
+        if(AI->GetBrainComponent()) AI->GetBrainComponent()->RestartLogic();
+    }
+    RefreshGASProtection();
+    UpdateLocomotion();
 }
 
 const FFinalBossPhaseDefinition* AFinalBossCharacter::Phase() const
@@ -112,7 +234,7 @@ void AFinalBossCharacter::OnCombatHealthChanged(float Previous,float Health)
     { RestoreHealthForPhase(Previous);return; }
     if(PhaseIndex==0 && LoadedPhases && LoadedPhases->Phases.IsValidIndex(1))
     {
-        const float Threshold=MaxHealth*LoadedPhases->Phases[1].EnterHealthFraction;
+        const float Threshold=PhaseTwoEnterHealth>0.f ? FMath::Min(PhaseTwoEnterHealth,MaxHealth) : MaxHealth*LoadedPhases->Phases[1].EnterHealthFraction;
         if(Health<=Threshold)
         { RestoreHealthForPhase(Threshold);BeginPhaseTransition(1);return; }
     }
@@ -480,7 +602,7 @@ void AFinalBossCharacter::RestoreAwakeningCamera()
 
 void AFinalBossCharacter::GatherReadyPatterns(AActor* Target,FName RequestedPattern,TArray<const FFinalBossAttackPattern*>& OutPatterns) const
 {
-    if(IsDead() || bTransitioning || bFinalAttackActive || bCombatRepositioning || !IsValid(Target) || !Phase()) return;
+    if(IsWaitingForRoomReveal() || IsDead() || bTransitioning || bFinalAttackActive || bCombatRepositioning || !IsValid(Target) || !Phase()) return;
     const double Now=GetWorld()->GetTimeSeconds();
     const float Distance=FVector::Dist2D(GetActorLocation(),Target->GetActorLocation());
     for(const FFinalBossAttackPattern& Pattern:Phase()->Patterns)
@@ -505,6 +627,12 @@ bool AFinalBossCharacter::HasReadyAttackPattern(AActor* Target) const
     return !Candidates.IsEmpty();
 }
 
+bool AFinalBossCharacter::IsMeleeExecution(EFinalBossExecution Execution)
+{
+    return Execution==EFinalBossExecution::Cleave || Execution==EFinalBossExecution::LineSlam ||
+        Execution==EFinalBossExecution::Quake || Execution==EFinalBossExecution::Worldbreaker;
+}
+
 bool AFinalBossCharacter::TryStartAttackPattern(AActor* Target,FName RequestedPattern)
 {
     TArray<const FFinalBossAttackPattern*> Candidates;
@@ -521,6 +649,9 @@ bool AFinalBossCharacter::TryStartAttackPattern(AActor* Target,FName RequestedPa
         if(Roll<=0) { Chosen=Candidate;break; }
     }
     ActiveAttack=*Chosen;FinalTarget=Target;PreviousPattern=ActiveAttack.Attack.PatternId;SpawnedAttackEffects=0;
+    // 근접 패턴은 피할 시간을 주기 위해 선딜레이를 늘린다(복사본만 수정, 에셋 값은 그대로).
+    if(IsMeleeExecution(ActiveAttack.Execution) && !ActiveAttack.bRangedHarass)
+        ActiveAttack.Attack.DamageDelaySeconds+=MeleeWindupExtraSeconds;
     Forward=(Target->GetActorLocation()-GetActorLocation()).GetSafeNormal2D();
     if(Forward.IsNearlyZero()) Forward=GetActorForwardVector();
     Origin=GetActorLocation();AreaCenters.Reset();
@@ -554,7 +685,9 @@ void AFinalBossCharacter::Tick(float DeltaSeconds)
 {
     RefreshGASProtection();
     ACharacter::Tick(DeltaSeconds);
-    if(IsDead()) return;
+    if(IsDead() || IsWaitingForRoomReveal()) return;
+    if(bDescentPending) BeginDescent();
+    if(bDescending) { TickDescent(DeltaSeconds);return; }
     if(bTransitioning) { TickPhaseTransition();return; }
     if(bCombatRepositioning) { TickCombatReposition(DeltaSeconds);return; }
     if(!bFinalAttackActive) { UpdateLocomotion();return; }

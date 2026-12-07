@@ -13,6 +13,7 @@ class UStaticMeshComponent;
 class UParticleSystemComponent;
 class UNiagaraComponent;
 class UNiagaraSystem;
+class USkeletalMesh;
 
 UCLASS(Blueprintable)
 class BOSSTEST2_API AFinalBossCharacter : public ASemiBossCharacter
@@ -67,6 +68,33 @@ public:
     TSoftObjectPtr<UMaterialInterface> PhaseOverlayMaterial;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Final Boss")
     bool bEnableAwakeningCamera = true;
+    /** 1→2페이즈 전환 기준 HP(절대값). 0 이하이면 페이즈 에셋의 EnterHealthFraction 비율을 쓴다. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Final Boss",meta=(ClampMin="0"))
+    float PhaseTwoEnterHealth=300.f;
+    /** 근접 패턴(Cleave·LineSlam·Quake·Worldbreaker)의 선딜레이에 더하는 시간. 예고 표시와 공격 모션도 같이 늘어난다. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Final Boss|Combat",meta=(ClampMin="0",ClampMax="3",Units="s"))
+    float MeleeWindupExtraSeconds=0.6f;
+    static bool IsMeleeExecution(EFinalBossExecution Execution);
+    /** Enable on encounters controlled by a room entrance sequence. */
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Final Boss|Entrance")
+    bool bWaitForRoomReveal=false;
+    UFUNCTION(BlueprintPure,Category="Final Boss|Entrance")
+    bool IsWaitingForRoomReveal() const { return bWaitForRoomReveal && !bRoomRevealComplete; }
+    void CompleteRoomReveal();
+    /** 입구 연출이 끝나 활성화되면 왕좌 계단을 걸어 내려온 뒤 전투를 시작한다. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Final Boss|Entrance")
+    bool bWalkDownOnReveal=true;
+    /** 계단 아래 바닥을 찾을 때 앞으로 살펴보는 최대 거리. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Final Boss|Entrance",meta=(ClampMin="200",Units="cm"))
+    float DescentMaxDistanceCm=2500.f;
+    /** 바닥에 내려선 뒤 더 걸어 나오는 거리. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Final Boss|Entrance",meta=(ClampMin="0",Units="cm"))
+    float DescentFloorMarginCm=200.f;
+    /** 플레이어 사망·이탈 시 호출: HP·페이즈·외형·위치를 처음 상태로 되돌리고 입구 연출을 다시 기다린다. 처치된 보스는 그대로 둔다. */
+    UFUNCTION(BlueprintCallable,Category="Final Boss|Entrance")
+    void ResetForRetry();
+    UFUNCTION(BlueprintPure,Category="Final Boss|Entrance")
+    bool IsDescending() const { return bDescentPending || bDescending; }
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Final Boss|Movement")
     bool bEnablePhaseOneMovement=true;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Final Boss|Movement",meta=(ClampMin="0.3",ClampMax="3"))
@@ -77,12 +105,15 @@ protected:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual bool HandleHealthDepleted() override;
     virtual void OnCombatHealthChanged(float PreviousHealth,float Health) override;
-    virtual bool IsGASDamageProtected() const override { return bTransitioning; }
+    virtual bool IsGASDamageProtected() const override { return bTransitioning || IsWaitingForRoomReveal() || IsDescending(); }
 
 private:
     const FFinalBossPhaseDefinition* Phase() const;
     void GatherReadyPatterns(AActor* Target,FName RequestedPattern,TArray<const FFinalBossAttackPattern*>& OutPatterns) const;
     void TickCombatReposition(float DeltaSeconds);
+    void BeginDescent();
+    void TickDescent(float DeltaSeconds);
+    void FinishDescent();
     void StopCombatReposition();
     void ApplyPhaseAppearance();
     void BeginPhaseTransition(int32 NewPhase);
@@ -146,7 +177,15 @@ private:
     uint8 SavedMeshTickOption=0;
     float VeilCoverage=0;
     bool bVeilStarted=false;
+    bool bRoomRevealComplete=false;
     bool bCombatRepositioning=false;
+    bool bDescentPending=false;
+    FTransform SpawnTransform;
+    UPROPERTY(Transient) TObjectPtr<USkeletalMesh> OriginalMesh;
+    UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInterface>> OriginalMaterials;
+    bool bDescending=false;
+    FVector DescentTarget=FVector::ZeroVector;
+    double DescentEndTime=0;
     float StepSide=1.0f;
     double CombatStepEndTime=0;
 };

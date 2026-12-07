@@ -28,8 +28,17 @@ public:
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category="Entrance|Encounter")
     TObjectPtr<APawn> EncounterBoss;
 
+    /** Find the managed pawn after its streamed placement/spawn point is ready. */
+    UPROPERTY(EditInstanceOnly,BlueprintReadOnly,Category="Entrance|Encounter")
+    FName EncounterMonsterID;
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Entrance|Encounter",meta=(ClampMin="100"))
+    float EncounterSearchRadius=15000.f;
+
     UPROPERTY(Transient, BlueprintReadOnly, Category="Entrance|State")
     bool bEncounterActivated = false;
+    /** 연출이 시작된 뒤 플레이어가 죽거나 이 거리보다 멀어지면(불러오기·이동) 보스와 연출을 처음 상태로 되돌린다. */
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Entrance|Encounter",meta=(ClampMin="1000",Units="cm"))
+    float ResetDistanceCm=12000.f;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Entrance")
     TArray<FName> IgnitionOrder;
@@ -114,6 +123,10 @@ private:
 
     void CacheTargets();
     void CheckPlayerInside();
+    bool ShouldResetForPlayer() const;
+    void ResetEncounterForRetry();
+    static bool IsLivingPlayer(const APawn* Pawn);
+    void ResolveEncounter();
     void UpdateSequence();
     void PauseEncounter();
     void ActivateEncounter();

@@ -11,6 +11,11 @@ class BOSSTEST2_API ATeam6BossValidationGameMode : public AICGameMode
 public:
     ATeam6BossValidationGameMode();
     virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+    virtual void StartPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+private:
+    bool bWaitingForTestPlayer=true;
+    float TestStartupElapsed=0.f;
 };
 
 UCLASS()

@@ -33,6 +33,7 @@ public:
     virtual bool WasLastAttackHit() const { return bLastAttackHit; }
 
     FVector GetHomeLocation() const { return HomeLocation; }
+    void SetHomeLocation(const FVector& Location) { HomeLocation=Location; }
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Semi Boss|Combat")
     TSoftObjectPtr<UMonsterPatternSet> PatternSetAsset;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Semi Boss|Combat", meta=(ClampMin="1"))
@@ -61,6 +62,8 @@ public:
     void RefreshGASProtection();
 protected:
 private:
+    /** AICEnemyBase::InitializeEnemy is not virtual; re-apply boss presentation once DT initialization has run. */
+    void SyncAfterEnemyInitialized();
     void ResolveInstantAttack();
     void UpdateCharge(float DeltaSeconds);
     void ApplyHitToTarget();
@@ -92,4 +95,6 @@ private:
     bool bRecovery = false;
     bool bLastAttackHit = false;
     bool bDead = false;
+    bool bEnemySyncDone = false;
+    FTransform AuthoredMeshTransform;
 };

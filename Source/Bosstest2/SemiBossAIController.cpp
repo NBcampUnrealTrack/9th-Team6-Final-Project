@@ -1,5 +1,7 @@
 #include "SemiBossAIController.h"
 #include "SemiBossCharacter.h"
+#include "FinalBossCharacter.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "BrainComponent.h"
@@ -18,6 +20,12 @@ void ASemiBossAIController::OnPossess(APawn* InPawn)
         BB->SetValueAsVector(TEXT("HomeLocation"),InPawn->GetActorLocation());
         BB->SetValueAsBool(TEXT("ReturningHome"),false);
         RunBehaviorTree(Tree);
+        if(auto* Boss=Cast<AFinalBossCharacter>(InPawn);Boss && Boss->IsWaitingForRoomReveal())
+        {
+            StopMovement();
+            if(GetBrainComponent()) GetBrainComponent()->StopLogic(TEXT("Waiting for room entrance reveal"));
+            Boss->GetCharacterMovement()->DisableMovement();
+        }
     }
     else UE_LOG(LogTemp,Error,TEXT("Semi boss requires BT_SemiBoss and its blackboard asset"));
 }

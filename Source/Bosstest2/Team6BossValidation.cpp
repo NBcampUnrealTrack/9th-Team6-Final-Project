@@ -17,9 +17,15 @@
 #include "Core/Controller/ICPlayerController.h"
 #include "Save/ICSaveSubsystem.h"
 #include "Time/ICTimeSubsystem.h"
+#include "Core/Flow/ICGameFlowSubsystem.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
 
 ATeam6BossValidationGameMode::ATeam6BossValidationGameMode()
 {
+    PrimaryActorTick.bCanEverTick=true;
+    PrimaryActorTick.bTickEvenWhenPaused=true;
+    PrimaryActorTick.TickInterval=.1f;
     static ConstructorHelpers::FClassFinder<APawn> Pawn(TEXT("/Game/IsekaiClass/Player/Blueprints/BP_ICPlayerCharacter"));
     static ConstructorHelpers::FClassFinder<APlayerController> Controller(TEXT("/Game/IsekaiClass/Core/GameFramework/BP_ICPlayerController"));
     if(Pawn.Succeeded()) DefaultPawnClass=Pawn.Class;
@@ -31,12 +37,56 @@ AActor* ATeam6BossValidationGameMode::ChoosePlayerStart_Implementation(AControll
         if(It->ActorHasTag(TEXT("Team6.BossValidation.Start"))) return *It;
     return Super::ChoosePlayerStart_Implementation(Player);
 }
+void ATeam6BossValidationGameMode::StartPlay()
+{
+    if(auto* GI=GetGameInstance())
+    if(auto* Saves=GI->GetSubsystem<UICSaveSubsystem>())
+    {
+        // Configure before actor BeginPlay can request an initial/autosave.
+        Saves->ConfigureServices(GI->GetSubsystem<UICWorldStateSubsystem>(),GI->GetSubsystem<UICTimeSubsystem>(),
+            TEXT("IC_Test_Boss_")+FGuid::NewGuid().ToString(EGuidFormats::Digits));
+        Saves->SetAutoSaveSuspended(true);
+    }
+    Super::StartPlay();
+}
+
+void ATeam6BossValidationGameMode::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    if(!bWaitingForTestPlayer) return;
+    TestStartupElapsed+=DeltaSeconds;
+    auto* PC=Cast<AICPlayerController>(UGameplayStatics::GetPlayerController(this,0));
+    APawn* Pawn=PC?PC->GetPawn():nullptr;
+    if(!Pawn || !Pawn->HasActorBegunPlay() || !UTeam6BossValidation::RestoreTestPlayer(Pawn))
+    {
+        if(TestStartupElapsed>30.f)
+        { bWaitingForTestPlayer=false;SetActorTickEnabled(false);UE_LOG(LogTemp,Error,TEXT("Boss test player initialization timed out")); }
+        return;
+    }
+    PC->SetMenu(FString());
+    if(auto* Flow=GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>()) Flow->CompleteNewGame();
+    UGameplayStatics::SetGamePaused(this,false);
+    if(auto* Saves=PC->GetSaves()) Saves->SetAutoSaveSuspended(true);
+    for(TActorIterator<APlayerStart> It(GetWorld());It;++It)
+    {
+        if(!It->ActorHasTag(TEXT("Team6.BossEntrance"))) continue;
+        if(Pawn->TeleportTo(It->GetActorLocation(),It->GetActorRotation(),false,false))
+        {
+            if(auto* C=Cast<ACharacter>(Pawn)) C->GetCharacterMovement()->StopMovementImmediately();
+            PC->SetControlRotation(It->GetActorRotation());
+        }
+        break;
+    }
+    bWaitingForTestPlayer=false;SetActorTickEnabled(false);
+    UE_LOG(LogTemp,Display,TEXT("Boss test Team6 player ready; isolated save prefix active"));
+}
+
 bool UTeam6BossValidation::EnsureBossDefinition()
 {
 #if WITH_EDITOR
     auto* Table=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Combat/DT_IC_Monster.DT_IC_Monster"));
     if(!Table || Table->GetRowStruct()!=FICMonsterRow::StaticStruct()) return false;
-    FICMonsterRow Row;Row.ID=TEXT("MON_BOSS_SEVAROG_001");Row.NameKey=TEXT("Sevarog");Row.RegionID=TEXT("R01");Row.Kind=EICMonsterKind::FinalBoss;
+    FICMonsterRow Row;Row.ID=TEXT("MON_BOSS_SEVAROG_001");Row.NameKey=TEXT("MON_BOSS_SEVAROG_001.NAME");Row.RegionID=TEXT("R01");Row.Kind=EICMonsterKind::FinalBoss;
     Row.CombatStats.MaxHP=1800;Row.CombatStats.PhysicalAttack=32;Row.CombatStats.MagicAttack=32;
     Row.CombatStats.Defense=0;Row.CombatStats.MoveSpeedCmPerSecond=310;Row.CombatStats.AttackSpeedMultiplier=1;Row.CombatStats.CriticalMultiplier=1.5;
     Row.DetectionRangeCm=6500;Row.ChaseLimitCm=7200; // 피격 거리 판정은 ChaseLimit/Detection 값으로 대체됨
@@ -108,5 +158,5 @@ bool UTeam6BossValidation::IsBossDefeatRecorded(AActor* Boss)
 {
     auto* E=Cast<AICEnemyBase>(Boss);
     auto* State=E && E->GetGameInstance() ? E->GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>() : nullptr;
-    return State && State->ExportState().DefeatedBosses.Contains(TEXT("MON_BOSS_SEVAROG_001"));
+    return State && State->ExportState().DefeatedBosses.Contains(E->GetMonsterDefinition().ID);
 }

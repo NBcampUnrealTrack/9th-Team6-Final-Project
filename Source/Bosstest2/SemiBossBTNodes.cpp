@@ -4,6 +4,8 @@
 #include "AIController.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Character/Base/ICCharacterBase.h"
+#include "Combat/GAS/ICAbilitySystemComponent.h"
 
 UBTDecorator_FinalBossAttackReady::UBTDecorator_FinalBossAttackReady()
 {
@@ -44,9 +46,30 @@ void UBTService_SemiBossTarget::TickNode(UBehaviorTreeComponent& OwnerComp,uint8
         BB->ClearValue(TEXT("TargetActor"));BB->SetValueAsBool(TEXT("ReturningHome"),true);
         LastSeenAt=-100;
     }
-    if (BB->GetValueAsBool(TEXT("ReturningHome"))) return;
     APawn* Player=UGameplayStatics::GetPlayerPawn(Boss,0);
+    // Team6 GAS: a downed/dead player is not a valid boss target.
+    if(const auto* ICPlayer=Cast<AICCharacterBase>(Player); ICPlayer && ICPlayer->GetICAbilitySystem() && !ICPlayer->GetICAbilitySystem()->IsAlive()) Player=nullptr;
     const double Now=Boss->GetWorld()->GetTimeSeconds();
+    if (BB->GetValueAsBool(TEXT("ReturningHome")))
+    {
+        // 귀환 MoveTo가 실패하면(내비메시 없음 등) 귀환 완료 태스크가 실행되지 않아 플래그가 영원히 남는다.
+        // 도착, 플레이어 재감지, 시간 초과 중 하나로 귀환 상태를 직접 정리한다.
+        if (ReturningSince<0) ReturningSince=Now;
+        const bool bArrived=HomeDistance<=200;
+        const bool bPlayerBack=HomeDistance<=Boss->HomeLeashRadius && IsValid(Player) && FVector::Dist2D(Player->GetActorLocation(),Home)<=Boss->HomeLeashRadius &&
+            FVector::Dist2D(Player->GetActorLocation(),Boss->GetActorLocation())<=Boss->AggroRadius && AI->LineOfSightTo(Player);
+        const bool bTimedOut=Now-ReturningSince>8.0;
+        if (!bArrived && !bPlayerBack && !bTimedOut) return;
+        if (bTimedOut && !bArrived)
+        {
+            AI->StopMovement();
+            Boss->TeleportTo(Home,Boss->GetActorRotation(),false,true);
+            UE_LOG(LogTemp,Warning,TEXT("Boss return-home path failed; snapped to home %s"),*Home.ToString());
+        }
+        BB->SetValueAsBool(TEXT("ReturningHome"),false);ReturningSince=-1.0;
+        if (!bPlayerBack) { BB->ClearValue(TEXT("TargetActor"));return; }
+    }
+    else ReturningSince=-1.0;
     if (IsValid(Player) && FVector::Dist2D(Player->GetActorLocation(),Home)<=Boss->HomeLeashRadius &&
         FVector::Dist2D(Player->GetActorLocation(),Boss->GetActorLocation())<=Boss->AggroRadius && AI->LineOfSightTo(Player))
     {

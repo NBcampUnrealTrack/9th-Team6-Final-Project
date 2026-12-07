@@ -1,17 +1,21 @@
-#include "SemiBossCharacter.h"
 #include "BossRoomEntranceSequence.h"
+#include "SemiBossCharacter.h"
+#include "FinalBossCharacter.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/LightComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "AIController.h"
 #include "BrainComponent.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "TimerManager.h"
+#include "Character/Base/ICCharacterBase.h"
+#include "Combat/GAS/ICAbilitySystemComponent.h"
 
 ABossRoomEntranceSequence::ABossRoomEntranceSequence()
 {
@@ -37,7 +41,11 @@ void ABossRoomEntranceSequence::BeginPlay()
     Super::BeginPlay();
     EntranceTrigger->OnComponentBeginOverlap.AddDynamic(this, &ABossRoomEntranceSequence::OnEntranceOverlap);
     CacheTargets();
-    if (EncounterBoss) bEncounterWasDamageable = EncounterBoss->CanBeDamaged();
+    if (EncounterBoss)
+    {
+        bEncounterWasDamageable=EncounterBoss->CanBeDamaged();
+        if(auto* Boss=Cast<AICEnemyBase>(EncounterBoss);Boss && EncounterMonsterID.IsNone()) EncounterMonsterID=Boss->MonsterID;
+    }
     ResetIntro();
     // Also handles a player spawned inside the trigger, after possession has completed.
     GetWorldTimerManager().SetTimer(PlayerCheckTimer, this,
@@ -52,6 +60,8 @@ void ABossRoomEntranceSequence::EndPlay(const EEndPlayReason::Type EndPlayReason
 
 void ABossRoomEntranceSequence::CacheTargets()
 {
+    Groups.Empty();
+    Reveal=FIgnitionGroup();
     Groups.SetNum(IgnitionOrder.Num());
     ManagedLightCount = 0;
     for (TActorIterator<AActor> It(GetWorld()); It; ++It)
@@ -93,7 +103,7 @@ void ABossRoomEntranceSequence::CacheTargets()
         if (Groups[Index].Lights.IsEmpty() || Groups[Index].Fires.IsEmpty())
         {
             bIntroReady = false;
-            UE_LOG(LogTemp, Error, TEXT("Boss room entrance: missing light/fire group %s"), *IgnitionOrder[Index].ToString());
+            UE_LOG(LogTemp, Verbose, TEXT("Boss room entrance: awaiting streamed light/fire group %s"), *IgnitionOrder[Index].ToString());
         }
     }
 }
@@ -152,6 +162,7 @@ void ABossRoomEntranceSequence::ActivateEncounter()
 {
     if (bEncounterActivated || !IsValid(EncounterBoss)) return;
     EncounterBoss->SetCanBeDamaged(bEncounterWasDamageable);
+    if(auto* Boss=Cast<AFinalBossCharacter>(EncounterBoss)) Boss->CompleteRoomReveal();
     if(auto* Boss=Cast<ASemiBossCharacter>(EncounterBoss)) Boss->RefreshGASProtection();
     if (ACharacter* Character = Cast<ACharacter>(EncounterBoss))
         Character->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
@@ -171,21 +182,43 @@ bool ABossRoomEntranceSequence::StartIntro()
 {
     if (!HasActorBegunPlay() || !bIntroReady || bIntroStarted) return false;
     bIntroStarted = true;
-    GetWorldTimerManager().ClearTimer(PlayerCheckTimer);
     UpdateSequence();
     SetActorTickEnabled(true);
     OnSequenceStarted.Broadcast();
     return true;
 }
 
+void ABossRoomEntranceSequence::ResolveEncounter()
+{
+    if(IsValid(EncounterBoss) || EncounterMonsterID.IsNone()) return;
+    for(TActorIterator<AICEnemyBase> It(GetWorld());It;++It)
+    {
+        if(It->MonsterID!=EncounterMonsterID ||
+            FVector::DistSquared(It->GetActorLocation(),GetActorLocation())>FMath::Square(EncounterSearchRadius)) continue;
+        EncounterBoss=*It;
+        bEncounterWasDamageable=EncounterBoss->CanBeDamaged();
+        if(bIntroFinished) ActivateEncounter(); else PauseEncounter();
+        break;
+    }
+}
+
 void ABossRoomEntranceSequence::CheckPlayerInside()
 {
+    ResolveEncounter();
+    if(!bIntroReady)
+    {
+        CacheTargets();
+        if(bIntroReady) ResetIntro();
+    }
+    if((bIntroStarted || bIntroFinished) && ShouldResetForPlayer()) { ResetEncounterForRetry(); return; }
+    if(bIntroFinished) { ActivateEncounter(); return; }
+    if(bIntroStarted) return;
     TArray<AActor*> Overlaps;
     EntranceTrigger->GetOverlappingActors(Overlaps, APawn::StaticClass());
     for (AActor* Actor : Overlaps)
     {
         const APawn* Pawn = Cast<APawn>(Actor);
-        if (Pawn && Pawn->IsPlayerControlled())
+        if (IsLivingPlayer(Pawn))
         {
             StartIntro();
             return;
@@ -197,7 +230,32 @@ void ABossRoomEntranceSequence::OnEntranceOverlap(UPrimitiveComponent*, AActor* 
     UPrimitiveComponent*, int32, bool, const FHitResult&)
 {
     const APawn* Pawn = Cast<APawn>(OtherActor);
-    if (Pawn && Pawn->IsPlayerControlled()) StartIntro();
+    if (IsLivingPlayer(Pawn)) StartIntro();
+}
+
+bool ABossRoomEntranceSequence::IsLivingPlayer(const APawn* Pawn)
+{
+    if (!Pawn || !Pawn->IsPlayerControlled()) return false;
+    const auto* Character = Cast<AICCharacterBase>(Pawn);
+    return !Character || !Character->GetICAbilitySystem() || Character->GetICAbilitySystem()->IsAlive();
+}
+
+bool ABossRoomEntranceSequence::ShouldResetForPlayer() const
+{
+    const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+    const APawn* Player = PC ? PC->GetPawn() : nullptr;
+    if (!Player) return false; // 로딩·빙의 전환 중에는 판단하지 않는다.
+    if (!IsLivingPlayer(Player)) return true;
+    return FVector::Dist(Player->GetActorLocation(), GetActorLocation()) > ResetDistanceCm;
+}
+
+void ABossRoomEntranceSequence::ResetEncounterForRetry()
+{
+    auto* Boss = Cast<AFinalBossCharacter>(EncounterBoss);
+    if (Boss && Boss->IsDead()) return; // 처치된 보스는 되살리지 않는다.
+    if (Boss) Boss->ResetForRetry();
+    ResetIntro();
+    UE_LOG(LogTemp, Display, TEXT("Boss room encounter reset: player died or left the arena"));
 }
 
 void ABossRoomEntranceSequence::UpdateGroup(FIgnitionGroup& Group, float Age, float FadeDuration)

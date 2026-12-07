@@ -28,6 +28,7 @@ protected:
     virtual void TickNode(UBehaviorTreeComponent& OwnerComp,uint8* NodeMemory,float DeltaSeconds) override;
 private:
     double LastSeenAt = -100.0;
+    double ReturningSince = -1.0;
 };
 
 UCLASS()
