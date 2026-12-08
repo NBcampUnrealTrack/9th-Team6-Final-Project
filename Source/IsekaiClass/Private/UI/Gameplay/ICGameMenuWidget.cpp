@@ -2,12 +2,15 @@
 #include "Settings/ICGameUserSettings.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Framework/ICInputPresentation.h"
+#include "UI/Framework/ICWidgetTemplates.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "UI/Framework/ICUITheme.h"
 #include "UI/Gameplay/ICPartyMenuWidget.h"
 #include "UI/Gameplay/ICInventoryMenuWidget.h"
 #include "UI/Quest/ICQuestMenuWidget.h"
 #include "UI/Codex/ICCodexMenuWidget.h"
+#include "UI/Codex/ICNPCDirectoryWidget.h"
+#include "UI/Framework/ICText.h"
 #include "Components/Border.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
@@ -22,7 +25,7 @@
 
 const TArray<FName>& UICGameMenuWidget::Tabs()
 {
-    static const TArray<FName> Names = {TEXT("Party"), TEXT("Inventory"), TEXT("Quest"), TEXT("Codex"), TEXT("Mastery"), TEXT("Settings")};
+    static const TArray<FName> Names = {TEXT("Party"), TEXT("Inventory"), TEXT("Quest"), TEXT("Codex"), TEXT("NPC"), TEXT("Mastery"), TEXT("Settings")};
     return Names;
 }
 
@@ -44,6 +47,7 @@ void UICGameMenuWidget::NativeOnInitialized()
     if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_GameSettings")))) Button->OnClicked.AddUniqueDynamic(this, &ThisClass::GameSettings);
     if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_Quit")))) Button->OnClicked.AddUniqueDynamic(this, &ThisClass::Quit);
     if(auto* Content=Cast<UICCodexMenuWidget>(GetWidgetFromName(TEXT("CodexContent"))))Content->OnNavigationChanged.AddUniqueDynamic(this,&ThisClass::CodexNavigationChanged);
+    if(auto* Content=Cast<UICNPCDirectoryWidget>(GetWidgetFromName(TEXT("NPCContent"))))Content->OnNavigationChanged.AddUniqueDynamic(this,&ThisClass::NPCNavigationChanged);
     if(auto* Content=Cast<UICInventoryMenuWidget>(GetWidgetFromName(TEXT("InventoryContent"))))Content->OnNavigationChanged.AddUniqueDynamic(this,&ThisClass::InventoryNavigationChanged);
     SelectTab(SelectedTab);
 }
@@ -52,8 +56,11 @@ bool UICGameMenuWidget::SelectTab(FName Tab)
 {
     if(auto* Inventory=Cast<UICInventoryMenuWidget>(GetWidgetFromName(TEXT("InventoryContent")));Inventory&&Inventory->IsBusy())return false;
     if(auto* Content=Cast<UICCodexMenuWidget>(GetWidgetFromName(TEXT("CodexContent")));Content&&Content->IsModalOpen())return false;
-    const int32 Index = Tabs().IndexOfByKey(Tab);
+    if(auto* Content=Cast<UICNPCDirectoryWidget>(GetWidgetFromName(TEXT("NPCContent")));Content&&Content->IsModalOpen())return false;
+    if (!Tabs().Contains(Tab)) return false;
     auto* Pages = Cast<UWidgetSwitcher>(GetWidgetFromName(TEXT("MenuPages")));
+    auto* Page = GetWidgetFromName(FName(*(TEXT("Page_") + Tab.ToString())));
+    const int32 Index = Pages && Page ? Pages->GetChildIndex(Page) : INDEX_NONE;
     if (Index == INDEX_NONE || !Pages || Index >= Pages->GetNumWidgets()) return false;
     SelectedTab = Tab;
     NavigationArea=1;SettingsActionIndex=0;
@@ -65,6 +72,7 @@ bool UICGameMenuWidget::SelectTab(FName Tab)
     if(Tab==TEXT("Inventory"))if(auto* Inventory=Cast<UICInventoryMenuWidget>(GetWidgetFromName(TEXT("InventoryContent"))))Inventory->Activate();
     if(Tab==TEXT("Quest"))if(auto* Quests=Cast<UICQuestMenuWidget>(GetWidgetFromName(TEXT("QuestContent"))))Quests->Activate();
     if(Tab==TEXT("Codex"))if(auto* Content=Cast<UICCodexMenuWidget>(GetWidgetFromName(TEXT("CodexContent"))))Content->Activate();
+    if(Tab==TEXT("NPC"))if(auto* Content=Cast<UICNPCDirectoryWidget>(GetWidgetFromName(TEXT("NPCContent"))))Content->Activate();
     if(Tab==TEXT("Mastery"))RefreshMastery();
     RefreshNavigation();
     if(GetOwningPlayer()&&(HasAnyUserFocus()||HasFocusedDescendants()))SetUserFocus(GetOwningPlayer());
@@ -105,7 +113,8 @@ void UICGameMenuWidget::RefreshNavigation()
 {
     auto* Inventory=SelectedTab==TEXT("Inventory")?Cast<UICInventoryMenuWidget>(GetWidgetFromName(TEXT("InventoryContent"))):nullptr;
     auto* CodexContent=SelectedTab==TEXT("Codex")?Cast<UICCodexMenuWidget>(GetWidgetFromName(TEXT("CodexContent"))):nullptr;
-    if(auto* TabsWidget=GetWidgetFromName(TEXT("MenuTabs")))TabsWidget->SetIsEnabled((!Inventory||!Inventory->IsBusy())&&(!CodexContent||!CodexContent->IsModalOpen()));
+    auto* NPCContent=SelectedTab==TEXT("NPC")?Cast<UICNPCDirectoryWidget>(GetWidgetFromName(TEXT("NPCContent"))):nullptr;
+    if(auto* TabsWidget=GetWidgetFromName(TEXT("MenuTabs")))TabsWidget->SetIsEnabled((!Inventory||!Inventory->IsBusy())&&(!CodexContent||!CodexContent->IsModalOpen())&&(!NPCContent||!NPCContent->IsModalOpen()));
     TArray<UButton*> Actions;
     for(const auto* Name:{TEXT("BTN_Resume"),TEXT("BTN_Save"),TEXT("BTN_Load"),TEXT("BTN_GameSettings"),TEXT("BTN_Quit")})
         if(auto* Button=Cast<UButton>(GetWidgetFromName(Name));Button&&Button->IsVisible()&&Button->GetIsEnabled())Actions.Add(Button);
@@ -119,6 +128,7 @@ void UICGameMenuWidget::RefreshNavigation()
     else if(Inventory)Hint=Inventory->NavigationHint();
     else if(SelectedTab==TEXT("Quest")){if(auto* Quests=Cast<UICQuestMenuWidget>(GetWidgetFromName(TEXT("QuestContent"))))Hint=Quests->NavigationHint();}
     else if(CodexContent)Hint=CodexContent->NavigationHint();
+    else if(NPCContent)Hint=FText::Format(FText::AsCultureInvariant(TEXT("Q / E · {0}    A / D · NPC    F · {1}")),ICText::Get(TEXT("SystemAllRegions")),ICText::Get(TEXT("Menu_Confirm")));
     else Hint=NSLOCTEXT("ICParty","EmptyHint","A / D  상단 탭     ESC  닫기");
     FText PadHint;
     if(NavigationArea==0)PadHint=NSLOCTEXT("ICParty","PadTabsHint","← / → 또는 LB / RB 탭 이동   ·   ↓ / {Accept} 열기   ·   {Back} 닫기");
@@ -128,6 +138,7 @@ void UICGameMenuWidget::RefreshNavigation()
     else if(Inventory)PadHint=Inventory->NavigationHint(true);
     else if(SelectedTab==TEXT("Quest")){if(auto* Quests=Cast<UICQuestMenuWidget>(GetWidgetFromName(TEXT("QuestContent"))))PadHint=Quests->NavigationHint(true);}
     else if(CodexContent)PadHint=CodexContent->NavigationHint(true);
+    else if(NPCContent)PadHint=FText::Format(FText::AsCultureInvariant(TEXT("LT / RT · {0}    ← / → · NPC    {1} · {2}")),ICText::Get(TEXT("SystemAllRegions")),FText::AsCultureInvariant(TEXT("{Accept}")),ICText::Get(TEXT("Menu_Confirm")));
     else PadHint=NSLOCTEXT("ICParty","PadEmptyHint","LB / RB 탭 이동   ·   {Back} 닫기");
     ICInputPresentation::SetHint(Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Navigation"))),Cast<AICPlayerController>(GetOwningPlayer()),Hint,PadHint);
     if(auto* Body=Cast<UBorder>(GetWidgetFromName(TEXT("MenuContent"))))Body->SetBrushColor(
@@ -138,16 +149,31 @@ void UICGameMenuWidget::CodexNavigationChanged()
 {if(SelectedTab==TEXT("Codex")){NavigationArea=1;RefreshNavigation();}}
 void UICGameMenuWidget::InventoryNavigationChanged()
 {if(SelectedTab==TEXT("Inventory")){NavigationArea=1;RefreshNavigation();}}
+void UICGameMenuWidget::NPCNavigationChanged()
+{if(SelectedTab==TEXT("NPC")){NavigationArea=1;RefreshNavigation();}}
+
+void UICGameMenuWidget::MoveTab(int32 Direction)
+{
+    const auto& Names=Tabs();const int32 Current=FMath::Max(0,Names.IndexOfByKey(SelectedTab));
+    for(int32 Step=1;Step<=Names.Num();++Step)
+    {
+        const int32 Index=(Current+(Direction>0?Step:Names.Num()-Step))%Names.Num();
+        if(GetWidgetFromName(FName(*(TEXT("TAB_")+Names[Index].ToString())))&&SelectTab(Names[Index]))return;
+    }
+}
 
 bool UICGameMenuWidget::HandleMenuKey(FKey Key,bool bRepeat)
 {
+    if(SelectedTab==TEXT("NPC"))
+        if(const auto* NPC=Cast<UICNPCDirectoryWidget>(GetWidgetFromName(TEXT("NPCContent")));NPC&&NPC->IsRegionChoiceOpen())return false;
     if(Key==EKeys::Gamepad_LeftShoulder||Key==EKeys::Gamepad_RightShoulder)
     {
         const auto* Inventory=Cast<UICInventoryMenuWidget>(GetWidgetFromName(TEXT("InventoryContent")));
         const auto* Codex=Cast<UICCodexMenuWidget>(GetWidgetFromName(TEXT("CodexContent")));
-        if((Inventory&&Inventory->IsBusy())||(Codex&&Codex->IsModalOpen()))return true;
+        const auto* NPCContent=Cast<UICNPCDirectoryWidget>(GetWidgetFromName(TEXT("NPCContent")));
+        if((Inventory&&Inventory->IsBusy())||(Codex&&Codex->IsModalOpen())||(NPCContent&&NPCContent->IsModalOpen()))return true;
         if(auto* TabBar=GetWidgetFromName(TEXT("MenuTabs"));TabBar&&TabBar->IsVisible()&&!bRepeat)
-            SelectTab(Tabs()[(Tabs().IndexOfByKey(SelectedTab)+(Key==EKeys::Gamepad_RightShoulder?1:Tabs().Num()-1))%Tabs().Num()]);
+            MoveTab(Key==EKeys::Gamepad_RightShoulder?1:-1);
         return true;
     }
     auto* CodexContent=SelectedTab==TEXT("Codex")?Cast<UICCodexMenuWidget>(GetWidgetFromName(TEXT("CodexContent"))):nullptr;
@@ -155,6 +181,12 @@ bool UICGameMenuWidget::HandleMenuKey(FKey Key,bool bRepeat)
     {
         if(CodexContent->IsModalOpen())NavigationArea=1;
         if(CodexContent->HandleMenuKey(Key,bRepeat)){RefreshNavigation();return true;}
+    }
+    auto* NPCContent=SelectedTab==TEXT("NPC")?Cast<UICNPCDirectoryWidget>(GetWidgetFromName(TEXT("NPCContent"))):nullptr;
+    if(NPCContent&&(NavigationArea!=0||NPCContent->IsModalOpen()))
+    {
+        if(NPCContent->IsModalOpen())NavigationArea=1;
+        if(NPCContent->HandleMenuKey(Key,bRepeat)){RefreshNavigation();return true;}
     }
     auto* Inventory=SelectedTab==TEXT("Inventory")?Cast<UICInventoryMenuWidget>(GetWidgetFromName(TEXT("InventoryContent"))):nullptr;
     if(Inventory&&(NavigationArea!=0||Inventory->IsBusy()))
@@ -177,7 +209,7 @@ bool UICGameMenuWidget::HandleMenuKey(FKey Key,bool bRepeat)
     if(!TabsVisible)NavigationArea=1;
     if(NavigationArea==0)
     {
-        if(Left||Right){const int32 Index=(Tabs().IndexOfByKey(SelectedTab)+(Right?1:Tabs().Num()-1))%Tabs().Num();SelectTab(Tabs()[Index]);NavigationArea=0;}
+        if(Left||Right){MoveTab(Right?1:-1);NavigationArea=0;}
         else if(Down||Accept)NavigationArea=1;
     }
     else if(SelectedTab==TEXT("Party"))
@@ -207,6 +239,7 @@ bool UICGameMenuWidget::HandleMenuKey(FKey Key,bool bRepeat)
     else if(Inventory)NavigationArea=0;
     else if(Quests)NavigationArea=0;
     else if(CodexContent)NavigationArea=0;
+    else if(NPCContent&&Up)NavigationArea=0;
     else if(Left||Right||Up)NavigationArea=0;
     RefreshNavigation();return true;
 }
@@ -235,6 +268,7 @@ void UICGameMenuWidget::Party() { SelectTab(TEXT("Party")); }
 void UICGameMenuWidget::Inventory() { SelectTab(TEXT("Inventory")); }
 void UICGameMenuWidget::Quest() { SelectTab(TEXT("Quest")); }
 void UICGameMenuWidget::Codex() { SelectTab(TEXT("Codex")); }
+void UICGameMenuWidget::NPC() { SelectTab(TEXT("NPC")); }
 void UICGameMenuWidget::Mastery() { SelectTab(TEXT("Mastery")); }
 
 void UICGameMenuWidget::RefreshMastery()
@@ -255,17 +289,17 @@ void UICGameMenuWidget::RefreshMastery()
     {
         const auto Current=Mastery->GetMastery(Track);const int32 XP=Mastery->GetExperience(Track);
         const auto* Next=Table->FindRow<FICLifeMasteryRow>(FName(*FString::Printf(TEXT("%s_%02d"),*Track.ToString(),Current.Level+1)),TEXT("Mastery menu"),false);
-        auto* Text=WidgetTree->ConstructWidget<UTextBlock>();Text->SetFont(ICFrontendLayout::Font(20));Text->SetColorAndOpacity(FLinearColor(.9f,.95f,1.f));
-        Text->SetText(FText::Format(ICFrontendLayout::Text(TEXT("MasteryMenuRow")),
-            ICFrontendLayout::Text(*(TEXT("MasteryTrack_")+Track.ToString())),FText::AsNumber(Current.Level),FText::AsNumber(XP)));
-        List->AddChildToVerticalBox(Text)->SetPadding(FMargin(0,12,0,5));
-        auto* Bar=WidgetTree->ConstructWidget<UProgressBar>();
-        Bar->SetPercent(Next?FMath::Clamp(float(XP-Current.RequiresXP)/FMath::Max(1,Next->RequiresXP-Current.RequiresXP),0.f,1.f):1.f);
-        Bar->SetFillColorAndOpacity(FLinearColor(.24f,.75f,.62f));List->AddChildToVerticalBox(Bar)->SetPadding(FMargin(0,0,0,5));
-        auto* Detail=WidgetTree->ConstructWidget<UTextBlock>();Detail->SetFont(ICFrontendLayout::Font(15));Detail->SetColorAndOpacity(FLinearColor(.62f,.74f,.8f));
-        Detail->SetText(Next?FText::Format(ICFrontendLayout::Text(TEXT("MasteryMenuNext")),FText::AsNumber(FMath::Max(0,Next->RequiresXP-XP)),FText::AsNumber(Next->RequiresXP)):
-            ICFrontendLayout::Text(TEXT("MasteryMenuMax")));
-        List->AddChildToVerticalBox(Detail)->SetPadding(FMargin(0,0,0,14));
+        auto* Row=ICWidgetTemplates::Create(this,TEXT("WBP_IC_MasteryRow"));
+        if(!Row)continue;
+        if(auto* Text=Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("MasteryName"))))
+            Text->SetText(FText::Format(ICFrontendLayout::Text(TEXT("MasteryMenuRow")),
+                ICFrontendLayout::Text(*(TEXT("MasteryTrack_")+Track.ToString())),FText::AsNumber(Current.Level),FText::AsNumber(XP)));
+        if(auto* Bar=Cast<UProgressBar>(Row->GetWidgetFromName(TEXT("MasteryProgress"))))
+            Bar->SetPercent(Next?FMath::Clamp(float(XP-Current.RequiresXP)/FMath::Max(1,Next->RequiresXP-Current.RequiresXP),0.f,1.f):1.f);
+        if(auto* Detail=Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("MasteryDetail"))))
+            Detail->SetText(Next?FText::Format(ICFrontendLayout::Text(TEXT("MasteryMenuNext")),FText::AsNumber(FMath::Max(0,Next->RequiresXP-XP)),FText::AsNumber(Next->RequiresXP)):
+                ICFrontendLayout::Text(TEXT("MasteryMenuMax")));
+        List->AddChildToVerticalBox(Row)->SetPadding(FMargin(0,12,0,14));
     }
 }
 void UICGameMenuWidget::Settings() { SelectTab(TEXT("Settings")); }

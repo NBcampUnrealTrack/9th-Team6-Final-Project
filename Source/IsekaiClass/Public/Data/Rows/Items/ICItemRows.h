@@ -22,6 +22,8 @@ struct ISEKAICLASS_API FICItemRow : public FPlayerItemDefinition
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Gem") EICStat SocketStat = EICStat::None;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Gem") float SocketAmount = 0;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TSoftObjectPtr<UTexture2D> Icon;
+    /** Optional icon for the gameplay quick slot. Missing or unavailable uses Icon. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Presentation") TSoftObjectPtr<UTexture2D> HUDIcon;
     /** Automatic reads resource/crop/fish/production DT yields. Explicit categories cover future items. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Codex") EICCodexProductCategory CodexProductCategory=EICCodexProductCategory::Automatic;
     /** World-drop appearance. Empty or unavailable meshes fall back to the basic cube. */

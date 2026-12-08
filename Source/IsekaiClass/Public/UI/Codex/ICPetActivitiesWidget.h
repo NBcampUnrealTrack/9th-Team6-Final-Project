@@ -11,6 +11,7 @@ class UEditableTextBox;
 class UImage;
 class UBorder;
 class AICPetEssenceCombiner;
+class UWidgetTree;
 
 enum class EICPetPanel : uint8 { Tracking, Breeding, Skills, Equipment, Synthesis };
 
@@ -19,6 +20,7 @@ class ISEKAICLASS_API UICPetActivitiesWidget : public UUserWidget
 {
     GENERATED_BODY()
 public:
+    static void BuildLayout(UWidgetTree* Tree);
     static UICPetActivitiesWidget* Create(APlayerController* Controller, EICPetPanel Mode);
     void SetFence(FGuid ID);
     void SetCompanion(FName ID);

@@ -6,6 +6,7 @@
 class UButton;
 class UTextBlock;
 class UVerticalBox;
+class UHorizontalBox;
 class UWorld;
 class UICSaveSubsystem;
 class UICSaveSlotWidget;
@@ -46,6 +47,7 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category="IC|Save UI") TSubclassOf<UICSaveSlotWidget> SlotWidgetClass;
 private:
     UPROPERTY() TArray<TObjectPtr<UICSaveSlotWidget>> SlotRows;
+    UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UHorizontalBox> IC_SaveLoad_Carousel;
     UPROPERTY() TArray<FICSaveSlotInfo> DisplaySlots;
     UPROPERTY() TObjectPtr<UICLoadConfirmWidget> ConfirmScreen;
     UFUNCTION() void HandleLoadConfirmed();

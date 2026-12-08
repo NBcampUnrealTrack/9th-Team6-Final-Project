@@ -9,6 +9,8 @@
 #include "Core/Controller/ICPlayerController.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Components/Image.h"
+#include "Components/Border.h"
+#include "Components/GridPanel.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Engine/Engine.h"
@@ -46,7 +48,51 @@ bool FICInventoryMenuCheck::RunTest(const FString&)
         auto Label=[&](const TCHAR* Key){return CastChecked<UTextBlock>(UI->GetWidgetFromName(Key))->GetText().ToString();};
         auto BagIndex=[&](FName ID){return Inv->GetSnapshot().Bag.Slots.IndexOfByPredicate([&](const auto& Item){return Item.ItemID==ID&&!Item.IsEmpty();});};
         auto SelectBag=[&](FName ID){UI->SelectItemTab(EPlayerItemTab::Normal);return UI->SelectItem(BagIndex(ID));};
-        Inv->AddItem(TEXT("ITM_TKT_001"),1,false);SelectBag(TEXT("ITM_TKT_001"));TestTrue(TEXT("Bag ticket opens its detail"),UI->OpenItem(UI->SelectedItem));
+        // The icon may be shared by a crop's five seed definitions; the badge must
+        // identify the DT grade independently and stay absent on unrelated items.
+        const TCHAR* SeedSuffixes[]={TEXT("C"),TEXT("B"),TEXT("A"),TEXT("S"),TEXT("R")};
+        TArray<FLinearColor> SeenSeedColors;
+        for(int32 Grade=0;Grade<5;++Grade)
+        {
+            const FName SeedID(*FString::Printf(TEXT("ITM_NEW_SEED_R01_01_%s"),SeedSuffixes[Grade]));
+            if(!TestTrue(TEXT("Add active seed grade"),Inv->AddItem(SeedID,1,false)))continue;
+            UI->RefreshInventory();
+            if(TestTrue(TEXT("Select actual seed stack"),SelectBag(SeedID)))
+            {
+                auto* Grid=Cast<UGridPanel>(UI->GetWidgetFromName(TEXT("ItemGrid")));
+                auto* Cell=Grid?Cast<UICInventorySlotWidget>(Grid->GetChildAt(UI->SelectedItem)):nullptr;
+                auto* Badge=Cell?Cast<UBorder>(Cell->GetWidgetFromName(TEXT("SeedGradeBadge"))):nullptr;
+                auto* Letter=Cell?Cast<UTextBlock>(Cell->GetWidgetFromName(TEXT("TXT_SeedGrade"))):nullptr;
+                if(TestNotNull(TEXT("Seed inventory badge exists"),Badge)&&TestNotNull(TEXT("Seed inventory letter exists"),Letter))
+                {
+                    TestTrue(TEXT("Seed inventory badge is visible"),Badge->GetVisibility()==ESlateVisibility::HitTestInvisible);
+                    TestEqual(TEXT("Seed inventory badge shows the definition grade"),Letter->GetText().ToString(),FString(SeedSuffixes[Grade]));
+                    TestFalse(TEXT("Each seed grade uses a distinct color"),SeenSeedColors.Contains(Badge->GetBrushColor()));
+                    SeenSeedColors.Add(Badge->GetBrushColor());
+                }
+                if(TestTrue(TEXT("Open seed detail"),UI->OpenItem(UI->SelectedItem)))
+                {
+                    auto* Popup=Cast<UICInventoryItemPopupWidget>(UI->GetWidgetFromName(TEXT("ItemPopup")));
+                    auto* PopupBadge=Popup?Cast<UBorder>(Popup->GetWidgetFromName(TEXT("SeedGradeBadge"))):nullptr;
+                    auto* PopupLetter=Popup?Cast<UTextBlock>(Popup->GetWidgetFromName(TEXT("TXT_SeedGrade"))):nullptr;
+                    if(TestNotNull(TEXT("Seed popup badge exists"),PopupBadge)&&TestNotNull(TEXT("Seed popup letter exists"),PopupLetter))
+                    {
+                        TestTrue(TEXT("Seed popup badge visible"),PopupBadge->GetVisibility()==ESlateVisibility::HitTestInvisible);
+                        TestEqual(TEXT("Seed popup shows the same grade"),PopupLetter->GetText().ToString(),FString(SeedSuffixes[Grade]));
+                        if(Badge)TestEqual(TEXT("Seed popup matches the bag color"),PopupBadge->GetBrushColor(),Badge->GetBrushColor());
+                    }
+                    TestFalse(TEXT("Seed cannot use quick slots"),UI->BeginQuickSlot());
+                    UI->CloseItem();
+                }
+            }
+            Inv->TrashItem(BagIndex(SeedID));
+        }
+        UI->RefreshInventory();
+        Inv->AddItem(TEXT("ITM_TKT_001"),1,false);SelectBag(TEXT("ITM_TKT_001"));
+        if(auto* Grid=Cast<UGridPanel>(UI->GetWidgetFromName(TEXT("ItemGrid"))))
+            if(auto* Cell=Cast<UICInventorySlotWidget>(Grid->GetChildAt(UI->SelectedItem)))
+                if(auto* Badge=Cell->GetWidgetFromName(TEXT("SeedGradeBadge")))TestEqual(TEXT("Non-seed badge is hidden"),Badge->GetVisibility(),ESlateVisibility::Collapsed);
+        TestTrue(TEXT("Bag ticket opens its detail"),UI->OpenItem(UI->SelectedItem));
         TestFalse(TEXT("Existing tickets cannot expand the bag"),UI->BeginUseSelected());
         TestEqual(TEXT("Bag capacity is fixed at forty slots"),Inv->GetSnapshot().Bag.Slots.Num(),40);
         TestEqual(TEXT("A retired ticket is not consumed"),Inv->CountItem(TEXT("ITM_TKT_001")),1);
@@ -60,11 +106,30 @@ bool FICInventoryMenuCheck::RunTest(const FString&)
         const FName NPC=TEXT("NPC_R01_002");TestTrue(TEXT("Initialize genuine companion and gear"),State->EnsureCharacter(NPC,EICCharacterKind::Recruitable));State->SetAffinity(NPC,300);State->SetPartySlot(NPC,0);UI->RefreshInventory();
         Menu->HandleMenuKey(EKeys::S);TestEqual(TEXT("WASD selects real companion"),UI->SelectedCharacter,NPC);
         for(int32 I=1;I<4;++I)TestEqual(TEXT("Companion has only one weapon panel"),UI->GetWidgetFromName(FName(*FString::Printf(TEXT("WeaponFrame%d"),I)))->GetVisibility(),ESlateVisibility::Collapsed);
-        Inv->AddItem(Weapons[2],1,false);TestFalse(TEXT("Companion rejects another weapon family"),Inv->EquipForCharacter(NPC,BagIndex(Weapons[2])));
-        Inv->AddItem(Weapons[0],1,false);const FGuid Incoming=Inv->GetSnapshot().Bag.Slots[BagIndex(Weapons[0])].InstanceID;
-        TestTrue(TEXT("Companion swaps eligible weapon atomically"),Inv->EquipForCharacter(NPC,BagIndex(Weapons[0])));
-        TestEqual(TEXT("Companion actual equipment changed"),State->GetSnapshot(NPC).Equipment[0].InstanceID,Incoming);
-        TestTrue(TEXT("Companion can unequip into shared inventory"),Inv->UnequipForCharacter(NPC,EPlayerEquipSlot::Weapon));
+        TestTrue(TEXT("Add a mage staff for the incompatible-family check"),Inv->AddItem(Weapons[2],1,false));
+        TestFalse(TEXT("Healer companion rejects a mage staff"),Inv->EquipForCharacter(NPC,BagIndex(Weapons[2])));
+        TestTrue(TEXT("Add a warrior sword for the incompatible-family check"),Inv->AddItem(Weapons[0],1,false));
+        TestFalse(TEXT("Healer companion rejects a warrior sword"),Inv->EquipForCharacter(NPC,BagIndex(Weapons[0])));
+        const auto OriginalEquipment=State->GetSnapshot(NPC).Equipment;
+        if(TestTrue(TEXT("Healer begins with an equipped wand"),OriginalEquipment.IsValidIndex(0)&&!OriginalEquipment[0].IsEmpty()))
+        {
+            const FGuid Original=OriginalEquipment[0].InstanceID;
+            TestTrue(TEXT("Rejected weapons leave the equipped wand unchanged"),State->GetSnapshot(NPC).Equipment[0].InstanceID==Original);
+            if(TestTrue(TEXT("Add an eligible healer wand"),Inv->AddItem(Weapons[3],1,false)))
+            {
+                const int32 IncomingIndex=BagIndex(Weapons[3]);
+                if(TestTrue(TEXT("New wand is present in the shared bag"),Inv->GetSnapshot().Bag.Slots.IsValidIndex(IncomingIndex)))
+                {
+                    const FGuid Incoming=Inv->GetSnapshot().Bag.Slots[IncomingIndex].InstanceID;
+                    TestTrue(TEXT("Companion swaps eligible wand atomically"),Inv->EquipForCharacter(NPC,IncomingIndex));
+                    TestEqual(TEXT("Companion equips the selected wand instance"),State->GetSnapshot(NPC).Equipment[0].InstanceID,Incoming);
+                    TestTrue(TEXT("Swap preserves the original wand in the shared bag"),Inv->GetSnapshot().Bag.Slots.ContainsByPredicate([Original](const auto& Item){return Item.InstanceID==Original&&!Item.IsEmpty();}));
+                    TestTrue(TEXT("Companion can unequip into shared inventory"),Inv->UnequipForCharacter(NPC,EPlayerEquipSlot::Weapon));
+                    TestTrue(TEXT("Unequipped wand returns to the shared bag"),Inv->GetSnapshot().Bag.Slots.ContainsByPredicate([Incoming](const auto& Item){return Item.InstanceID==Incoming&&!Item.IsEmpty();}));
+                    TestTrue(TEXT("Companion weapon slot is empty after unequipping"),State->GetSnapshot(NPC).Equipment[0].IsEmpty());
+                }
+            }
+        }
         Inv->AddItem(TEXT("ITM_CONS_001"),7,false);Inv->AddItem(TEXT("ITM_FOOD_001"),3,false);
         UI->SelectMember(0);SelectBag(TEXT("ITM_CONS_001"));
         auto* Confirm=CastChecked<UICItemConfirmWidget>(UI->GetWidgetFromName(TEXT("ItemConfirm")));

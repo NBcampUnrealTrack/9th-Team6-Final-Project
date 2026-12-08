@@ -16,7 +16,15 @@ AICQuestVisitAnchor::AICQuestVisitAnchor()
     VisitArea->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     VisitArea->SetCollisionResponseToAllChannels(ECR_Ignore);
     VisitArea->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+    VisitArea->SetHiddenInGame(true);
     VisitArea->OnComponentBeginOverlap.AddDynamic(this, &ThisClass::HandleVisit);
+}
+
+void AICQuestVisitAnchor::BeginPlay()
+{
+    VisitArea->SetHiddenInGame(true);
+    VisitArea->SetVisibility(false);
+    Super::BeginPlay();
 }
 
 void AICQuestVisitAnchor::HandleVisit(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,

@@ -84,7 +84,7 @@ public:
             if(Step==0)
             {
                 auto* Input=Cast<UEditableTextBox>(Wizard->GetWidgetFromName(TEXT("EDIT_Name")));
-                if(!Input)return false;Input->SetText(FText::FromString(TEXT("월드검증")));Wizard->Next();
+                if(!Input)return false;Input->SetText(FText::FromString(TEXT("월드검증")));Wizard->SelectAnswer(0);Wizard->Next();
             }
             else {const int32 Answers[]={0,0,1,3,0};Wizard->SelectAnswer(Answers[FMath::Clamp(Step,1,4)]);}
             StageAt=Now;

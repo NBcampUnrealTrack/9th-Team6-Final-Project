@@ -1,0 +1,200 @@
+{
+  "region": "R08-R13",
+  "category": "gather_output",
+  "status": "generated_not_imported",
+  "items": [
+    {
+      "item_id": "ITM_NEW_CROP_R08_02",
+      "name": "여름 수박",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R08_여름수박.png",
+      "texture_name": "T_IC_R08_SummerWatermelon",
+      "mesh_reference": "/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Growable/Watermellon/SM_Farm_GrowableWatermelonFruits_01.SM_Farm_GrowableWatermelonFruits_01"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R08_04",
+      "name": "목동 황매실",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R08_목동황매실.png",
+      "texture_name": "T_IC_R08_PrairieYellowPlum",
+      "mesh_reference": "/Game/IsekaiClass/Life/Expansion/Crops/R08_PrairiePlum/SM_R08_PrairiePlum.SM_R08_PrairiePlum"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R08_05",
+      "name": "바람포승 땅콩",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R08_바람포승땅콩.png",
+      "texture_name": "T_IC_R08_WindPeanut",
+      "mesh_reference": "/Game/IsekaiClass/Life/Expansion/Crops/R08_PrairiePeanut/SM_R08_PrairiePeanut.SM_R08_PrairiePeanut"
+    },
+    {
+      "item_id": "ITM_NEW_R08_G01",
+      "name": "볕마름 키풀",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R08_볕마름키풀.png",
+      "texture_name": "T_IC_R08_SundriedTallGrass",
+      "mesh_reference": "/Game/IsekaiClass/World/SampleLevel/PureNature_Savanna/Models/Plants/SM_TallGrassDry.SM_TallGrassDry"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R09_02",
+      "name": "해풍 소금멜론",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R09_ITM_NEW_CROP_R09_02.png",
+      "texture_name": "T_IC_R09_SeaSaltMelon"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R09_03",
+      "name": "여울 모래 파인애플",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R09_ITM_NEW_CROP_R09_03.png",
+      "texture_name": "T_IC_R09_ShorePineapple"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R09_04",
+      "name": "짠바람 대추야자",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R09_ITM_NEW_CROP_R09_04.png",
+      "texture_name": "T_IC_R09_SaltDate"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R09_05",
+      "name": "항구 꿀알로에",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R09_ITM_NEW_CROP_R09_05.png",
+      "texture_name": "T_IC_R09_HoneyAloe"
+    },
+    {
+      "item_id": "ITM_NEW_R09_G04",
+      "name": "물발 해초",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R09_ITM_NEW_R09_G04.png",
+      "texture_name": "T_IC_R09_SeaKelp"
+    },
+    {
+      "item_id": "ITM_NEW_R09_G05",
+      "name": "해풍 빨간꽃",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R09_ITM_NEW_R09_G05.png",
+      "texture_name": "T_IC_R09_CoastRedFlower"
+    },
+    {
+      "item_id": "ITM_NEW_R09_G07",
+      "name": "물결 해초덤불",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R09_ITM_NEW_R09_G07.png",
+      "texture_name": "T_IC_R09_SeaweedBush"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R10_01",
+      "name": "바람골 감자",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R10_ITM_NEW_CROP_R10_01.png",
+      "texture_name": "T_IC_R10_WindPotato"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R10_02",
+      "name": "산맥 설탕배나무",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R10_ITM_NEW_CROP_R10_02.png",
+      "texture_name": "T_IC_R10_SugarPear"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R10_03",
+      "name": "구름밭 대파",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R10_ITM_NEW_CROP_R10_03.png",
+      "texture_name": "T_IC_R10_CloudGreenOnion"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R10_04",
+      "name": "돌실 푸른 메밀",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R10_ITM_NEW_CROP_R10_04.png",
+      "texture_name": "T_IC_R10_BlueBuckwheat"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R10_05",
+      "name": "비탈 고산 당근",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R10_ITM_NEW_CROP_R10_05.png",
+      "texture_name": "T_IC_R10_AlpineBlueCarrot"
+    },
+    {
+      "item_id": "ITM_NEW_R10_G05",
+      "name": "능선 갈대뿌리",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R10_ITM_NEW_R10_G05.png",
+      "texture_name": "T_IC_R10_RidgeReedRoot"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R11_03",
+      "name": "우산잎 망고나무",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R11_우산잎망고.png",
+      "texture_name": "T_IC_R11_CanopyMango",
+      "mesh_reference": "/Game/IsekaiClass/Life/Expansion/Crops/R11_CanopyMango/SM_R11_CanopyMango.SM_R11_CanopyMango"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R11_04",
+      "name": "은줄무늬 카카오",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R11_은줄무늬카카오.png",
+      "texture_name": "T_IC_R11_SilverStripedCacao",
+      "mesh_reference": "/Game/IsekaiClass/Life/Expansion/Crops/R11_RainCacao/SM_R11_RainCacao.SM_R11_RainCacao"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R11_05",
+      "name": "천둥 열매 고추",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R11_천둥열매고추.png",
+      "texture_name": "T_IC_R11_ThunderPepper",
+      "mesh_reference": "/Game/IsekaiClass/Life/Expansion/Crops/R11_ThunderPepper/SM_R11_ThunderPepper.SM_R11_ThunderPepper"
+    },
+    {
+      "item_id": "ITM_NEW_R11_G01",
+      "name": "빗물 왕고사리",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R11_빗물왕고사리.png",
+      "texture_name": "T_IC_R11_RainRoyalFern",
+      "mesh_reference": "/Game/IsekaiClass/World/SampleLevel/PureNature_Jungle/Models/Plants/Meshes/SM_BigFern1.SM_BigFern1"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R12_03",
+      "name": "신전 왕 파파야",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R12_신전왕파파야.png",
+      "texture_name": "T_IC_R12_TemplePapaya",
+      "mesh_reference": "/Game/IsekaiClass/Life/Expansion/Crops/R12_TemplePapaya/SM_R12_TemplePapaya.SM_R12_TemplePapaya"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R12_04",
+      "name": "회랑 생강",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R12_회랑생강.png",
+      "texture_name": "T_IC_R12_TempleGinger",
+      "mesh_reference": "/Game/IsekaiClass/Life/Expansion/Crops/R12_TempleGinger/SM_R12_TempleGinger.SM_R12_TempleGinger"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R12_05",
+      "name": "돌기둥 붉은 용과",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R12_붉은용과.png",
+      "texture_name": "T_IC_R12_TempleDragonfruit",
+      "mesh_reference": "/Game/IsekaiClass/Life/Expansion/Crops/R12_TempleDragonfruit/SM_R12_TempleDragonfruit.SM_R12_TempleDragonfruit"
+    },
+    {
+      "item_id": "ITM_NEW_R12_G01",
+      "name": "회랑 붉은꽃",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R12_회랑붉은꽃.png",
+      "texture_name": "T_IC_R12_RedFlower",
+      "mesh_reference": "/Game/IsekaiClass/World/SampleLevel/Lost_Temple/meshes/plants/SM_flower_01.SM_flower_01"
+    },
+    {
+      "item_id": "ITM_NEW_R12_G03",
+      "name": "유적 잎덤불",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R12_유적잎덤불.png",
+      "texture_name": "T_IC_R12_RuinLeafBush",
+      "mesh_reference": "/Game/IsekaiClass/World/SampleLevel/Lost_Temple/meshes/plants/SM_bush_flower_01.SM_bush_flower_01"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R13_03",
+      "name": "물비늘 미나리",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R13_ITM_NEW_CROP_R13_03.png",
+      "texture_name": "T_IC_R13_WaterCelery"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R13_05",
+      "name": "황금단추 수수",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R13_ITM_NEW_CROP_R13_05.png",
+      "texture_name": "T_IC_R13_GoldenSorghum"
+    },
+    {
+      "item_id": "ITM_NEW_R13_G01",
+      "name": "새순 대나무",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R13_ITM_NEW_R13_G01.png",
+      "texture_name": "T_IC_R13_BambooShoot"
+    },
+    {
+      "item_id": "ITM_NEW_R13_G03",
+      "name": "늦은벼 이삭",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R13_ITM_NEW_R13_G03.png",
+      "texture_name": "T_IC_R13_RipeRice"
+    }
+  ]
+}

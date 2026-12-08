@@ -59,24 +59,23 @@ bool UICSleepFadeWidget::BuildLayout(UWidgetTree* Tree)
 {auto* Black=Tree->ConstructWidget<UBorder>();Black->SetBrushColor(FLinearColor::Black);Tree->RootWidget=Black;return true;}
 void UICSleepFadeWidget::NativeOnInitialized(){Super::NativeOnInitialized();}
 
-void UICSleepSummaryWidget::NativeOnInitialized()
+void UICSleepSummaryWidget::BuildLayout(UWidgetTree* Tree)
 {
-    Super::NativeOnInitialized();
     using namespace ICExpandedLifeUI;
-    auto* Root = WidgetTree->ConstructWidget<UOverlay>();
-    WidgetTree->RootWidget = Root;
-    auto* Card = WidgetTree->ConstructWidget<UBorder>();
+    auto* Root = Tree->ConstructWidget<UOverlay>();
+    Tree->RootWidget = Root;
+    auto* Card = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SleepSummaryCard"));
     Card->SetPadding(FMargin(32, 15));
     Card->SetBrushColor(FLinearColor(.026f, .04f, .062f, .96f));
     auto* Placement = Root->AddChildToOverlay(Card);
     Placement->SetHorizontalAlignment(HAlign_Center);
     Placement->SetVerticalAlignment(VAlign_Top);
     Placement->SetPadding(FMargin(0, 56, 0, 0));
-    auto* Lines = WidgetTree->ConstructWidget<UVerticalBox>();
+    auto* Lines = Tree->ConstructWidget<UVerticalBox>();
     Card->SetContent(Lines);
-    auto* Clock = LifeLabel(WidgetTree, TEXT("TXT_SleepTimeRange"), FText::GetEmpty(), 30);
-    auto* Duration = LifeLabel(WidgetTree, TEXT("TXT_SleepDuration"), FText::GetEmpty(), 16);
-    auto* Recovery = LifeLabel(WidgetTree, TEXT("TXT_SleepRecovery"), FText::GetEmpty(), 18);
+    auto* Clock = LifeLabel(Tree, TEXT("TXT_SleepTimeRange"), FText::GetEmpty(), 30);
+    auto* Duration = LifeLabel(Tree, TEXT("TXT_SleepDuration"), FText::GetEmpty(), 16);
+    auto* Recovery = LifeLabel(Tree, TEXT("TXT_SleepRecovery"), FText::GetEmpty(), 18);
     for (auto* Label : {Clock, Duration, Recovery})
     {
         Label->SetJustification(ETextJustify::Center);
@@ -86,12 +85,15 @@ void UICSleepSummaryWidget::NativeOnInitialized()
     Clock->SetFont(ICFrontendLayout::Font(30, true));
     Duration->SetColorAndOpacity(FLinearColor(.74f, .82f, .90f));
     Recovery->SetColorAndOpacity(FLinearColor(.56f, .89f, .74f));
-    SetVisibility(ESlateVisibility::HitTestInvisible);
 }
+
+void UICSleepSummaryWidget::NativeOnInitialized()
+{Super::NativeOnInitialized();SetVisibility(ESlateVisibility::HitTestInvisible);}
 
 UICSleepSummaryWidget* UICSleepSummaryWidget::Show(AICPlayerController& Player, const FICSleepSummary& Summary)
 {
-    auto* Widget = CreateWidget<UICSleepSummaryWidget>(&Player, StaticClass());
+    auto* Type=LoadClass<UICSleepSummaryWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_SleepSummary.WBP_IC_SleepSummary_C"));
+    auto* Widget = Type?CreateWidget<UICSleepSummaryWidget>(&Player, Type):nullptr;
     if (!Widget) return nullptr;
     const auto TimeOfDay = [](double GameMinute)
     {

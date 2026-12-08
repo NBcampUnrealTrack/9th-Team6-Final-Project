@@ -46,7 +46,7 @@ bool FICSavePreviewCheck::RunTest(const FString& Parameters)
     Info.Clock.PlaySecond=0;TestEqual(TEXT("Initial play duration"),ICSavePreviewUI::PlayTime(Info).ToString(),FString(TEXT("00:00:00")));
     Info.Clock.PlaySecond=3661.9;TestEqual(TEXT("Play duration uses cumulative hours minutes seconds"),ICSavePreviewUI::PlayTime(Info).ToString(),FString(TEXT("01:01:01")));
     Info.Clock.GameMinute=1445;TestEqual(TEXT("Sleeping does not change displayed play duration"),ICSavePreviewUI::PlayTime(Info).ToString(),FString(TEXT("01:01:01")));
-    Info.Preview.Location=TEXT("L_TestMap");TestEqual(TEXT("Temporary location is always region one"),ICSavePreviewUI::Location(Info).ToString(),FString(TEXT("지역 1")));
+    Info.Preview.Location=TEXT("L_TestMap");TestTrue(TEXT("Unreliable legacy preview location is not displayed"),ICSavePreviewUI::Location(Info).IsEmpty());
     const FString Summary=ICSavePreviewUI::Summary(Info).ToString();
     TestTrue(TEXT("Slot labels both play time and save time"),Summary.Contains(TEXT("플레이 시간 01:01:01"))&&Summary.Contains(TEXT("저장 시간 ")));
     Info.bUsesBackup=true;TestTrue(TEXT("Backup preview identifies restored clock"),!ICSavePreviewUI::Recovery(Info).IsEmpty());return !HasAnyErrors();

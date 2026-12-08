@@ -131,10 +131,24 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICFishingStateCheck,"IC.Life.Fishing.StateGate
 bool FICFishingStateCheck::RunTest(const FString&)
 {
     ICFishingChecks::FSession F;FICDefinitionResult R;
-    const auto* Point=F.GI->GetSubsystem<UICDefinitionSubsystem>()->Find<FICFishingPointRow>(TEXT("FPT_R01_RANDOM_001"),R);
+    const auto* Definitions=F.GI->GetSubsystem<UICDefinitionSubsystem>();
+    const auto* Point=Definitions->Find<FICFishingPointRow>(TEXT("FPT_WATER_R01_A"),R);
     if(!TestNotNull(TEXT("Fishing definition"),Point))return false;
-    auto* Zone=F.World->SpawnActor<AICLifeActor>(Point->PointActorClass.LoadSynchronous(),FVector(600,0,60),FRotator::ZeroRotator);
+    auto* Zone=F.World->SpawnActor<AICFishingWaterArea>(Point->PointActorClass.LoadSynchronous(),FVector(600,0,60),FRotator::ZeroRotator);
     if(!TestNotNull(TEXT("Fishing zone"),Zone))return false;
+    Zone->DefinitionID=Point->ID;
+    auto& Patch=Zone->Patches.AddDefaulted_GetRef();
+    Patch.Outline={{450,-150},{750,-150},{750,150},{450,150}};
+    Patch.SurfaceHeight=60.;
+    Patch.bClipToLandscape=false;
+    const auto FishCount=[&]()
+    {
+        int32 Count=0;
+        for(const auto& Selection:Point->FishSelections)
+            if(const auto* Fish=Definitions->Find<FICFishRow>(Selection.FishID,R))
+                Count+=F.Pawn->Inventory->CountItem(Fish->ItemID);
+        return Count;
+    };
     FVector Landing,Normal;Zone->GetFishingSurface(Landing,Normal);
     auto* ASC=F.Pawn->GetICAbilitySystem();
     ASC->SetLooseGameplayTagCount(ICTags::Staggered,1);
@@ -148,7 +162,7 @@ bool FICFishingStateCheck::RunTest(const FString&)
     TestFalse(TEXT("Combat cancels before reward"),F.Gather->IsGathering());
     TestFalse(TEXT("Work state is released"),F.Pawn->LifeActions->IsWorking());
     TestNull(TEXT("Fishing line is removed"),F.Pawn->LifeActions->GetFishingLine());
-    TestEqual(TEXT("Interrupted cast gives no reward"),F.FishCount(),0);
+    TestEqual(TEXT("Interrupted cast gives no reward"),FishCount(),0);
     ASC->ResetExecutionForLoad();
     if(!TestTrue(TEXT("Can restart after cleanup"),F.Gather->StartFishing(Zone,F.PC,Landing)))return false;
     F.GI->GetSubsystem<UICWorldStateSubsystem>()->OnCombatDamageReceived.Broadcast(F.Pawn,1.f);
@@ -157,7 +171,7 @@ bool FICFishingStateCheck::RunTest(const FString&)
     if(!TestTrue(TEXT("Restart before death check"),F.Gather->StartFishing(Zone,F.PC,Landing)))return false;
     ASC->ChangeResource(TEXT("HP"),-100000);F.Step(20);
     TestFalse(TEXT("Zero HP cancels without waiting for controller death flag"),F.Gather->IsGathering());
-    TestEqual(TEXT("Death gives no reward"),F.FishCount(),0);
+    TestEqual(TEXT("Death gives no reward"),FishCount(),0);
     return !HasAnyErrors();
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICHiddenFishingRegionsCheck,"IC.Life.Fishing.HiddenAndMultipleRegions",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)

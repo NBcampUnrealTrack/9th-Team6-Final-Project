@@ -5,6 +5,8 @@
 #include "ICQuickSlotsWidget.generated.h"
 
 class UICWorldStateSubsystem;
+class UTexture2D;
+struct FICItemRow;
 
 UCLASS(Blueprintable)
 class ISEKAICLASS_API UICQuickSlotsWidget : public UUserWidget
@@ -12,6 +14,7 @@ class ISEKAICLASS_API UICQuickSlotsWidget : public UUserWidget
     GENERATED_BODY()
 public:
     UFUNCTION(BlueprintCallable, Category="QuickSlots") void RefreshQuickSlots();
+    static UTexture2D* ResolveHUDIcon(const FICItemRow* Item);
 protected:
     virtual void NativeOnInitialized() override;
     virtual void NativePreConstruct() override;
