@@ -182,6 +182,7 @@ bool ABossRoomEntranceSequence::StartIntro()
 {
     if (!HasActorBegunPlay() || !bIntroReady || bIntroStarted) return false;
     bIntroStarted = true;
+    if (auto* Boss = Cast<AFinalBossCharacter>(EncounterBoss)) Boss->PrewarmEffects();
     UpdateSequence();
     SetActorTickEnabled(true);
     OnSequenceStarted.Broadcast();

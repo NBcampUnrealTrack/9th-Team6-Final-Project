@@ -776,7 +776,10 @@ bool UICAbilitySystemComponent::EmitHit(int32 Index,bool ContinueTrace)
     else for(TActorIterator<AICCharacterBase> It(GetWorld());It;++It)
     {
         AICCharacterBase* T=*It;auto* ASC=T->GetICAbilitySystem();if(!ASC)continue;
-        const bool FriendlyArea=RequestedAction==TEXT("Skill")&&(Skill.TargetRules.Target==EICCombatTarget::LivingParty||Skill.TargetRules.Target==EICCombatTarget::PartyMember||Skill.TargetRules.Target==EICCombatTarget::Self);
+        // 자기 대상 스킬(돌진 등)에 들어 있는 피해 판정은 아군이 아니라 적을 맞힌다.
+        FICDefinitionResult HitLookup;const auto* HitEffect=Definitions()?Definitions()->Find<FICSkillEffectRow>(Hit->EffectID,HitLookup):nullptr;
+        const bool bDamageHit=HitEffect&&HitEffect->Kind==EICSkillEffectKind::Damage;
+        const bool FriendlyArea=RequestedAction==TEXT("Skill")&&!bDamageHit&&(Skill.TargetRules.Target==EICCombatTarget::LivingParty||Skill.TargetRules.Target==EICCombatTarget::PartyMember||Skill.TargetRules.Target==EICCombatTarget::Self);
         if(FriendlyArea)
         {if(C->IsHostileTo(T)||!ASC->IsAlive()||(T==C&&!Skill.TargetRules.bAllowCaster&&Skill.TargetRules.Target!=EICCombatTarget::Self)
             ||(ASC->Runtime.Kind!=EICCharacterKind::Player&&ASC->Runtime.PartySlot<0))continue;}

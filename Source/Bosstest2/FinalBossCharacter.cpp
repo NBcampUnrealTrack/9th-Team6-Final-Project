@@ -26,6 +26,7 @@
 #include "Navigation/PathFollowingComponent.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Animation/AnimInstance.h"
+#include "Combat/GAS/ICAbilitySystemComponent.h"
 
 AFinalBossCharacter::AFinalBossCharacter()
 {
@@ -81,14 +82,43 @@ void AFinalBossCharacter::CompleteRoomReveal()
     RefreshGASProtection();
 }
 
+void AFinalBossCharacter::PrewarmEffects()
+{
+    if(bEffectsPrewarmed || !LoadedPhases || !GetWorld()) return;
+    bEffectsPrewarmed=true;
+    TSet<UNiagaraSystem*> NiagaraSystems;TSet<UParticleSystem*> CascadeSystems;
+    for(const FFinalBossPhaseDefinition& Phase:LoadedPhases->Phases)
+        for(const FFinalBossAttackPattern& Pattern:Phase.Patterns)
+        {
+            if(Pattern.WindupEffect) NiagaraSystems.Add(Pattern.WindupEffect);
+            if(Pattern.ImpactEffect) CascadeSystems.Add(Pattern.ImpactEffect);
+        }
+    if(LoadedPhases->AwakeningAbsorptionEffect) NiagaraSystems.Add(LoadedPhases->AwakeningAbsorptionEffect);
+    if(LoadedPhases->AwakeningEffect) CascadeSystems.Add(LoadedPhases->AwakeningEffect);
+    if(LoadedPhases->ResurrectionSmokeEffect) CascadeSystems.Add(LoadedPhases->ResurrectionSmokeEffect);
+    // 보스 발밑에 아주 작게 띄웠다가 바로 지운다. 연출 중(조명 꺼짐)이라 눈에 띄지 않는다.
+    const FVector Location=GetActorLocation()-FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight()-5.f);
+    TArray<TWeakObjectPtr<USceneComponent>> Warmups;
+    for(UNiagaraSystem* System:NiagaraSystems)
+        if(UNiagaraComponent* Effect=UNiagaraFunctionLibrary::SpawnSystemAtLocation(this,System,Location,FRotator::ZeroRotator,FVector(0.02f),true,true,ENCPoolMethod::None,true))
+        { Effect->SetCastShadow(false);Warmups.Add(Effect); }
+    for(UParticleSystem* System:CascadeSystems)
+        if(UParticleSystemComponent* Effect=UGameplayStatics::SpawnEmitterAtLocation(GetWorld(),System,Location,FRotator::ZeroRotator,FVector(0.02f),true))
+        { Effect->SetCastShadow(false);Warmups.Add(Effect); }
+    FTimerHandle Cleanup;
+    GetWorldTimerManager().SetTimer(Cleanup,FTimerDelegate::CreateWeakLambda(this,[Warmups]()
+    { for(const TWeakObjectPtr<USceneComponent>& Effect:Warmups) if(Effect.IsValid()) Effect->DestroyComponent(); }),0.6f,false);
+    UE_LOG(LogTemp,Display,TEXT("Final boss prewarmed %d Niagara / %d Cascade effects"),NiagaraSystems.Num(),CascadeSystems.Num());
+}
+
 void AFinalBossCharacter::ResetForRetry()
 {
     if(IsDead() || !LoadedPhases) return;
     CancelAttackPattern();
     if(bVeilStarted) EndAwakeningVeil();
     RestoreAwakeningCamera();
-    bTransitioning=false;bRestartBrainAfterTransition=false;
-    bDescentPending=false;bDescending=false;bRoomRevealComplete=false;
+    bTransitioning=false;bRestartBrainAfterTransition=false;TransitionHealth=-1.f;
+    bDescentPending=false;bDescending=false;bRoomRevealComplete=false;NextChargeTime=0;
     PhaseIndex=0;WaveIndex=0;ResolvedHits=0;Cooldowns.Reset();PreviousPattern=NAME_None;bAwakenedAppearanceApplied=false;
     // 각성·부활 페이즈에서 바뀐 메시와 머티리얼(무기 숨김 포함)을 원래대로 되돌린다.
     if(OriginalMesh && GetMesh()->GetSkeletalMeshAsset()!=OriginalMesh) GetMesh()->SetSkeletalMesh(OriginalMesh,true);
@@ -100,6 +130,7 @@ void AFinalBossCharacter::ResetForRetry()
         PhaseMaterials.Add(GetMesh()->CreateDynamicMaterialInstance(Index));
     GetMesh()->SetVisibility(true,true);
     ApplyPhaseAppearance();
+    SetPhaseMaxHealth(0);
     RestoreHealthForPhase(MaxHealth);
     TeleportTo(SpawnTransform.GetLocation(),SpawnTransform.Rotator(),false,true);
     GetCharacterMovement()->StopMovementImmediately();
@@ -230,13 +261,14 @@ float AFinalBossCharacter::TakeDamage(float Amount,const FDamageEvent& Event,ACo
 
 void AFinalBossCharacter::OnCombatHealthChanged(float Previous,float Health)
 {
+    // 전환 중 들어온 피해는 무시하고, 전환을 시작할 때 정한 HP로 되돌린다(직전 값으로 되돌리면 채운 HP가 덮어씌워진다).
     if(bTransitioning || !CanBeDamaged())
-    { RestoreHealthForPhase(Previous);return; }
+    { RestoreHealthForPhase(bTransitioning && TransitionHealth>0.f ? TransitionHealth : Previous);return; }
     if(PhaseIndex==0 && LoadedPhases && LoadedPhases->Phases.IsValidIndex(1))
     {
-        const float Threshold=PhaseTwoEnterHealth>0.f ? FMath::Min(PhaseTwoEnterHealth,MaxHealth) : MaxHealth*LoadedPhases->Phases[1].EnterHealthFraction;
-        if(Health<=Threshold)
-        { RestoreHealthForPhase(Threshold);BeginPhaseTransition(1);return; }
+        const float Threshold=PhaseTwoEnterHealth>0.f ? FMath::Min(PhaseTwoEnterHealth,MaxHealth)
+            : PhaseTwoEnterFraction>0.f ? MaxHealth*PhaseTwoEnterFraction : MaxHealth*LoadedPhases->Phases[1].EnterHealthFraction;
+        if(Health<=Threshold) { BeginAwakeningFromPhaseOne();return; }
     }
     if(Health<=0)
     {
@@ -244,9 +276,139 @@ void AFinalBossCharacter::OnCombatHealthChanged(float Previous,float Health)
     }
 }
 
+void AFinalBossCharacter::BeginAwakeningFromPhaseOne()
+{
+    if(bTransitioning || PhaseIndex!=0) return;
+    // 1페이즈 HP가 기준 이하(한 방에 0이 된 경우 포함)면 죽지 않고 각성한다. 2페이즈는 새 HP로 시작한다.
+    SetPhaseMaxHealth(1);
+    TransitionHealth=PhaseTwoStartHealth>0.f ? FMath::Min(PhaseTwoStartHealth,MaxHealth) : MaxHealth;
+    RestoreHealthForPhase(TransitionHealth);
+    BeginPhaseTransition(1);
+    UE_LOG(LogTemp,Display,TEXT("Final boss awakening: phase 2 starts with HP %.0f"),TransitionHealth);
+}
+
+void AFinalBossCharacter::SetPhaseMaxHealth(int32 Index)
+{
+    const float Values[3]={Phase1MaxHealth,Phase2MaxHealth,Phase3MaxHealth};
+    const float NewMax=Values[FMath::Clamp(Index,0,2)];
+    if(NewMax<=0.f) return;
+    MaxHealth=NewMax;
+    if(!AbilitySystem) return;
+    TGuardValue<bool> Guard(bSyncingCombatHealth,true);
+    FICCharacterState State=AbilitySystem->Capture();
+    if(FMath::IsNearlyEqual(State.MaxHP,NewMax)) return;
+    // 몬스터의 GAS 최대 HP는 전투 기본값(MonsterBase)에서 다시 계산되므로 그 값도 함께 바꾼다.
+    AbilitySystem->SetCombatBase(NewMax,AbilitySystem->Stat(EICStat::MaxMP),AbilitySystem->Stat(EICStat::PhysicalAttack),
+        AbilitySystem->Stat(EICStat::MagicAttack),AbilitySystem->Stat(EICStat::Defense),AbilitySystem->Stat(EICStat::MoveSpeed),
+        AbilitySystem->Stat(EICStat::AttackSpeed),AbilitySystem->Stat(EICStat::CriticalChance),AbilitySystem->Stat(EICStat::CriticalMultiplier));
+    State.MaxHP=NewMax;State.HP=FMath::Min(State.HP,NewMax);
+    if(!AbilitySystem->Restore(State))
+    {
+        UE_LOG(LogTemp,Warning,TEXT("Final boss phase %d max HP %.0f could not be applied to GAS"),Index+1,NewMax);
+    }
+    else
+    {
+        UE_LOG(LogTemp,Display,TEXT("Final boss phase %d max HP %.0f"),Index+1,NewMax);
+    }
+}
+
+void AFinalBossCharacter::CompleteCombatDefeat()
+{
+    if(IsDead()) return;
+    Super::CompleteCombatDefeat();
+    // 공용 몬스터 사망 처리와 기본 보스 처리가 짧은 수명을 걸어 시체가 바로 사라지므로, 연출은 여기서 직접 끝낸다.
+    SetLifeSpan(0.f);
+    float FallSeconds=0.f;
+    bDeathRagdoll=false;
+    USkeletalMeshComponent* Body=GetMesh();
+    if(bRagdollOnDeath && Body && Body->GetPhysicsAsset())
+    {
+        // 마지막 자세로 굳지 않게 물리로 축 늘어뜨린다. 캡슐은 끄고 메시만 바닥과 부딪히게 한다.
+        if(UAnimInstance* Anim=Body->GetAnimInstance()) Anim->Montage_Stop(0.f);
+        SetActorEnableCollision(true);
+        GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Body->SetCollisionProfileName(TEXT("Ragdoll"));
+        Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+        Body->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+        Body->SetAllBodiesSimulatePhysics(true);
+        Body->SetSimulatePhysics(true);
+        Body->WakeAllRigidBodies();
+        Body->bBlendPhysics=true;
+        bDeathRagdoll=true;
+        FallSeconds=RagdollSeconds;
+    }
+    else
+    {
+        UAnimSequenceBase* Fall=LoadedPhases && LoadedPhases->DefeatAnimation ? LoadedPhases->DefeatAnimation.Get() : DeathAnimation.Get();
+        if(Fall)
+        {
+            const float Rate=FMath::Max(0.1f,DeathAnimationPlayRate);
+            PlaySequence(Fall,false,Rate,true);
+            FallSeconds=Fall->GetPlayLength()/Rate+CorpseHoldSeconds;
+        }
+    }
+    bDeathSequence=true;bDeathSmokeSpawned=false;
+    DeathSinkStart=GetWorld()->GetTimeSeconds()+FallSeconds;
+    DeathMeshStart=GetMesh()->GetRelativeLocation();
+    DeathSinkDepth=FMath::Max(150.f,GetMesh()->Bounds.BoxExtent.Z*2.2f);
+    if(DeathSlowMotionScale<0.999f && DeathSlowMotionSeconds>0.f)
+    {
+        // 타이머는 느려진 게임 시간으로 흐르므로 실제 시간 길이에 배율을 곱한다.
+        UGameplayStatics::SetGlobalTimeDilation(this,DeathSlowMotionScale);
+        FTimerHandle Restore;
+        GetWorldTimerManager().SetTimer(Restore,FTimerDelegate::CreateWeakLambda(this,[this]()
+        { UGameplayStatics::SetGlobalTimeDilation(this,1.f); }),DeathSlowMotionSeconds*DeathSlowMotionScale,false);
+    }
+    UE_LOG(LogTemp,Display,TEXT("Final boss defeated: %s, vanish after %.1fs"),bDeathRagdoll ? TEXT("ragdoll") : TEXT("fall animation"),FallSeconds);
+}
+
+void AFinalBossCharacter::TickDeathSequence()
+{
+    const double Now=GetWorld()->GetTimeSeconds();
+    if(Now<DeathSinkStart) return;
+    if(!bDeathSmokeSpawned)
+    {
+        bDeathSmokeSpawned=true;
+        if(LoadedPhases && LoadedPhases->ResurrectionSmokeEffect)
+        {
+            // 래그돌이면 캡슐은 제자리라 실제 몸이 쓰러진 위치(메시 경계 중심)에서 연기를 피운다.
+            FVector Feet=GetActorLocation()-FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+            if(bDeathRagdoll) { Feet=GetMesh()->Bounds.Origin;Feet.Z-=GetMesh()->Bounds.BoxExtent.Z; }
+            const float Scale=FMath::Clamp(GetMesh()->Bounds.BoxExtent.Z/200.f,1.f,6.f);
+            if(UParticleSystemComponent* Smoke=UGameplayStatics::SpawnEmitterAtLocation(GetWorld(),LoadedPhases->ResurrectionSmokeEffect,Feet,FRotator::ZeroRotator,FVector(Scale)))
+                Smoke->SetCastShadow(false);
+        }
+    }
+    if(bDeathRagdoll)
+    {
+        // 연기에 가려진 뒤 몸을 숨기고, 연기가 끝날 즈음 제거한다.
+        if(Now>=DeathSinkStart+RagdollVanishDelay)
+        {
+            bDeathSequence=false;
+            GetMesh()->SetSimulatePhysics(false);
+            GetMesh()->SetVisibility(false,true);
+            UGameplayStatics::SetGlobalTimeDilation(this,1.f);
+            SetLifeSpan(2.5f);
+        }
+        return;
+    }
+    const float Alpha=FMath::Clamp(static_cast<float>((Now-DeathSinkStart)/FMath::Max(0.2f,CorpseSinkSeconds)),0.f,1.f);
+    GetMesh()->SetRelativeLocation(DeathMeshStart-FVector(0,0,DeathSinkDepth*FMath::InterpEaseIn(0.f,1.f,Alpha,2.f)));
+    if(Alpha>=1.f)
+    {
+        bDeathSequence=false;
+        UGameplayStatics::SetGlobalTimeDilation(this,1.f);
+        Destroy();
+    }
+}
+
 bool AFinalBossCharacter::HandleHealthDepleted()
 {
-    if(PhaseIndex!=1 || !LoadedPhases || !LoadedPhases->ResurrectedMesh) return false;
+    // GAS가 HP 0을 먼저 처리하는 경우에도 1페이즈에서는 사망 대신 각성으로 보낸다.
+    if(PhaseIndex==0 && LoadedPhases && LoadedPhases->Phases.IsValidIndex(1)) { BeginAwakeningFromPhaseOne();return true; }
+    if(bTransitioning || PhaseIndex!=1 || !LoadedPhases || !LoadedPhases->ResurrectedMesh) return false;
+    SetPhaseMaxHealth(2);
+    TransitionHealth=MaxHealth*LoadedPhases->RevivedHealthFraction;
     BeginPhaseTransition(2);return true;
 }
 
@@ -333,7 +495,7 @@ void AFinalBossCharacter::TickPhaseTransition()
     EndAwakeningVeil();
     RestoreAwakeningCamera();
     UCombatMotionLibrary::StopAction(GetMesh(),0.2f);
-    bTransitioning=false;RefreshGASProtection();GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    bTransitioning=false;TransitionHealth=-1.f;RefreshGASProtection();GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     UpdateLocomotion();
     if(bRestartBrainAfterTransition)
         if(AAIController* AI=Cast<AAIController>(GetController()))
@@ -466,6 +628,7 @@ UNiagaraComponent* AFinalBossCharacter::SpawnAbsorption(UNiagaraSystem* System,c
     Effect->SetVariableFloat(TEXT("User.Particulate ColorBoost"),0.5f);
     // These are presentation components only; all damage remains in the attack timeline.
     Effect->SetCanEverAffectNavigation(false);Effect->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Effect->SetCastShadow(false);
     Effect->Activate(true);
     return Effect;
 }
@@ -493,9 +656,10 @@ void AFinalBossCharacter::StartWindupEffects()
 
 FVector AFinalBossCharacter::GroundEffectLocation(const FVector& Position) const
 {
+    // 바닥(정적 지형)만 찾는다. 위 300cm에서 쏘면 근처 벽·기둥 윗면에 장판이 올라가므로 기준점 바로 위에서 쏜다.
+    // 벽 안쪽에서 시작한 선은 그 벽을 무시하고 아래 바닥에 닿는다.
     FHitResult Hit;FCollisionQueryParams Params(SCENE_QUERY_STAT(BossAttackFXFloor),false,this);
-    if(FinalTarget.IsValid()) Params.AddIgnoredActor(FinalTarget.Get());
-    if(GetWorld()->LineTraceSingleByChannel(Hit,Position+FVector(0,0,300),Position-FVector(0,0,1500),ECC_Visibility,Params))
+    if(GetWorld()->LineTraceSingleByObjectType(Hit,Position+FVector(0,0,40),Position-FVector(0,0,1500),FCollisionObjectQueryParams(ECC_WorldStatic),Params))
         return Hit.ImpactPoint+FVector(0,0,8);
     return Position;
 }
@@ -503,6 +667,9 @@ FVector AFinalBossCharacter::GroundEffectLocation(const FVector& Position) const
 void AFinalBossCharacter::SpawnImpactEffect(const FVector& Position,const FVector& Direction)
 {
     if(!ActiveAttack.ImpactEffect) return;
+    // 다단 패턴(운석·지진·부채꼴)에서 이펙트가 쌓이지 않도록 동시 개수를 제한한다. 판정과는 무관하다.
+    LiveImpactEffects.RemoveAll([](const TWeakObjectPtr<UParticleSystemComponent>& Live){ return !Live.IsValid(); });
+    if(LiveImpactEffects.Num()>=MaxConcurrentImpactEffects) return;
     // A short phase-coloured flare keeps small legacy bursts readable against the dark floor.
     if(UNiagaraComponent* Flare=SpawnAbsorption(ActiveAttack.WindupEffect,GroundEffectLocation(Position)+FVector(0,0,35),110.0f))
     {
@@ -519,6 +686,7 @@ void AFinalBossCharacter::SpawnImpactEffect(const FVector& Position,const FVecto
     UParticleSystemComponent* Effect=UGameplayStatics::SpawnEmitterAtLocation(GetWorld(),ActiveAttack.ImpactEffect,GroundEffectLocation(Position),Direction.Rotation(),FVector(ActiveAttack.ImpactEffectScale),true);
     if(!Effect) return;
     ++SpawnedAttackEffects;Effect->SetCanEverAffectNavigation(false);Effect->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Effect->SetCastShadow(false);LiveImpactEffects.Add(Effect);
     // Source packs can contain looping emitters. Bound every attack burst independently of the pack.
     FTimerHandle Timer;TWeakObjectPtr<UParticleSystemComponent> WeakEffect=Effect;
     GetWorldTimerManager().SetTimer(Timer,FTimerDelegate::CreateWeakLambda(this,[WeakEffect]()
@@ -622,6 +790,7 @@ void AFinalBossCharacter::GatherReadyPatterns(AActor* Target,FName RequestedPatt
 
 bool AFinalBossCharacter::HasReadyAttackPattern(AActor* Target) const
 {
+    if(CanStraightCharge(Target)) return true;
     TArray<const FFinalBossAttackPattern*> Candidates;
     GatherReadyPatterns(Target,NAME_None,Candidates);
     return !Candidates.IsEmpty();
@@ -633,10 +802,114 @@ bool AFinalBossCharacter::IsMeleeExecution(EFinalBossExecution Execution)
         Execution==EFinalBossExecution::Quake || Execution==EFinalBossExecution::Worldbreaker;
 }
 
+const FFinalBossAttackPattern* AFinalBossCharacter::FindChargeTemplate() const
+{
+    if(!Phase()) return nullptr;
+    const FFinalBossAttackPattern* Fallback=nullptr;
+    for(const FFinalBossAttackPattern& Pattern:Phase()->Patterns)
+    {
+        if(!Pattern.Attack.Animation || Pattern.bRangedHarass) continue;
+        if(Pattern.Execution==EFinalBossExecution::LineSlam) return &Pattern;
+        if(!Fallback && Pattern.Execution==EFinalBossExecution::Cleave) Fallback=&Pattern;
+    }
+    return Fallback;
+}
+
+bool AFinalBossCharacter::CanStraightCharge(AActor* Target) const
+{
+    if(!bPhaseOneCharge || PhaseIndex!=0 || IsWaitingForRoomReveal() || IsDead() || bTransitioning || bFinalAttackActive ||
+        bCombatRepositioning || !IsValid(Target) || !GetWorld() || GetWorld()->GetTimeSeconds()<NextChargeTime) return false;
+    const float Distance=FVector::Dist2D(GetActorLocation(),Target->GetActorLocation());
+    return Distance>=ChargeMinDistanceCm && Distance<=ChargeMaxDistanceCm && FindChargeTemplate() && HasClearPath(Target,GetActorLocation());
+}
+
+bool AFinalBossCharacter::StartStraightCharge(AActor* Target)
+{
+    const FFinalBossAttackPattern* Template=FindChargeTemplate();
+    if(!Template || !IsValid(Target)) return false;
+    const double Now=GetWorld()->GetTimeSeconds();
+    FVector Direction=(Target->GetActorLocation()-GetActorLocation()).GetSafeNormal2D();
+    if(Direction.IsNearlyZero()) Direction=GetActorForwardVector().GetSafeNormal2D();
+    // 방향과 길이는 예고 시점에 고정한다. 이후 플레이어를 따라가지 않으므로 옆으로 빠지면 피할 수 있다.
+    float Length=FVector::Dist2D(GetActorLocation(),Target->GetActorLocation())+ChargeOvershootCm;
+    const float Probe=FMath::Max(40.f,GetCapsuleComponent()->GetScaledCapsuleRadius()*0.6f);
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(FinalBossChargeWall),false,this);
+    FHitResult Wall;
+    if(GetWorld()->SweepSingleByObjectType(Wall,GetActorLocation(),GetActorLocation()+Direction*Length,FQuat::Identity,
+        FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionShape::MakeSphere(Probe),Query))
+        Length=FMath::Max(0.f,Wall.Distance-60.f);
+    if(Length<300.f) return false;
+
+    ActiveAttack=*Template;
+    ActiveAttack.Execution=EFinalBossExecution::LineSlam; // 바닥 예고선(레인) 표시를 그대로 쓴다.
+    ActiveAttack.bRangedHarass=false;
+    ActiveAttack.Attack.MinRange=0;ActiveAttack.Attack.MaxRange=Length;ActiveAttack.Attack.ChargeHalfWidth=ChargeHalfWidthCm;
+    ActiveAttack.Attack.Damage*=ChargeDamageMultiplier;
+    ActiveAttack.Attack.DamageDelaySeconds=ChargeWindupSeconds*AttackDelayMultiplier;ActiveAttack.Attack.RecoverySeconds=ChargeRecoverySeconds;
+    ActiveAttack.Attack.DisplayName=NSLOCTEXT("FinalBoss","StraightCharge","Straight Charge");
+    FinalTarget=Target;PreviousPattern=TEXT("StraightCharge");SpawnedAttackEffects=0;
+    Forward=Direction;Origin=GetActorLocation();AreaCenters.Reset();
+    ChargeLengthCm=Length;ChargeTravelledCm=0;
+
+    if(AAIController* AI=Cast<AAIController>(GetController())) AI->StopMovement();
+    GetCharacterMovement()->StopMovementImmediately();GetCharacterMovement()->bOrientRotationToMovement=false;
+    bStraightCharge=true;bChargeDashing=false;
+    bFinalAttackActive=true;bImpactResolved=false;bContinuousActive=false;bFinalAttackHit=false;
+    WaveIndex=0;ResolvedHits=0;FlashUntil=0;++AttackSerial;
+    ImpactTime=Now+ActiveAttack.Attack.DamageDelaySeconds;
+    EndTime=ImpactTime+Length/FMath::Max(100.f,ChargeSpeedCmPerSecond)+ChargeRecoverySeconds;
+    NextChargeTime=Now+ChargeCooldownSeconds;
+    // 예고 동안 공격 모션 앞부분을 천천히 재생해 힘을 모으는 자세를 보여 준다.
+    UAnimSequenceBase* Windup=ActiveAttack.Attack.Animation;
+    PlaySequence(Windup,false,Windup->GetPlayLength()*0.35f/FMath::Max(0.1f,ActiveAttack.Attack.DamageDelaySeconds),true);
+    StartWindupEffects();
+    UE_LOG(LogTemp,Display,TEXT("FinalBoss phase %d started StraightCharge length %.0f"),GetCurrentPhase(),Length);
+    return true;
+}
+
+void AFinalBossCharacter::TickStraightCharge(float DeltaSeconds)
+{
+    const FVector Previous=GetActorLocation();
+    const float Step=FMath::Min(ChargeSpeedCmPerSecond*DeltaSeconds,FMath::Max(0.f,ChargeLengthCm-ChargeTravelledCm));
+    FVector Next=Previous+Forward*Step;
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(FinalBossCharge),false,this);
+    // 계단·경사 높이를 따라간다.
+    const float Half=GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    FHitResult Floor;
+    if(GetWorld()->LineTraceSingleByObjectType(Floor,Next+FVector(0,0,Half),Next-FVector(0,0,Half*3),FCollisionObjectQueryParams(ECC_WorldStatic),Query))
+        Next.Z=Floor.ImpactPoint.Z+Half;
+    // 벽(정적 지형)에 막히면 멈춘다. 플레이어·동료는 밀치지 않고 통과하며 판정만 받는다.
+    FHitResult Wall;
+    const bool bBlocked=GetWorld()->SweepSingleByObjectType(Wall,Previous,Next,FQuat::Identity,FCollisionObjectQueryParams(ECC_WorldStatic),
+        FCollisionShape::MakeSphere(FMath::Max(40.f,GetCapsuleComponent()->GetScaledCapsuleRadius()*0.6f)),Query);
+    if(bBlocked) Next=Wall.Location;
+    SetActorLocation(Next,false);
+    SetActorRotation(Forward.Rotation());
+    ChargeTravelledCm+=FVector::Dist2D(Previous,Next);
+
+    AActor* Target=FinalTarget.Get();
+    if(!bFinalAttackHit && IsValid(Target) && FMath::Abs(Target->GetActorLocation().Z-Next.Z)<350.f)
+    {
+        float Reach=ChargeHalfWidthCm;
+        if(const ACharacter* Character=Cast<ACharacter>(Target)) Reach+=Character->GetCapsuleComponent()->GetScaledCapsuleRadius();
+        const FVector Point=Target->GetActorLocation();
+        if(FVector::DistSquared2D(Point,FMath::ClosestPointOnSegment(Point,Previous,Next))<=Reach*Reach) ApplyAttackDamage(Target);
+    }
+    if(bBlocked || ChargeTravelledCm>=ChargeLengthCm-2.f || Step<=KINDA_SMALL_NUMBER)
+    {
+        bChargeDashing=false;
+        EndTime=GetWorld()->GetTimeSeconds()+ChargeRecoverySeconds;
+        PlaySequence(IdleAnimation,true);
+    }
+}
+
 bool AFinalBossCharacter::TryStartAttackPattern(AActor* Target,FName RequestedPattern)
 {
     TArray<const FFinalBossAttackPattern*> Candidates;
     GatherReadyPatterns(Target,RequestedPattern,Candidates);
+    // 1페이즈 직선 돌격은 패턴 에셋과 별개인 공격이다. 멀리 있으면 고르고, 다른 패턴이 있으면 확률로 섞는다.
+    if(RequestedPattern.IsNone() && CanStraightCharge(Target) &&
+        (Candidates.IsEmpty() || FMath::FRand()<ChargeChanceWithOtherPatterns) && StartStraightCharge(Target)) return true;
     if(Candidates.IsEmpty()) return false;
     const double Now=GetWorld()->GetTimeSeconds();
     float Total=0;
@@ -652,6 +925,17 @@ bool AFinalBossCharacter::TryStartAttackPattern(AActor* Target,FName RequestedPa
     // 근접 패턴은 피할 시간을 주기 위해 선딜레이를 늘린다(복사본만 수정, 에셋 값은 그대로).
     if(IsMeleeExecution(ActiveAttack.Execution) && !ActiveAttack.bRangedHarass)
         ActiveAttack.Attack.DamageDelaySeconds+=MeleeWindupExtraSeconds;
+    ActiveAttack.Attack.DamageDelaySeconds*=AttackDelayMultiplier;
+    if(PhaseIndex==2)
+    {
+        // 3페이즈 완화(복사본만 수정, 패턴 에셋 값은 그대로).
+        ActiveAttack.Attack.DamageDelaySeconds*=Phase3WindupMultiplier;
+        ActiveAttack.Attack.CooldownSeconds*=Phase3CooldownMultiplier;
+        ActiveAttack.ActiveSeconds*=Phase3ActiveSlowdown;
+        ActiveAttack.RingHalfWidth*=Phase3RingWidthMultiplier;
+        ActiveAttack.PulseInterval*=Phase3MeteorIntervalMultiplier;
+        ActiveAttack.PulseCount=FMath::Max(1,ActiveAttack.PulseCount-Phase3MeteorPulseReduction);
+    }
     Forward=(Target->GetActorLocation()-GetActorLocation()).GetSafeNormal2D();
     if(Forward.IsNearlyZero()) Forward=GetActorForwardVector();
     Origin=GetActorLocation();AreaCenters.Reset();
@@ -685,6 +969,14 @@ void AFinalBossCharacter::Tick(float DeltaSeconds)
 {
     RefreshGASProtection();
     ACharacter::Tick(DeltaSeconds);
+    // 1페이즈 최대 HP 적용. DT 초기화가 GAS 최대 HP를 덮어쓰므로 초기화 직후 한 번 더 적용한다.
+    if(!bPhaseHealthReady || (!bPhaseHealthAfterInit && HasInitializedEnemy()))
+    {
+        bPhaseHealthReady=true;bPhaseHealthAfterInit=HasInitializedEnemy();
+        if(PhaseIndex==0 && !bTransitioning && !IsDead()) { SetPhaseMaxHealth(0);RestoreHealthForPhase(MaxHealth); }
+    }
+    // 최종 보스 크기는 DT_IC_Monster의 Visual Scale Multiplier(일반 몬스터 키 160cm 기준 배율)로 정한다.
+    if(bDeathSequence) { TickDeathSequence();return; }
     if(IsDead() || IsWaitingForRoomReveal()) return;
     if(bDescentPending) BeginDescent();
     if(bDescending) { TickDescent(DeltaSeconds);return; }
@@ -698,8 +990,9 @@ void AFinalBossCharacter::Tick(float DeltaSeconds)
         SetActorRotation(FMath::RInterpTo(GetActorRotation(),PreparedFacing.Rotation(),DeltaSeconds,14));
     }
     if(!bImpactResolved && Now>=ImpactTime) ResolveImpact();
+    if(bChargeDashing) TickStraightCharge(DeltaSeconds);
     if(bContinuousActive) TickActiveAttack(DeltaSeconds);
-    if(bImpactResolved && !bContinuousActive && Now>=EndTime) FinishFinalAttack();
+    if(bImpactResolved && !bContinuousActive && !bChargeDashing && Now>=EndTime) FinishFinalAttack();
 }
 
 bool AFinalBossCharacter::HasClearPath(AActor* Target,const FVector& From) const
@@ -751,6 +1044,14 @@ void AFinalBossCharacter::ResolveImpact()
 {
     const double Now=GetWorld()->GetTimeSeconds();
     bImpactResolved=true;FlashUntil=Now+0.18;LastImpactOrigin=Origin;
+    if(bStraightCharge)
+    {
+        // 선딜레이가 끝나면 예고선을 따라 달려 나간다. 판정은 이동 중에 처리한다.
+        StopWindupEffects(true);
+        bChargeDashing=true;
+        PlaySequence(MoveAnimation,true,1.8f);
+        return;
+    }
     // Charging markers must end at impact; the pack's long-lived core can otherwise look like a live mine.
     StopWindupEffects(true);
     SpawnAttackImpactEffects();
@@ -784,7 +1085,7 @@ void AFinalBossCharacter::ResolveImpact()
     if(ActiveAttack.Execution==EFinalBossExecution::MeteorRain && ++WaveIndex<FMath::Max(1,ActiveAttack.PulseCount) && IsValid(Target))
     {
         Origin=Target->GetActorLocation();AreaCenters.Reset();AreaCenters.Add(Origin);
-        ImpactTime=Now+FMath::Max(0.2f,ActiveAttack.PulseInterval);bImpactResolved=false;
+        ImpactTime=Now+FMath::Max(0.2f,ActiveAttack.PulseInterval*AttackDelayMultiplier);bImpactResolved=false;
         EndTime=ImpactTime+ActiveAttack.Attack.RecoverySeconds;
         StartWindupEffects();
     }
@@ -850,7 +1151,7 @@ bool AFinalBossCharacter::ResolveBoltHit(AActor* Target,float Damage,int32 Seria
 void AFinalBossCharacter::FinishFinalAttack()
 {
     StopWindupEffects(true);
-    bFinalAttackActive=false;bContinuousActive=false;FinalTarget.Reset();
+    bFinalAttackActive=false;bContinuousActive=false;bStraightCharge=false;bChargeDashing=false;FinalTarget.Reset();
     GetCharacterMovement()->bOrientRotationToMovement=true;UpdateLocomotion();
 }
 
@@ -906,7 +1207,7 @@ void AFinalBossCharacter::CancelAttackPattern()
     UCombatMotionLibrary::StopAction(GetMesh(),0.14f);
     StopCombatReposition();
     StopWindupEffects(true);
-    bFinalAttackActive=false;bContinuousActive=false;bImpactResolved=false;FinalTarget.Reset();
+    bFinalAttackActive=false;bContinuousActive=false;bImpactResolved=false;bStraightCharge=false;bChargeDashing=false;FinalTarget.Reset();
     ++AttackSerial;
     for(const TWeakObjectPtr<AFinalBossSoulBolt>& Bolt:LiveBolts) if(Bolt.IsValid()) Bolt->Destroy();
     LiveBolts.Reset();
@@ -1027,6 +1328,8 @@ TArray<FMonsterCombatDisplayState> AFinalBossCharacter::MakeLaneTelegraphs() con
 
 void AFinalBossCharacter::EndPlay(const EEndPlayReason::Type Reason)
 {
+    // 사망 슬로 모션 중에 맵을 나가도 시간 배율이 남지 않게 되돌린다.
+    if(bDeathSequence || IsDead()) UGameplayStatics::SetGlobalTimeDilation(this,1.f);
     StopWindupEffects(true);
     EndAwakeningVeil();
     RestoreAwakeningCamera();

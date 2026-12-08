@@ -27,6 +27,7 @@ ASemiBossCharacter::ASemiBossCharacter()
     GetMesh()->SetRelativeRotation(FRotator(0,-90,0));
     GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
     CombatDisplay = CreateDefaultSubobject<UMonsterCombatDisplayComponent>(TEXT("CombatDisplay"));
+    CombatDisplay->bShowStatusText = false; // 상태 확인용 머리 위 글씨는 끄고 바닥 범위 표시만 남긴다.
     PatternSetAsset = TSoftObjectPtr<UMonsterPatternSet>(FSoftObjectPath(TEXT("/Game/BossTest/Combat/DA_SemiBossPatterns.DA_SemiBossPatterns")));
     static ConstructorHelpers::FObjectFinder<USkeletalMesh> MeshAsset(TEXT("/Game/ParagonSevarog/Characters/Heroes/Sevarog/Meshes/Sevarog.Sevarog"));
     if (MeshAsset.Succeeded()) GetMesh()->SetSkeletalMesh(MeshAsset.Object);
@@ -46,6 +47,8 @@ void ASemiBossCharacter::SyncAfterEnemyInitialized()
     MaxHealth=AbilitySystem->Capture().MaxHP;
     CurrentHealth=AbilitySystem->Capture().HP;
     HomeLocation=GetActorLocation();
+    UE_LOG(LogTemp,Display,TEXT("[Boss] %s enemy init mesh scale %s -> %s"),*GetName(),
+        *GetMesh()->GetRelativeScale3D().ToString(),*AuthoredMeshTransform.GetScale3D().ToString());
     GetMesh()->SetRelativeTransform(AuthoredMeshTransform);
     GetCharacterMovement()->bUseControllerDesiredRotation=false;
     GetCharacterMovement()->bOrientRotationToMovement=true;
@@ -55,9 +58,24 @@ void ASemiBossCharacter::SyncAfterEnemyInitialized()
     RefreshGASProtection();
 }
 
+void ASemiBossCharacter::PostInitializeComponents()
+{
+    Super::PostInitializeComponents();
+    // 공용 몬스터 초기화가 메시를 줄이기 전에 보스 원래 메시 크기를 기억한다.
+    // 레벨에 배치된 인스턴스는 에디터 도구·초기화로 이미 줄어든 값이 저장돼 있을 수 있어서 블루프린트 기본값을 기준으로 삼는다.
+    AuthoredMeshTransform=GetMesh()->GetRelativeTransform();
+    if(const ASemiBossCharacter* Defaults=GetClass()->GetDefaultObject<ASemiBossCharacter>(); Defaults && Defaults!=this && Defaults->GetMesh())
+    {
+        const FTransform ClassTransform=Defaults->GetMesh()->GetRelativeTransform();
+        if(!ClassTransform.GetScale3D().Equals(AuthoredMeshTransform.GetScale3D(),0.01f))
+            UE_LOG(LogTemp,Warning,TEXT("[Boss] %s placed mesh scale %s differs from blueprint %s; using blueprint"),*GetName(),
+                *AuthoredMeshTransform.GetScale3D().ToString(),*ClassTransform.GetScale3D().ToString());
+        AuthoredMeshTransform=ClassTransform;
+    }
+}
+
 void ASemiBossCharacter::BeginPlay()
 {
-    AuthoredMeshTransform=GetMesh()->GetRelativeTransform();
     Super::BeginPlay();
     HomeLocation=GetActorLocation();
     Tags.AddUnique(TEXT("IC.Enemy"));
@@ -163,10 +181,34 @@ bool ASemiBossCharacter::TryStartAttackPattern(AActor* Target,FName RequestedPat
     return true;
 }
 
+void ASemiBossCharacter::TickEnemySync(bool bFullSync)
+{
+    if(!bEnemySyncDone && HasInitializedEnemy())
+    {
+        if(bFullSync) SyncAfterEnemyInitialized();
+        else
+        {
+            // 최종 보스는 자체 등장 연출·체력 흐름을 쓰므로 메시 크기만 되돌린다.
+            bEnemySyncDone=true;
+            UE_LOG(LogTemp,Display,TEXT("[Boss] %s enemy init mesh scale %s -> %s"),*GetName(),
+                *GetMesh()->GetRelativeScale3D().ToString(),*AuthoredMeshTransform.GetScale3D().ToString());
+            GetMesh()->SetRelativeTransform(AuthoredMeshTransform);
+        }
+    }
+    // 공용 몬스터 초기화(재스폰·리셋 포함)는 메시를 일반 몬스터 키로 줄여 버린다.
+    // 보스는 배치할 때의 메시 크기·위치를 유지해야 하므로 바뀌면 즉시 되돌린다.
+    else if(bEnemySyncDone && !GetMesh()->GetRelativeScale3D().Equals(AuthoredMeshTransform.GetScale3D(),0.01f))
+    {
+        UE_LOG(LogTemp,Warning,TEXT("[Boss] %s mesh scale %s -> restore %s"),*GetName(),
+            *GetMesh()->GetRelativeScale3D().ToString(),*AuthoredMeshTransform.GetScale3D().ToString());
+        GetMesh()->SetRelativeTransform(AuthoredMeshTransform);
+    }
+}
+
 void ASemiBossCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if(!bEnemySyncDone && HasInitializedEnemy()) SyncAfterEnemyInitialized();
+    TickEnemySync();
     if (bDead) return;
     if (!bAttackActive) { UpdateLocomotion(); return; }
     const double Now=GetWorld()->GetTimeSeconds();

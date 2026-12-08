@@ -107,18 +107,40 @@ void UMonsterCombatDisplayComponent::TickComponent(float DeltaTime, ELevelTick T
         const FVector Location = DrawState.bUseFixedCenter ? DrawState.Center : Owner->GetActorLocation();
         FHitResult GroundHit;
         FCollisionQueryParams Params(SCENE_QUERY_STAT(MonsterAttackRange), false, Owner);
-        const bool bFoundGround = World->LineTraceSingleByChannel(GroundHit, Location,
-            Location - FVector(0, 0, 3000), ECC_Visibility, Params);
+        // 바닥(정적 지형)만 본다. 플레이어나 다른 캐릭터 위로 예고 범위가 올라가지 않게 한다.
+        const bool bFoundGround = World->LineTraceSingleByObjectType(GroundHit, Location,
+            Location - FVector(0, 0, 3000), FCollisionObjectQueryParams(ECC_WorldStatic), Params);
         const FVector Center = (bFoundGround ? GroundHit.ImpactPoint : Location) + FVector(0, 0, 6);
         const FVector Forward=DrawState.Facing.GetSafeNormal2D();
         const float Yaw=Forward.Rotation().Yaw;
+        // 예고선을 지점마다 바닥에 붙인다. 높은 단(왕좌 계단 등)에서 시작해도 낮은 바닥 위로는 공중에 뜨지 않고,
+        // 탐색을 기준 높이 조금 위에서 시작하므로 벽 윗면이나 벽면을 타고 올라가지 않는다.
+        const float ProbeTop=Center.Z+100.0f;
+        auto Snap=[&](const FVector& Point)
+        {
+            FHitResult Floor;
+            if (World->LineTraceSingleByObjectType(Floor,FVector(Point.X,Point.Y,ProbeTop),FVector(Point.X,Point.Y,ProbeTop-2500.0f),
+                FCollisionObjectQueryParams(ECC_WorldStatic),Params)) return Floor.ImpactPoint+FVector(0,0,6);
+            return FVector(Point.X,Point.Y,Center.Z);
+        };
+        auto GroundLine=[&](const FVector& A,const FVector& B,const FColor& LineColor,float Thickness)
+        {
+            const int32 Steps=FMath::Clamp(FMath::CeilToInt(FVector::Dist2D(A,B)/75.0f),1,80);
+            FVector Previous=Snap(A);
+            for (int32 Index=1;Index<=Steps;++Index)
+            {
+                const FVector Next=Snap(FMath::Lerp(A,B,static_cast<float>(Index)/Steps));
+                DrawDebugLine(World,Previous,Next,LineColor,false,-1,0,Thickness);
+                Previous=Next;
+            }
+        };
         auto Arc=[&](const FVector& Origin,float Radius,float From,float To,float Thickness=4.0f)
         {
             FVector Previous;
-            for (int32 Index=0;Index<=64;++Index)
+            for (int32 Index=0;Index<=48;++Index)
             {
-                const float Angle=FMath::DegreesToRadians(Yaw+FMath::Lerp(From,To,Index/64.0f));
-                const FVector Point=Origin+FVector(FMath::Cos(Angle),FMath::Sin(Angle),0)*Radius;
+                const float Angle=FMath::DegreesToRadians(Yaw+FMath::Lerp(From,To,Index/48.0f));
+                const FVector Point=Snap(Origin+FVector(FMath::Cos(Angle),FMath::Sin(Angle),0)*Radius);
                 if (Index) DrawDebugLine(World,Previous,Point,RangeColor,false,-1,0,Thickness);
                 Previous=Point;
             }
@@ -127,8 +149,8 @@ void UMonsterCombatDisplayComponent::TickComponent(float DeltaTime, ELevelTick T
         {
             const FVector Right=FVector::CrossProduct(FVector::UpVector,Forward)*DrawState.LaneHalfWidth;
             const FVector End=Center+Forward*DrawState.MaxRange;
-            DrawDebugLine(World,Center+Right,End+Right,RangeColor,false,-1,0,4);
-            DrawDebugLine(World,Center-Right,End-Right,RangeColor,false,-1,0,4);
+            GroundLine(Center+Right,End+Right,RangeColor,4);
+            GroundLine(Center-Right,End-Right,RangeColor,4);
             Arc(Center,DrawState.LaneHalfWidth,90,270);
             Arc(End,DrawState.LaneHalfWidth,-90,90);
         }
@@ -139,13 +161,13 @@ void UMonsterCombatDisplayComponent::TickComponent(float DeltaTime, ELevelTick T
             for (const float Sign:{-1.0f,1.0f})
             {
                 const FVector Edge=Forward.RotateAngleAxis(DrawState.HalfAngleDegrees*Sign,FVector::UpVector);
-                DrawDebugLine(World,Center+Edge*DrawState.MinRange,Center+Edge*DrawState.MaxRange,RangeColor,false,-1,0,4);
+                GroundLine(Center+Edge*DrawState.MinRange,Center+Edge*DrawState.MaxRange,RangeColor,4);
             }
         }
         else
         {
-            DrawDebugCircle(World,Center,DrawState.MaxRange,96,RangeColor,false,-1,0,4,FVector::ForwardVector,FVector::RightVector,false);
-            if (DrawState.MinRange>0) DrawDebugCircle(World,Center,DrawState.MinRange,64,RangeColor,false,-1,0,3,FVector::ForwardVector,FVector::RightVector,false);
+            Arc(Center,DrawState.MaxRange,-180,180,4);
+            if (DrawState.MinRange>0) Arc(Center,DrawState.MinRange,-180,180,3);
         }
 
         // Fill follows the authoritative impact clock; it never advances on a separate UI timer.
@@ -161,7 +183,7 @@ void UMonsterCombatDisplayComponent::TickComponent(float DeltaTime, ELevelTick T
                     const float CapDistance = Along < 0 ? -Along : FMath::Max(0.0f,Along-DrawState.MaxRange);
                     const float HalfSpan = FMath::Sqrt(FMath::Max(0.0f,Width*Width-CapDistance*CapDistance));
                     const FVector Mid = Center + Forward*Along;
-                    DrawDebugLine(World,Mid-Right*HalfSpan,Mid+Right*HalfSpan,RangeColor,false,-1,0,2);
+                    GroundLine(Mid-Right*HalfSpan,Mid+Right*HalfSpan,RangeColor,2);
                 };
                 const float Spacing = FMath::Max(40.0f,(DrawState.MaxRange+2*Width)/24.0f);
                 for (float Along=-Width+Spacing;Along<End;Along+=Spacing) CrossBar(Along);
@@ -181,8 +203,8 @@ void UMonsterCombatDisplayComponent::TickComponent(float DeltaTime, ELevelTick T
     }
 
     if (!StatusText) return;
-    StatusText->SetVisibility(bShowAttackName || bShowCountdown);
-    if (!bShowAttackName && !bShowCountdown) return;
+    StatusText->SetVisibility(bShowStatusText && (bShowAttackName || bShowCountdown));
+    if (!bShowStatusText || (!bShowAttackName && !bShowCountdown)) return;
     FString Label = Stage;
     if (bShowAttackName && CurrentState.Stage != EMonsterCombatStage::Idle && !CurrentState.AttackName.IsEmpty())
     {
