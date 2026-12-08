@@ -356,7 +356,7 @@ bool UICQuestGuideComponent::BuildGuidePath(APawn& Pawn, const FVector& Goal, TA
     UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
     if (!Navigation)
     {
-        if (ICQuestGuideRoads::BuildPath(Pawn, nullptr, nullptr, Pawn.GetNavAgentLocation(), Goal, 0.,
+        if (ICQuestGuideRoads::BuildPath(Pawn, nullptr, nullptr, Pawn.GetNavAgentLocation(), Goal,
             GuideDistance, Points)) return true;
         UE_LOG(LogICWorldState, Verbose, TEXT("[Quest.Guide.NoNavigation] Quest=%s World=%s"),
             *GuidedQuestID.ToString(), *World->GetName());
@@ -383,20 +383,23 @@ bool UICQuestGuideComponent::BuildGuidePath(APawn& Pawn, const FVector& Goal, TA
     if (!bHasStart || !bHasGoal)
     {
         if (ICQuestGuideRoads::BuildPath(Pawn, Navigation, Mesh, bHasStart ? Start.Location : Pawn.GetNavAgentLocation(),
-            bHasGoal ? End.Location : Goal, 0., GuideDistance, Points)) return true;
+            bHasGoal ? End.Location : Goal, GuideDistance, Points)) return true;
         UE_LOG(LogICWorldState, Verbose, TEXT("[Quest.Guide.OffNavMesh] Quest=%s Target=%s Goal=%s"),
             *GuidedQuestID.ToString(), *GuidedTargetKey.ToString(), *Goal.ToCompactString());
         return false;
     }
     UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(World, Start.Location, End.Location, &Pawn);
-    const bool bHasDirectPath = Path && Path->IsValid() && !Path->IsPartial() && Path->PathPoints.Num() >= 2;
-    if (ICQuestGuideRoads::BuildPath(Pawn, Navigation, Mesh, Start.Location, End.Location,
-        bHasDirectPath ? Path->GetPathLength() : 0., GuideDistance, Points)) return true;
-    if (bHasDirectPath)
+    if (Path && Path->IsValid() && !Path->IsPartial() && Path->PathPoints.Num() >= 2)
     {
         Points = Path->PathPoints;
+        UE_LOG(LogICWorldState, VeryVerbose, TEXT("[Quest.Guide.NavMesh] Quest=%s Target=%s Start=%s End=%s Length=%.0f"),
+            *GuidedQuestID.ToString(), *GuidedTargetKey.ToString(), *Start.Location.ToCompactString(),
+            *End.Location.ToCompactString(), Path->GetPathLength());
+        return true;
     }
-    else if (bBridgeNavigationSteps && Mesh)
+    if (ICQuestGuideRoads::BuildPath(Pawn, Navigation, Mesh, Start.Location, End.Location,
+        GuideDistance, Points)) return true;
+    if (bBridgeNavigationSteps && Mesh)
         ICQuestGuidePath::FindAcrossSteps(*World, *Mesh, Start, End, StepBridgeMaxHorizontalGap,
             GuideHeight, &Pawn, Points);
     if (Points.Num() < 2)

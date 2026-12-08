@@ -1766,6 +1766,19 @@ Y의 단서를 찾기 위해 다음 길을 확인할 때다. 준비가 되면 �
 "{0}
 
 {1}
+{2}
+고유 스킬: {3}","{0}
+
+{1}
+{2}
+Unique Skill: {3}","{0}
+
+{1}
+{2}
+ユニークなスキル: {3}",ICCodexSubsystem.cpp
+"{0}
+
+{1}
 마을 주민","{0}
 
 {1}
@@ -1866,10 +1879,9 @@ Unreadable Save","{0}
 {0} 1개를 선물했습니다.,Gave one {0}.,贈り物1 {0}.,ICNPCBase.cpp
 {0} 1개를 선물했습니다. 호감도 {1},Gave one {0}. Affinity {1},贈り物1 {0}アフィニティ {1},ICNPCBase.cpp
 {0} {1} 이상 필요합니다. (현재 {2}),{0} {1} I need it now. {2}),{0} {1} 今は必要だ。 {2}),ICInventoryEquipment.cpp
-{0} {1} 회복,Restores {1} {0},{0}を{1}回復,ST_IC_UI
 {0} {1}개를 버리겠습니까?,Discard {0} x{1}?,ディスカル {0} x{1}?,ICInventoryMenuWidget.cpp
 {0} · {1}G / 1회,{0} - {1}G per draw,{0} - {1}G ドライブ,ICGachaMachine.cpp
-{0} · {1}초,{0} · {1}s,{0}・{1}秒,ICCharacterStatusWidget.cpp / ST_IC_UI
+{0} · {1}초,{0} · {1}Seconds,{0} · {1}秒間,ICCharacterStatusWidget.cpp
 {0} · 보관 {1}개,{0} · Stored: {1},{0} · 保管数：{1},ST_IC_UI
 {0} · 보관 {1}개 · 보유 {2}/{3},{0} · Stored {1} · Owned {2}/{3},{0} · 保管 {1}個 · 所有 {2}/{3},ST_IC_UI
 {0} · 성장 {1}/{2},{0} - Growth {1}/{2},{0} ・成長 {1}/{2},ST_IC_UI
@@ -1877,9 +1889,7 @@ Unreadable Save","{0}
 {0} · 완료까지 {1}분,{0} · {1} min remaining,{0} · 完了まで{1}分,ST_IC_UI
 {0} · 재생까지 게임시간 {1}분,{0} - Regrows in {1} game minutes,{0} 規則 で {1} ゲーム分,ST_IC_UI
 {0} · 전투불능,{0} · Downed,{0} ■ダウンロード,ICCharacterStatusWidget.cpp
-{0} · 지속,{0} · Permanent,{0}・永続,ST_IC_UI
 {0} · 진행 중,{0} - In Progress,{0} ・進歩,ICGatherProgressWidget.cpp
-{0} · 품질 {1},{0} · Quality {1},{0}・品質 {1},ST_IC_UI
 {0} ×{1} 당첨!,You won {0} x{1}!,あなたは勝ち {0} x{1}!,ICGachaMachine.cpp
 {0} ×{1} 당첨! 가방이 가득 차 바닥에 놓였습니다.,"You won {0} x{1}! The bag was full, so it was placed on the ground.",あなたは勝ち {0} x{1}バッグがいっぱいだったので、地面に置かれた。,ICGachaMachine.cpp
 {0} ×{1} 획득,Received {0} ×{1},{0} ×{1}を入手,ICPetActivitiesWidget.cpp
@@ -1951,10 +1961,10 @@ Every name we called received an answer. Those who arrived first and those who a
 ↑ / ↓ 퀘스트 선택   ·   {Accept} / → 상세 보기   ·   LB / RB 탭 이동   ·   {Back} 닫기,↑ ↓ Quests Choice ·   {Accept} / → View details · LB / RB tab move ·   {Back} Close,↑ ↓ クエスト 選択 ·   {Accept} / → 詳細を見る · LB / RB タブ移動 ·   {Back} 近く,ICQuestMenuWidget.cpp
 가게 문은 닫아도 네 얘기를 들을 시간은 있어. 무슨 일 생기면 언제든 찾아와.,"The door is closed, but you have time to hear what you are talking about.",ドアは閉まっているが、あなたが何を話しているのか聞く時間がある。,ST_IC_Dialogue
 가공 결과물을 재료로 넣는 서로 다른 주방 요리 10종 완성,10 different kitchen cuisines that put the processing results into ingredients complete,加工結果を完全な成分に変える10の異なるキッチン料理,ST_IC_Definitions
-가공할 재료 고르기,Choose an ingredient,加工する材料を選ぶ,ST_IC_UI
 가구,Furniture,家具,ST_IC_UI
 가구 · 비어 있음,Furniture - Empty,家具 - 空き,ICInventoryComponent.cpp / ICNPCContainerActor.cpp
 가구 이동,Moving the furniture.,家具を移動する。,ICPlayerHouseWidget.cpp
+가까운 데선 그렇다. 길에서 떨어진 곳도 살펴봐야 숲 전체가 달라진 건지 알겠구나.,"Nearby it does. We'll have to look off the path, too, to know if the whole forest has changed.",近くではそうだ。道から離れた所も見ないと、森全体が変わったのかは分からんな。,ST_IC_Dialogue
 가까이 있는 정수조합기 또는 사육장과 상호작용해 주세요.,Interact with a nearby synthesizer or breeding pen.,近くの精髄合成器または飼育場を調べてください。,ST_IC_UI
 가난한 이웃에게 외상을 주다 자신의 가게를 잃을 뻔했다.,The poor neighbor was traumatized and almost lost his store.,貧しい隣人がトラウマを起こし、店を失った。,ST_IC_Dialogue
 가는 길과 돌아오는 길을 따로 계산하자. 다른 마을에서 공짜로 얻을 거라고 식량을 빼지는 말고.,Let’s calculate the way to go and the way to return separately. do not take food that you’ll get free from other villages.,行く道と帰る道を別々に計算し、あなたが他の村から自由になる食事を取らないでください。,ST_IC_Definitions / ST_IC_Dialogue
@@ -2466,6 +2476,7 @@ Give up 6 roots by yourself.","同じ戦いの他の記憶
 거친 옹이가지,to the rough.,ローズに。,ST_IC_Definitions
 걱정된다는 말로 동생 결정을 자꾸 미뤘어. 계약 당사자 이름을 둘로 바꿀게.,I am worried that I will change the name of the contract party to two.,契約当事者の名前を2つに変更することを心配しています。,ST_IC_Definitions / ST_IC_Dialogue
 걱정을 목록으로 정리하는 현실적인 성격이며 웃음은 편한 사람 앞에서만 많아진다.,"It is a realistic character that sets concerns into a list, and the laughter is abundant only in front of a comfortable person.",それは、不安をリストに置く現実的なキャラクターであり、笑いは快適な人の前でしか豊かではありません。,ST_IC_Dialogue
+건물,The building,建物,ICMapWidget.cpp
 건설 구역 안의 바닥을 조준하세요.,Fix the floor within the building area.,建物内で床を整える。,ICPlayerHouseWidget.cpp
 건설 부품,Build catalogue,建築カタログ,ST_IC_UI
 건우,Geonu,ゴヌ,ST_IC_Definitions
@@ -2510,13 +2521,12 @@ When the player is injured, he first asks what he wants instead of being angry."
 건조 버섯 · 주방 재료,Dry Fungi · Kitchen Materials,キッチン・コンテンツ・キッチン・コンテンツ・コンテンツ,ST_IC_Definitions
 건조 버섯 달걀죽,Dry Fungi Eggs,乾燥した卵,ST_IC_Definitions
 건조가 끝난 물량만 적을게. 아직 작업 중인 양과 가방에 든 양을 섞지 않으려고.,I will only get the amount of water that is dropped. try not to mix the amount that is still working with the bag.,落ちた水の量だけを手に入れますが、まだバッグで働いている量を混ぜないようにしましょう。,ST_IC_Definitions / ST_IC_Dialogue
-건조대,Drying rack,乾燥台,ST_IC_UI
 건조대 1단계,1st stage.,ステージ1,ST_IC_Definitions
 건조대 1단계 · 건축 보관함에 1개 추가 · 등급 없음 · 판매 불가 · 최대 999개,Stage 1 · Added 1 to the building warehouse · No rating · Unselled · Up to 999,ステージ 1 · 建物倉庫に 1 を追加 · 評価なし · 未登録 · 最大 999 まで,ST_IC_Definitions
 건조대 1단계 · 한 번에 작업 하나 · 여러 작업에는 설비를 여러 개 설치,Stage 1 · One task at a time · Install several installations for multiple tasks,ステージ 1 · 一つのタスク同時に · 複数のタスクのための複数のインストールをインストール,ST_IC_Definitions
 건조대에서 서로 다른 레시피 8종 완성,8 different recipes completed from each other.,お互いに完成した8つのレシピ。,ST_IC_Definitions
 건조대에서 완성된 뒤 받아 와 주세요. 넣은 날과 꺼낸 날을 같이 기록할게요.,Please take it in the drying room and I will record the day and the day you have taken out.,乾燥室に入れて、あなたが取り出した日と日を記録します。,ST_IC_Definitions / ST_IC_Dialogue
-건축,Building,建築,ICCodexMenuWidget.cpp / ICPlayerHouseWidget.cpp / ST_IC_UI
+건축,Construction,建築,ICPlayerHouseWidget.cpp / ST_IC_UI
 건축 관련 건축 숙련 Lv.10 달성,Architecture related architecture skilled Lv.10 achievement,アーキテクチャに関連するアーキテクチャ熟練Lv.10の成果,ST_IC_Definitions
 건축 관련 건축 숙련 Lv.3 달성,Architecture related architecture skilled Lv.3 achievement,アーキテクチャに関連するアーキテクチャ熟練Lv.3の成果,ST_IC_Definitions
 건축 관련 건축 숙련 Lv.6 달성,Architecture related architecture skilled Lv.6 achievement,アーキテクチャに関連するアーキテクチャスキル Lv.6 達成,ST_IC_Definitions
@@ -2629,6 +2639,7 @@ The seventh seventh seventh seventh seventh seventh seventh","剣なしの証人
 겁이 난다는 말 · OFFER,Fear of offer.,オファーの恐怖,ST_IC_Definitions
 겁이 난다는 말 · READY,Fear of Ready.,準備の恐怖,ST_IC_Definitions
 겁이 난다는 말 보상,Reward for fear.,恐れの報酬,ST_IC_Definitions
+겉으로 멀쩡해 보이는 잎도 같이 살펴볼까요?,"Should we check the leaves that look fine from the outside, too?",見た目が無事な葉も、一緒に調べてみますか？,ST_IC_Dialogue
 게임 같다고 웃었는데 네가 다치는 건 하나도 재미없었어. 다음에는 신호부터 맞출게.,"I laughed like a game, but you didn’t have any fun to be injured.",私はゲームのように笑ったが、あなたは傷つくことに何の楽しみもなかった。,ST_IC_Definitions / ST_IC_Dialogue
 게임 렌더링의 초당 프레임 상한입니다. 실제 모니터 주사율은 변경하지 않습니다.,Limit rendered frames per second. This does not change the monitor refresh rate.,1秒あたりのフレームを制限しますが、これはモニターのリフレッシュ速度を変えることはありません。,ICSettingsLayout.cpp
 게임 맵 설정을 확인하세요.,Check the game map settings.,ゲームマップの設定をご覧ください。,ST_IC_UI
@@ -2651,7 +2662,6 @@ The seventh seventh seventh seventh seventh seventh seventh","剣なしの証人
 격자 속박,Gridlock,格子の束縛,ST_IC_Definitions
 결과 정의가 누락되었거나 가방 공간이 부족합니다. 변경하지 않았습니다.,The result definition is missing or the bag is full. Nothing changed.,結果の定義が欠けているか、バッグが満たされているか、何も変わらない。,ST_IC_UI
 결과 정의가 누락되었거나 결과물을 보관할 공간이 없습니다.,The result definition is missing or there is no space for the item.,結果の定義が欠けているか、項目にスペースがないか。,ST_IC_UI
-결과물 받기,Collect results,成果物を受け取る,ST_IC_UI
 결과물을 보관할 공간이 없습니다.,No space for the crafted item.,作られたアイテムにはスペースがない。,ST_IC_UI
 결론부터 말하는 사람이라 무뚝뚝해 보이지만 남의 밭까지 물길을 살핀다.,"The one who speaks from the end, it seems untouched, but the other fields go through the water.",終わりから話す人は、触れないように見えますが、他のフィールドは水を通ります。,ST_IC_Dialogue
 결말이 다른 판본을 나란히 실었어요. 한 사람의 정답보다 오래 살아온 기억을 보여 주고 싶어요.,I want to show you a memory that lives longer than one person's correct answer.,1人の正しい答えよりも長く生きる記憶を示したい。,ST_IC_Definitions / ST_IC_Dialogue
@@ -2774,8 +2784,6 @@ Talk with Sydney.","契約外の回答
 고생하는 사람을 끈기 있는 항구의 풍경이라고 썼어. 그 사람이 바꾸고 싶은 현실은 묻지 않았지.,I wrote that the suffering man was a persistent port landscape. he didn't ask the reality he wanted to change.,私は苦しむ男が持続可能な港の景色だったと書いたが、彼は変えたいという現実を尋ねなかった。,ST_IC_Definitions / ST_IC_Dialogue
 고소한 버섯 보리죽,The accused cabbage.,被告のカバン。,ST_IC_Definitions
 고양이의 발끝,The Cat's Foot,猫の足,ST_IC_Definitions
-고유 스킬 · {0},Signature skill · {0},固有スキル・{0},ST_IC_UI
-고유 스킬 없음,No signature skill,固有スキルなし,ST_IC_UI
 고장 난 물건을 보면 대화를 잊지만 사람과의 약속 시간은 엄격하다.,"When you see the broken things, you forget the conversation, but the time of promise with people is rigorous.",壊れたものを見ると、会話を忘れますが、人との約束の時間は厳しいです。,ST_IC_Dialogue
 고정 부품,fixed parts.,固定部品,ST_IC_Definitions
 고정할 부분과 움직일 부분을 나눠 수리할게요. 무조건 단단하게 붙이면 다음에 고치기 더 어려워져요.,"I’m going to replace the fixed and moving parts. if it is firmly attached, it’s more difficult to fix the next.",私は固定および移動部品を置き換えるつもりです. 固く結びついている場合、次の部品を修正することはより困難です。,ST_IC_Definitions / ST_IC_Dialogue
@@ -2909,7 +2917,6 @@ Talk with Darwin.","固定できる工場です。
 곡창 잎사귀 우편함,Posts of Posts.,郵便物のポスト,ST_IC_Definitions
 곡창 장궁,The Canyon Palace,カニオン宮殿,ST_IC_Definitions
 곧은대 섬유,Direct Fiber,直接繊維,ST_IC_Definitions
-골드 보상 {0} G,Gold reward: {0} G,ゴールド報酬 {0} G,ST_IC_UI
 골드 보유 한도를 넘습니다.,This would exceed the gold limit.,これは金の限界を超えることになる。,ST_IC_UI
 "골드: {0}
 
@@ -2960,7 +2967,7 @@ Talk with Broken.","街の噂。
 공개할 용기 보상,Courage to publish.,出版する勇気。,ST_IC_Definitions
 공개해도 남는 관계,Relationship remains.,関係は残る。,ST_IC_Definitions
 공개해도 남는 관계 보상,Public Relationship Reward.,公共関係の報酬,ST_IC_Definitions
-공격 속도,Attack Speed,攻撃速度,ST_IC_Definitions / ST_IC_UI
+공격 속도,Attack Speed,攻撃速度,ST_IC_Definitions
 공격 속도 +15%; 이동 속도 +10%; 상태 효과 18초; 대상: 반경 12m의 살아 있는 파티원.,Attack Speed +15%; Moving Speed +10%; State Effect 18 seconds; Target: 12m Circuit Live Party Garden.,攻撃スピード +15%; 移動スピード +10%; ステータスエフェクト 18秒; ターゲット: 12m サーキットライブパーティーガーデン。,ST_IC_Definitions
 "공격 속도 +15%; 이동 속도 +10%; 상태 효과 18초; 대상: 반경 12m의 살아 있는 파티원.
 두르넬 호감도 200에서 영구 습득 · MP 22 · 재사용 50초","Attack Speed +15%; Moving Speed +10%; State Effect 18 seconds; Target: 12m Circuit Live Party Garden.
@@ -3024,7 +3031,7 @@ Furnish 6 Furnishers on Your Own.","フィールドの最初の修理
 공방의 라벤더 보상,Revenue of Lavender.,ラベンダーの収入,ST_IC_Definitions
 공방의 분산 설계,Distribution of air.,空気の配布,ST_IC_Definitions
 공방의 분산 설계 보상,Distributed air design reward.,配布された空気デザイン賞。,ST_IC_Definitions
-공백,opened,オープン,ICCharacterCreateWidget.cpp
+공백,opened,オープン,ICCharacterCreateWidget.cpp / ICFrontendLayout.cpp
 공손하게 접힌 지도 도안과 지역의 냄새를 담은 표본을 보관합니다.,Keep a fairly attached map pathway and sample with the smell of the area.,適切に接続された地図パスとサンプルを、その領域の匂いとともに保持します。,ST_IC_Definitions
 공손한 부탁 뒤에 날카로운 판단을 숨기지만 직접 장을 보는 일에는 서툴다.,"It’s hard to hide a sharp judgment behind a gentle request, but it’s hard to see the chapter directly.",柔らかい要請の背後に鋭い判断を隠すのは難しいが、章を直接見るのは難しい。,ST_IC_Dialogue
 공식 추라고 믿었는데 다른 추와 맞지 않아요. 권위 있는 물건과 정확한 물건은 다르네요.,"I think it's a formal trace, but it's not the other trace. it's different from the authoritative things and the exact things.",私はそれが正式な痕跡だと思いますが、それは他の痕跡ではありません。それは権威的なものと正確なものとは異なります。,ST_IC_Definitions / ST_IC_Dialogue
@@ -3486,13 +3493,26 @@ Conversation with Ginger.","ルールを説明するように注意してくだ�
 ジンジャーとの会話。",ST_IC_Definitions
 규칙이 잘못됐을 때 바꿀 방법도 설명해야겠군요.,You need to explain how to change when the rules are wrong.,ルールが間違っているときに変更する方法を説明する必要があります。,ST_IC_Definitions / ST_IC_Dialogue
 그 길을 누가 맡았는지 물으면 다른 얘기를 했어. 두렵다는 말보다 게으르다는 말을 듣는 게 쉬웠나 봐.,"When I asked who took the way, I told someone else, it was easier to hear that it was more ugly than to say that it was fearful.",誰が道を踏み出したかを尋ねると、私は他の人に言った、それは恐ろしいと言うよりも、もっと醜いことを聞くのが簡単だった。,ST_IC_Definitions / ST_IC_Dialogue
+그 둘은 오늘 왔대요. 저는 여기서 세 번이나 겨울을 났는데요.,They say they arrived today. I've already spent three winters here.,二人は今日来たそうです。私はここで冬を三度も越したのに。,ST_IC_Dialogue
+그 말을 먼저 해 줘서 고마워. 누가 나를 데리러 오면 기쁠 거라고만 생각했어.,Thanks for asking me first. I used to think I'd simply be happy if someone came to take me home.,先に聞いてくれてありがとう。誰かが迎えに来たら、ただうれしいだけだと思ってた。,ST_IC_Dialogue
 그 사람도 제 일이 끝날 때를 생각해 줬군요. 그럼 제가 먼저 저녁에 찾아갈게요.,"He also thought when my work was over, and then I'm going to go to the evening first.",彼はまた、仕事が終わったときに考えて、その後、私は最初に夕方に行くつもりです。,ST_IC_Dialogue
+그 사람들의 선택도 기록해 두죠. 돌아갈 수 있는 길을 찾는 일과 모두가 그 길을 택하는 일은 별개니까요.,"We'll record their choices, too. Finding a way home still leaves each person free to decide whether to take it.",その人たちの選択も記録しましょう。帰る道が見つかっても、通るかどうかは一人ひとりが決めることですから。,ST_IC_Dialogue
 그 사람이 맡긴 물건이 아직 있어요. 버리지 않고 보관한 이유를 먼저 들어 주세요.,"There is still something that he has given, let’s not give up and first hear the reason he has stored.",彼が与えたものはまだある、あきらめないで、まず彼が保管した理由を聞きなさい。,ST_IC_Definitions / ST_IC_Dialogue
+그 애들한테 또 기다리라는 말부터 해야 해요?,"Do I have to start by telling them to wait, too?",あの二人にも、また待ってくれと言うところから始めるんですか？,ST_IC_Dialogue
+"그 위치, 나한테도 알려 줘. 다음엔 내가 먼저 꺼내 놓을게.","Show me where they are, too. Next time I'll get one out before you ask.",その場所、俺にも教えて。次は俺が先に出しておくから。,ST_IC_Dialogue
+그 이름을 부르면 어떤 때가 제일 먼저 떠올라요?,What do you remember first when someone calls you by that name?,その名前で呼ばれると、何を真っ先に思い出しますか？,ST_IC_Dialogue
+그 이름이 맞으면 좋겠어요. 그래도 친구들한테는 신호를 찾았다는 말까지만 전할게요.,I hope the names are right. I'll only tell the others that we picked up a signal.,その名前で合っていてほしいです。でもみんなには、信号を見つけたとだけ伝えます。,ST_IC_Dialogue
+그 전에 틀린 숫자가 있으면 바로 짚어 달라고 할게요. 기다리게 했으니 확인할 시간도 드려야죠.,First I'll ask them to stop me if a number is wrong. We've kept them waiting. They deserve time to check it.,その前に、数字が違えばすぐ止めてくださいと伝えます。待っていただいた分、確かめる時間も必要ですから。,ST_IC_Dialogue
+그 정도면 오늘 할 일은 다 했구나. 그 애들한테 내일 아침엔 급히 일어나지 않아도 된다고 전해 줘.,"That's enough for today, then. Tell them there's no need to get up in a hurry tomorrow.",それなら今日の分はもう十分だ。明日の朝は慌てて起きなくてもいいと伝えておくれ。,ST_IC_Dialogue
 그 집에 두고 온 것,I left it in that house.,あの家に残した。,ST_IC_Quest
 그 집에 두고 온 것 · ACTIVE,What I have left in that house · Active,この家に残したもの · アクティブ,ST_IC_Definitions
 그 집에 두고 온 것 · OFFER,What I have left in that house · Offer,この家に残したもの · オファー,ST_IC_Definitions
 그 집에 두고 온 것 · READY,"What I have left at home, read it.",家に残したものは、読んでください。,ST_IC_Definitions
 그 집에 두고 온 것 보상,The reward that he left in the house.,彼が家に残した報酬,ST_IC_Definitions
+그 차이를 이용했다는 말도 장부에 남길 건가요?,Will you put it on the record that you took advantage of that gap?,その違いを利用したことも、帳簿に残すんですか？,ST_IC_Dialogue
+"그것도 적어 둘래. 해야 할 일 말고, 기다릴 때 서로 해 줄 수 있는 일로.","I'll write that down, too. It can go under things we can do for each other when we're waiting.",それも書いておくね。やることの一覧とは別に、待つときお互いにできることとして。,ST_IC_Dialogue
+"그게 좋겠어요. 기다리는 사람에게는 확신을 보태는 말보다, 우리가 아는 범위를 정확히 말하는 편이 낫습니다.","That's best. For someone who's waiting, it's kinder to say exactly what we know than to sound sure when we aren't.",それがいいでしょう。待つ人には、確かさを装うより、分かっている範囲を正直に伝えるほうがいい。,ST_IC_Dialogue
+"그날 밤을 자꾸 떠올리는 건, 당신이 뒤에 남은 사람들을 아직 기억한다는 뜻이겠죠.",Maybe that night keeps coming back because you still remember the people who were left behind.,あの夜を何度も思い出すのは、残された人たちを今も覚えているからでしょうね。,ST_IC_Dialogue
 그날 수레천에는 흙이 거의 없었어요. 농사마을에서 온 수레라고 믿기 어려웠죠.,"That day there was little soil in Surrey, it was hard to believe that Surrey came from the farming village.","That day there was little soil in Surrey, it was hard to believe that Surrey came from the farming village.",ST_IC_Definitions / ST_IC_Dialogue
 그날도 식량은 충분했어. 나눌 시각을 놓쳤지. 준비물과 준비된 사람은 다르다.,That day the food was enough. I missed the view of sharing. prepared and prepared people were different.,その日、食事は十分だったので、私は共有の視点が欠けていました。準備と準備の人々は異なっていました。,ST_IC_Definitions / ST_IC_Dialogue
 그늘 아래의 한 끼,Under the shadow.,影の下で。,ST_IC_Definitions
@@ -3515,10 +3535,29 @@ Conversation with Ginger.","ルールを説明するように注意してくだ�
 그늘덤불 섬유,The Shadow Fiber,影の繊維,ST_IC_Definitions
 그늘자갈 수정,The Shadow Modified,影の変更,ST_IC_Definitions
 그때 저는 빨리 답을 내놓으라고 재촉했어요. 아르델 혼자 내린 결정으로 쓰지는 말아 주세요.,"Then I asked you to answer quickly, don’t ask Ardel to make a decision alone.",その後、私はあなたにすぐに答えようと頼み、アーデルに決断をひとりで行うことを求めないでください。,ST_IC_Definitions / ST_IC_Dialogue
+그래. 내가 먼저 도착했다고 기록까지 먼저 쓰지는 말자. 거기 농사짓는 사람 말부터 듣고.,"Right. Even if we get there first, let us hear from the people who farm there before we write anything.",ああ。先に着いたからって先に記録を書くのはやめよう。そこで耕している人の話を聞いてからだ。,ST_IC_Dialogue
+"그래. 다음 단지는 뚜껑을 연 사람만 알지 않도록, 확인한 날과 상태를 옆에 써 둘게.","Right. For the next jar I'll mark the date and how it looked, so the person who opened it isn't the only one who knows.",そうだな。次の壺には、開けた人しか知らないことがないよう、確認した日と状態を書いておく。,ST_IC_Dialogue
+그래. 앞사람 발자국이 보이는 것과 그 사람이 바로 앞에 있는 건 다르다. 확인할 동안은 나도 멈추마.,"Good. Seeing the tracks ahead doesn't mean the person who left them is still there. I'll stop while we check, too.",そうしろ。前の足跡が見えることと、その人がすぐ前にいることは別だ。確認する間は私も止まる。,ST_IC_Dialogue
+그래. 한쪽만 보면 내가 처음부터 믿고 싶었던 답을 고르게 될 테니까.,"Yes. If I look at only one side, I'll pick the answer I wanted from the start.",そうしよう。片方だけ見たら、最初から信じたかった答えを選んでしまうからな。,ST_IC_Dialogue
+"그래서 읽어 주는 날을 따로 잡으려 합니다. 계산법부터 설명하고, 답을 못 한 질문은 현장에서 지우지 않고 남겨 두죠.","That's why I'm setting a day to read them aloud. We'll explain how we counted, and leave any question we can't answer on the record.",だから読み上げる日を設けます。計算の仕方から説明し、その場で答えられなかった質問も消さずに残します。,ST_IC_Dialogue
+그래야겠지. 봉투를 오래 쥐고 있었다고 답장을 오래 준비한 건 아니더구나.,I should. Holding on to the envelope this long wasn't the same as working on a reply.,そうだな。封筒を長く握っていたところで、返事を用意していたことにはならなかった。,ST_IC_Dialogue
+그래요. 다만 오늘은 제 차례가 끝나면 다른 사람에게 맡겨 볼게요. 누가 제 뒤를 지켜 줄 수도 있으니까요.,"I do. Tonight, when my watch ends, I'll try handing it over. Someone else can watch my back for a change.",そうですね。今夜は自分の当番が終わったら、ほかの人に任せてみます。背中を見てくれる人もいますから。,ST_IC_Dialogue
+그래요. 먼저 갈라진 것만 가져가면 어느 때부터 문제가 생겼는지 비교할 수 없으니까요.,"Yes. If we take only the split ones, we won't be able to compare them and tell when the trouble began.",ええ。裂けたものだけ持っていったら、いつから問題が出たのか比べられませんから。,ST_IC_Dialogue
+그래요. 제가 다시 들여다보고 싶었던 건 별의 위치였어요. 틀린 날짜와 함께 버릴 이유는 없죠.,Yes. It was the position of the stars I wanted to look at again. There's no reason to throw that out along with the date.,そうです。見直したかったのは星の位置でした。間違った日付と一緒に捨てる理由はありません。,ST_IC_Dialogue
 그래픽 · 화면,Graphics,グラフィック,ICSettingsLayout.cpp
 그래픽 품질,Graphics Quality,グラフィック品質,ST_IC_UI
 그래픽 프리셋,Graphics Preset,グラフィックプレス,ICSettingsLayout.cpp
+그랬어. 손님이 기다린다는 이유로 그냥 내놓으려 했지. 이번만큼은 새 단지를 여는 시간을 먼저 알려 주려고.,It did. I almost served it because people were waiting. This time I'll tell them when the next jar will be ready.,そうだった。客を待たせているから出してしまおうと思ったよ。今度は次の壺を開ける時間を先に知らせる。,ST_IC_Dialogue
+"그랬어요. 누구에게서 들었는지 함께 써 두면, 나중에 오는 사람도 제가 내린 결론을 그대로 믿을 필요는 없겠죠.","They did. If I write down who told each version, the next person won't have to take my conclusion on faith.",そうです。誰から聞いたかも書いておけば、あとから来た人は私の結論をそのまま信じなくても済むでしょう。,ST_IC_Dialogue
+그러니 처음 글 옆에 날짜와 정정한 이유를 적겠습니다. 그날 무슨 말을 했는지는 남겨 두죠.,Then I'll put the date and the reason for the correction beside the original. What I said that day can stay.,では、最初の記述の横に日付と訂正の理由を書きます。あの日何を言ったかは残しておきましょう。,ST_IC_Dialogue
+그럼 가방 내려놔도 돼? 아까부터 이걸 내려놓으면 정말 못 돌아갈 것 같았어.,"Can I put my bag down, then? Somehow it felt like putting it down meant I'd never get home.",じゃあ、かばんを下ろしてもいい？ さっきから、下ろしたら本当に帰れなくなる気がしてた。,ST_IC_Dialogue
+그럼 같은 날 떠났는지부터 확인해야겠네요. 아르델에게 두 사람이 마지막으로 기억하는 일을 전해 주세요.,Then we should start by finding out whether you left on the same day. Tell Ardel the last thing those two remember.,なら、同じ日に出発したのかを確かめましょう。二人が最後に覚えていることをアーデルに伝えてください。,ST_IC_Dialogue
 그럼 같이 가자. 내일부터는 우리도 여기서 하루를 살아볼게.,"Then let’s go together. Starting tomorrow, we will make a life here too.",じゃあ一緒に行こう。明日からは僕たちもここで暮らしてみる。,ST_IC_Dialogue
+그럼 먼저 말해 볼게. 오늘은 나 혼자 가라고 하면 좀 싫을 것 같아.,Then I'll say it first. Today I don't think I'd like it if you sent me on alone.,じゃあ、先に言ってみる。今日は一人で行けって言われたら、ちょっと嫌だな。,ST_IC_Dialogue
+그럼 이번엔 웃길 말이 생각나도 잠깐 기다려 볼게. 내가 정말 하고 싶은 말이 뒤에 있을지도 모르니까.,Then next time I'll wait a moment even if I think of a joke. What I really want to say might come a little later.,じゃあ今度は冗談を思いついても、少し待ってみる。本当に言いたいことは、そのあとに出てくるかもしれないし。,ST_IC_Dialogue
+그럼 집 앞에서부터 얘기하자. 열쇠를 받기 전날 무슨 생각을 했는지부터 말하고 싶어.,Then let's talk outside the house. I'd like to start with what I thought about the night before I got the key.,じゃあ家の前から話そう。鍵を受け取る前の日に何を考えていたか、そこから話したい。,ST_IC_Dialogue
+그럼 처음 한 번은 그냥 옆에 앉을게. 혼자 있고 싶으면 그때 말해 줘.,"Then I'll start by sitting beside you. If you want to be alone, you can tell me then.",じゃあ、まず隣に座るよ。一人になりたかったら、そのとき言って。,ST_IC_Dialogue
+그럼. 친구들이 먼저 돌아오면 네가 올 때까지 차를 끓여 두면 되겠지.,"Of course. If your friends get back first, they can put the kettle on while they wait for you.",もちろんだ。友達が先に戻ったら、お前が帰るまでお茶でも淹れて待てばいい。,ST_IC_Dialogue
 그렇게 이장에게 돈을 빌려 이 마을에 집을 마련했다.,So I borrowed money from the village chief and found a home in this village.,そうして村長からお金を借り、この村に家を手に入れた。,ST_IC_UI
 그림에 남은 파도,The remaining painting.,残りの絵です。,ST_IC_Definitions
 그림에 남은 파도 보상,The remaining reward on the picture.,残りの報酬は画像に。,ST_IC_Definitions
@@ -3699,6 +3738,7 @@ Talk with Sirene.","待機が終わった後の朝。
 기른 사람에게 값을 먼저 묻겠네. 거래를 중개하며 그 질문을 빼먹었어.,I’m going to ask you the price first.I broke the deal and forgot the question.,最初に価格を尋ねるつもりだが、私は契約を破り、質問を忘れてしまった。,ST_IC_Definitions / ST_IC_Dialogue
 기본 Xbox 배치 또는 Nintendo 배치를 선택합니다.,Choose the default Xbox layout or Nintendo layout.,既定の Xbox レイアウトまたは Nintendo レイアウトを選択します。,ICSettingsLayout.cpp
 기본 낚싯대,Basic Fishing Rod,基本の釣り竿,ST_IC_Definitions
+기본 능력,Basic Capacity,基本能力,ICPartyMenuWidget.cpp
 기본 생활 도구를 누구나 고쳐 쓰는 마을 수리망을 원한다.,Everyone wants to repair the basic life tool.,誰もが基本的な生活ツールを修理したい。,ST_IC_Dialogue
 기본 체력(CON) 2 이상 달성하기,Basic Fitness (CON) 2 or more.,基本フィットネス(CON) 2 以上,ST_IC_Quest
 기본값,Defaults,欠陥,ICSettingsLayout.cpp
@@ -3919,6 +3959,7 @@ Talk with Martha.","花と証人。
 꽃이 난 틈을 따라 물이 돌아요. 막힌 수로가 완전히 죽은 것은 아니에요.,The flowers flow the water along the gap. the blocked water is not completely dead.,花は水を流し、水は完全に死んでいない。,ST_IC_Definitions / ST_IC_Dialogue
 꽃허브 달걀찜,Flowers of eggs.,卵の花。,ST_IC_Definitions
 꿀빛 사과 배추샐러드,Honey apples and potato salads,蜂蜜のリンゴとポテトサラダ,ST_IC_Definitions
+꿀빛 사과 세 개면 셋이 한 잔씩 마실 수 있어. 잘 익은 것부터 따자.,Three honey apples will make a cup each. Let's pick the ripe ones first.,蜜色リンゴが三つあれば、一人一杯ずつ飲めるよ。よく熟したものから採ろう。,ST_IC_Dialogue
 꿀빛 사과나무,Apologies of honey.,蜂蜜の謝罪。,ST_IC_Definitions
 꿀빛 사과나무 3개 직접 채집하기,Collected 3 honey trees for apology.,謝罪のために3本の蜂蜜の木を集めました。,ST_IC_Definitions
 꿀빛 사과나무 A,Apologies A.,申し訳ございません。,ST_IC_Definitions
@@ -4015,8 +4056,11 @@ Talk with Rowling.","未完成1つ。
 나눠 갖는 책임 보상,Compensation for sharing.,共有の補償,ST_IC_Definitions
 나눠 드는 상자,The Sharing Box.,シェアボックス,ST_IC_Definitions
 나눠 드는 상자 보상,Sharing the boxes.,ボックスを共有する。,ST_IC_Definitions
+나는 네가 무슨 말을 할지 기다리던 거였어. 아무 말 안 해도 그 자리에서 가려고 한 건 아니고.,I was waiting to hear what you'd say. I wasn't about to leave just because you were quiet.,何を言うのかなって待ってた。黙ってたからって、席を立つつもりはなかったよ。,ST_IC_Dialogue
 나는 흥미로운 이야기만 골랐어. 여기 사는 사람들의 피해를 풍경처럼 쓰면 안 됐는데.,I just chose a interesting story.I didn't have to use the damage of the people here as a landscape.,私はただ興味深い物語を選びました.私はここの人々の損害を風景として使用する必要はありませんでした。,ST_IC_Definitions / ST_IC_Dialogue
+나도 널 보면 당장 떠날 줄 알았어. 오늘은 같이 앉아서 여기서 지켜야 할 약속부터 듣고 싶어.,"I thought we'd leave the moment I found you, too. Today I'd rather sit down and hear what promises you've made here.",俺も会えたらすぐ出発すると思ってた。今日は座って、ここで君が守りたい約束から聞きたい。,ST_IC_Dialogue
 나도 네가 뭘 좋아하는지 물어볼게. 늘 네가 우리를 챙기기만 했으니까.,"I’ll ask you what you like, because you’ve always taken care of us.",あなたが好きなことを尋ねるのは、あなたがいつも私たちを大切にしているからです。,ST_IC_Definitions / ST_IC_Dialogue
+나도 놀라면 말이 잘 안 나와. 바쁠 때는 이름 한 번만 불러 줘.,"I lose my words when I'm startled, too. If things get hectic, just call my name once.",私も驚くと言葉が出てこない。余裕がないときは、名前を一度だけ呼んで。,ST_IC_Dialogue
 나도 돌아갈 생각과 여기서 살 생각을 따로 적고 있어. 하나를 고른다고 다른 기억이 사라지는 건 아니니까.,"I’m also thinking about going back and thinking about living here, because the other memory is not to be lost.",また、ここに戻り、ここに住むことを考えているので、もう一つの記憶は失われるべきではない。,ST_IC_Definitions / ST_IC_Dialogue
 나란히 걷는 연습,Exercise alongside.,横に練習する。,ST_IC_Definitions
 나란히 걷는 연습 보상,Exercise to walk along.,歩くための練習。,ST_IC_Definitions
@@ -4106,6 +4150,7 @@ Tiroan Sensitivity 200 Permanent Acquisition · MP 16 · Reuse 240 seconds","釣
 "낚시를 시작할 수 없습니다. 전투·행동 상태, 장애물과 낚시 구역을 확인하세요.","You can't start fishing. check the battle/action state, obstacles and fishing areas.",釣りを始めることはできません. 戦闘/行動の状態、障害物、漁場をチェックします。,ICPlayerControllerInput.cpp
 낚싯대를 꺼내는 중,Taking out fishing rod,釣り竿を取り出し中,ST_IC_UI
 낚싯줄 회수,Reeling in,釣り糸を巻き取る,ST_IC_UI
+난 예전에도 네가 아무 말 없이 버틸 때가 제일 걱정됐어.,"Even back then, I worried most when you tried to endure everything without a word.",昔から、何も言わずに我慢しているときが一番心配だった。,ST_IC_Dialogue
 난간,I have,わたしは,ST_IC_Definitions / ST_IC_UI
 난간 · 기본 1,The Basic 1,基本1,ST_IC_Definitions
 난간 · 기본 1 · 건축 보관함에 1개 추가 · 등급 없음 · 판매 불가 · 최대 999개,Basic 1 · Added 1 to the building warehouse · No rating · Unfor Sale · Up to 999,基本 1 · 建物の倉庫に 1 を追加 · 評価なし · 未販売 · 最大 999 まで,ST_IC_Definitions
@@ -4120,6 +4165,7 @@ Tiroan Sensitivity 200 Permanent Acquisition · MP 16 · Reuse 240 seconds","釣
 난로 감자 스튜,I have Potato Stu.,ジャガイモはStu。,ST_IC_Definitions
 난로 돌판 밀전,I have a stone.,私には石がある。,ST_IC_Definitions
 난로길 마른풀,I am married.,結婚している。,ST_IC_Definitions
+난로를 꺼 둔 집 사람들은 지금 어디에 있어요?,Where are the people whose stoves are still out?,炉を止めた家の人たちは、今どこにいますか？,ST_IC_Dialogue
 난로를 오래 쓰게 하려고 고장을 숨겼다가 마을의 열 공급을 멈췄다.,He hid the disaster for a long time and stopped the city's heat supply.,彼は長い間災害を隠し、町の熱供給を止めた。,ST_IC_Dialogue
 난로열 데운 자갈,I have to go on.,僕は進めなければならない。,ST_IC_Definitions
 난롯가 대장간 못 없이 맞춘 지도 고리,"And the Lord is not the Lord, but the Lord is not the Lord.",主は主ではないが、主は主ではない。,ST_IC_Definitions
@@ -4166,6 +4212,7 @@ Tiroan Sensitivity 200 Permanent Acquisition · MP 16 · Reuse 240 seconds","釣
 날짜 대신 향이 변한 순서로 정리해 볼게요. 서로 다른 밭에서도 같은 순서라면 공통 원인이 있겠죠.,"I'm going to fix it in a varied order instead of the date. if the same order is in different fields, there will be a common cause.",私は日付の代わりに異なる順序でそれを修正します. 同じ順序が異なるフィールドであれば、共通の原因になります。,ST_IC_Definitions / ST_IC_Dialogue
 날짜가 틀렸다고 관측표를 버리라더군요. 둘 중 무엇이 틀렸는지부터 확인하고 싶었어요.,I wanted to check out what was wrong with the two.,二人で何が間違っているのか調べてみたかった。,ST_IC_Definitions / ST_IC_Dialogue
 날짜는 되돌아도 선택은 남았군. 주민을 잊지 않으려고 편지를 계속 쓰신 거였어.,"The date was back, but the choice was left.I continued to write letters to not forget the inhabitants.",日付は戻ってきたが、選択肢は残った。私は住民を忘れないように手紙を書き続けた。,ST_IC_Definitions / ST_IC_Dialogue
+날짜를 고쳐 쓰더라도 그날 하늘에서 뭘 봤는지는 남겨도 되잖아요.,"Even if the date needs a correction, you can still keep what you saw in the sky that night.",日付を直しても、その夜に空で何を見たかは残していいですよね。,ST_IC_Dialogue
 낡은 상자,The old box.,古い箱。,ST_IC_Definitions
 낡은 상자 1개 전달하기,Give 1 old box.,古い箱を1枚。,ST_IC_Quest
 "낡은 설계도의 바깥
@@ -4235,7 +4282,6 @@ Talk with Done.","古いデザインから。
 남염검볏의 진입로 보상,Reward for the entrance.,入場料の報酬,ST_IC_Definitions
 남은 {0}초,{0} sec remaining,{0} sec 残り,ICPartyStatus.cpp
 남은 것만 보내 주지 않아도 돼요. 필요한 수량을 미리 정해 같이 비용을 나눌게요.,You don’t have to send the remaining; I’m going to pay the amount I need.,残りは送る必要はない、必要な金額を支払うつもりだ。,ST_IC_Definitions / ST_IC_Dialogue
-남은 게임 시간 {0}일 {1}시간 {2}분,In-game time left: {0}d {1}h {2}m,残りゲーム時間 {0}日{1}時間{2}分,ST_IC_UI
 남은 독기,Lingering Toxin,残留毒素,ST_IC_Definitions
 남은 두 이름의 첫 대답 보상,The first answer of the remaining two names.,残りの2つの名前の最初の答え。,ST_IC_Definitions
 남은 사람을 세는 저녁,Dinner for the rest.,残りは夕食。,ST_IC_Definitions
@@ -4330,6 +4376,7 @@ Give the Five Cards.","花嫁の名前。
 내 이름으로 쓴 계획 보상,Planning in my name.,わたしの名によって計画する。,ST_IC_Definitions
 내 이름의 첫 의뢰,My first name.,私の最初の名前,ST_IC_Definitions
 내 이름의 첫 의뢰 보상,The first customer of my name.,私の名前の最初の顧客です。,ST_IC_Definitions
+내 이름이 있으니 쉬웠겠지. 그래서 이번엔 그날 같이 문을 열었던 사람들에게 직접 물어보고 싶어.,My name was right there. It was easy. This time I want to ask the people who opened the doors with me that day.,私の名前があるから簡単だったんだろうね。今度はあの日、一緒に扉を開けた人たちに直接聞きたい。,ST_IC_Dialogue
 내 잘못이 아니었다는 말만 듣고 싶었던 모양이야. 그래도 물을 못 받은 이웃에게 설명할 책임은 남았지.,"I just wanted to hear that it was not my fault, but I still had the responsibility to explain to the neighbor who was not asked.",私はただ、それが私のせいではないと聞きたかったが、私はまだ、尋ねられなかった隣人に説明する責任を負っていた。,ST_IC_Definitions / ST_IC_Dialogue
 내 제안에 아니라고 말한 뒤에도 자리에 남아 줬군.,After I said I didn’t offer you.,僕が言った後、僕はあなたに提供しなかった。,ST_IC_Definitions / ST_IC_Dialogue
 내 취향을 기억했구나. 두 친구가 식사 걱정 없이 잠들게 해 주고 싶었는데 잘됐다.,"I remember my taste. I wanted two friends to let me sleep without worrying about meals, but it was fine.",2人の友人が私を食事を心配せずに眠らせることを望んでいたが、それは大丈夫だった。,ST_IC_Definitions / ST_IC_Dialogue
@@ -4366,6 +4413,7 @@ Give the Five Cards.","花嫁の名前。
 내려오지 못한 장작꾼,A man who did not come down.,降りて来なかった男。,ST_IC_Quest
 내성의 흰꽃,The White Flowers,白い花たち,ST_IC_Definitions
 내용물을 가리지 않는 포장을 시험하고 있어. 예쁘기만 해서는 씨앗을 잘못 고를 수 있으니까.,"I'm testing the packaging that doesn't cover the content, because just being beautiful can make the seed wrong.",私はコンテンツをカバーしていないパッケージをテストしているので、美しくなるだけで種子を間違えることができます。,ST_IC_Definitions / ST_IC_Dialogue
+내일 끓일 땐 소율이 어느 정도 진한 걸 좋아하는지도 물어볼게.,"When I brew some tomorrow, I'll ask Soyul how strong she likes it.",明日淹れるときは、ソユルがどのくらい濃いのが好きかも聞くね。,ST_IC_Dialogue
 내일 정할 약속,Promise tomorrow.,明日の約束,ST_IC_Definitions
 내일 정할 약속 보상,Promise for tomorrow.,明日の約束,ST_IC_Definitions
 내일 할 일에 빈 줄을 남겼어. 네가 시간이 나면 같이 보내고 싶어서.,"I have left a vacant line for tomorrow, because you want to spend time with me.",明日のための空き線を残したので、あなたは私と時間を過ごしたいからです。,ST_IC_Definitions / ST_IC_Dialogue
@@ -4448,6 +4496,7 @@ Collect 6 mountain sugar trees on your own.","口を下げることができる�
 네가 곤란하면 망설이지 말고 나부터 찾아. 이번에는 내가 힘이 되어 줄 차례야.,"Don’t hesitate to find me, this time it’s time for me to be strong.",私を見つけることを躊躇しないでください、今度は強くなる時間です。,ST_IC_Dialogue
 네가 곤란하지 않게 답을 준비해 두곤 했어. 그런데 그게 네 의견을 듣지 않는 일이기도 하더라.,"You had prepared the answer without trouble, but that was not to hear your opinion.",あなたは問題なく答えを準備していたが、それはあなたの意見を聞くことではなかった。,ST_IC_Definitions / ST_IC_Dialogue
 네가 괜찮다고 말하면 무조건 믿었어. 이제는 괜찮지 않을 때도 내게 말해 줬으면 해.,"If you say you’re okay, I’m sure you’ll tell me if you’re not okay.",もしあなたが大丈夫だと言ったら、あなたが大丈夫でないのなら、確実に私に伝えるでしょう。,ST_IC_Definitions / ST_IC_Dialogue
+네가 말하는 동안은 끼어들지 않을게. 어디까지가 네가 직접 겪은 일이야?,I won't interrupt. Which part happened to you yourself?,話している間は口を挟まないよ。どこまでがあなた自身の体験なの？,ST_IC_Dialogue
 네가 뭘 원하는지 묻지도 않고 계획을 짰네. 이번엔 같이 정하자.,"Don’t ask what you want to plan, let’s put it together this time.",何を計画したいのかを尋ねないで、今度はそれを組み合わせましょう。,ST_IC_Definitions / ST_IC_Dialogue
 네가 싸우는 동안 길을 비운 사람들 이름도 적어. 영웅 이야기만 남으면 다음에도 같은 사람들이 잊히니까.,"Write the names of the people who left the way while you are fighting, because the same people will be forgotten if the hero's story remains.",あなたが戦っている間に道を離れた人々の名前を書き、ヒーローの物語が残れば、同じ人々が忘れられます。,ST_IC_Definitions / ST_IC_Dialogue
 네가 여기서 보낸 3년을 나는 한 번도 못 봤네. 오늘부터라도 같이 알아 가면 안 될까?,"I’ve never seen you here for three years, can you get to know it from today?",3年ぶりに見たことないけど、今から知ってますか?,ST_IC_Definitions / ST_IC_Dialogue
@@ -4795,6 +4844,7 @@ Permanent Acquisition in Maret Sensitivity 200 · MP 16 · Reuse 240 seconds","�
 누가 누구를 보호하나,Who protects anyone.,誰かを守る。,ST_IC_Definitions
 누가 누구를 보호하나 보상,Whoever protects and rewards.,保護する者と報奨する者。,ST_IC_Definitions
 누가 먼저 잘못했는지보다 다음 가뭄에 공평하게 나눌 기준을 만들려 한다.,It is better to create a standard for the next drought than for the first one to make a mistake.,次の乾燥のための標準を作るより、最初の間違いを犯すよりはマシです。,ST_IC_Dialogue
+누가 멈추라고 하면 공격 중이어도 바로 빠질게요. 자리 욕심은 안 낼게요.,"If anyone calls for us to stop, I'll pull out even mid-attack. I won't fight to hold my ground.",止まれと声がかかったら、攻撃の途中でもすぐ離れます。立ち位置にはこだわりません。,ST_IC_Dialogue
 누가 봉인을 열었는지 밝혀 운반원 모두의 누명을 벗기려 한다.,He will find out who opened the seal and try to remove all of the carriers.,誰が封印を開けたかを調べ、すべての運転手を取り去ろうとする。,ST_IC_Dialogue
 누가 손해를 감추었는지 밝히고 끊어진 씨앗 거래를 다시 열고 싶다.,I want to reveal who has hidden the loss and reopen the broken seed deal.,誰が損失を隠し、壊れた種子取引を再開したかを明らかにしたい。,ST_IC_Dialogue
 누가 어느 부분을 고쳤는지 적었어요. 다시 문제 생기면 책임을 추궁하기보다 원인을 찾을 수 있도록요.,Which part has been fixed. if there is a problem again so that you can find the cause rather than remove responsibility.,問題が再び発生した場合、責任を取り除く代わりに原因を見つけることができます。,ST_IC_Definitions / ST_IC_Dialogue
@@ -5207,6 +5257,7 @@ Talk with Martha.","遅い場所です。
 늦은벼 이삭 7개 직접 채집하기,Take the seventh Isacks on your own.,7位 イサクを自分で取る,ST_IC_Definitions
 늦은벼 이삭의 값,The Late Price of Isaac,イサクの遅い価格,ST_IC_Definitions
 늦은벼 이삭의 값 보상,Isaac's late reward,イザクの遅い報酬,ST_IC_Definitions
+늦을 때는 미리 전할 수 있는 사람이 있는지부터 알아볼게.,"If I'm going to be late, I'll see if there's someone who can get word to you first.",遅くなりそうなら、先に伝言を頼める人がいるか探してみる。,ST_IC_Dialogue
 늦지 않았어. 불씨는 남아 있어. 다만 누구 집부터 덥힐지 우리가 먼저 정해야 해.,"It’s not too late.The fire remains.But who’s hot from the house, we have to fix it first.",火は残っているが、家から熱い人は、まずそれを修理しなければならない。,ST_IC_Definitions / ST_IC_Dialogue
 니베,Nive,ニヴェ,ST_IC_Definitions
 니베 · 보관함,Nive · storage chest,ニヴェ · 保管箱,ST_IC_Definitions
@@ -5269,6 +5320,7 @@ The mind concerned about Rio's independence is transformed into a fair reward in
 다렌의 하루,Day of Darren.,ダレンの日。,ST_IC_Definitions
 다르다는 것을 기록하기,Write something different.,何か違うことを書く。,ST_IC_Definitions
 다르다는 것을 기록하기 보상,Reward to write different things.,異なるものを書くための報酬。,ST_IC_Definitions
+다른 곳의 시간이 줄어든다는 걸 알면서도 그 방법을 쓴 건가요?,They used it even though they knew it would take time from somewhere else?,よその時間が減ると知っていて、その方法を使ったんですか？,ST_IC_Dialogue
 다른 구역 1,Other areas 1,他の領域 1,DT_IC_BGM
 다른 구역 2,Other areas 2,他の領域 2,DT_IC_BGM
 다른 기억을 말하면 다들 원래 나를 찾으려고 해. 지금 말하는 나도 여기 있는데.,"Everyone is trying to find me, and I'm talking about it now.",誰もが私を見つけようとしているし、今はそれについて話している。,ST_IC_Definitions / ST_IC_Dialogue
@@ -5375,7 +5427,7 @@ Talk with Sydney.","二人が再び会った。
 シドニーと話す。",ST_IC_Definitions
 "다시 만난 오늘
 네 친구들이지? 상황이 심각한것 같은데... 일단 용사를 찾아가서 이야기를 나눠야 할것 같아.
-헬몬과 대화하기","I met again today.
+헬몬와 대화하기","I met again today.
 I think the situation is serious, but I think I have to go to the courageous one and talk about it.
 Talk with Helmond.","今日また会った。
 状況は深刻だと思いますが、私は勇敢な人に会って話す必要があると思います。
@@ -5439,7 +5491,6 @@ Talk with Arden.","今日また会った。
 다음 독자를 위한 여백,100 for the next reader.,次の読者に100。,ST_IC_Definitions
 다음 독자를 위한 여백 보상,A hundred rewards for the next reader.,次の読者に100個の賞品。,ST_IC_Definitions
 다음 목적지를 확인하세요,Check the next destination.,次の目的地をチェック。,ICControlGuide.cpp
-다음 문제를 풀어주세요.,Solve the following question.,次の問題を解いてください。,ST_IC_UI
 다음 사람이 같은 실수를 피할 수 있게 서랍을 열어 둘게요. 당신에게도 가장 먼저 보여 드릴게요.,I will open the closet so that the next person can avoid the same mistake. I will show you first.,クローゼットを開けて、次の人が同じミスを避けることができるようにします。,ST_IC_Definitions / ST_IC_Dialogue
 다음 사람이 고칠 수 있는 표,The next person can fix.,次の人が修理できる。,ST_IC_Definitions
 다음 사람이 고칠 수 있는 표 보상,Tickets that the next person can repair,次の人が修理できるチケット,ST_IC_Definitions
@@ -5453,6 +5504,7 @@ Talk with Arden.","今日また会った。
 다음 인수자는 농사마을 외곽의 로엔이야. 장부를 보여 주면 모른 척하지는 않을 거야.,The next acquirer is the farmer in the outskirts of Rohan. if you show the farmer you will not pretend to know.,次の買い手はロハンの郊外の農家です。もしあなたが農家を見せたら、あなたは知らないようにするでしょう。,ST_IC_Definitions / ST_IC_Dialogue
 다음 조사일과 확인할 항목을 남겼어요. 결말 뒤에도 우리가 돌봐야 할 세계라는 걸 잊지 않으려고요.,I have left the next date of investigation and the item to verify. let's not forget that after the end it is the world we need to take care of.,私は次の調査の日付とアイテムを確認するために残しました. 終わった後、それは私たちがケアする必要がある世界であることを忘れないでください。,ST_IC_Definitions / ST_IC_Dialogue
 다음 중 하나 달성,Complete Any One,完全な1つ,ICQuestMenuWidget.cpp
+다음에 같은 일이 생기면 낯선 사람 앞에서도 똑같이 물어보겠어요?,"Next time, will you ask a stranger and someone you know the same questions?",次に同じことがあったら、知らない人にも知っている人にも同じことを尋ねますか？,ST_IC_Dialogue
 다음에는 같이 웃자,Laugh together next time.,次回は一緒に笑う。,ST_IC_Definitions
 다음에는 같이 웃자 보상,Next time we laugh together.,次回は一緒に笑う。,ST_IC_Definitions
 다음에는 자란 상태부터 보고 오자. 받을 것이 없더라도 숲을 확인하는 날은 필요하니까.,"The next time, let’s come and see from the growing state, because even if you don’t get anything, you need a day to check the forest.",次回は、成長状態から来て見てみましょう、なぜなら、何も得られないとしても、森をチェックするために一日が必要だからです。,ST_IC_Definitions / ST_IC_Dialogue
@@ -5603,7 +5655,6 @@ He acknowledges the failure records of Ron and acknowledges that he has the oppo
 달빛 아래 발효통 보상,Reward under the moon.,月の下での報酬。,ST_IC_Definitions
 달빛 장미검,The moon rose.,月のバラ。,ST_IC_Definitions
 달빛 테마 부품 서로 다른 3종 제작,Lunar Theme Parts 3 different types of manufacturing,月のテーマ 3 異なる種類の製造,ST_IC_Definitions
-달성 진행 {0}/{1},Progress: {0}/{1},達成度 {0}/{1},ST_IC_UI
 달아오른 돌의 소문,The rumors of the stone.,石の噂。,ST_IC_Definitions
 달아오른 돌의 소문 보상,Remuneration of Flight Stones,フライト・ストーンズの返済,ST_IC_Definitions
 달잠 논물 계절색 쪽빛 브로치,Lunar Sleep Storytelling Brochure,月眠ストーリーブロッチャー,ST_IC_Definitions
@@ -5966,6 +6017,7 @@ The player is asking the security of the parties first than the price of the inf
 돌담 새벽 유리 해시계,The Dawn Glass.,朝のガラス,ST_IC_Definitions
 돌담 아침 첫 숟갈,The first day of the morning.,朝の最初の日。,ST_IC_Definitions
 돌담 안개걸이 향낭,The clouds of the clouds.,雲の雲。,ST_IC_Definitions
+돌담 안쪽이랑 바깥쪽은 같은 날씨를 맞았을 텐데요. 두 곳을 같이 볼까요?,Both sides of the wall had the same weather. Should we look at them together?,石垣の内側も外側も、同じ天気だったはずです。両方見てみましょうか？,ST_IC_Dialogue
 돌담 잎사귀 우편함,Posts of Dolls.,ドルのポスト,ST_IC_Definitions
 돌담에 남은 먹이,The rest of food.,残りは食べ物。,ST_IC_Definitions
 돌담에 남은 먹이 보상,Rest of the food reward.,食べ物の報酬を残す。,ST_IC_Definitions
@@ -6391,6 +6443,7 @@ Turdin exchanges rules of work and leaves the experience of the field to read by
 두르넬의 전투 능력,Durnell's Battle Capacity,ドルネルの戦闘能力,ST_IC_Definitions
 두르넬의 집,The House of Dornel.,ドルネルの家。,ST_IC_Definitions
 두르넬의 하루,Day of Dornel.,ドルネルの日。,ST_IC_Definitions
+"둑 아래부터 말랐어. 윗밭에선 아직 물이 보이니, 먼저 목마른 밭 이야기를 아무도 듣지 않더군.","It dried up below the bank first. The upper fields still have water, so nobody listened to the people who ran dry first.",土手の下から乾いた。上の畑にはまだ水が見えるから、先に干上がった畑の話を誰も聞かなかったんだ。,ST_IC_Dialogue
 둑길 껍질째 굽은등 농어 가마찜,"Through the throw, throw, throw, throw.",投げる、投げる、投げる、投げる。,ST_IC_Definitions
 둑길 나무껍질,The stolen tree.,盗まれた木。,ST_IC_Definitions
 둑길 느릅나무 겹판,Dike Elm Plywood,土手ニレの合板,ST_IC_Definitions
@@ -6616,6 +6669,7 @@ When you run at one time, take away the sight, let it first spread and face one 
 7 風の翼",ST_IC_Definitions
 들물 사냥활,The hunt hunt.,狩りは狩り。,ST_IC_Definitions
 들어 올리면 끊어질 것 같아,It Might Break If I Lift It,持ち上げたら切れそう,ST_IC_Quest
+들어가 봐야 알지. 주인이 돌아왔을 때 알아볼 수 있도록 남은 물건은 함부로 옮기지 말자.,"We'll find out inside. Let's leave what's there where it is, so the owner can recognize it if they return.",入ってみなければ分からない。持ち主が戻ったときに見覚えがあるよう、残った物は勝手に動かすまい。,ST_IC_Dialogue
 들어온 수량을 같이 세어 줘. 확인한 사람이 둘이면 내 말만 믿을 필요가 없으니까.,"If you’re two, you don’t have to trust me.",もしあなたが2人であれば、私を信頼する必要はありません。,ST_IC_Definitions / ST_IC_Dialogue
 들어올 수 있는 설명,Explanations that can enter.,入ることができる説明です。,ST_IC_Definitions
 들어올 수 있는 설명 보상,Explanations that can enter.,入ることができる説明です。,ST_IC_Definitions
@@ -6748,6 +6802,7 @@ Talk with GARDEL.","土地の証拠
 또 왔네. 길에서 별일 없었지?,"There was nothing on the road, right?",道路には何もなかったよね?,ST_IC_Dialogue
 또 찾아 주셨네요. 오늘은 뭘 찾으세요?,What do you find today? what do you find today?,今日は何を見つけますか?今日は何を見つけますか?,ST_IC_Dialogue
 "또 하나의 세계, 당신의 이야기",Another world. Your story.,もうひとつの世界、あなたの物語。,ST_IC_UI
+뚜껑을 열었을 때 처음부터 냄새가 달랐어요?,Did it smell different as soon as you opened the lid?,ふたを開けたときから、匂いが違ったんですか？,ST_IC_Dialogue
 뜨거운 광석의 유혹,The temptation of hot mines.,熱鉱山の誘惑,ST_IC_Definitions
 뜨거운 광석의 유혹 보상,The temptation of hot mines.,熱鉱山の誘惑,ST_IC_Definitions
 라그넬,Ragnel,ラグネル,ST_IC_Definitions
@@ -7400,7 +7455,8 @@ Permanent Acquisition in 200 · MP 23 · Reuse 13 seconds","魔法の攻撃力�
 마을 어귀 사과 생선찜,The town and the fish.,町と魚。,ST_IC_Definitions
 마을 이장,Village head,村長,ST_IC_Definitions / ST_IC_UI
 마을 정산대에서 두 장부의 자리 확인하기,Find where the two ledgers are kept at the village accounts desk,村の精算台で二冊の帳簿の置き場所を確認する,ST_IC_Quest
-마을 주민,Villager,村の住人,ST_IC_Definitions / ST_IC_UI
+마을 주민,Village Residents,村住民,ST_IC_Definitions
+마을 지도,by town.,町によって。,ICMapWidget.cpp
 마을 채집꾼,The village collector.,村のコレクター,ST_IC_Definitions
 마을에 남기는 부탁,A promise to the villages,村に託す願い,ST_IC_Definitions
 마을에서 가까운 길까지만 확인하죠. 아무도 부탁하지 않은 먼 위험까지 찾아갈 필요는 없어요.,Check the road to the nearby town. you don’t have to go to the far-risk that no one has asked for.,近くの町への道をチェックし、誰も求めていないリスクに進む必要はありません。,ST_IC_Definitions / ST_IC_Dialogue
@@ -7587,6 +7643,7 @@ Talk with Enica.","味を貸す。
 망한 요리,Dirty cooking,汚い料理,ST_IC_Definitions
 맞다는 말을 듣는 것보다 같이 확인하겠다는 말이 더 도움이 됐어요.,It’s more helpful to say that you’re right than to hear.,あなたが正しいと言うより聞くほうが役に立つ。,ST_IC_Definitions / ST_IC_Dialogue
 맞물리는 작업대,The work.,仕事です。,ST_IC_Definitions
+맞아. 누구에게 맡길지부터 물어볼게. 괜찮다고 대신 정해 주는 것도 내가 지키겠다고 고집하는 거랑 다를 게 없지.,You're right. I'll ask who can take it. Deciding for everyone would be another way of insisting that I stay in charge.,そうだな。誰が持てるか聞いてみる。勝手に任せる相手を決めるのも、自分で守ると言い張るのと同じだ。,ST_IC_Dialogue
 맞지 않는 수로선,The wrong line.,間違った線。,ST_IC_Definitions
 맞지 않는 수로선 보상,Inappropriate reward.,不適切な報酬,ST_IC_Definitions
 매달 보낸 돈,Money spent every month.,お金は毎月費やしています。,ST_IC_Definitions
@@ -7642,6 +7699,7 @@ I’m going to eat the people who come to the meeting with this, because it’s 
 Give up 7 golden pieces.","最後の議論を待つ。
 私はこれで会議に来る人々を食べるつもりだが、公平な飢餓について話すのは難しいからだ。
 7枚のゴールデンパーツ。",ST_IC_Definitions
+맨 끝부터 보면 위쪽에서 놓치던 게 보일 수도 있겠네요. 같이 가도 될까요?,Starting at the far end might show us what we missed upstream. Can I come along?,一番奥から見れば、上流では見落としていたことが分かりそうですね。一緒に行ってもいいですか？,ST_IC_Dialogue
 "맨 위 논의 양보
 공평하게 나누자고 말하면 내가 좋은 사람처럼 보이겠지. 그래도 맨 먼저 받는 이익부터 내려놓아야 말이 맞아.
 단우와 대화하기","The top discussion.
@@ -8083,6 +8141,7 @@ Talk with Arden.","未知の石を置かないでください。
 모르는 분을 적기,The Unknown.,未知の,ST_IC_Definitions
 모르는 분을 적기 보상,A reward for the unknown.,未知者への報酬。,ST_IC_Definitions
 모르는 사정까지 캐내지 않아도 도울 수 있다는 걸 잊고 있었네.,I forgot that I could help without unknown things.,わたしは、未知の事柄なしで助けられることを忘れてしまった。,ST_IC_Definitions / ST_IC_Dialogue
+모르는 일은 물어봐도 돼. 나도 네가 어떤 하루를 보냈는지 모르거든.,You can ask about anything you missed. I don't know what your days were like either.,知らないことは聞いていいんだよ。私も君がどんな日々を過ごしたか知らないから。,ST_IC_Dialogue
 모른다고 말하는 저를 믿어 준다는 게 아직 낯설어요.,It’s strange to say you don’t believe me.,僕を信じないと言うのは不思議だ。,ST_IC_Definitions / ST_IC_Dialogue
 모른다고 멈춘 시간을 낭비로 보지 않아 줬네.,I didn’t see time wasted.,時間の無駄を見たことがない。,ST_IC_Definitions / ST_IC_Dialogue
 모른다고 쓰는 용기,Courage to know.,知る勇気です。,ST_IC_Definitions
@@ -8246,6 +8305,7 @@ Permanent obtaining in 200 of either sensitivity · MP 16 · reuse 240 seconds",
 목표,Objectives,目標,ICQuestMenuWidget.cpp
 목표 (그룹 중 하나 달성),Objective (capture one of the groups),目標(グループの一つを捕まえる),ICQuestMenuWidget.cpp
 목피 서명봉,The signature.,署名です。,ST_IC_Definitions
+몬스터,Monster,モンスター,ICMapWidget.cpp
 몬스터 독립 드롭 확률 ×1.15; 상태 효과 120초; 플레이어 전용. 같은 보너스는 가장 강한 값 하나만 적용.,Monster Independent drop probability ×1.15; state effect 120 seconds; player only. the same bonus applies only one of the strongest values.,モンスター 独立 ダウン 確率 ×1.15; ステータス効果 120 秒; プレイヤーのみ. 同じボーナスは、最も強力な値の 1 つだけ適用されます。,ST_IC_Definitions
 "몬스터 독립 드롭 확률 ×1.15; 상태 효과 120초; 플레이어 전용. 같은 보너스는 가장 강한 값 하나만 적용.
 수란 호감도 200에서 영구 습득 · MP 16 · 재사용 240초","Monster Independent drop probability ×1.15; state effect 120 seconds; player only. the same bonus applies only one of the strongest values.
@@ -8311,7 +8371,7 @@ Cannes is 220 months.","借金は払わない。
 무게추를 숨기지 말 것,Do not hide the weight.,体重を隠さないで。,ST_IC_Definitions
 무게추를 숨기지 말 것 보상,Don’t hide the weight.,体重を隠さないで。,ST_IC_Definitions
 무공의 출처가 다른 문파라는 사실을 알고도 가문의 명성을 지켜 왔다.,"Knowing that the source of the wrath is another wrath, he has kept the family's reputation.",怒りの源泉がもう一つの怒りであることを知り、彼は家族の評判を守った。,ST_IC_Dialogue
-무기,Weapon,武器,ICCodexMenuWidget.cpp / ICInventoryMenuWidget.cpp / ST_IC_UI
+무기,Weapon,武器,ICInventoryMenuWidget.cpp
 무기 강화 중,Enhancing weapon,武器を強化中,ST_IC_UI
 무기와 전투,Arms and Fighting.,武器と戦い。,ICControlGuide.cpp
 "무너뜨리지 않고 끊는 법
@@ -8347,6 +8407,7 @@ Give 7 Sweaters on your own.","どのように破るか、破らないか。
 무너진 담자갈,The Fallen Tape.,落下のテープ。,ST_IC_Definitions
 무너진 양수장 아래 빗물 웅덩이,Rainwater caves under the collapse.,崩壊下の雨水洞窟。,ST_IC_Definitions
 무너진 자리를 덮어 두지 마라. 누가 다시 길을 밟더라도 위험했던 이유를 알 수 있게.,"Don’t cover the falling place, so that anyone can find out why it was dangerous even if he’s back on the road.",落ちる場所をカバーしないで、誰でもそれが危険だった理由を知ることができるように、彼が道に戻った場合でも。,ST_IC_Definitions / ST_IC_Dialogue
+무너질 걸 알았을 때 다른 사람들도 돌아가자고 했나요?,"When you knew it would collapse, did the others ask to turn back?",崩れると分かったとき、ほかの人たちも引き返そうと言ったんですか？,ST_IC_Dialogue
 무당파 초소지기,Lookout of the Wudang school.,武当派の見張り役。,ST_IC_Definitions
 무대 밖의 웃음,Laughter out of stage.,舞台からの笑い。,ST_IC_Definitions
 무대 밖의 웃음 보상,Smile out of stage.,舞台から笑顔。,ST_IC_Definitions
@@ -9200,6 +9261,7 @@ Getting 6 sunflakes on your own","風より速く歩く。
 바람씨 날개용 8마리 처치하기,8 Wings of the Wind.,8 風の翼,ST_IC_Definitions
 바람씨 날개용의 무리,The crowd of wings.,翼の群れ。,ST_IC_Definitions
 바람씨 날개용의 무리 보상,Reward of the Wings.,翼の報酬。,ST_IC_Definitions
+바람에 목소리가 묻히면 걸음을 멈추고 서로 보이는지부터 확인할게요.,"If the wind drowns us out, I'll stop and see whether we can still see each other.",風で声が聞こえなくなったら、足を止めて互いが見えるか確かめます。,ST_IC_Dialogue
 바람을 타고 짐승들이 넘어왔어. 숲의 문제라면 초원에서 울타리만 세워도 끝나지 않겠네.,"With the wind, the animals have passed, and if the problem of the forest is, it will not end up building gardens in the basement.",風とともに、動物は過ぎ去り、もし森の問題があれば、それは地下室の庭園を構築するようになることはありません。,ST_IC_Definitions / ST_IC_Dialogue
 바람이 세질 때는 전진보다 서로를 확인해라. 뒤에 사람이 있다고 짐작하지 말고 대답을 들어.,"When the wind climbs, check each other rather than the front; do not assume that there is someone behind, but answer.",風が上昇すると、前方ではなく互いをチェックし、誰かが後ろにいると仮定するのではなく、答えをします。,ST_IC_Definitions / ST_IC_Dialogue
 바람이 알려 준 이유,The wind told me.,風が言った。,ST_IC_Definitions
@@ -9315,7 +9377,6 @@ Orban Comfort 200 での持続購入 · MP 26 · 再利用 55 秒",ST_IC_Definit
 받는 회복 ×{0},Healing received ×{0},癒しを受けた{0},ICPartyStatus.cpp
 받았다는 증언,Proof of receiving.,受付の証拠,ST_IC_Definitions
 받았다는 증언 보상,Reward of witness.,証人の報酬。,ST_IC_Definitions
-받은 결과물,Collected results,受け取った成果物,ST_IC_UI
 받은 사람의 과일,The fruit of the person.,人の果実です。,ST_IC_Definitions
 받은 사람의 과일 보상,Fruit of the recipient.,受領者の果実。,ST_IC_Definitions
 받은 옷도 마음대로 고칠 수 있다고 적어 뒀어요. 선물이 받은 사람의 생활을 제한하면 안 되니까요.,"You can repair the clothes that you have received, because you can’t limit the life of the person receiving the gift.",あなたは、贈り物を受け取った人の生活を制限することはできないので、あなたが受け取った服を修理することができます。,ST_IC_Definitions / ST_IC_Dialogue
@@ -9343,7 +9404,6 @@ Orban Comfort 200 での持続購入 · MP 26 · 再利用 55 秒",ST_IC_Definit
 발효 포도 홍옥 우유잔,Sweat and Milk.,スイートとミルク,ST_IC_Definitions
 발효 황매실,The Emperor's Room,皇帝の部屋,ST_IC_Definitions
 발효 황매실 1회 완성하여 수령하기,Completing the 1st edition of the Emperor.,皇帝の第1版を完成させた。,ST_IC_Definitions
-발효통,Fermentation vat,発酵槽,ST_IC_UI
 발효통 1단계,1st stage.,ステージ1,ST_IC_Definitions
 발효통 1단계 · 건축 보관함에 1개 추가 · 등급 없음 · 판매 불가 · 최대 999개,Stage 1 · Added 1 to the building warehouse · No rating · Unable to sell · Up to 999,ステージ 1 · 建物倉庫に 1 を追加 · 評価なし · 販売できない · 最大 999 まで,ST_IC_Definitions
 발효통 1단계 · 한 번에 작업 하나 · 여러 작업에는 설비를 여러 개 설치,Stage 1 · One task at a time · Install multiple installations for multiple tasks,ステージ 1 · 一つのタスク同時に · 複数のタスクのための複数のインストールをインストール,ST_IC_Definitions
@@ -9418,7 +9478,7 @@ Brocan Sensitivity 200 の持続的な取得 · MP 18 · 再利用 45 秒",ST_IC
 방향키 / LS 이동   ·   {Accept} 상세 보기   ·   LB / RB 탭 이동   ·   {Back} 닫기,Direction key / LS move ·   {Accept} View details · LB / RB tab move ·   {Back} Close,方向キー / LS 移動 ·   {Accept} 詳細を見る · LB / RB タブ移動 ·   {Back} 近く,ICCodexMenuWidget.cpp
 방향키 / LS 이동   ·   {Accept} 선택   ·   {Back} 뒤로   ·   마우스 클릭 가능,Direction key / LS move ·   {Accept} Choice ·   {Back} Back to the mouse click.,方向キー / LS 移動 ·   {Accept} 選択 ·   {Back} マウスクリックに戻ります。,ICUIRootWidget.cpp
 방향키 / LS 작업 선택   ·   {Accept} 실행   ·   {Back} 목록으로,Direction key / LS task choice ·   {Accept} Execute ·   {Back} in the list,タスク選択 / LS タスク選択   {Accept} 執行 ·   {Back} リストにて,ICQuestMenuWidget.cpp
-방향키 / WASD / 패드 이동    G · F / 확인 버튼 선택    LB 한·영    RB Shift,Direction Key / WASD / Pad Moving G · F / Check button Select LB One·Jing RB Shift,方向キー / WASD / Pad Moving G · F / チェックボタン 選択 LB One·Jing RB Shift,ICCharacterCreateWidget.cpp
+방향키 / WASD / 패드 이동    G · F / 확인 버튼 선택    LB 한·영    RB Shift,Direction Key / WASD / Pad Moving G · F / Check button Select LB One·Jing RB Shift,方向キー / WASD / Pad Moving G · F / チェックボタン 選択 LB One·Jing RB Shift,ICFrontendLayout.cpp
 방향키 선택 · Enter 확인 / 적용 · Esc 뒤로 / 닫기,Arrow keys: select · Enter: confirm / apply · Esc: back / close,方向キーで選択・Enterで決定 / 適用・Escで戻る / 閉じる,ST_IC_UI
 밭 울타리 갈림길로 가기,Go to the fork by the field fence,畑の柵の分かれ道へ行く,ST_IC_Quest
 밭 울타리 갈림길을 지나 이장 집 앞마당으로 가기,Follow the fork by the field fence to the village chief’s yard,畑の柵の分かれ道を通って村長宅の前庭へ行く,ST_IC_Quest
@@ -9577,6 +9637,7 @@ I have a time to see with someone who cares about each flower. I want to call it
 Talk with Lune.","捨てられた花園。
 それぞれの花を大切にしている人と会う時間があるので、捨てられた花の代わりに共有庭園と呼びたい。
 月と話す。",ST_IC_Definitions
+버리는 걸 아까워한 마음부터 말하면 다른 사람도 듣고 이해할 거예요.,"If you tell people why throwing it away felt wasteful, I think they'll understand.",捨てるのが惜しかった気持ちから話せば、ほかの人も聞いて分かってくれると思います。,ST_IC_Dialogue
 버리지 못한 발효 단지,Untouched only.,触れないだけ。,ST_IC_Definitions
 버리지 못한 발효 단지 보상,Untold reward only.,報酬だけは言わない。,ST_IC_Definitions
 "버리지 않은 저녁
@@ -9673,7 +9734,7 @@ Talk with Marilyn.","無言の夕食。
 버프,Buff,バッグ,ICPartyStatus.cpp
 번개를 접은 격자,The blast of the blast.,爆発の爆発。,ST_IC_Definitions
 번갯빛 오연사,The Light of Light.,光の光です。,ST_IC_Definitions
-벌목,Logging,伐採,ICCodexMenuWidget.cpp / ST_IC_UI
+벌목,Logging,伐採,ST_IC_UI
 벌목 자리에서만 퍼졌어. 쓰러진 나무의 빈틈으로 힘이 새는 모양이네.,It is only spread in the woods. it looks like the power of the falling tree is empty.,それは森に広がるだけで、落ちる木の力が空っぽであるように見える。,ST_IC_Definitions / ST_IC_Dialogue
 범위 내 아군에게 8초 동안 2초마다 마법 공격력의 0.25배만큼 HP를 회복시킵니다.,Restores nearby allies' HP by 0.25 times Magic Attack every 2 seconds over 8 seconds.,範囲内の味方のHPを8秒間2秒ごとに魔法攻撃力の0.25倍回復します。,ST_IC_Definitions
 범위 내 아군에게 8초 동안 마법 공격력의 1.0배 보호막을 부여합니다.,Grants nearby allies a shield equal to Magic Attack over 8 seconds.,範囲内の味方に8秒間、魔法攻撃力と同じ量のシールドを付与します。,ST_IC_Definitions
@@ -9997,7 +10058,6 @@ Talk with Irvine.","無言の答え
 보상 골드가 음수입니다.,Reward gold cannot be negative.,金の報酬はネガティブではない。,ST_IC_UI
 보상 관계 대상이 없습니다.,The relationship reward target is missing.,報酬の目標が欠けている。,ST_IC_UI
 보상 받기,Collect Reward,報酬を受け取る,ICCodexMenuWidget.cpp / ICPetActivitiesWidget.cpp
-보상 받기 가능,Reward available,報酬を受取可能,ST_IC_UI
 보상 아이템 참조 또는 가방 공간이 부족합니다.,A reward item definition is missing or the bag is full.,賞品項目の定義が欠けているか、バッグが満たされているか。,ST_IC_UI
 보상 전 인벤토리가 올바르지 않습니다.,Inventory is invalid before granting rewards.,収入は、報酬を授与する前に無効です。,ST_IC_UI
 보상 정보를 불러올 수 없습니다.,Unable to load reward information.,報酬情報を積み重ねることができない。,ICQuestMenuWidget.cpp
@@ -10015,7 +10075,7 @@ Talk with Irvine.","無言の答え
 보유 골드 한도를 초과합니다.,Exceeding the gold limit.,金の限界を超える。,ICShopSubsystem.cpp
 보유 수량이 부족합니다.,Not enough items.,物件が足りない。,ST_IC_UI
 보유 펫 {0} / 10 · 교배 부모 포함,Owned pets {0} / 10 · includes breeding parents,所持ペット {0} / 10・交配中の親を含む,ST_IC_UI
-보유 펫 관리,Owned pet management,所持ペット管理,ST_IC_UI
+보유 펫 관리,Owned pet management,所持ペット管理,ICPartyMenuWidget.cpp / ST_IC_UI
 보유한 광석을 선택하세요. 실패해도 표시된 비용은 소모됩니다.,Choose an ore you own. The displayed cost is consumed even if enhancement fails.,あなたが所有するオーリーを選択します. アップグレードが失敗した場合でも、表示されたコストが消費されます。,ICEnhancementWidget.cpp
 보존에 실패한 것도 기록을 보낼게. 부끄러운 결과를 빼면 남은 사람이 같은 일을 반복할 테니까.,"The failure in preservation will also send a record, because if the shameful result is removed, the rest will repeat the same thing.",保存の失敗はまた記録を送るでしょう、恥ずかしい結果が取り除かれた場合、残りは同じことを繰り返します。,ST_IC_Definitions / ST_IC_Dialogue
 보통,Medium,メディア,ICSettingsLayout.cpp
@@ -10173,12 +10233,11 @@ Talk with Rio.","箱の中の名前です。
 부두 얼룩울음돔 찜,Dome to Dome.,ドームへ ドームへ,ST_IC_Definitions
 부두 하역 반장,The Dutch Commander.,オランダの指揮官,ST_IC_Definitions
 부두를 돕는 반친구,A friend who helps.,助けてくれる友だち。,ST_IC_Definitions
+부두에 서 있었던 것까지는 확실해. 그다음부터는 내가 본 바다인지 누군가 기억하는 바다인지 모르겠어.,I know I was standing on the quay. After that I don't know if it was the sea I saw or the sea someone else remembers.,埠頭に立っていたところまでは確か。その先の海は、私が見たのか、誰かが覚えているのか分からない。,ST_IC_Dialogue
 부드러운 양털. 각종 물품을 만드는 재료입니다.,Soft wool used to make various items.,柔らかいウォールは、さまざまなアイテムを作るために使われています。,ST_IC_Definitions
 부드러운 열대뿌리,soft roots.,柔らかい根,ST_IC_Definitions
 부드럽게 말하지만 일손을 함부로 부리는 사람에게는 단호하다.,"It is gentle, but strong to the one who tells his hand.",柔らかいが、手を語る者には強い。,ST_IC_Dialogue
-부모 1 · {0},Parent 1 · {0},親1・{0},ST_IC_UI
 "부모 1 → 부모 2 순서로 선택하세요. 게임 시간 7일 뒤 자식을 받을 수 있습니다. 정수·작물·SP는 소비하지 않습니다. 부모는 사라지지 않으며, 교배 자식은 도감에 등록되지 않습니다.","Select parent 1, then parent 2. Claim after seven in-game days. No essence, crops or SP are consumed. Parents remain owned; offspring are excluded from the species codex.",親1、親2の順に選んでください。ゲーム内で7日後に受け取れます。精髄・作物・SPは消費しません。親は残り、交配した子は種の図鑑には登録されません。,ST_IC_UI
-부모 2 · {0},Parent 2 · {0},親2・{0},ST_IC_UI
 부모 2마리로 교배 시작,Start breeding with two parents,親2匹で交配開始,ST_IC_UI
 "부모: {0} + {1}
 완료까지 게임 시간 {2}분. 부모는 보유 수에 포함되며 교배가 끝날 때까지 다른 활동에 사용할 수 없습니다.","Parents: {0} + {1}
@@ -11029,7 +11088,7 @@ Collect 4 pieces on your own.","残りの家は賃貸。
 自分で4個を集めます。",ST_IC_Definitions
 "빌린 집에 남은 자리
 집은 빌린 돈으로 샀어도 네가 쉴 자리는 네 것이야. 급히 떠나느라 문을 잠그는 걸 잊지는 말고.
-헬몬과 대화하기","The rest of the house rented.
+헬몬와 대화하기","The rest of the house rented.
 If you buy a house for the money you borrow, it’s your place to rest, and don’t forget to close the door to go quickly.
 Talk with Helmond.","残りの家は賃貸。
 あなたが借りるお金のために家を買うなら、それはあなたが休む場所であり、すぐに行くためにドアを閉めることを忘れないでください。
@@ -11278,6 +11337,8 @@ Talk with Arden.","根の間の約束
 사과나무차 2회 완성하여 수령하기,2 Apologies to complete.,2 申し訳ございません。,ST_IC_Definitions
 사과나무차 3회 완성하여 수령하기,Apologies for 3 times.,申し訳ございません3回。,ST_IC_Definitions
 사과나무차 레시피를 받습니다.,Receive the recipe for Apple Tree Tea.,「リンゴの木のお茶」のレシピを受け取ります。,ST_IC_UI
+사과나무차부터 해 봐. 사과 한 개면 한 잔이야. 집 주방에서 끓일 수 있게 레시피를 알려 줄게.,Start with apple tea. One apple makes one cup. I'll teach you the recipe so you can brew it in your kitchen.,リンゴ茶から試してみな。一個で一杯だ。家の台所で淹れられるよう、作り方を教えるよ。,ST_IC_Dialogue
+사과는 세 개 챙겼어. 집에서 한 잔씩 끓이면 돼.,I've got three apples. We can brew the cups one at a time at home.,リンゴは三つ持ってるよ。家で一杯ずつ淹れればいい。,ST_IC_Dialogue
 사과를 들었다고 다음 거래를 꼭 해야 하는 건 아니에요. 그 선택도 존중받고 싶어요.,"I don’t have to apologize for the next deal, I want to be respected.",次の取引に謝罪する必要はなく、私は尊重されることを望んでいます。,ST_IC_Definitions / ST_IC_Dialogue
 사과에 이름을 쓰다,Name for apology.,謝罪の名前。,ST_IC_Definitions
 사과에 이름을 쓰다 보상,Apologize for the name.,名前でごめんなさい。,ST_IC_Definitions
@@ -11360,7 +11421,7 @@ Talk with Serbia.","謝罪と無実。
 사용할 수 없는 아이템 또는 대상입니다.,Invalid item or target.,障害物またはターゲット,ST_IC_UI
 사용할 수 있는 성장의 서가 없습니다. 잠긴 책은 먼저 잠금을 해제하세요.,No usable growth books. Unlock any locked books first.,使用できる成長の書がありません。ロック中の本は先に解除してください。,ST_IC_UI
 사용할 아이템이 없습니다.,No item to use.,使用する項目はありません。,ST_IC_UI
-사육,Breeding,繁殖,ICCodexMenuWidget.cpp / ST_IC_UI
+사육,Breeding,飼育,ST_IC_UI
 사육 100회,The 100th.,100番目です。,ST_IC_Definitions
 사육 10회,Education 10th.,教育10号,ST_IC_Definitions
 사육 30회,Education 30th.,第30回 教育,ST_IC_Definitions
@@ -11966,6 +12027,7 @@ Talk with Omel.","3 異なる時計
 서로 다른 펫 10종 부화 완료,10 different patches are finished.,10個のパッチが完成しました。,ST_IC_Definitions
 서로 다른 희귀 변이 1종 부화,Rare variations of each other.,お互いの珍しい変異。,ST_IC_Definitions
 서로 다른 희귀 변이 3종 부화,Rare variations of each other.,お互いの珍しい変異。,ST_IC_Definitions
+서류를 볼 수 있어도 질문할 길이 없으면 바뀌는 게 없겠죠.,"Even if everyone can see the records, what changes if they have no way to question them?",書類を見られても、質問する方法がなければ何も変わりませんよね。,ST_IC_Dialogue
 서리 감자 달걀 황금전,Eggs of potato gold.,ポテトゴールドの卵,ST_IC_Definitions
 서리 균열,Frost Fracture,霜の亀裂,ST_IC_Definitions
 서리 둔화,Frost Slow,霜の鈍足,ST_IC_Definitions
@@ -12151,7 +12213,6 @@ They are naked to recognize the perfectionism like Tao and not to hide each othe
 선택한 모니터에서 지원하지 않는 해상도 또는 주사율입니다.,The selected monitor does not support this resolution or refresh rate.,選択したモニターは、この解像度または更新速度をサポートしていません。,ICDisplaySettings.cpp
 선택한 수량을 넣을 공간이 부족합니다.,Not enough space for the selected quantity.,選択した量に十分なスペースはありません。,ICInventoryComponent.cpp
 선택한 수량을 이동했습니다.,Transferred the selected quantity.,選択した量を転送します。,ICStorageWidget.cpp
-선택한 재료 {0}/{1} · {2},Selected ingredients {0}/{1} · {2},選択した材料 {0}/{1}・{2},ST_IC_UI
 선택한 층 내부 보기,Show selected floor interior,選択した階の室内を表示,ST_IC_UI
 선택한 펫 돌보기,Care for selected pet,選んだペットのお世話,ST_IC_UI
 선택한 펫 방생,Release selected pet,選択したペットを放す,ST_IC_UI
@@ -12675,7 +12736,6 @@ I've been ⁇  to be safe. now I'm not the one who allows passing, but the one w
 Talk with Rennes.","壁を守る。
 今、私は通り過ぎることを許す者ではなく、道を導く者です。
 レンズと話す。",ST_IC_Definitions
-성별 및 이름 설정,Choose gender and name,性別と名前の設定,ST_IC_UI
 성별과 시작 무기를 다시 선택하세요.,Select your gender and starting weapon again.,あなたの性別を選択し、再び武器を開始します。,ST_IC_UI
 성스러운 지식을 누구나 확인할 수 있는 생활 기록으로 돌려놓으려 한다.,The Holy Knowledge is to be returned to a record of life that anyone can verify.,聖なる知識は、誰でも確認できる生命の記録に戻されるべきである。,ST_IC_Dialogue
 성에 가서도 긴장하면 농담할 거야. 그래도 네가 그만하라고 하면 바로 멈출게.,"If you go to the castle, you’ll be joking, but if you ask you to stop, you’ll stop.",あなたが城に行くと、あなたはジョークするだろうが、あなたが止まるように頼むなら、あなたは止まるだろう。,ST_IC_Definitions / ST_IC_Dialogue
@@ -13058,6 +13118,7 @@ Talk with Command.","まず、噂です。
 소율 · 집 안 휴식 자리,Soyul · resting place at home,ソユル · 家の休憩場所,ST_IC_Definitions
 소율 · 침대,Soyul · bed,ソユル · ベッド,ST_IC_Definitions
 소율 호감도 320 달성,Average of 320 months.,平均320ヶ月。,ST_IC_Definitions
+소율아. 급하게 대답할 필요 없어. 네가 여기 있다는 걸 나도 좀 실감하고 싶어.,"Soyul. You don't have to answer right away. I could use a moment to take in that you're here, too.",ソユル。急いで返事しなくていいよ。私も君がここにいるって、もう少し実感したい。,ST_IC_Dialogue
 소율와 대화하기,Conversation with Nurses.,看護師との会話,ST_IC_Definitions
 소율은 엔딩 뒤 발견되는 반친구다.,It is a friend found after ending.,結局のところ見つけた友だち。,ST_IC_Definitions / ST_IC_Dialogue
 "소율은 엔딩 뒤 발견되는 반친구다.
@@ -13196,6 +13257,7 @@ Marette and the region exchange the other seeds and choose the farming that last
 수레꾼과 맞춘 시각,A view of the reverter.,逆転者の視点。,ST_IC_Definitions
 수레꾼과 맞춘 시각 보상,Compensation with the reverter.,逆転者に対する補償,ST_IC_Definitions
 수레는 도착했어. 그런데 물이 끊겼지. 씨앗만 있으면 밭이 살아난다고 생각했다면 돌아가.,"The seed has arrived, but the water has broken down; if you thought the seed would survive, go back.",種子が来たが、水が壊れてしまったが、もしあなたが種子が生き残ると思っていたなら、帰って来なさい。,ST_IC_Definitions / ST_IC_Dialogue
+수레에 실린 씨앗은 그대로인가요? 물이 어디서 끊겼는지부터 듣고 싶어요.,Are the seeds still on the cart? I'd like to hear where the water stopped first.,荷車の種はそのままですか？ まず水がどこで途絶えたのか聞かせてください。,ST_IC_Dialogue
 수련 끝난 뒤가 아니라 쉬는 시간에 먹자. 계속 뭔가 해내야 곁에 있어도 되는 건 아니겠지?,"It’s not after training, but after rest, you’ll have to keep doing something next, right?",それはトレーニングの後ではなく、休憩の後、あなたは次に何かを続ける必要があるでしょう?,ST_IC_Definitions / ST_IC_Dialogue
 수련생들의 식사를 맞추려다 수확량을 부풀려 보고했다.,I was preparing for the food of the coaches.,トレーナーの食事を準備していた。,ST_IC_Dialogue
 수련생이 아니라 자원자를 모집하겠어. 동행하지 않는다고 겁쟁이라 부르는 말부터 막을게.,"I’m not a trainer, but a volunteer, I’m going to stop saying that I’m not a coward.",私はトレーナーではなく、ボランティアであり、私はクソではないと言うのをやめるつもりだ。,ST_IC_Definitions / ST_IC_Dialogue
@@ -13973,6 +14035,7 @@ Nine of the waters.","神殿への水
 신전의 겹결정,The Temple Decision.,神殿の決断,ST_IC_Definitions
 신전의 장치가 무엇을 위해 만들어졌는지 주민과 함께 해석하려 한다.,We are trying to interpret with the inhabitants what the temple device was built for.,私たちは、寺院装置が何のために建てられたかを住民と解釈しようとしています。,ST_IC_Dialogue
 신전의 조리 기록을 금기라며 감춘 탓에 이웃이 치료 시기를 놓쳤다.,"The temple's cooking records were blocked and hidden, and the neighbor missed the treatment time.",寺院の料理記録はブロックされ、隠され、隣人は治療の時間を逃した。,ST_IC_Dialogue
+신호가 오면 같이 가자. 아무 소식 없는 날에도 저녁은 같이 먹고.,"We'll go together if the signal comes. And on the days there's no news, we'll still eat dinner together.",信号が届いたら一緒に行こう。何の知らせもない日も、夕飯は一緒に食べよう。,ST_IC_Dialogue
 실내 계단,The stairs.,階段です。,ST_IC_Definitions
 실내 계단 · 기본 1,Stairs of the Basic 1,基礎階段 1,ST_IC_Definitions
 실내 계단 · 기본 1 · 건축 보관함에 1개 추가 · 등급 없음 · 판매 불가 · 최대 999개,Internal stairs · Basic 1 · Added 1 to the building warehouse · No rating · Unfor sale · Up to 999,内部階段 · 基本 1 · 建物の倉庫に1を追加 · 評価なし · 未販売 · 最大 999 まで,ST_IC_Definitions
@@ -14205,6 +14268,7 @@ Abbeyは200ヶ月の年齢です。",ST_IC_Definitions
 씻어 낸 자국,The washed place.,洗った場所。,ST_IC_Definitions
 씻어 낸 자국 보상,Reward for washing.,洗濯物の報酬,ST_IC_Definitions
 아군의 HP를 마법 공격력의 1.4배만큼 회복합니다.,Restores allied HP equal to 1.4 times Magic Attack.,味方のHPを魔法攻撃力の1.4倍回復します。,ST_IC_Definitions
+아까 가방도 못 내려놓던 애들이 이제는 차 식기 전에 마시라고 서로 챙겨요.,They couldn't even put their bags down earlier. Now they're telling each other to drink before the tea gets cold.,さっきはかばんも下ろせなかった二人が、今は冷める前に飲んでって互いに気遣ってます。,ST_IC_Dialogue
 아깝다는 말 멈추기,Stop to say.,言うのをやめて。,ST_IC_Definitions
 아깝다는 말 멈추기 보상,Remuneration to stop.,給料が止まる。,ST_IC_Definitions
 아는 것을 나누는 값,The value of knowing.,知識の価値,ST_IC_Definitions
@@ -14454,6 +14518,7 @@ Explore {0} for recipe chests. Some quests also teach recipes.","未習得のレ
 아침 수문의 토스트,Morning toast.,朝のトースト,ST_IC_Definitions
 아침 인사는 짧아도 손님이 좋아하는 빵을 먼저 데워 놓는다.,"The morning greetings are short, but the guest's favorite bread is first placed.",朝の挨拶は短いですが、ゲストのお気に入りのパンは最初に置かれます。,ST_IC_Dialogue
 아침봉우리 열매절임,Morning fruit.,朝の果実,ST_IC_Definitions
+아침이 오면 창문부터 열어 보자. 혹시 먼저 깨면 나도 깨워 줘.,"When morning comes, let's open the window first. If you wake up before me, wake me up, too.",朝が来たら、まず窓を開けよう。先に起きたら私も起こして。,ST_IC_Dialogue
 "악역이라는 이름
 값싼 자재를 받은 건 우리야. 누명을 벗길 사람 말고 무너진 가구를 쓴 사람 얘기도 적어 줘.
 도르빈와 대화하기","The name of evil.
@@ -14491,8 +14556,8 @@ Collect 6 gold shells on your own.","悪の名前です。
 "안내 : 이번 라운드에서 이 인물을 돕겠습니까? 수락하면 다른 세 의뢰는 받을 수 없으며, 이 의뢰는 포기할 수 없습니다.","Guidelines: Will you help this person in this round? if you accept, the other three customers will not be accepted, and this contract cannot be given up.",ガイドライン:このラウンドでこの人を助けるだろうか? あなたがそれを受け入れた場合、他の3人の顧客は受け入れられず、この契約は放棄されません。,ST_IC_Dialogue
 안녕! 나한테 볼일 있어?,Do you have something to do with me?,あなたは私と何か関係がありますか?,ST_IC_Dialogue
 안녕! 무슨 일이야?,"Hello, what is happening?",こんにちは、何が起きているのか。,ST_IC_Dialogue
-안녕하세요.,Hello.,こんにちは。,ST_IC_UI
 안녕하세요. 괜찮으세요?,"Hello, is it okay?",こんにちは、大丈夫ですか?,ST_IC_Dialogue
+안녕하세요. 무슨 일로 오셨나요?,Hello. What brings you here?,こんにちは、何があなたをここに連れてくるの?,ICNPCDialogueWidget.cpp
 안녕하세요. 무슨 일로 오셨어요?,"Hello, what did you do?",こんにちは、何をしたの?,ST_IC_Dialogue
 안녕하세요. 저한테 하실 말씀이 있나요?,"Hello, do you have anything to say to me?",こんにちは、私に言いたいことはありますか?,ST_IC_Dialogue
 안뜰 밤풀,Not in the night.,夜ではない。,ST_IC_Definitions
@@ -14544,6 +14609,7 @@ Brena's scene sensation and his own records combine to catch the livestock time.
 알센의 전투 능력,Alsen's Fighting Capacity,アルセンの戦闘能力,ST_IC_Definitions
 알센의 집,House of Alsen.,アルセンの家。,ST_IC_Definitions
 알센의 하루,The Day of Alsen.,アルセンの日。,ST_IC_Definitions
+알았어. 대답이 없으면 네가 들었을 거라고 짐작하지 않을게.,"Got it. If you don't answer, I won't assume you heard me.",分かった。返事がなければ、聞こえたと思い込まないよ。,ST_IC_Dialogue
 앞으로는 직함을 숨기지 않겠어요. 대신 직함으로 대답을 대신하지도 않을게요.,I will not hide the truth in the future; I will not replace the truth in the future.,わたしは将来の真理を隠すことはなく、将来の真理を置き換えることはない。,ST_IC_Definitions / ST_IC_Dialogue
 앞장서는 사람의 후퇴,The Return of Man.,男の帰還。,ST_IC_Definitions
 앞장서는 사람의 후퇴 보상,The reward of the person.,人の報酬です。,ST_IC_Definitions
@@ -14632,6 +14698,7 @@ Brena's scene sensation and his own records combine to catch the livestock time.
 양파의 지나간 시간 보상,Time reward of the sheep.,羊の時間の報酬,ST_IC_Definitions
 얕은물 진주,and the water.,そして水。,ST_IC_Definitions
 어느 단지에 넣었는지와 어디에 두었는지를 함께 기록할게. 날짜만 같다고 조건이 같은 건 아니니까.,"I’ll write together where and what you’ve put in, because the terms are not the same as the date.",どこで、何を入力したかをまとめて書きますが、条件は日付と同じではありません。,ST_IC_Definitions / ST_IC_Dialogue
+어느 이야기를 먼저 들려줬는지도 사람마다 달랐어요?,Did different people tell a different version first?,どの話から聞かせたかも、人によって違ったんですか？,ST_IC_Dialogue
 어느 편이냐는 질문 대신 실제 경작 기록으로 권리를 인정받으려 한다.,"Instead of questioning, the right to recognises the real record.",質問する代わりに、実際の記録を認識する権利。,ST_IC_Dialogue
 어둠에서도 상인을 구분할 수 있게 빛나는 천 표찰입니다.,A thousand signs that shine in the dark to distinguish the merchant.,暗闇の中で輝く千の兆候が、商人を区別する。,ST_IC_Definitions
 어떤 기억을 하더라도 당신 이름은 루시엘이야. 내가 아는 모습과 다르다고 지우지 않을게.,"No matter what I remember, your name is Lucy, I will not delete that it is different from what I know.",何を思い出すかどうかにかかわらず、あなたの名前はルーシーです、私はそれが私が知っているものとは異なることを削除しません。,ST_IC_Definitions / ST_IC_Dialogue
@@ -15239,6 +15306,7 @@ Give the Five Cards.","パーティーの一部。
 열매가 녹았다 다시 얼어요. 빈 마을의 반복보다 범위가 커요. 오래 머무를수록 기록도 분리해야 해요.,"The fruit is broken and frozen again. the range is larger than the repetition of the empty village. the longer you stay, the more record you have to separate.",果物が折れ、再び凍結され、その範囲は空の村の繰り返しよりも大きい。あなたが滞在するほど、あなたが分離する必要がある記録が増える。,ST_IC_Definitions / ST_IC_Dialogue
 열매를 담는 실내 장식,Fruit with fruit.,果物と果物。,ST_IC_Definitions
 열매향을 머금은 천을 문에 걸어 방문객을 맞이합니다.,The fruit smell keeps a thousand walk to the door to welcome visitors.,果物の香りは、訪問者を歓迎するためにドアに1000歩を歩く。,ST_IC_Definitions
+열쇠가 하나라면 당신이 못 일어나는 날 다 같이 기다려야 하잖아요.,"If there's only one key, everyone has to wait whenever you can't get up.",鍵が一つなら、あなたが起きられない日はみんなが待つことになりますよね。,ST_IC_Dialogue
 열쇠를 숨긴 사람,who hid the keys.,鍵を隠す人。,ST_IC_Definitions
 열쇠를 숨긴 사람 보상,Reward for those who hid the keys.,鍵を隠す者への報酬。,ST_IC_Definitions
 열암 껍질째 재등 검은메기 가마찜,"I have a black shell, a black shell.",ブラックシェル、ブラックシェルがあります。,ST_IC_Definitions
@@ -15421,6 +15489,8 @@ Talk with Nokiya.","未開封の文字の重さ
 영주의 연회 때문에 자기 마을의 식량이 빠져나가는 일을 오래 참았다.,"Because of the prince's party, he suffered a long time for the food of his village to go away.",王子のパーティーのせいで、彼は村の食べ物が去るために長い間苦しんでいた。,ST_IC_Dialogue
 영주의 잔치에 납품하면 명예라는데 우리 애들 식탁에는 빈 그릇이 남아요.,"It is a honor to deliver on the prince's feast, but our children's table remains empty.",王子様の祭りに届くのは名誉ですが、子供たちのテーブルは空っぽです。,ST_IC_Definitions / ST_IC_Dialogue
 옆에 설게. 내가 먼저 뛰쳐나가면 불러 줘. 이번엔 승부보다 같이 돌아오는 걸 목표로 할 거야.,"I’m going to go back, I’m going to go back, I’m going to go back, I’m going to go back, I’m going to go back.","I'm going to go back, I'm going to go back, I'm going to go back, I'm going to go back, I'm going to go back, I'm going to go back, I'm going to go back",ST_IC_Definitions / ST_IC_Dialogue
+"예. 제가 책임질 부분을 빠뜨리면, 다음에 읽는 사람은 고쳐야 할 데를 그만큼 덜 보게 되니까요.","Yes. If I leave out my part, the next reader will have one less chance to see what needs correcting.",はい。私が責任を負う箇所を省けば、次に読む人が直すべき所を見つける機会が減りますから。,ST_IC_Dialogue
+예. 질문이 길어지는 날에는 왜 묻는지도 설명하겠습니다. 기다리는 사람이 자기만 의심받는다고 느끼지 않게요.,"Yes. If the questioning takes longer, I'll explain why. I don't want the person waiting to feel they're the only one under suspicion.",はい。質問が長引く日は、なぜ尋ねるのかも説明します。待つ人が自分だけ疑われていると感じないように。,ST_IC_Dialogue
 예약 비용을 확정할 수 없습니다.,Unable to finalize the reserved cost.,予約された費用を完了することはできません。,ST_IC_UI
 예약 재료를 확인할 수 없습니다.,Unable to verify reserved ingredients.,保存された成分を検証することはできません。,ST_IC_UI
 예의가 바르고 계산이 정확하지만 실패를 남에게 맡기는 버릇이 있다.,"There is a habit of goodness and accurate calculations, but failure is given to others.",善と正確な計算の習慣がありますが、失敗は他者に与えられます。,ST_IC_Dialogue
@@ -15516,6 +15586,7 @@ Talk with Nokiya.","未開封の文字の重さ
 오늘 먹을 생강,Eating today.,今日食べる。,ST_IC_Definitions
 오늘 먹을 생강 보상,Rewards to eat today.,今日食べる報酬,ST_IC_Definitions
 오늘 모르는 걸 내일도 모른다고 단정하지 않게 도와줬네.,I don’t know what I don’t know tomorrow today.,明日知らないことを今日知らない。,ST_IC_Definitions / ST_IC_Dialogue
+오늘 밤 어디서 쉴 수 있는지를 먼저 알려 주세요. 기다리는 동안 필요한 건 제가 함께 알아보겠습니다.,First tell them where they can sleep tonight. I'll help work out what they'll need while they're here.,まず、今夜どこで休めるかを教えてあげてください。待つ間に必要なことは私も一緒に調べます。,ST_IC_Dialogue
 오늘 번 돈,What We Earned Today,今日稼いだお金,ST_IC_Quest
 오늘 양보했다고 다음에 마음대로 쓰면 안 되지. 순서를 바꾸는 조건까지 적어 두자.,"You can't use it as you want today, let's change the order.",あなたは今日あなたが望むようにそれを使用することはできません、私たちは注文を変更します。,ST_IC_Definitions / ST_IC_Dialogue
 오늘 이미 돌봤거나 지금 돌볼 수 없는 펫입니다.,This pet was already cared for today or is unavailable.,今日はすでにお世話したか、現在お世話できないペットです。,ST_IC_UI
@@ -15581,6 +15652,7 @@ Talk with Arden.","答えの倉庫です。
 오래 기다렸다고 먹을 수 있는 게 되는 건 아니지. 아까워서 실패라고 인정하기 싫었어.,"I didn’t want to wait for a long time, I didn’t want to admit that I failed.",久しぶりに待たず、失敗したことを認めたくない。,ST_IC_Definitions / ST_IC_Dialogue
 오래 기다린 단지도 버려야 할 때가 있어. 아까운 마음이 안전을 증명하지는 않더라.,There is a time when long-awaited monks must be abandoned; the previous mind does not prove safety.,長期にわたって待っていた修道士が捨てられなければならない時が来るが、前の心は安全を証明していない。,ST_IC_Definitions / ST_IC_Dialogue
 오래 끓인 달걀우유죽,Long cooked eggs.,長く煮た卵。,ST_IC_Definitions
+오래 비워 둔 집인데도 문을 열면 사람 살던 흔적이 남아 있을까요?,Do you think there'll still be signs of the people who lived here when we open the door?,長く空いていた家でも、扉を開けたら暮らしていた人の跡が残っているでしょうか？,ST_IC_Dialogue
 오래 산 사람의 실수,The long-lived mistakes of people.,人々の長寿の過ち,ST_IC_Definitions
 오래 산 사람의 실수 보상,Remuneration of a long-lived person's mistake.,長生き者の過ちを補償する。,ST_IC_Definitions
 오래 찾아가지 않으면 팔아도 된다는 말이 나왔어요. 주인이 늦게 오는 이유를 우리가 모를 수도 있는데요.,"If you don’t go for a long time, you can’t know why the owner comes late.",長い間行かないなら、なぜオーナーが遅刻するのか分からない。,ST_IC_Definitions / ST_IC_Dialogue
@@ -15734,6 +15806,7 @@ He insists to be advised by Ardel and insists on records that can be left withou
 완드 계열을 장착하고 서로 다른 일반 몬스터 5종 처치,Equipped with a shell line and different ordinary monsters 5 types of shell.,シェールラインと異なる普通のモンスター5種類のシェールを備えています。,ST_IC_Definitions
 완드 무기 프로필,Wand Weapon Profile,武装プロフィール,ST_IC_Definitions
 완료 대기 · 가방 공간과 재료를 확인해 주세요.,Ready to collect - Check bag space and ingredients.,収集準備 - バッグスペースと成分をチェックします。,ICCraftingStationWidget.cpp
+완료 아이템 다시 받기,Collect Completed Item,完成項目を収集,ICCraftingStationWidget.cpp
 완료에 필요한 정의가 누락되거나 변경되었습니다.,A required completion definition is missing or has changed.,必要な完成定義が欠けているか、または変更されている。,ST_IC_UI
 완벽하게 해결하는 사람이 아니라 함께 해결할 수 있는 사람이 되고 싶다.,"I want to be one who can solve it perfectly, not one who can solve it together.",私はそれを完璧に解決できる人になりたいし、それを一緒に解決できる人ではない。,ST_IC_Dialogue
 완벽한 여행담보다 돌아가서 나눌 솔직한 이야기를 쓰고 싶다.,I want to go back and share an honest story than a perfect travel story.,完璧な旅の物語よりも、正直な物語を共有したい。,ST_IC_Dialogue
@@ -15933,7 +16006,6 @@ Talk with Darren.","女王はそうではない。
 ","Required Stat {0}  {1} / {2}
 ","必要な国 {0}  {1} / {2}
 ",ICCraftingStationWidget.cpp
-요리,Cooking,料理,ICCodexMenuWidget.cpp / ST_IC_UI
 요리 100회,Cooking 100,料理100,ST_IC_Definitions
 요리 10회,The cooking 10,料理 10,ST_IC_Definitions
 요리 30회,Cooking 30,料理 30,ST_IC_Definitions
@@ -16241,6 +16313,7 @@ Talk with Brena.","壁を信じる。
 울타리를 높이니 가축이 도망치지 않았어. 편안해서가 아니라 움직일 곳이 없었던 거지.,"He lifted the ceiling and the beast didn’t escape, not comfortable, but there was no place to move.",彼は天井を上げて、獣は逃げなかった、快適ではなかったが、移動する場所はなかった。,ST_IC_Definitions / ST_IC_Dialogue
 움직일 수 있는 돌봄,Care that can move.,動くことができるケア。,ST_IC_Definitions
 움직일 수 있는 돌봄 보상,A reward that can move.,動くことができる報酬です。,ST_IC_Definitions
+웃기려고 애쓰지 않아도 돼. 아무 대답 없이 같이 있는 것도 난 괜찮아.,You don't have to try to make me laugh. I'm okay just having you there when I can't answer.,笑わせようと頑張らなくていいよ。返事ができないときも、そばにいてくれるだけで平気。,ST_IC_Dialogue
 웃으며 넘긴 질문,Laughing and Question.,笑いと質問。,ST_IC_Definitions
 웃으며 넘긴 질문 보상,Laughing and answering questions.,笑い、質問に答える。,ST_IC_Definitions
 웃음 뒤의 유하,After the laughter.,笑いの後。,ST_IC_Definitions
@@ -16786,6 +16859,8 @@ The time to share a quietly failed cooking with the player becomes more valuable
 음악가가 기억한 간격,The musical remembers.,ミュージカルは思い出。,ST_IC_Definitions
 음악가가 기억한 간격 보상,The musical reward.,音楽賞です。,ST_IC_Definitions
 음악이 멈춘 순간을 글로 설명하기 어렵더라. 설명 못 한다고 중요하지 않은 건 아니었어.,It was hard to describe the moment the music stopped in writing; it was not important to not explain.,音楽が書面で止まった瞬間を説明するのは難しかったが、説明しないことは重要ではなかった。,ST_IC_Definitions / ST_IC_Dialogue
+응. 기다리는 동안에도 우리한테는 하루하루가 있으니까.,"Yeah. Even while we're waiting, we've still got days to live.",うん。待っている間にも、私たちの日々は続くから。,ST_IC_Dialogue
+응. 한 번 더 불러 주면 이번엔 고개를 들고 대답할 수 있을 것 같아.,Okay. Call me once more. I think this time I can look up and answer.,うん。もう一度呼んでくれたら、今度は顔を上げて答えられそう。,ST_IC_Dialogue
 의뢰를 당장 해 주라는 말이 쉬웠겠지. 기다리던 다른 손님들의 시간이 줄어든 건 보이지 않았을 거야.,It would be easy to tell the customer right away.I would not see the time of the other guests waiting.,すぐに顧客に伝えるのは簡単でしょう.私は他のゲストが待っている時間を見ることはできません。,ST_IC_Definitions / ST_IC_Dialogue
 의뢰인과 멈출 조건을 같이 정했어. 끝까지 따르라는 계약보다 지킬 수 있는 약속이 됐지.,I have made a deal with the customer and I have made a deal that can be kept up to the end.,私は顧客と契約を結び、最後まで維持できる契約を結びました。,ST_IC_Definitions / ST_IC_Dialogue
 의뢰인이 고른 길,The Customer's Choose Way,顧客の選択方法,ST_IC_Definitions
@@ -16816,6 +16891,7 @@ The time to share a quietly failed cooking with the player becomes more valuable
 이 물고기를 낚는 데 필요한 SP가 부족합니다.,Not enough SP to catch this fish.,この魚を釣るためのSPが不足しています。,ST_IC_UI
 이 밭에는 선택한 씨앗을 심을 수 없습니다.,You cannot plant the selected seeds in this field.,この分野で選ばれた種子を植えることはできません。,ICLifeActor.cpp
 이 보관함의 접근 권한이 없습니다.,You do not have access to this storage.,このストレージにアクセスできません。,ST_IC_UI
+이 사과로 처음 해 볼 만한 게 있을까요? 둘 다 아직 밥은 못 먹겠대요.,Is there anything simple I can make with these apples? Neither of them feels up to a meal yet.,このリンゴで、初めてでも作れそうなものはありますか？ 二人ともまだ食事は無理だそうで。,ST_IC_Dialogue
 이 상점에서 판매하지 않는 아이템입니다.,This shop does not sell that item.,この店はその商品を売らない。,ST_IC_UI
 이 상태 효과에 면역인 대상입니다.,The target is immune to this status effect.,目標はこの状態効果に対して免疫的である。,ST_IC_UI
 이 설비에서는 작업 하나만 진행할 수 있습니다. 완료품을 먼저 수령해 주세요.,"In this facility, you can only do one work, please get the completion first.",この施設では、一つの仕事しかできないので、まず完成をしてください。,ST_IC_Definitions / ST_IC_UI
@@ -16964,7 +17040,6 @@ Not asking for forgiveness to Noctia, but withdraw from the right to reject his 
 이르바넬의 전투 능력,Irvane's Fighting Capacity,イーヴァンの戦闘能力,ST_IC_Definitions
 이르바넬의 집,The House of Irvanel.,イーヴァネルの家,ST_IC_Definitions
 이르바넬의 하루,The Day of Irvane,イーヴァンの日,ST_IC_Definitions
-이름,Name,名前,ST_IC_UI
 이름 높은 방문객,High Visitors,高い訪問者,ST_IC_Definitions
 이름 높은 방문객 보상,High Visitor Reward,高い訪問者賞,ST_IC_Definitions
 이름 설정,Choose a Name,名前を選ぶ,ST_IC_UI
@@ -17202,8 +17277,8 @@ Talk with Sapira.","ストーリーを借りる人
 이웃 부엌의 기록 보상,Recognition of neighboring kitchen.,近所のキッチンの認識,ST_IC_Definitions
 이웃의 수리 도구,The neighbor's repair tool.,隣人の修理ツール,ST_IC_Definitions
 이웃의 수리 도구 보상,The neighbor's repair tool.,隣人の修理ツール,ST_IC_Definitions
+"이웃집에 모여 있어. 추운 건 알아. 그래서 서둘러 불을 붙이기 전에, 그 불을 꺼야 할 때도 알아보려고 해.","They're sheltering with neighbors. I know they're cold. Before rushing to light a fire, I want to know when we'd need to put it out, too.",近所の家に集まってる。寒いのは分かってるよ。急いで火をつける前に、どんなときに消すべきかも調べたい。,ST_IC_Dialogue
 이유를 묻지 않고 자리를 같이 비워 줬네요.,I left the place without asking why.,場所を離れて、なぜかと問わずに。,ST_IC_Definitions / ST_IC_Dialogue
-이장,Village chief,村長,ST_IC_UI
 이장 집 객방 바깥으로 돌아가기,Return to the guest room entrance at the chief’s house,村長宅の客間の入口へ戻る,ST_IC_Quest
 이장 집 바깥의 상환 장부 자리 확인하기,Find the repayment ledger outside the chief’s house,村長宅の外で返済帳の置き場所を確認する,ST_IC_Quest
 이장 집 선물 전달 자리로 가기,Go to the gift handover spot at the chief’s house,村長宅で贈り物を渡す場所へ行く,ST_IC_Quest
@@ -17218,6 +17293,7 @@ Talk with Sapira.","ストーリーを借りる人
 이전,Previous,前へ,ST_IC_UI
 이제 거절할 때도 이유와 다시 확인할 방법을 설명합니다. 문을 지키는 사람이 길까지 막아서는 안 되겠죠.,"Now, when we refuse, we will explain why and how to check again: the one who keeps the door should not stop the way.",今、我々が拒否すると、我々はなぜ、また、どのようにチェックするかを説明します:ドアを守る者は、道を止めないべきです。,ST_IC_Definitions / ST_IC_Dialogue
 이제 날짜가 아니라 증상을 연결할 수 있어. 숲에서 멈춘 힘이 초원에서는 빨라지고 있어.,"Now it is not the date, but the symptoms can be connected.The force that stops in the forest is accelerating in the primary.",今は日付ではないが、症状は結びつくことができる。森の中で止まる力は、初期の力で加速している。,ST_IC_Definitions / ST_IC_Dialogue
+이제 누가 어느 몫을 가져갔는지 주민들 앞에서 읽어 줄 수 있겠네요.,Now you can read out who took which share in front of the villagers.,これなら誰がどの取り分を持っていったか、住民の前で読み上げられますね。,ST_IC_Dialogue
 이제 만났네. 기다려 달라는 약속 말고 내일 다시 보자는 약속을 하자. 우리도 이곳에서 하루를 시작해 볼게.,"Now I’ve met you, promise not to wait, promise to see you again tomorrow, we’ll start our day here.",今、私はあなたに会った、待たないことを約束し、明日またあなたに会うことを約束し、私たちの日をここで始める。,ST_IC_Definitions
 이제 물을 열 차례를 서로 적기로 했어. 너희가 떠나도 지킬 규칙이어야 하니까.,"Now I have deciding to drink water ten times, for you must keep the rule to leave.",わたしは水を十回飲むことを決めていますが、あなたがたはそのルールを守らなければなりません。,ST_IC_Definitions / ST_IC_Dialogue
 이제 손님이라는 말만으로는 부족하네요. 어려운 일이 생기면 찾아와요. 제가 도울 수 있는 건 꼭 돕겠습니다.,"I don’t know if you’re a guest, I’m going to help you if you’re going to get a lot of trouble.",あなたがゲストであるかどうかはわかりませんが、あなたが多くのトラブルを抱えている場合、私はあなたを助けるつもりです。,ST_IC_Dialogue
@@ -17288,6 +17364,7 @@ Collected 5 copies by yourself.","僕が成熟したと言った日。
 일한 뒤 마시는 차 보상,Car rewards after work.,仕事後の車の報酬,ST_IC_Definitions
 일한 사람의 값,The value of the employee.,従業員の価値,ST_IC_Definitions
 일한 사람의 값 보상,Compensation of the employee.,従業員の補償,ST_IC_Definitions
+"읽기 쉬운 것과 한 가지 이야기만 남기는 건 별개니까, 주석으로 곁에 둘 수 있겠네요.",You could keep the other versions in the notes. A readable account still has room for more than one version.,読みやすさのために一つだけ残す必要はないですし、注釈に並べておけそうですね。,ST_IC_Dialogue
 읽는 사람을 위한 장부,For those who read.,読んでいる人たちのために。,ST_IC_Definitions
 읽는 사람을 위한 장부 보상,A reward for those who read.,読者への報酬です。,ST_IC_Definitions
 읽어 보기,Read it.,読む。,ST_IC_UI
@@ -17492,6 +17569,7 @@ Belgrade is 190 months old.","着ている人。
 잎덤불이 향한 곳 보상,Remuneration to the leaves.,葉への報酬,ST_IC_Definitions
 잎맥 무늬 천,A thousand leaves.,1000枚の葉。,ST_IC_Definitions
 잎의 끝만 되돌아가요. 파도가 닿는 범위와 정확히 겹치는지 확인해 주세요.,Just go back to the end of the leaves. make sure the wave reaches the scope and is accurately covered.,葉の端に戻り、波が範囲に到達し、正確に覆われていることを確認してください。,ST_IC_Definitions / ST_IC_Dialogue
+잎이 돌아선 곳이 사람들이 다니던 길과 겹치나요?,Does the way the leaves turned match the path people used?,葉が向きを変えた場所は、人が通っていた道と重なりますか？,ST_IC_Dialogue
 잎이 돌아온다고 몸도 곧바로 낫는 건 아니에요. 돌아가는 길에 들러서 다시 상태를 봐 주세요.,"The leaves don’t get healed immediately, go in the way back and look back.",葉は直ちに癒されず、道を振り返って振り返る。,ST_IC_Definitions / ST_IC_Dialogue
 잎이 붙은 선과 제 그림을 비교해 볼게요. 눈으로 본 것 외의 증거도 필요하니까요.,"I’m going to compare the sheet line with my picture, because I need evidence other than what I see with my eyes.",わたしは、わたしの目で見るもの以外の証拠を必要としているから、わたしの写真と葉の線を比較するつもりだ。,ST_IC_Definitions / ST_IC_Dialogue
 자개나비 지팡이,Sweat Tape.,スイートテープ,ST_IC_Definitions
@@ -17508,7 +17586,6 @@ Belgrade is 190 months old.","着ている人。
 벨리온 호감도 200에서 영구 습득 · MP 18 · 재사용 45초","Automatic escape probability +20%; state effect 20 seconds; target: 12m circular live party garden.
 Belion Comfort 200 Permanent Acquisition · MP 18 · Reuse 45 seconds","自動脱出の確率 +20%; ステータス効果 20秒; ターゲット: 12m 円形のライブパーティーガーデン。
 Belion Comfort 200 永久購入 · MP 18 · 再利用 45 秒",ST_IC_Definitions
-자동 회피율,Auto-dodge chance,自動回避率,ST_IC_UI
 자라는 속도가 빨라도 먹을 수 있는 상태는 따로 확인해야 해요. 많이 얻었다는 말만 믿으면 위험해요.,You need to check how fast you grow and how fast you can eat; it’s dangerous to believe that you’ve got a lot.,あなたは、あなたがどれだけ早く成長し、どれだけ早く食べることができるかをチェックする必要があります; あなたがたくさんあると信じるのは危険です。,ST_IC_Definitions / ST_IC_Dialogue
 자루마다 좋은 것과 나쁜 것 대신 자란 조건을 적었어요. 다음 계절에는 다른 답이 필요할 수 있으니까요.,"I wrote the conditions of growing up instead of good and bad, because the next season may need different answers.",私は、良いと悪いの代わりに成長する条件を書いたので、次のシーズンは異なる答えを必要とするかもしれません。,ST_IC_Definitions / ST_IC_Dialogue
 자를 것과 남길 것을 나누자. 이번 거래가 끝나도 숲은 계속 살아야 하니까.,"Let’s share what we’re going to sleep and what we’re going to leave, because after this deal ends, the forest must continue to live.",私たちが何を寝るのか、何を去るのかを分かち合いましょう、なぜなら、この取引が終わった後、森は生き続けるべきだからです。,ST_IC_Definitions / ST_IC_Dialogue
@@ -17734,10 +17811,12 @@ Talk with Nokiya.","古いものを使用してください。
 장미문장용의 침입 보상,Invasion of roses.,バラの侵略,ST_IC_Definitions
 장밋빛 성벽광,Lighted walls.,明るい壁。,ST_IC_Definitions
 장바구니 · 클릭하면 1개씩 제외,Cart - Click to remove one,タイトル:Click to remove one,ICLifeWidgets.cpp
+"장바구니를 처음 혼자 들고 간 날이요. 값을 잘못 세서, 가게에 두 번 돌아갔던 것도요.",The first day I carried a market basket by myself. And how I had to go back to the stall twice because I counted the money wrong.,初めて一人で買い物かごを持った日です。お金を数え間違えて、お店に二度戻ったことも。,ST_IC_Dialogue
 장바구니를 확인하세요.,Check the box.,ボックスをチェック。,ICShopSubsystem.cpp
 장부 마지막에 빈 칸을 만들었습니다. 답하지 않은 질문이 남아 있으면 제 일이 끝나지 않은 겁니다.,"I've made a empty canyon at the end of my job. if there's still no answered questions, my job will not be over.",私は仕事の終わりに空っぽのカニオンを作りましたが、まだ質問が答えられていない場合は、仕事は終わりません。,ST_IC_Definitions / ST_IC_Dialogue
 장부가 감춘 빈 배,The empty ship hidden.,空っぽの船が隠れています。,ST_IC_Definitions
 장부가 감춘 빈 배 보상,The Empty Ship is Hidden.,空っぽの船は隠れています。,ST_IC_Definitions
+"장부가 틀렸다고 말했을 때, 사람들이 당신부터 의심했나요?","When you said the ledger was wrong, did they suspect you first?",帳簿が違うと言ったとき、真っ先にあなたを疑ったんですか？,ST_IC_Dialogue
 장부에 없는 이름,No name in the office.,オフィスに名前がない。,ST_IC_Quest
 장부에 없는 이름 · ACTIVE,Not in the name · Active,名前にない · アクティブ,ST_IC_Definitions
 장부에 없는 이름 · OBJECTIVE,No name in the field · objective,フィールド名なし · 目標,ST_IC_Definitions
@@ -17833,6 +17912,7 @@ Talk with Darren.","空っぽの線。
 재그늘 여행 상인 다층 상자,The travel box.,旅の箱。,ST_IC_Definitions
 재그늘 조용한 축음 오르골,The Silent Orgasm.,沈黙のオーガズム,ST_IC_Definitions
 재등 검은메기,The Black Message.,黒いメッセージ,ST_IC_Definitions
+재료 {0}/5   {1},Materials {0}/5   {1},材料 {0}/5   {1},ICCraftingStationWidget.cpp
 재료 그룹 설정을 확인하세요.,Check the material group.,材料グループをご覧ください。,ICProductionSubsystem.cpp
 재료 그룹의 아이템 설정을 확인하세요.,Check the setup of the material group.,材料グループの設定をチェックします。,ICProductionSubsystem.cpp
 재료 비우기,The material.,素材です。,ICCraftingStationWidget.cpp
@@ -18261,11 +18341,11 @@ Talk with Perry.","両側。
 전직 용사의 옛집에서 회수한 상자. 주인에게 돌려주자.,The box returned from the former brave's old house. let's return to the owner.,ボックスは元勇者の古い家から戻ってきて、オーナーに戻ります。,ST_IC_Definitions
 전체 보기,Show whole house,家全体を表示,ST_IC_UI
 전체 음량,Master Volume,マスター ボリューム,ICSettingsLayout.cpp
-전체 지역,All regions,全地域,ST_IC_UI
 전체 창,Borderless,無国境,ICSettingsLayout.cpp
 전체 화면,Fullscreen,フルスクリーン,ICSettingsLayout.cpp / ST_IC_UI
 "전체 화면, 전체 창, 창 모드를 선택합니다. 전체 창은 바탕 화면 해상도를 사용합니다.","Choose fullscreen, borderless or windowed mode. Borderless uses the desktop resolution.",フルスクリーン、無制限、またはウィンドウモードを選択します. 無制限はデスクトップ解像度を使用します。,ICSettingsLayout.cpp
-전투,Combat,戦闘,ICCodexMenuWidget.cpp / ICSettingsLayout.cpp / ST_IC_UI
+전투,Combat,戦闘,ICSettingsLayout.cpp
+전투 능력,Fighting ability.,戦闘能力,ICPartyMenuWidget.cpp
 전투 또는 다른 행동 중에는 낚시할 수 없습니다.,You cannot fishing during battle or other actions.,戦闘やその他の行動の間に釣りすることはできません。,ICGatheringSubsystem.cpp
 "전투 이동 중 근접 무기는 선택한 적, 원거리 무기는 화면 중앙을 바라봅니다. 끄면 이동 방향으로 회전합니다.","While moving in combat, melee weapons face the selected enemy and ranged weapons aim at the centre of the screen. Disable to face your movement direction.",戦闘中に移動する間、ミレーの武器は選択された敵に直面し、画面の中心にターゲットにランク付けられた武器。,ICSettingsLayout.cpp
 전투 중,In Combat,戦闘中,DT_IC_BGM / ICGameplayWidget.cpp
@@ -18486,6 +18566,7 @@ Collected 8 black stones on your own","戦後の調査。
 제 이름으로 작은 작업을 받았어요. 잘못돼도 제가 설명하고 고칠 수 있는 일이 생겼네요.,"I’ve got a little bit of work in my name, but if I’m wrong, I’ve got something to explain and fix.",私の名前で少し仕事がありますが、間違っている場合は、説明し修正するものがあります。,ST_IC_Definitions / ST_IC_Dialogue
 제가 괜찮다는 말만 듣고 돌아섰어요. 다음에는 쉬어야 할 이유도 함께 이야기할게요.,I just heard that I’m okay and I’m going to talk about why I’m going to rest next time.,うまくいっていると聞いたばかりで、次回はなぜ休むのかを話すつもりです。,ST_IC_Definitions / ST_IC_Dialogue
 제가 남아서 해결하겠다는 말은 하지 않겠어요. 함께 돌아갈 방법이 사라지면 함께 물러납니다.,"I’m not going to say that I’m going to stay and resolve it; when the way to go together disappears, we’re going back together.",わたしは、わたしが滞在し、それを解決するつもりはないと言うつもりはないが、共通の道が消えるとき、わたしたちは共通に戻るつもりだ。,ST_IC_Definitions / ST_IC_Dialogue
+제가 다시 길을 나가도 이 집은 돌아올 곳이라고 생각해도 될까요?,"If I set out again, can I still think of this house as somewhere to come back to?",また旅に出ても、この家を帰る場所だと思っていいですか？,ST_IC_Dialogue
 제가 받는 식재료부터 공개하겠어요. 주민 몫을 줄이면서 검소한 척할 수는 없어요.,I’m going to get out of the food I’m going to get out of.I can’t pretend to reduce the population’s share.,私は食べ物から抜け出すつもりだが、人口の割合を減らすつもりはない。,ST_IC_Definitions / ST_IC_Dialogue
 제가 쉬면 누군가 아플 것 같았어요. 하지만 지친 채 내린 판단이 더 위험해질 수도 있겠죠.,"I thought someone would be sick when I was resting, but a tired judgment could be more dangerous.",私が休んでいるときに誰かが病気になると考えたが、疲れた判断はもっと危険だったかもしれない。,ST_IC_Definitions / ST_IC_Dialogue
 제갈설진,Jegal Seoljin,諸葛ソルジン,ST_IC_Definitions
@@ -18513,7 +18594,7 @@ Collected 8 black stones on your own","戦後の調査。
 제방지기의 실제 물길 보상,Really rewarded reward.,本当に報われた。,ST_IC_Definitions
 제빵 보조,Baker’s Assistant,パン屋の助手,ST_IC_Definitions
 제일 비싼 잔고기,The most expensive fish.,最も高価な魚,ST_IC_Quest
-제작,Craft,製作,ICCodexMenuWidget.cpp / ICQuestMenuWidget.cpp / ST_IC_UI
+제작,Craft,製作,ICQuestMenuWidget.cpp / ST_IC_UI
 제작 100회,Produced 100,生産100,ST_IC_Definitions
 제작 10회,Manufacturing 10,製造 10,ST_IC_Definitions
 제작 15% 확률로 결과 한 등급 상승 (R 상한); 상태 효과 180초; 플레이어 전용. 같은 보너스는 가장 강한 값 하나만 적용; 제작 시작 시 시간·품질을 확정. 진행 중인 작업에는 소급 적용하지 않음.,Production with 15% probability resulted in rating rise (R limit); state effect 180 seconds; player only. the same bonus applies only one of the strongest values; the time and quality at the start of the production are confirmed. ongoing work is not applied minimis.,確率15%の生産は、評価上昇(R制限)を引き起こし、状態効果は180秒、プレイヤーのみで、同じボーナスは最も強力な値の1つにのみ適用され、生産開始時の時間と品質が確認されます。,ST_IC_Definitions
@@ -18716,13 +18797,17 @@ Talk with Arden.","最終名を超えて。
 종이에 없는 권리,No rights on paper.,紙の権利はありません。,ST_IC_Definitions
 종이에 없는 권리 보상,Rewards without paper.,紙なしの報酬,ST_IC_Definitions
 종일,All day,終日,ST_IC_UI
+좋다. 오늘 다 마시지 않아도 내일 다시 끓일 수 있다는 말이 이렇게 안심될 줄 몰랐어.,I'd like that. I never knew I'd be so relieved to hear we could make more tomorrow if we didn't finish it today.,いいね。今日飲み切らなくても明日また淹れられるって、こんなに安心するとは思わなかった。,ST_IC_Dialogue
 "좋아, 날부터 붙일게. 손잡이는 내가 멋대로 늘리지 말고 레온이 쥐는 걸 보고 정해야겠다.","Well, I'm going to keep it up from the day. I'm not going to increase my handheld as great, I'm going to look at the Lion's mouse.",わたしは手袋を大きく上げるつもりはない、ライオンのマウスを見るつもりだ。,ST_IC_Dialogue
+좋아. 그 옆에는 누가 어느 날에 왔다고 기억하는지도 따로 적어 둘게.,Okay. Beside it I'll write down which day each of us remembers arriving.,うん。その横に、誰がいつ来たと覚えているかも別々に書いておくね。,ST_IC_Dialogue
+"좋아. 해 뜬 걸 봐도 한동안 못 믿을 것 같으니까, 너랑 같이 볼래.",Okay. I may not believe the sunrise for a while even when I see it. I'd like to watch it with you.,うん。朝日を見てもしばらく信じられない気がするから、一緒に見たい。,ST_IC_Dialogue
+좋아요. 누가 들려줬는지도 같이 적을게요. 이름까지 남아 있으면 다른 판본을 찾으러 갈 수 있을 테니까요.,"Good. I'll include who told each one. If their names are there, someone can look for the other versions themselves.",いいですね。誰が話してくれたかも添えます。名前が残っていれば、別の語りを探しに行けるでしょうし。,ST_IC_Dialogue
+좋아요. 물러난 뒤에는 숨부터 고르고 서로 다시 보이는지 확인해요. 한 사람이 남아 있으면 혼자 안으로 들어가지 말고 불러요.,"Good. Once we're clear, catch your breath and make sure you can see each other. If someone is still inside, call out before going in alone.",いいですね。下がったら息を整えて、お互いが見えるか確かめましょう。一人残っていたら、単独で入る前に声をかけて。,ST_IC_Dialogue
 좋아하게 된 세계,The world I like.,好きな世界です。,ST_IC_Definitions
 좋아하게 된 세계 보상,The world of rewards.,報酬の世界。,ST_IC_Definitions
 좋아하는 맛을 묻다,Ask for your favorite taste.,お気に入りの味をお願いします。,ST_IC_Definitions
 좋아하는 맛을 묻다 보상,Request your favorite taste.,お気に入りの味をお願いします。,ST_IC_Definitions
 좋아하는 사람한테도,Even With Someone You Like,好きな人にだって,ST_IC_Quest
-좋아하는 선물 ({0}/{1}) · {2},Favorite gifts ({0}/{1}) · {2},好きな贈り物（{0}/{1}）・{2},ST_IC_UI
 좋아하던 맛을 다시 좋아하라고 권하지 않을게. 지금 입맛을 알려 주면 돼.,I'm not going to recommend you like the taste you like again.,また、お気に入りの味をお勧めするつもりはありません。,ST_IC_Definitions / ST_IC_Dialogue
 좋은 값이라고 홍보했지만 운반한 사람의 임금을 줄여 맞춘 가격이었어요.,"It was a good price, but it was a reduced salary of the carrier.",それは良い価格だったが、運送業者の賃金が低下した。,ST_IC_Definitions / ST_IC_Dialogue
 좋은 것만 가져오면 원인을 못 찾아요. 실패한 수확도 같은 무게로 기록할게요.,"If you bring good things, you will not find the cause; the failed harvest will be recorded with the same weight.",もしあなたがたが善行をもたらすならば、あなたがたはその原因を見つけることができない、失敗した収穫は同じ重さで記録される。,ST_IC_Definitions / ST_IC_Dialogue
@@ -18799,8 +18884,8 @@ Talk with Arden.","最終名を超えて。
 주방에서 서로 다른 레시피 8종 완성,8 different recipes completed in the kitchen,キッチンで完成した8つのレシピ,ST_IC_Definitions
 주변광 차폐,Ambient Occlusion,環境閉鎖,ICSettingsLayout.cpp
 주변에서 반사되어 들어오는 빛의 품질입니다. 높은 단계는 성능에 영향을 줍니다.,Quality of bounced light. Higher settings can affect performance.,照明の質:より高い設定がパフォーマンスに影響を与える。,ICSettingsLayout.cpp
+주석을 빼고 읽으면 그냥 시간을 아끼는 방법처럼 보여. 원본을 챙겨 가자. 이번엔 금지한 이유까지 읽어 줄 사람이 필요해.,"Without the note, it looks like a simple shortcut. Let's take the original. Someone needs to read out why it was forbidden this time.",注釈を抜けば、ただの近道に見える。原本を持っていこう。今度はなぜ禁じられたかまで読み上げる人が要る。,ST_IC_Dialogue
 주소가 없는 사람도 마을의 구성원으로 기록되기를 원한다.,Anyone who has no address wants to be registered as a member of the village.,住所がない人は、村のメンバーとして登録されることを望んでいます。,ST_IC_Dialogue
-주스탯,Primary stats,基本能力値,ST_IC_UI
 주스탯 보너스 없음,No main-stat bonuses,基本能力値ボーナスなし,ST_IC_UI
 주인 없는 도구함,A tool without owner.,オーナーなしのツール,ST_IC_Definitions
 주인 없는 도구함 보상,Rewards without owner.,所有者なしの報酬,ST_IC_Definitions
@@ -18871,6 +18956,7 @@ Talk with Adelaide.","オーナーが戻ってくるまで。
 증언을 바꾸지 않을 약속 보상,Promise not to change testimony.,証言を変えないことを約束する。,ST_IC_Definitions
 증인이 스스로 서명하다,The witness signs himself.,目撃者は自分自身を示す。,ST_IC_Definitions
 증인이 스스로 서명하다 보상,The witness signs himself.,目撃者は自分自身を示す。,ST_IC_Definitions
+지금 당장 돌아가는 길은 없대. 오늘 밤은 여기서 같이 지낼 수 있어.,They say there's no way back right now. We can spend tonight here together.,今すぐ帰る方法はないって。でも今夜はここで一緒に過ごせるよ。,ST_IC_Dialogue
 지금은 선물을 받을 수 없습니다.,They cannot receive gifts right now.,プレゼントは今すぐ受け取れない。,ICNPCBase.cpp
 지금은 아이템을 사용할 수 없습니다.,You cannot use items right now.,現時点で商品は使えません。,ICPlayerControllerItems.cpp
 지금은 영업 시간이 아닙니다.,The shop is closed right now.,店は今すぐ閉店しています。,ST_IC_UI
@@ -18979,7 +19065,7 @@ Talk with Lucy.","今、私を呼んでいる名前です。
 지열 움막 호박 씨앗 S,The seed S.,種子 S,ST_IC_Definitions
 지열 움막 호박 씨앗 교환,exchange of seeds.,種子交換。,ST_IC_Definitions
 지우고 덧그린 부분도 기록이에요. 보기 좋게 만들려고 처음 본 흔적까지 없애지 마세요.,Remove and add the record.Do not remove the first trace to make it look good.,レコードを削除して追加します.最初の痕跡を削除しないで、それが良く見えるようにします。,ST_IC_Definitions / ST_IC_Dialogue
-지우기,Removed,削除,ICCharacterCreateWidget.cpp
+지우기,Removed,削除,ICCharacterCreateWidget.cpp / ICFrontendLayout.cpp
 지우려던 첫 기록,The first record to delete.,最初の記録を削除する。,ST_IC_Definitions
 지우려던 첫 기록 보상,The first record to be removed.,最初の記録が削除される。,ST_IC_Definitions
 지우지 않은 내일,Untold tomorrow.,明日は言わない。,ST_IC_Definitions
@@ -19051,7 +19137,6 @@ Five outer wall flowers.","残りの点を取り除く。
 지휘관의 빈 문장 보상,Commandant's empty sentence reward,指揮官の空虚な判決の報酬,ST_IC_Definitions
 직선적인 칭찬과 승부욕이 강하지만 패배의 이유도 꼼꼼히 기록한다.,"Direct compliments and winning desires are strong, but the reasons for defeat are well recorded.",直接の褒め言葉と勝利の欲求は強いが、敗北の理由はよく記録されている。,ST_IC_Dialogue
 직설적이고 호기심이 많으며 좋아하는 사람에게도 싫은 것은 분명히 말한다.,"Directly, curious, and hated to someone you like, it is clearly said.",直接、好奇心、そしてあなたが好きな人に憎む、それは明確に言われています。,ST_IC_Dialogue
-직업 · {0},Class · {0},職業・{0},ST_IC_UI
 직접 고른 멜론,Selected Melon.,選ばれたメロン,ST_IC_Definitions
 직접 고른 멜론 보상,Selected Melon Rewards,選ばれたメロン賞,ST_IC_Definitions
 진료 뒤 한 그릇,A Bowl After the Clinic,診療のあとの一杯,ST_IC_Quest
@@ -19094,6 +19179,7 @@ They only share the instructions and confirmed news and learn responsibilities i
 진실을 공개한 뒤에도 흔들리지 않는 지휘 체계를 만들고 싶다.,I want to create a command system that doesn’t shrink even after revealing the truth.,私は、真実を明らかにした後も縮小しないコマンドシステムを作り出したい。,ST_IC_Dialogue
 진엔딩 · 함께 돌아가는 길,True Ending · The Way Home Together,真エンディング・共に帰る道,ST_IC_UI
 진주 산호 지팡이,The Coral Strip.,コラルストリップ,ST_IC_Definitions
+진행 {0}/{1} · 보상 {2} G,Progress {0}/{1} • reward {2} G,進歩 {0}/{1} ■報酬 {2} G,ICCodexMenuWidget.cpp
 진행 중,In Progress,進歩,ICQuestMenuWidget.cpp
 진행 중인 작업을 완료하거나 취소하세요.,Finish or cancel your current task first.,まず、現在の任務を終了またはキャンセルします。,ST_IC_UI
 진행 중인 저장이 완료되면 종료합니다. 실패하면 이 화면을 유지합니다.,The game will close after saving. This screen will remain open if saving fails.,このスクリーンは、保存が失敗した場合にオープンになります。,ST_IC_UI
@@ -19103,7 +19189,6 @@ They only share the instructions and confirmed news and learn responsibilities i
 진흙물골용 5마리 처치하기,Five of the wheels.,車輪の5つ。,ST_IC_Definitions
 진흙물골용이 몰린 까닭,because of the wreckage.,破壊のせいで。,ST_IC_Definitions
 진흙물골용이 몰린 까닭 보상,Remuneration for the reward.,報酬に対する報酬,ST_IC_Definitions
-질문 {0} / 3,Question {0} / 3,質問 {0} / 3,ST_IC_UI
 질문에 답한 뒤 새 게임을 시작하세요.,Answer the questions before starting a new game.,新しいゲームを始める前に質問に答えましょう。,ST_IC_UI
 질문이 많아지면 행정이 느려진다고 생각했습니다. 틀린 일을 빨리 하는 것보다는 낫겠죠.,"I thought the administration would slow down when I asked a lot of questions, and it would be better to do the wrong thing quickly than to do the wrong thing.",私は、私が多くの質問をしたとき、行政が遅くなると考えており、間違ったことを早く行うよりは、間違ったことをする方が良いでしょう。,ST_IC_Definitions / ST_IC_Dialogue
 질문지 답변이나 보상 데이터가 올바르지 않습니다.,The questionnaire answers or rewards are invalid.,質問の回答や報酬は無効です。,ST_IC_UI
@@ -19517,6 +19602,7 @@ Lunes's Sensitivity 200 Permanent Acquisition · MP 16 · Reuse 240 seconds","�
 책장 · 기본 4 · 건축 보관함에 1개 추가 · 등급 없음 · 판매 불가 · 최대 999개,Bookstore · Basic 4 · Added 1 to the architectural warehouse · No rating · Unselled · Up to 999,Bookstore · Basic 4 · Added 1 to the architectural warehouse · No rating · Unselled · Up to 999,ST_IC_Definitions
 책장 보상,Bookshelf Reward,ボクシング賞,DT_IC_FurnitureLoot / ST_IC_Definitions
 책장 부품 1개 직접 제작,1 piece of book itself.,1本の本自体。,ST_IC_Definitions
+처음 겨울엔 이불을 빌려 쓰는 것도 낯설었어. 이제는 여분을 어디에 두는지부터 외우고 다녀.,"That first winter, even borrowing a blanket felt strange. Now the first thing I learn is where the spare ones are kept.",最初の冬は布団を借りることすら落ち着かなかった。今じゃ予備の置き場所を真っ先に覚えるよ。,ST_IC_Dialogue
 처음 먹는 딸기,The first meal.,最初の食事。,ST_IC_Definitions
 처음 먹는 딸기 보상,The first reward for the food.,初回の食料賞です。,ST_IC_Definitions
 처음 받은 집 열쇠,The first home key.,最初のホームキー,ST_IC_Definitions
@@ -19544,14 +19630,14 @@ You have to have a job to do while waiting, because you can’t work many things
 2 申し訳ございません。",ST_IC_Definitions
 "처음 함께 쓰는 작업대
 도구는 네가 기본으로 가진 걸 쓰면 된다. 작업대를 함께 쓰는 규칙은 우리끼리 정해 보자.
-헬몬과 대화하기","First time working together.
+헬몬와 대화하기","First time working together.
 The tool is to use what you have as a base. let's fix the rules that work with us.
 Talk with Helmond.","一緒に働くのは初めて。
 ツールは、あなたが持っているものを基礎として使用することです. 私たちと一緒に働くルールを修正しよう。
 ヘルモンと話す。",ST_IC_Definitions
 "처음 함께 쓰는 작업대
 쓰던 자리를 비우고 다음 사람에게 넘기는 것까지 일로 삼자. 새로 온 친구도 바로 알 수 있게 적어 놓으마.
-헬몬과 대화하기","First time working together.
+헬몬와 대화하기","First time working together.
 Let’s take the place you’ve written and do it until you give it to the next person. Let’s not write the new friend so that you can know it immediately.
 Talk with Helmond.","一緒に働くのは初めて。
 あなたが書いた場所を取って、次の人に与えるまで、それをしなさい。新しい友人に書かないで、すぐに知ることができます。
@@ -19655,6 +19741,7 @@ Three forests.","最初の矛盾。
 첫 번째 옥수수 건조 보상,The first corn dry reward.,最初の玉ねぎの賞品。,ST_IC_Definitions
 첫 수확 도시락,The first cottage.,最初の家屋。,ST_IC_Definitions
 첫 싹의 답장,The First Sprout’s Reply,最初の芽からの返事,ST_IC_Quest
+첫 줄에 우리가 다시 만난 날을 쓰면 어때? 시간은 몰라도 날짜는 남겨 두자.,"How about we start with the day we found each other again? We may not know the hour, but we can write down the date.",最初の行に、また会えた日を書くのはどう？ 時刻は分からなくても、日付は残そうよ。,ST_IC_Dialogue
 첫눈 보리 푸딩,The first eye pudding.,最初の目ポディング。,ST_IC_Definitions
 첫눈 창가 계절색 쪽빛 브로치,First eye window brushing.,第一眼の窓ガラス。,ST_IC_Definitions
 첫눈 창가 매듭 장부끈,The first eye window is closed.,第一眼の窓が閉まっている。,ST_IC_Definitions
@@ -19998,7 +20085,6 @@ Don't stop you've escaped once, go through and move back to the direction you've
 최대 MP +84,Maximum MP +84,最大 MP +84,ST_IC_Definitions
 최대 MP +96,Maximum MP +96,最大 MP +96,ST_IC_Definitions
 최대 SP,Max SP,マックス SP,ST_IC_Definitions
-최대 {0}의 {1} 회복,Restores {1} of max {0},最大{0}の{1}を回復,ST_IC_UI
 최대 프레임,Frame Rate Limit,フレームレート制限,ICSettingsLayout.cpp
 최상위 계열,The highest line.,最高線です。,ST_IC_Definitions
 최종본과 원본의 수량이 달라요. 바뀐 문서를 보관했지만 공개하지 않은 책임은 제게도 있습니다.,"I have kept the modified document, but I have not published it.",修正された文書を保存しましたが、公開していません。,ST_IC_Definitions / ST_IC_Dialogue
@@ -20039,8 +20125,7 @@ Don't stop you've escaped once, go through and move back to the direction you've
 취소했습니다.,Cancelled.,キャンセル,ST_IC_UI
 치료 과정에서 자신의 뜻이 가장 먼저 존중받기를 바란다.,"In the course of treatment, your will should be respected first.",治療の過程で、あなたの意志はまず尊重されるべきです。,ST_IC_Dialogue
 치료할 사람이 다치지 않게 길을 비워 주세요. 조사가 끝날 때까지 마을 사람들이 기다리고 있어요.,Remove the road so that no one to be treated will not be wounded. the people of the village are waiting until the investigation is over.,治療される人は誰も傷つかないように道路を取り除き、村の人々は調査が終わるまで待っている。,ST_IC_Definitions / ST_IC_Dialogue
-치명타 배율,Critical multiplier,会心倍率,ST_IC_UI
-치명타 확률,Critical Chance,会心率,ICEquipmentBonusText.h / ST_IC_Definitions / ST_IC_UI
+치명타 확률,Critical Chance,批判的なチャンス,ICEquipmentBonusText.h / ST_IC_Definitions
 치명타 확률 +10%p,Mortality probability +10%p,死亡確率 +10%p,ST_IC_Definitions
 치명타 확률 +11%p,Mortality probability +11%p,死亡率 +11%p,ST_IC_Definitions
 치명타 확률 +12%p,Mortality probability +12%p,死亡率 +12%p,ST_IC_Definitions
@@ -20090,7 +20175,7 @@ Talk with Evin.","夜の癒し。
 エヴィンと話す。",ST_IC_Definitions
 "치유사도 잠드는 밤
 진료를 기다릴 장소는 내가 마련하마. 쉬는 사람을 죄책감으로 다시 불러내면 안 되지.
-헬몬과 대화하기","Healing in the night.
+헬몬와 대화하기","Healing in the night.
 The place to wait for the cure is not meant to bring the resting person back with guilt.
 Talk with Helmond.","夜の癒し。
 癒しを待つ場所は、休む人を罪で返すことを目的としていない。
@@ -20349,7 +20434,7 @@ Ardel and the conclusions are long friends who hear each other’s judgment unti
 카폭 그늘철,The Shadow of Iron,鉄の影,ST_IC_Definitions
 칼,Sword,剣,ST_IC_UI
 칼집 돼지구이,The Swine House.,豚の家。,ST_IC_Definitions
-캐릭터 생성,Character Creation,キャラクター作成,DT_IC_BGM / ST_IC_UI
+캐릭터 생성,Creation of character.,性格の創造。,DT_IC_BGM
 캐릭터 생성 및 최초 저장 중…,Creating character and first save...,キャラクターを作り、まず救い...,ST_IC_UI
 캐릭터 생성 후 수동 저장할 수 있습니다.,Create a character before saving manually.,手動で保存する前にキャラクターを作成します。,ST_IC_UI
 캐릭터 초기 상태 검증에 실패했습니다. ,Initial character state validation failed. ,初期キャラクター国家認証が失敗した。 ,ST_IC_UI
@@ -20585,6 +20670,7 @@ He taught the responsibility to take responsibility to the end of the work.","�
 통로 안에 남은 두 신호 보상,Two signals left in the gate.,ゲートに2つの信号が残っている。,ST_IC_Definitions
 통로가 무너질 걸 알고도 전진했다. 광룡에게 가까워졌다는 이유로 되돌아갈 시간을 계산하지 않았지.,"I knew that the trail was going to collapse, but I didn't count time to go back because I was closer to the monkey.",トラックが崩壊することを知っていたが、私は猿に近づいたので、戻る時間は数えなかった。,ST_IC_Definitions / ST_IC_Dialogue
 통로가 안정되면 멈춘 시간 안쪽의 신호도 찾을 수 있어요. 광룡을 쓰러뜨리는 것만으로 끝내지 않을게요.,"If the passage is stable, you can also find the signal inside of the time stopped. I will not end with just falling down the monkey.",通過が安定した場合、時間の内側の信号が止まっていることも見つけることができます. 私は猿を落とすだけで終わりません。,ST_IC_Definitions / ST_IC_Dialogue
+통로가 열린 뒤에도 여기 남고 싶어 하는 사람이 있을 거예요.,Some people may want to stay here even after the passage opens.,通路が開いても、ここに残りたい人はいると思います。,ST_IC_Dialogue
 통로는 안정됐어요. 서로의 시간을 빼앗지 않고 오갈 가능성이 생겼어요. 이용은 각자가 준비됐을 때 선택할 수 있어요.,The route was stable. there was a possibility to come without losing each other's time. the use can be made when each is ready.,ルートは安定していましたが、お互いの時間を失わずに到着する可能性がありました。,ST_IC_Definitions
 통로를 나누는 주석,Dividing the path.,道を分ける。,ST_IC_Definitions
 통로를 나누는 주석 보상,Remuneration of the passage.,通路の返済,ST_IC_Definitions
@@ -20641,6 +20727,7 @@ I'm going to send the record that the clock went at a different speed.I'm fastin
 Talk with Omel.","間違った日付です。
 私は時計が異なるスピードで走ったという記録を送るつもりです。私は星の観測が間違っていたと断食しています。
 オメルと話す。",ST_IC_Definitions
+틀린 부분을 지우면 다음 사람은 왜 생각이 바뀌었는지 모르겠네요.,"If you erase the mistakes, the next reader won't know why you changed your mind.",間違った所を消すと、次に読む人にはなぜ考えが変わったか分かりませんね。,ST_IC_Dialogue
 틀린 선을 남겨 두기,Leave the wrong line.,間違った線を残す。,ST_IC_Definitions
 틀린 선을 남겨 두기 보상,Remove the wrong line.,間違った線を取り除く。,ST_IC_Definitions
 틀린 지도의 진실,The Truth of the Wrong Map,間違った地図の真実,ST_IC_Quest
@@ -20736,7 +20823,6 @@ Meet the memories mixed elves and learn that the voice is not the same as man.",
 파도구름 청금,The Cloud Loan,雲の貸し出し,ST_IC_Definitions
 파란 물감돔,The blue water.,青い水。,ST_IC_Definitions
 파란 물감돔 숯불구이,Blue water shell.,ブルー・ウォーター・シェル,ST_IC_Definitions
-파생 스탯 · 현재 수치,Derived stats · current values,派生能力値・現在値,ST_IC_UI
 파일 손상 또는 지원하지 않는 데이터로 불러올 수 없습니다.,This save is damaged or uses an unsupported format.,この保存は損傷またはサポートされていないフォーマットを使用しています。,ST_IC_UI
 파티,Party,パーティー,ST_IC_UI
 파티 또는 펫 설정이 변경되었습니다. 다시 선택해주세요.,"Party or pet settings have been changed, please select again.",パーティまたはペットの設定が変更され、再度選択してください。,ICCodexMenuWidget.cpp
@@ -20842,6 +20928,7 @@ He grows into a master who can accept the records of Neemel and explain the trad
 편성,Party,編成,ICPartyMenuWidget.cpp
 편지 배추 훈제 농어쌈,Posts Tagged Farming.,ポストタグ 農業,ST_IC_Definitions
 편지는 읽었다. 이제 내가 쓸 차례다. 기다려 달라는 말 대신 언제 다시 올지 쓰겠다.,"I read the letter, now it's time to write, I'm going to write when I'm going to come back instead of waiting.",私は手紙を読み、今は書く時間、私は待つ代わりに戻ってくるときに書くつもりです。,ST_IC_Definitions / ST_IC_Dialogue
+"편지에 뭐라고 쓰여 있든, 장로가 왜 보냈는지는 직접 물어볼 수 있어요.","Whatever the letter says, you can still ask the elder why it was sent.",手紙に何が書いてあっても、どうして送ったのかは長老に直接聞けますよ。,ST_IC_Dialogue
 편지접기 배추,The Letter of the Closer,最も近い人の手紙,ST_IC_Definitions
 편지접기 배추 5개 전달하기,Send 5 letters.,5 手紙を送る,ST_IC_Definitions
 편지접기 배추 A,Letter to A.,Aへの手紙,ST_IC_Definitions
@@ -21436,6 +21523,7 @@ Talk with Bior.","パトロールの脱出
 필요한 무기가 장착되지 않았습니다.,The required weapon is not equipped.,必要な武器は装備されていません。,ST_IC_UI
 필요한 수량만 마련해 주세요. 큰 나무를 모두 베어 그늘이 사라지는 일은 피하고 싶어요.,I want to keep all the big trees and avoid the shade of disappearing.,すべての大きな木を守り、消える影を避けたい。,ST_IC_Definitions / ST_IC_Dialogue
 필요한 아이템을 빠르게,The necessary system quickly.,迅速に必要なシステム。,ICControlGuide.cpp
+하나씩 들고 가면 되겠다. 두 손 다 비워 둔 게 오늘 처음 쓸모 있네.,Then we can carry one each. First time today that showing up empty-handed has helped.,一人一つ持って帰ればいいな。手ぶらで来たのが役に立つの、今日初めてだ。,ST_IC_Dialogue
 하나의 이름으로 부르기,Calling in one name.,ひとつの名前で呼ぶ。,ST_IC_Definitions
 하나의 이름으로 부르기 보상,Reward by one name.,一名で報酬。,ST_IC_Definitions
 하늘 절단,Cut the sky.,空を切る。,ST_IC_Definitions
@@ -21530,7 +21618,6 @@ Conversation with Ginger.","市の答えを超えて。
 한 번 더 해 볼 양 보상,I’m going to make a reward again.,もう一度報酬をあげよう。,ST_IC_Definitions
 한 번 정한 순서를 잘 지키지만 예외가 필요한 사정에는 서툴다.,"It is good to keep a fixed order, but in cases where exceptions are needed.",固定注文を保持するのは良いことですが、例外が必要な場合でも。,ST_IC_Dialogue
 한 번 피했다고 멈추지 마요. 지나간 뒤 다시 꺾어 들어오는 방향까지 보고 움직여요.,Don't stop you've escaped once; go through and move back to the direction you've broken into.,あなたが一度逃げたのを止めないで、通り過ぎて、あなたが壊れた方向に戻って行ってください。,ST_IC_Definitions / ST_IC_Dialogue
-한 번에 재료 1개를 가공합니다.,Process one ingredient at a time.,一度に材料1個を加工します。,ST_IC_UI
 한 번에 추가할 수 있는 수량을 초과했습니다.,The quantity exceeds the limit for a single operation.,量は単一の操作の制限を超える。,ST_IC_UI
 "한 봉투의 공정함
 같은 양을 줬는데 작은 밭에서는 절반만 자랐어요. 기록을 숨기면 의심만 커지겠죠.
@@ -21599,6 +21686,7 @@ Collected 5 labyrinths by yourself.","唯一の観察です。
 自分で5つの迷路を集める。",ST_IC_Definitions
 한 사람의 승리로 쓰지 않기,Not to win one person.,1人勝てないこと。,ST_IC_Definitions
 한 사람의 승리로 쓰지 않기 보상,No reward for one victory.,勝利の報酬はない。,ST_IC_Definitions
+한 사람이 그랬지. 내가 망설이기만 하니 그 뒤로는 아무도 말을 꺼내지 않았다. 이번엔 먼저 중단할 신호를 정해 두자.,"One did. When I hesitated, no one brought it up again. This time let's agree on a signal to stop before we go.",一人は言った。私が迷っていると、そのあとは誰も口にしなかった。今度は先に引き返す合図を決めておこう。,ST_IC_Dialogue
 한 사람이 들 수 있어도 둘이 들 짐이라고 표시했어. 오늘 일한 사람이 내일도 걸어 나와야 하니까.,"If one man can take it, I indicate that the two are in charge, because the one who worked today must walk out tomorrow.",もし一人の人がそれを取ることができれば、私は二人が責任を負っていると指摘する、なぜなら、今日働いた人は明日に出て行かなければならないからです。,ST_IC_Definitions / ST_IC_Dialogue
 "한 사람이 지키지 않는 불
 내가 없어도 돌아간다는 말을 서운해하지 않고 반갑게 받아들이고 싶어.
@@ -21664,12 +21752,13 @@ They are the first friends to come. the same crops are different in terms of qua
 Talk with Darren.","飲み物から始まる。
 彼らは最初の友人であり、同じ作物は品質によって異なりますが、種子はすぐに売られず、直接栽培されます。
 ダレンと話す。",ST_IC_Definitions
+한 잔은 이장님 몫으로 남겨 두자. 우리 자리부터 만들어 주셨잖아.,Let's set a cup aside for the village chief. The first thing he did was make room for us.,一杯は村長さんに取っておこう。私たちの居場所を真っ先に作ってくれたから。,ST_IC_Dialogue
 한 장의 미각 노트,One Piece of Notes.,1枚のノート。,ST_IC_Definitions
 한 장이 빠진 기록,A missing record.,欠けている記録。,ST_IC_Definitions
 한 장이 빠진 기록 보상,A lost record reward.,失われた記録の報酬。,ST_IC_Definitions
 한 종류만 많이 잡는 것보다 여러 식량을 확보하는 편이 날씨 변화에 버티기 좋아.,It’s better to save a lot of food than just one kind of catch.,一種の捕獲よりも多くの食べ物を節約する方が良い。,ST_IC_Definitions / ST_IC_Dialogue
 "한 지역에서 얻은 수확물, 광석, 비늘의 여정을 담는 전시함입니다.","It is an exhibition boat that contains a journey of harvests, mines, and grapes obtained in one area.",それは一つの領域で得られた収穫、鉱物、穀物の旅を含む展示船です。,ST_IC_Definitions
-한/EN,One / One,1 / 1,ICCharacterCreateWidget.cpp
+한/EN,One / One,1 / 1,ICCharacterCreateWidget.cpp / ICFrontendLayout.cpp
 한국어,Korean,韓国語,ICSettingsLayout.cpp
 "한국어, 영어, 일본어 표시를 전환합니다.","Switch between Korean, English, and Japanese.",表示言語を韓国語、英語、日本語から選びます。,ICSettingsLayout.cpp
 한꺼번에 달려들면 시야를 빼앗겨요. 먼저 흩어지게 하고 하나씩 상대해요.,"When you run at one time, take away the sight, let it first spread and face one by one.",一度走ると、視線を取り除いて、まず広がり、一つずつ顔を合わせる。,ST_IC_Definitions / ST_IC_Dialogue
@@ -22148,7 +22237,7 @@ Explore the breakdown of the player and the scratch, and distinguish the influen
 헤르나의 집,Herna's House,ヘルナの家,ST_IC_Definitions
 헤르나의 하루,The Day of Hernandez.,ヘルナンデスの日。,ST_IC_Definitions
 헬몬,Helmon,ヘルモン,ST_IC_Definitions
-헬몬과 대화하기,Talk with Helmond.,ヘルモンと話す。,ST_IC_Definitions
+헬몬와 대화하기,Talk with Helmond.,ヘルモンと話す。,ST_IC_Definitions
 헬몬은 시골마을 이장이다.,Helmond is the countryside.,ヘルモンは田舎です。,ST_IC_Definitions / ST_IC_Dialogue
 "헬몬은 시골마을 이장이다.
 말수가 적고 약속한 날짜와 빌린 물건을 놀랄 만큼 잘 기억한다.
@@ -22321,8 +22410,8 @@ Around 140 months.","ひとりで閉じた。
 화면 변경을 취소하고 이전 설정으로 돌아왔습니다.,Display changes cancelled. Previous settings restored.,表示変更がキャンセルされ、以前の設定が復元されました。,ICSettingsWidget.cpp
 화면 보정과 피사계 심도 등 후처리 품질입니다.,"Quality of screen effects, including depth of field.",スクリーン効果の質、フィールドの深さを含む。,ICSettingsLayout.cpp
 화면 설정을 적용할 수 없습니다. 이전 설정으로 돌아갑니다.,Unable to apply display settings. Restoring the previous settings.,表示設定を適用できない 以前の設定を復元します。,ICDisplaySettings.cpp
-화면 오른쪽 퀵슬롯에 소비 아이템을 등록해 두세요. 1·2·3·4키로 사용할 수 있습니다. 인벤토리에서는 아이템을 선택해 사용하거나 퀵슬롯에 등록할 수 있어요.,"Assign consumables to the quick slots on the right. Press 1, 2, 3 or 4 to use them. In your inventory, select an item to use it or assign it to a quick slot.",画面右側のクイックスロットに消費アイテムを登録しましょう。1・2・3・4キーで使用できます。所持品ではアイテムを選んで使用したり、クイックスロットに登録したりできます。,ST_IC_UI
-화면 오른쪽 퀵슬롯에 소비 아이템을 등록해 두세요. 방향키 ↑·→·↓·←로 사용할 수 있습니다. 인벤토리에서는 아이템을 선택해 사용하거나 퀵슬롯에 등록할 수 있어요.,"Assign consumables to the quick slots on the right. Use the directional buttons ↑·→·↓·← to activate them. In your inventory, select an item to use it or assign it to a quick slot.",画面右側のクイックスロットに消費アイテムを登録しましょう。方向キー↑・→・↓・←で使用できます。所持品ではアイテムを選んで使用したり、クイックスロットに登録したりできます。,ST_IC_UI
+화면 아래 퀵슬롯에 소비 아이템을 등록해 두세요. 1·2·3·4키로 사용할 수 있습니다. 인벤토리에서는 아이템을 선택해 사용하거나 퀵슬롯에 등록할 수 있어요.,Please register your consumption items in the QuickSlot below the screen. it can be used as 1·2·3·4k. In the inventory you can choose the items to use or register in the QuickSlot.,スクリーン下のQuickSlotに消費項目を登録してください. 1·2·3·4kとして使用できます. リストでは、使用する項目を選択したり、QuickSlotに登録したりできます。,ICControlGuide.cpp
+화면 아래 퀵슬롯에 소비 아이템을 등록해 두세요. 방향키 ↑·→·↓·←로 사용할 수 있습니다. 인벤토리에서는 아이템을 선택해 사용하거나 퀵슬롯에 등록할 수 있어요.,Please register the consumer items on the QuickSlot below the screen. it can be used as the direction key ↑·→·↓·←. in the inventory you can choose the items to use or register on the QuickSlot.,スクリーン下の QuickSlot に消費者アイテムを登録してください. 指向キーとして使用できます ↑·→·↓·←. リストでは、使用するアイテムを選択したり、QuickSlot に登録したりできます。,ICControlGuide.cpp
 화면 주사율,Refresh Rate,リフレッシュレート,ICSettingsLayout.cpp
 화면 중앙으로 낚시 수역을 조준하고 J로 찌를 던지세요.,Aim at fishing water with the center of the screen and press J to cast.,画面中央で釣り場の水面を狙い、Jでウキを投げてください。,ST_IC_UI
 화면 중앙의 적이나 장애물까지 거리를 계산해 손과 카메라의 위치 차이를 보정합니다. 끄면 최대 사거리의 화면 중앙을 조준합니다.,Use the distance to an enemy or obstacle at the crosshair to correct the offset between the hand and camera. Disable to aim at maximum range.,敵への距離または交差点の障壁を使用して、手とカメラの間の差を修正します。,ICSettingsLayout.cpp
@@ -22643,7 +22732,6 @@ Talk with Ragnar.","遅刻の返品。
 오멜 호감도 200에서 영구 습득 · MP 16 · 재사용 240초","Treatment work time is 20% shortened; dry work time is 20% shortened; validity work time is 20% shortened; state effect is 180 seconds; player only. the same bonus applies only one of the strongest values; establish the time and quality at the start of production.
 Permanent Acquisition in Omel Comfort 200 · MP 16 · Reuse 240 seconds","トレーニング作業時間 20% 短縮; 乾燥作業時間 20% 短縮; 効力作業時間 20% 短縮; 状態効果 180 秒; プレイヤーのみ. 同様のボーナスは最も強力な値の 1 つだけ適用されます; 製造開始時に時間・品質を確定します. 進行中の作業には割引は適用されません。
 オメル 快適さ 200 から永久に獲得 · MP 16 · 再利用 240 秒",ST_IC_Definitions
-훈제 조리대,Smoker,燻製台,ST_IC_UI
 훈제 조리대 1단계,Preparation stage 1,準備ステージ1,ST_IC_Definitions
 훈제 조리대 1단계 · 건축 보관함에 1개 추가 · 등급 없음 · 판매 불가 · 최대 999개,1st stage · 1 additional in the building warehouse · No rating · No sale · Up to 999,ステージ1 · 建物の倉庫で追加1 · 評価なし · 販売なし · 最大 999,ST_IC_Definitions
 훈제 조리대 1단계 · 한 번에 작업 하나 · 여러 작업에는 설비를 여러 개 설치,1st Stage · One task at a time · Install several installations for multiple tasks,ステージ1 · 一つのタスク同時に · 複数のタスクのための複数のインストールをインストール,ST_IC_Definitions
@@ -22653,6 +22741,7 @@ Permanent Acquisition in Omel Comfort 200 · MP 16 · Reuse 240 seconds","トレ
 훈제·발효·건조를 각각 서로 다른 레시피 3종씩 완성,Each of them has three different recipes.,それぞれ3種類のレシピがあります。,ST_IC_Definitions
 훔친 몫은 없다고 밝혔어. 그래도 내 권한으로 생긴 손해는 직접 설명하고 갚을 거야.,"I said I didn’t have any stolen shares, but my authority will explain and repay the damages.",私は盗まれた株式を持っていないと言ったが、当局は説明し、損害を返済する。,ST_IC_Definitions / ST_IC_Dialogue
 휠 확대·축소 속도,Mouse Wheel Zoom Speed,マウス 車輪 Zoom スピード,ICSettingsLayout.cpp
+휠: 확대·축소 · 좌클릭 드래그: 이동 · N / Esc: 닫기 · M: 워프  |  {0}배,Wheel: Extended·Reduced · Left-click drag: Moving · N / Esc: Closing · M: Warf  {0}The ship.,車輪: 拡張・削減 · 左クリックドラッグ: 移動 · N / Esc: 閉鎖 · M: Warf  {0}船です。,ICMapWidget.cpp
 "휴식도 처방에 넣기
 교대할 사람과 쉬는 시간을 함께 적었어요. 닫힌 문을 보고도 버려졌다고 느끼지 않도록 설명할게요.
 카네아와 대화하기","Put the rest in the order.

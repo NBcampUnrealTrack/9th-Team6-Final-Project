@@ -45,6 +45,7 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Semi Boss|Debug")
     TObjectPtr<UMonsterCombatDisplayComponent> CombatDisplay;
 protected:
+    virtual void PostInitializeComponents() override;
     virtual void BeginPlay() override;
     void PlaySequence(UAnimSequenceBase* Animation, bool bLoop, float PlayRate = 1.0f,bool bHoldLastFrame=false);
     void UpdateLocomotion();
@@ -52,7 +53,7 @@ protected:
     virtual void OnCombatHealthChanged(float PreviousHealth,float Health);
     virtual bool IsGASDamageProtected() const { return false; }
     void RestoreHealthForPhase(float Health);
-    void CompleteCombatDefeat();
+    virtual void CompleteCombatDefeat();
     bool DealCombatDamage(AActor* Target,float Amount);
     UFUNCTION() void CombatStateChanged();
     bool bSyncingCombatHealth=false;
@@ -61,6 +62,11 @@ public:
     virtual void HandleZeroHP() override;
     void RefreshGASProtection();
 protected:
+    /** 공용 몬스터 초기화 감지·보스 메시 크기 유지. 자식 클래스가 Tick을 직접 구현해도 반드시 호출해야 한다. */
+    void TickEnemySync(bool bFullSync=true);
+    UPROPERTY() TObjectPtr<UAnimSequenceBase> IdleAnimation;
+    UPROPERTY() TObjectPtr<UAnimSequenceBase> DeathAnimation;
+    UPROPERTY() TObjectPtr<UAnimSequenceBase> MoveAnimation;
 private:
     /** AICEnemyBase::InitializeEnemy is not virtual; re-apply boss presentation once DT initialization has run. */
     void SyncAfterEnemyInitialized();
@@ -72,9 +78,6 @@ private:
     bool IsTargetInsideStrike(const FVector& Point) const;
 
     UPROPERTY(Transient) TObjectPtr<UMonsterPatternSet> LoadedPatterns;
-    UPROPERTY() TObjectPtr<UAnimSequenceBase> IdleAnimation;
-    UPROPERTY() TObjectPtr<UAnimSequenceBase> MoveAnimation;
-    UPROPERTY() TObjectPtr<UAnimSequenceBase> DeathAnimation;
     UPROPERTY(Transient) FMonsterAttackPattern ActivePattern;
     TWeakObjectPtr<AActor> ActiveTarget;
     TMap<FName,double> ReadyAt;

@@ -13,9 +13,18 @@
 #include "UI/MainMenu/ICMainMenuWidget.h"
 #include "UI/CharacterCreate/ICCharacterCreateWidget.h"
 #include "UI/Framework/ICPrologueWidget.h"
+<<<<<<< HEAD
 #include "UI/Gameplay/ICGameplayWidget.h"
 #include "InputMappingContext.h"
 #include "InputKeyEventArgs.h"
+=======
+#include "UI/Dialogue/ICDialogueEntryWidget.h"
+#include "UI/Dialogue/ICNPCDialogueWidget.h"
+#include "Character/Animation/ICFacialAnimationComponent.h"
+#include "Components/VerticalBox.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+>>>>>>> dev
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Save/ICSaveSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
@@ -62,11 +71,17 @@ bool CaptureGameWindow(UWorld* World,const TCHAR* Filename)
 class FRun final : public IAutomationLatentCommand
 {
 public:
-    explicit FRun(FAutomationTestBase* InTest):Test(InTest),Started(FPlatformTime::Seconds()){}
+    explicit FRun(FAutomationTestBase* InTest, bool bInFirstQuestOnly = false)
+        : Test(InTest), Started(FPlatformTime::Seconds()), bFirstQuestOnly(bInFirstQuestOnly) {}
     bool Update() override
     {
         const double Now=FPlatformTime::Seconds();
-        if(Now-Started>1200){Test->AddError(TEXT("WP startup/streaming checks timed out"));return Finish();}
+        const double Timeout = bFirstQuestOnly ? 180.0 : 1200.0;
+        if (Now - Started > Timeout)
+        {
+            Test->AddError(FString::Printf(TEXT("WP startup/streaming checks timed out at stage %d"), Stage));
+            return Finish();
+        }
         UWorld* World=GEditor?GEditor->PlayWorld:nullptr;
         auto* PC=World?Cast<AICPlayerController>(UGameplayStatics::GetPlayerController(World,0)):nullptr;
         if(!PC)return false;
@@ -80,9 +95,23 @@ public:
             {
                 auto* Menu=Cast<UICMainMenuWidget>(W);if(!Menu||!Menu->IsActivated())continue;
                 auto* Button=Cast<UButton>(Menu->GetWidgetFromName(TEXT("BTN_Start")));if(!Button)return false;
-                if(!bCapturedTitle){Test->TestTrue(TEXT("Capture actual title window"),CaptureGameWindow(World,TEXT("01_Title.png")));bCapturedTitle=true;return false;}
+                if(!bFirstQuestOnly&&!bCapturedTitle){Test->TestTrue(TEXT("Capture actual title window"),CaptureGameWindow(World,TEXT("01_Title.png")));bCapturedTitle=true;return false;}
                 Test->TestNull(TEXT("L_Title starts with menu and no pawn"),PC->GetPawn());
                 Test->TestTrue(TEXT("Isolate test saves"),PC->GetSaves()->ConfigureServices(PC->GetWorldState(),PC->GetTime(),TEXT("IC_Test_WP_")+FGuid::NewGuid().ToString(EGuidFormats::Digits)));
+                if (bFirstQuestOnly)
+                {
+                    Flow->BeginQuestions();
+                    FICCreationAnswers Draft;
+                    Draft.Name = TEXT("QuestTest");
+                    Draft.Gender = 0;
+                    Draft.Story = 1;
+                    Draft.Music = 3;
+                    Draft.Happiness = 0;
+                    Flow->SetAnswers(Draft);
+                    if (!Test->TestTrue(TEXT("Start a new game from the title world"), Flow->BeginNewGame(PC))) return true;
+                    Next(2);
+                    return false;
+                }
                 Button->OnClicked.Broadcast();Next(1);return false;
             }
             return false;
@@ -125,6 +154,8 @@ public:
         auto* Partition=World->GetSubsystem<UWorldPartitionSubsystem>();
         if(Stage==3)
         {
+            if (bFirstQuestOnly)
+                return CheckFirstQuest(World, PC, Player, Partition, Now);
             if(Now-StageAt<10||!Partition||!Partition->IsAllStreamingCompleted())return false;
             FNavLocation Projected;auto* Nav=FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
             const bool NavigationReady=Nav&&Nav->ProjectPointToNavigation(Player->GetActorLocation(),Projected,FVector(500,500,500));
@@ -236,9 +267,91 @@ public:
         return false;
     }
 private:
-    void Next(int32 Value){Stage=Value;StageAt=FPlatformTime::Seconds();IFileManager::Get().MakeDirectory(*Output,true);FFileHelper::SaveStringToFile(FString::Printf(TEXT("Stage=%d\nElapsed=%.1f\n"),Stage,StageAt-Started),*(Output/TEXT("Progress.txt")));}
-    bool Finish(){IFileManager::Get().MakeDirectory(*Output,true);FFileHelper::SaveStringToFile(Test->HasAnyErrors()?TEXT("FAILED\n"):TEXT("PASSED\n"),*(Output/TEXT("Result.txt")));return true;}
+    bool CheckFirstQuest(UWorld* World, AICPlayerController* PC, AICPlayerCharacter* Player,
+        UWorldPartitionSubsystem* Partition, double Now)
+    {
+        const FName First(TEXT("QST_MAIN_001"));
+        const FName Second(TEXT("QST_MAIN_002"));
+        if (!bOpenedFirstDialogue)
+        {
+            if (Now - StageAt < 3 || !Partition || !Partition->IsAllStreamingCompleted()) return false;
+            AICNPCBase* Helmon = nullptr;
+            for (TActorIterator<AICNPCBase> It(World); It; ++It)
+                if (It->GetCharacterID() == TEXT("NPC_R01_004")) { Helmon = *It; break; }
+            if ((!Helmon || Helmon->IsSleepingForInteraction()) && Now - StageAt < 45) return false;
+            if (!Test->TestNotNull(TEXT("Helmon spawned in actual R01"), Helmon)) return true;
+            Test->TestTrue(TEXT("New game loaded the World Partition play map"), World->GetMapName().EndsWith(TEXT("L_NewOpenWorld_WP")));
+            const auto Before = PC->GetWorldState()->ExportState();
+            const auto InitialQuest = Before.Quests.FindRef(First);
+            Test->TestTrue(TEXT("First quest was accepted and tracked before speaking"), InitialQuest.bAccepted && InitialQuest.bStarted);
+            Test->TestFalse(TEXT("First quest starts incomplete"), InitialQuest.bCompleted);
+            Test->TestFalse(TEXT("Second quest has not yet been accepted"), Before.Quests.FindRef(Second).bAccepted);
+            const FVector InteractionPosition = Helmon->GetActorLocation() + FVector(150, 0, 0);
+            Player->SetActorLocation(InteractionPosition, false, nullptr, ETeleportType::TeleportPhysics);
+            PC->SetControlRotation((Helmon->GetActorLocation() - InteractionPosition).Rotation());
+            FScriptDelegate OpenDialogue;
+            OpenDialogue.BindUFunction(PC, TEXT("HandleNPCInteractionStarted"));
+            Helmon->OnInteractionStarted.AddUnique(OpenDialogue);
+            const bool bInteracted = Helmon->TryInteract(PC);
+            Helmon->OnInteractionStarted.Remove(OpenDialogue);
+            if (!Test->TestTrue(TEXT("The live Helmon actor accepts the interaction"), bInteracted)) return true;
+            if (!Test->TestNotNull(TEXT("The live dialogue widget opens"), PC->DialogueScreen.Get())) return true;
+            Test->TestTrue(TEXT("Helmon starts speech animation in PIE"), Helmon->FacialAnimation && Helmon->FacialAnimation->IsSpeaking());
+            FirstSpeaker = Helmon;
+            bOpenedFirstDialogue = true;
+            StageAt = Now;
+            return false;
+        }
+
+        if (const auto* Speaker = FirstSpeaker.Get())
+        {
+            const auto* Mesh = Speaker->GetMesh();
+            const auto MorphWeight = [Mesh](FName Name)
+            {
+                const auto* Target = Mesh->GetSkeletalMeshAsset()->FindMorphTarget(Name);
+                const int32* Index = Mesh->ActiveMorphTargets.Find(Target);
+                return Index && Mesh->MorphTargetWeights.IsValidIndex(*Index) ? Mesh->MorphTargetWeights[*Index] : 0.f;
+            };
+            for (const FName Morph : {FName(TEXT("Fcl_MTH_A")), FName(TEXT("Fcl_MTH_I")), FName(TEXT("Fcl_MTH_U")),
+                FName(TEXT("Fcl_MTH_E")), FName(TEXT("Fcl_MTH_O"))})
+                bMouthMoved |= MorphWeight(Morph) > .08f;
+            for (const FName Morph : {FName(TEXT("Fcl_BRW_Sorrow")), FName(TEXT("Fcl_EYE_Sorrow")), FName(TEXT("Fcl_MTH_Sorrow"))})
+                bExpressionMoved |= MorphWeight(Morph) > .08f;
+        }
+        if (Now - StageAt < 1) return false;
+        if (const auto* Speaker = FirstSpeaker.Get(); Speaker && Speaker->FacialAnimation && (!bMouthMoved || !bExpressionMoved))
+        {
+            const auto* Face = Speaker->FacialAnimation.Get();
+            Test->AddInfo(FString::Printf(TEXT("Live face after 1s: paused=%d delta=%.4f registered=%d enabled=%d speaking=%d sleeping=%d morphs=%d"),
+                World->IsPaused(), World->GetDeltaSeconds(), Face->PrimaryComponentTick.IsTickFunctionRegistered(), Face->IsComponentTickEnabled(),
+                Face->IsSpeaking(), Speaker->IsSleepingForInteraction(), Speaker->GetMesh()->ActiveMorphTargets.Num()));
+        }
+        Test->TestTrue(TEXT("Helmon's mouth morph moves while the line is open"), bMouthMoved);
+        Test->TestTrue(TEXT("The authored worried expression reaches the live mesh"), bExpressionMoved);
+        const auto Open = PC->GetWorldState()->ExportState();
+        Test->TestFalse(TEXT("An open dialogue does not complete the first quest"), Open.Quests.FindRef(First).bCompleted);
+        Test->TestFalse(TEXT("An open dialogue does not accept the second quest"), Open.Quests.FindRef(Second).bAccepted);
+        auto* Dialogue = PC->DialogueScreen.Get();
+        auto* Entries = Dialogue ? Cast<UVerticalBox>(Dialogue->GetWidgetFromName(TEXT("Entries"))) : nullptr;
+        auto* NextEntry = Entries && Entries->GetChildrenCount() == 1
+            ? Cast<UICDialogueEntryWidget>(Entries->GetChildAt(0)) : nullptr;
+        if (!Test->TestNotNull(TEXT("The single-line objective has one advance button"), NextEntry)) return true;
+        Test->TestEqual(TEXT("The button advances to options instead of accepting a quest"),
+            NextEntry->GetEntryID(), FName(TEXT("IC.Dialogue.Options")));
+        NextEntry->ActivateEntry();
+        const auto Advanced = PC->GetWorldState()->ExportState();
+        Test->TestTrue(TEXT("Advancing the line completes the first quest"), Advanced.Quests.FindRef(First).bCompleted);
+        Test->TestTrue(TEXT("Completing the first quest auto-accepts the second"), Advanced.Quests.FindRef(Second).bAccepted);
+        return true;
+    }
+    void Next(int32 Value){Stage=Value;StageAt=FPlatformTime::Seconds();if(bFirstQuestOnly)return;IFileManager::Get().MakeDirectory(*Output,true);FFileHelper::SaveStringToFile(FString::Printf(TEXT("Stage=%d\nElapsed=%.1f\n"),Stage,StageAt-Started),*(Output/TEXT("Progress.txt")));}
+    bool Finish(){if(!bFirstQuestOnly){IFileManager::Get().MakeDirectory(*Output,true);FFileHelper::SaveStringToFile(Test->HasAnyErrors()?TEXT("FAILED\n"):TEXT("PASSED\n"),*(Output/TEXT("Result.txt")));}return true;}
     FAutomationTestBase* Test;int32 Stage=0,WarpIndex=0;double Started,StageAt=0;FVector Start,SavedPosition;bool bCapturedTitle=false;
+    bool bFirstQuestOnly = false;
+    bool bOpenedFirstDialogue = false;
+    bool bMouthMoved = false;
+    bool bExpressionMoved = false;
+    TWeakObjectPtr<AICNPCBase> FirstSpeaker;
 };
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICWorldPartitionStartupCheck,"IC.WorldPartition.TitleToR01",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
@@ -251,6 +364,22 @@ bool FICWorldPartitionStartupCheck::RunTest(const FString&)
     FRequestPlaySessionParams Params;Params.CustomPIEWindow=Window;Params.bAllowOnlineSubsystem=false;
     ADD_LATENT_AUTOMATION_COMMAND(FStartPIEForAutomationCommand(Params));
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<ICWPCheck::FRun>(this));
+    ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICFirstQuestPIECheck, "IC.WorldPartition.FirstQuestDialogue", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICFirstQuestPIECheck::RunTest(const FString&)
+{
+    if (GEditor->PlayWorld) { AddError(TEXT("An existing play session must not be interrupted.")); return false; }
+    if (!FEditorFileUtils::LoadMap(TEXT("/Game/IsekaiClass/World/Maps/L_Title"), false, true)) return false;
+    auto Window = SNew(SWindow).ClientSize(FVector2D(1280, 720)).UseOSWindowBorder(false).CreateTitleBar(false);
+    FSlateApplication::Get().AddWindow(Window);
+    FRequestPlaySessionParams Params;
+    Params.CustomPIEWindow = Window;
+    Params.bAllowOnlineSubsystem = false;
+    GEditor->RequestPlaySession(Params);
+    FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<ICWPCheck::FRun>(this, true));
     ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
     return true;
 }
