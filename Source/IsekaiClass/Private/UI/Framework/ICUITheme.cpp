@@ -1,4 +1,5 @@
 #include "UI/Framework/ICUITheme.h"
+#include "UI/CharacterCreate/ICCharacterCreateWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/Button.h"
@@ -71,9 +72,12 @@ void Apply(UWidgetTree* Tree)
 }
 void UpdateFocus(UWidget* Root)
 {
-    Visit(Root,[](UWidget* Widget)
+    const bool bCharacterCreation = IsValid(Root) && Root->IsA<UICCharacterCreateWidget>();
+    Visit(Root,[bCharacterCreation](UWidget* Widget)
     {
         auto* Button=Cast<UButton>(Widget);if(!Button)return;
+        // The quiz keeps native focus navigation and reserves its gold fill for hover.
+        if (bCharacterCreation && Button->GetName().StartsWith(TEXT("BTN_Choice"))) return;
         const bool Focus=Button->HasKeyboardFocus()||Button->HasFocusedDescendants();
         const auto* Previous=FocusedButtons.Find(Button);
         if(!Previous&&!Focus)return;

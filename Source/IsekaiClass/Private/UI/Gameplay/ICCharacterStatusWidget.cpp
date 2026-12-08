@@ -114,7 +114,9 @@ void UICCharacterStatusWidget::UpdateSkillCooldown(bool bHasSkill, float Progres
     }
     if (auto* Remaining = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_SkillCooldown"))))
     {
-        Remaining->SetText(FText::AsNumber(FMath::CeilToInt(SafeRemaining)));
+        FNumberFormattingOptions Digits;
+        Digits.SetMinimumFractionalDigits(1).SetMaximumFractionalDigits(1).SetRoundingMode(ERoundingMode::ToPositiveInfinity);
+        Remaining->SetText(FText::AsNumber(SafeRemaining, &Digits));
         Remaining->SetVisibility(bCoolingDown&&!bDowned ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
     }
     if (auto* Key = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_SkillKey"))))
@@ -210,7 +212,8 @@ void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& Stat
         }
         Cell->RemoveFromParent();
         Row->AddChildToHorizontalBox(Cell)->SetPadding(FMargin(2,0,0,0));
-        CastChecked<UBorder>(Cell->GetWidgetFromName(TEXT("Frame")))->SetBrushColor(Badge.Harmful?FLinearColor(.75f,.08f,.08f,.9f):FLinearColor(.08f,.55f,.18f,.9f));
+        CastChecked<UBorder>(Cell->GetWidgetFromName(TEXT("Frame")))->SetBrushColor(
+            Badge.Harmful ? FLinearColor(.66f,.25f,.37f,.94f) : FLinearColor(.31f,.42f,.59f,.94f));
         CastChecked<UTextBlock>(Cell->GetWidgetFromName(TEXT("TXT_Count")))->SetText(Badge.Stacks>1?FText::AsNumber(Badge.Stacks):FText::GetEmpty());
         Cell->SetToolTipText(Badge.Remaining>=0?FText::Format(NSLOCTEXT("ICStatus","EffectTime","{0} · {1}초"),Badge.Name,FText::AsNumber(FMath::CeilToInt(Badge.Remaining))):Badge.Name);
     }

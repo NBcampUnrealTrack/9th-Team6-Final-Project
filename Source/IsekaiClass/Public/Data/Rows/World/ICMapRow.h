@@ -20,6 +20,7 @@ struct ISEKAICLASS_API FICMapLayerDefinition
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Layer") FName InteriorFloorID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Layer") FString DisplayNameKey;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Layer") FName RegionID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Layer") TSoftObjectPtr<UTexture2D> MapTexture;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Projection", meta=(Units="cm")) FVector2D WorldOriginCm = FVector2D::ZeroVector;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Projection") FVector2D WorldAxisU = FVector2D(1.0, 0.0);

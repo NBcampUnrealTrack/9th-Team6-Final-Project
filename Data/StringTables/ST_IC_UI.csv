@@ -602,28 +602,28 @@ Q3_3,3. 6
 Q3_3_Result,사과나무차 레시피를 받습니다.
 Q3_4,4. 12
 Q3_4_Result,사과나무차 레시피를 받습니다.
-Q4_1,1. 2/3
+Q4_1,1. 4
 Q4_1_Result,"NPC 2의 호감도 +300, 고유 기술과 해당 계열의 초보 무기를 받습니다."
-Q4_2,2. 1
+Q4_2,2. 8
 Q4_2_Result,"NPC 4의 호감도 +300, 고유 기술과 해당 계열의 초보 무기를 받습니다."
-Q4_3,3. 2
+Q4_3,3. 12
 Q4_3_Result,"NPC 1의 호감도 +300, 고유 기술과 해당 계열의 초보 무기를 받습니다."
-Q4_4,4. 4/3
+Q4_4,4. 16
 Q4_4_Result,"NPC 3의 호감도 +300, 고유 기술과 해당 계열의 초보 무기를 받습니다."
-Q5_1,1. 1/7
+Q5_1,1. 1/4
 Q5_1_Result,게임 보상에 영향 없음
-Q5_2,2. 2/7
+Q5_2,2. 1/2
 Q5_2_Result,게임 보상에 영향 없음
-Q5_3,3. 1/5
+Q5_3,3. 1/3
 Q5_3_Result,게임 보상에 영향 없음
-Q5_4,4. 3/7
+Q5_4,4. 3/4
 Q5_4_Result,게임 보상에 영향 없음
 Quest,퀘스트
 Question1,당신의 이름은?
 Question2,당신의 성별은?
 Question3,함수 f(x) = x³ − 3x에서 f′(2)의 값은?
-Question4,곡선 y = x²과 직선 y = 2x로 둘러싸인 부분의 넓이는?
-Question5,7명 중 3명을 무작위로 뽑을 때\n지정된 두 사람이 모두 뽑힐 확률은?
+Question4,한 변이 4인 정사각형의 넓이는?
+Question5,동전 2개를 던져 둘 다 앞면일 확률은?
 Quit,그만하기
 QuitWithoutSave,저장하지 않고 그만하기
 RanchHarvestProgress,가축 수확 중 · 5초
@@ -793,4 +793,6 @@ Creation_Title,캐릭터 생성
 Creation_SexName,성별 및 이름 설정
 Creation_QuestionStep,질문 {0} / 3
 Creation_Name,이름
+Creation_MaleShort,남
+Creation_FemaleShort,여
 Creation_QuestionPrompt,다음 문제를 풀어주세요.
