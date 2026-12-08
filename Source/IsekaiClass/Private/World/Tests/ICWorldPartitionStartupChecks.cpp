@@ -13,18 +13,15 @@
 #include "UI/MainMenu/ICMainMenuWidget.h"
 #include "UI/CharacterCreate/ICCharacterCreateWidget.h"
 #include "UI/Framework/ICPrologueWidget.h"
-<<<<<<< HEAD
 #include "UI/Gameplay/ICGameplayWidget.h"
 #include "InputMappingContext.h"
 #include "InputKeyEventArgs.h"
-=======
 #include "UI/Dialogue/ICDialogueEntryWidget.h"
 #include "UI/Dialogue/ICNPCDialogueWidget.h"
 #include "Character/Animation/ICFacialAnimationComponent.h"
 #include "Components/VerticalBox.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
->>>>>>> dev
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Save/ICSaveSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
