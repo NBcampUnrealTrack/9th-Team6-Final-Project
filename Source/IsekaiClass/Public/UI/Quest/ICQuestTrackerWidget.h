@@ -18,6 +18,8 @@ protected:
 private:
     UPROPERTY(meta=(BindWidget))
     TObjectPtr<UTextBlock> QuestText;
+    UPROPERTY(meta=(BindWidgetOptional))
+    TObjectPtr<UTextBlock> QuestHeading;
 
     UFUNCTION()
     void RefreshQuests();

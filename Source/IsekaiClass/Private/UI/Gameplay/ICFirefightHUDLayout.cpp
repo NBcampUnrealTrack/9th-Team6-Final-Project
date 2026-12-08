@@ -12,7 +12,10 @@
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Components/WidgetSwitcher.h"
 #include "Engine/Texture2D.h"
+#include "Materials/MaterialInterface.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 
 namespace ICFirefightHUDLayout
 {
@@ -77,6 +80,16 @@ UTextBlock* Text(UWidgetTree* Tree, FName Name, int32 Size)
 }
 }
 
+FSlateBrush WatercolorBrush(const TCHAR* Asset, FBox2D Region)
+{
+    const FString Path = FString::Printf(TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/HUD/T_IC_HUD_%s.T_IC_HUD_%s"), Asset, Asset);
+    FSlateBrush Brush;
+    Brush.SetResourceObject(LoadObject<UTexture2D>(nullptr, *Path));
+    Brush.DrawAs = ESlateBrushDrawType::Image;
+    if (Region.bIsValid) Brush.SetUVRegion(Region);
+    return Brush;
+}
+
 bool Status(UWidgetTree* Tree, bool Player, bool Alternate)
 {
     // Preserve the runtime widget names and data bindings while authoring a
@@ -86,15 +99,8 @@ bool Status(UWidgetTree* Tree, bool Player, bool Alternate)
     Root->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
     Tree->RootWidget=Root;
     const float Width=Player?445.f:330.f, Height=Player?194.f:100.f;
-    const float PortraitWidth=Player?165.f:92.f, PortraitHeight=Player?184.f:94.f;
-    const float RailX=Player?175.f:100.f, RailWidth=Player?265.f:225.f;
-    auto* Backdrop=Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("StatusBackdrop"));
-    Backdrop->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/HUD/T_IC_HUD_Status.T_IC_HUD_Status")));
-    Backdrop->SetColorAndOpacity(FLinearColor(.78f,.82f,.94f));
-    Backdrop->SetVisibility(ESlateVisibility::HitTestInvisible);
-    Backdrop->SetRenderOpacity(.38f);
-    auto* BackgroundSlot=At(Root,Backdrop,{RailX-8,Player?38.f:30.f},{RailWidth+14,Player?86.f:68.f});
-    BackgroundSlot->SetZOrder(-10);
+    const float PortraitWidth=Player?161.f:96.f, PortraitHeight=Player?182.f:96.f;
+    const float RailX=Player?165.f:104.f, RailWidth=Player?260.f:220.f;
     auto* Portrait=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Portrait"));
     Portrait->SetVisibility(ESlateVisibility::Hidden);
     auto* PortraitBox=Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("PortraitBox"));
@@ -104,40 +110,38 @@ bool Status(UWidgetTree* Tree, bool Player, bool Alternate)
     Name->SetText(FText::GetEmpty());Name->SetJustification(ETextJustify::Center);
     Name->SetVisibility(ESlateVisibility::Collapsed);
     At(Root,Name,{0,Player?170.f:78.f},{PortraitWidth,22});
-    auto CreateBar=[&](FName Name,FVector2D Pos,FVector2D Size,FLinearColor Color)
+    const FSlateBrush Fill = WatercolorBrush(TEXT("VitalFill"), FBox2D({.023f, .414f}, {.977f, .585f}));
+    const FSlateRoundedBoxBrush Track(FLinearColor(.10f, .12f, .22f, .80f), 6,
+        FLinearColor(.69f, .70f, .78f, .78f), 1);
+    auto CreateBar=[&](FName Name,FVector2D Pos,FVector2D Extent,FLinearColor Color)
     {
         auto* Value=Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(),Name);
         FProgressBarStyle Style;
-        Style.BackgroundImage.DrawAs=ESlateBrushDrawType::RoundedBox;
-        Style.BackgroundImage.TintColor=FLinearColor(.12f,.16f,.29f,.55f);
-        Style.BackgroundImage.OutlineSettings.CornerRadii=FVector4(5,5,5,5);
-        Style.BackgroundImage.OutlineSettings.RoundingType=ESlateBrushRoundingType::FixedRadius;
-        Style.FillImage.DrawAs=ESlateBrushDrawType::RoundedBox;
-        Style.FillImage.TintColor=FLinearColor::White;
-        Style.FillImage.OutlineSettings.CornerRadii=FVector4(5,5,5,5);
-        Style.FillImage.OutlineSettings.RoundingType=ESlateBrushRoundingType::FixedRadius;
+        Style.BackgroundImage = Track;
+        Style.FillImage = Fill;
         Style.EnableFillAnimation=false;Value->SetWidgetStyle(Style);
-        Value->SetFillColorAndOpacity(Color);Value->SetBorderPadding({0,0});Value->SetPercent(0.f);
-        At(Root,Value,Pos,Size);return Value;
+        Value->SetBarFillStyle(EProgressBarFillStyle::Scale);
+        Value->SetFillColorAndOpacity(Color);Value->SetBorderPadding({2,2});Value->SetPercent(0.f);
+        At(Root,Value,Pos,Extent);return Value;
     };
     const float BarY=Player?100.f:52.f;
-    CreateBar(TEXT("BAR_HP"),{RailX,BarY},{RailWidth,10},{.76f,.17f,.18f});
+    CreateBar(TEXT("BAR_HP"),{RailX,BarY},{RailWidth,15},{.90f,.36f,.43f});
     const float SegmentWidth=(RailWidth-4.f)/3.f;
     for(int32 Index=0;Index<3;++Index)
         CreateBar(FName(*FString::Printf(TEXT("BAR_MP%d"),Index+1)),
-            {RailX+Index*(SegmentWidth+2.f),BarY+15.f},{SegmentWidth,9},{.15f,.42f,.83f})->SetVisibility(ESlateVisibility::Collapsed);
-    CreateBar(TEXT("BAR_MP"),{RailX,BarY+15.f},{RailWidth,9},{.15f,.42f,.83f});
-    if(Player)CreateBar(TEXT("BAR_SP"),{RailX,BarY+29.f},{RailWidth,9},{.76f,.63f,.18f});
+            {RailX+Index*(SegmentWidth+2.f),BarY+18.f},{SegmentWidth,14},{.27f,.56f,.90f})->SetVisibility(ESlateVisibility::Collapsed);
+    CreateBar(TEXT("BAR_MP"),{RailX,BarY+18.f},{RailWidth,14},{.27f,.56f,.90f});
+    if(Player)CreateBar(TEXT("BAR_SP"),{RailX,BarY+36.f},{RailWidth,14},{1.f,.76f,.31f});
     auto* Prototype=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("StatusEffectPrototype"));
-    Prototype->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/HUD/T_IC_HUD_Slot.T_IC_HUD_Slot")));
+    Prototype->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/SampleUI/MorpheusGUI/textures/Icons/512/t_Star_512.t_Star_512")));
     Prototype->SetVisibility(ESlateVisibility::Collapsed);At(Root,Prototype,{0,0},{24,24});
     auto* EffectsPanel=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("StatusEffectsPanel"));
-    EffectsPanel->SetBrushColor(FLinearColor(.12f,.14f,.3f,.25f));EffectsPanel->SetPadding(FMargin(2));
+    EffectsPanel->SetBrushColor(FLinearColor::Transparent);EffectsPanel->SetPadding(FMargin(0));
     auto* Effects=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("StatusEffects"));
     EffectsPanel->SetContent(Effects);
     auto* EffectsSlot=At(Root,EffectsPanel,{RailX,Player?60.f:14.f},{Player?140.f:108.f,32});EffectsSlot->SetZOrder(20);
     auto* Overflow=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("StatusOverflow"));
-    Overflow->SetBrushColor(FLinearColor(.18f,.22f,.38f,.9f));Overflow->SetPadding(FMargin(2));Overflow->SetVisibility(ESlateVisibility::Collapsed);
+    Overflow->SetBrush(FSlateRoundedBoxBrush(FLinearColor(.14f,.17f,.31f,.94f), 7.f));Overflow->SetPadding(FMargin(2));Overflow->SetVisibility(ESlateVisibility::Collapsed);
     auto* OverflowText=Text(Tree,TEXT("TXT_StatusOverflow"),11);OverflowText->SetText(FText::FromString(TEXT("+0")));
     OverflowText->SetJustification(ETextJustify::Center);Overflow->SetContent(OverflowText);
     Effects->AddChildToHorizontalBox(Overflow)->SetPadding(FMargin(2,0,0,0));
@@ -152,10 +156,13 @@ bool QuickSlot(UWidgetTree* Tree)
     auto* Root=Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(),TEXT("QuickSlotCanvas"));
     Root->SetVisibility(ESlateVisibility::SelfHitTestInvisible);Tree->RootWidget=Root;
     auto* Frame=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("QuickSlotWatercolorFrame"));
-    Frame->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/HUD/T_IC_HUD_Slot.T_IC_HUD_Slot")));
-    Frame->SetColorAndOpacity(FLinearColor(.78f,.82f,.94f));
+    const FSlateBrush SlotArt = WatercolorBrush(TEXT("BlankSlot"), FBox2D({.057f, .062f}, {.945f, .945f}));
+    Frame->SetBrush(SlotArt);
+    Frame->SetColorAndOpacity(FLinearColor(.73f,.76f,.89f,.92f));
     Frame->SetVisibility(ESlateVisibility::HitTestInvisible);At(Root,Frame,{0,0},{60,60});
     auto* Icon=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_ItemIcon"));
+    Icon->SetBrushFromMaterial(LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Materials/M_IC_HUDItemSilhouette.M_IC_HUDItemSilhouette")));
     Icon->SetVisibility(ESlateVisibility::Collapsed);auto* IconSlot=At(Root,Icon,{7,7},{46,46});IconSlot->SetZOrder(1);
     auto* Overlay=Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(),TEXT("BAR_ItemCooldown"));
     FProgressBarStyle Style;Style.BackgroundImage.DrawAs=ESlateBrushDrawType::NoDrawType;
@@ -169,17 +176,27 @@ bool QuickSlot(UWidgetTree* Tree)
     auto* CountSlot=At(Root,Count,{29,35},{25,20});CountSlot->SetZOrder(3);
     auto* Cooldown=Text(Tree,TEXT("TXT_ItemCooldown"),19);Cooldown->SetJustification(ETextJustify::Center);
     Cooldown->SetVisibility(ESlateVisibility::Hidden);auto* CDSlot=At(Root,Cooldown,{7,15},{46,27});CDSlot->SetZOrder(4);
-    auto* KeyBadge=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("QuickSlotKeyBadge"));
-    KeyBadge->SetBrushColor(FLinearColor(.25f,.3f,.55f,.9f));KeyBadge->SetPadding(FMargin(1));
+    auto* KeyArt=Tree->ConstructWidget<UWidgetSwitcher>(UWidgetSwitcher::StaticClass(),TEXT("QuickSlotKeyArt"));
+    KeyArt->SetVisibility(ESlateVisibility::HitTestInvisible);
+    for(int32 Number=1;Number<=4;++Number)
+    {
+        const FString Asset=FString::Printf(TEXT("SlotKey%d"),Number);
+        auto* Badge=Tree->ConstructWidget<UImage>(UImage::StaticClass(),FName(*FString::Printf(TEXT("IMG_%s"),*Asset)));
+        Badge->SetBrush(WatercolorBrush(*Asset));
+        KeyArt->AddChild(Badge);
+    }
+    auto* KeyBadge=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("QuickSlotGamepadBadge"));
+    KeyBadge->SetBrush(SlotArt);KeyBadge->SetBrushColor(FLinearColor(.38f,.42f,.63f));KeyBadge->SetPadding(FMargin(1));
     auto* Key=Text(Tree,TEXT("TXT_SlotKey"),16);Key->SetText(FText::GetEmpty());Key->SetJustification(ETextJustify::Center);
-    KeyBadge->SetContent(Key);auto* KeySlot=At(Root,KeyBadge,{64,18},{24,24});KeySlot->SetZOrder(3);
+    KeyBadge->SetContent(Key);
+    KeyBadge->SetVerticalAlignment(VAlign_Center);
+    KeyArt->AddChild(KeyBadge);
+    At(Root,KeyArt,{64,17},{26,26})->SetZOrder(3);
     return true;
 }
 
 bool QuickSlots(UWidgetTree* Tree)
 {
-    auto* Sample = Source();
-    if (!Sample || !Sample->FindWidget(TEXT("CanvasPanel_94"))) return false;
     auto* Root = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("CanvasPanel_94"));
     Tree->RootWidget = Root;
     // Preserve the individual slot widget and its bindings; only arrange the four cells vertically.

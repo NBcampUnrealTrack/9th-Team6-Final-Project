@@ -87,7 +87,8 @@ bool FICSystemPanelCheck::RunTest(const FString&)
     {
         const auto TrackerSlate=Tracker->TakeWidget();
         const auto* Label=CastChecked<UTextBlock>(Tracker->GetWidgetFromName(TEXT("QuestText")));
-        const FString Display=Label->GetText().ToString();
+        const auto* Title=CastChecked<UTextBlock>(Tracker->GetWidgetFromName(TEXT("QuestHeading")));
+        const FString Display=Title->GetText().ToString()+Label->GetText().ToString();
         TestTrue(TEXT("HUD renders the opening quest title and its goal"),Display.Contains(TEXT("대출금을 갚으러 가는 길"))&&Display.Contains(TEXT("헬몬")));
         TestFalse(TEXT("HUD does not show a raw quest ID"),Display.Contains(TEXT("QST_MAIN_001")));
     }

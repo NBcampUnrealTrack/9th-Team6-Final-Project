@@ -220,6 +220,7 @@ void UICMapWidget::RefreshMap()
         {MapRow=R;ActiveLevelMap=LevelName;}
     if(!MapRow)if(auto* T=MapTable.LoadSynchronous())MapRow=T->FindRow<FICMapRow>(Rules.MapID,TEXT("Map"),false);
     Layer=FICMapLayerDefinition();TerrainLayers.Reset();MapTexture=nullptr;MapMinimumZoom=1.;MapMaximumZoom=4.;
+    DefaultMapRegion = MapRow ? MapRow->RegionID : NAME_None;
     if(MapRow&&!MapRow->Layers.IsEmpty())
     {
         Layer=MapRow->Layers[0];MapTexture=Layer.MapTexture.LoadSynchronous();
@@ -357,6 +358,16 @@ int32 UICMapWidget::FindTerrainLayer(const TArray<FICMapLayerDefinition>& Layers
         { Best=I; BestArea=Area; BestDistance=Distance; }
     }
     return Best == INDEX_NONE && !Layers.IsEmpty() ? 0 : Best;
+}
+
+FName UICMapWidget::GetMinimapRegion() const
+{
+    const auto* PC = GetOwningPlayer();
+    const APawn* Pawn = PC ? PC->GetPawn<APawn>() : nullptr;
+    if (!Pawn) return NAME_None;
+    const int32 Index = FindTerrainLayer(TerrainLayers, FVector2D(Pawn->GetActorLocation()), 0.);
+    return TerrainLayers.IsValidIndex(Index) && !TerrainLayers[Index].RegionID.IsNone()
+        ? TerrainLayers[Index].RegionID : DefaultMapRegion;
 }
 
 void UICMapWidget::RefreshMinimap()
