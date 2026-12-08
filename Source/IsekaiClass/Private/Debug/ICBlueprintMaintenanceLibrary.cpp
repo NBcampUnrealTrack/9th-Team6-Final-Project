@@ -738,9 +738,15 @@ bool UICBlueprintMaintenanceLibrary::AddAdventureHUD(UBlueprint* Blueprint)
         {Widget->bIsVariable=true;BP->WidgetVariableNameToGuidMap.FindOrAdd(Widget->GetFName(),FGuid::NewGuid());}
     // EnsureAdventureHUD can add both named decoration widgets and unnamed
     // containers. The compiler tracks every source widget, not only variables.
-    // Preserve existing GUIDs and variable flags while registering missing names.
-    BP->WidgetTree->ForEachWidget([BP](UWidget* Widget)
-    {BP->WidgetVariableNameToGuidMap.FindOrAdd(Widget->GetFName(),FGuid::NewGuid());});
+    // Keep existing widget GUIDs and remove mappings for retired decorations.
+    TSet<FName> CurrentNames;
+    BP->WidgetTree->ForEachWidget([BP,&CurrentNames](UWidget* Widget)
+    {
+        CurrentNames.Add(Widget->GetFName());
+        BP->WidgetVariableNameToGuidMap.FindOrAdd(Widget->GetFName(),FGuid::NewGuid());
+    });
+    for (auto It = BP->WidgetVariableNameToGuidMap.CreateIterator(); It; ++It)
+        if (!CurrentNames.Contains(It.Key())) It.RemoveCurrent();
     FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);return true;
 #else
     return false;

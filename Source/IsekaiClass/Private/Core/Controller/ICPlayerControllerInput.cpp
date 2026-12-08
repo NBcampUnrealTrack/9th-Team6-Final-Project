@@ -155,6 +155,7 @@ void AICPlayerController::Look(const FInputActionValue& Value)
     if (!CanHandleGameplayInput()) return;
     FVector2D Axis = Value.Get<FVector2D>();
     if (bLastInputGamepad) Axis *= GetWorld()->GetDeltaSeconds() * 90.f;
+    else Axis *= .85;
     ApplyLookInput(Axis);
 }
 

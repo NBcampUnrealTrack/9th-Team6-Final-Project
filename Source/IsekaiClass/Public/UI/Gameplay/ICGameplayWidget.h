@@ -30,6 +30,7 @@ protected:
 private:
     int32 ControlGuidePage=INDEX_NONE;
     bool bControlGuideFinished=false;
+    FName HUDRegion;
     UFUNCTION() void Back();
     UFUNCTION() void Resume();
     UFUNCTION() void Save();

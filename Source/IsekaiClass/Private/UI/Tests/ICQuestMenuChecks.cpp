@@ -135,7 +135,8 @@ bool FICQuestMenuCheck::RunTest(const FString&)
             }
         }
         auto* Tracker=CastChecked<UICQuestTrackerWidget>(HUD->GetWidgetFromName(TEXT("HUD_QuestTracker")));
-        auto TrackerText=[&](){return CastChecked<UTextBlock>(Tracker->GetWidgetFromName(TEXT("QuestText")))->GetText().ToString();};
+        auto TrackerText=[&](){return CastChecked<UTextBlock>(Tracker->GetWidgetFromName(TEXT("QuestHeading")))->GetText().ToString() +
+            CastChecked<UTextBlock>(Tracker->GetWidgetFromName(TEXT("QuestText")))->GetText().ToString();};
         auto Label=[&](const TCHAR* Name){return CastChecked<UTextBlock>(Detail->GetWidgetFromName(Name))->GetText().ToString();};
         TestEqual(TEXT("Empty journal has no invented quests"),UI->QuestIDs.Num(),0);
         TestTrue(TEXT("NPC acceptance adds talk quest to journal"),Q->AcceptQuest(Talk));TestTrue(TEXT("NPC acceptance adds collect quest"),Q->AcceptQuest(Collect));UI->RefreshQuests();UI->SelectQuest(0);

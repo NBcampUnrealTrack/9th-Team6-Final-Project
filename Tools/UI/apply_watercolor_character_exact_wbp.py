@@ -5,6 +5,7 @@ rendering-capable Unreal commandlet. Original assets are backed up on K.
 """
 from datetime import datetime
 from pathlib import Path
+import json
 import shutil
 import unreal as u
 
@@ -21,6 +22,10 @@ textures = {
     'T_IC_CreateSelected': 'create_selected_watercolor.png',
     'T_IC_CreateQuestionFrame': 'create_question_frame_watercolor.png',
     'T_IC_CreateOption': 'create_option_watercolor.png',
+    'T_IC_CreateGenderCheck': '캐릭터생성_하단_텍스처/gender_check.png',
+    'T_IC_CreateNamePlate': '캐릭터생성_하단_텍스처/name_plate.png',
+    'T_IC_CreateNameFrame': '캐릭터생성_하단_텍스처/name_frame.png',
+    'T_IC_CreateNextButton': '캐릭터생성_하단_텍스처/next_button.png',
 }
 assert all(path.is_file() for path in files)
 assert all((art / path).is_file() for path in textures.values())
@@ -40,13 +45,18 @@ for name, filename in textures.items():
     task.destination_name = name
     task.automated = True
     task.replace_existing = False
-    task.save = True
+    task.save = False
     tasks.append(task)
 if tasks:
     u.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
 assert all(task.imported_object_paths for task in tasks), 'Character-create texture import failed'
-assert u.load_asset(folder + '/T_IC_WatercolorButton')
-assert u.load_asset(folder + '/T_IC_TitleBadge')
+for task in tasks:
+    imported = u.load_asset(task.imported_object_paths[0])
+    assert isinstance(imported, u.Texture2D), task.destination_name
+    imported.set_editor_property('lod_group', u.TextureGroup.TEXTUREGROUP_UI)
+    imported.set_editor_property('mip_gen_settings', u.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+    imported.set_editor_property('compression_settings', u.TextureCompressionSettings.TC_EDITOR_ICON)
+    assert u.EditorAssetLibrary.save_loaded_asset(imported, False), task.destination_name
 # The math question uses the selected IBM Plex font because the main UI font
 # does not contain U+2212; fail explicitly instead of saving missing glyphs.
 assert u.load_asset('/Game/IsekaiClass/UI/Fonts/FONT_IC_StoryPlex'), 'Math-capable IBM Plex font is missing'
@@ -60,10 +70,15 @@ u.BlueprintEditorLibrary.compile_blueprint(widget)
 required = {'CreationPages', 'IdentityPage', 'MathPage', 'IMG_CreateBackground', 'IMG_QuestionBackground', 'TXT_CreationTitle', 'TXT_Step',
             'TXT_ProblemPrompt', 'IMG_QuestionFrame', 'TXT_Question', 'TXT_NameLabel', 'EDIT_Name',
             'BTN_Choice0', 'BTN_Choice1', 'BTN_Choice2', 'BTN_Choice3',
-            'BTN_Gender0', 'BTN_Gender1', 'GenderSelected0', 'GenderSelected1',
+            'BTN_Gender0', 'BTN_Gender1', 'GenderSelected0', 'GenderSelected1', 'IMG_GenderCheck0', 'IMG_GenderCheck1',
+            'IMG_NamePlate', 'IMG_NameFrame',
             'NameKeyboard', 'TXT_Error', 'BTN_Next'}
-names = {str(value) for value in u.ICBlueprintMaintenanceLibrary.get_frontend_widget_names(widget)}
-assert required <= names, sorted(required - names)
+rows = {row['name']: row for row in json.loads(u.ICBlueprintMaintenanceLibrary.inspect_frontend_widget(widget))}
+assert required <= rows.keys(), sorted(required - rows.keys())
+for image, texture in (('IMG_GenderCheck0', 'T_IC_CreateGenderCheck'), ('IMG_GenderCheck1', 'T_IC_CreateGenderCheck'),
+                       ('IMG_NamePlate', 'T_IC_CreateNamePlate'), ('IMG_NameFrame', 'T_IC_CreateNameFrame')):
+    assert rows[image]['image'].endswith('.' + texture), rows[image]
+assert rows['BTN_Next']['normal'].endswith('.T_IC_CreateNextButton'), rows['BTN_Next']
 assert u.EditorAssetLibrary.save_loaded_asset(widget, only_if_is_dirty=False)
 for step, suffix in ((0, '성별이름'), (5, '남성선택'), (2, '문제1'), (3, '문제2'), (4, '문제3')):
     output = art / ('캐릭터생성_실제WBP_' + suffix + '_검토.png')

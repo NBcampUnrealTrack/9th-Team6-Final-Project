@@ -5,6 +5,8 @@
 #include "UI/Gameplay/ICCharacterStatusWidget.h"
 #include "UI/Gameplay/ICQuickSlotsWidget.h"
 #include "World/State/ICWorldStateSubsystem.h"
+#include "World/ICAtlasCatalog.h"
+#include "UI/Map/ICMapWidget.h"
 #include "Engine/GameInstance.h"
 #include "UI/Framework/ICText.h"
 #include "Debug/ICLog.h"
@@ -76,6 +78,19 @@ void UICGameplayWidget::NativeTick(const FGeometry& Geometry, float DeltaSeconds
         Clock->SetVisibility(PC&&PC->bCreated?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
         if(PC&&PC->GetTime())Clock->SetText(FormatGameClock(PC->GetTime()->GetClock().GameMinute));
     }
+    if (const auto* Map = Cast<UICMapWidget>(GetWidgetFromName(TEXT("HUD_Minimap"))))
+    {
+        const FName RegionID = Map->GetMinimapRegion();
+        if (HUDRegion != RegionID)
+        {
+            HUDRegion = RegionID;
+            const auto* Region = ICAtlas::Region(RegionID);
+            if (auto* Strip = GetWidgetFromName(TEXT("HUD_RegionStrip")))
+                Strip->SetVisibility(Region ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+            if (auto* RegionName = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_HUDRegion"))); RegionName && Region)
+                RegionName->SetText(FText::Format(FText::AsCultureInvariant(TEXT("{0} {1}")), FText::FromName(RegionID), Region->GetDisplayName()));
+        }
+    }
     RefreshSkillCooldown();
     RefreshTargetInfo();
     RefreshControlGuide();
@@ -103,7 +118,7 @@ void UICGameplayWidget::RefreshSkillCooldown()
     const auto* Definitions = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>() : nullptr;
     FICDefinitionResult Result;
     const auto* Skill = Definitions ? Definitions->Find<FICSkillRow>(SkillID, Result) : nullptr;
-    const double RemainingSeconds = FMath::Max(0., PC->GetCurrentWeaponSkillCooldown());
+    const double RemainingSeconds = PC ? FMath::Max(0., PC->GetCurrentWeaponSkillCooldown()) : 0.;
     const double Duration = Skill ? Skill->CooldownPlaySeconds : 0.;
     const float Progress = Duration > 0. ? FMath::Clamp(float(1. - RemainingSeconds / Duration), 0.f, 1.f) : 1.f;
     Status->UpdateSkillCooldown(!SkillID.IsNone(), Progress, RemainingSeconds);

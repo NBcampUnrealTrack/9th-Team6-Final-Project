@@ -45,6 +45,7 @@
 #include "Engine/Font.h"
 #include "UI/CharacterCreate/ICNameKeyButton.h"
 #include "UI/CharacterCreate/ICCharacterCreateWidget.h"
+#include "UI/Gameplay/ICFirefightHUDLayout.h"
 #include "Components/UniformGridPanel.h"
 #include "Components/UniformGridSlot.h"
 #include "Engine/Texture2D.h"
@@ -376,6 +377,7 @@ void Build(UWidgetTree* Tree, FName Kind)
     if(Kind==TEXT("StatusEffect"))
     {
         auto* Frame=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("Frame"));Frame->SetPadding(FMargin(2));Tree->RootWidget=Frame;
+        Frame->SetBrush(ICFirefightHUDLayout::WatercolorBrush(TEXT("BlankSlot"), FBox2D({.057f,.062f},{.945f,.945f})));
         auto* Layer=Tree->ConstructWidget<UOverlay>();Frame->SetContent(Layer);
         auto* Size=Tree->ConstructWidget<USizeBox>();Size->SetWidthOverride(24);Size->SetHeightOverride(24);Layer->AddChildToOverlay(Size);
         auto* Icon=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Icon"));Size->SetContent(Icon);
@@ -487,89 +489,115 @@ void Build(UWidgetTree* Tree, FName Kind)
     }
     if (Kind == TEXT("Mainmenu"))
     {
-        // The landscape and interactive controls are separate assets so the scene can be replaced later.
-        auto* Scale=Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(),TEXT("TitleScale"));
-        Scale->SetStretch(EStretch::ScaleToFit);Scale->SetStretchDirection(EStretchDirection::Both);
-        auto* Design=Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("TitleDesign"));
-        Design->SetWidthOverride(1920.f);Design->SetHeightOverride(1080.f);Scale->SetContent(Design);Tree->RootWidget=Scale;
-        auto* Canvas=Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(),TEXT("TitleCanvas"));
-        Canvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);Canvas->SetClipping(EWidgetClipping::ClipToBounds);Design->SetContent(Canvas);
-        const auto Place=[Canvas](UWidget* Widget,FAnchors Anchors,FVector2D Alignment,FVector2D Position,FVector2D Extent)
-        {
-            auto* Placement=Canvas->AddChildToCanvas(Widget);Placement->SetAnchors(Anchors);Placement->SetAlignment(Alignment);
-            Placement->SetPosition(Position);Placement->SetSize(Extent);return Placement;
-        };
-        auto* Background=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("TitleBackground"));
-        Background->SetBrushColor(FLinearColor(.27f,.28f,.31f,1.f));Background->SetVisibility(ESlateVisibility::HitTestInvisible);
-        auto* BackgroundSlot=Canvas->AddChildToCanvas(Background);BackgroundSlot->SetAnchors(FAnchors(0,0,1,1));BackgroundSlot->SetOffsets(FMargin(0));
-        auto* Scene=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_TitleScenery"));
-        auto* TitleScene=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_TitleScenery.T_IC_TitleScenery"));
-        Scene->SetBrushFromTexture(TitleScene);Scene->SetColorAndOpacity(FLinearColor(.78f,.82f,.94f));Scene->SetVisibility(TitleScene?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
-        auto* SceneSlot=Canvas->AddChildToCanvas(Scene);SceneSlot->SetAnchors(FAnchors(0,0,1,1));SceneSlot->SetOffsets(FMargin(0));
-        auto* Wash=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("TitleWash"));
-        Wash->SetBrushColor(FLinearColor::Transparent);Wash->SetVisibility(ESlateVisibility::HitTestInvisible);
-        auto* WashSlot=Canvas->AddChildToCanvas(Wash);WashSlot->SetAnchors(FAnchors(0,0,1,1));WashSlot->SetOffsets(FMargin(0));
-        auto* Paper=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_TitlePaper"));
-        Paper->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorPanel.T_IC_WatercolorPanel")));
-        Paper->SetColorAndOpacity(FLinearColor::Transparent);Paper->SetVisibility(ESlateVisibility::Collapsed);
-        Place(Paper,FAnchors(0,0),FVector2D::ZeroVector,{15,8},{690,1064});
+        auto* Scale = Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("TitleScale"));
+        Scale->SetStretch(EStretch::ScaleToFit);
+        Scale->SetStretchDirection(EStretchDirection::Both);
+        auto* Design = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("TitleDesign"));
+        Design->SetWidthOverride(1920.f);
+        Design->SetHeightOverride(1080.f);
+        Scale->SetContent(Design);
+        Tree->RootWidget = Scale;
 
-        auto* LogoColumn=Tree->ConstructWidget<UVerticalBox>();
-        auto* LogoSize=Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("LogoSize"));
-        LogoSize->SetWidthOverride(480.f);LogoSize->SetHeightOverride(145.f);
-        auto* Logo=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_TitleLogo"));
-        FSlateBrush LogoBrush;
-        if(auto* Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/M_IC_LogoTransparent.M_IC_LogoTransparent")))
-            LogoBrush.SetResourceObject(Material);
-        else LogoBrush.SetResourceObject(LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/T_IC_LogoReference.T_IC_LogoReference")));
-        LogoBrush.DrawAs=ESlateBrushDrawType::Image;LogoBrush.SetUVRegion(FBox2D(FVector2D(.35f,.34f),FVector2D(.65f,.50f)));
-        Logo->SetBrush(LogoBrush);Logo->SetVisibility(ESlateVisibility::HitTestInvisible);LogoSize->SetContent(Logo);Row(LogoColumn,LogoSize,0);
-        auto* HiddenTitle=Label(Tree,TEXT("TXT_Title"),Text(TEXT("Title")),36);HiddenTitle->SetVisibility(ESlateVisibility::Collapsed);Row(LogoColumn,HiddenTitle,0);
-        Place(LogoColumn,FAnchors(0,0),FVector2D::ZeroVector,{111,109},{480,155});
-        auto* Notice=Label(Tree,TEXT("TXT_Subtitle"),FText::GetEmpty(),20);
-        Notice->SetColorAndOpacity(FLinearColor(.96f,.96f,1.f));Notice->SetFont(StoryFont(20,true));Notice->SetShadowColorAndOpacity(FLinearColor(.02f,.03f,.10f,.9f));Notice->SetShadowOffset({1,1});Notice->SetAutoWrapText(true);
-        Place(Notice,FAnchors(0,0),FVector2D::ZeroVector,{112,760},{520,80});
-
-        auto* Ribbon=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_TitleRibbon.T_IC_TitleRibbon"));
-        auto* BadgeTexture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_TitleBadge.T_IC_TitleBadge"));
-        const auto AddAction=[Tree,&Place,Ribbon,BadgeTexture](FName Name,const TCHAR* Key,const TCHAR* IconName,FAnchors Anchors,FVector2D Alignment,FVector2D Position,FVector2D Extent,bool bCorner=false)
+        auto* Canvas = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("TitleCanvas"));
+        Canvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+        Canvas->SetClipping(EWidgetClipping::ClipToBounds);
+        Design->SetContent(Canvas);
+        const auto Place = [Canvas](UWidget* Widget, FVector2D Position, FVector2D Size)
         {
-            auto* Action=Button(Tree,Name,Key);auto Style=Action->GetStyle();
-            if(!bCorner)
-            {
-                FSlateBrush Brush;Brush.SetResourceObject(Ribbon);Brush.DrawAs=ESlateBrushDrawType::Image;
-                // The exported art has transparent top/bottom padding. Crop only that padding
-                // so the selected ribbon fills the existing hit area without moving any button.
-                Brush.SetUVRegion(FBox2D(FVector2D(0.f,.15f),FVector2D(1.f,.85f)));
-                Style.Normal=Style.Hovered=Style.Pressed=Style.Disabled=Brush;if(Name!=TEXT("BTN_Continue"))Style.Normal.DrawAs=ESlateBrushDrawType::NoDrawType;Style.Disabled.DrawAs=ESlateBrushDrawType::NoDrawType;
-                Style.Hovered.TintColor=FLinearColor::White;Style.Pressed.TintColor=FLinearColor(.88f,.83f,.92f,1.f);
-            }
-            else {for(auto* Brush:{&Style.Normal,&Style.Hovered,&Style.Pressed}){Brush->DrawAs=ESlateBrushDrawType::RoundedBox;Brush->OutlineSettings.CornerRadii=FVector4(28,28,28,28);Brush->OutlineSettings.RoundingType=ESlateBrushRoundingType::FixedRadius;Brush->OutlineSettings.Color=FLinearColor(.90f,.80f,.63f);Brush->OutlineSettings.Width=1.f;}Style.Normal.TintColor=FLinearColor(.14f,.18f,.34f,.90f);Style.Hovered.TintColor=FLinearColor(.25f,.30f,.49f,.96f);Style.Pressed.TintColor=FLinearColor(.13f,.17f,.32f,1.f);}
-            Style.NormalPadding=Style.PressedPadding=FMargin(0);Action->SetStyle(Style);
-            if(auto* Caption=Cast<UTextBlock>(Action->GetContent()))
-            {
-                Caption->SetColorAndOpacity(Name==TEXT("BTN_Continue")?FLinearColor(.025f,.04f,.11f):FLinearColor(.98f,.96f,.91f));Caption->SetFont(StoryFont(bCorner?20:24,true));Caption->SetJustification(bCorner?ETextJustify::Center:ETextJustify::Left);Caption->SetAutoWrapText(false);
-                Caption->SetShadowColorAndOpacity(FLinearColor(.025f,.035f,.11f,.82f));Caption->SetShadowOffset({1,1});
-                if(auto* ContentSlot=Cast<UButtonSlot>(Caption->Slot))
-                {ContentSlot->SetHorizontalAlignment(HAlign_Fill);ContentSlot->SetVerticalAlignment(VAlign_Center);ContentSlot->SetPadding(FMargin(bCorner?44:88,6,12,6));}
-            }
-            Place(Action,Anchors,Alignment,Position,Extent);
-            // Independent, non-interactive icon preserves the direct TextBlock button contract.
-            const FVector2D Origin=Position-FVector2D(Alignment.X*Extent.X,Alignment.Y*Extent.Y);
-            if(!bCorner&&BadgeTexture)
-            {auto* Badge=Tree->ConstructWidget<UImage>(UImage::StaticClass(),FName(*(Name.ToString()+TEXT("_Badge"))));Badge->SetBrushFromTexture(BadgeTexture);Badge->SetVisibility(ESlateVisibility::HitTestInvisible);Place(Badge,Anchors,FVector2D::ZeroVector,Origin+FVector2D(0,(Extent.Y-64.f)*.5f),{64,64});}
-            auto* Icon=Tree->ConstructWidget<UImage>(UImage::StaticClass(),FName(*(Name.ToString()+TEXT("_Icon"))));
-            const FString IconPath=FString::Printf(TEXT("/Game/IsekaiClass/UI/SampleUI/MorpheusGUI/textures/Icons/512/%s.%s"),IconName,IconName);
-            Icon->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,*IconPath));Icon->SetColorAndOpacity(FLinearColor(.98f,.96f,.90f));
-            Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
-            Place(Icon,Anchors,FVector2D::ZeroVector,Origin+FVector2D(bCorner?20.f:18.f,(Extent.Y-28.f)*.5f),{28,28});
+            auto* Slot = Canvas->AddChildToCanvas(Widget);
+            Slot->SetPosition(Position);
+            Slot->SetSize(Size);
         };
-        for(float Y:{548.f,636.f,724.f}){auto* Rule=Tree->ConstructWidget<UBorder>();Rule->SetBrushColor(FLinearColor(.96f,.91f,.80f,.55f));Rule->SetVisibility(ESlateVisibility::HitTestInvisible);Place(Rule,FAnchors(0,0),FVector2D::ZeroVector,{134,Y},{400,1});}
-        AddAction(TEXT("BTN_Continue"),TEXT("Continue"),TEXT("t_Play_512"),FAnchors(0,0),FVector2D::ZeroVector,{110,475},{440,76});
-        AddAction(TEXT("BTN_Start"),TEXT("Start"),TEXT("t_Scroll_512"),FAnchors(0,0),FVector2D::ZeroVector,{110,563},{440,76});
-        AddAction(TEXT("BTN_SaveList"),TEXT("Load"),TEXT("t_Chest_512"),FAnchors(0,0),FVector2D::ZeroVector,{110,651},{440,76});
-        AddAction(TEXT("BTN_Settings"),TEXT("Settings"),TEXT("t_Settings_512"),FAnchors(1,0),{1,0},{-43,50},{170,56},true);
-        AddAction(TEXT("BTN_Quit"),TEXT("Quit"),TEXT("t_ArrowCurvedLeft_512"),FAnchors(1,1),{1,1},{-43,-55},{170,56},true);
+        const auto Texture = [](const TCHAR* Asset)
+        {
+            const FString Path = FString::Printf(
+                TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/Title/T_IC_Title_%s.T_IC_Title_%s"), Asset, Asset);
+            return LoadObject<UTexture2D>(nullptr, *Path);
+        };
+        const auto Image = [Tree, &Place](FName Name, UTexture2D* Art, FVector2D Position, FVector2D Size)
+        {
+            auto* Widget = Tree->ConstructWidget<UImage>(UImage::StaticClass(), Name);
+            Widget->SetBrushFromTexture(Art);
+            Widget->SetVisibility(ESlateVisibility::HitTestInvisible);
+            Place(Widget, Position, Size);
+            return Widget;
+        };
+
+        Image(TEXT("IMG_TitleScenery"), Texture(TEXT("Scenery")), {0, 0}, {1920, 1080});
+        if (auto* Logo = Texture(TEXT("Logo")))
+            Image(TEXT("IMG_TitleLogo"), Logo, {0, 0}, {float(Logo->GetSizeX()), float(Logo->GetSizeY())});
+
+        auto* Notice = Label(Tree, TEXT("TXT_Subtitle"), FText::GetEmpty(), 20);
+        Notice->SetColorAndOpacity(FLinearColor(.96f,.96f,1.f));
+        Notice->SetFont(StoryFont(20, true));
+        Notice->SetShadowColorAndOpacity(FLinearColor(.02f,.03f,.10f,.9f));
+        Notice->SetShadowOffset({1, 1});
+        Notice->SetAutoWrapText(true);
+        Place(Notice, {112, 801}, {520, 80});
+
+        auto* Selection = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("TitleSelection"));
+        Selection->SetVisibility(ESlateVisibility::Collapsed);
+        Place(Selection, {83, 559}, {545, 123});
+        const auto AddSelectionArt = [Tree, Selection](FName Name, UTexture2D* Art, FVector2D Position, FVector2D Size)
+        {
+            auto* Layer = Tree->ConstructWidget<UImage>(UImage::StaticClass(), Name);
+            Layer->SetBrushFromTexture(Art);
+            Layer->SetVisibility(ESlateVisibility::HitTestInvisible);
+            auto* Placement = Selection->AddChildToCanvas(Layer);
+            Placement->SetPosition(Position);
+            Placement->SetSize(Size);
+        };
+        AddSelectionArt(TEXT("IMG_TitleSelection"), Texture(TEXT("Brush")), {0, 0}, {545, 123});
+        AddSelectionArt(TEXT("IMG_TitleSelectionArrow"), Texture(TEXT("Arrow")), {31, 43}, {53, 36});
+        const auto Action = [Tree, &Place](FName Name, const TCHAR* Key, FVector2D Position, FVector2D Size,
+                                           UTexture2D* Face = nullptr)
+        {
+            auto* Control = Button(Tree, Name, Key);
+            // Keep the localized text for assistive reading; the visible label is its own texture.
+            Control->GetContent()->SetRenderOpacity(0.f);
+            FButtonStyle Style;
+            Style.Normal.SetResourceObject(Face);
+            Style.Normal.DrawAs = Face ? ESlateBrushDrawType::Image : ESlateBrushDrawType::NoDrawType;
+            Style.Hovered = Style.Pressed = Style.Disabled = Style.Normal;
+            Style.Hovered.TintColor = FLinearColor(1.12f, 1.12f, 1.15f, 1.f);
+            Style.Pressed.TintColor = FLinearColor(.85f, .87f, .94f, 1.f);
+            Style.NormalPadding = Style.PressedPadding = FMargin(0);
+            Control->SetStyle(Style);
+            Place(Control, Position, Size);
+        };
+        const auto PlaceLabel = [&Image, &Texture](FName Name, const TCHAR* Asset, float X, float CenterY)
+        {
+            if (auto* Art = Texture(Asset))
+            {
+                const FVector2D Size(Art->GetSizeX() / 3.0, Art->GetSizeY() / 3.0);
+                Image(Name, Art, {X, CenterY - Size.Y * .5}, Size);
+            }
+        };
+        const TCHAR* Buttons[] = {TEXT("BTN_Continue"), TEXT("BTN_Start"), TEXT("BTN_SaveList")};
+        const TCHAR* Keys[] = {TEXT("Continue"), TEXT("Start"), TEXT("Load")};
+        const TCHAR* Assets[] = {TEXT("Continue"), TEXT("NewGame"), TEXT("Load")};
+        for (int32 Index = 0; Index < UE_ARRAY_COUNT(Buttons); ++Index)
+        {
+            const float Y = 511.f + Index * 108.f;
+            const FString Name(Buttons[Index]);
+            if (Index != 1)
+            {
+                auto* Rule = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), FName(*(Name + TEXT("_Rule"))));
+                Rule->SetBrushColor(FLinearColor(.96f, .89f, .81f, .52f));
+                Rule->SetVisibility(ESlateVisibility::HitTestInvisible);
+                Place(Rule, {115,Y+44}, {462, 1});
+            }
+            Action(Buttons[Index], Keys[Index], {83,Y-48}, {545,96});
+            const FString Caption = FString(Assets[Index]) + TEXT("Label");
+            PlaceLabel(FName(*(Name + TEXT("_Label"))), *Caption, 196.f, Y);
+        }
+
+        Action(TEXT("BTN_Settings"), TEXT("Settings"), {1779,38}, {96,96}, Texture(TEXT("SettingsBadge")));
+        Image(TEXT("BTN_Settings_Icon"), Texture(TEXT("SettingsIcon")), {1796,55}, {62,62});
+
+        Image(TEXT("IMG_TitleExitCorner"), Texture(TEXT("ExitCorner")), {1574,803}, {346,276});
+        Action(TEXT("BTN_Quit"), TEXT("Quit"), {1749,928}, {134,112});
+        Image(TEXT("BTN_Quit_Icon"), Texture(TEXT("ExitIcon")), {1770,943.5}, {92,81});
         return;
     }
     if(Kind==TEXT("Questions")) { UICCharacterCreateWidget::BuildLayout(Tree); return; }

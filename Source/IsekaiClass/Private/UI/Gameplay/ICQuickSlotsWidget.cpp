@@ -65,6 +65,8 @@ void UICQuickSlotsWidget::RefreshQuickSlots()
         FICDefinitionResult Result;
         const auto* Item = Definitions && Count > 0 ? Definitions->Find<FICItemRow>(ID, Result) : nullptr;
         const bool bUsable = Item && (Item->Kind == EPlayerItemKind::Consumable || Item->Kind == EPlayerItemKind::Expansion);
-        Card->SetItem(bUsable?ID:NAME_None, bUsable?static_cast<int32>(FMath::Min<int64>(Count, MAX_int32)):0, bUsable ? ResolveHUDIcon(Item) : nullptr);
+        auto* Icon = bUsable ? ResolveHUDIcon(Item) : nullptr;
+        Card->SetItem(bUsable ? ID : NAME_None, bUsable ? static_cast<int32>(FMath::Min<int64>(Count, MAX_int32)) : 0,
+            Icon, Icon && Icon != Item->HUDIcon.Get());
     }
 }

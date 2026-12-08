@@ -31,6 +31,7 @@ public:
     UFUNCTION(BlueprintPure,Category="Map") bool IsConfirmingTravel() const{return bConfirming;}
     UFUNCTION(BlueprintPure,Category="Map") FVector2D WorldToMapUV(FVector Position) const;
     UFUNCTION(BlueprintPure,Category="Map|Minimap") int32 GetTrackedMonsterCount() const;
+    FName GetMinimapRegion() const;
     static int32 FindTerrainLayer(const TArray<FICMapLayerDefinition>& Layers, FVector2D Position, double ViewWidthCm);
     /** Alt + wheel is consumed by the HUD before camera/interaction input. */
     bool HandleMinimapWheel(const FPointerEvent& Event);
@@ -48,6 +49,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UTexture2D> MapTexture;
     FICMapLayerDefinition Layer;
     TArray<FICMapLayerDefinition> TerrainLayers;
+    FName DefaultMapRegion;
     FICMapPresentationRow Rules;
     UPROPERTY(Transient) TObjectPtr<UICAtlasMapView> AtlasView;
     FName SourcePortal;
