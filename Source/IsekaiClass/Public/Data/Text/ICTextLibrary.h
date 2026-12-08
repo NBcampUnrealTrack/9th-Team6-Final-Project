@@ -24,6 +24,7 @@ public:
 
     UFUNCTION(BlueprintPure, Category="IC|Text")
     static FICTextLookupResult ResolveText(UStringTable* Table, const FString& Key);
+    static FICTextLookupResult ResolveQuestText(const FString& Key, UStringTable* LegacyTable = nullptr);
 
     UFUNCTION(BlueprintCallable, Category="IC|Text|Authoring", meta=(DevelopmentOnly))
     static bool ReplaceTextSources(UStringTable* Table, const TMap<FString,FString>& Sources);

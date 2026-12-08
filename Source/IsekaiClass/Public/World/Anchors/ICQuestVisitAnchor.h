@@ -13,6 +13,7 @@ class ISEKAICLASS_API AICQuestVisitAnchor : public AICWorldAnchor
 
 public:
     AICQuestVisitAnchor();
+    virtual void BeginPlay() override;
 
 private:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="IC|Visit", meta=(AllowPrivateAccess="true"))

@@ -59,6 +59,8 @@ struct ISEKAICLASS_API FICRecipeRow : public FPlayerRecipeDefinition
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bMaterialQualityAffectsResult = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 RequiredMasteryLevel = 1;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FName StationType;
+    /** Atlas progression region used to order and filter recipe cards. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName DisplayRegionID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FName HousingVariant;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 HousingCount = 1;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FName CreatedStationType;

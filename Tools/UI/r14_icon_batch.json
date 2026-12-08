@@ -1,0 +1,42 @@
+{
+  "region": "R14",
+  "category": "gather_output",
+  "status": "generated_not_imported",
+  "items": [
+    {
+      "item_id": "ITM_NEW_CROP_R14_02",
+      "name": "청죽 검푸른 포도",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R14_검푸른포도.png",
+      "texture_name": "T_IC_R14_DarkGrape",
+      "mesh_reference": "/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Foliage/Crops/Grapevines/SM_Farm_GrapevineFruits_01.SM_Farm_GrapevineFruits_01"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R14_03",
+      "name": "연무장 고추냉이",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R14_연무장고추냉이.png",
+      "texture_name": "T_IC_R14_SwordWasabi",
+      "mesh_reference": "/Game/IsekaiClass/Life/Expansion/Crops/R14_SwordWasabi/SM_R14_SwordWasabi.SM_R14_SwordWasabi"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R14_04",
+      "name": "매화당 홍옥 사과",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R14_홍옥사과.png",
+      "texture_name": "T_IC_R14_MartialApple",
+      "mesh_reference": "/Game/IsekaiClass/Life/Expansion/Crops/R14_MartialApple/SM_R14_MartialApple.SM_R14_MartialApple"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R14_05",
+      "name": "옥노리개 차나무",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R14_옥노리개차나무.png",
+      "texture_name": "T_IC_R14_JadeTea",
+      "mesh_reference": "/Game/IsekaiClass/Life/Expansion/Crops/R14_JadeTea/SM_R14_JadeTea.SM_R14_JadeTea"
+    },
+    {
+      "item_id": "ITM_NEW_R14_G02",
+      "name": "단단한 청죽",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R14_단단한청죽.png",
+      "texture_name": "T_IC_R14_HardyBamboo",
+      "mesh_reference": "/Game/IsekaiClass/World/SampleLevel/Asian_Village/meshes/trees/SM_bamboo_01.SM_bamboo_01"
+    }
+  ]
+}

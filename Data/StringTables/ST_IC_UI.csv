@@ -1,5 +1,51 @@
 ﻿Key,SourceString
 AM,오전
+NPC_ShortGreeting,안녕하세요.
+SystemTrackGather,"채집"
+SystemTrackMine,"채광"
+SystemTrackLog,"벌목"
+SystemTrackFarm,"농사"
+SystemTrackFish,"낚시"
+SystemTrackCook,"요리"
+SystemTrackCraft,"제작"
+SystemTrackWeapon,"무기"
+SystemTrackBuild,"건축"
+SystemTrackRanch,"목축"
+SystemTrackBreed,"사육"
+SystemTrackCombat,"전투"
+SystemNPCJob,"직업 · {0}"
+SystemNPCResident,"마을 주민"
+SystemNPCMayor,"이장"
+SystemNPCSkill,"고유 스킬 · {0}"
+SystemNPCNoSkill,"고유 스킬 없음"
+SystemNPCGifts,"좋아하는 선물 ({0}/{1}) · {2}"
+SystemNone,"없음"
+SystemAchievementReady,"보상 받기 가능"
+SystemAchievementGold,"골드 보상 {0} G"
+SystemAchievementProgress,"달성 진행 {0}/{1}"
+SystemMainStats,"주스탯"
+SystemDerivedStats,"파생 스탯 · 현재 수치"
+SystemAttackSpeed,"공격 속도"
+SystemCriticalChance,"치명타 확률"
+SystemCriticalDamage,"치명타 배율"
+SystemAutoDodge,"자동 회피율"
+SystemParentA,"부모 1 · {0}"
+SystemParentB,"부모 2 · {0}"
+SystemBreedTime,"남은 게임 시간 {0}일 {1}시간 {2}분"
+SystemSmoke,"훈제 조리대"
+SystemFerment,"발효통"
+SystemDry,"건조대"
+SystemOneIngredient,"한 번에 재료 1개를 가공합니다."
+SystemSelectIngredient,"가공할 재료 고르기"
+SystemExperimentCount,"선택한 재료 {0}/{1} · {2}"
+SystemAllRegions,"전체 지역"
+SystemCraftReceived,"받은 결과물"
+SystemReceiveResults,"결과물 받기"
+SystemCraftQuality,"{0} · 품질 {1}"
+SystemCraftRecovery,"{0} {1} 회복"
+SystemCraftRecoveryRatio,"최대 {0}의 {1} 회복"
+SystemCraftTimedEffect,"{0} · {1}초"
+SystemCraftPermanentEffect,"{0} · 지속"
 Accept,확인
 AtlasCodexAllDay,종일
 AtlasCodexFishingWaters,수역별 출현 시간 · 낚시 성공 시 확률
@@ -740,3 +786,10 @@ TreasureCodexTotals,레시피 {0}/{1} · 아이템 {2}/{3} · 성장의 서 {4}/
 TreasureRecipeSource,"아직 배우지 않은 레시피입니다.
 {0}의 레시피 상자를 찾아보세요. 일부 퀘스트 보상으로도 배울 수 있습니다."
 TreasureRecipeLocked,레시피 상자 또는 퀘스트 보상으로 습득할 수 있습니다.
+QuickGuideKeyboard,화면 오른쪽 퀵슬롯에 소비 아이템을 등록해 두세요. 1·2·3·4키로 사용할 수 있습니다. 인벤토리에서는 아이템을 선택해 사용하거나 퀵슬롯에 등록할 수 있어요.
+QuickGuideGamepad,화면 오른쪽 퀵슬롯에 소비 아이템을 등록해 두세요. 방향키 ↑·→·↓·←로 사용할 수 있습니다. 인벤토리에서는 아이템을 선택해 사용하거나 퀵슬롯에 등록할 수 있어요.
+Creation_Title,캐릭터 생성
+Creation_SexName,성별 및 이름 설정
+Creation_QuestionStep,질문 {0} / 3
+Creation_Name,이름
+Creation_QuestionPrompt,다음 문제를 풀어주세요.

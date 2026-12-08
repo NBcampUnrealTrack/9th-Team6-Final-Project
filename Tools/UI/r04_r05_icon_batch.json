@@ -1,0 +1,115 @@
+{
+  "region": "R04-R06",
+  "category": "gather_output",
+  "status": "generated_not_imported",
+  "items": [
+    {
+      "item_id": "ITM_NEW_CROP_R04_01",
+      "name": "장터 호박",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R04_장터호박.png",
+      "texture_name": "T_IC_R04_MarketPumpkin"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R04_02",
+      "name": "우유밭 토마토",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R04_우유밭토마토.png",
+      "texture_name": "T_IC_R04_MilkfieldTomato"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R04_03",
+      "name": "과수원 단감나무",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R04_과수원단감.png",
+      "texture_name": "T_IC_R04_OrchardPersimmon"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R04_04",
+      "name": "우유풀 브로콜리",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R04_우유풀브로콜리.png",
+      "texture_name": "T_IC_R04_MilkgrassBroccoli"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R04_05",
+      "name": "햇살 옥수수",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R04_햇살옥수수.png",
+      "texture_name": "T_IC_R04_SunshineCorn"
+    },
+    {
+      "item_id": "ITM_NEW_R04_G05",
+      "name": "햇볕 딸기",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R04_햇볕딸기.png",
+      "texture_name": "T_IC_R04_SunlightStrawberry"
+    },
+    {
+      "item_id": "ITM_NEW_R04_G07",
+      "name": "우유빛 갈대",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R04_우유빛갈대.png",
+      "texture_name": "T_IC_R04_MilkwhiteReed"
+    },
+    {
+      "item_id": "ITM_NEW_R04_G08",
+      "name": "햇살 들꽃",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R04_햇살들꽃.png",
+      "texture_name": "T_IC_R04_SunshineWildflower"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R05_03",
+      "name": "유리온실 금빛 멜론",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R05_ITM_NEW_CROP_R05_03.png",
+      "texture_name": "T_IC_R05_GoldenMelon"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R05_04",
+      "name": "왕실 한라봉나무",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R05_ITM_NEW_CROP_R05_04.png",
+      "texture_name": "T_IC_R05_RoyalHallabong"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R05_05",
+      "name": "유리방 민트",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R05_ITM_NEW_CROP_R05_05.png",
+      "texture_name": "T_IC_R05_GlassMint"
+    },
+    {
+      "item_id": "ITM_NEW_R05_G02",
+      "name": "담장 금잔화",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R05_ITM_NEW_R05_G02_white.png",
+      "texture_name": "T_IC_R05_WallMarigold"
+    },
+    {
+      "item_id": "ITM_NEW_R05_G04",
+      "name": "외벽 향초꽃",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R05_ITM_NEW_R05_G04.png",
+      "texture_name": "T_IC_R05_WallScentFlower"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R06_03",
+      "name": "유령등 소형 대추",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R06_유령등대추.png",
+      "texture_name": "T_IC_R06_GhostlightJujube"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R06_04",
+      "name": "달무늬 양파",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R06_달무늬양파.png",
+      "texture_name": "T_IC_R06_MoonOnion"
+    },
+    {
+      "item_id": "ITM_NEW_CROP_R06_05",
+      "name": "편지접기 배추",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R06_편지접기배추.png",
+      "texture_name": "T_IC_R06_FoldedCabbage"
+    },
+    {
+      "item_id": "ITM_NEW_R06_G02",
+      "name": "잠든 톱니버섯",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R06_잠든톱니버섯.png",
+      "texture_name": "T_IC_R06_SleepingGearMushroom"
+    },
+    {
+      "item_id": "ITM_NEW_R06_G06",
+      "name": "담넘이 달버섯",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R06_담넘이달버섯.png",
+      "texture_name": "T_IC_R06_WallMoonMushroom"
+    }
+  ]
+}

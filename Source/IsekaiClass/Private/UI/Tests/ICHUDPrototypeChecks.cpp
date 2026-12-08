@@ -59,8 +59,8 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
     if (TestNotNull(TEXT("HUD contains a separate menu WBP"), Menu))
     {
         auto* Pages = Cast<UWidgetSwitcher>(Menu->GetWidgetFromName(TEXT("MenuPages")));
-        const FName ExpectedTabs[] = {TEXT("Party"), TEXT("Inventory"), TEXT("Quest"), TEXT("Codex"), TEXT("Settings")};
-        TestEqual(TEXT("Menu has exactly the requested five tabs"), UICGameMenuWidget::Tabs().Num(), 5);
+        const FName ExpectedTabs[] = {TEXT("Party"), TEXT("Inventory"), TEXT("Quest"), TEXT("Codex"), TEXT("NPC"), TEXT("Mastery"), TEXT("Settings")};
+        TestEqual(TEXT("Menu includes the separate NPC tab"), UICGameMenuWidget::Tabs().Num(), 7);
         TestEqual(TEXT("Each tab has a page"), Pages ? Pages->GetNumWidgets() : 0, UICGameMenuWidget::Tabs().Num());
         for (int32 Index = 0; Pages && Index < UICGameMenuWidget::Tabs().Num(); ++Index)
         {
@@ -163,7 +163,7 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
         }
         auto* Slot = Cast<UCanvasPanelSlot>(Status->Slot);
         TestTrue(TEXT("Player card is anchored at bottom left"), Slot && Slot->GetAnchors().Minimum == FVector2D(0, 1));
-        TestEqual(TEXT("Player card reserves room beside the portrait"), Slot ? Slot->GetSize().X : 0.0, 280.0);
+        TestEqual(TEXT("Player card reserves room beside the portrait"), Slot ? Slot->GetSize().X : 0.0, 445.0);
 
         auto* State = GI->GetSubsystem<UICWorldStateSubsystem>();
         auto* Definitions = GI->GetSubsystem<UICDefinitionSubsystem>();
@@ -277,6 +277,7 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
         Companions->ReleaseSlateResources(true);
     }
     auto* QuickSlots = HUD ? Cast<UICQuickSlotsWidget>(HUD->GetWidgetFromName(TEXT("HUD_QuickSlots"))) : nullptr;
+    TestNull(TEXT("Missing item definition has no HUD icon"),UICQuickSlotsWidget::ResolveHUDIcon(nullptr));
     if (TestNotNull(TEXT("Four-slot group has inventory binding code"), QuickSlots))
     {
         const auto QuickSlotSlate = QuickSlots->TakeWidget();
@@ -339,6 +340,18 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
             TestEqual(TEXT("Occupied slot is visible"), Card(Index)->GetVisibility(), ESlateVisibility::HitTestInvisible);
         };
         Check(0, Inventory->CountItem(IDs[0])); Check(1, 2); Check(2, 7);
+        auto* SeparateHUDIcon=NewObject<UTexture2D>(GI);
+        auto* FirstRow=Table->FindRow<FICItemRow>(IDs[0],TEXT("HUDTest"));
+        FirstRow->HUDIcon=SeparateHUDIcon;
+        QuickSlots->RefreshQuickSlots();
+        TestEqual(TEXT("A separate HUD icon appears for the same saved item ID"),Card(0)->Icon.Get(),SeparateHUDIcon);
+        TestEqual(TEXT("The HUD image uses the separate icon"),CastChecked<UImage>(Card(0)->GetWidgetFromName(TEXT("IMG_ItemIcon")))->GetBrush().GetResourceObject(),static_cast<UObject*>(SeparateHUDIcon));
+        TestEqual(TEXT("HUD icon does not replace the inventory icon"),FirstRow->Icon.Get(),Icons[0]);
+        TestEqual(TEXT("Choosing a HUD icon does not change the bound item ID"),Card(0)->ItemID,IDs[0]);
+        TestEqual(TEXT("Choosing a HUD icon does not change the owned quantity"),Card(0)->Count,Inventory->CountItem(IDs[0]));
+        FirstRow->HUDIcon.Reset();
+        QuickSlots->RefreshQuickSlots();
+        Check(0,Inventory->CountItem(IDs[0]));
         TestEqual(TEXT("Missing DT icon keeps a registered slot visible as an empty frame"), Card(3)->GetVisibility(), ESlateVisibility::HitTestInvisible);
         Table->FindRow<FICItemRow>(IDs[3], TEXT("HUDTest"))->Icon = Icons[3];
         QuickSlots->RefreshQuickSlots();

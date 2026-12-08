@@ -36,14 +36,25 @@
 #include "World/State/ICWorldStateSubsystem.h"
 #define LOCTEXT_NAMESPACE "ICSettings"
 
-void UICSettingBinding::SliderChanged(float Value){if(Owner)Owner->ChangeOption(ID,Value);}
-void UICSettingBinding::CheckChanged(bool Value){if(Owner)Owner->ChangeOption(ID,Value?1:0);}
-void UICSettingBinding::ChoiceChanged(FString Value,ESelectInfo::Type Type){if(Owner)Owner->ChangeChoice(ID,Value);}
+namespace
+{
+void PresentSettingsTab(UButton* Button,bool Selected)
+{
+    if(!Button)return;ICUITheme::SetSelected(Button,Selected);
+    if(auto* Label=Cast<UTextBlock>(Button->GetContent()))
+        Label->SetColorAndOpacity(Selected||Button->IsHovered()?FLinearColor(.003f,.006f,.025f):FLinearColor(.99f,.97f,.93f));
+}
+}
+
+void UICSettingBinding::SliderChanged(float Value){if(Owner){Owner->SelectControl(Control);Owner->ChangeOption(ID,Value);}}
+void UICSettingBinding::CheckChanged(bool Value){if(Owner){Owner->SelectControl(Control);Owner->ChangeOption(ID,Value?1:0);}}
+void UICSettingBinding::ChoiceChanged(FString Value,ESelectInfo::Type Type){if(Owner){Owner->SelectControl(Control);Owner->ChangeChoice(ID,Value);}}
 void UICSettingBinding::KeyChanged(FInputChord Value){if(Owner)Owner->ChangeKey(this,Value);}
 void UICSettingBinding::Clicked()
 {
     if(!Owner)return;
     if(ID==TEXT("Tab"))Owner->SelectTab(Tab);
+    else if(ID==TEXT("CouponRow"))Owner->SelectControl(Control);
     else if(ID==TEXT("Apply"))Owner->ApplyOptions();
     else if(ID==TEXT("Reset"))Owner->ResetOptions();
     else if(ID==TEXT("KeepDisplay"))Owner->KeepDisplay();
@@ -75,6 +86,8 @@ void UICSettingsWidget::NativeOnInitialized()
         {auto* Binding=Bind(Button,ID);Button->OnClicked.AddDynamic(Binding,&UICSettingBinding::Clicked);}
     if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_Coupon"))))
         Button->OnClicked.AddUniqueDynamic(this,&ThisClass::RedeemCoupon);
+    if(auto* Row=Cast<UButton>(GetWidgetFromName(TEXT("BTN_CouponRow"))))
+    {auto* Binding=Bind(Row,TEXT("CouponRow"));Row->OnClicked.AddDynamic(Binding,&UICSettingBinding::Clicked);}
 }
 void UICSettingsWidget::NativeConstruct()
 {
@@ -172,9 +185,10 @@ void UICSettingsWidget::SelectTab(int32 Index)
 {
     ActiveTab=FMath::Clamp(Index,0,ICSettingsLayout::Tabs().Num()-1);
     if(auto* Tabs=Cast<UWidgetSwitcher>(GetWidgetFromName(TEXT("SettingsTabSwitcher"))))Tabs->SetActiveWidgetIndex(ActiveTab);
+    if(auto* Hint=GetWidgetFromName(TEXT("TXT_SettingsKeys")))Hint->SetVisibility(ESlateVisibility::Collapsed);
     for(int32 I=0;I<ICSettingsLayout::Tabs().Num();++I)
         if(auto* Button=Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_SettingsTab_%d"),I)))))
-            ICUITheme::SetSelected(Button,I==ActiveTab);
+            PresentSettingsTab(Button,I==ActiveTab);
     OptionIndex=0;RefreshNavigation();
 }
 void UICSettingsWidget::Status(const FText& Value)
@@ -317,6 +331,8 @@ void UICSettingsWidget::BuildKeyBindings()
         List->AddChildToVerticalBox(Frame)->SetPadding(FMargin(0,0,22,10));
         auto* Label=CastChecked<UTextBlock>(Frame->GetWidgetFromName(TEXT("TXT_Label")));Label->SetText(BindingName(PC,Mapping.Action,Mapping.Key));
         auto* Selector=CastChecked<UInputKeySelector>(Frame->GetWidgetFromName(TEXT("SEL_Key")));
+        Label->SetFont(ICFrontendLayout::StoryFont(18,true));
+        auto KeyStyle=Selector->GetTextStyle();KeyStyle.SetFont(ICFrontendLayout::StoryFont(18,true));Selector->SetTextStyle(KeyStyle);
         auto* Binding=Bind(Selector,TEXT("Key"));Binding->KeyID=Mapping.Action->GetName()+TEXT(":")+Mapping.Key.GetFName().ToString();Binding->DefaultKey=Mapping.Key;
         Binding->Label=Label->GetText();
         Selector->SetIsEnabled(Mapping.Key!=EKeys::Escape);Selector->OnKeySelected.AddDynamic(Binding,&UICSettingBinding::KeyChanged);KeyBindings.Add(Binding);
@@ -395,6 +411,10 @@ void UICSettingsWidget::ResetOptions()
 void UICSettingsWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
 {
     Super::NativeTick(Geometry,DeltaSeconds);
+    for(int32 I=0;I<ICSettingsLayout::Tabs().Num();++I)
+        if(auto* Button=Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_SettingsTab_%d"),I)))))
+            if(auto* Label=Cast<UTextBlock>(Button->GetContent()))
+                Label->SetColorAndOpacity(I==ActiveTab||Button->IsHovered()?FLinearColor(.003f,.006f,.025f):FLinearColor(.99f,.97f,.93f));
     if(bPreview)
     {
         const int32 Remaining=FMath::CeilToInt(ConfirmDeadline-FPlatformTime::Seconds());
@@ -422,6 +442,8 @@ FReply UICSettingsWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry,const
 {
     for(const auto& Binding:KeyBindings)if(const auto* Key=Cast<UInputKeySelector>(Binding->Control);Key&&Key->GetIsSelectingKey())return Super::NativeOnPreviewKeyDown(Geometry,Event);
     if(Event.GetKey()==EKeys::Escape||UICGameUserSettings::IsGamepadBackKey(Event.GetKey())){if(!Event.IsRepeat())Close();return FReply::Handled();}
+    if(const auto* Coupon=Cast<UEditableTextBox>(GetWidgetFromName(TEXT("Edit_Coupon")));Coupon&&(Coupon->HasKeyboardFocus()||Coupon->HasFocusedDescendants()))
+        return Super::NativeOnPreviewKeyDown(Geometry,Event);
     if(const auto* PC=Cast<AICPlayerController>(GetOwningPlayer());PC&&PC->DefaultMappingContext)
         for(const auto& Mapping:PC->DefaultMappingContext->GetMappings())for(const auto& Binding:PC->CommandActions)
             if(Binding.Action==Mapping.Action&&Binding.Command==EICInputCommand::Settings)
@@ -448,9 +470,18 @@ TArray<UWidget*> UICSettingsWidget::NavigationOptions() const
 {
     TArray<UWidget*> Out;
     for(const auto& Spec:ICSettingsLayout::Specs())if(Spec.Tab==ActiveTab)
+    {
         if(auto* Control=GetWidgetFromName(FName(*(TEXT("OPTION_")+Spec.ID.ToString())));Control&&Control->GetIsEnabled())Out.Add(Control);
+        if(ActiveTab==ICSettingsLayout::Tabs().Num()-1&&Spec.ID==TEXT("LanguageIndex"))
+            if(auto* Coupon=GetWidgetFromName(TEXT("BTN_CouponRow"));Coupon&&Coupon->GetIsEnabled())Out.Add(Coupon);
+    }
     if(ActiveTab==1)for(const auto& Binding:KeyBindings)if(Binding->Control&&Binding->Control->GetIsEnabled())Out.Add(Binding->Control);
     return Out;
+}
+void UICSettingsWidget::SelectControl(UWidget* Control)
+{
+    if(bRefreshing||bPreview||!Control)return;const auto Options=NavigationOptions();const int32 Index=Options.IndexOfByKey(Control);
+    if(Index==INDEX_NONE)return;NavigationArea=1;OptionIndex=Index;RefreshNavigation();
 }
 void UICSettingsWidget::RefreshNavigation()
 {
@@ -459,12 +490,21 @@ void UICSettingsWidget::RefreshNavigation()
         NSLOCTEXT("ICSettings","GamepadHelp","LB/RB 분류   ·   ↑/↓ 이동   ·   ←/→ 변경   ·   {Accept} 선택   ·   {Back} 뒤로   ·   마우스 클릭 가능"));
     const auto Options=NavigationOptions();OptionIndex=FMath::Clamp(OptionIndex,0,FMath::Max(0,Options.Num()-1));
     UWidget* Selected=Options.IsValidIndex(OptionIndex)?Options[OptionIndex]:nullptr;
+    const bool bCouponSelected=ActiveTab==ICSettingsLayout::Tabs().Num()-1&&NavigationArea==1&&Selected==GetWidgetFromName(TEXT("BTN_CouponRow"));
+    for(const TCHAR* Name:{TEXT("Edit_Coupon"),TEXT("BTN_Coupon")})
+        if(auto* Widget=GetWidgetFromName(Name))Widget->SetVisibility(bCouponSelected?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+    if(auto* CouponRow=Cast<UButton>(GetWidgetFromName(TEXT("BTN_CouponRow"))))ICUITheme::SetSelected(CouponRow,bCouponSelected);
+    if(bCouponSelected)
+    {
+        if(auto* Text=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_SelectedSetting"))))Text->SetText(LOCTEXT("CouponRedeem","쿠폰 입력"));
+        if(auto* Text=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_SelectedSettingHelp"))))Text->SetText(LOCTEXT("CouponHint","쿠폰 코드"));
+    }
     for(const auto& Spec:ICSettingsLayout::Specs())
     {
         auto* Control=GetWidgetFromName(FName(*(TEXT("OPTION_")+Spec.ID.ToString())));
         const bool Active=NavigationArea==1&&Selected==Control;
         if(auto* Row=Cast<UBorder>(GetWidgetFromName(FName(*(TEXT("ROW_")+Spec.ID.ToString())))))
-            Row->SetBrushColor(Active?FLinearColor(.258f,.896f,1.f,.28f):FLinearColor(.107f,.175f,.258f,.16f));
+            Row->SetBrushColor(Active?FLinearColor(1.f,.91f,.72f,1.f):FLinearColor(.90f,.88f,.91f,.95f));
         if(Selected==Control)
         {
             if(auto* Text=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_SelectedSetting"))))Text->SetText(Spec.Label);
@@ -472,12 +512,12 @@ void UICSettingsWidget::RefreshNavigation()
         }
     }
     for(int32 I=0;I<ICSettingsLayout::Tabs().Num();++I)
-        ICUITheme::SetSelected(Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_SettingsTab_%d"),I)))),I==ActiveTab);
+        PresentSettingsTab(Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_SettingsTab_%d"),I)))),I==ActiveTab);
     for(int32 I=0;I<KeyBindings.Num();++I)
     {
         const bool Active=NavigationArea==1&&Selected==KeyBindings[I]->Control;
         if(auto* Row=Cast<UBorder>(GetWidgetFromName(FName(*FString::Printf(TEXT("KeyRow_%d"),I)))))
-            Row->SetBrushColor(Active?FLinearColor(.258f,.896f,1.f,.28f):FLinearColor(.107f,.175f,.258f,.16f));
+            Row->SetBrushColor(Active?FLinearColor(1.f,.91f,.72f,1.f):FLinearColor(.80f,.82f,.91f,.88f));
         if(Selected==KeyBindings[I]->Control)
         {
             if(auto* Text=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_SelectedSetting"))))Text->SetText(KeyBindings[I]->Label);
@@ -501,6 +541,8 @@ void UICSettingsWidget::AdjustSelected(int32 Direction)
     }
     else if(auto* Selector=Cast<UInputKeySelector>(Control);Selector&&Direction==0)
     {PendingKeySelector=Selector;}
+    else if(Control==GetWidgetFromName(TEXT("BTN_CouponRow"))&&Direction==0)
+    {if(auto* Coupon=GetWidgetFromName(TEXT("Edit_Coupon"));Coupon&&Coupon->IsVisible())Coupon->SetKeyboardFocus();}
     RefreshNavigation();
 }
 bool UICSettingsWidget::HandleNavigationKey(FKey Raw,bool Repeat)

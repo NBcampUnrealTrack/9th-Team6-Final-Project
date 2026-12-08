@@ -1,0 +1,14 @@
+{
+  "region": "R17",
+  "category": "gather_output",
+  "status": "generated_not_imported",
+  "items": [
+    {"item_id":"ITM_NEW_CROP_R17_02","name":"그을음 가지","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R17_ITM_NEW_CROP_R17_02.png","texture_name":"T_IC_R17_EmberEggplant"},
+    {"item_id":"ITM_NEW_CROP_R17_03","name":"화심 석류나무","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R17_ITM_NEW_CROP_R17_03.png","texture_name":"T_IC_R17_EmberPomegranate"},
+    {"item_id":"ITM_NEW_CROP_R17_04","name":"검은모래 후추덩굴","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R17_ITM_NEW_CROP_R17_04.png","texture_name":"T_IC_R17_BasaltPepper"},
+    {"item_id":"ITM_NEW_CROP_R17_05","name":"불씨 홍마늘","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R17_ITM_NEW_CROP_R17_05.png","texture_name":"T_IC_R17_EmberGarlic"},
+    {"item_id":"ITM_NEW_R17_G01","name":"화산재 덤불","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R17_ITM_NEW_R17_G01.png","texture_name":"T_IC_R17_AshBush"},
+    {"item_id":"ITM_NEW_R17_G04","name":"열기 품은 풀씨","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R17_ITM_NEW_R17_G04.png","texture_name":"T_IC_R17_HeatGrassSeed"},
+    {"item_id":"ITM_NEW_R17_G06","name":"흑요 다진돌","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R17_ITM_NEW_R17_G06.png","texture_name":"T_IC_R17_ObsidianChips"}
+  ]
+}

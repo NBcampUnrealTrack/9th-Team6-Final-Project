@@ -145,8 +145,8 @@ void DrawBoss(FMinimapMesh& Mesh, FVector2D Center, double Unit)
 
 void DrawTreasure(FMinimapMesh& Mesh, FVector2D Center, double Unit, EICMinimapMarker Type)
 {
-    const FColor Ink(22, 28, 39), Paper(255, 248, 218);
-    Mesh.Disk(Center, 12. * Unit, Ink, 2);
+    const FColor MarkerInk(22, 28, 39), Paper(255, 248, 218);
+    Mesh.Disk(Center, 12. * Unit, MarkerInk, 2);
     if (Type == EICMinimapMarker::RecipeChest)
     {
         // A rolled parchment, not a chest with a badge.
@@ -154,8 +154,8 @@ void DrawTreasure(FMinimapMesh& Mesh, FVector2D Center, double Unit, EICMinimapM
         Mesh.Polygon(Center, Unit, Paper, {{-6,-8},{5,-8},{5,8},{-6,8}});
         Mesh.Polygon(Center, Unit, FColor(215,174,103), {{-8,-9},{8,-9},{8,-5},{-8,-5}});
         Mesh.Polygon(Center, Unit, FColor(215,174,103), {{-8,6},{6,6},{6,10},{-8,10}});
-        Mesh.Polygon(Center, Unit, Ink, {{-3,-2},{3,-2},{3,-1},{-3,-1}});
-        Mesh.Polygon(Center, Unit, Ink, {{-3,1},{2,1},{2,2},{-3,2}});
+        Mesh.Polygon(Center, Unit, MarkerInk, {{-3,-2},{3,-2},{3,-1},{-3,-1}});
+        Mesh.Polygon(Center, Unit, MarkerInk, {{-3,1},{2,1},{2,2},{-3,2}});
     }
     else if (Type == EICMinimapMarker::ItemChest)
     {

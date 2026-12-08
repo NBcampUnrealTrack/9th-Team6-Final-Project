@@ -1,0 +1,13 @@
+{
+  "region": "R15",
+  "category": "gather_output",
+  "status": "generated_not_imported",
+  "items": [
+    {"item_id":"ITM_NEW_CROP_R15_01","name":"서리창 감자","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R15_ITM_NEW_CROP_R15_01.png","texture_name":"T_IC_R15_FrostPotato"},
+    {"item_id":"ITM_NEW_CROP_R15_02","name":"눈벽 붉은 크랜베리","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R15_ITM_NEW_CROP_R15_02.png","texture_name":"T_IC_R15_SnowCranberry"},
+    {"item_id":"ITM_NEW_CROP_R15_03","name":"서리틈 갈잎 양배추","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R15_ITM_NEW_CROP_R15_03.png","texture_name":"T_IC_R15_FrostKale"},
+    {"item_id":"ITM_NEW_CROP_R15_04","name":"단풍 장독 순무","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R15_ITM_NEW_CROP_R15_04.png","texture_name":"T_IC_R15_SnowRutabaga"},
+    {"item_id":"ITM_NEW_CROP_R15_05","name":"난롯불 산사나무","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R15_ITM_NEW_CROP_R15_05.png","texture_name":"T_IC_R15_HearthHawthorn"},
+    {"item_id":"ITM_NEW_R15_G04","name":"눈밑 풀꽃","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R15_ITM_NEW_R15_G04.png","texture_name":"T_IC_R15_SnowWildflower"}
+  ]
+}

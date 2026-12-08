@@ -5,6 +5,30 @@
 #include "ICAtlasMapView.generated.h"
 
 class UTexture2D;
+class UButton;
+class SICAtlasMapCanvas;
+class UICAtlasMapView;
+
+/** Draws the data-driven terrain and discovery masks inside the atlas WBP. */
+UCLASS()
+class ISEKAICLASS_API UICAtlasMapCanvas : public UWidget
+{
+    GENERATED_BODY()
+
+public:
+    void SetView(UICAtlasMapView* View);
+    virtual void ReleaseSlateResources(bool bReleaseChildren) override;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Atlas") TObjectPtr<UTexture2D> Terrain;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Atlas") TObjectPtr<UTexture2D> DiscoveryMask;
+
+protected:
+    virtual TSharedRef<SWidget> RebuildWidget() override;
+
+private:
+    TWeakObjectPtr<UICAtlasMapView> AtlasView;
+    TSharedPtr<SICAtlasMapCanvas> Canvas;
+};
 
 DECLARE_DELEGATE_OneParam(FICAtlasTravel, FName);
 
@@ -14,9 +38,11 @@ class ISEKAICLASS_API UICAtlasMapView : public UUserWidget
     GENERATED_BODY()
 
 public:
+    static UICAtlasMapView* Create(APlayerController* PC);
+    static void BuildLayout(UWidgetTree* Tree);
     void Configure(FName CurrentWarp = NAME_None, const TArray<FName>& LoadedWarps = {}, bool bRevealDiscovery=false);
     void RefreshDiscovery();
-    void ShowWorldMap();
+    UFUNCTION() void ShowWorldMap();
     FName SelectedRegion() const;
     bool HandleNavigation(FKey Key, bool bRepeat = false);
     FICAtlasTravel OnTravel;
@@ -25,13 +51,14 @@ public:
 protected:
     virtual void NativeOnInitialized() override;
     virtual void NativeTick(const FGeometry& Geometry, float Delta) override;
-    virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& CullingRect,
-        FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const override;
     virtual FReply NativeOnMouseMove(const FGeometry& Geometry, const FPointerEvent& Event) override;
     virtual FReply NativeOnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override;
     virtual void NativeOnMouseLeave(const FPointerEvent& Event) override;
 
 private:
+    friend class SICAtlasMapCanvas;
+    int32 PaintMap(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
+    void UpdateBackButton(const FGeometry& Geometry);
     FBox2D FrameRect(const FGeometry& Geometry) const;
     FBox2D ArtRect(const FGeometry& Geometry) const;
     FBox2D CaptionRect(int32 Index, const FBox2D& Frame, const FBox2D& Art, FSlateFontInfo& Font) const;
@@ -41,8 +68,8 @@ private:
     void BuildFog();
     bool MayTravel(int32 Index) const;
 
-    UPROPERTY(Transient) TObjectPtr<UTexture2D> Artwork;
-    UPROPERTY(Transient) TObjectPtr<UTexture2D> FogArtwork;
+    UPROPERTY(Transient) TObjectPtr<UICAtlasMapCanvas> MapCanvas;
+    UPROPERTY(Transient) TObjectPtr<UButton> BackButton;
     FSlateBrush ArtBrush;
     FSlateBrush FogBrush;
     TArray<uint8> FogAlpha;

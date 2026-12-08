@@ -12,6 +12,8 @@
 #include "Components/Button.h"
 #include "Components/ComboBoxString.h"
 #include "Components/EditableTextBox.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/SizeBox.h"
@@ -36,7 +38,7 @@ UICPetActivitiesWidget* UICPetActivitiesWidget::Create(APlayerController* Contro
 {
     const auto Class = LoadClass<UICPetActivitiesWidget>(nullptr, InMode==EICPetPanel::Synthesis?TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_PetSynthesizer.WBP_IC_PetSynthesizer_C"):TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_PetActivities.WBP_IC_PetActivities_C"));
     auto* Widget = Controller ? CreateWidget<UICPetActivitiesWidget>(Controller, Class ? Class : StaticClass()) : nullptr;
-    if (!Widget) return nullptr;
+    if (!Widget || !Widget->Heading || !Widget->First || !Widget->PrimaryButton || !Widget->Notice) return nullptr;
     Widget->Mode = InMode;
     if (auto* Backdrop = Widget->GetWidgetFromName(TEXT("PetBackdrop")))
         Backdrop->SetVisibility((InMode == EICPetPanel::Breeding || InMode == EICPetPanel::Synthesis) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -56,98 +58,81 @@ FText UICPetActivitiesWidget::Text(const TCHAR* Korean) const
     return ICLocalization::Localize(FText::FromString(Korean));
 }
 
+// Editor authoring only: the resulting tree is saved into the WBP and remains editable.
+void UICPetActivitiesWidget::BuildLayout(UWidgetTree* Tree)
+{
+    auto* Root=Tree->ConstructWidget<UOverlay>();Tree->RootWidget=Root;
+    auto* Shade=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("PetBackdrop"));
+    Shade->SetBrushColor(FLinearColor(0,0,0,.75f));
+    auto* ShadeSlot=Root->AddChildToOverlay(Shade);ShadeSlot->SetHorizontalAlignment(HAlign_Fill);ShadeSlot->SetVerticalAlignment(VAlign_Fill);
+    auto* Frame=Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("PetFrame"));Root->AddChildToOverlay(Frame);
+    auto* Card=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("PetCard"));
+    Card->SetPadding(FMargin(20));Card->SetBrushColor(FLinearColor(.025f,.055f,.025f,.96f));Frame->SetContent(Card);
+    auto* Rows=Tree->ConstructWidget<UVerticalBox>();Card->SetContent(Rows);
+    const auto Add=[Rows](UWidget* Child){Rows->AddChildToVerticalBox(Child)->SetPadding(FMargin(0,0,0,9));};
+    const auto Label=[Tree](FName Name,int32 Size){auto* W=Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),Name);W->SetFont(ICFrontendLayout::Font(Size,Size>=21));W->SetAutoWrapText(true);return W;};
+    Add(Label(TEXT("PetHeading"),22));Add(Label(TEXT("PetDetail"),17));Add(Label(TEXT("PetRosterCount"),16));
+    auto* Photo=Tree->ConstructWidget<USizeBox>();auto* Fit=Tree->ConstructWidget<UScaleBox>();Fit->SetStretch(EStretch::ScaleToFit);
+    Fit->SetContent(Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("PetPortrait")));Photo->SetWidthOverride(180);Photo->SetHeightOverride(140);Photo->SetContent(Fit);Add(Photo);
+    CastChecked<UVerticalBoxSlot>(Photo->Slot)->SetHorizontalAlignment(HAlign_Center);
+    auto* Parents=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("BreedParents"));
+    Parents->SetVisibility(ESlateVisibility::Collapsed);Add(Parents);
+    for(int32 Index=0;Index<2;++Index)
+    {
+        auto* ParentCard=Tree->ConstructWidget<UVerticalBox>();
+        auto* Slot=Parents->AddChildToHorizontalBox(ParentCard);
+        Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));Slot->SetPadding(FMargin(0,0,12,0));
+        auto* ParentFrame=Tree->ConstructWidget<USizeBox>();ParentFrame->SetHeightOverride(90);ParentFrame->SetWidthOverride(90);
+        const FName ImageName(*FString::Printf(TEXT("BreedParentImage%d"),Index));
+        ParentFrame->SetContent(Tree->ConstructWidget<UImage>(UImage::StaticClass(),ImageName));
+        ParentCard->AddChildToVerticalBox(ParentFrame)->SetHorizontalAlignment(HAlign_Center);
+        const FName LabelName(*FString::Printf(TEXT("BreedParentName%d"),Index));
+        auto* Name=Label(LabelName,16);Name->SetJustification(ETextJustify::Center);ParentCard->AddChildToVerticalBox(Name);
+    }
+    Add(Tree->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass(),TEXT("PetFirst")));
+    Add(Tree->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass(),TEXT("PetSecond")));
+    auto* Name=Tree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(),TEXT("PetName"));
+    auto EditStyle=Name->GetWidgetStyle();EditStyle.TextStyle.SetFont(ICFrontendLayout::Font(17));Name->SetWidgetStyle(EditStyle);
+    Name->SetHintText(ICLocalization::Localize(FText::FromString(TEXT("새끼 펫 이름 입력"))));Add(Name);
+    const auto Button=[Tree,&Add,&Label](FName Name,FName LabelName,FText Caption)
+    {
+        auto* B=Tree->ConstructWidget<UButton>(UButton::StaticClass(),Name);
+        auto* L=Label(LabelName,17);L->SetText(Caption);B->SetContent(L);Add(B);
+    };
+    Button(TEXT("PetPrimary"),TEXT("PetPrimaryLabel"),FText::GetEmpty());
+    Button(TEXT("PetSecondary"),TEXT("PetSecondaryLabel"),FText::GetEmpty());
+    Button(TEXT("PetCare"),TEXT("PetCareLabel"),ICText::Get(TEXT("PetCareButton")));
+    Button(TEXT("PetFarm"),TEXT("PetFarmLabel"),FText::GetEmpty());
+    Button(TEXT("PetClose"),TEXT("PetCloseLabel"),ICLocalization::Localize(FText::FromString(TEXT("닫기"))));
+    Button(TEXT("PetRelease"),TEXT("PetReleaseLabel"),ICText::Get(TEXT("PetRosterRelease")));
+    auto* Feedback=Label(TEXT("PetFeedback"),14);Feedback->SetColorAndOpacity(FLinearColor(1.f,.75f,.35f));Add(Feedback);
+    auto* Notice=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("PetNotice"));Notice->SetBrushColor(FLinearColor(.04f,.07f,.04f));Notice->SetPadding(FMargin(20));
+    auto* NoticeRows=Tree->ConstructWidget<UVerticalBox>();Notice->SetContent(NoticeRows);NoticeRows->AddChildToVerticalBox(Label(TEXT("PetNoticeText"),18));
+    auto* Confirm=Tree->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("PetConfirmRelease"));auto* ConfirmText=Label(TEXT("PetConfirmLabel"),17);ConfirmText->SetText(ICText::Get(TEXT("PetRosterConfirmRelease")));Confirm->SetContent(ConfirmText);NoticeRows->AddChildToVerticalBox(Confirm);
+    auto* Dismiss=Tree->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("PetDismissNotice"));auto* DismissText=Label(TEXT("PetDismissLabel"),17);DismissText->SetText(ICText::Get(TEXT("PetRosterCloseNotice")));Dismiss->SetContent(DismissText);NoticeRows->AddChildToVerticalBox(Dismiss);
+    auto* NoticeFrame=Tree->ConstructWidget<USizeBox>();NoticeFrame->SetWidthOverride(500);NoticeFrame->SetContent(Notice);
+    auto* NoticeSlot=Root->AddChildToOverlay(NoticeFrame);NoticeSlot->SetHorizontalAlignment(HAlign_Center);NoticeSlot->SetVerticalAlignment(VAlign_Center);Notice->SetVisibility(ESlateVisibility::Collapsed);
+}
+
 void UICPetActivitiesWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
-    auto* Root = WidgetTree->ConstructWidget<UOverlay>();
-    WidgetTree->RootWidget = Root;
-    auto* Shade = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PetBackdrop"));
-    Shade->SetBrushColor(FLinearColor(0, 0, 0, .75f));
-    auto* ShadeSlot = Root->AddChildToOverlay(Shade);
-    ShadeSlot->SetHorizontalAlignment(HAlign_Fill);
-    ShadeSlot->SetVerticalAlignment(VAlign_Fill);
-
-    auto* Frame = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PetFrame"));
-    Root->AddChildToOverlay(Frame);
-    auto* Card = WidgetTree->ConstructWidget<UBorder>();
-    Card->SetPadding(FMargin(20));
-    Card->SetBrushColor(FLinearColor(.035f, .058f, .084f));
-    Frame->SetContent(Card);
-    auto* Rows = WidgetTree->ConstructWidget<UVerticalBox>();
-    Card->SetContent(Rows);
-    const auto Add = [Rows](UWidget* Child)
-    {
-        Rows->AddChildToVerticalBox(Child)->SetPadding(FMargin(0, 0, 0, 9));
-    };
-    const auto MakeLabel = [this](int32 Size)
-    {
-        auto* Label = WidgetTree->ConstructWidget<UTextBlock>();
-        Label->SetFont(ICFrontendLayout::Font(Size, Size >= 21));
-        Label->SetAutoWrapText(true);
-        return Label;
-    };
-    Heading = MakeLabel(22);
-    Detail = MakeLabel(17);
-    Feedback = MakeLabel(14);
-    Feedback->SetColorAndOpacity(FLinearColor(1.f, .75f, .35f));
-    Add(Heading);
-    Add(Detail);
-    RosterCount=MakeLabel(16);Add(RosterCount);
-    Portrait=WidgetTree->ConstructWidget<UImage>();auto* Photo=WidgetTree->ConstructWidget<USizeBox>();
-    auto* Fit=WidgetTree->ConstructWidget<UScaleBox>();Fit->SetStretch(EStretch::ScaleToFit);Fit->SetContent(Portrait);
-    Photo->SetWidthOverride(180);Photo->SetHeightOverride(140);Photo->SetContent(Fit);Add(Photo);
-    CastChecked<UVerticalBoxSlot>(Photo->Slot)->SetHorizontalAlignment(HAlign_Center);
-    First = WidgetTree->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass(),TEXT("PetFirst"));
-    Second = WidgetTree->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass(),TEXT("PetSecond"));
-    for (auto* Combo : {First.Get(), Second.Get()})
-    {
-        Combo->OnGenerateWidgetEvent.BindDynamic(this, &ThisClass::ChoiceLabel);
-        Add(Combo);
-    }
-    NameBox = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(),TEXT("PetName"));
-    auto EditStyle = NameBox->GetWidgetStyle();
-    EditStyle.TextStyle.SetFont(ICFrontendLayout::Font(17));
-    NameBox->SetWidgetStyle(EditStyle);
-    NameBox->SetHintText(Text(TEXT("새끼 펫 이름 입력")));
-    Add(NameBox);
-    const auto MakeButton = [&](UTextBlock*& Label, FText Caption, FLinearColor Color)
-    {
-        auto* Button = WidgetTree->ConstructWidget<UButton>();
-        Label = MakeLabel(17);
-        Label->SetText(Caption);
-        Button->SetBackgroundColor(Color);
-        Button->SetContent(Label);
-        Add(Button);
-        return Button;
-    };
-    UTextBlock* Caption = nullptr;
-    PrimaryButton = MakeButton(Caption, FText::GetEmpty(), FLinearColor(.79f, .60f, .26f));
-    PrimaryLabel = Caption;PrimaryButton->Rename(TEXT("PetPrimary"),WidgetTree);
-    PrimaryButton->OnClicked.AddUniqueDynamic(this, &ThisClass::Primary);
-    SecondaryButton = MakeButton(Caption, FText::GetEmpty(), FLinearColor(.16f, .24f, .33f));
-    SecondaryLabel = Caption;SecondaryButton->Rename(TEXT("PetSecondary"),WidgetTree);
-    SecondaryButton->OnClicked.AddUniqueDynamic(this, &ThisClass::Secondary);
-    CareButton = MakeButton(Caption, ICText::Get(TEXT("PetCareButton")), FLinearColor(.16f, .24f, .33f));
-    CareButton->OnClicked.AddUniqueDynamic(this, &ThisClass::Care);
-    FarmButton = MakeButton(Caption, FText::GetEmpty(), FLinearColor(.16f, .24f, .33f));
-    FarmLabel = Caption;
-    FarmButton->OnClicked.AddUniqueDynamic(this, &ThisClass::FarmWork);
-    CloseButton = MakeButton(Caption, Text(TEXT("닫기")), FLinearColor(.16f, .24f, .33f));
-    CloseButton->OnClicked.AddUniqueDynamic(this, &ThisClass::Close);
-    ReleaseButton=MakeButton(Caption,ICText::Get(TEXT("PetRosterRelease")),FLinearColor(.45f,.13f,.15f));
-    ReleaseButton->Rename(TEXT("PetRelease"),WidgetTree);
-    ReleaseButton->OnClicked.AddUniqueDynamic(this,&ThisClass::Release);
-    Add(Feedback);
-    Notice=WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("PetNotice"));Notice->SetBrushColor(FLinearColor(.08f,.10f,.14f));Notice->SetPadding(FMargin(20));
-    auto* NoticeRows=WidgetTree->ConstructWidget<UVerticalBox>();Notice->SetContent(NoticeRows);
-    NoticeText=MakeLabel(18);NoticeRows->AddChildToVerticalBox(NoticeText);
-    ConfirmButton=WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("PetConfirmRelease"));auto* ConfirmText=MakeLabel(17);ConfirmText->SetText(ICText::Get(TEXT("PetRosterConfirmRelease")));ConfirmButton->SetContent(ConfirmText);
-    NoticeRows->AddChildToVerticalBox(ConfirmButton);ConfirmButton->OnClicked.AddUniqueDynamic(this,&ThisClass::ConfirmRelease);
-    auto* Dismiss=WidgetTree->ConstructWidget<UButton>();auto* DismissText=MakeLabel(17);DismissText->SetText(ICText::Get(TEXT("PetRosterCloseNotice")));Dismiss->SetContent(DismissText);
-    NoticeRows->AddChildToVerticalBox(Dismiss);Dismiss->OnClicked.AddUniqueDynamic(this,&ThisClass::DismissNotice);
-    auto* NoticeFrame=WidgetTree->ConstructWidget<USizeBox>();NoticeFrame->SetWidthOverride(500);NoticeFrame->SetContent(Notice);
-    auto* NoticeSlot=Root->AddChildToOverlay(NoticeFrame);NoticeSlot->SetHorizontalAlignment(HAlign_Center);NoticeSlot->SetVerticalAlignment(VAlign_Center);
-    Notice->SetVisibility(ESlateVisibility::Collapsed);
+    Heading=Cast<UTextBlock>(GetWidgetFromName(TEXT("PetHeading")));Detail=Cast<UTextBlock>(GetWidgetFromName(TEXT("PetDetail")));
+    Feedback=Cast<UTextBlock>(GetWidgetFromName(TEXT("PetFeedback")));RosterCount=Cast<UTextBlock>(GetWidgetFromName(TEXT("PetRosterCount")));
+    PrimaryLabel=Cast<UTextBlock>(GetWidgetFromName(TEXT("PetPrimaryLabel")));SecondaryLabel=Cast<UTextBlock>(GetWidgetFromName(TEXT("PetSecondaryLabel")));FarmLabel=Cast<UTextBlock>(GetWidgetFromName(TEXT("PetFarmLabel")));
+    First=Cast<UComboBoxString>(GetWidgetFromName(TEXT("PetFirst")));Second=Cast<UComboBoxString>(GetWidgetFromName(TEXT("PetSecond")));
+    NameBox=Cast<UEditableTextBox>(GetWidgetFromName(TEXT("PetName")));Portrait=Cast<UImage>(GetWidgetFromName(TEXT("PetPortrait")));
+    PrimaryButton=Cast<UButton>(GetWidgetFromName(TEXT("PetPrimary")));SecondaryButton=Cast<UButton>(GetWidgetFromName(TEXT("PetSecondary")));
+    CareButton=Cast<UButton>(GetWidgetFromName(TEXT("PetCare")));FarmButton=Cast<UButton>(GetWidgetFromName(TEXT("PetFarm")));CloseButton=Cast<UButton>(GetWidgetFromName(TEXT("PetClose")));
+    ReleaseButton=Cast<UButton>(GetWidgetFromName(TEXT("PetRelease")));ConfirmButton=Cast<UButton>(GetWidgetFromName(TEXT("PetConfirmRelease")));
+    Notice=Cast<UBorder>(GetWidgetFromName(TEXT("PetNotice")));NoticeText=Cast<UTextBlock>(GetWidgetFromName(TEXT("PetNoticeText")));
+    if(!ensure(Heading&&Detail&&Feedback&&RosterCount&&PrimaryLabel&&SecondaryLabel&&FarmLabel&&First&&Second&&NameBox&&Portrait&&PrimaryButton&&SecondaryButton&&CareButton&&FarmButton&&CloseButton&&ReleaseButton&&ConfirmButton&&Notice&&NoticeText))return;
+    for(auto* Combo:{First.Get(),Second.Get()})Combo->OnGenerateWidgetEvent.BindDynamic(this,&ThisClass::ChoiceLabel);
+    PrimaryButton->OnClicked.AddUniqueDynamic(this,&ThisClass::Primary);SecondaryButton->OnClicked.AddUniqueDynamic(this,&ThisClass::Secondary);
+    CareButton->OnClicked.AddUniqueDynamic(this,&ThisClass::Care);FarmButton->OnClicked.AddUniqueDynamic(this,&ThisClass::FarmWork);
+    CloseButton->OnClicked.AddUniqueDynamic(this,&ThisClass::Close);ReleaseButton->OnClicked.AddUniqueDynamic(this,&ThisClass::Release);
+    ConfirmButton->OnClicked.AddUniqueDynamic(this,&ThisClass::ConfirmRelease);
+    if(auto* Dismiss=Cast<UButton>(GetWidgetFromName(TEXT("PetDismissNotice"))))Dismiss->OnClicked.AddUniqueDynamic(this,&ThisClass::DismissNotice);
     SetIsFocusable(true);
 }
 
@@ -236,7 +221,9 @@ void UICPetActivitiesWidget::ApplyPresentation()
     RosterCount->SetVisibility(Mode==EICPetPanel::Skills?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
     const int32 Selected=First->GetSelectedIndex();const auto* Preview=Pets.IsValidIndex(Selected)?Codex->FindPet(Pets[Selected]):nullptr;
     Portrait->SetBrushFromTexture(Preview?Preview->Portrait.LoadSynchronous():nullptr,true);
-    Portrait->SetVisibility(Preview?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+    Portrait->SetVisibility(Preview&&Mode!=EICPetPanel::Breeding?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+    if(auto* Parents=GetWidgetFromName(TEXT("BreedParents")))
+        Parents->SetVisibility(Mode==EICPetPanel::Breeding?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
     ReleaseButton->SetVisibility(Mode==EICPetPanel::Equipment&&!Pets.IsEmpty()?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
     switch (Mode)
     {
@@ -266,10 +253,31 @@ void UICPetActivitiesWidget::ApplyPresentation()
         {
             Heading->SetText(ICText::Get(TEXT("PetRosterBreed")));
             const auto* Job=World.Codex.Breeding.Find(Fence);const bool Ready=Job&&Activities->BreedReady(*Job);
-            bFirst=bSecond=!Job;bName=Ready;bPrimary=Ready||(!Job&&Pets.Num()>=2);bSecondary=Job&&!Ready;
+            const int32 FirstIndex=First->GetSelectedIndex(),SecondIndex=Second->GetSelectedIndex();
+            const int32 ParentIDs[]={Job?Job->ParentA:Pets.IsValidIndex(FirstIndex)?Pets[FirstIndex]:INDEX_NONE,
+                Job?Job->ParentB:Pets.IsValidIndex(SecondIndex)?Pets[SecondIndex]:INDEX_NONE};
+            for(int32 Index=0;Index<2;++Index)
+            {
+                const auto* Parent=ParentIDs[Index]>=0?Codex->FindPet(ParentIDs[Index]):nullptr;
+                auto* Texture=Parent?Parent->Portrait.LoadSynchronous():nullptr;
+                if(auto* Image=Cast<UImage>(GetWidgetFromName(FName(*FString::Printf(TEXT("BreedParentImage%d"),Index)))))
+                {
+                    Image->SetBrushFromTexture(Texture);
+                    Image->SetVisibility(Texture?ESlateVisibility::HitTestInvisible:ESlateVisibility::Hidden);
+                }
+                if(auto* Name=Cast<UTextBlock>(GetWidgetFromName(FName(*FString::Printf(TEXT("BreedParentName%d"),Index)))))
+                    Name->SetText(ICText::FormatText(Index==0?TEXT("SystemParentA"):TEXT("SystemParentB"),
+                        Parent?Codex->PetName(ParentIDs[Index]):ICText::Get(TEXT("SystemNone"))));
+            }
+            bFirst=bSecond=!Job;bName=Ready;
+            bPrimary=Ready||(!Job&&ParentIDs[0]>=0&&ParentIDs[1]>=0&&ParentIDs[0]!=ParentIDs[1]);bSecondary=Job&&!Ready;
             PrimaryLabel->SetText(ICText::Get(Ready?TEXT("PetRosterClaim"):TEXT("PetRosterBreedStart")));
             SecondaryLabel->SetText(ICText::Get(TEXT("PetRosterBreedCancel")));
-            if(Job)Detail->SetText(Ready?ICText::Get(TEXT("PetRosterReady")):FText::Format(ICText::Get(TEXT("PetRosterRemaining")),Codex->PetName(Job->ParentA),Codex->PetName(Job->ParentB),FText::AsNumber(FMath::CeilToInt(FMath::Max(0.,Job->ReadyAtMinute-Clock.GameMinute)))));
+            if(Job)
+            {
+                const int32 Minutes=FMath::CeilToInt(FMath::Max(0.,Job->ReadyAtMinute-Clock.GameMinute));
+                Detail->SetText(Ready?ICText::Get(TEXT("PetRosterReady")):ICText::FormatText(TEXT("SystemBreedTime"),Minutes/1440,(Minutes/60)%24,Minutes%60));
+            }
             else Detail->SetText(ICText::Get(TEXT("PetRosterBreedInfo")));
             break;
         }

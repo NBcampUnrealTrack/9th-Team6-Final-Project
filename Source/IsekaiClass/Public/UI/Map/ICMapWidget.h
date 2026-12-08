@@ -30,14 +30,10 @@ public:
     UFUNCTION(BlueprintPure,Category="Map") bool IsTraveling() const{return bTraveling;}
     UFUNCTION(BlueprintPure,Category="Map") bool IsConfirmingTravel() const{return bConfirming;}
     UFUNCTION(BlueprintPure,Category="Map") FVector2D WorldToMapUV(FVector Position) const;
-    UFUNCTION(BlueprintPure,Category="Map|Minimap") int32 GetTrackedBuildingCount() const;
-    UFUNCTION(BlueprintPure,Category="Map|Minimap") int32 GetTrackedNPCCount() const;
     UFUNCTION(BlueprintPure,Category="Map|Minimap") int32 GetTrackedMonsterCount() const;
     static int32 FindTerrainLayer(const TArray<FICMapLayerDefinition>& Layers, FVector2D Position, double ViewWidthCm);
     /** Alt + wheel is consumed by the HUD before camera/interaction input. */
     bool HandleMinimapWheel(const FPointerEvent& Event);
-    bool HandleVillageMapShortcut(const FKeyEvent& Event);
-    static UICMapWidget* CreateVillageMap(APlayerController* PC);
     static void BuildLayout(UWidgetTree* Tree,bool Mini);
     static float MinimapOpacity(FVector2D UV);
     static FVector2D MinimapDisplayUV(FVector2D MapUV,FVector2D CenterUV,float Zoom);
@@ -46,17 +42,10 @@ protected:
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;
     virtual void NativeTick(const FGeometry& Geometry,float Delta) override;
-    virtual FReply NativeOnMouseMove(const FGeometry&,const FPointerEvent&) override;
-    virtual FReply NativeOnMouseButtonUp(const FGeometry&,const FPointerEvent&) override;
-    virtual void NativeOnMouseCaptureLost(const FCaptureLostEvent&) override;
-    virtual FReply NativeOnMouseWheel(const FGeometry&,const FPointerEvent&) override;
     virtual FReply NativeOnMouseButtonDown(const FGeometry&,const FPointerEvent&) override;
     virtual FReply NativeOnPreviewKeyDown(const FGeometry&,const FKeyEvent&) override;
 private:
     UPROPERTY(Transient) TObjectPtr<UTexture2D> MapTexture;
-    UPROPERTY(Transient) TMap<FName,TObjectPtr<UUserWidget>> PortalMarkers;
-    UPROPERTY(Transient) TObjectPtr<UWidget> PlayerMarker;
-    UPROPERTY(Transient) TMap<TObjectPtr<AActor>,TObjectPtr<UTextBlock>> WorldActorMarkers;
     FICMapLayerDefinition Layer;
     TArray<FICMapLayerDefinition> TerrainLayers;
     FICMapPresentationRow Rules;
@@ -68,9 +57,6 @@ private:
     FVector2D MinimapCenterUV=FVector2D(.5,.5);
     double MapMinimumZoom=1.,MapMaximumZoom=4.;
     TArray<TWeakObjectPtr<AICWarpStone>> Portals;
-    /** Authored roots use IC.Map.Building; known environment-kit building cores are also detected automatically. */
-    TArray<TWeakObjectPtr<AActor>> Buildings;
-    TArray<TWeakObjectPtr<AActor>> NPCs;
     TArray<TWeakObjectPtr<AActor>> Monsters;
     TArray<TWeakObjectPtr<AActor>> TreasureChests;
     bool bTraveling=false,bMoved=false,bRegistered=false,bConfirming=false,bConfirmSelected=true;
@@ -79,25 +65,13 @@ private:
     FName PendingWarp;
     FText Status;
     FName ActiveLevelMap;
-    bool bVillageMap=false;
-    double VillageZoom=1.;
-    bool bDraggingVillageMap=false;
-    int32 VillageDragUser=0;
-    FVector2D VillageDragLastScreen=FVector2D::ZeroVector;
-    void ClampVillageCenter();
-    void EndVillageDrag();
-    FVector2D VillageCenterUV=FVector2D(.5,.5);
     TSharedPtr<IInputProcessor> MinimapWheelInput;
     void RefreshMap();
     void RefreshMinimapMonsters();
     void RefreshMinimap();
     void RefreshVisuals(const FGeometry& Geometry);
-    FVector2D DisplayUV(FVector Position) const;
-    FSlateRect ImageRect(const FGeometry&) const;
-    FVector2D MarkerPosition(const FSlateRect&,FVector) const;
     void RefreshLabels();
     FText DestinationName(FName WarpID) const;
-    static bool IsAutomaticBuildingMeshPath(const FString& AssetPath);
     UFUNCTION() void CloseMap();
     UFUNCTION() void ConfirmTravel();
     UFUNCTION() void CancelTravelConfirmation();
@@ -112,6 +86,5 @@ private:
     friend class FICWarpRequestCheck;
     friend class FICStaticMapProjectionCheck;
     friend class FICMinimapWheelCheck;
-    friend class FICVillageMapCheck;
 #endif
 };

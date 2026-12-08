@@ -87,6 +87,8 @@ bool FICStateRoundTripCheck::RunTest(const FString& Parameters)
     FICContainerOwnershipState Ownership;Ownership.OwnerCharacterID=Player.CharacterId;Ownership.bPlayerOwned=true;Ownership.HomeID=TEXT("HOME_TEST");S.ContainerOwnership.Add(TEXT("PlayerHome"),Ownership);
     FICStorageInstallationState Storage;Storage.HomeID=Ownership.HomeID;Storage.ContainerID=TEXT("PlayerHome");Storage.ProductionID=TEXT("PRD_STORAGE");S.StorageInstallations.Add(TEXT("ANC_STORAGE"),Storage);
     S.DiscoveredRegionIDs.Add(TEXT("REG_R08"));S.UnlockedRecipeIDs.Add(TEXT("RCP_TEST"));S.Flags.Add(TEXT("FLAG_TEST"),true);
+    S.Codex.TalkedNPCs.Add(TEXT("NPC_R01_002"));
+    S.Codex.PreferredGifts.FindOrAdd(TEXT("NPC_R01_002")).Items.Add(TEXT("ITM_NEW_CROP_R01_03"));
     FICQuestState Quest;Quest.bAccepted=true;Quest.bCompleted=true;Quest.bRewardClaimed=true;Quest.RewardTransactionID=FGuid::NewGuid();Quest.CompletionCount=1;Quest.Objectives.Add(TEXT("OBJ_TEST"),2);S.Quests.Add(TEXT("QST_TEST"),Quest);S.CompletedTransactionIDs.Add(Quest.RewardTransactionID);
     S.ProcessedEventIDs.Add(FGuid::NewGuid());Save->Preview.ThumbnailPNG={1,2,3};
     TArray<uint8> Bytes;TestTrue(TEXT("Encode durable schema"),UICSaveGame::EncodeForFile(Save,Bytes));
@@ -97,6 +99,9 @@ bool FICStateRoundTripCheck::RunTest(const FString& Parameters)
     TestEqual(TEXT("Cooldown deadline"),RestoredPlayer.Combat.SkillReadyAtPlaySecond.FindRef(TEXT("SKL_TEST")),350.0);
     TestTrue(TEXT("Quest reward receipt"),Restored.CompletedTransactionIDs.Contains(Quest.RewardTransactionID));
     TestTrue(TEXT("Unlocks and flags"),Restored.UnlockedRecipeIDs.Contains(TEXT("RCP_TEST"))&&Restored.Flags.FindRef(TEXT("FLAG_TEST")));
+    TestTrue(TEXT("Talked NPC is restored"),Restored.Codex.TalkedNPCs.Contains(TEXT("NPC_R01_002")));
+    const auto* KnownGifts=Restored.Codex.PreferredGifts.Find(TEXT("NPC_R01_002"));
+    TestTrue(TEXT("Only the gifted preference is restored"),KnownGifts&&KnownGifts->Items.Num()==1&&KnownGifts->Items.Contains(TEXT("ITM_NEW_CROP_R01_03")));
     TestEqual(TEXT("Crop growth deadline"),Restored.Crops.FindChecked(TEXT("ANC_CROP")).HarvestableAtGameMinute,1000.0);
     TestEqual(TEXT("Resource PlayClock deadline"),Restored.ResourcePoints.FindChecked(TEXT("ANC_RESOURCE")).ReadyAtPlaySecond,500.0);
     TestTrue(TEXT("Spawn progress"),Restored.SpawnSlots.FindChecked(TEXT("SPN_TEST_0")).bDefeated);

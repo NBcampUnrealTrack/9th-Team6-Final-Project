@@ -18,6 +18,7 @@
 #include "Components/ScrollBox.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/SizeBox.h"
 #include "HAL/PlatformTime.h"
 
 UICSaveSubsystem* UICSaveLoadWidget::GetSaves() const
@@ -28,19 +29,6 @@ UICSaveSubsystem* UICSaveLoadWidget::GetSaves() const
 void UICSaveLoadWidget::NativeOnInitialized()
 {
     IC_TRACE_FUNCTION();Super::NativeOnInitialized();SetIsFocusable(true);
-    // Upgrade already-authored screens too, retaining their bound buttons and styles.
-    if(auto* HiddenActions=GetWidgetFromName(TEXT("SaveCompatibilityActions")))
-        if(auto* Form=Cast<UVerticalBox>(HiddenActions->GetParent()))
-        {
-            auto* Bar=WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("SaveActionBar"));
-            for(auto* Button:{IC_SaveLoad_Save.Get(),IC_SaveLoad_Load.Get(),IC_SaveLoad_Delete.Get(),IC_SaveLoad_Close.Get()})
-                if(Button)
-                {
-                    Button->RemoveFromParent();
-                    auto* ActionSlot=Bar->AddChildToHorizontalBox(Button);ActionSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));ActionSlot->SetPadding(FMargin(0,12,12,0));
-                }
-            HiddenActions->RemoveFromParent();Form->AddChildToVerticalBox(Bar);
-        }
     if(IC_SaveLoad_Load)IC_SaveLoad_Load->OnClicked.AddUniqueDynamic(this,&ThisClass::HandleLoadClicked);
     if(IC_SaveLoad_Save)IC_SaveLoad_Save->OnClicked.AddUniqueDynamic(this,&ThisClass::HandleSaveClicked);
     if(IC_SaveLoad_Delete)IC_SaveLoad_Delete->OnClicked.AddUniqueDynamic(this,&ThisClass::HandleDeleteClicked);
@@ -107,7 +95,7 @@ FReply UICSaveLoadWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry,const
     const FKey Key=UICGameUserSettings::MenuKey(KeyEvent.GetKey());
     if(Key==EKeys::Escape){if(!KeyEvent.IsRepeat())HandleCloseClicked();return FReply::Handled();}
     if(!GetIsEnabled()||PC->Menu==TEXT("Confirm")||(GetSaves()&&GetSaves()->bSaving))return FReply::Handled();
-    if(Key==EKeys::W||Key==EKeys::Up||Key==EKeys::S||Key==EKeys::Down)
+    if(Key==EKeys::W||Key==EKeys::Up||Key==EKeys::S||Key==EKeys::Down||Key==EKeys::A||Key==EKeys::Left||Key==EKeys::D||Key==EKeys::Right)
     {
         TArray<int32> Slots;
         const bool SaveMode=PC->GetSessionMenu()==TEXT("Save");
@@ -115,7 +103,8 @@ FReply UICSaveLoadWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry,const
         if(!Slots.IsEmpty())
         {
             const int32 Current=Slots.IndexOfByKey(PC->GetSelectedSessionSlot());
-            const int32 Next=Current==INDEX_NONE?0:FMath::Clamp(Current+(Key==EKeys::S||Key==EKeys::Down?1:-1),0,Slots.Num()-1);
+            const bool Forward=Key==EKeys::S||Key==EKeys::Down||Key==EKeys::D||Key==EKeys::Right;
+            const int32 Next=Current==INDEX_NONE?0:FMath::Clamp(Current+(Forward?1:-1),0,Slots.Num()-1);
             PC->SelectSessionSlot(Slots[Next]);
             // The list screen owns navigation, including after a save refreshes its rows.
             SetUserFocus(PC);
@@ -135,15 +124,16 @@ FReply UICSaveLoadWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry,const
 }
 FReply UICSaveLoadWidget::NativeOnAnalogValueChanged(const FGeometry& Geometry,const FAnalogInputEvent& Event)
 {
-    if(Event.GetKey()==EKeys::Gamepad_LeftX)return FReply::Handled();
-    if(Event.GetKey()!=EKeys::Gamepad_LeftY)return Super::NativeOnAnalogValueChanged(Geometry,Event);
+    const bool Horizontal=Event.GetKey()==EKeys::Gamepad_LeftX;
+    if(!Horizontal&&Event.GetKey()!=EKeys::Gamepad_LeftY)return Super::NativeOnAnalogValueChanged(Geometry,Event);
     const float Value=Event.GetAnalogValue();
     if(FMath::Abs(Value)<.25f){NextStickMove=0;return FReply::Handled();}
     const double Now=FPlatformTime::Seconds();
     if(FMath::Abs(Value)>.55f&&Now>=NextStickMove)
     {
         NextStickMove=Now+.18;
-        NativeOnPreviewKeyDown(Geometry,FKeyEvent(Value>0?EKeys::Up:EKeys::Down,FModifierKeysState(),Event.GetUserIndex(),false,0,0));
+        const FKey Direction=Horizontal?(Value>0?EKeys::Right:EKeys::Left):(Value>0?EKeys::Up:EKeys::Down);
+        NativeOnPreviewKeyDown(Geometry,FKeyEvent(Direction,FModifierKeysState(),Event.GetUserIndex(),false,0,0));
     }
     return FReply::Handled();
 }
@@ -172,14 +162,16 @@ void UICSaveLoadWidget::RefreshSlots()
     const bool RestoreFocus=HasAnyUserFocus()||HasFocusedDescendants();
     DisplaySlots=PC->SaveSlots;
     for(const auto& Row:SlotRows)if(Row)Row->OnSlotPicked.RemoveDynamic(this,&ThisClass::HandleSlotPicked);
-    IC_SaveLoad_SlotList->ClearChildren();SlotRows.Reset();
+    if(IC_SaveLoad_Carousel)IC_SaveLoad_Carousel->ClearChildren();
+    else IC_SaveLoad_SlotList->ClearChildren();
+    SlotRows.Reset();
     for(int32 Index=0;Index<DisplaySlots.Num();++Index)
     {
         auto* Row=CreateWidget<UICSaveSlotWidget>(GetOwningPlayer(),SlotWidgetClass);
         if(!Row)continue;
         Row->ConfigureData(DisplaySlots[Index],PortraitTextures);
         Row->OnSlotPicked.AddUniqueDynamic(this,&ThisClass::HandleSlotPicked);
-        if(auto* Layout=IC_SaveLoad_SlotList->AddChildToVerticalBox(Row))Layout->SetPadding(FMargin(0,0,0,12));
+        if(!IC_SaveLoad_Carousel)if(auto* Layout=IC_SaveLoad_SlotList->AddChildToVerticalBox(Row))Layout->SetPadding(FMargin(0,0,0,12));
         SlotRows.Add(Row);
     }
     UpdateSelection();
@@ -197,11 +189,28 @@ void UICSaveLoadWidget::UpdateSelection()
     const bool bBusy=!Saves||Saves->bSaving||PC->Menu==TEXT("Confirm");
     const int32 SelectedSlot=PC->GetSelectedSessionSlot();
     const auto* Selected=DisplaySlots.FindByPredicate([SelectedSlot](const FICSaveSlotInfo& Info){return Info.Slot==SelectedSlot;});
+    if(IC_SaveLoad_Carousel&&!SlotRows.IsEmpty())
+    {
+        IC_SaveLoad_Carousel->ClearChildren();
+        int32 Center=SlotRows.IndexOfByPredicate([SelectedSlot](const UICSaveSlotWidget* Row){return Row&&Row->GetSlotIndex()==SelectedSlot;});
+        if(Center==INDEX_NONE)Center=0;
+        const int32 Count=SlotRows.Num();
+        for(int32 Offset=-1;Offset<=1;++Offset)
+        {
+            if(Count<3&&Offset!=0)continue;
+            auto* Row=SlotRows[(Center+Offset+Count)%Count].Get();if(!Row)continue;
+            if(auto* Size=Cast<USizeBox>(Row->GetWidgetFromName(TEXT("SlotSize"))))Size->SetHeightOverride(Offset==0?300.f:220.f);
+            if(auto* Layout=IC_SaveLoad_Carousel->AddChildToHorizontalBox(Row))
+            {
+                FSlateChildSize Width(ESlateSizeRule::Fill);Width.Value=Offset==0?1.6f:1.f;
+                Layout->SetSize(Width);Layout->SetVerticalAlignment(VAlign_Center);Layout->SetPadding(FMargin(8));
+            }
+        }
+    }
     for(const auto& Row:SlotRows)
     {
         Row->SetSelected(Row->GetSlotIndex()==SelectedSlot);
         Row->SetIsEnabled(!bBusy&&(!bSaveMode||Row->GetSlotIndex()!=0));
-        if(Row->GetSlotIndex()==SelectedSlot)if(auto* Scroll=Cast<UScrollBox>(GetWidgetFromName(TEXT("IC_SaveLoad_Scroll"))))Scroll->ScrollWidgetIntoView(Row,false);
     }
     if(IC_SaveLoad_Title)IC_SaveLoad_Title->SetText(bSaveMode?(PC->IsQuitAfterSave()?ICText::Get(TEXT("Native_f0a45ce4c600")):ICText::Get(TEXT("Native_1f1712acff27"))):ICText::Get(TEXT("Native_f01a5a522927")));
     if(IC_SaveLoad_Save){IC_SaveLoad_Save->SetVisibility(bSaveMode?ESlateVisibility::Visible:ESlateVisibility::Collapsed);IC_SaveLoad_Save->SetIsEnabled(!bBusy&&PC->bCreated&&SelectedSlot>=1&&SelectedSlot<=4);}

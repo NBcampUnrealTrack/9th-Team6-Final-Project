@@ -630,6 +630,11 @@ bool AICLifeActor::CompleteResourceGather(AICPlayerController* Controller, FText
                     Debris->AddInstanceComponent(Shards);
                     Debris->SetRootComponent(Shards);
                     Shards->SetRestCollection(Collection);
+                    // The harvest already broke the rock. Simulate the authored fracture pieces
+                    // immediately, independently of the individual asset's cluster thresholds.
+                    Shards->EnableClustering=false;
+                    Shards->ObjectType=EObjectStateTypeEnum::Chaos_Object_Dynamic;
+                    Shards->SetCollisionProfileName(TEXT("PhysicsActor"));
                     if (auto* Material = Resource->MaterialOverride.LoadSynchronous())
                         for (int32 Index=0;Index<Shards->GetNumMaterials();++Index) Shards->SetMaterial(Index,Material);
                     Shards->SetWorldTransform(OrePose);
@@ -646,10 +651,7 @@ bool AICLifeActor::CompleteResourceGather(AICPlayerController* Controller, FText
                     {
                         if(auto* Pieces=WeakShards.Get())
                         {
-                            // Collection root indices differ by ore asset. Break every
-                            // active cluster rather than assuming bone zero is the root.
-                            Pieces->CrumbleActiveClusters();
-                            Pieces->AddRadialImpulse(OreCenter-FVector(0,0,20),OreRadius,180.f,RIF_Linear,true);
+                            Pieces->AddRadialImpulse(OreCenter-FVector(0,0,30),OreRadius,240.f,RIF_Linear,true);
                         }
                     },.12f,false);
                     Debris->SetLifeSpan(3);
