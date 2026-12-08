@@ -97,6 +97,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat Display")
     bool bShowAttackName = true;
 
+    /** 머리 위 상태 글씨(패턴 이름·선딜 카운트다운). 끄면 바닥 범위 표시만 남는다. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat Display")
+    bool bShowStatusText = true;
+
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat Display")
     bool bShowWindupTiming = true;
 

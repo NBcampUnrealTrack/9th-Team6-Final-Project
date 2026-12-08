@@ -55,8 +55,9 @@ void AICPatternEnemy::Tick(float DeltaSeconds)
    FHitResult Floor;
    FCollisionQueryParams Query;Query.AddIgnoredActor(this);
    const FVector Location=GetActorLocation();
-   const bool bFloor=GetWorld()->LineTraceSingleByChannel(Floor,Location+FVector(0,0,100),Location-FVector(0,0,2000),ECC_Visibility,Query);
-   TelegraphDecal->DecalSize=FVector(100,TelegraphRadiusCm,TelegraphRadiusCm);
+   // 바닥(정적 지형)에만 붙이고, 투영 두께를 얇게 해서 범위 안 벽면을 타고 올라가지 않게 한다.
+   const bool bFloor=GetWorld()->LineTraceSingleByObjectType(Floor,Location+FVector(0,0,100),Location-FVector(0,0,2000),FCollisionObjectQueryParams(ECC_WorldStatic),Query);
+   TelegraphDecal->DecalSize=FVector(40,TelegraphRadiusCm,TelegraphRadiusCm);
    TelegraphDecal->SetWorldLocation(bFloor?Floor.ImpactPoint:Location);
    TelegraphDecal->SetWorldRotation(FRotator(-90,0,0));
    TelegraphDecal->SetVisibility(bFloor && TelegraphDecal->GetDecalMaterial()!=nullptr);

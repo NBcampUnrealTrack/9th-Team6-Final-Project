@@ -1,6 +1,8 @@
 #include "Debug/ICDebugCheatManager.h"
 #include "Debug/ICLog.h"
 #include "Core/Controller/ICPlayerController.h"
+#include "Character/Base/ICCharacterBase.h"
+#include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Time/ICTimeSubsystem.h"
@@ -142,6 +144,33 @@ void UICDebugCheatManager::ICEquipStarterWeapons()
     }
     if(!Inventory->ApplySnapshot(Staging->GetSnapshot()))return;
     State->OnItemsReceived.Broadcast(Received);PC->Show(TEXT("초보 무기 4종 지급 및 장착 완료. 우클릭으로 꺼낼 수 있습니다."));
+#endif
+}
+
+void UICDebugCheatManager::ICCombatReady(int32 MainStat)
+{
+#if !UE_BUILD_SHIPPING
+    auto* PC=Cast<AICPlayerController>(GetOuterAPlayerController());
+    if(!PC||!PC->GetWorld())return;
+    const int32 Value=FMath::Clamp(MainStat>0?MainStat:120,1,10000);
+    FICMainStats Stats;
+    Stats.STR=Value;Stats.INT=Value;Stats.CON=Value;Stats.DEX=FMath::Max(1,Value/2);Stats.LUK=FMath::Max(1,Value/3);Stats.CHA=1;
+    int32 Count=0;
+    for(TActorIterator<AICCharacterBase> It(PC->GetWorld());It;++It)
+    {
+        auto* ASC=It->GetICAbilitySystem();
+        if(!ASC)continue;
+        const FICCharacterState State=ASC->Capture();
+        const bool bPlayer=State.Kind==EICCharacterKind::Player;
+        const bool bCompanion=State.Mode==EICCharacterMode::Companion&&State.PartySlot>=0;
+        if((!bPlayer&&!bCompanion)||State.IsDowned())continue;
+        ASC->SetBaseStats(Stats);
+        ASC->SetVitals(ASC->Stat(EICStat::MaxHP),ASC->Stat(EICStat::MaxMP),ASC->Stat(EICStat::MaxSP));
+        UE_LOG(LogTemp,Display,TEXT("[Cheat.CombatReady] %s HP %.0f ATK %.0f/%.0f DEF %.0f"),*It->GetName(),
+            ASC->Stat(EICStat::MaxHP),ASC->Stat(EICStat::PhysicalAttack),ASC->Stat(EICStat::MagicAttack),ASC->Stat(EICStat::Defense));
+        ++Count;
+    }
+    PC->Show(FString::Printf(TEXT("전투 준비: %d명 능력치 %d(민첩 %d, 행운 %d) 적용, HP·MP 회복"),Count,Value,Stats.DEX,Stats.LUK));
 #endif
 }
 
@@ -303,7 +332,16 @@ namespace ICBossEntranceCheat
             {
                 MoveToEntrance(PC,Entrance);*Stable=0;
             }
-            else if(++(*Stable)>=4) GI->GetTimerManager().ClearTimer(*Handle);
+            else if(++(*Stable)>=4)
+            {
+                GI->GetTimerManager().ClearTimer(*Handle);
+                // 이동 전에 멈춰 둔 게임 시간·자동 저장을 일반 플레이 상태로 되돌린다(메뉴를 닫는 경로와 같은 처리).
+                if(auto* ICPC=Cast<AICPlayerController>(PC); ICPC && (ICPC->Menu.IsEmpty() || ICPC->Menu==TEXT("Loading")))
+                {
+                    ICPC->SetMenu(FString());
+                    UE_LOG(LogICCore,Display,TEXT("[Cheat.BossEntrance] Arrival settled; game time and autosave resumed."));
+                }
+            }
         }),.5f,true);
     }
 }

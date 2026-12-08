@@ -17,6 +17,8 @@ public:
     UFUNCTION(Exec) void ICGiveStarterWeapons();
     UFUNCTION(Exec) void ICEquipStarterWeapons();
     UFUNCTION(Exec) void ICRecruitTestParty();
+    /** 촬영·테스트용: 플레이어와 파티 동료 능력치를 세미보스(R01급)를 잡을 수준으로 임시 설정하고 HP·MP를 채운다. 0이면 기본 120. */
+    UFUNCTION(Exec) void ICCombatReady(int32 MainStat);
     /** Unlock every registered pet by bringing its essence count to at least 100. */
     UFUNCTION(Exec) void ICGiveAllPetEssence();
     /** Assign unlocked pets to the player and current companions for a follow preview. */
