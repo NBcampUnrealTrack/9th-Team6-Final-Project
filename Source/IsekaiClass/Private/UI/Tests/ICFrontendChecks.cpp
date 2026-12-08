@@ -404,10 +404,13 @@ public:
                 !Test->TestNotNull(TEXT("Female selection highlight"), Female))
             { Cleanup(); return true; }
             Test->TestTrue(TEXT("Selecting male highlights the male portrait"), Male->IsVisible() && !Female->IsVisible());
+            Capture(Client, TEXT("01_Name_Male"));
             if (!Click(Client, FemaleButton)) return false;
             Test->TestTrue(TEXT("Selecting female moves the highlight"), Female->IsVisible() && !Male->IsVisible());
             Test->TestEqual(TEXT("Choosing gender stays on the combined screen"), Wizard->GetStep(), 0);
             Test->TestTrue(TEXT("Name and gender allow starting questions"), Next->GetIsEnabled());
+            const auto& NameStyle = CastChecked<UEditableTextBox>(Wizard->GetWidgetFromName(TEXT("EDIT_Name")))->GetWidgetStyle();
+            Test->TestEqual(TEXT("Typing a name leaves the textured frame visible"), NameStyle.BackgroundImageFocused.DrawAs.GetValue(), ESlateBrushDrawType::NoDrawType);
             Capture(Client, TEXT("01_Name"));
             if (!Click(Client, Next)) return false;
             NextStage(12); return false;
@@ -499,6 +502,8 @@ public:
                 Test->TestEqual(TEXT("Only the math page is active while answering"), Pages->GetActiveWidgetIndex(), 1);
                 const int32 Answers[] = {0, 1, 1, 3, 0};
                 const int32 Choice = Answers[Question];
+                const FVector2D Outside = Wizard->GetCachedGeometry().LocalToAbsolute(FVector2D(30, 30));
+                MovePointer(Outside);
                 for (int32 I = 0; I < (Question == 1 ? 2 : 4); ++I)
                 {
                     auto* Button = CastChecked<UButton>(Wizard->GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Choice%d"), I))));
@@ -507,8 +512,21 @@ public:
                     Test->TestTrue(TEXT("Choice fits inside its button"), Caption->GetDesiredSize().X <= Button->GetCachedGeometry().GetLocalSize().X);
                     if (Question > 1)
                         Test->TestEqual(TEXT("Choice uses current StringTable label"), Caption->GetText().ToString(), Flow->GetOption(Question, I).Label.ToString());
+                    Test->TestFalse(TEXT("An answer starts without mouse hover"), Button->IsHovered());
+                    const FButtonStyle& Style = Button->GetStyle();
+                    Test->TestTrue(TEXT("Keyboard focus does not apply the gold hover fill"),
+                        Style.Normal.TintColor.GetSpecifiedColor().B > Style.Hovered.TintColor.GetSpecifiedColor().B + .4f);
                 }
                 Capture(Client, FString::Printf(TEXT("%02d_Question"), Question + 1));
+                if (Question == 2)
+                {
+                    auto* Hovered = CastChecked<UButton>(Wizard->GetWidgetFromName(TEXT("BTN_Choice3")));
+                    const FGeometry& Geometry = Hovered->GetCachedGeometry();
+                    MovePointer(Geometry.LocalToAbsolute(Geometry.GetLocalSize() * .5f));
+                    Test->TestTrue(TEXT("Hover follows the actual pointer instead of initial focus"), Hovered->IsHovered());
+                    Capture(Client, TEXT("03_Question_Hover"));
+                    MovePointer(Outside);
+                }
                 auto* Answer = CastChecked<UButton>(Wizard->GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Choice%d"), Choice))));
                 Answer->SetUserFocus(PC);PressKey(Question%2?EKeys::F:EKeys::G);
             }
@@ -740,13 +758,19 @@ private:
         FSlateApplication::Get().ProcessKeyDownEvent(FKeyEvent(Key,FModifierKeysState(),0,false,0,0));
         FSlateApplication::Get().ProcessKeyUpEvent(FKeyEvent(Key,FModifierKeysState(),0,false,0,0));
     }
+    void MovePointer(const FVector2D& Position)
+    {
+        auto& App = FSlateApplication::Get();
+        const FVector2D Previous = App.GetCursorPos();
+        App.SetCursorPos(Position);
+        App.ProcessMouseMoveEvent(FPointerEvent(0, Position, Previous, TSet<FKey>{}, EKeys::Invalid, 0, FModifierKeysState()));
+    }
     bool Click(UGameViewportClient* Client, UButton* Button)
     {
         const auto G = Button->GetCachedGeometry();
         if (G.GetLocalSize().X < 1 || G.GetLocalSize().Y < 1) return false;
         const FVector2D Position = G.LocalToAbsolute(G.GetLocalSize() * .5f);
-        auto& App = FSlateApplication::Get(); App.SetCursorPos(Position);
-        FPointerEvent Move(0, Position, Position, TSet<FKey>{}, EKeys::Invalid, 0, FModifierKeysState()); App.ProcessMouseMoveEvent(Move);
+        auto& App = FSlateApplication::Get(); MovePointer(Position);
         FPointerEvent Down(0, Position, Position, TSet<FKey>{EKeys::LeftMouseButton}, EKeys::LeftMouseButton, 0, FModifierKeysState()); App.ProcessMouseButtonDownEvent(Client->GetWindow()->GetNativeWindow(), Down);
         FPointerEvent Up(0, Position, Position, TSet<FKey>{}, EKeys::LeftMouseButton, 0, FModifierKeysState()); App.ProcessMouseButtonUpEvent(Up);
         return true;
