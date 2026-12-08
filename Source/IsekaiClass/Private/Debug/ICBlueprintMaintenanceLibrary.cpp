@@ -566,25 +566,23 @@ bool UICBlueprintMaintenanceLibrary::RenderFrontendPreview(UBlueprint* Blueprint
     if(!Preview)return false;
     if(bSettings)Preview->Initialize();
     if(!bSettings)Preview->WidgetTree=DuplicateObject<UWidgetTree>(BP->WidgetTree,Preview);Preview->SetIsEnabled(true);
-    if(!bSettings&&Question>=0&&Question<5)
+    if (BP->GetFName() == TEXT("WBP_CharacterCreate") && Question >= 0 && Question <= 5)
     {
-        if(BP->GetFName()==TEXT("WBP_CharacterCreate"))
-            UICCharacterCreateWidget::ApplyStepVisuals(Preview->WidgetTree,Question,Question==0?1:INDEX_NONE);
+        const bool bIdentity = Question == 0 || Question == 5;
+        UICCharacterCreateWidget::ApplyStepVisuals(Preview->WidgetTree, bIdentity ? 0 : Question, Question == 5 ? 0 : 1);
         auto SetText=[Preview](const TCHAR* Name,FText Text){if(auto* Widget=Cast<UTextBlock>(Preview->WidgetTree->FindWidget(Name)))Widget->SetText(Text);};
         SetText(TEXT("TXT_Question"),ICFrontendLayout::Text(*FString::Printf(TEXT("Question%d"),Question+1)));
         if(auto* Name=Cast<UEditableTextBox>(Preview->WidgetTree->FindWidget(TEXT("EDIT_Name"))))
-        {Name->SetVisibility(Question==0?ESlateVisibility::Visible:ESlateVisibility::Collapsed);if(Question==0)Name->SetText(FText::FromString(TEXT("민서")));}
-        if(auto* Next=Preview->WidgetTree->FindWidget(TEXT("BTN_Next")))Next->SetVisibility(Question==0?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+        {if(bIdentity)Name->SetText(FText::FromString(TEXT("민서")));}
         if(auto* Keyboard=Preview->WidgetTree->FindWidget(TEXT("NameKeyboard")))Keyboard->SetVisibility(ESlateVisibility::Collapsed);
         if(auto* Help=Preview->WidgetTree->FindWidget(TEXT("TXT_CreationHelp")))Help->SetVisibility(ESlateVisibility::Collapsed);
         auto* Table=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Settings/DT_IC_CreationOptions.DT_IC_CreationOptions"));
         for(int32 I=0;I<4;++I)
         {
             auto* Button=Cast<UButton>(Preview->WidgetTree->FindWidget(FName(*FString::Printf(TEXT("BTN_Choice%d"),I))));
-            if(!Button)continue;Button->SetVisibility((Question==0&&I<2)||(Question>=2&&Question<5)?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
-            FText Value=ICFrontendLayout::Text(I==0?TEXT("Male"):TEXT("Female"));
-            if(Table&&Question>1&&Question<5)if(auto* Row=Table->FindRow<FICCreationOptionRow>(FName(*FString::Printf(TEXT("Q%d_%d"),Question+1,I+1)),TEXT("Preview")))Value=Row->Label;
-            if(auto* Text=Cast<UTextBlock>(Button->GetContent()))Text->SetText(Value);
+            if (!Button || !Table || bIdentity) continue;
+            if (auto* Row = Table->FindRow<FICCreationOptionRow>(FName(*FString::Printf(TEXT("Q%d_%d"), Question + 1, I + 1)), TEXT("Preview")))
+                if (auto* Text = Cast<UTextBlock>(Button->GetContent())) Text->SetText(Row->Label);
         }
     }
     if(BP->GetFName()==TEXT("WBP_IC_GameMenu")&&Question>=0&&Question<5)

@@ -229,6 +229,7 @@ Life_HarvestReady,{0} · 수확 가능 [F]
 Life_Regrowing,{0} · 재생까지 게임시간 {1}분
 Load,불러오기
 Loading,새로운 세계를 불러오는 중…
+LoadingPleaseWait,잠시만 기다려주세요...
 Male,남성
 Mastery,숙련도
 MasteryMenuMax,최고 숙련도에 도달했습니다.
@@ -622,7 +623,7 @@ Question1,당신의 이름은?
 Question2,당신의 성별은?
 Question3,함수 f(x) = x³ − 3x에서 f′(2)의 값은?
 Question4,곡선 y = x²과 직선 y = 2x로 둘러싸인 부분의 넓이는?
-Question5,7명 중 3명을 무작위로 뽑을 때 지정된 두 사람이 모두 뽑힐 확률은?
+Question5,7명 중 3명을 무작위로 뽑을 때\n지정된 두 사람이 모두 뽑힐 확률은?
 Quit,그만하기
 QuitWithoutSave,저장하지 않고 그만하기
 RanchHarvestProgress,가축 수확 중 · 5초

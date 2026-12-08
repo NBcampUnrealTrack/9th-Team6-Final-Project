@@ -16,8 +16,8 @@ files = [root / 'Content/IsekaiClass/UI/Widget/WBP_CharacterCreate.uasset',
 textures = {
     'T_IC_CreateBackground': 'create_scene_watercolor.png',
     'T_IC_CreateQuestionsBackground': 'create_questions_watercolor.png',
-    'T_IC_CreateMale': 'create_male_watercolor.png',
-    'T_IC_CreateFemale': 'create_female_watercolor.png',
+    'T_IC_CreatePlayerMale': '플레이어_성별_초상화/create_player_male_watercolor.png',
+    'T_IC_CreatePlayerFemale': '플레이어_성별_초상화/create_player_female_watercolor.png',
     'T_IC_CreateSelected': 'create_selected_watercolor.png',
     'T_IC_CreateQuestionFrame': 'create_question_frame_watercolor.png',
     'T_IC_CreateOption': 'create_option_watercolor.png',
@@ -57,14 +57,15 @@ assert u.EditorAssetLibrary.save_loaded_asset(strings, only_if_is_dirty=False)
 widget = u.load_asset('/Game/IsekaiClass/UI/Widget/WBP_CharacterCreate')
 assert widget and u.ICBlueprintMaintenanceLibrary.build_frontend_widget(widget, 'Questions')
 u.BlueprintEditorLibrary.compile_blueprint(widget)
-required = {'IMG_CreateBackground', 'IMG_QuestionBackground', 'TXT_CreationTitle', 'TXT_Step',
+required = {'CreationPages', 'IdentityPage', 'MathPage', 'IMG_CreateBackground', 'IMG_QuestionBackground', 'TXT_CreationTitle', 'TXT_Step',
             'TXT_ProblemPrompt', 'IMG_QuestionFrame', 'TXT_Question', 'TXT_NameLabel', 'EDIT_Name',
-            'BTN_Choice0', 'BTN_Choice1', 'BTN_Choice2', 'BTN_Choice3', 'IMG_GenderSelection',
+            'BTN_Choice0', 'BTN_Choice1', 'BTN_Choice2', 'BTN_Choice3',
+            'BTN_Gender0', 'BTN_Gender1', 'GenderSelected0', 'GenderSelected1',
             'NameKeyboard', 'TXT_Error', 'BTN_Next'}
 names = {str(value) for value in u.ICBlueprintMaintenanceLibrary.get_frontend_widget_names(widget)}
 assert required <= names, sorted(required - names)
 assert u.EditorAssetLibrary.save_loaded_asset(widget, only_if_is_dirty=False)
-for step, suffix in ((0, '성별이름'), (2, '문제1'), (3, '문제2'), (4, '문제3')):
+for step, suffix in ((0, '성별이름'), (5, '남성선택'), (2, '문제1'), (3, '문제2'), (4, '문제3')):
     output = art / ('캐릭터생성_실제WBP_' + suffix + '_검토.png')
     assert u.ICBlueprintMaintenanceLibrary.render_frontend_preview(widget, str(output), 1920, 1080, step), output
 u.log('IC_WATERCOLOR_CREATE_EXACT_WBP_SAVED: ' + str(backup))

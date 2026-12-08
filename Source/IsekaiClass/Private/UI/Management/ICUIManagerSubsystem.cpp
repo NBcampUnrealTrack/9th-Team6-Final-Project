@@ -199,14 +199,11 @@ void UICUIManagerSubsystem::RefreshContext()
     const bool HasMenu=IsPointerUIActive();
     const auto* Player = Cast<AICPlayerController>(PC);
     const bool bBuilding = Player && Player->Menu == TEXT("PlayerHouse");
-    const bool bTitleMenu = Player && Player->Menu == TEXT("MainMenu");
-    const bool bSettingsMenu = Player && Player->Menu == TEXT("Settings");
     if (Root)
     {
         // The game menu is part of the HUD widget tree, so expose the layer
         // while a menu is open and restore the player's preference on close.
         Root->SetHUDVisible(!bBuilding && (bUserHUDVisible || HasMenu));
-        Root->SetPointerUIVisible(HasMenu && !bBuilding && !bTitleMenu && !bSettingsMenu);
     }
     if(auto* Router=GetLocalPlayer()->GetSubsystem<UCommonUIActionRouterBase>();Router&&PC->PlayerInput&&!PC->IsActorBeingDestroyed())
         Router->SetActiveUIInputConfig(FUIInputConfig(HasMenu?ECommonInputMode::All:ECommonInputMode::Game,

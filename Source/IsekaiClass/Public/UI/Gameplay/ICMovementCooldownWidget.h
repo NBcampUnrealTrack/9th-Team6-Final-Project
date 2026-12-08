@@ -19,6 +19,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cooldown", meta=(ClampMin="1")) float Thickness = 14.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cooldown") float StartAngleDegrees=0.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cooldown", meta=(ClampMin="1",ClampMax="360")) float SweepAngleDegrees=360.f;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Appearance") FLinearColor TrackColor = FLinearColor::Transparent;
+    /** Seconds per revolution. Zero keeps the arc stationary. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Appearance", meta=(ClampMin="0")) float RotationPeriod = 0.f;
     UFUNCTION(BlueprintCallable, Category="Cooldown") void SetProgress(float Value);
     virtual void SynchronizeProperties() override;
     virtual void ReleaseSlateResources(bool bReleaseChildren) override;

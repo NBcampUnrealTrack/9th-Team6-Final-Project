@@ -150,8 +150,7 @@ private:
             Test->TestNotNull(TEXT("Project-specific CommonUI cursor policy is active"),PC->GetLocalPlayer()->GetSubsystem<UICUIActionRouter>());
             auto* Root=Mounted<UICUIRootWidget>(PC->GetWorld());
             auto* Hint=Root?Root->GetWidgetFromName(TEXT("IC_InputHintLayer")):nullptr;
-            if(Test->TestNotNull(TEXT("The shared navigation footer exists"),Hint))
-                Test->TestEqual(TEXT("Title hides the shared navigation footer"),Hint->GetVisibility(),ESlateVisibility::Collapsed);
+            Test->TestNull(TEXT("Title has no shared navigation footer"), Hint);
             CheckPointer(PC,Client);Capture(Client,TEXT("Title_Keyboard"));Press(EKeys::Gamepad_DPad_Down);Next(1);return false;
         }
         if(Stage==1)
@@ -167,8 +166,7 @@ private:
             Test->TestEqual(TEXT("A real mouse click opens settings after gamepad navigation"),PC->Menu,FString(TEXT("Settings")));
             auto* Root=Mounted<UICUIRootWidget>(PC->GetWorld());
             auto* Hint=Root?Root->GetWidgetFromName(TEXT("IC_InputHintLayer")):nullptr;
-            if(Test->TestNotNull(TEXT("The shared navigation footer exists in settings"),Hint))
-                Test->TestEqual(TEXT("Settings hides the shared navigation footer"),Hint->GetVisibility(),ESlateVisibility::Collapsed);
+            Test->TestNull(TEXT("Settings has no shared navigation footer"), Hint);
             Test->TestFalse(TEXT("Real mouse input restores keyboard/mouse hints"),PC->IsUsingGamepad());CheckPointer(PC,Client);
             Capture(Client,TEXT("Settings_Keyboard"));Press(EKeys::Gamepad_DPad_Down);Next(3);return false;
         }

@@ -75,7 +75,7 @@ def gather():
     for path in sorted((ROOT / 'Data/StringTables').glob('ST_IC_*.csv')):
         with path.open(encoding='utf-8-sig', newline='') as handle:
             for row in csv.DictReader(handle):
-                add(row['SourceString'], path.stem)
+                add(row['SourceString'].replace(r'\n', '\n'), path.stem)
     return sources, list(keys.values())
 
 

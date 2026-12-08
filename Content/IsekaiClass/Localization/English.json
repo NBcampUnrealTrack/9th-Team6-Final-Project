@@ -238,6 +238,8 @@
   "780골드 · 호감도 +3": "780 gold · pleasure +3",
   "78골드 · 호감도 +3": "78 gold · pleasant +3",
   "7명 중 3명을 무작위로 뽑을 때 지정된 두 사람이 모두 뽑힐 확률은?": "Three of seven people are chosen at random. What is the probability that both specified people are chosen?",
+  "7명 중 3명을 무작위로 뽑을 때\n지정된 두 사람이 모두 뽑힐 확률은?": "Three of seven people are chosen at random.\nWhat is the chance both specified people are chosen?",
+  "잠시만 기다려주세요...": "Please wait...",
   "7번 NPC와 대화하기": "Talk to NPC 7",
   "7번 NPC의 부탁입니다. 8번 NPC와 대화하세요.": "A request from NPC 7. Talk to NPC 8.",
   "800골드.": "800 of gold.",

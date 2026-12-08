@@ -84,7 +84,7 @@ bool UICGatheringSubsystem::StartRanchHarvest(AICRanchAnimal* Animal,AICPlayerCo
     GatheringDefinition=Animal->DefinitionID;GatheringPoint=Animal->PointKey();
     Duration=FMath::Max(.1f,Row->HarvestSeconds);StartedAt=Clock->GetClock().PlaySecond;
     StartLocation=Character->GetActorLocation();
-    ProgressWidget=CreateWidget<UICGatherProgressWidget>(Player,ProgressWidgetClass?ProgressWidgetClass.Get():UICGatherProgressWidget::StaticClass());
+    ProgressWidget = ProgressWidgetClass ? CreateWidget<UICGatherProgressWidget>(Player, ProgressWidgetClass) : nullptr;
     if(ProgressWidget){ProgressWidget->SetGatherProgress(ICText::Get(TEXT("RanchHarvestProgress")),0);ProgressWidget->SetVisibility(ESlateVisibility::HitTestInvisible);ProgressWidget->AddToViewport(20);}
     return true;
 }
@@ -202,8 +202,7 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
         Player->bShowMouseCursor = true;
     }
     if (auto* GatheringCharacter = Cast<ACharacter>(GatheringPawn.Get())) GatheringCharacter->GetCharacterMovement()->StopMovementImmediately();
-    UClass* WidgetType = ProgressWidgetClass ? ProgressWidgetClass.Get() : UICGatherProgressWidget::StaticClass();
-    ProgressWidget = CreateWidget<UICGatherProgressWidget>(Player, WidgetType);
+    ProgressWidget = ProgressWidgetClass ? CreateWidget<UICGatherProgressWidget>(Player, ProgressWidgetClass) : nullptr;
     if (ProgressWidget)
     {
         ProgressWidget->SetGatherProgress(bAwaitingFishingLanding

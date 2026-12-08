@@ -1,14 +1,8 @@
 #include "UI/Framework/ICUIRootWidget.h"
-#include "UI/Framework/ICFrontendLayout.h"
-#include "UI/Framework/ICInputPresentation.h"
-#include "Core/Controller/ICPlayerController.h"
-#include "Blueprint/WidgetTree.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
-#include "Components/Border.h"
-#include "Components/TextBlock.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
 #include "CommonActivatableWidget.h"
 
@@ -24,16 +18,6 @@ void UICUIRootWidget::NativeOnInitialized()
     for (auto* Stack : {ScreenLayer.Get(), ModalLayer.Get(), LoadingLayer.Get()})
         if (Stack)
             Stack->SetTransitionDuration(0.f);
-    if(auto* Hint=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_InputNavigation"))))
-    {
-        ICInputPresentation::SetHint(Hint,Cast<AICPlayerController>(GetOwningPlayer()),
-            NSLOCTEXT("ICInputHints","KeyboardMenuFooter","마우스로 클릭   ·   W/S 또는 방향키 이동   ·   F / Enter 선택   ·   Esc 뒤로"),
-            NSLOCTEXT("ICInputHints","GamepadMenuFooter","방향키 / LS 이동   ·   {Accept} 선택   ·   {Back} 뒤로   ·   마우스 클릭 가능"));
-    }
-}
-void UICUIRootWidget::SetPointerUIVisible(bool Visible)
-{
-    if(auto* Hint=GetWidgetFromName(TEXT("IC_InputHintLayer")))Hint->SetVisibility(Visible?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
 }
 
 void UICUIRootWidget::SetHUDVisible(bool bVisible)

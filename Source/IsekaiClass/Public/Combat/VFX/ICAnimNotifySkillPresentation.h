@@ -37,7 +37,9 @@ public:
     UPROPERTY(EditAnywhere, Category="Presentation") FICSkillPresentationBeat Beat;
 
     virtual FString GetNotifyName_Implementation() const override;
+#if WITH_EDITOR
     virtual bool ShouldFireInEditor() override { return true; }
+#endif
     virtual void Notify(USkeletalMeshComponent* Mesh, UAnimSequenceBase* Animation,
         const FAnimNotifyEventReference& EventReference) override;
 };

@@ -37,7 +37,7 @@ void UICPetActivitiesWidget::SetCombiner(AICPetEssenceCombiner* Actor) { Combine
 UICPetActivitiesWidget* UICPetActivitiesWidget::Create(APlayerController* Controller, EICPetPanel InMode)
 {
     const auto Class = LoadClass<UICPetActivitiesWidget>(nullptr, InMode==EICPetPanel::Synthesis?TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_PetSynthesizer.WBP_IC_PetSynthesizer_C"):TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_PetActivities.WBP_IC_PetActivities_C"));
-    auto* Widget = Controller ? CreateWidget<UICPetActivitiesWidget>(Controller, Class ? Class : StaticClass()) : nullptr;
+    auto* Widget = Controller && Class ? CreateWidget<UICPetActivitiesWidget>(Controller, Class) : nullptr;
     if (!Widget || !Widget->Heading || !Widget->First || !Widget->PrimaryButton || !Widget->Notice) return nullptr;
     Widget->Mode = InMode;
     if (auto* Backdrop = Widget->GetWidgetFromName(TEXT("PetBackdrop")))
