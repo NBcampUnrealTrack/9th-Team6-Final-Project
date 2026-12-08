@@ -539,8 +539,13 @@ bool UICQuestSubsystem::TurnInQuest(FName QuestID, FName NPCID)
         return false;
     }
     FICWorldState Candidate = State->ExportState();
-    return PrepareDeliveryObjectives(Definition, Candidate)
-        && CompleteQuest(QuestID, Definition, false, &Candidate);
+    if (!PrepareDeliveryObjectives(Definition, Candidate)
+        || !CompleteQuest(QuestID, Definition, false, &Candidate))
+    {
+        return false;
+    }
+    EvaluateQuests();
+    return true;
 }
 
 bool UICQuestSubsystem::CanOfferQuest(FName QuestID) const
