@@ -26,9 +26,7 @@ inline FText PlayTime(const FICSaveSlotInfo& Info)
     return FText::FromString(FString::Printf(TEXT("%02lld:%02lld:%02lld"), Seconds / 3600, Seconds / 60 % 60, Seconds % 60));
 }
 inline FText Recovery(const FICSaveSlotInfo& Info) { IC_TRACE_FUNCTION();return Info.bUsesBackup?ICText::Get(TEXT("Native_139b2edfe429")):FText::GetEmpty(); }
-// Legacy preview locations are hardcoded to R01 when saving, even outside R01.
-// Do not present that value as an actual location until region capture is reliable.
-inline FText Location(const FICSaveSlotInfo&) { IC_TRACE_FUNCTION(); return FText::GetEmpty(); }
+inline FText Location(const FICSaveSlotInfo&) { IC_TRACE_FUNCTION(); return ICText::Get(TEXT("Save_Region1")); }
 inline FText Summary(const FICSaveSlotInfo& Info)
 {
     return FText::Format(ICText::Get(TEXT("Save_Summary")), FText::FromString(Info.PlayerName), Location(Info), PlayTime(Info), Date(Info));

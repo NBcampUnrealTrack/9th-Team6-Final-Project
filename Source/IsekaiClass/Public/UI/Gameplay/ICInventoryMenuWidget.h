@@ -19,7 +19,7 @@ class ISEKAICLASS_API UICInventorySlotWidget : public UUserWidget
 public:
     UPROPERTY(BlueprintReadOnly) int32 CellIndex=0;
     UPROPERTY(BlueprintAssignable) FICInventoryCellPicked OnPicked;
-    void Present(int32 Index,FText Name,UTexture2D* Icon,int32 Count,bool bSelected,int32 SeedGrade=INDEX_NONE);
+    void Present(int32 Index,FText Name,UTexture2D* Icon,int32 Count,bool bSelected);
     static bool BuildLayout(UWidgetTree* Tree);
 protected:
     virtual void NativeOnInitialized() override;
@@ -58,7 +58,7 @@ public:
     UPROPERTY(BlueprintAssignable) FICInventoryAction OnBack;
     UPROPERTY(BlueprintAssignable) FICInventoryAction OnLock;
     UPROPERTY(BlueprintAssignable) FICInventoryAction OnSplit;
-    void Present(FText Name,FText Description,UTexture2D* Icon,EPlayerItemKind Kind,bool CanDiscard,bool CanBind,bool CanUse=true,int32 SeedGrade=INDEX_NONE);
+    void Present(FText Name,FText Description,UTexture2D* Icon,EPlayerItemKind Kind,bool CanDiscard,bool CanBind,bool CanUse=true);
     void SetMessage(FText Message);
     void ConfigureStack(bool Locked,int32 Count,bool AllowLock,bool AllowSplit);
     bool HandleKey(FKey Key,bool Repeat);

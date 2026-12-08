@@ -320,14 +320,10 @@ bool AICNPCBase::TryGiveGift(AICPlayerController* Requester, FName ItemID)
     const auto Kind=Entry?Entry->Preference:EICGiftPreference::Neutral;
     const int32 Delta=Kind==EICGiftPreference::Preferred?Preference->PreferredAffinityDelta
         :Kind==EICGiftPreference::Disliked?Preference->DislikedAffinityDelta:Preference->NeutralAffinityDelta;
-    const auto* KnownGifts=Next.Codex.PreferredGifts.Find(CharacterID);
-    const bool bDiscover=Kind==EICGiftPreference::Preferred&&Next.Codex.TalkedNPCs.Contains(CharacterID)
-        &&(!KnownGifts||!KnownGifts->Items.Contains(ItemID));
-    if(Delta>0&&NPC->Affinity>=500&&!bDiscover)return Fail(NSLOCTEXT("ICGift","MaxAffinity","호감도가 이미 최대입니다."));
+    if(Delta>0&&NPC->Affinity>=500)return Fail(NSLOCTEXT("ICGift","MaxAffinity","호감도가 이미 최대입니다."));
     auto* Slot=Next.Inventory.Bag.Slots.FindByPredicate([ItemID](const auto& S){return S.ItemID==ItemID&&!S.IsEmpty()&&!S.bLocked;});
     if(!Slot)return Fail(NSLOCTEXT("ICGift","MissingItem","선물할 아이템이 없거나 잠겨 있습니다."));
     if(--Slot->Count==0)*Slot=FPlayerItemInstance();
-    if(bDiscover)Next.Codex.PreferredGifts.FindOrAdd(CharacterID).Items.Add(ItemID);
     const int32 PreviousAffinity=NPC->Affinity;
     NPC->Affinity=static_cast<int32>(FMath::Clamp<int64>(int64(NPC->Affinity)+Delta,0,500));
     const int32 ActualDelta=NPC->Affinity-PreviousAffinity;

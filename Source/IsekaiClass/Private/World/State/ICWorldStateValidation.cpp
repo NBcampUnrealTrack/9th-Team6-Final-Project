@@ -174,9 +174,6 @@ bool UICWorldStateSubsystem::ValidateAdditionalState(const FICWorldState& S, FSt
     if (!NamesValid(S.DiscoveredRegionIDs) || !NamesValid(S.DiscoveredAnchorIDs) || !NamesValid(S.CodexEntryIDs) || !NamesValid(S.UnlockedRecipeIDs)) return Fail(TEXT("WorldProgress.IDs"));
     if(!NamesValid(S.Codex.AcquiredItemIDs))return Fail(TEXT("Codex.AcquiredItemIDs"));
     if(!NamesValid(S.Codex.OpenedTreasureIDs))return Fail(TEXT("Codex.OpenedTreasureIDs"));
-    if(!NamesValid(S.Codex.TalkedNPCs))return Fail(TEXT("Codex.TalkedNPCs"));
-    for(const auto& Pair:S.Codex.PreferredGifts)
-        if(!S.Codex.TalkedNPCs.Contains(Pair.Key)||!NamesValid(Pair.Value.Items))return Fail(TEXT("Codex.PreferredGifts"));
     for(const auto& Pair:S.Codex.PetEssence)if(Pair.Key<0||Pair.Value<0)return Fail(TEXT("Codex.PetEssence"));
     for(const auto& Pair:S.Codex.CharacterPets)
     {

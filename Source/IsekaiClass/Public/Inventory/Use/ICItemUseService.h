@@ -26,8 +26,6 @@ class ISEKAICLASS_API UICItemUseService : public UBlueprintFunctionLibrary
 {
     GENERATED_BODY()
 public:
-    static double FoodGradePotency(int32 Grade);
-    static FName FoodStatusForGrade(FName Status, int32 Grade);
 
     UFUNCTION(BlueprintCallable,Category="IC|Items")
     static FICItemUseResult Prepare(UICInventoryComponent* Inventory,UICDefinitionSubsystem* Definitions,FName ItemID,const FICCharacterState& Target,

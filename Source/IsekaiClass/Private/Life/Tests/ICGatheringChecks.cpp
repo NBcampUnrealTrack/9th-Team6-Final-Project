@@ -5,8 +5,6 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
-#include "GeometryCollection/GeometryCollectionComponent.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "EnhancedPlayerInput.h"
@@ -55,7 +53,7 @@ bool FICGatheringCheck::RunTest(const FString&)
     auto* RewardCanvas=CastChecked<UCanvasPanel>(Feedback->GetWidgetFromName(TEXT("FeedbackCanvas")));
     auto NoticeCount=[&](){int32 Count=0;for(auto* Child:RewardCanvas->GetAllChildren())if(Cast<UICRewardNoticeWidget>(Child))++Count;return Count;};
     auto FirstNotice=[&]()->UICRewardNoticeWidget*{for(auto* Child:RewardCanvas->GetAllChildren())if(auto* Notice=Cast<UICRewardNoticeWidget>(Child))return Notice;return nullptr;};
-    FICDefinitionResult R;const auto* Resource=D->Find<FICResourceRow>(TEXT("RES_R01_GATHER_07"),R);
+    FICDefinitionResult R;const auto* Resource=D->Find<FICResourceRow>(TEXT("RES_R01_GATHER_01"),R);
     if(!TestNotNull(TEXT("Real gathering resource DT"),Resource)){GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);return false;}
     auto* Plant=World->SpawnActor<AICLifeActor>(Resource->ResourceActorClass.LoadSynchronous(),Pawn->GetActorLocation()+FVector(180,0,0),FRotator::ZeroRotator);
     Plant->PointID=TEXT("TEST_GATHER_PROGRESS");
@@ -130,7 +128,7 @@ bool FICGatheringCheck::RunTest(const FString&)
     TestFalse(TEXT("Opening a menu removes progress immediately"),Gather->IsGathering());PC->SetMenu(TEXT(""));
 
     Reset();Inventory->ApplySnapshot(State->GetInventorySnapshot());
-    int32 FillAttempts=0;while(Inventory->AddItem(TEXT("ITM_NEW_SEED_R01_01_C"),99,false)&&++FillAttempts<1000){}
+    int32 FillAttempts=0;while(Inventory->AddItem(TEXT("ITM_R01_SEED_01"),99,false)&&++FillAttempts<1000){}
     TestTrue(TEXT("Full inventory fixture commits"),State->CommitInventoryState(Inventory->GetSnapshot()));
     TestTrue(TEXT("Gather starts before final capacity check"),Plant->TryInteract(PC));Step(5);
     TestEqual(TEXT("Full bag grants no partial loot"),Count(),0);
@@ -159,33 +157,14 @@ bool FICGatheringCheck::RunTest(const FString&)
     CheckCombatInterrupt(Plant, Resource->Yields[0].ItemID);
     Reset();TestTrue(TEXT("Final gathering starts"),Plant->TryInteract(PC));Plant->Destroy();Gather->Tick(0);
     TestNull(TEXT("Destroying target removes the overlay"),Gather->GetProgressWidget());TestEqual(TEXT("Destroyed target grants no reward"),Count(),0);
-    Reset();const auto* OreRow=D->Find<FICResourceRow>(TEXT("RES_NEW_R01_M01"),R);
-    const auto* Mining=D->Find<FICProductionRow>(OreRow ? OreRow->ProductionID : NAME_None,R);
-    if(TestNotNull(TEXT("Current mining resource"),OreRow)&&TestNotNull(TEXT("Current mining action"),Mining))
-    {
-        auto* Ore=World->SpawnActor<AICLifeActor>(OreRow->ResourceActorClass.LoadSynchronous(),Pawn->GetActorLocation()+FVector(180,0,0),FRotator::ZeroRotator);
-        Ore->PointID=TEXT("TEST_MINING_NOTICE");
-        Ore->RefreshLife();
-        CheckCombatInterrupt(Ore, OreRow->Yields[0].ItemID);
-        TestTrue(TEXT("Real ore begins mining"),Ore->TryInteract(PC));
-        Step(Mining->DurationPlaySeconds+.05);
-        TestEqual(TEXT("Mining creates one HUD reward notice"),NoticeCount(),1);
-        TestEqual(TEXT("Mining grants the active ore item once"),Pawn->Inventory->CountItem(OreRow->Yields[0].ItemID),OreRow->Yields[0].Count);
-        const auto* Collection=OreRow->OreCollection.LoadSynchronous();
-        UGeometryCollectionComponent* Debris=nullptr;
-        for(TActorIterator<AActor> It(World);Collection&&It;++It)
-            if(auto* Part=Cast<UGeometryCollectionComponent>(It->GetRootComponent());Part&&Part->GetRestCollection()==Collection)
-            {
-                Debris=Part;
-                break;
-            }
-        if(TestNotNull(TEXT("Mining spawns the ore's fractured geometry"),Debris))
-        {
-            TestFalse(TEXT("Debris starts as separate fracture pieces"),Debris->EnableClustering);
-            TestTrue(TEXT("Debris is simulated by Chaos"),Debris->IsSimulatingPhysics());
-            TestEqual(TEXT("Debris does not block the player"),Debris->GetCollisionResponseToChannel(ECC_Pawn),ECR_Ignore);
-        }
-    }
+    Reset();const auto* OreRow=D->Find<FICResourceRow>(TEXT("RES_R01_ORE_01"),R);
+    auto* Ore=World->SpawnActor<AICLifeActor>(OreRow->ResourceActorClass.LoadSynchronous(),Pawn->GetActorLocation()+FVector(180,0,0),FRotator::ZeroRotator);
+    Ore->PointID=TEXT("TEST_MINING_NOTICE");
+    CheckCombatInterrupt(Ore, OreRow->Yields[0].ItemID);
+    TestTrue(TEXT("Real ore begins mining"),Ore->TryInteract(PC));Step(5);
+    TestEqual(TEXT("Mining creates one HUD reward notice"),NoticeCount(),1);
+    if(auto* Toast=FirstNotice())
+        TestEqual(TEXT("Mining HUD names the real ore and quantity"),CastChecked<UTextBlock>(Toast->GetWidgetFromName(TEXT("TXT_Items")))->GetText().ToString(),FString(TEXT("+ 광석1 1개 획득")));
     Feedback->RemoveFromParent();
     GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);
     return !HasAnyErrors();

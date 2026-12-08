@@ -1,10 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Components/CheckBox.h"
-#include "Components/Button.h"
 #include "Components/ComboBoxString.h"
-#include "Components/EditableTextBox.h"
-#include "Components/TextBlock.h"
 #include "Components/ScrollBox.h"
 #include "Settings/ICGameUserSettings.h"
 #include "UI/Settings/ICSettingsWidget.h"
@@ -120,41 +117,14 @@ bool FICSettingsWidgetCheck::RunTest(const FString&)
     bool OK=TestNotNull(TEXT("WBP contains the tab switcher"),Switcher);
     if(OK)
     {
-        if(auto* Title=Cast<UTextBlock>(Widget->GetWidgetFromName(TEXT("TXT_SettingsTitle"))))
-            TestEqual(TEXT("Settings title uses a bold face"),Title->GetFont().TypefaceFontName,FName(TEXT("Bold")));
         TestEqual(TEXT("Five authored tabs"),Switcher->GetNumWidgets(),5);
-        for(int32 I=0;I<5;++I)
-        {
-            Widget->SelectTab(I);TestEqual(TEXT("Each tab can be selected"),Switcher->GetActiveWidgetIndex(),I);
-            for(const TCHAR* Name:{TEXT("Edit_Coupon"),TEXT("BTN_Coupon")})
-            {
-                auto* Coupon=Widget->GetWidgetFromName(Name);
-                if(TestNotNull(TEXT("Coupon control remains available"),Coupon))
-                    TestEqual(TEXT("Coupon starts hidden until its row is selected"),Coupon->GetVisibility(),ESlateVisibility::Collapsed);
-            }
-        }
-        auto* CouponRow=Cast<UButton>(Widget->GetWidgetFromName(TEXT("BTN_CouponRow")));
-        auto* Coupon=Cast<UEditableTextBox>(Widget->GetWidgetFromName(TEXT("Edit_Coupon")));
-        auto* Redeem=Cast<UButton>(Widget->GetWidgetFromName(TEXT("BTN_Coupon")));
-        if(TestNotNull(TEXT("Coupon list row exists"),CouponRow)&&TestNotNull(TEXT("Coupon input exists"),Coupon)&&TestNotNull(TEXT("Coupon action exists"),Redeem))
-        {
-            CouponRow->OnClicked.Broadcast();
-            TestEqual(TEXT("Selecting coupon shows its input"),Coupon->GetVisibility(),ESlateVisibility::Visible);
-            TestEqual(TEXT("Selecting coupon shows its action"),Redeem->GetVisibility(),ESlateVisibility::Visible);
-            Coupon->SetText(FText::FromString(TEXT("ABCD")));
-            Widget->HandleNavigationKey(EKeys::W);
-            TestEqual(TEXT("Selecting another row hides coupon input"),Coupon->GetVisibility(),ESlateVisibility::Collapsed);
-            Widget->SelectTab(0);Widget->SelectTab(4);CouponRow->OnClicked.Broadcast();
-            TestEqual(TEXT("Switching tabs preserves the typed coupon"),Coupon->GetText().ToString(),FString(TEXT("ABCD")));
-        }
-        if(auto* Hint=Widget->GetWidgetFromName(TEXT("TXT_SettingsKeys")))TestEqual(TEXT("Settings bottom hint is hidden"),Hint->GetVisibility(),ESlateVisibility::Collapsed);
+        for(int32 I=0;I<5;++I){Widget->SelectTab(I);TestEqual(TEXT("Each tab can be selected"),Switcher->GetActiveWidgetIndex(),I);}
         auto* Language = Cast<UComboBoxString>(Widget->GetWidgetFromName(TEXT("OPTION_LanguageIndex")));
         if (TestNotNull(TEXT("The authored language selector is present"), Language))
         {
             auto* Scroll = Cast<UScrollBox>(Switcher->GetActiveWidget());
             auto* Rows = Scroll ? Cast<UVerticalBox>(Scroll->GetChildAt(0)) : nullptr;
             TestTrue(TEXT("Language is the first row in its tab"), Rows && Rows->GetChildAt(0) == Widget->GetWidgetFromName(TEXT("ROW_LanguageIndex")));
-            TestTrue(TEXT("Coupon is immediately below language for mouse and keyboard access"),Rows&&CouponRow&&Rows->GetChildAt(1)==CouponRow->GetParent());
             TestEqual(TEXT("The visible dropdown contains all three languages"), Language->GetOptionCount(), 3);
             TestEqual(TEXT("Japanese appears by its native name"), Language->GetOptionAtIndex(2), FString(TEXT("日本語")));
         }

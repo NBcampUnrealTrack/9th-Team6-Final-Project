@@ -16,8 +16,4 @@ public:
     /** Refuses to edit unless both exact asset paths and total instance count match. */
     UFUNCTION(BlueprintCallable, Category="IC|Editor|Atlas", meta=(WorldContext="WorldContext"))
     static bool RemoveAtlasFoliage(UObject* WorldContext, const TArray<FString>& ExpectedPaths, int32 ExpectedInstances);
-
-    /** Edit the authored foliage list using exact, unique matches from a placement audit. */
-    UFUNCTION(BlueprintCallable, Category="IC|Editor|Atlas")
-    static bool RemoveFoliageAt(AActor* Actor, const TArray<FVector>& Positions);
 };

@@ -33,12 +33,12 @@ public:
     UFUNCTION(BlueprintCallable, Category = "IC|UI") void CloseAllScreens();
     UFUNCTION(BlueprintCallable, Category = "IC|UI") void SetHUD(UUserWidget* Widget);
     void AddHUDWidget(UUserWidget* Widget);
-    UFUNCTION(BlueprintCallable, Category = "IC|UI") void ToggleHUDVisibility();
-    UFUNCTION(BlueprintPure, Category = "IC|UI") bool IsHUDVisible() const { return bUserHUDVisible; }
     UFUNCTION(BlueprintPure, Category = "IC|UI") bool IsPointerUIActive() const;
+    bool ToggleVillageMap();
 
 private:
     UPROPERTY(Transient) TObjectPtr<UICUIRootWidget> Root;
+    UPROPERTY(Transient) TObjectPtr<UICMapWidget> VillageMapScreen;
     bool EnsureRoot();
     struct FScreen
     {
@@ -51,9 +51,9 @@ private:
     TWeakObjectPtr<UUserWidget> MenuFocus;
     TWeakObjectPtr<UWidget> PendingFocus;
     bool bMenuOpen = false;
-    bool bUserHUDVisible = true;
     bool bKeyboardNavigationRegistered = false;
 #if WITH_DEV_AUTOMATION_TESTS
+    friend class FICVillageMapCheck;
 #endif
     void RefreshContext();
 };

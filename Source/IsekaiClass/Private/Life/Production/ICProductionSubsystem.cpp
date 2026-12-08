@@ -244,10 +244,7 @@ bool UICProductionSubsystem::StartExperiment(const TArray<FName>& Ingredients,EP
         if(Pair.Value.WorkAnchorID==WorkAnchorID&&(Pair.Value.Status==EICProductionJobStatus::Running||Pair.Value.Status==EICProductionJobStatus::Ready))
         {Reason=ICText::Get(TEXT("AtlasProductionQueueFull")).ToString();return false;}
     const FName BaseAnchor=RecipeAnchor(GetWorld(),WorkAnchorID);
-    const FString AnchorName=BaseAnchor.ToString();
-    const bool bSingle=Type!=EPlayerRecipeType::Cook||AnchorName.Contains(TEXT("_SMOKE_"))||
-        AnchorName.Contains(TEXT("_FERMENT_"))||AnchorName.Contains(TEXT("_DRY_"));
-    if(bSingle&&Ingredients.Num()>1){Reason=ICText::Get(TEXT("AtlasSingleProcessingInput")).ToString();return false;}
+    if(!BaseAnchor.ToString().Contains(TEXT("_COOK_"))&&Ingredients.Num()>1){Reason=ICText::Get(TEXT("AtlasSingleProcessingInput")).ToString();return false;}
     TMap<FName,int32> Picked;
     FICDefinitionResult Result;
     for (FName ID:Ingredients)
@@ -258,7 +255,6 @@ bool UICProductionSubsystem::StartExperiment(const TArray<FName>& Ingredients,EP
     }
     TArray<FName> IDs;
     if (!Definitions->GetDefinitionIDs(EICDefinitionType::Recipe,IDs).bSuccess) return false;
-    bool bMatchesOtherStation=false;
     for (FName ID:IDs)
     {
         const auto* Row = Definitions->Find<FICRecipeRow>(ID,Result);
@@ -268,28 +264,16 @@ bool UICProductionSubsystem::StartExperiment(const TArray<FName>& Ingredients,EP
         const auto* Production = Definitions->Find<FICProductionRow>(Row->ProductionID,Result);
         if (!Production || !Production->WorkAnchorIDs.Contains(BaseAnchor))
         {
-            bMatchesOtherStation=true;
-            continue;
+            Reason = NSLOCTEXT("ICCraft","ExperimentNeedsStation","이 조합에 맞는 제작대 또는 상위 단계가 필요합니다.").ToString();
+            return false;
         }
         return StartRecipeInternal(ID,WorkAnchorID,Inventory,JobID,Reason,true);
     }
-    Reason=(bMatchesOtherStation?NSLOCTEXT("ICCraft","ExperimentNeedsStation","이 조합에 맞는 제작대 또는 상위 단계가 필요합니다."):
-        ICText::Get(TEXT("AtlasUnknownRecipe"))).ToString();
+    Reason=ICText::Get(TEXT("AtlasUnknownRecipe")).ToString();
     return false;
 }
 
 bool UICProductionSubsystem::CompleteJob(FGuid JobID,UICInventoryComponent* Inventory,FString& Reason)
-{
-    return CompleteJobInternal(JobID,Inventory,Reason,nullptr);
-}
-
-bool UICProductionSubsystem::CompleteJobWithReceipt(FGuid JobID,UICInventoryComponent* Inventory,FString& Reason,TArray<FICItemAmount>& Rewards)
-{
-    Rewards.Reset();
-    return CompleteJobInternal(JobID,Inventory,Reason,&Rewards);
-}
-
-bool UICProductionSubsystem::CompleteJobInternal(FGuid JobID,UICInventoryComponent* Inventory,FString& Reason,TArray<FICItemAmount>* Receipt)
 {
     IC_TRACE_FUNCTION();
     Reason.Reset();auto Fail=[&](const TCHAR* Text){ IC_TRACE_FUNCTION();Reason=Text;UE_LOG(LogICProduction, Verbose, TEXT("[Production.Complete.Rejected] Job=%s Reason=%s"),*JobID.ToString(),Text);return false;};FICDefinitionResult R;
@@ -384,7 +368,6 @@ bool UICProductionSubsystem::CompleteJobInternal(FGuid JobID,UICInventoryCompone
         AwardRecipeCompletion(Next,*Job,Recipe,Definitions,GI->GetSubsystem<UICLifeMasterySubsystem>(),Clock->GetClock().GameMinute);
     }
     if(!Inventory->ValidateSnapshot(Next.Inventory)||!State->CommitGameplayTransaction(Next,Transaction))return Fail(*ICText::Get(TEXT("Native_92ba81004379")).ToString());
-    if(Receipt)*Receipt=Rewards;
     UE_LOG(LogICProduction, Log, TEXT("[Production.Completed] Job=%s Transaction=%s"),*JobID.ToString(),*Transaction.ToString());
     if (!Rewards.IsEmpty()) State->OnItemsReceived.Broadcast(Rewards);
     if (UICQuestSubsystem* Quests = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICQuestSubsystem>() : nullptr)

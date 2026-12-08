@@ -54,7 +54,8 @@ UButton* QuestMenuButton(UWidgetTree* T,FName Name,FText Text,bool Caption=true)
 }
 FText QuestText(const FString& Key,FText Fallback=FText::GetEmpty())
 {
-    const auto Text=UICTextLibrary::ResolveQuestText(Key);return Text.bSuccess?Text.Text:Fallback;
+    auto* Strings=LoadObject<UStringTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Quest.ST_IC_Quest"));
+    const auto Text=UICTextLibrary::ResolveText(Strings,Key);return Text.bSuccess?Text.Text:Fallback;
 }
 FText DefinitionName(const FString& Key,FName ID)
 {

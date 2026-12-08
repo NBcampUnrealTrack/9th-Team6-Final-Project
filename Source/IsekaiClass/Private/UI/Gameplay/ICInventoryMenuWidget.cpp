@@ -10,7 +10,6 @@
 #include "Player/Character/ICPlayerCharacter.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
-#include "Data/Rows/Life/ICCropRow.h"
 #include "Data/Text/ICTextLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -68,36 +67,6 @@ UClass* WidgetClass(const TCHAR* Asset,UClass* Fallback)
 }
 void Caption(UUserWidget* W,const TCHAR* Name,FText Text)
 {if(auto* T=Cast<UTextBlock>(W->GetWidgetFromName(Name)))T->SetText(Text);}
-void AddSeedBadge(UWidgetTree* Tree,UOverlay* Overlay)
-{
-    auto* Badge=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SeedGradeBadge"));
-    Badge->SetPadding(FMargin(5,1));Badge->SetVisibility(ESlateVisibility::Collapsed);
-    auto* Text=InventoryLabel(Tree,TEXT("TXT_SeedGrade"),FText::GetEmpty(),15);
-    Text->SetFont(ICFrontendLayout::Font(15,true));Text->SetColorAndOpacity(FLinearColor::White);
-    Text->SetJustification(ETextJustify::Center);Badge->SetContent(Text);
-    auto* Placement=Overlay->AddChildToOverlay(Badge);Placement->SetHorizontalAlignment(HAlign_Left);Placement->SetVerticalAlignment(VAlign_Top);
-}
-void ShowSeedBadge(UUserWidget* Widget,int32 Grade)
-{
-    auto* Badge=Cast<UBorder>(Widget->GetWidgetFromName(TEXT("SeedGradeBadge")));
-    auto* Text=Cast<UTextBlock>(Widget->GetWidgetFromName(TEXT("TXT_SeedGrade")));
-    if(!Badge||!Text)return; // Old WBP stays usable until the assets are rebuilt.
-    const bool bValid=Grade>=0&&Grade<5;
-    Badge->SetVisibility(bValid?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
-    if(!bValid){Text->SetText(FText::GetEmpty());return;}
-    const TCHAR* Letters[]={TEXT("C"),TEXT("B"),TEXT("A"),TEXT("S"),TEXT("R")};
-    const FLinearColor Colors[]={FLinearColor(.22f,.25f,.30f),FLinearColor(.08f,.36f,.19f),FLinearColor(.08f,.25f,.53f),FLinearColor(.32f,.16f,.49f),FLinearColor(.48f,.24f,.06f)};
-    Text->SetText(FText::AsCultureInvariant(Letters[Grade]));Badge->SetBrushColor(Colors[Grade]);
-}
-int32 SeedDefinitionGrade(UICInventoryComponent* Inventory,const FPlayerItemInstance& Item,const FICItemRow* Definition)
-{
-    if(!Inventory||Item.IsEmpty()||!Definition||Definition->CropID.IsNone())return INDEX_NONE;
-    FICDefinitionResult Result;const auto* Crop=Inventory->GetDefinitions()?Inventory->GetDefinitions()->Find<FICCropRow>(Definition->CropID,Result):nullptr;
-    // The crop/seed DT relationship determines the seed's grade; stack Grade is for other materials.
-    if(!Crop||Crop->bDeprecated||Crop->bTestOnly||Crop->SeedItemID!=Item.ItemID)return INDEX_NONE;
-    const int32 Grade=static_cast<int32>(Definition->DefaultGrade);
-    return Grade>=0&&Grade<5?Grade:INDEX_NONE;
-}
 }
 
 bool UICInventorySlotWidget::BuildLayout(UWidgetTree* T)
@@ -107,7 +76,6 @@ bool UICInventorySlotWidget::BuildLayout(UWidgetTree* T)
     auto* Overlay=T->ConstructWidget<UOverlay>();InventoryRow(Column,Size(T,Overlay,64,64),3);
     auto* Image=T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Icon"));Image->SetVisibility(ESlateVisibility::Hidden);
     auto* IS=Overlay->AddChildToOverlay(Image);IS->SetHorizontalAlignment(HAlign_Fill);IS->SetVerticalAlignment(VAlign_Fill);
-    AddSeedBadge(T,Overlay);
     auto* Count=InventoryLabel(T,TEXT("TXT_Count"),FText::GetEmpty(),14);Count->SetShadowOffset(FVector2D(1,1));Count->SetShadowColorAndOpacity(FLinearColor::Black);
     auto* CS=Overlay->AddChildToOverlay(Count);CS->SetHorizontalAlignment(HAlign_Right);CS->SetVerticalAlignment(VAlign_Bottom);
     auto* Name=InventoryLabel(T,TEXT("TXT_Name"),FText::GetEmpty(),12);Name->SetJustification(ETextJustify::Center);Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
@@ -120,9 +88,9 @@ void UICInventorySlotWidget::NativeOnInitialized()
     Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);Name->SetClipping(EWidgetClipping::ClipToBounds);
     CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Select")))->OnClicked.AddUniqueDynamic(this,&ThisClass::Pick);
 }
-void UICInventorySlotWidget::Present(int32 Index,FText Name,UTexture2D* Icon,int32 Count,bool Selected,int32 SeedGrade)
+void UICInventorySlotWidget::Present(int32 Index,FText Name,UTexture2D* Icon,int32 Count,bool Selected)
 {
-    CellIndex=Index;SetToolTipText(Name);Caption(this,TEXT("TXT_Name"),Name);ShowSeedBadge(this,SeedGrade);
+    CellIndex=Index;SetToolTipText(Name);Caption(this,TEXT("TXT_Name"),Name);
     Caption(this,TEXT("TXT_Count"),Count>0?FText::AsNumber(Count):FText::GetEmpty());
     auto* Image=CastChecked<UImage>(GetWidgetFromName(TEXT("IMG_Icon")));Image->SetBrushFromTexture(Icon);
     Image->SetVisibility(Icon?ESlateVisibility::HitTestInvisible:ESlateVisibility::Hidden);
@@ -175,10 +143,7 @@ bool UICInventoryItemPopupWidget::BuildLayout(UWidgetTree* T)
     Shade->SetHorizontalAlignment(HAlign_Center);Shade->SetVerticalAlignment(VAlign_Center);
     auto* Frame=T->ConstructWidget<UBorder>();Frame->SetPadding(FMargin(24));Frame->SetBrushColor(FLinearColor(.055f,.08f,.12f));Shade->SetContent(Size(T,Frame,620));
     auto* Column=T->ConstructWidget<UVerticalBox>();Frame->SetContent(Column);auto* Header=T->ConstructWidget<UHorizontalBox>();InventoryRow(Column,Header,18);
-    auto* IconOverlay=T->ConstructWidget<UOverlay>();
-    auto* Image=T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Item"));
-    auto* IconPlacement=IconOverlay->AddChildToOverlay(Image);IconPlacement->SetHorizontalAlignment(HAlign_Fill);IconPlacement->SetVerticalAlignment(VAlign_Fill);
-    AddSeedBadge(T,IconOverlay);Header->AddChildToHorizontalBox(Size(T,IconOverlay,88,88))->SetPadding(FMargin(0,0,18,0));
+    auto* Image=T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Item"));Header->AddChildToHorizontalBox(Size(T,Image,88,88))->SetPadding(FMargin(0,0,18,0));
     auto* Name=InventoryLabel(T,TEXT("TXT_Name"),FText::GetEmpty(),25);Name->SetAutoWrapText(true);auto* NamePlacement=Header->AddChildToHorizontalBox(Name);NamePlacement->SetSize(FSlateChildSize(ESlateSizeRule::Fill));NamePlacement->SetVerticalAlignment(VAlign_Center);
     auto* Scroll=T->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("DescriptionScroll"));auto* Limit=T->ConstructWidget<USizeBox>();Limit->SetMaxDesiredHeight(180);Limit->SetContent(Scroll);InventoryRow(Column,Limit,14);
     auto* Description=InventoryLabel(T,TEXT("TXT_Description"),FText::GetEmpty(),18);Description->SetAutoWrapText(true);Scroll->AddChild(Description);
@@ -201,9 +166,9 @@ void UICInventoryItemPopupWidget::NativeOnInitialized()
     CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Trash")))->OnClicked.AddUniqueDynamic(this,&ThisClass::Trash);
     CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Back")))->OnClicked.AddUniqueDynamic(this,&ThisClass::Back);
 }
-void UICInventoryItemPopupWidget::Present(FText Name,FText Description,UTexture2D* Icon,EPlayerItemKind Kind,bool CanDiscard,bool CanBind,bool CanUse,int32 SeedGrade)
+void UICInventoryItemPopupWidget::Present(FText Name,FText Description,UTexture2D* Icon,EPlayerItemKind Kind,bool CanDiscard,bool CanBind,bool CanUse)
 {
-    Caption(this,TEXT("TXT_Name"),Name);Caption(this,TEXT("TXT_Description"),Description);ShowSeedBadge(this,SeedGrade);
+    Caption(this,TEXT("TXT_Name"),Name);Caption(this,TEXT("TXT_Description"),Description);
     auto* Image=CastChecked<UImage>(GetWidgetFromName(TEXT("IMG_Item")));Image->SetBrushFromTexture(Icon);Image->SetVisibility(Icon?ESlateVisibility::HitTestInvisible:ESlateVisibility::Hidden);
     Buttons.Reset();if(Kind==EPlayerItemKind::Equipment)Buttons.Add(TEXT("BTN_Equip"));else if(Kind==EPlayerItemKind::Consumable||Kind==EPlayerItemKind::Expansion){if(CanUse)Buttons.Add(TEXT("BTN_Use"));Buttons.Add(TEXT("BTN_Quick"));}
     Buttons.Append({TEXT("BTN_Trash"),TEXT("BTN_Back")});
@@ -430,7 +395,7 @@ void UICInventoryMenuWidget::RefreshItems()
     {
         const int32 Source=VisibleBagIndices[I];const auto& Item=Source>=0?Data.Bag.Slots[Source]:Data.QuestItems[-Source-1];const auto* D=Inv?Inv->Find(Item.ItemID):nullptr;
         const auto Label=Item.bLocked?FText::Format(NSLOCTEXT("ICInventory","LockedName","[잠금] {0}"),ItemName(Item)):ItemName(Item);
-        CastChecked<UICInventorySlotWidget>(Grid->GetChildAt(I))->Present(I,Label,D?D->Icon.LoadSynchronous():nullptr,Item.Count,I==SelectedItem,SeedDefinitionGrade(Inv,Item,D));
+        CastChecked<UICInventorySlotWidget>(Grid->GetChildAt(I))->Present(I,Label,D?D->Icon.LoadSynchronous():nullptr,Item.Count,I==SelectedItem);
     }
     const auto Item=CurrentItem();Caption(this,TEXT("TXT_SelectedItem"),Item.IsEmpty()?(ItemTab==EPlayerItemTab::Quest?NSLOCTEXT("ICInventory","NoQuestItems","퀘스트 아이템이 없습니다."):FText::GetEmpty()):FText::Format(NSLOCTEXT("ICInventory","SelectedStack","{0}  × {1}"),ItemName(Item),FText::AsNumber(Item.Count)));
 }
@@ -498,7 +463,7 @@ void UICInventoryMenuWidget::RefreshDetail()
         }
     }
     const bool Usable=D->Kind==EPlayerItemKind::Consumable&&(D->UseEffect!=EICItemEffect::None||!D->StatusEffectIDs.IsEmpty()||D->SocketStat!=EICStat::None);
-    CastChecked<UICInventoryItemPopupWidget>(GetWidgetFromName(TEXT("ItemPopup")))->Present(ItemName(Item),Info,D->Icon.LoadSynchronous(),D->Kind,CanTrash(),CanQuickSlot(),Usable,SeedDefinitionGrade(Inv,Item,D));
+    CastChecked<UICInventoryItemPopupWidget>(GetWidgetFromName(TEXT("ItemPopup")))->Present(ItemName(Item),Info,D->Icon.LoadSynchronous(),D->Kind,CanTrash(),CanQuickSlot(),Usable);
     const bool InBag=VisibleBagIndices.IsValidIndex(SelectedItem)&&VisibleBagIndices[SelectedItem]>=0&&D->Kind!=EPlayerItemKind::Quest;
     CastChecked<UICInventoryItemPopupWidget>(GetWidgetFromName(TEXT("ItemPopup")))->ConfigureStack(Item.bLocked,Item.Count,InBag,InBag&&D->Kind!=EPlayerItemKind::Equipment);
 }

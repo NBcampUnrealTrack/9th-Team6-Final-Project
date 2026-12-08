@@ -61,34 +61,3 @@ bool UICAtlasFoliageCleanup::RemoveAtlasFoliage(UObject* WorldContext,const TArr
     return false;
 #endif
 }
-
-bool UICAtlasFoliageCleanup::RemoveFoliageAt(AActor* Actor,const TArray<FVector>& Positions)
-{
-#if WITH_EDITOR
-    auto* Foliage=Cast<AInstancedFoliageActor>(Actor);
-    if(!Foliage||Positions.IsEmpty())return false;
-    TMap<FFoliageInfo*,TArray<int32>> Pending;
-    for(const FVector& Position:Positions)
-    {
-        FFoliageInfo* Match=nullptr;
-        int32 Index=INDEX_NONE,Count=0;
-        Foliage->ForEachFoliageInfo([&](UFoliageType*,FFoliageInfo& Info)
-        {
-            for(int32 I=0;I<Info.Instances.Num();++I)
-                if(Info.Instances[I].Location.Equals(Position,1.0))
-                {Match=&Info;Index=I;++Count;}
-            return Count<2;
-        });
-        if(Count!=1)return false;
-        auto& Indices=Pending.FindOrAdd(Match);
-        if(Indices.Contains(Index))return false;
-        Indices.Add(Index);
-    }
-    Foliage->Modify();
-    for(auto& Pair:Pending)Pair.Key->RemoveInstances(Pair.Value,true);
-    Foliage->MarkPackageDirty();
-    return true;
-#else
-    return false;
-#endif
-}

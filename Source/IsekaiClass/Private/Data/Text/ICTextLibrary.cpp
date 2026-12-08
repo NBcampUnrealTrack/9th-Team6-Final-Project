@@ -43,14 +43,3 @@ FICTextLookupResult UICTextLibrary::ResolveText(UStringTable* Table, const FStri
     return Result;
 }
 
-FICTextLookupResult UICTextLibrary::ResolveQuestText(const FString& Key,UStringTable* LegacyTable)
-{
-    if(Key.IsEmpty())return {};
-    auto* Definitions=LoadObject<UStringTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Definitions.ST_IC_Definitions"));
-    auto Result=ResolveText(Definitions,Key);
-    if(Result.bSuccess)return Result;
-    if(!LegacyTable)
-        LegacyTable=LoadObject<UStringTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Quest.ST_IC_Quest"));
-    return ResolveText(LegacyTable,Key);
-}
-

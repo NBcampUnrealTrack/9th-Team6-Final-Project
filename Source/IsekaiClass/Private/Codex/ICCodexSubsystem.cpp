@@ -381,7 +381,10 @@ FText UICCodexSubsystem::NPCDescription(FName ID) const
         const auto Status=Character.Mode==EICCharacterMode::Companion?NSLOCTEXT("ICCodex","NPCInParty","현재 동료"):
             NPCAffinity(ID)>=300?NSLOCTEXT("ICCodex","NPCRecruitReady","동료 편입 가능"):
             NSLOCTEXT("ICCodex","NPCRecruitNeedsAffinity","동료 편입에 호감도 300 필요");
-        return FText::Format(FText::AsCultureInvariant(TEXT("{0}\n\n{1}\n{2}")),Detail,Relationship,Status);
+        const auto* Combat=Definitions()->Find<FICRecruitCombatRow>(NPC->RecruitCombatID,R);
+        const auto* Skill=Combat?Definitions()->Find<FICSkillRow>(Combat->UniqueSkillID,R):nullptr;
+        const FText SkillName=Skill?DefinitionText(Skill->NameKey,Skill->ID):FText::GetEmpty();
+        return FText::Format(NSLOCTEXT("ICCodex","NPCRecruitDetail","{0}\n\n{1}\n{2}\n고유 스킬: {3}"),Detail,Relationship,Status,SkillName);
     }
     return FText::Format(NSLOCTEXT("ICCodex","NPCResidentDetail","{0}\n\n{1}\n마을 주민"),Detail,Relationship);
 }

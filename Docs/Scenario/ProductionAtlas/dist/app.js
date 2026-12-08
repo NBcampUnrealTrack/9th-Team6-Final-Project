@@ -954,7 +954,6 @@
       screen=legacyUi[detail];
     }
     window.renderAtlasExtraUi(view,screen,choice,clean);
-    view.insertAdjacentHTML('afterbegin', '<p><a class="link-btn" href="watercolor-project.html">수채화별빛 · 실제 UI와 아이콘 작업 현황</a></p>');
   }
   const range=v=>v.map(n).join('–');
   const combatColumns=['최대 HP','물리 공격력','마법 공격력','방어력'];

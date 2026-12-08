@@ -29,12 +29,11 @@ public: static bool BuildLayout(UWidgetTree* Tree);
 protected: virtual void NativeOnInitialized() override;
 };
 
-UCLASS(Blueprintable)
+UCLASS()
 class ISEKAICLASS_API UICSleepSummaryWidget : public UUserWidget
 {
     GENERATED_BODY()
 public:
-    static void BuildLayout(UWidgetTree* Tree);
     static UICSleepSummaryWidget* Show(AICPlayerController& Player, const FICSleepSummary& Summary);
 protected:
     virtual void NativeOnInitialized() override;

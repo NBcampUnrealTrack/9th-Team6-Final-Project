@@ -72,8 +72,7 @@ private:
     UFUNCTION() void ChangeTheme(FString Value, ESelectInfo::Type SelectInfo);
     void SelectTool(int32 Index);
     void CycleTheme();
-    static void BuildCatalogLayout(UWidgetTree& Tree);
-    void InitializeCatalog();
+    void BuildCatalog();
     void RefreshCatalog();
     void SelectCatalogEntry(int32 Slot);
     void SelectCategory(int32 Category);

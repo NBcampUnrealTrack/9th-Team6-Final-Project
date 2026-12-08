@@ -4,6 +4,7 @@
 #include "Components/TextBlock.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Data/Text/ICTextLibrary.h"
+#include "Internationalization/StringTable.h"
 #include "Quest/ICQuestSubsystem.h"
 #include "UI/Quest/ICQuestDisplay.h"
 #include "World/State/ICWorldStateSubsystem.h"
@@ -37,7 +38,9 @@ void UICQuestTrackerWidget::RefreshQuests()
     UICWorldStateSubsystem* State = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
     UICDefinitionSubsystem* Definitions = GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
     UICQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UICQuestSubsystem>();
-    if (!State || !Definitions || !Quests)
+    UStringTable* Strings = LoadObject<UStringTable>(nullptr,
+        TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Quest.ST_IC_Quest"));
+    if (!State || !Definitions || !Quests || !Strings)
     {
         SetVisibility(ESlateVisibility::Collapsed);
         return;
@@ -58,14 +61,14 @@ void UICQuestTrackerWidget::RefreshQuests()
             continue;
         }
 
-        const FICTextLookupResult Name = UICTextLibrary::ResolveQuestText(Definition.NameKey);
+        const FICTextLookupResult Name = UICTextLibrary::ResolveText(Strings, Definition.NameKey);
         const FICQuestState& Quest = Snapshot.Quests.FindChecked(QuestID);
-        if(Name.bSuccess)Lines.Add(Name.Text);
+        Lines.Add(Name.bSuccess ? Name.Text : FText::FromName(QuestID));
         for (const FICQuestObjectiveGroup& Group : Definition.ObjectiveGroups)
         {
             for (const FICQuestObjectiveDefinition& Objective : Group.Objectives)
             {
-                const FICTextLookupResult Description = UICTextLibrary::ResolveQuestText(Objective.DescriptionKey);
+                const FICTextLookupResult Description = UICTextLibrary::ResolveText(Strings, Objective.DescriptionKey);
                 if (Description.bSuccess)
                 {
                     Lines.Add(FText::Format(ICText::Get(TEXT("Native_4dfde083f2db")),

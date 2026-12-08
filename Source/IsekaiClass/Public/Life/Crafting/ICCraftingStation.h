@@ -12,7 +12,6 @@ class ISEKAICLASS_API AICCraftingStation : public AICInteractionActor
     GENERATED_BODY()
 public:
     AICCraftingStation();
-    virtual void BeginPlay() override;
     virtual void OnConstruction(const FTransform& Transform) override;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="IC|Crafting") EPlayerRecipeType RecipeType=EPlayerRecipeType::Craft;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="IC|Crafting") TSubclassOf<UICCraftingStationWidget> StationWidgetClass;
@@ -23,7 +22,6 @@ public:
     virtual void PostEditImport() override;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="IC|Crafting",meta=(ClampMin="1",ClampMax="3")) int32 StationTier = 1;
     FName RecipeAnchorID;
-    int32 ExperimentIngredientLimit() const;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="IC|Crafting") TSoftClassPtr<AActor> VisualBlueprint;
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="IC|Crafting") TObjectPtr<class UChildActorComponent> VisualChild;
     virtual bool TryInteract_Implementation(AICPlayerController* Controller) override;

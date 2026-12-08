@@ -3,9 +3,6 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
-#include "Components/CanvasPanelSlot.h"
-#include "Components/Button.h"
-#include "Components/TextBlock.h"
 #include "Data/Text/ICLocalization.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
@@ -19,7 +16,6 @@
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "World/State/ICWorldStateSubsystem.h"
-#include "Widgets/SLeafWidget.h"
 
 namespace
 {
@@ -31,6 +27,7 @@ const FLinearColor BrightOutline = FLinearColor::FromSRGBColor(FColor(255, 250, 
 const FLinearColor PinOutline = FLinearColor::FromSRGBColor(FColor(50, 39, 25));
 const FLinearColor PortalGold = FLinearColor::FromSRGBColor(FColor(245, 220, 158));
 const FLinearColor PortalGreen = FLinearColor::FromSRGBColor(FColor(211, 239, 177));
+const FBox2D BackButton({14, 14}, {144, 48});
 
 void DrawMasked(FSlateWindowElementList& Elements, const FGeometry& Geometry, int32 Layer, const FBox2D& Rect,
     const FSlateBrush& Brush, const TArray<uint8>& Alpha, FColor Color)
@@ -67,91 +64,15 @@ void DrawMasked(FSlateWindowElementList& Elements, const FGeometry& Geometry, in
 
 }
 
-class SICAtlasMapCanvas : public SLeafWidget
-{
-public:
-    SLATE_BEGIN_ARGS(SICAtlasMapCanvas) {} SLATE_END_ARGS()
-    void Construct(const FArguments& Arguments) {}
-    TWeakObjectPtr<UICAtlasMapView> AtlasView;
-
-    virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
-    virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
-        FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle&, bool) const override
-    {
-        const auto* View=AtlasView.Get();
-        return View?View->PaintMap(Geometry,Elements,Layer):Layer;
-    }
-};
-
-void UICAtlasMapCanvas::SetView(UICAtlasMapView* View)
-{
-    AtlasView=View;
-    if(Canvas)Canvas->AtlasView=View;
-}
-
-TSharedRef<SWidget> UICAtlasMapCanvas::RebuildWidget()
-{
-    Canvas=SNew(SICAtlasMapCanvas);
-    Canvas->AtlasView=AtlasView;
-    return Canvas.ToSharedRef();
-}
-
-void UICAtlasMapCanvas::ReleaseSlateResources(bool bReleaseChildren)
-{
-    Super::ReleaseSlateResources(bReleaseChildren);
-    Canvas.Reset();
-}
-
-UICAtlasMapView* UICAtlasMapView::Create(APlayerController* PC)
-{
-    UClass* Type=LoadClass<UICAtlasMapView>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_AtlasMapView.WBP_IC_AtlasMapView_C"));
-    return PC&&Type?CreateWidget<UICAtlasMapView>(PC,Type):nullptr;
-}
-
-void UICAtlasMapView::BuildLayout(UWidgetTree* Tree)
-{
-    auto* Root=Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(),TEXT("AtlasMapLayout"));
-    Root->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-    Tree->RootWidget=Root;
-    auto* Surface=Tree->ConstructWidget<UICAtlasMapCanvas>(UICAtlasMapCanvas::StaticClass(),TEXT("AtlasMapCanvas"));
-    Surface->Terrain=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Map/T_IC_AtlasV3.T_IC_AtlasV3"));
-    Surface->DiscoveryMask=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Map/T_IC_AtlasV3_Fog.T_IC_AtlasV3_Fog"));
-    Surface->SetVisibility(ESlateVisibility::HitTestInvisible);
-    auto* SurfaceSlot=Root->AddChildToCanvas(Surface);
-    SurfaceSlot->SetAnchors(FAnchors(0,0,1,1));
-    SurfaceSlot->SetOffsets(FMargin(0));
-    auto* Back=Tree->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("AtlasBackButton"));
-    auto* Text=Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),TEXT("AtlasBackLabel"));
-    Text->SetText(NSLOCTEXT("ICAtlas","BackToAtlas","‹ 전체 보기"));
-    Text->SetFont(ICFrontendLayout::Font(12,true));
-    Text->SetJustification(ETextJustify::Center);
-    Text->SetColorAndOpacity(Ink);
-    Text->SetVisibility(ESlateVisibility::HitTestInvisible);
-    Back->SetContent(Text);
-    auto Style=Back->GetStyle();
-    Style.Normal=FSlateRoundedBoxBrush(PaperOutline,4.f);
-    Style.Hovered=FSlateRoundedBoxBrush(BrightOutline,4.f);
-    Style.Pressed=FSlateRoundedBoxBrush(PortalGold,4.f);
-    Back->SetStyle(Style);
-    auto* BackSlot=Root->AddChildToCanvas(Back);
-    BackSlot->SetPosition({14,14});
-    BackSlot->SetSize({130,34});
-    BackSlot->SetZOrder(1);
-    Back->SetVisibility(ESlateVisibility::Collapsed);
-}
-
 void UICAtlasMapView::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
-    MapCanvas=Cast<UICAtlasMapCanvas>(GetWidgetFromName(TEXT("AtlasMapCanvas")));
-    BackButton=Cast<UButton>(GetWidgetFromName(TEXT("AtlasBackButton")));
-    if(BackButton)BackButton->OnClicked.AddUniqueDynamic(this,&ThisClass::ShowWorldMap);
-    if(auto* BackLabel=Cast<UTextBlock>(GetWidgetFromName(TEXT("AtlasBackLabel"))))
-        BackLabel->SetText(ICLocalization::Localize(BackLabel->GetText()));
-    if(!MapCanvas)return;
-    MapCanvas->SetView(this);
-    ArtBrush.SetResourceObject(MapCanvas->Terrain);
-    FogBrush.SetResourceObject(MapCanvas->DiscoveryMask);
+    if (!WidgetTree->RootWidget) WidgetTree->RootWidget = WidgetTree->ConstructWidget<UCanvasPanel>();
+    WidgetTree->RootWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    Artwork = LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/Map/T_IC_AtlasV3.T_IC_AtlasV3"));
+    FogArtwork = LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/Map/T_IC_AtlasV3_Fog.T_IC_AtlasV3_Fog"));
+    ArtBrush.SetResourceObject(Artwork);
+    FogBrush.SetResourceObject(FogArtwork);
     ArtBrush.DrawAs = FogBrush.DrawAs = ESlateBrushDrawType::Image;
     ArtBrush.ImageType = FogBrush.ImageType = ESlateBrushImageType::FullColor;
     for (FName ID : ICAtlas::RegionIDs())
@@ -164,7 +85,6 @@ void UICAtlasMapView::Configure(FName CurrentWarp, const TArray<FName>& LoadedWa
     Destinations.Reset();
     for (FName ID : LoadedWarps) Destinations.Add(ID);
     Selected = KeyboardRegion = INDEX_NONE;
-    UpdateBackButton(GetCachedGeometry());
     UpdateHover(INDEX_NONE);
     RefreshDiscovery();
     if (bRevealDiscovery)
@@ -181,7 +101,6 @@ void UICAtlasMapView::Configure(FName CurrentWarp, const TArray<FName>& LoadedWa
 void UICAtlasMapView::NativeTick(const FGeometry& Geometry, float Delta)
 {
     Super::NativeTick(Geometry,Delta);
-    UpdateBackButton(Geometry);
     if (DiscoveryFogFrom.IsEmpty()) return;
     DiscoveryElapsed+=Delta;
     const float Blend=FMath::SmoothStep(.06f,.85f,DiscoveryElapsed);
@@ -195,18 +114,6 @@ void UICAtlasMapView::NativeTick(const FGeometry& Geometry, float Delta)
             DiscoveryFogBlend[I]=FMath::RoundToInt(FMath::Lerp(float(DiscoveryFogFrom[I]),
                 FogAlpha.IsValidIndex(I)?float(FogAlpha[I]):0.f,Blend));
     InvalidateLayoutAndVolatility();
-}
-
-void UICAtlasMapView::UpdateBackButton(const FGeometry& Geometry)
-{
-    if(!BackButton)return;
-    const auto BackVisibility=Selected==INDEX_NONE?ESlateVisibility::Collapsed:ESlateVisibility::Visible;
-    if(BackButton->GetVisibility()!=BackVisibility)BackButton->SetVisibility(BackVisibility);
-    if(Selected!=INDEX_NONE)
-    {
-        const FVector2D Position=FrameRect(Geometry).Min;
-        if(BackButton->GetRenderTransform().Translation!=Position)BackButton->SetRenderTranslation(Position);
-    }
 }
 
 void UICAtlasMapView::RefreshDiscovery()
@@ -277,9 +184,11 @@ FBox2D UICAtlasMapView::CaptionRect(int32 Index, const FBox2D& Frame, const FBox
     return {At, At + Size};
 }
 
-int32 UICAtlasMapView::PaintMap(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const
+int32 UICAtlasMapView::NativePaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& CullingRect,
+    FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const
 {
-    if (!MapCanvas||!MapCanvas->Terrain) return Layer;
+    Layer = Super::NativePaint(Args, Geometry, CullingRect, Elements, Layer, Style, bParentEnabled);
+    if (!Artwork) return Layer;
     const auto Frame = FrameRect(Geometry);
     const auto Art = ArtRect(Geometry);
     const auto Paint = Geometry.ToPaintGeometry(Art.GetSize(), FSlateLayoutTransform(Art.Min));
@@ -287,8 +196,8 @@ int32 UICAtlasMapView::PaintMap(const FGeometry& Geometry, FSlateWindowElementLi
     const auto* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
     FSlateDrawElement::MakeBox(Elements, ++Layer, Paint, &ArtBrush);
     if (Selected == INDEX_NONE) DrawMasked(Elements, Geometry, ++Layer, Art, *White, HoverAlpha, FColor::White);
-    DrawMasked(Elements, Geometry, ++Layer, Art, MapCanvas->DiscoveryMask ? FogBrush : *White, DiscoveryFogBlend.IsEmpty()?FogAlpha:DiscoveryFogBlend,
-        MapCanvas->DiscoveryMask ? FColor::White : FColor(102, 86, 68));
+    DrawMasked(Elements, Geometry, ++Layer, Art, FogArtwork ? FogBrush : *White, DiscoveryFogBlend.IsEmpty()?FogAlpha:DiscoveryFogBlend,
+        FogArtwork ? FColor::White : FColor(102, 86, 68));
 
     const auto Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
     const double Scale = Art.GetSize().X / ICAtlasMapMask::ArtSize.X;
@@ -325,6 +234,17 @@ int32 UICAtlasMapView::PaintMap(const FGeometry& Geometry, FSlateWindowElementLi
             Region.GetDisplayName(), Font, ESlateDrawEffect::None, Ink);
     }
     Layer += 2;
+    if (Selected != INDEX_NONE)
+    {
+        const FText Back = ICLocalization::Localize(NSLOCTEXT("ICAtlas", "BackToAtlas", "‹ 전체 보기"));
+        const auto Font = ICFrontendLayout::Font(12, true);
+        FSlateDrawElement::MakeBox(Elements, ++Layer,
+            Geometry.ToPaintGeometry(BackButton.GetSize(), FSlateLayoutTransform(Frame.Min + BackButton.Min)),
+            White, ESlateDrawEffect::None, PaperOutline);
+        FSlateDrawElement::MakeText(Elements, ++Layer,
+            Geometry.ToPaintGeometry(BackButton.GetSize(), FSlateLayoutTransform(Frame.Min + BackButton.Min + FVector2D(11, 7))),
+            Back, Font, ESlateDrawEffect::None, Ink);
+    }
     Elements.PopClip();
     return Layer;
 }
@@ -362,7 +282,6 @@ void UICAtlasMapView::Select(int32 Index)
 {
     const bool bChanged = Selected != Index;
     Selected = Index;
-    UpdateBackButton(GetCachedGeometry());
     UpdateHover(INDEX_NONE);
     InvalidateLayoutAndVolatility();
     if (bChanged) OnRegionChanged.ExecuteIfBound();
@@ -399,6 +318,11 @@ FReply UICAtlasMapView::NativeOnMouseButtonDown(const FGeometry& Geometry, const
 {
     if (Event.GetEffectingButton() != EKeys::LeftMouseButton) return FReply::Unhandled();
     const FVector2D At = Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition());
+    if (Selected != INDEX_NONE && BackButton.IsInsideOrOn(At - FrameRect(Geometry).Min))
+    {
+        Select(INDEX_NONE);
+        return FReply::Handled();
+    }
     const int32 Index = RegionAt(Geometry, At);
     if (Index == INDEX_NONE) return FReply::Unhandled();
     Select(Index);

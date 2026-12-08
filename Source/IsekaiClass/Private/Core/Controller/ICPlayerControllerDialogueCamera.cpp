@@ -28,18 +28,12 @@ bool AICPlayerController::ForwardDialogueMovementKey(FKey,bool)
 }
 namespace
 {
-bool DialoguePose(ACharacter* Speaker, AActor* Listener, const FICDialoguePresentationRow& Rules,
+void DialoguePose(ACharacter* Speaker, AActor* Listener, const FICDialoguePresentationRow& Rules,
     FVector& Position, FRotator& Rotation)
 {
     FVector Head=Speaker->GetActorLocation()+FVector(0,0,65);
     if(auto* Mesh=Speaker->GetMesh())for(const FName Bone:{Rules.HeadBone,FName(TEXT("head"))})
-        if(Mesh->DoesSocketExist(Bone))
-        {
-            const FVector BoneLocation=Mesh->GetSocketLocation(Bone);
-            if (!BoneLocation.ContainsNaN() && FVector::DistSquared(BoneLocation,Head)<FMath::Square(120.))
-                Head=BoneLocation;
-            break;
-        }
+        if(Mesh->DoesSocketExist(Bone)){Head=Mesh->GetSocketLocation(Bone);break;}
     const FVector Focus=Head+Speaker->GetActorQuat().RotateVector(Rules.FocusOffset);
     Position=Head+Speaker->GetActorForwardVector()*FMath::Max(50.f,Rules.CameraDistanceCm)+Speaker->GetActorRightVector()*Rules.CameraSideOffsetCm+FVector(0,0,Rules.CameraHeightCm);
     FCollisionQueryParams Query(SCENE_QUERY_STAT(NPCDialogueCamera), false);
@@ -52,14 +46,8 @@ bool DialoguePose(ACharacter* Speaker, AActor* Listener, const FICDialoguePresen
         Query.AddIgnoredActors(Attached);
     }
     FHitResult Hit;
-    if(Speaker->GetWorld()->SweepSingleByChannel(Hit,Head,Position,FQuat::Identity,ECC_Camera,FCollisionShape::MakeSphere(FMath::Max(.1f,Rules.CameraCollisionRadiusCm)),Query))
-    {
-        if(Hit.bStartPenetrating)return false;
-        Position=Hit.Location;
-    }
-    if(FVector::DistSquared(Focus,Position)<FMath::Square(25.))return false;
+    if(Speaker->GetWorld()->SweepSingleByChannel(Hit,Head,Position,FQuat::Identity,ECC_Camera,FCollisionShape::MakeSphere(FMath::Max(.1f,Rules.CameraCollisionRadiusCm)),Query))Position=Hit.Location;
     Rotation=(Focus-Position).Rotation();
-    return true;
 }
 }
 
@@ -85,9 +73,8 @@ void AICPlayerController::BeginNPCDialogueCamera(AICNPCBase* NPC)
     EndNPCDialogueCamera();
     DialogueNPC=NPC;
     const auto Rules=GetDialoguePresentation();if(!Rules.bUseCloseUpCamera)return;
-    FVector Position;FRotator Rotation;
-    if(!DialoguePose(NPC,GetPawn(),Rules,Position,Rotation))return;
     DialoguePreviousViewTarget=GetViewTarget();
+    FVector Position;FRotator Rotation;DialoguePose(NPC,GetPawn(),Rules,Position,Rotation);
     FActorSpawnParameters Params;Params.Owner=this;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     NPCDialogueCamera=GetWorld()->SpawnActor<ACameraActor>(Position,Rotation,Params);
     if(!NPCDialogueCamera)return;
@@ -112,12 +99,13 @@ void AICPlayerController::FocusDialogueCameraOnPlayer(bool bFocusPlayer)
     bFocusPlayer = bFocusPlayer && IsValid(PlayerCharacter);
     if (!IsValid(NPCDialogueCamera) || !IsValid(NPC) || bDialogueCameraOnPlayer == bFocusPlayer) return;
 
+    bDialogueCameraOnPlayer = bFocusPlayer;
     const auto Rules = GetDialoguePresentation();
+    // Keep the listener out of the shot when the two characters stand close together.
+    SetDialogueHiddenActor(bFocusPlayer ? static_cast<AActor*>(NPC) : (Rules.bHidePlayerInCamera ? GetPawn() : nullptr));
     FVector Position;
     FRotator Rotation;
-    if(!DialoguePose(bFocusPlayer ? PlayerCharacter : NPC, bFocusPlayer ? static_cast<AActor*>(NPC) : GetPawn(), Rules, Position, Rotation))return;
-    bDialogueCameraOnPlayer = bFocusPlayer;
-    SetDialogueHiddenActor(bFocusPlayer ? static_cast<AActor*>(NPC) : (Rules.bHidePlayerInCamera ? GetPawn() : nullptr));
+    DialoguePose(bFocusPlayer ? PlayerCharacter : NPC, bFocusPlayer ? static_cast<AActor*>(NPC) : GetPawn(), Rules, Position, Rotation);
     NPCDialogueCamera->SetActorLocationAndRotation(Position, Rotation);
     if (PlayerCameraManager)
     {
@@ -138,7 +126,7 @@ void AICPlayerController::UpdateNPCDialogue(float DeltaSeconds)
     {
         auto* PlayerCharacter = bDialogueCameraOnPlayer ? Cast<ACharacter>(GetPawn()) : nullptr;
         FVector Position;FRotator Rotation;
-        if(!DialoguePose(PlayerCharacter ? PlayerCharacter : NPC, PlayerCharacter ? static_cast<AActor*>(NPC) : GetPawn(), Rules, Position, Rotation))return;
+        DialoguePose(PlayerCharacter ? PlayerCharacter : NPC, PlayerCharacter ? static_cast<AActor*>(NPC) : GetPawn(), Rules, Position, Rotation);
         const float Speed=FMath::Max(0.f,Rules.FollowSpeed);
         NPCDialogueCamera->SetActorLocationAndRotation(Speed>0?FMath::VInterpTo(NPCDialogueCamera->GetActorLocation(),Position,DeltaSeconds,Speed):Position,
             Speed>0?FMath::RInterpTo(NPCDialogueCamera->GetActorRotation(),Rotation,DeltaSeconds,Speed):Rotation);
@@ -147,25 +135,23 @@ void AICPlayerController::UpdateNPCDialogue(float DeltaSeconds)
 }
 void AICPlayerController::EndNPCDialogueCamera()
 {
-    const bool bHadPresentation=IsValid(NPCDialogueCamera)||bDialogueCinematicActive||DialoguePreviousViewTarget.IsValid();
     bDialogueCinematicActive = false;
     SetDialogueHiddenActor(nullptr);
     bDialogueCameraOnPlayer = false;
     DialogueNPC.Reset();
-    if(bHadPresentation)
+    if(!NPCDialogueCamera)return;
+    if(GetViewTarget()==NPCDialogueCamera)
     {
-        SetViewTarget(GetPawn()?static_cast<AActor*>(GetPawn()):DialoguePreviousViewTarget.Get());
+        SetViewTarget(DialoguePreviousViewTarget.IsValid()?DialoguePreviousViewTarget.Get():GetPawn());
         if(PlayerCameraManager){PlayerCameraManager->SetGameCameraCutThisFrame();PlayerCameraManager->UpdateCamera(0.f);}
     }
-    if(IsValid(NPCDialogueCamera))NPCDialogueCamera->Destroy();
-    NPCDialogueCamera=nullptr;DialoguePreviousViewTarget.Reset();
+    NPCDialogueCamera->Destroy();NPCDialogueCamera=nullptr;DialoguePreviousViewTarget.Reset();
 }
 
 void AICPlayerController::SetDialogueCinematicActive(bool bActive)
 {
-    if(bDialogueCinematicActive==bActive)return;
     bDialogueCinematicActive = bActive;
-    SetDialogueHiddenActor(!bActive&&IsValid(NPCDialogueCamera)&&GetDialoguePresentation().bHidePlayerInCamera?GetPawn():nullptr);
-    if(!bActive)SetViewTarget(IsValid(NPCDialogueCamera)?static_cast<AActor*>(NPCDialogueCamera.Get()):GetPawn());
+    SetDialogueHiddenActor(bActive ? nullptr : (GetDialoguePresentation().bHidePlayerInCamera ? GetPawn() : nullptr));
+    if (!bActive && IsValid(NPCDialogueCamera)) SetViewTarget(NPCDialogueCamera);
 }
 

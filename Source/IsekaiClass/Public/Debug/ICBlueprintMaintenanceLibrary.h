@@ -10,8 +10,6 @@ class AICLifeObjectActor;
 class AICPlayerHouse;
 class USmartObjectDefinition;
 class UTextureRenderTarget2D;
-class UTexture2D;
-class UMaterialInterface;
 
 UCLASS()
 class ISEKAICLASS_API UICBlueprintMaintenanceLibrary : public UBlueprintFunctionLibrary
@@ -41,12 +39,7 @@ public:
     UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool AddAdventureHUD(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool SetLifeObjectDefinition(AICLifeObjectActor* Object,USmartObjectDefinition* Definition);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool ImportUIStrings(UStringTable* Table,const FString& File);
-    UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool SaveExternalWorldActors(const TArray<AActor*>& Actors);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UFont* CreateFrontendFont(const FString& RegularFile,const FString& BoldFile);
-    UFUNCTION(BlueprintCallable, Category="IC|Editor") static UFont* CreateStoryFont(const FString& RegularFile,const FString& BoldFile);
-    UFUNCTION(BlueprintCallable, Category="IC|Editor") static int32 ApplyStoryFont(UBlueprint* Blueprint);
-    UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool SetTitleLogo(UBlueprint* Blueprint,UTexture2D* Logo);
-    UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool SetTitleLogoMaterial(UBlueprint* Blueprint,UMaterialInterface* Material);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool EnsureFrontendFontFallback();
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static TArray<FName> GetFrontendWidgetNames(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static FString InspectFrontendWidget(UBlueprint* Blueprint);

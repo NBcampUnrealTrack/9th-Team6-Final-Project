@@ -616,6 +616,7 @@ void AICPlayerController::SetMenu(const FString& RequestedMenu)
     if(!NewMenu.IsEmpty()&&StorageScreen)StorageScreen->CloseStorage();
     if(bItemTransactionInProgress&&NewMenu!=TEXT("Quit")&&NewMenu!=TEXT("Confirm")&&NewMenu!=TEXT("Death")){ShowLocalized(ICText::Get(TEXT("Native_bfb9fda0713f")));return;}
     if(!NewMenu.IsEmpty()&&GetGameInstance())GetGameInstance()->GetSubsystem<UICGatheringSubsystem>()->CancelGather();
+    if(NewMenu!=TEXT("Dialogue"))EndNPCDialogueCamera();
     if (NewMenu != TEXT("Dialogue") && DialogueScreen)
     {
         UICNPCDialogueWidget* Closing = DialogueScreen;
@@ -629,7 +630,6 @@ void AICPlayerController::SetMenu(const FString& RequestedMenu)
         }
         bInDialogue = false;
     }
-    if(NewMenu!=TEXT("Dialogue"))EndNPCDialogueCamera();
     ResetHeldInput();CancelTarget();
     if(NewMenu==TEXT("Dialogue"))if(auto* DialoguePlayer=Cast<AICPlayerCharacter>(GetPawn()))if(auto* ASC=DialoguePlayer->GetICAbilitySystem())ASC->CancelAction();
     if(Menu!=NewMenu)UE_LOG(LogICUI, Log, TEXT("[UI.Menu] From=%s To=%s Created=%d Dead=%d"),*Menu,*NewMenu,bCreated,bDead);

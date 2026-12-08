@@ -4,13 +4,6 @@
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Engine/GameInstance.h"
 
-UTexture2D* UICQuickSlotsWidget::ResolveHUDIcon(const FICItemRow* Item)
-{
-    if(!Item)return nullptr;
-    if(auto* Icon=Item->HUDIcon.LoadSynchronous())return Icon;
-    return Item->Icon.LoadSynchronous();
-}
-
 void UICQuickSlotsWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
@@ -65,6 +58,6 @@ void UICQuickSlotsWidget::RefreshQuickSlots()
         FICDefinitionResult Result;
         const auto* Item = Definitions && Count > 0 ? Definitions->Find<FICItemRow>(ID, Result) : nullptr;
         const bool bUsable = Item && (Item->Kind == EPlayerItemKind::Consumable || Item->Kind == EPlayerItemKind::Expansion);
-        Card->SetItem(bUsable?ID:NAME_None, bUsable?static_cast<int32>(FMath::Min<int64>(Count, MAX_int32)):0, bUsable ? ResolveHUDIcon(Item) : nullptr);
+        Card->SetItem(bUsable?ID:NAME_None, bUsable?static_cast<int32>(FMath::Min<int64>(Count, MAX_int32)):0, bUsable ? Item->Icon.LoadSynchronous() : nullptr);
     }
 }

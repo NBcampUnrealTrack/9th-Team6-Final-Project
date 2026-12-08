@@ -12,14 +12,12 @@ public:
 
 protected:
     virtual void NativeOnInitialized() override;
-    virtual void NativeTick(const FGeometry& Geometry, float DeltaSeconds) override;
     virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event) override;
     virtual UWidget* NativeGetDesiredFocusTarget() const override;
 
 private:
     UPROPERTY(Transient) TObjectPtr<UButton> StartButton;
     int32 Selected=0;
-    int32 VisualSelection=INDEX_NONE;
     UFUNCTION() void Start();
     UFUNCTION() void Continue();
     UFUNCTION() void RefreshNotice(const FString& Notice);

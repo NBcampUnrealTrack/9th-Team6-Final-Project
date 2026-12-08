@@ -201,11 +201,6 @@ bool UICWorldStateSubsystem::SetCharacterState(const FICCharacterState& Characte
     return true;
 }
 
-void UICWorldStateSubsystem::RecordNPCConversation(FName ID)
-{
-    if (!ID.IsNone() && ID != PlayerId()) State.Codex.TalkedNPCs.Add(ID);
-}
-
 bool UICWorldStateSubsystem::SetAffinity(FName ID, int32 Value)
 {
     IC_TRACE_FUNCTION();

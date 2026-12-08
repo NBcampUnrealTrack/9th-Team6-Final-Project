@@ -2,21 +2,17 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/Button.h"
-#include "Types/SlateEnums.h"
 #include "UI/Framework/ICActionButtonWidget.h"
 #include "ICCraftingStationWidget.generated.h"
 class AICCraftingStation;
 class UWidgetTree;
 class UICCraftingStationWidget;
-struct FICItemAmount;
-struct FICProductionJobState;
 
 UCLASS()
 class ISEKAICLASS_API UICRecipeChoiceButton : public UICActionButtonWidget
 {
     GENERATED_BODY()
 public:
-    static void BuildLayout(UWidgetTree* Tree);
     FName RecipeID;
     FName IngredientID;
     FGuid QueuedJobID;
@@ -31,7 +27,7 @@ class ISEKAICLASS_API UICCraftingStationWidget : public UUserWidget
     GENERATED_BODY()
 public:
     UICCraftingStationWidget(const FObjectInitializer& Initializer);
-    static void BuildLayout(UWidgetTree* Tree,FName Processing=NAME_None);
+    static void BuildLayout(UWidgetTree* Tree);
     UFUNCTION(BlueprintCallable) void OpenStation(AICCraftingStation* Station);
     UFUNCTION(BlueprintCallable) void SelectRecipe(FName RecipeID);
     UFUNCTION(BlueprintCallable) void ShowRecipeList();
@@ -58,19 +54,13 @@ private:
     UPROPERTY(Transient) TObjectPtr<class UICEnhancementWidget> EnhancementScreen;
     TArray<FName> Recipes;
     TArray<FName> ExperimentIngredients;
-    TArray<FName> RegionOptions;
-    FName SelectedRegion;
     bool bExperimentPage=false;
-    bool bReceiptPage=false;
     bool bOpen=false;
     float RefreshAt=0;
     void RefreshList();
     void RefreshDetails();
     void RefreshProgress();
     void RefreshExperiment();
-    void ShowReceipt(const FICProductionJobState& Job,const TArray<FICItemAmount>& Rewards);
-    UFUNCTION() void RegionChanged(FString Option,ESelectInfo::Type Selection);
-    UFUNCTION() UWidget* RegionOptionWidget(FString Option);
     void SetPage(int32 Page);
     void Highlight(int32 Index);
 };

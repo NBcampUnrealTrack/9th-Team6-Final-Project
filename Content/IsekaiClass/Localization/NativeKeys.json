@@ -11,6 +11,11 @@
   },
   {
     "namespace": "ICCodex",
+    "key": "NoPetBuff",
+    "source": "버프 능력 미등록"
+  },
+  {
+    "namespace": "ICCodex",
     "key": "WeaponMissing",
     "source": "해당 무기가 장착 안되어있습니다."
   },
@@ -63,6 +68,11 @@
     "namespace": "ICCodex",
     "key": "NPCRecruitNeedsAffinity",
     "source": "동료 편입에 호감도 300 필요"
+  },
+  {
+    "namespace": "ICCodex",
+    "key": "NPCRecruitDetail",
+    "source": "{0}\n\n{1}\n{2}\n고유 스킬: {3}"
   },
   {
     "namespace": "ICCodex",
@@ -180,9 +190,19 @@
     "source": "목축 수확"
   },
   {
+    "namespace": "ICFishing",
+    "key": "InteractionChoiceNew",
+    "source": "낚시 가능"
+  },
+  {
     "namespace": "ICInteraction",
     "key": "WheelChoice",
     "source": "\n휠 ↑↓ 선택"
+  },
+  {
+    "namespace": "ICFishing",
+    "key": "AimWater",
+    "source": "화면 중앙으로 물고기 구역을 조준한 뒤 상호작용하세요. 찌가 구역에 닿아야 낚시할 수 있습니다."
   },
   {
     "namespace": "ICFishing",
@@ -356,6 +376,11 @@
   },
   {
     "namespace": "ICFishing",
+    "key": "NeedRod",
+    "source": "낚싯대가 필요합니다."
+  },
+  {
+    "namespace": "ICFishing",
     "key": "PadCancel",
     "source": "이동 / X  낚시 취소"
   },
@@ -386,6 +411,11 @@
   },
   {
     "namespace": "ICCraft",
+    "key": "QueueFull",
+    "source": "이 제작대의 대기열이 가득 찼습니다."
+  },
+  {
+    "namespace": "ICCraft",
     "key": "GroupMissing",
     "source": "{0} 재료가 부족합니다. 합계 {1}개가 필요합니다."
   },
@@ -393,6 +423,21 @@
     "namespace": "ICCraft",
     "key": "ExperimentNeedsStation",
     "source": "이 조합에 맞는 제작대 또는 상위 단계가 필요합니다."
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "ExperimentNotEnough",
+    "source": "가방에 재료가 부족합니다."
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "ExperimentUnavailable",
+    "source": "가방의 빈 공간과 예약된 재료를 확인하세요."
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "ExperimentFailed",
+    "source": "등록된 조합법과 일치하지 않았습니다."
   },
   {
     "namespace": "ICAquarium",
@@ -630,11 +675,6 @@
     "source": "이 플랫폼에서는 모니터 주사율을 변경할 수 없습니다."
   },
   {
-    "namespace": "ICCreation",
-    "key": "Controls",
-    "source": "방향키 / WASD / 패드 이동    G · F / 확인 버튼 선택    LB 한·영    RB Shift"
-  },
-  {
     "namespace": "ICAchievements",
     "key": "Claimed",
     "source": "수령 완료"
@@ -648,6 +688,11 @@
     "namespace": "ICCodex",
     "key": "PetDetailProgress",
     "source": "{0}\n\n정수 {1}/100\n{2}"
+  },
+  {
+    "namespace": "ICAchievements",
+    "key": "Detail",
+    "source": "진행 {0}/{1} · 보상 {2} G"
   },
   {
     "namespace": "ICAchievements",
@@ -683,6 +728,11 @@
     "namespace": "ICShop",
     "key": "DialogueEntry",
     "source": "상점 · 구매 / 판매"
+  },
+  {
+    "namespace": "ICDialogue",
+    "key": "Greeting",
+    "source": "안녕하세요. 무슨 일로 오셨나요?"
   },
   {
     "namespace": "ICGift",
@@ -738,6 +788,11 @@
     "namespace": "ICDeath",
     "key": "Quit",
     "source": "그만하기"
+  },
+  {
+    "namespace": "ICCreation",
+    "key": "Controls",
+    "source": "방향키 / WASD / 패드 이동    G · F / 확인 버튼 선택    LB 한·영    RB Shift"
   },
   {
     "namespace": "ICInputHints",
@@ -891,6 +946,11 @@
   },
   {
     "namespace": "ICGuide",
+    "key": "Quick",
+    "source": "화면 아래 퀵슬롯에 소비 아이템을 등록해 두세요. 1·2·3·4키로 사용할 수 있습니다. 인벤토리에서는 아이템을 선택해 사용하거나 퀵슬롯에 등록할 수 있어요."
+  },
+  {
+    "namespace": "ICGuide",
     "key": "PartyTitle",
     "source": "동료와 함께하는 모험"
   },
@@ -913,6 +973,11 @@
     "namespace": "ICGuide",
     "key": "GamepadMove",
     "source": "LS로 이동하고 RS로 주변을 둘러보세요. {0}로 점프하고, {1}는 평상시 달리기·전투 중 회피로 사용합니다."
+  },
+  {
+    "namespace": "ICGuide",
+    "key": "GamepadQuick",
+    "source": "화면 아래 퀵슬롯에 소비 아이템을 등록해 두세요. 방향키 ↑·→·↓·←로 사용할 수 있습니다. 인벤토리에서는 아이템을 선택해 사용하거나 퀵슬롯에 등록할 수 있어요."
   },
   {
     "namespace": "ICGuide",
@@ -1241,6 +1306,11 @@
   },
   {
     "namespace": "ICInventory",
+    "key": "FilterElixir",
+    "source": "분류: 엘릭서"
+  },
+  {
+    "namespace": "ICInventory",
     "key": "FilterMaterial",
     "source": "분류: 재료"
   },
@@ -1346,6 +1416,11 @@
   },
   {
     "namespace": "ICCraft",
+    "key": "Retry",
+    "source": "완료 아이템 다시 받기"
+  },
+  {
+    "namespace": "ICCraft",
     "key": "QueueBack",
     "source": "제작 목록으로"
   },
@@ -1388,6 +1463,11 @@
     "namespace": "ICCraft",
     "key": "CraftRecipes",
     "source": "제작대 · 만들 수 있는 레시피"
+  },
+  {
+    "namespace": "ICCraft",
+    "key": "ExperimentItems",
+    "source": "재료 {0}/5   {1}"
   },
   {
     "namespace": "ICCraft",
@@ -1446,6 +1526,11 @@
   },
   {
     "namespace": "ICEnhance",
+    "key": "PickWeapon",
+    "source": "강화할 무기를 선택하세요. 장착 중인 무기도 강화할 수 있습니다."
+  },
+  {
+    "namespace": "ICEnhance",
     "key": "PickOre",
     "source": "보유한 광석을 선택하세요. 실패해도 표시된 비용은 소모됩니다."
   },
@@ -1468,6 +1553,16 @@
     "namespace": "ICEnhance",
     "key": "NoWeapons",
     "source": "강화할 무기가 없습니다."
+  },
+  {
+    "namespace": "ICEnhance",
+    "key": "OreRow",
+    "source": "{0} · 보유 {1}개 · 소모 {2}개 · 확률 +{3}%"
+  },
+  {
+    "namespace": "ICEnhance",
+    "key": "Offer",
+    "source": "다음 +{0} · 성공 확률 {1}% · {2}G / 보유 {3}G"
   },
   {
     "namespace": "ICEnhance",
@@ -1681,6 +1776,31 @@
   },
   {
     "namespace": "ICMap",
+    "key": "MiniHelp",
+    "source": "M · 전체 지도"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "MiniLegend",
+    "source": "■ 건물  ● NPC  ◆ 적"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "VillageShortcut",
+    "source": "N 지도 · M 워프"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "VillageTitle",
+    "source": "마을 지도"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "VillageDragHelp",
+    "source": "휠: 확대·축소 · 좌클릭 드래그: 이동 · N / Esc: 닫기 · M: 워프  |  {0}배"
+  },
+  {
+    "namespace": "ICMap",
     "key": "WarpListTitle",
     "source": "워프 · 목적지 선택"
   },
@@ -1703,6 +1823,16 @@
     "namespace": "ICMap",
     "key": "LockedVisit",
     "source": "잠김 · 워프돌에서 활성화"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "BuildingMarker",
+    "source": "건물"
+  },
+  {
+    "namespace": "ICMap",
+    "key": "MonsterMarker",
+    "source": "몬스터"
   },
   {
     "namespace": "ICMap",
@@ -2696,8 +2826,63 @@
   },
   {
     "namespace": "ICTreasure",
+    "key": "TypeA",
+    "source": "물자 상자"
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "TypeB",
+    "source": "조합법 상자"
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "TypeC",
+    "source": "드래곤 상자"
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "TypeD",
+    "source": "성장 상자"
+  },
+  {
+    "namespace": "ICTreasure",
     "key": "Open",
     "source": "보물상자 열기"
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "Opened",
+    "source": "열린 보물상자"
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "AlreadyOpened",
+    "source": "이미 연 보물상자예요."
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "Invalid",
+    "source": "상자 ID와 유형, 보상 데이터를 확인하세요."
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "RewardFailed",
+    "source": "보상을 받을 수 없어요. 가방 공간을 확인하세요."
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "NewRecipe",
+    "source": "새 조합법을 배웠어요."
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "KnownRecipe",
+    "source": "이미 알고 있는 조합법이에요. 상자는 도감에 기록했어요."
+  },
+  {
+    "namespace": "ICTreasure",
+    "key": "Collected",
+    "source": "보물상자를 도감에 기록했어요."
   },
   {
     "namespace": "ICWarpStone",
@@ -2886,6 +3071,21 @@
   },
   {
     "namespace": "ICPetBalance",
+    "key": "MON_R01_001",
+    "source": "물리 공격력 +7 · 최대 HP +26"
+  },
+  {
+    "namespace": "ICPetBalance",
+    "key": "MON_R01_002",
+    "source": "마법 공격력 +7 · 최대 MP +9"
+  },
+  {
+    "namespace": "ICPetBalance",
+    "key": "MON_R01_003",
+    "source": "방어력 +4 · 최대 HP +35"
+  },
+  {
+    "namespace": "ICPetBalance",
     "key": "MON_R01_004",
     "source": "물리 공격력 +5 · 치명타 확률 +1%p"
   },
@@ -2918,6 +3118,16 @@
     "namespace": "ICPetBalance",
     "key": "MON_R01_010",
     "source": "마법 공격력 +6 · 최대 HP +29 · 최대 MP +10"
+  },
+  {
+    "namespace": "DT_IC_Monster [948388DF200053A5DF77589F18FBBEB2]",
+    "key": "MON_R01_BOSS_001_PetName",
+    "source": "R01 보스"
+  },
+  {
+    "namespace": "ICPetBalance",
+    "key": "MON_R01_BOSS_001",
+    "source": "물리 공격력 +16 · 마법 공격력 +16 · 방어력 +9 · 최대 HP +68 · 최대 MP +21 · 치명타 확률 +2.3%p"
   },
   {
     "namespace": "DT_IC_FurnitureLoot [ACCF7EDE0B4FC07FE250FBE9A7A23D70]",

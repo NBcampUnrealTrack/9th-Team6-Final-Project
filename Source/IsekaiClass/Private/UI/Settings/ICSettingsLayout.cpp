@@ -11,7 +11,6 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/ScaleBox.h"
-#include "Components/ScaleBoxSlot.h"
 #include "Components/SizeBox.h"
 #include "Components/ScrollBox.h"
 #include "Components/Slider.h"
@@ -20,7 +19,6 @@
 #include "Components/BorderSlot.h"
 #include "Components/ButtonSlot.h"
 #include "Components/Spacer.h"
-#include "Engine/Texture2D.h"
 #include "UI/Framework/ICUITheme.h"
 #define LOCTEXT_NAMESPACE "ICSettings"
 
@@ -101,51 +99,32 @@ namespace
 {
 UTextBlock* SettingsText(UWidgetTree* Tree,FName Name,FText Text,int32 FontSize,FLinearColor Color=FLinearColor(.91f,.93f,.96f))
 {
-    auto* Label=Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),Name);Label->SetText(Text);Label->SetFont(ICFrontendLayout::StoryFont(FontSize,true));Label->SetColorAndOpacity(Color);Label->SetAutoWrapText(true);return Label;
+    auto* Label=Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),Name);Label->SetText(Text);Label->SetFont(ICFrontendLayout::Font(FontSize));Label->SetColorAndOpacity(Color);Label->SetAutoWrapText(true);return Label;
 }
-UButton* SettingsButton(UWidgetTree* Tree,FName Name,FText Text,bool bTab=false)
+UButton* SettingsButton(UWidgetTree* Tree,FName Name,FText Text)
 {
-    auto* Button=Tree->ConstructWidget<UButton>(UButton::StaticClass(),Name);
-    auto Style=Button->GetStyle();
-    if(auto* Texture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorButton.T_IC_WatercolorButton")))
-    {
-        for(auto* Brush:{&Style.Normal,&Style.Hovered,&Style.Pressed,&Style.Disabled})
-        {Brush->SetResourceObject(Texture);Brush->DrawAs=ESlateBrushDrawType::Image;}
-        Style.Normal.TintColor=bTab?FLinearColor(.10f,.14f,.36f,1):FLinearColor(.72f,.74f,.88f,1);Style.Hovered.TintColor=FLinearColor(1,1,1,1);
-        Style.Pressed.TintColor=FLinearColor(.92f,.86f,.72f,1);Style.Disabled.TintColor=FLinearColor(.65f,.65f,.7f,.6f);
-        Button->SetStyle(Style);
-    }
-    auto* Label=SettingsText(Tree,FName(*(Name.ToString()+TEXT("_Label"))),Text,18,bTab?FLinearColor(.99f,.97f,.93f):FLinearColor(.003f,.006f,.025f));Label->SetAutoWrapText(false);Button->AddChild(Label);return Button;
+    auto* Button=Tree->ConstructWidget<UButton>(UButton::StaticClass(),Name);Button->SetBackgroundColor(FLinearColor(.11f,.16f,.23f));
+    auto* Label=SettingsText(Tree,FName(*(Name.ToString()+TEXT("_Label"))),Text,18);Label->SetAutoWrapText(false);Button->AddChild(Label);return Button;
 }
 }
 void ICSettingsLayout::Build(UWidgetTree* Tree)
 {
     auto* Back=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SettingsBackdrop"));
-    if(auto* Texture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_SettingsScenery.T_IC_SettingsScenery")))
-    {FSlateBrush Brush;Brush.SetResourceObject(Texture);Brush.DrawAs=ESlateBrushDrawType::Image;Back->SetBrush(Brush);Back->SetBrushColor(FLinearColor(.65f,.70f,.85f,1.f));}
-    else Back->SetBrushColor(FLinearColor(.24f,.25f,.31f,.97f));
-    Back->SetPadding(FMargin(52,34));Tree->RootWidget=Back;
-    auto* Scale=Tree->ConstructWidget<UScaleBox>();Scale->SetStretch(EStretch::ScaleToFit);Scale->SetStretchDirection(EStretchDirection::DownOnly);Back->SetContent(Scale);
-    auto* Size=Tree->ConstructWidget<USizeBox>();Size->SetWidthOverride(1450);Size->SetHeightOverride(750);
-    auto* ScaleSlot=CastChecked<UScaleBoxSlot>(Scale->SetContent(Size));ScaleSlot->SetHorizontalAlignment(HAlign_Center);ScaleSlot->SetVerticalAlignment(VAlign_Center);
-    auto* Frame=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("WatercolorSettingsFrame"));
-    if(auto* Texture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorSettings.T_IC_WatercolorSettings")))
-    {FSlateBrush Brush;Brush.SetResourceObject(Texture);Brush.DrawAs=ESlateBrushDrawType::Image;Frame->SetBrush(Brush);Frame->SetBrushColor(FLinearColor(.52f,.57f,.80f,1.f));}
-    Frame->SetPadding(FMargin(65,48,65,45));Size->SetContent(Frame);
-    auto* Main=Tree->ConstructWidget<UVerticalBox>();Frame->SetContent(Main);
-    Main->AddChildToVerticalBox(SettingsText(Tree,TEXT("TXT_SettingsTitle"),LOCTEXT("Settings","설정"),38,FLinearColor(1.f,.98f,.92f)))->SetPadding(FMargin(0,0,0,10));
-    Main->AddChildToVerticalBox(SettingsText(Tree,TEXT("TXT_SettingsDescription"),LOCTEXT("Description","당신의 모험에 맞춰 플레이 환경을 조정하세요."),18,FLinearColor(.98f,.97f,.99f)))->SetPadding(FMargin(0,0,0,24));
+    Back->SetBrushColor(FLinearColor(.0024f,.0052f,.011f,.97f));Back->SetPadding(FMargin(52,34));Tree->RootWidget=Back;
+    auto* Scale=Tree->ConstructWidget<UScaleBox>();Back->SetContent(Scale);
+    auto* Size=Tree->ConstructWidget<USizeBox>();Size->SetWidthOverride(1720);Size->SetHeightOverride(960);Scale->SetContent(Size);
+    auto* Main=Tree->ConstructWidget<UVerticalBox>();Size->SetContent(Main);
+    Main->AddChildToVerticalBox(SettingsText(Tree,TEXT("TXT_SettingsTitle"),LOCTEXT("Settings","설정"),34,FLinearColor(.55f,.9f,1.f)))->SetPadding(FMargin(0,0,0,10));
+    Main->AddChildToVerticalBox(SettingsText(Tree,TEXT("TXT_SettingsDescription"),LOCTEXT("Description","당신의 모험에 맞춰 플레이 환경을 조정하세요."),16,FLinearColor(.42f,.58f,.67f)))->SetPadding(FMargin(0,0,0,24));
     auto* Nav=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("SettingsCategories"));Main->AddChildToVerticalBox(Nav)->SetPadding(FMargin(0,0,0,24));
     for(int32 I=0;I<Tabs().Num();++I)
     {
         auto* Height=Tree->ConstructWidget<USizeBox>();Height->SetHeightOverride(58);
-        Height->SetContent(SettingsButton(Tree,FName(*FString::Printf(TEXT("BTN_SettingsTab_%d"),I)),Tabs()[I],true));
+        Height->SetContent(SettingsButton(Tree,FName(*FString::Printf(TEXT("BTN_SettingsTab_%d"),I)),Tabs()[I]));
         auto* TabSlot=Nav->AddChildToHorizontalBox(Height);TabSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));TabSlot->SetPadding(FMargin(0,0,8,0));
     }
     auto* Body=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("SettingsBody"));Main->AddChildToVerticalBox(Body)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    auto* ListPanel=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SettingsListPanel"));ListPanel->SetBrush(ICUITheme::PanelBrush());ListPanel->SetBrushColor(FLinearColor(.94f,.92f,.94f,.96f));ListPanel->SetPadding(FMargin(14));
-    Body->AddChildToHorizontalBox(ListPanel)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    auto* Switcher=Tree->ConstructWidget<UWidgetSwitcher>(UWidgetSwitcher::StaticClass(),TEXT("SettingsTabSwitcher"));ListPanel->SetContent(Switcher);
+    auto* Switcher=Tree->ConstructWidget<UWidgetSwitcher>(UWidgetSwitcher::StaticClass(),TEXT("SettingsTabSwitcher"));Body->AddChildToHorizontalBox(Switcher)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     for(int32 Tab=0;Tab<Tabs().Num();++Tab)
     {
         auto* Scroll=Tree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),FName(*FString::Printf(TEXT("SettingsScroll_%d"),Tab)));
@@ -154,11 +133,11 @@ void ICSettingsLayout::Build(UWidgetTree* Tree)
         for(const auto& Spec:Specs())if(Spec.Tab==Tab)
         {
             auto* Card=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),FName(*(TEXT("ROW_")+Spec.ID.ToString())));
-            Card->SetBrush(ICUITheme::PanelBrush());Card->SetBrushColor(FLinearColor(.90f,.88f,.91f,.95f));Card->SetPadding(FMargin(18,10));
+            Card->SetBrush(ICUITheme::PanelBrush());Card->SetBrushColor(FLinearColor(.107f,.175f,.258f,.18f));Card->SetPadding(FMargin(22,19));
             Content->AddChildToVerticalBox(Card)->SetPadding(FMargin(0,0,22,10));
             auto* Line=Tree->ConstructWidget<UHorizontalBox>();Card->SetContent(Line);
-            auto* Caption=SettingsText(Tree,NAME_None,Spec.Label,20,FLinearColor(.003f,.006f,.025f));Line->AddChildToHorizontalBox(Caption)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-            auto* ControlSize=Tree->ConstructWidget<USizeBox>();ControlSize->SetWidthOverride(270);auto* Placement=Line->AddChildToHorizontalBox(ControlSize);Placement->SetVerticalAlignment(VAlign_Center);Placement->SetPadding(FMargin(18,0,0,0));
+            auto* Caption=SettingsText(Tree,NAME_None,Spec.Label,20);Line->AddChildToHorizontalBox(Caption)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+            auto* ControlSize=Tree->ConstructWidget<USizeBox>();ControlSize->SetWidthOverride(340);auto* Placement=Line->AddChildToHorizontalBox(ControlSize);Placement->SetVerticalAlignment(VAlign_Center);Placement->SetPadding(FMargin(22,0,0,0));
             const FName ControlName(*(FString(TEXT("OPTION_"))+Spec.ID.ToString()));
             if(Spec.Control==EICSettingControl::Toggle)
             {auto* Check=Tree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass(),ControlName);ControlSize->SetContent(Check);}
@@ -166,7 +145,7 @@ void ICSettingsLayout::Build(UWidgetTree* Tree)
             {
                 auto* Choice=Tree->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass(),ControlName);Choice->SetEnableGamepadNavigationMode(true);
                 PRAGMA_DISABLE_DEPRECATION_WARNINGS
-                Choice->Font=ICFrontendLayout::StoryFont(18,true);
+                Choice->Font=ICFrontendLayout::Font(18);
                 PRAGMA_ENABLE_DEPRECATION_WARNINGS
                 for(const auto& Option:Spec.Choices)Choice->AddOption(Option.ToString());ControlSize->SetContent(Choice);
             }
@@ -174,55 +153,39 @@ void ICSettingsLayout::Build(UWidgetTree* Tree)
             {
                 auto* Controls=Tree->ConstructWidget<UHorizontalBox>();ControlSize->SetContent(Controls);
                 auto* Slider=Tree->ConstructWidget<USlider>(USlider::StaticClass(),ControlName);Slider->SetMinValue(Spec.Min);Slider->SetMaxValue(Spec.Max);Slider->SetStepSize(Spec.Step);
-                Slider->SetSliderBarColor(FLinearColor(.10f,.18f,.32f));Slider->SetSliderHandleColor(FLinearColor(.12f,.25f,.52f));Slider->RequiresControllerLock=false;
+                Slider->SetSliderBarColor(FLinearColor(.12f,.25f,.32f));Slider->SetSliderHandleColor(FLinearColor(.38f,.83f,1.f));Slider->RequiresControllerLock=false;
                 Controls->AddChildToHorizontalBox(Slider)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
                 auto* ValueSize=Tree->ConstructWidget<USizeBox>();ValueSize->SetWidthOverride(78);Controls->AddChildToHorizontalBox(ValueSize)->SetPadding(FMargin(16,0,0,0));
-                ValueSize->SetContent(SettingsText(Tree,FName(*(TEXT("VALUE_")+Spec.ID.ToString())),FText::GetEmpty(),18,FLinearColor(.003f,.006f,.025f)));
-            }
-            if(Tab==Tabs().Num()-1&&Spec.ID==TEXT("LanguageIndex"))
-            {
-                auto* CouponRow=SettingsButton(Tree,TEXT("BTN_CouponRow"),LOCTEXT("CouponRedeem","쿠폰 입력"));
-                if(auto* Text=Cast<UTextBlock>(CouponRow->GetContent()))Text->SetJustification(ETextJustify::Left);
-                auto* RowSize=Tree->ConstructWidget<USizeBox>();RowSize->SetHeightOverride(58);RowSize->SetContent(CouponRow);
-                Content->AddChildToVerticalBox(RowSize)->SetPadding(FMargin(0,0,22,8));
+                ValueSize->SetContent(SettingsText(Tree,FName(*(TEXT("VALUE_")+Spec.ID.ToString())),FText::GetEmpty(),18));
             }
         }
         if(Tab==1)
         {
-            Content->AddChildToVerticalBox(SettingsText(Tree,TEXT("TXT_ControllerHelp"),ControllerHelp(1),16,FLinearColor(.003f,.006f,.025f)))->SetPadding(FMargin(4,20,24,20));
-            Content->AddChildToVerticalBox(SettingsText(Tree,NAME_None,LOCTEXT("BindingsTitle","키 변경"),24,FLinearColor(.003f,.006f,.025f)))->SetPadding(FMargin(4,8,24,14));
+            Content->AddChildToVerticalBox(SettingsText(Tree,TEXT("TXT_ControllerHelp"),ControllerHelp(1),16,FLinearColor(.5f,.68f,.76f)))->SetPadding(FMargin(4,20,24,20));
+            Content->AddChildToVerticalBox(SettingsText(Tree,NAME_None,LOCTEXT("BindingsTitle","키 변경"),24))->SetPadding(FMargin(4,8,24,14));
             Content->AddChildToVerticalBox(Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("LIST_KeyBindings")));
         }
     }
     auto* Separator=Tree->ConstructWidget<UBorder>();Separator->SetBrushColor(FLinearColor(.17f,.48f,.58f,.5f));
     auto* Rule=Tree->ConstructWidget<USizeBox>();Rule->SetWidthOverride(1);Rule->SetContent(Separator);Body->AddChildToHorizontalBox(Rule)->SetPadding(FMargin(20,0,40,0));
     auto* HelpWidth=Tree->ConstructWidget<USizeBox>();HelpWidth->SetWidthOverride(530);Body->AddChildToHorizontalBox(HelpWidth);
-    auto* HelpPanel=Tree->ConstructWidget<UBorder>();HelpPanel->SetBrush(ICUITheme::PanelBrush());HelpPanel->SetBrushColor(FLinearColor(.91f,.89f,.92f,.96f));HelpPanel->SetPadding(FMargin(25));HelpWidth->SetContent(HelpPanel);
-    auto* Help=Tree->ConstructWidget<UVerticalBox>();HelpPanel->SetContent(Help);
-    Help->AddChildToVerticalBox(SettingsText(Tree,TEXT("TXT_SelectedSetting"),LOCTEXT("SettingDetail","설정 안내"),29,FLinearColor(.003f,.006f,.025f)))->SetPadding(FMargin(0,8,0,24));
-    auto* Explanation=SettingsText(Tree,TEXT("TXT_SelectedSettingHelp"),LOCTEXT("SelectedHelp","왼쪽에서 항목을 고르면 자세한 설명이 표시됩니다."),20,FLinearColor(.003f,.006f,.025f));Explanation->SetWrapTextAt(480);Help->AddChildToVerticalBox(Explanation);
-    auto* Actions=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("SettingsPrimaryActions"));Help->AddChildToVerticalBox(Actions)->SetPadding(FMargin(0,22,0,18));
-    const FName PrimaryNames[]={TEXT("BTN_Apply"),TEXT("BTN_Reset")};
-    const FText PrimaryLabels[]={LOCTEXT("Apply","적용 · 저장"),LOCTEXT("Reset","기본값")};
-    for(int32 I=0;I<UE_ARRAY_COUNT(PrimaryNames);++I)
-    {
-        auto* ActionSize=Tree->ConstructWidget<USizeBox>();ActionSize->SetHeightOverride(50);ActionSize->SetContent(SettingsButton(Tree,PrimaryNames[I],PrimaryLabels[I]));
-        auto* Slot=Actions->AddChildToHorizontalBox(ActionSize);Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));Slot->SetPadding(FMargin(0,0,10,0));
-    }
+    auto* Help=Tree->ConstructWidget<UVerticalBox>();HelpWidth->SetContent(Help);
+    Help->AddChildToVerticalBox(SettingsText(Tree,TEXT("TXT_SelectedSetting"),LOCTEXT("SettingDetail","설정 안내"),29,FLinearColor(.55f,.9f,1.f)))->SetPadding(FMargin(0,8,0,24));
+    auto* Explanation=SettingsText(Tree,TEXT("TXT_SelectedSettingHelp"),LOCTEXT("SelectedHelp","왼쪽에서 항목을 고르면 자세한 설명이 표시됩니다."),20,FLinearColor(.72f,.82f,.87f));Explanation->SetWrapTextAt(510);Help->AddChildToVerticalBox(Explanation);
+    auto* Space=Tree->ConstructWidget<USpacer>();Help->AddChildToVerticalBox(Space)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     auto* Coupon=Tree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(),TEXT("Edit_Coupon"));
     Coupon->SetHintText(LOCTEXT("CouponHint","쿠폰 코드"));
-    auto CouponStyle=Coupon->GetWidgetStyle();CouponStyle.SetFont(ICFrontendLayout::StoryFont(20,true));CouponStyle.SetForegroundColor(FSlateColor(FLinearColor(.003f,.006f,.025f)));CouponStyle.SetFocusedForegroundColor(FSlateColor(FLinearColor(.003f,.006f,.025f)));Coupon->SetWidgetStyle(CouponStyle);
     Help->AddChildToVerticalBox(Coupon)->SetPadding(FMargin(0,8,0,8));
     Help->AddChildToVerticalBox(SettingsButton(Tree,TEXT("BTN_Coupon"),LOCTEXT("CouponRedeem","쿠폰 입력")));
-    auto* Space=Tree->ConstructWidget<USpacer>();Help->AddChildToVerticalBox(Space)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    Help->AddChildToVerticalBox(SettingsText(Tree,NAME_None,LOCTEXT("NavigationHelp","W / S   항목 이동\nA / D   값 변경\nF / G   선택 · 전환\nESC     돌아가기"),18,FLinearColor(.35f,.7f,.8f)))->SetPadding(FMargin(0,24,0,24));
     Main->AddChildToVerticalBox(SettingsText(Tree,TEXT("TXT_SettingsStatus"),FText::GetEmpty(),16,FLinearColor(.45f,.75f,.85f)))->SetPadding(FMargin(0,18,0,14));
-    auto* FooterPanel=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SettingsFooterPanel"));FooterPanel->SetBrushColor(FLinearColor::Transparent);FooterPanel->SetPadding(FMargin(18,12));FooterPanel->SetHorizontalAlignment(HAlign_Center);Main->AddChildToVerticalBox(FooterPanel);
+    auto* FooterPanel=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SettingsFooterPanel"));FooterPanel->SetBrushColor(FLinearColor(.007f,.045f,.065f));FooterPanel->SetPadding(FMargin(18,12));Main->AddChildToVerticalBox(FooterPanel);
     auto* Footer=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("SettingsFooter"));FooterPanel->SetContent(Footer);
-    const FName Names[]={TEXT("BTN_KeepDisplay"),TEXT("BTN_RevertDisplay"),TEXT("BTN_Unstuck"),TEXT("BTN_Close")};
-    const FText Labels[]={LOCTEXT("Keep","변경 유지"),LOCTEXT("Revert","되돌리기"),ICFrontendLayout::Text(TEXT("Unstuck")),LOCTEXT("Close","닫기")};
+    const FName Names[]={TEXT("BTN_Reset"),TEXT("BTN_Apply"),TEXT("BTN_KeepDisplay"),TEXT("BTN_RevertDisplay"),TEXT("BTN_Unstuck"),TEXT("BTN_Close")};
+    const FText Labels[]={LOCTEXT("Reset","기본값"),LOCTEXT("Apply","적용 · 저장"),LOCTEXT("Keep","변경 유지"),LOCTEXT("Revert","되돌리기"),ICFrontendLayout::Text(TEXT("Unstuck")),LOCTEXT("Close","닫기")};
     for(int32 I=0;I<UE_ARRAY_COUNT(Names);++I)
     {
-        auto* S=Tree->ConstructWidget<USizeBox>();S->SetHeightOverride(48);S->SetWidthOverride(160);
+        auto* S=Tree->ConstructWidget<USizeBox>();S->SetHeightOverride(48);S->SetWidthOverride(I==1?220:160);
         auto* Button=SettingsButton(Tree,Names[I],Labels[I]);S->SetContent(Button);
         if(Names[I]==TEXT("BTN_Unstuck"))
         {
@@ -232,5 +195,6 @@ void ICSettingsLayout::Build(UWidgetTree* Tree)
         Footer->AddChildToHorizontalBox(S)->SetPadding(FMargin(0,0,12,0));
     }
     Main->AddChildToVerticalBox(SettingsText(Tree,TEXT("TXT_SettingsKeys"),LOCTEXT("KeyboardHelpMorpheus","상단: A/D 분류   ·   목록: W/S 이동, A/D 변경   ·   하단: A/D 이동, F 확인"),14,FLinearColor(.38f,.6f,.69f)))->SetPadding(FMargin(0,12,0,0));
+    ICUITheme::Apply(Tree);
 }
 #undef LOCTEXT_NAMESPACE
