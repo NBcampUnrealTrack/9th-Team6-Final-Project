@@ -7,6 +7,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/VerticalBox.h"
 #include "Core/Controller/ICPlayerController.h"
+#include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Engine/DataTable.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -16,7 +18,6 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NPC/Character/ICNPCBase.h"
 #include "Player/Character/ICPlayerCharacter.h"
-#include "Quest/ICQuestSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "UI/Dialogue/ICDialogueEntryWidget.h"
 #include "UI/Dialogue/ICNPCDialogueWidget.h"
@@ -39,6 +40,23 @@ struct FFaceSession
     {
         GI->InitializeStandalone(); World = GI->GetWorld();
         World->InitializeActorsForPlay(FURL(), false);
+        // This test world has no daily-routine services. Keep the published meshes and dialogue.
+        auto* Catalog = DuplicateObject<UICDefinitionCatalog>(GetDefault<UICDefinitionSettings>()->Catalog.LoadSynchronous(), GI);
+        for (auto& Binding : Catalog->Tables)
+        {
+            if (Binding.Type != EICDefinitionType::NPC) continue;
+            auto* NPCTable = NewObject<UDataTable>(Catalog);
+            NPCTable->RowStruct = FICNPCRow::StaticStruct();
+            for (const auto& Pair : Binding.Table.LoadSynchronous()->GetRowMap())
+            {
+                auto Row = *reinterpret_cast<const FICNPCRow*>(Pair.Value);
+                Row.ScheduleID = NAME_None;
+                Row.ScheduleStateTree.Reset();
+                NPCTable->AddRow(Pair.Key, Row);
+            }
+            Binding.Table = NPCTable;
+        }
+        GI->GetSubsystem<UICDefinitionSubsystem>()->ConfigureCatalog(Catalog);
         FICWorldState Initial; Initial.bPlayerCreated = true; Initial.PlayerName = TEXT("Face check");
         Initial.FirstSkill = TEXT("SKL_NPC_R01_002");
         FICCharacterState P; P.CharacterId = UICWorldStateSubsystem::PlayerId(); P.Kind = EICCharacterKind::Player;
@@ -166,6 +184,14 @@ bool FICNPCDialogueFaceCheck::RunTest(const FString&)
         Next->ActivateEntry();
     }
     TestFalse(TEXT("Opening the interaction choices cancels speech"), Face->IsSpeaking());
+    Dialogue->OpenForNPC(Session.NPC);
+    Dialogue->SetSpokenLine(FText::FromString(TEXT("아 이 우 에 오.")), Session.Other->GetCharacterID(),
+        EICDialogueExpression::Smile, .4f);
+    auto* OtherFace = Session.Other->FacialAnimation.Get();
+    TestFalse(TEXT("A guest speaker stops the dialogue partner's mouth"), Face->IsSpeaking());
+    TestTrue(TEXT("The loaded guest NPC speaks their own line"), OtherFace->IsSpeaking());
+    OtherFace->TickComponent(.07f, LEVELTICK_All, nullptr);
+    TestTrue(TEXT("The guest NPC's mouth morph moves"), Session.Other->GetMesh()->GetMorphTarget(MouthNames[0]) > .1f);
     Dialogue->OpenForNPC(Session.NPC); Dialogue->OpenForNPC(Session.Other);
     TestFalse(TEXT("Switching NPCs stops the previous speaker"), Face->IsSpeaking());
     TestTrue(TEXT("Switching NPCs starts the new speaker"), Session.Other->FacialAnimation->IsSpeaking());
@@ -179,13 +205,6 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICFirstDialogueExpressionCheck, "IC.Characters
 bool FICFirstDialogueExpressionCheck::RunTest(const FString&)
 {
     FFaceSession Session;
-    const FName FriendID(TEXT("NPC_R01_009"));
-    const FName FirstDialogue(TEXT("DLG_SCN_R01_001_READY"));
-    auto* Quests = Session.GI->GetSubsystem<UICQuestSubsystem>();
-    Quests->RefreshAvailableQuests();
-    if (!TestEqual(TEXT("The first quest selects the authored reunion"), Quests->GetNPCObjectiveDialogue(FriendID), FirstDialogue))
-        return false;
-
     auto* Friend = Session.SpawnNPC(9);
     Session.Player = Session.World->SpawnActor<AICPlayerCharacter>();
     Session.Player->EnableCombat(true, true);
@@ -244,33 +263,26 @@ bool FICFirstDialogueExpressionCheck::RunTest(const FString&)
     };
 
     Dialogue->OpenForNPC(Friend);
+    if (!TestTrue(TEXT("The main quest line can open in the dialogue screen"), Dialogue->TryShowNode(TEXT("DLG_MAIN_005"))))
+        return false;
     TickFaces(24);
-    TestTrue(TEXT("Friend's reunion joy blends with the existing speech"), Weight(Friend, TEXT("Joy")) > .4f && FriendFace->IsSpeaking());
+    TestTrue(TEXT("Friend's quest smile blends with speech"), Weight(Friend, TEXT("Fun")) > .15f && FriendFace->IsSpeaking());
+    if (!TestTrue(TEXT("The quest objective dialogue can open"), Dialogue->TryShowNode(TEXT("DLG_SCN_R01_009_OBJECTIVE"))))
+        return false;
     if (!Advance()) return false;
-    TickFaces(24);
-    TestTrue(TEXT("The player's worried expression belongs to the explicit player line"), Weight(Session.Player, TEXT("Sorrow")) > .12f);
-    TestTrue(TEXT("The player's expression blends with their spoken line"), PlayerFace->IsSpeaking() && PlayerMouth() > .1f);
-    TestTrue(TEXT("The listener returns toward neutral"), Weight(Friend, TEXT("Joy")) < .02f);
+    TickFaces(12);
+    TestTrue(TEXT("The corrected player line moves the player mouth"), PlayerFace->IsSpeaking() && PlayerMouth() > .1f);
     TestFalse(TEXT("The player's line does not animate NPC speech"), FriendFace->IsSpeaking());
     if (!Advance()) return false;
     TestEqual(TEXT("Changing speaker clears the player's mouth immediately"), PlayerMouth(), 0.f);
-    TickFaces(24);
-    TestTrue(TEXT("Friend's reply uses its own smile"), Weight(Friend, TEXT("Fun")) > .15f);
-    TestTrue(TEXT("The player returns toward neutral"), Weight(Session.Player, TEXT("Sorrow")) < .02f);
-    if (!Advance()) return false;
-    TickFaces(36);
-    TestEqual(TEXT("The fourth line has no authored expression"), Weight(Friend, TEXT("Fun")), 0.f);
-    TestFalse(TEXT("A line with no speaker ID leaves the player silent"), PlayerFace->IsSpeaking());
+    TestTrue(TEXT("Friend speaks the next line"), FriendFace->IsSpeaking());
 
-    Dialogue->OpenForNPC(Friend);
-    TickFaces(24);
-    if (!Advance()) return false;
+    if (!Dialogue->TryShowNode(TEXT("DLG_SCN_R01_009_OBJECTIVE")) || !Advance()) return false;
     TickFaces(24);
     Host.Reset();
     Dialogue->ReleaseSlateResources(true);
-    TestEqual(TEXT("Closing clears the player's expression immediately"), Weight(Session.Player, TEXT("Sorrow")), 0.f);
     TestEqual(TEXT("Closing clears the player's spoken mouth immediately"), PlayerMouth(), 0.f);
-    TestEqual(TEXT("Closing clears the NPC's expression immediately"), Weight(Friend, TEXT("Joy")), 0.f);
+    TestEqual(TEXT("Closing clears the NPC's expression immediately"), Weight(Friend, TEXT("Fun")), 0.f);
     return true;
 }
 

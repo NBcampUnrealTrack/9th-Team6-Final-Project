@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Containers/Ticker.h"
 #include "Data/Rows/NPC/ICDialogueRow.h"
 #include "ICNPCDialogueWidget.generated.h"
 
@@ -35,6 +36,8 @@ protected:
 
 private:
     friend class FICCampaignTextStoryCheck;
+    friend class FICFirstDialogueExpressionCheck;
+    friend class FICNPCDialogueFaceCheck;
     UPROPERTY(meta=(BindWidget))
     TObjectPtr<UTextBlock> SpeakerText;
 
@@ -87,7 +90,8 @@ private:
     bool bUpdatingOptions = false;
     bool bEntryFocusPending = false;
     TWeakObjectPtr<UICDialogueEntryWidget> SelectedEntry;
-    TWeakObjectPtr<UICFacialAnimationComponent> DialoguePlayerFace;
+    TArray<TWeakObjectPtr<UICFacialAnimationComponent>> DialogueFaces;
+    FTSTicker::FDelegateHandle DialogueFaceTicker;
     UPROPERTY(Transient) TObjectPtr<UICNPCGiftWidget> GiftPicker;
     UPROPERTY(Transient) TObjectPtr<ULevelSequencePlayer> CinematicPlayer;
     UPROPERTY(Transient) TObjectPtr<ALevelSequenceActor> CinematicActor;
@@ -104,8 +108,7 @@ private:
 
     void ShowInteractionOptions();
     void ShowInitialDialogue();
-    void SetSpokenLine(const FText& Line, FName SpeakerID,
-        EICDialogueExpression Expression = EICDialogueExpression::Neutral, float Strength = 0.f);
+    void SetSpokenLine(const FText& Line, FName SpeakerID, EICDialogueExpression Expression, float Strength);
     void StopSpeaking();
     void ResetDialogue();
     bool TryShowNode(FName DialogueID, FName NodeID = NAME_None);

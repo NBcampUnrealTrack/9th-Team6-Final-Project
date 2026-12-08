@@ -38,7 +38,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|Quest Guide", meta=(ClampMin="0.1", Units="s"))
     float RepeatInterval = .25f; // Delay after the previous effect has completely disappeared.
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|Quest Guide", meta=(Units="cm"))
+    /** Vertical distance from the ground collision surface to the moving guide. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|Quest Guide", meta=(ClampMin="0", Units="cm"))
     float GuideHeight = 50;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|Quest Guide", meta=(ClampMin="0", Units="cm"))

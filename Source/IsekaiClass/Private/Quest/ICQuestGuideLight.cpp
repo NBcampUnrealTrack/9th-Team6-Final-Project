@@ -2,12 +2,18 @@
 
 #include "Components/SceneComponent.h"
 #include "CollisionQueryParams.h"
-#include "CollisionShape.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraComponent.h"
 #include "Time/ICTimeSubsystem.h"
+
+namespace
+{
+    constexpr double GroundSampleSpacing = 25.;
+    constexpr double MaxGroundStep = 45.;
+}
 
 AICQuestGuideLight::AICQuestGuideLight()
 {
@@ -48,7 +54,7 @@ void AICQuestGuideLight::PlayPath(const TArray<FVector>& Points, float MaxDistan
     }
     if (PathPoints.Num() < 2 || PulseDistance <= UE_KINDA_SMALL_NUMBER) { FinishPlayback(); return; }
     TravelSpeed = Speed;
-    HeightOffset = Height;
+    HeightOffset = FMath::Max(0.f, Height);
     ConformPathToGround(MaxDistance);
     if (PathPoints.Num() < 2 || PulseDistance <= UE_KINDA_SMALL_NUMBER) { FinishPlayback(); return; }
     DistanceRemaining = PulseDistance;
@@ -71,6 +77,20 @@ void AICQuestGuideLight::PlayPath(const TArray<FVector>& Points, float MaxDistan
     SetActorTickEnabled(true);
 }
 
+bool AICQuestGuideLight::FindGround(const FVector& Point, double ProbeUp, double ProbeDown, FVector& GroundPoint) const
+{
+    const UWorld* World = GetWorld();
+    if (!World) return false;
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(QuestGuideGround), false, GetOwner());
+    Query.AddIgnoredActor(this);
+    FHitResult Hit;
+    if (!World->LineTraceSingleByObjectType(Hit, Point + FVector(0, 0, ProbeUp),
+        Point - FVector(0, 0, ProbeDown), FCollisionObjectQueryParams(ECC_WorldStatic), Query)
+        || Hit.ImpactNormal.Z < .45f) return false;
+    GroundPoint = Hit.ImpactPoint;
+    return true;
+}
+
 void AICQuestGuideLight::ConformPathToGround(float MaxDistance)
 {
     UWorld* World = GetWorld();
@@ -79,47 +99,40 @@ void AICQuestGuideLight::ConformPathToGround(float MaxDistance)
     PathPoints.Reset();
     PathDistances.Reset();
     PulseDistance = 0.f;
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(QuestGuideGround), false, GetOwner());
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(QuestGuideObstacle), false, GetOwner());
     Query.AddIgnoredActor(this);
-    FCollisionObjectQueryParams Objects;
-    Objects.AddObjectTypesToQuery(ECC_WorldStatic);
-    // Stay near the selected NavMesh floor; a roof on another storey must not
-    // pull the guide upwards. Elevated step bridges keep their existing height.
-    auto AboveGround = [&](const FVector& Point)
-    {
-        FVector Visual = Point + FVector(0, 0, HeightOffset);
-        FHitResult Ground;
-        if (World->LineTraceSingleByObjectType(Ground,
-            Point + FVector(0, 0, 100), Point - FVector(0, 0, 200), Objects, Query)
-            && Ground.ImpactNormal.Z >= .45f)
-            Visual.Z = FMath::Max(Visual.Z, Ground.ImpactPoint.Z + FMath::Max(20.f, HeightOffset));
-        return Visual;
-    };
-    FVector Previous = AboveGround(Route[0]);
-    PathPoints.Add(Previous - FVector(0, 0, HeightOffset));
+    const FCollisionObjectQueryParams Objects(ECC_WorldStatic);
+    FVector Previous;
+    if (!FindGround(Route[0], 100., 200., Previous)) return;
+    PathPoints.Add(Previous);
     PathDistances.Add(0.f);
     int32 Samples = 0;
     for (int32 Index = 1; Index < Route.Num(); ++Index)
     {
         const double Length = FVector::Distance(Route[Index - 1], Route[Index]);
-        const int32 Steps = FMath::CeilToInt(FMath::Min(512., Length / 25.));
+        const int32 Steps = FMath::CeilToInt(FMath::Min(512., Length / GroundSampleSpacing));
         for (int32 Step = 1; Step <= Steps; ++Step)
         {
             if (++Samples > 512) return;
-            FVector Visual = AboveGround(FMath::Lerp(Route[Index - 1], Route[Index], double(Step) / Steps));
-            const double Distance = FVector::Distance(Previous, Visual);
+            FVector Probe = FMath::Lerp(Route[Index - 1], Route[Index], double(Step) / Steps);
+            // Follow the same surface through slopes and shallow steps as the route height diverges.
+            Probe.Z = Previous.Z;
+            FVector Ground;
+            if (!FindGround(Probe, MaxGroundStep, MaxGroundStep, Ground)) return;
+            const double Distance = FVector::Distance(Previous, Ground);
             if (Distance <= UE_KINDA_SMALL_NUMBER) continue;
             const double Advance = FMath::Min(Distance, double(MaxDistance - PulseDistance));
-            Visual = FMath::Lerp(Previous, Visual, Advance / Distance);
+            Ground = FMath::Lerp(Previous, Ground, Advance / Distance);
             FHitResult Hit;
-            // Check the entire segment as well as its sampled endpoints. If
-            // terrain or a wall still blocks it, stop before drawing through it.
-            if (World->SweepSingleByObjectType(Hit, Previous, Visual, FQuat::Identity,
-                Objects, FCollisionShape::MakeSphere(12.f), Query)) return;
+            // Check above both samples so a step riser or a zero height setting
+            // does not make the floor itself count as a wall.
+            const double TraceZ = FMath::Max(Previous.Z, Ground.Z) + FMath::Max(1.f, HeightOffset);
+            if (World->LineTraceSingleByObjectType(Hit, FVector(Previous.X, Previous.Y, TraceZ),
+                FVector(Ground.X, Ground.Y, TraceZ), Objects, Query)) return;
             PulseDistance += Advance;
-            PathPoints.Add(Visual - FVector(0, 0, HeightOffset));
+            PathPoints.Add(Ground);
             PathDistances.Add(PulseDistance);
-            Previous = Visual;
+            Previous = Ground;
             if (PulseDistance >= MaxDistance - UE_KINDA_SMALL_NUMBER) return;
         }
     }
@@ -183,6 +196,26 @@ void AICQuestGuideLight::FinishPlayback()
     if (bDestroyOnFinish) Destroy();
 }
 
+bool AICQuestGuideLight::IsRouteBehindPawn(const FVector& PawnLocation) const
+{
+    constexpr double PassTolerance = 125.;
+    constexpr double RouteTolerance = 250.;
+    double ClosestDistanceSq = TNumericLimits<double>::Max();
+    double PawnProgress = 0.;
+    for (int32 Index = 1; Index < PathPoints.Num(); ++Index)
+    {
+        const FVector& Start = PathPoints[Index - 1];
+        const FVector Segment = PathPoints[Index] - Start;
+        const double T = FMath::Clamp(FVector::DotProduct(PawnLocation - Start, Segment) / Segment.SizeSquared(), 0., 1.);
+        const double DistanceSq = FVector::DistSquared(PawnLocation, Start + T * Segment);
+        if (DistanceSq >= ClosestDistanceSq) continue;
+        ClosestDistanceSq = DistanceSq;
+        PawnProgress = FMath::Lerp(PathDistances[Index - 1], PathDistances[Index], T);
+    }
+    return ClosestDistanceSq > FMath::Square(RouteTolerance)
+        || PawnProgress > PulseDistance - DistanceRemaining + PassTolerance;
+}
+
 void AICQuestGuideLight::UpdateFade(float DeltaSeconds)
 {
     FadeElapsed += DeltaSeconds;
@@ -199,16 +232,25 @@ void AICQuestGuideLight::Tick(float DeltaSeconds)
     if (!IsPlaying() || !FMath::IsFinite(DeltaSeconds) || DeltaSeconds <= 0) return;
     const UICTimeSubsystem* Time = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICTimeSubsystem>() : nullptr;
     if (Time && !Time->IsRunning()) { FinishPlayback(); return; }
+    if (const APawn* Pawn = Cast<APawn>(GetOwner()); Pawn && IsRouteBehindPawn(Pawn->GetNavAgentLocation()))
+    {
+        FinishPlayback();
+        return;
+    }
     if (bFading) { UpdateFade(DeltaSeconds); return; }
     const float TimeToEnd = DistanceRemaining / TravelSpeed;
     DistanceRemaining = FMath::Max(0.f, DistanceRemaining - TravelSpeed * DeltaSeconds);
-    SetActorLocation(SampleRoute(PulseDistance - DistanceRemaining) + FVector(0, 0, HeightOffset));
     const float Traveled = PulseDistance - DistanceRemaining;
+    const FVector RoutePoint = SampleRoute(Traveled);
+    FVector Ground;
+    // Follow the actual surface between route samples, including step edges.
+    if (!FindGround(RoutePoint, MaxGroundStep, MaxGroundStep, Ground)) { FadeOut(); return; }
+    SetActorLocation(Ground + FVector(0, 0, HeightOffset));
     const float FadeIn = FMath::IsFinite(FadeInDuration) ? FMath::Max(0.f, FadeInDuration) : .12f;
     const float Appearance = FadeIn > 0.f ? FMath::Clamp(Traveled / TravelSpeed / FadeIn, 0.f, 1.f) : 1.f;
     SetVisualOpacity(Appearance * Appearance * (3.f - 2.f * Appearance));
-    FVector Direction = SampleRoute(FMath::Min(PulseDistance, Traveled + 1.f)) - SampleRoute(Traveled);
-    if (Direction.IsNearlyZero()) Direction = SampleRoute(Traveled) - SampleRoute(FMath::Max(0.f, Traveled - 1.f));
+    FVector Direction = SampleRoute(FMath::Min(PulseDistance, Traveled + 1.f)) - RoutePoint;
+    if (Direction.IsNearlyZero()) Direction = RoutePoint - SampleRoute(FMath::Max(0.f, Traveled - 1.f));
     if (!Direction.IsNearlyZero()) SetActorRotation(Direction.Rotation());
     if (DistanceRemaining <= UE_KINDA_SMALL_NUMBER)
     {

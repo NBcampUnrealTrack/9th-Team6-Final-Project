@@ -23,6 +23,20 @@
 
 namespace
 {
+    UBoxComponent* AddGuideFloor(UWorld& World)
+    {
+        AActor* Floor = World.SpawnActor<AActor>();
+        UBoxComponent* Box = NewObject<UBoxComponent>(Floor);
+        Floor->SetRootComponent(Box);
+        Box->SetBoxExtent(FVector(2000, 1000, 50));
+        Box->SetCollisionObjectType(ECC_WorldStatic);
+        Box->SetCollisionResponseToAllChannels(ECR_Block);
+        Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Box->RegisterComponent();
+        Floor->SetActorLocation(FVector(0, 0, -50));
+        return Box;
+    }
+
     // Intentional integration-test fixture; production code uses Blueprint references.
     UClass* LoadGuideFixtureClass()
     {
@@ -38,6 +52,7 @@ bool FICQuestGuidePulseCheck::RunTest(const FString& Parameters)
 {
     UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
     if (!TestNotNull(TEXT("Test world exists"), World)) return false;
+    AddGuideFloor(*World);
     AICQuestGuideLight* Light = World->SpawnActor<AICQuestGuideLight>();
     if (!TestNotNull(TEXT("Guide light spawns"), Light))
     {
@@ -96,6 +111,7 @@ bool FICQuestGuideIndependentPulsesCheck::RunTest(const FString& Parameters)
 {
     UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
     if (!TestNotNull(TEXT("Test world exists"), World)) return false;
+    AddGuideFloor(*World);
     AICQuestGuideLight* First = World->SpawnActor<AICQuestGuideLight>();
     AICQuestGuideLight* Second = World->SpawnActor<AICQuestGuideLight>();
     if (!TestNotNull(TEXT("First pulse spawns"), First) || !TestNotNull(TEXT("Second pulse spawns"), Second))
@@ -197,6 +213,7 @@ bool FICQuestGuideParticleHistoryCheck::RunTest(const FString& Parameters)
     UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
     UClass* GuideClass = LoadGuideFixtureClass();
+    AddGuideFloor(*World);
     AICQuestGuideLight* Light = GuideClass ? World->SpawnActor<AICQuestGuideLight>(GuideClass) : nullptr;
     UNiagaraComponent* Trail = Light ? Cast<UNiagaraComponent>(Light->GetDefaultSubobjectByName(TEXT("TrailEffect"))) : nullptr;
     if (TestNotNull(TEXT("Trail component exists"), Trail))
@@ -298,24 +315,45 @@ bool FICQuestGuideGroundClearanceCheck::RunTest(const FString& Parameters)
 {
     UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
-    AActor* Floor = World->SpawnActor<AActor>();
-    UBoxComponent* Box = NewObject<UBoxComponent>(Floor);
-    Floor->SetRootComponent(Box);
-    Box->SetBoxExtent(FVector(1000, 200, 50));
-    Box->SetCollisionObjectType(ECC_WorldStatic);
-    Box->SetCollisionResponseToAllChannels(ECR_Block);
-    Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-    Box->RegisterComponentWithWorld(World);
+    UBoxComponent* Box = AddGuideFloor(*World);
     AICQuestGuideLight* Light = World->SpawnActor<AICQuestGuideLight>();
+    Box->GetOwner()->SetActorLocation(FVector::ZeroVector);
     Light->PlayPath({FVector::ZeroVector, FVector(500, 0, 0)}, 500, 100, 50, false);
     TestTrue(TEXT("A route below the floor is lifted above the surface"),
-        Light->IsPlaying() && Light->GetActorLocation().Z >= 100.f - .01f);
-    Light->Tick(1.f);
-    TestTrue(TEXT("The head keeps clearance while travelling"), Light->GetActorLocation().Z >= 100.f - .01f);
-    // A tall wall is outside the floor probe's vertical range and must truncate
-    // the route rather than be mistaken for the floor of another storey.
-    Box->SetBoxExtent(FVector(10, 200, 500));
-    Floor->SetActorLocation(FVector(250, 0, 0));
+        Light->IsPlaying() && FMath::IsNearlyEqual(Light->GetActorLocation().Z, 100., .01));
+
+    Box->GetOwner()->SetActorLocation(FVector(0, 0, -50));
+    Light->PlayPath({FVector(0, 0, 120), FVector(500, 0, 120)}, 500, 100, 8, false);
+    TestTrue(TEXT("An elevated route starts at the configured 8 cm above the floor"),
+        Light->IsPlaying() && Light->GetActorLocation().Equals(FVector(0, 0, 8), .01));
+    Light->Tick(1.125f);
+    TestTrue(TEXT("The head keeps the configured clearance between samples"),
+        Light->GetActorLocation().Equals(FVector(112.5, 0, 8), .01));
+
+    Box->SetBoxExtent(FVector(220, 1000, 50));
+    Light->PlayPath({FVector::ZeroVector, FVector(500, 0, 0)}, 500, 100, 0, false);
+    TestTrue(TEXT("A zero offset allows travel directly on the surface"), Light->IsPlaying());
+    Light->Tick(2.2f);
+    TestTrue(TEXT("The guide stops and fades at the edge of the loaded floor"), Light->IsFadingOut()
+        && Light->GetActorLocation().Equals(FVector(200, 0, 0), .01));
+    Box->SetBoxExtent(FVector(2000, 1000, 50));
+
+    UBoxComponent* Step = AddGuideFloor(*World);
+    Step->SetBoxExtent(FVector(500, 200, 10));
+    Step->GetOwner()->SetActorLocation(FVector(610, 0, 10));
+    Light->PlayPath({FVector::ZeroVector, FVector(500, 0, 0)}, 500, 100, 8, false);
+    // Between the samples at X=100 and 125, the floor jumps from Z=0 to Z=20 at X=110.
+    Light->Tick(1.1f);
+    TestTrue(TEXT("Before the step, height is measured from the lower surface"),
+        Light->IsPlaying() && FMath::IsNearlyEqual(Light->GetActorLocation().Z, 8., .01));
+    Light->Tick(.1f);
+    TestTrue(TEXT("After the step, height is measured from the higher surface"),
+        Light->IsPlaying() && FMath::IsNearlyEqual(Light->GetActorLocation().Z, 28., .01));
+    Step->GetOwner()->Destroy();
+
+    UBoxComponent* Wall = AddGuideFloor(*World);
+    Wall->SetBoxExtent(FVector(10, 200, 500));
+    Wall->GetOwner()->SetActorLocation(FVector(250, 0, 0));
     Light->PlayPath({FVector::ZeroVector, FVector(500, 0, 0)}, 500, 100, 50, false);
     Light->Tick(10.f);
     TestTrue(TEXT("Blocked sections never draw a path through the wall"), Light->GetActorLocation().X < 240.f);
@@ -330,7 +368,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICQuestGuideSequentialPulsesCheck, "IC.Runtime
 bool FICQuestGuideSequentialPulsesCheck::RunTest(const FString& Parameters)
 {
     UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    AddGuideFloor(*World);
     APawn* Pawn = World->SpawnActor<APawn>();
+    USceneComponent* PawnRoot = NewObject<USceneComponent>(Pawn);
+    Pawn->SetRootComponent(PawnRoot);
+    PawnRoot->RegisterComponent();
     UICQuestGuideComponent* Guide = NewObject<UICQuestGuideComponent>(Pawn);
     Pawn->AddInstanceComponent(Guide);
     Guide->RegisterComponent();
@@ -348,7 +390,16 @@ bool FICQuestGuideSequentialPulsesCheck::RunTest(const FString& Parameters)
         First->Tick(1.f);
         TestTrue(TEXT("Completed fade releases the active route"), Guide->ActiveLights.IsEmpty());
         Guide->SpawnPulse(*Pawn, Route);
-        TestEqual(TEXT("A new route can start after disappearance"), Guide->ActiveLights.Num(), 1);
+        if (TestEqual(TEXT("A new route can start after disappearance"), Guide->ActiveLights.Num(), 1))
+        {
+            AICQuestGuideLight* Next = Guide->ActiveLights[0];
+            Pawn->SetActorLocation(FVector(50, 0, 0));
+            Next->Tick(.1f);
+            TestTrue(TEXT("The guide tolerates small changes near its head"), Next->IsPlaying());
+            Pawn->SetActorLocation(FVector(400, 0, 0));
+            Next->Tick(.1f);
+            TestTrue(TEXT("The old pulse is removed once the pawn passes it"), Guide->ActiveLights.IsEmpty());
+        }
     }
     World->DestroyWorld(false);
     return !HasAnyErrors();
