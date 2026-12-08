@@ -31,6 +31,7 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Components/WidgetSwitcher.h"
 #include "Components/WidgetSwitcherSlot.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Engine/Texture2D.h"
 
 namespace ICGameplayLayout
@@ -514,22 +515,33 @@ bool Build(UWidgetTree* Tree, FName Kind)
     }
     else if (Kind == TEXT("QuestTracker"))
     {
-        auto* Card = Frame(Tree, TEXT("QuestTrackerCard"));
-        if (auto* Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/HUD/T_IC_HUD_Quest.T_IC_HUD_Quest")))
-        {
-            FSlateBrush Brush; Brush.SetResourceObject(Texture); Brush.DrawAs=ESlateBrushDrawType::Image;
-            Card->SetBrush(Brush); Card->SetBrushColor(FLinearColor(.78f,.82f,.94f)); Card->SetPadding(FMargin(55,25,50,20));
-        }
+        auto* Card = Frame(Tree, TEXT("QuestTrackerCard"), FMargin(62,25,50,15));
+        Card->SetBrush(ICFirefightHUDLayout::WatercolorBrush(TEXT("QuestSwash"), FBox2D({.021f,.174f},{.979f,.835f})));
+        Card->SetBrushColor(FLinearColor::White);
         Tree->RootWidget = Card;
         auto* Content = Tree->ConstructWidget<UVerticalBox>();
         Card->SetContent(Content);
-        auto* Heading=Label(Tree,TEXT("QuestHeading"),ICFrontendLayout::Text(TEXT("Quest")),20);
-        Heading->SetFont(ICFrontendLayout::StoryFont(20,true));Heading->SetShadowColorAndOpacity(FLinearColor(.02f,.03f,.11f,.85f));Heading->SetShadowOffset({1,1});
-        Row(Content,Heading,4);
-        auto* Text = Label(Tree, TEXT("QuestText"), FText::GetEmpty(), 17);
-        Text->SetFont(ICFrontendLayout::StoryFont(17,true));Text->SetShadowColorAndOpacity(FLinearColor(.02f,.03f,.11f,.85f));Text->SetShadowOffset({1,1});
-        Text->SetAutoWrapText(true);
-        Row(Content, Text, 0);
+        const auto TextLine = [&](FName Name, int32 FontSize, bool bTitle)
+        {
+            auto* Line = Tree->ConstructWidget<UHorizontalBox>();
+            auto* Diamond = Label(Tree, NAME_None, FText::AsCultureInvariant(TEXT("◇")), FontSize);
+            Diamond->SetFont(ICFrontendLayout::StoryFont(FontSize, true));
+            Diamond->SetColorAndOpacity(FLinearColor(.98f,.85f,.60f));
+            Line->AddChildToHorizontalBox(Diamond)->SetPadding(FMargin(bTitle?0.f:11.f,0,11,0));
+            auto* Text = Label(Tree, Name, FText::GetEmpty(), FontSize);
+            Text->SetFont(ICFrontendLayout::StoryFont(FontSize,bTitle));
+            Text->SetColorAndOpacity(FLinearColor(1,.97f,.91f));
+            Text->SetShadowColorAndOpacity(FLinearColor(.02f,.03f,.11f,.86f));
+            Text->SetShadowOffset({1,1});
+            Text->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+            Line->AddChildToHorizontalBox(Text)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+            Row(Content,Line,bTitle?5:0);
+        };
+        TextLine(TEXT("QuestHeading"), 22, true);
+        auto* Rule = Frame(Tree, TEXT("QuestTrackerRule"), FMargin(0));
+        Rule->SetBrushColor(FLinearColor(.88f,.77f,.57f,.50f));
+        Row(Content, Size(Tree,Rule,1,1), 3);
+        TextLine(TEXT("QuestText"), 18, false);
     }
     else if (Kind == TEXT("NPCDirectory")) return UICNPCDirectoryWidget::BuildLayout(Tree);
     else if (Kind == TEXT("GameMenu")) GameMenu(Tree);
@@ -543,33 +555,60 @@ bool EnsureAdventureHUD(UWidgetTree* Tree)
     if(!Tree->FindWidget(TEXT("HUD_WatercolorBorder")))
     {
         auto* Border=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("HUD_WatercolorBorder"));
-        Border->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/HUD/T_IC_HUD_Border.T_IC_HUD_Border")));
-        Border->SetVisibility(ESlateVisibility::HitTestInvisible);
         auto* BorderSlot=Canvas->AddChildToCanvas(Border);BorderSlot->SetAnchors(FAnchors(0,0,1,1));
         BorderSlot->SetOffsets(FMargin(0));BorderSlot->SetZOrder(-20);
     }
-    if(auto* Border=Cast<UImage>(Tree->FindWidget(TEXT("HUD_WatercolorBorder"))))
-        Border->SetColorAndOpacity(FLinearColor(.78f,.82f,.94f));
-    if(auto* Navigation=Cast<UBorder>(Tree->FindWidget(TEXT("HUDNavigationPanel"))))
-        Navigation->SetBrushColor(FLinearColor(.04f,.08f,.18f,.12f));
-    if(auto* Clock=Cast<UTextBlock>(Tree->FindWidget(TEXT("TXT_GameClock"))))
-    {Clock->SetShadowColorAndOpacity(FLinearColor(.05f,.06f,.15f,.9f));Clock->SetShadowOffset({1,1});}
-    if(!Tree->FindWidget(TEXT("HUD_MapWatercolorFrame")))
-        if(auto* Map=Tree->FindWidget(TEXT("HUD_Minimap")))
-            if(auto* Holder=Cast<USizeBox>(Map->GetParent()))
+    if (auto* Border = Cast<UImage>(Tree->FindWidget(TEXT("HUD_WatercolorBorder"))))
+    {
+        Border->SetBrush(ICFirefightHUDLayout::WatercolorBrush(TEXT("PetalBorder")));
+        Border->SetColorAndOpacity(FLinearColor(1,1,1,.90f));
+        Border->SetVisibility(ESlateVisibility::HitTestInvisible);
+    }
+    if (auto* Navigation = Cast<UBorder>(Tree->FindWidget(TEXT("HUDNavigationPanel"))))
+    {
+        Navigation->SetBrushColor(FLinearColor::Transparent);
+        Navigation->SetPadding(FMargin(0));
+        Navigation->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+        if (auto* Slot = Cast<UCanvasPanelSlot>(Navigation->Slot))
+        { Slot->SetPosition({18,11}); Slot->SetSize({550,490}); }
+        if (!Tree->FindWidget(TEXT("HUDNavigationCanvas")))
+        {
+            auto* Map = Tree->FindWidget(TEXT("HUD_Minimap"));
+            auto* Clock = Cast<UTextBlock>(Tree->FindWidget(TEXT("TXT_GameClock")));
+            auto* Wash = Cast<UImage>(Tree->FindWidget(TEXT("HUD_MapWatercolorFrame")));
+            if (Map) Map->RemoveFromParent();
+            if (Clock) Clock->RemoveFromParent();
+            if (Wash) Wash->RemoveFromParent();
+            else Wash = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HUD_MapWatercolorFrame"));
+
+            auto* Layout = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HUDNavigationCanvas"));
+            Layout->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+            Navigation->SetContent(Layout);
+            Wash->SetBrush(ICFirefightHUDLayout::WatercolorBrush(TEXT("MapWash")));
+            Wash->SetVisibility(ESlateVisibility::HitTestInvisible);
+            Wash->SetColorAndOpacity(FLinearColor(1,1,1,.94f));
+            Place(Layout,Wash,{0,0},{0,0},{-13,-10},{542,490})->SetZOrder(1);
+            if (Map) Place(Layout,Map,{0,0},{0,0},{47,51},{252,252});
+            if (Clock)
             {
-                Map->RemoveFromParent();
-                auto* Layer=Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(),TEXT("HUD_MapWatercolorLayer"));
-                Holder->SetContent(Layer);
-                auto* MapSlot=Layer->AddChildToOverlay(Map);MapSlot->SetHorizontalAlignment(HAlign_Fill);MapSlot->SetVerticalAlignment(VAlign_Fill);
-                auto* Frame=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("HUD_MapWatercolorFrame"));
-                Frame->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/HUD/T_IC_HUD_Minimap.T_IC_HUD_Minimap")));
-                Frame->SetVisibility(ESlateVisibility::HitTestInvisible);
-                auto* FrameSize=Size(Tree,Frame,400,267);
-                auto* FrameSlot=Layer->AddChildToOverlay(FrameSize);FrameSlot->SetHorizontalAlignment(HAlign_Center);FrameSlot->SetVerticalAlignment(VAlign_Center);
+                Clock->SetFont(ICFrontendLayout::StoryFont(22,true));
+                Clock->SetColorAndOpacity(FLinearColor(1,.96f,.87f));
+                Place(Layout,Clock,{0,0},{0,0},{43,22},{260,35})->SetZOrder(2);
             }
-    if(auto* Frame=Cast<UImage>(Tree->FindWidget(TEXT("HUD_MapWatercolorFrame"))))
-        Frame->SetColorAndOpacity(FLinearColor(.78f,.82f,.94f));
+            auto* Region = Frame(Tree,TEXT("HUD_RegionStrip"),FMargin(14,0));
+            Region->SetVerticalAlignment(VAlign_Center);
+            Region->SetBrush(ICFirefightHUDLayout::WatercolorBrush(TEXT("RegionStrip"), FBox2D({.004f,.377f},{.995f,.632f})));
+            Region->SetBrushColor(FLinearColor::White);
+            Region->SetVisibility(ESlateVisibility::Collapsed);
+            auto* Caption = Label(Tree,TEXT("TXT_HUDRegion"),FText::GetEmpty(),17);
+            Caption->SetFont(ICFrontendLayout::StoryFont(17,true));
+            Caption->SetJustification(ETextJustify::Center);
+            Caption->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+            Caption->SetColorAndOpacity(FLinearColor(.04f,.06f,.13f));
+            Region->SetContent(Caption);
+            Place(Layout,Region,{0,0},{0,0},{54,293},{238,33})->SetZOrder(2);
+        }
+    }
     // Also migrate already-authored HUD instances, without rebuilding their other widgets.
     const auto PositionRight = [Tree](const TCHAR* Name, FVector2D Position, FVector2D Size)
     {
@@ -596,21 +635,17 @@ bool EnsureAdventureHUD(UWidgetTree* Tree)
         auto* MenuHint = Frame(Tree, TEXT("HUD_MenuHint"), FMargin(6));
         MenuHint->SetBrushColor(FLinearColor(.025f, .04f, .08f, .72f));
         MenuHint->SetVisibility(ESlateVisibility::HitTestInvisible);
-        const FText Caption = FText::Format(FText::AsCultureInvariant(TEXT("ESC  ·  {0}")), ICFrontendLayout::Text(TEXT("Menu")));
-        auto* Text = Label(Tree, TEXT("TXT_HUDMenuHint"), Caption, 18);
-        Text->SetJustification(ETextJustify::Center);
-        MenuHint->SetContent(Text);
         Place(Canvas, MenuHint, {1, 0}, {1, 0}, {-24, 35}, {190, 50});
     }
     PositionRight(TEXT("HUD_MenuHint"), {-24, 35}, {190, 50});
-    if(auto* MenuHint=Cast<UBorder>(Tree->FindWidget(TEXT("HUD_MenuHint"))))
-        if(auto* Texture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/HUD/T_IC_HUD_Menu.T_IC_HUD_Menu")))
-        {
-            FSlateBrush Brush;Brush.SetResourceObject(Texture);Brush.DrawAs=ESlateBrushDrawType::Image;
-            MenuHint->SetBrush(Brush);MenuHint->SetBrushColor(FLinearColor(.78f,.82f,.94f));MenuHint->SetPadding(FMargin(6));
-            if(auto* Label=Cast<UTextBlock>(Tree->FindWidget(TEXT("TXT_HUDMenuHint"))))
-                Label->SetColorAndOpacity(FLinearColor(.025f,.04f,.11f));
-        }
+    if (auto* MenuHint = Cast<UBorder>(Tree->FindWidget(TEXT("HUD_MenuHint"))))
+    {
+        MenuHint->ClearChildren();
+        MenuHint->SetBrush(ICFirefightHUDLayout::WatercolorBrush(TEXT("MenuGlyph"), FBox2D({0,.075f},{1,.927f})));
+        MenuHint->SetBrushColor(FLinearColor::White);
+        MenuHint->SetPadding(FMargin(0));
+        MenuHint->SetVisibility(ESlateVisibility::HitTestInvisible);
+    }
     if(!Tree->FindWidget(TEXT("HUD_BossBar")))
     {
         auto* Boss=Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(),TEXT("HUD_BossBar"));
@@ -630,13 +665,12 @@ bool EnsureAdventureHUD(UWidgetTree* Tree)
     if(!Tree->FindWidget(TEXT("HUD_ControlGuide")))ICControlGuide::Build(Tree,Canvas);
     // Existing HUD instances are migrated in place; do not rebuild or remove
     // their runtime bindings when applying the selected legible typeface.
-    for(const auto* Name:{TEXT("TXT_GameClock"),TEXT("TXT_HUDMenuHint"),TEXT("TXT_Hint"),TEXT("TXT_Notice"),TEXT("TXT_HouseBuildHint"),
+    for(const auto* Name:{TEXT("TXT_GameClock"),TEXT("TXT_Hint"),TEXT("TXT_Notice"),TEXT("TXT_HouseBuildHint"),
         TEXT("TXT_BossName"),TEXT("TXT_BossHP"),TEXT("TXT_GuideTitle"),TEXT("TXT_GuideBody"),TEXT("TXT_GuideNext"),TEXT("TextBlock_49")})
         if(auto* Text=Cast<UTextBlock>(Tree->FindWidget(Name)))
         {
             Text->SetFont(ICFrontendLayout::StoryFont(Text->GetFont().Size,true));
-            if(Text->GetFName()!=TEXT("TXT_HUDMenuHint"))
-            {Text->SetShadowColorAndOpacity(FLinearColor(.02f,.03f,.10f,.9f));Text->SetShadowOffset({1,1});}
+            Text->SetShadowColorAndOpacity(FLinearColor(.02f,.03f,.10f,.9f));Text->SetShadowOffset({1,1});
         }
     return true;
 }

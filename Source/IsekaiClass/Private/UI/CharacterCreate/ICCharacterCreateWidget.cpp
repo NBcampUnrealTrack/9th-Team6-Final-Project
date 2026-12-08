@@ -35,22 +35,39 @@ UTextBlock* CreationText(UWidgetTree* Tree,FName Name,FText Value,int32 Size,FLi
     Text->SetFont(ICFrontendLayout::StoryFont(Size,true));Text->SetColorAndOpacity(Color);
     Text->SetVisibility(ESlateVisibility::HitTestInvisible);Text->SetAutoWrapText(true);return Text;
 }
-UImage* CreationImage(UWidgetTree* Tree,FName Name,const TCHAR* Asset)
+UImage* CreationImage(UWidgetTree* Tree, FName Name, const TCHAR* Asset, FBox2D Region = FBox2D(ForceInit))
 {
-    auto* Image=Tree->ConstructWidget<UImage>(UImage::StaticClass(),Name);
-    Image->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,Asset));Image->SetVisibility(ESlateVisibility::HitTestInvisible);return Image;
+    auto* Image = Tree->ConstructWidget<UImage>(UImage::StaticClass(), Name);
+    Image->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr, Asset));
+    if (Region.bIsValid)
+    {
+        FSlateBrush Brush = Image->GetBrush();
+        Brush.SetUVRegion(Region);
+        Image->SetBrush(Brush);
+    }
+    Image->SetVisibility(ESlateVisibility::HitTestInvisible);
+    return Image;
 }
-void CreationButtonBrush(UButton* Button,UTexture2D* Texture)
+void CreationButtonBrush(UButton* Button, UTexture2D* Texture, FBox2D Region = FBox2D(ForceInit))
 {
     if (!Button) return;
     auto Style = Button->GetStyle();
     FSlateBrush Brush;
     Brush.SetResourceObject(Texture);
     Brush.DrawAs = Texture ? ESlateBrushDrawType::Image : ESlateBrushDrawType::NoDrawType;
-    if(Texture && Texture->GetFName()==TEXT("T_IC_CreateOption"))Brush.SetUVRegion(FBox2D(FVector2D(0.f,.17f),FVector2D(1.f,.83f)));
+    if (Region.bIsValid) Brush.SetUVRegion(Region);
     Style.Normal=Style.Hovered=Style.Pressed=Style.Disabled=Brush;
     Style.Hovered.TintColor=FLinearColor(1.f,.95f,.82f);Style.Pressed.TintColor=FLinearColor(.88f,.84f,.94f);
     Style.Disabled.TintColor=FLinearColor(.65f,.65f,.70f,.6f);Style.NormalPadding=Style.PressedPadding=FMargin(0);Button->SetStyle(Style);
+}
+
+void SetAnswerBrush(UButton* Button, UTexture2D* Texture)
+{
+    CreationButtonBrush(Button, Texture, FBox2D({0.f, .17f}, {1.f, .83f}));
+    FButtonStyle Style = Button->GetStyle();
+    Style.Hovered.TintColor = FLinearColor(1.f, .80f, .35f);
+    Style.Pressed.TintColor = FLinearColor(.92f, .63f, .22f);
+    Button->SetStyle(Style);
 }
 }
 
@@ -87,13 +104,32 @@ bool UICCharacterCreateWidget::BuildLayout(UWidgetTree* Tree)
     auto* QuestionArea=Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(),TEXT("QuestionTextArea"));
     QuestionArea->SetVisibility(ESlateVisibility::SelfHitTestInvisible);CreationPlace(Math,QuestionArea,{485,423},{950,154});
     auto* QuestionSlot=QuestionArea->AddChildToOverlay(Question);QuestionSlot->SetHorizontalAlignment(HAlign_Fill);QuestionSlot->SetVerticalAlignment(VAlign_Center);
-    auto* NamePlate=CreationImage(Tree,TEXT("IMG_NamePlate"),TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorButton.T_IC_WatercolorButton"));CreationPlace(Identity,NamePlate,{500,744},{200,80});
-    auto* NameLabel=CreationText(Tree,TEXT("TXT_NameLabel"),ICFrontendLayout::Text(TEXT("Creation_Name")),26,Ink);NameLabel->SetJustification(ETextJustify::Center);
-    CreationPlace(Identity,NameLabel,{530,752},{135,60});
-    auto* Name=Tree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(),TEXT("EDIT_Name"));
-    Name->SetHintText(ICFrontendLayout::Text(TEXT("NameHint")));auto NameStyle=Name->GetWidgetStyle();NameStyle.SetFont(ICFrontendLayout::StoryFont(28,true));
-    NameStyle.SetForegroundColor(FSlateColor(Ink));NameStyle.SetFocusedForegroundColor(FSlateColor(Ink));Name->SetWidgetStyle(NameStyle);
-    CreationPlace(Identity,Name,{710,752},{665,72});
+    const FLinearColor LabelInk = FLinearColor::FromSRGBColor(FColor(76, 83, 126));
+    auto* NamePlate = CreationImage(Tree, TEXT("IMG_NamePlate"),
+        TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateNamePlate.T_IC_CreateNamePlate"),
+        FBox2D({.077f, .093f}, {.906f, .850f}));
+    CreationPlace(Identity, NamePlate, {489, 738}, {204, 84});
+    auto* NameLabel = CreationText(Tree, TEXT("TXT_NameLabel"), ICFrontendLayout::Text(TEXT("Creation_Name")), 31, LabelInk);
+    NameLabel->SetJustification(ETextJustify::Center);
+    NameLabel->SetAutoWrapText(false);
+    CreationPlace(Identity, NameLabel, {516, 752}, {152, 48});
+
+    const FVector2D NamePosition(709, 740), NameSize(690, 82);
+    auto* NameFrame = CreationImage(Tree, TEXT("IMG_NameFrame"),
+        TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateNameFrame.T_IC_CreateNameFrame"),
+        FBox2D({.018f, .329f}, {.983f, .673f}));
+    CreationPlace(Identity, NameFrame, NamePosition, NameSize);
+    auto* Name = Tree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("EDIT_Name"));
+    Name->SetHintText(ICFrontendLayout::Text(TEXT("NameHint")));
+    FSlateBrush TransparentBackground;
+    TransparentBackground.DrawAs = ESlateBrushDrawType::NoDrawType;
+    auto NameStyle = Name->GetWidgetStyle();
+    NameStyle.SetBackgroundImageNormal(TransparentBackground).SetBackgroundImageHovered(TransparentBackground)
+        .SetBackgroundImageFocused(TransparentBackground).SetBackgroundImageReadOnly(TransparentBackground);
+    NameStyle.SetPadding(FMargin(29, 0, 70, 0)).SetFont(ICFrontendLayout::StoryFont(34, true))
+        .SetForegroundColor(LabelInk).SetFocusedForegroundColor(LabelInk);
+    Name->SetWidgetStyle(NameStyle);
+    CreationPlace(Identity, Name, NamePosition, NameSize);
 
     const TCHAR* Portraits[] = {
         TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreatePlayerMale.T_IC_CreatePlayerMale"),
@@ -105,13 +141,13 @@ bool UICCharacterCreateWidget::BuildLayout(UWidgetTree* Tree)
         auto* Button = Tree->ConstructWidget<UButton>(UButton::StaticClass(), FName(*FString::Printf(TEXT("BTN_Gender%d"), Index)));
         CreationButtonBrush(Button, LoadObject<UTexture2D>(nullptr, Portraits[Index]));
         auto* Caption = CreationText(Tree, FName(*FString::Printf(TEXT("TXT_Gender%d"), Index)),
-            ICFrontendLayout::Text(Index == 0 ? TEXT("Male") : TEXT("Female")), 27, Ink);
+            ICFrontendLayout::Text(Index == 0 ? TEXT("Creation_MaleShort") : TEXT("Creation_FemaleShort")), 32, LabelInk);
         Caption->SetAutoWrapText(false);
         Caption->SetJustification(ETextJustify::Center);
         auto* CaptionSlot = CastChecked<UButtonSlot>(Button->SetContent(Caption));
         CaptionSlot->SetHorizontalAlignment(HAlign_Fill);
         CaptionSlot->SetVerticalAlignment(VAlign_Bottom);
-        CaptionSlot->SetPadding(FMargin(20, 0, 20, 55));
+        CaptionSlot->SetPadding(FMargin(20, 0, 20, 31));
         CreationPlace(Identity, Button, Position, {315, 410});
 
         auto* Highlight = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), FName(*FString::Printf(TEXT("GenderSelected%d"), Index)));
@@ -121,21 +157,15 @@ bool UICCharacterCreateWidget::BuildLayout(UWidgetTree* Tree)
             TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateSelected.T_IC_CreateSelected"));
         CreationPlace(Highlight, Frame, {-16, -17}, {347, 448});
         auto* Badge = CreationImage(Tree, FName(*FString::Printf(TEXT("IMG_GenderCheck%d"), Index)),
-            TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_TitleBadge.T_IC_TitleBadge"));
-        CreationPlace(Highlight, Badge, {125, 370}, {65, 65});
-        auto* Check = CreationText(Tree, FName(*FString::Printf(TEXT("TXT_GenderCheck%d"), Index)),
-            FText::AsCultureInvariant(TEXT("\u2713")), 32, Ivory);
-        Check->SetFont(ICFrontendLayout::Font(32, true));
-        Check->SetJustification(ETextJustify::Center);
-        Check->SetShadowColorAndOpacity(FLinearColor(.02f, .025f, .10f));
-        Check->SetShadowOffset({1, 2});
-        CreationPlace(Highlight, Check, {125, 382}, {65, 45});
+            TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateGenderCheck.T_IC_CreateGenderCheck"),
+            FBox2D({.063f, .068f}, {.922f, .927f}));
+        CreationPlace(Highlight, Badge, {116, 359}, {83, 83});
     }
     auto* OptionTexture = LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateOption.T_IC_CreateOption"));
     for (int32 Index = 0; Index < 4; ++Index)
     {
         auto* Button = Tree->ConstructWidget<UButton>(UButton::StaticClass(), FName(*FString::Printf(TEXT("BTN_Choice%d"), Index)));
-        CreationButtonBrush(Button, OptionTexture);
+        SetAnswerBrush(Button, OptionTexture);
         auto* Caption = CreationText(Tree, FName(*FString::Printf(TEXT("TXT_Choice%d"), Index)), FText::GetEmpty(), 27, Ink);
         Caption->SetAutoWrapText(false);
         auto* CaptionSlot = CastChecked<UButtonSlot>(Button->SetContent(Caption));
@@ -158,10 +188,17 @@ bool UICCharacterCreateWidget::BuildLayout(UWidgetTree* Tree)
     Help->SetVisibility(ESlateVisibility::Collapsed);CreationPlace(Identity,Help,{470,723},{990,24});
     auto* Error=CreationText(Tree,TEXT("TXT_Error"),FText::GetEmpty(),17,FLinearColor(.6f,.08f,.12f));Error->SetVisibility(ESlateVisibility::Collapsed);CreationPlace(Canvas,Error,{520,825},{880,35});
     auto* Next=Tree->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("BTN_Next"));
-    auto* NextCaption=CreationText(Tree,TEXT("BTN_Next_Text"),ICFrontendLayout::Text(TEXT("Next")),27,Ink);NextCaption->SetJustification(ETextJustify::Center);
-    auto* NextSlot=CastChecked<UButtonSlot>(Next->SetContent(NextCaption));NextSlot->SetHorizontalAlignment(HAlign_Fill);NextSlot->SetVerticalAlignment(VAlign_Center);
-    CreationButtonBrush(Next,LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorButton.T_IC_WatercolorButton")));
-    CreationPlace(Identity,Next,{805,862},{310,88});
+    auto* NextCaption = CreationText(Tree, TEXT("BTN_Next_Text"), ICFrontendLayout::Text(TEXT("Next")), 35, LabelInk);
+    NextCaption->SetJustification(ETextJustify::Center);
+    NextCaption->SetAutoWrapText(false);
+    auto* NextSlot = CastChecked<UButtonSlot>(Next->SetContent(NextCaption));
+    NextSlot->SetHorizontalAlignment(HAlign_Fill);
+    NextSlot->SetVerticalAlignment(VAlign_Center);
+    NextSlot->SetPadding(FMargin(0, 0, 20, 2));
+    CreationButtonBrush(Next, LoadObject<UTexture2D>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateNextButton.T_IC_CreateNextButton")),
+        FBox2D({.021f, .184f}, {.979f, .811f}));
+    CreationPlace(Identity, Next, {787, 860}, {346, 88});
     ApplyStepVisuals(Tree,0,INDEX_NONE);return true;
 }
 
@@ -182,7 +219,7 @@ void UICCharacterCreateWidget::ApplyStepVisuals(UWidgetTree* Tree,int32 InStep,i
         if (auto* Highlight = Tree->FindWidget(FName(*FString::Printf(TEXT("GenderSelected%d"), Index))))
             Highlight->SetVisibility(bGender && Gender == Index ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
         if (auto* Button = Cast<UButton>(Tree->FindWidget(FName(*FString::Printf(TEXT("BTN_Gender%d"), Index)))))
-            Button->SetBackgroundColor(bGender && Gender == 1 - Index ? FLinearColor(.64f, .66f, .73f) : FLinearColor::White);
+            Button->SetBackgroundColor(bGender && Gender == 1 - Index ? FLinearColor(.88f, .88f, .94f) : FLinearColor::White);
     }
 }
 void UICCharacterCreateWidget::NativeOnInitialized()
@@ -282,9 +319,16 @@ void UICCharacterCreateWidget::RefreshState()
             Widget->SetVisibility(ESlateVisibility::Collapsed);
     SetText(TEXT("TXT_Question"), ICLocalization::Localize(ICFrontendLayout::Text(*FString::Printf(TEXT("Question%d"), Step + 1))));
     ApplyStepVisuals(WidgetTree,Step,Flow->Answers.Gender);
+    if (Step == 0)
+    {
+        SetText(TEXT("TXT_NameLabel"), ICLocalization::Localize(ICFrontendLayout::Text(TEXT("Creation_Name"))));
+        SetText(TEXT("TXT_Gender0"), ICLocalization::Localize(ICFrontendLayout::Text(TEXT("Creation_MaleShort"))));
+        SetText(TEXT("TXT_Gender1"), ICLocalization::Localize(ICFrontendLayout::Text(TEXT("Creation_FemaleShort"))));
+    }
     if (NameInput)
     {
         NameInput->SetVisibility(Step == 0 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+        NameInput->SetHintText(ICLocalization::Localize(ICFrontendLayout::Text(TEXT("NameHint"))));
         if (Step == 0 && NameInput->GetText().ToString() != Flow->Answers.Name)
             NameInput->SetText(FText::FromString(Flow->Answers.Name));
     }
@@ -305,7 +349,7 @@ void UICCharacterCreateWidget::RefreshState()
         Button->SetIsEnabled(!bStartingNewGame && FICCreationAnswers::IsNameValid(Flow->Answers.Name)
             && Flow->Answers.Gender >= 0 && Flow->Answers.Gender < 2);
         if (auto* Text = Cast<UTextBlock>(Button->GetContent()))
-            Text->SetText(ICFrontendLayout::Text(TEXT("Next")));
+            Text->SetText(ICLocalization::Localize(ICFrontendLayout::Text(TEXT("Next"))));
     }
     SetText(TEXT("TXT_Error"), FText::FromString(Flow->LastError));
     if (auto* Error = GetWidgetFromName(TEXT("TXT_Error")))

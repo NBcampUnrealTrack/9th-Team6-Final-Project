@@ -200,10 +200,9 @@ int32 ICMinimapPaint::Draw(const FGeometry& Geometry, FSlateWindowElementList& E
     const FSlateBrush& White = *FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
 
     FMinimapMesh Frame{Transform, Tint};
-    Frame.Disk(Center + FVector2D(0, 2. * Unit), Width * .492, FColor(4, 9, 13, 170));
-    Frame.Disk(Center, Width * .483, FColor(175, 153, 109));
-    Frame.Disk(Center, Width * .476, FColor(23, 37, 44));
-    Frame.Disk(Center, Width * .418, FColor(105, 132, 133));
+    Frame.Disk(Center + FVector2D(0, Unit), Width * .435, FColor(38, 44, 69, 160));
+    Frame.Disk(Center, Width * .428, FColor(245, 230, 199));
+    Frame.Disk(Center, Width * .415, FColor(152, 136, 111));
     Frame.Disk(Center, Diameter * .5, FColor(14, 26, 33));
     Frame.Submit(Elements, Layer, White);
 

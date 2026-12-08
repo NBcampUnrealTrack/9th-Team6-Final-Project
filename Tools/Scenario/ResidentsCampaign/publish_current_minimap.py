@@ -18,7 +18,7 @@ def main():
    compression_no_alpha=True,mip_gen_settings=u.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,address_x=u.TextureAddress.TA_CLAMP,address_y=u.TextureAddress.TA_CLAMP))
   assert u.EditorAssetLibrary.save_loaded_asset(texture,False)
   x,y=shot['center_cm'];w,h=shot['width_cm'],shot['height_cm']
-  layers.append(dict(MapTexture=texture.get_path_name(),WorldOriginCm=dict(X=x,Y=y),WorldAxisU=dict(X=0,Y=1),WorldAxisV=dict(X=-1,Y=0),
+  layers.append(dict(MapTexture=texture.get_path_name(),RegionID=shot['id'] if shot['id'].startswith('R') else 'None',WorldOriginCm=dict(X=x,Y=y),WorldAxisU=dict(X=0,Y=1),WorldAxisV=dict(X=-1,Y=0),
    MapOriginUV=dict(X=.5,Y=.5),WorldCmPerUV=dict(X=w,Y=h),WorldBoundsMinCm=dict(X=x-h/2,Y=y-w/2),WorldBoundsMaxCm=dict(X=x+h/2,Y=y+w/2)))
  table_path='/Game/IsekaiClass/UI/Map/DT_IC_MinimapLevelMap'
  table=u.load_asset(table_path) if u.EditorAssetLibrary.does_asset_exist(table_path) else None
