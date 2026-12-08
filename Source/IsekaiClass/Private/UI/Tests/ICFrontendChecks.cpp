@@ -78,6 +78,8 @@ bool FICCreationRewardCheck::RunTest(const FString& Parameters)
 #if WITH_EDITOR
 #include "Editor.h"
 #include "FileHelpers.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Tests/AutomationEditorCommon.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "UI/MainMenu/ICMainMenuWidget.h"
@@ -97,6 +99,7 @@ bool FICCreationRewardCheck::RunTest(const FString& Parameters)
 #include "Components/CheckBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
+#include "Components/WidgetSwitcher.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Settings/ICSettingsWidget.h"
 #include "UI/Save/ICSaveLoadWidget.h"
@@ -146,7 +149,7 @@ public:
     {
         if (FPlatformTime::Seconds() - Started > 180)
         {
-            Test->AddError(TEXT("Title-to-play timed out"));
+            Test->AddError(FString::Printf(TEXT("Title-to-play timed out at stage %d"),Stage));
             Cleanup();
             return true;
         }
@@ -282,6 +285,7 @@ public:
                     GI = PC->GetGameInstance();
                     auto* Continue = Cast<UButton>(Menu->GetWidgetFromName(TEXT("BTN_Continue")));
                     Test->TestTrue(TEXT("Continue stays clickable with no save"), Continue && Continue->GetIsEnabled());
+                    Capture(Client, TEXT("00_Title"));
                     if (!Click(Client, Continue)) return false;
                     Test->TestEqual(TEXT("Continue covers the title before checking files"), PC->Menu, FString(TEXT("Loading")));
                     bRequestedEmptyContinue = true;
@@ -309,7 +313,7 @@ public:
             }
             const TCHAR* Actions[] = {TEXT("BTN_Continue"), TEXT("BTN_Start"), TEXT("BTN_SaveList"),
                                       TEXT("BTN_Settings"), TEXT("BTN_Quit")};
-            const TCHAR* Labels[] = {TEXT("이어하기"), TEXT("게임시작"), TEXT("저장목록"),
+            const TCHAR* Labels[] = {TEXT("이어하기"), TEXT("게임시작"), TEXT("불러오기"),
                                      TEXT("설정"), TEXT("그만하기")};
             float PreviousY = -1.f;
             for (int32 I = 0; I < UE_ARRAY_COUNT(Actions); ++I)
@@ -318,10 +322,18 @@ public:
                 Test->TestTrue(TEXT("Every title action is clickable"), Button->GetIsEnabled());
                 Test->TestEqual(TEXT("Title action uses requested label"),
                                 CastChecked<UTextBlock>(Button->GetContent())->GetText().ToString(), FString(Labels[I]));
-                const float Y = Button->GetCachedGeometry().GetAbsolutePosition().Y;
-                Test->TestTrue(TEXT("Title actions follow requested order"), Y > PreviousY);
-                PreviousY = Y;
+                if (I < 3)
+                {
+                    const float Y = Button->GetCachedGeometry().GetAbsolutePosition().Y;
+                    Test->TestTrue(TEXT("Primary title actions follow requested order"), Y > PreviousY);
+                    PreviousY = Y;
+                }
             }
+            const auto SettingsPosition = Menu->GetWidgetFromName(TEXT("BTN_Settings"))->GetCachedGeometry().GetAbsolutePosition();
+            const auto QuitPosition = Menu->GetWidgetFromName(TEXT("BTN_Quit"))->GetCachedGeometry().GetAbsolutePosition();
+            Test->TestTrue(TEXT("Settings is above quit on the right"), SettingsPosition.Y < QuitPosition.Y);
+            Test->TestTrue(TEXT("Settings is right of the primary title actions"), SettingsPosition.X >
+                           Menu->GetWidgetFromName(TEXT("BTN_Start"))->GetCachedGeometry().GetAbsolutePosition().X);
             if (!Click(Client, CastChecked<UButton>(Menu->GetWidgetFromName(TEXT("BTN_SaveList"))))) return false;
             Test->TestEqual(TEXT("Save list opens from title"), PC->Menu, FString(TEXT("Load")));
             PC->CloseSessionMenu();
@@ -378,9 +390,27 @@ public:
             if (FPlatformTime::Seconds() - StageAt < .3) return false;
             auto* Wizard = PC->CharacterCreateScreen.Get();
             if (!Wizard) return false;
+            auto* Next = CastChecked<UButton>(Wizard->GetWidgetFromName(TEXT("BTN_Next")));
+            Test->TestFalse(TEXT("A name alone cannot advance without choosing a gender"), Next->GetIsEnabled());
+            auto* MaleButton = Cast<UButton>(Wizard->GetWidgetFromName(TEXT("BTN_Gender0")));
+            auto* FemaleButton = Cast<UButton>(Wizard->GetWidgetFromName(TEXT("BTN_Gender1")));
+            if (!Test->TestNotNull(TEXT("Male portrait button"), MaleButton) ||
+                !Test->TestNotNull(TEXT("Female portrait button"), FemaleButton))
+            { Cleanup(); return true; }
+            if (!Click(Client, MaleButton)) return false;
+            auto* Male = Wizard->GetWidgetFromName(TEXT("GenderSelected0"));
+            auto* Female = Wizard->GetWidgetFromName(TEXT("GenderSelected1"));
+            if (!Test->TestNotNull(TEXT("Male selection highlight"), Male) ||
+                !Test->TestNotNull(TEXT("Female selection highlight"), Female))
+            { Cleanup(); return true; }
+            Test->TestTrue(TEXT("Selecting male highlights the male portrait"), Male->IsVisible() && !Female->IsVisible());
+            if (!Click(Client, FemaleButton)) return false;
+            Test->TestTrue(TEXT("Selecting female moves the highlight"), Female->IsVisible() && !Male->IsVisible());
+            Test->TestEqual(TEXT("Choosing gender stays on the combined screen"), Wizard->GetStep(), 0);
+            Test->TestTrue(TEXT("Name and gender allow starting questions"), Next->GetIsEnabled());
             Capture(Client, TEXT("01_Name"));
-            if (!Click(Client, CastChecked<UButton>(Wizard->GetWidgetFromName(TEXT("BTN_Next"))))) return false;
-            NextStage(11); return false;
+            if (!Click(Client, Next)) return false;
+            NextStage(12); return false;
         }
         if (Stage >= 16 && Stage <= 18)
         {
@@ -439,10 +469,13 @@ public:
             const int32 Question = Stage - 10;
             if (!Test->TestEqual(TEXT("Question advances exactly once"), Wizard->GetStep(), Question))
             { Cleanup(); return true; }
-            for (const auto* Name : {TEXT("TXT_Step"), TEXT("TXT_Detail"), TEXT("BTN_Back")})
-                Test->TestNull(TEXT("Obsolete progress, hints and back controls removed"), Wizard->GetWidgetFromName(Name));
+            for (const auto* Name : {TEXT("TXT_Detail"), TEXT("BTN_Back")})
+                Test->TestNull(TEXT("Obsolete detail and back controls removed"), Wizard->GetWidgetFromName(Name));
+            auto* Progress=Cast<UTextBlock>(Wizard->GetWidgetFromName(TEXT("TXT_Step")));
+            if(Test->TestNotNull(TEXT("Creation stage caption is present"),Progress))
+                Test->TestEqual(TEXT("Creation stage caption is visible"),Progress->GetVisibility(),ESlateVisibility::HitTestInvisible);
             auto* Prompt = CastChecked<UTextBlock>(Wizard->GetWidgetFromName(TEXT("TXT_Question")));
-            Test->TestTrue(TEXT("Question is a single line"), !Prompt->GetAutoWrapText() && Prompt->GetWrapTextAt() == 0.f);
+            Test->TestEqual(TEXT("Question uses the existing string table"),Prompt->GetText().ToString(),ICFrontendLayout::Text(*FString::Printf(TEXT("Question%d"),Question+1)).ToString());
             Wizard->Back();
             Test->TestEqual(TEXT("Back cannot reverse creation"), Wizard->GetStep(), Question);
             if (Question == 0)
@@ -453,13 +486,17 @@ public:
                 auto* Next = CastChecked<UButton>(Wizard->GetWidgetFromName(TEXT("BTN_Next")));
                 Test->TestTrue(TEXT("Keyboard and mouse entry starts with no virtual keyboard"), Keyboard && !Keyboard->IsVisible());
                 Test->TestFalse(TEXT("Empty name cannot advance"), Next->GetIsEnabled());
-                Test->TestEqual(TEXT("Name button caption"), CastChecked<UTextBlock>(Next->GetContent())->GetText().ToString(), FString(TEXT("이름 설정")));
+                Test->TestEqual(TEXT("Continue button caption"), CastChecked<UTextBlock>(Next->GetContent())->GetText().ToString(), FString(TEXT("다음")));
                 PressKey(EKeys::Gamepad_DPad_Down);
                 NextStage(16);
                 return false;
             }
             else
             {
+                auto* Pages = Cast<UWidgetSwitcher>(Wizard->GetWidgetFromName(TEXT("CreationPages")));
+                if (!Test->TestNotNull(TEXT("Character creation has separate pages"), Pages))
+                { Cleanup(); return true; }
+                Test->TestEqual(TEXT("Only the math page is active while answering"), Pages->GetActiveWidgetIndex(), 1);
                 const int32 Answers[] = {0, 1, 1, 3, 0};
                 const int32 Choice = Answers[Question];
                 for (int32 I = 0; I < (Question == 1 ? 2 : 4); ++I)
@@ -477,7 +514,7 @@ public:
             }
             if (Question == 4)
             {
-                Test->TestTrue(TEXT("Last answer starts the prologue"), !Flow->bPendingNewGame && Flow->Phase == EICGameFlowPhase::Prologue);
+                Test->TestEqual(TEXT("Last answer immediately shows loading"),Flow->Phase,EICGameFlowPhase::Loading);
                 NextStage(1);
             }
             else NextStage(Stage + 1);
@@ -508,9 +545,12 @@ public:
             Test->TestEqual(TEXT("World music resumes from its area rules"), Music->GetCurrentMusicRow(),
                             Music->ResolveMusicRow(PC->GetPawn()->GetActorLocation(), PC->bInCombat));
             Test->TestTrue(TEXT("Finishing the story presents a painted loading screen before travel"),bSawStoryLoading);
-            Test->TestTrue(TEXT("Post-story loading remains visible long enough to read"),StoryLoadingLast-StoryLoadingFirst>=.8);
             Test->TestTrue(TEXT("Loading cover remains after save while the character is prepared"),bSawCharacterPreparation);
-            Test->TestTrue(TEXT("Animation is evaluated before the first world reveal"),bSawPreparedReveal);
+            if (GetDefault<UICGameFlowSettings>()->bUseScenarioPrologue)
+            {
+                Test->TestTrue(TEXT("Post-story loading remains visible long enough to read"),StoryLoadingLast-StoryLoadingFirst>=.8);
+                Test->TestTrue(TEXT("Animation is evaluated before the first world reveal"),bSawPreparedReveal);
+            }
             Capture(Client,bSkipRun?TEXT("Startup_Pose_After_H"):TEXT("Startup_Pose_After_G"));
             Test->TestFalse(TEXT("Title replaced by gameplay map"), PC->IsMainMenuLevel());
             Test->TestEqual(TEXT("Gameplay uses the configured play map"), UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()), GetDefault<UICGameFlowSettings>()->PlayMap.GetLongPackageName());
@@ -581,6 +621,9 @@ public:
             if(auto* Player=Cast<AICPlayerCharacter>(PC->GetPawn()))
                 Test->TestTrue(TEXT("The character movement speed is unlocked"),Player->GetCharacterMovement()->MaxWalkSpeed>0);
             Test->TestFalse(TEXT("Cursor returns to gameplay"), PC->bShowMouseCursor);
+            PressKey(EKeys::N);
+            Test->TestTrue(TEXT("N does not open the retired village map"),PC->Menu.IsEmpty());
+            Capture(Client,TEXT("Gameplay_After_Reveal"));
             Test->TestTrue(TEXT("Initial save loads through save service"), PC->GetSaves()->LoadSlot(0));
             Test->TestEqual(TEXT("Questionnaire retained on load"),
                             PC->GetWorldState()->ExportState().CreationAnswers.Happiness, 0);
@@ -637,17 +680,22 @@ public:
             UICSaveLoadWidget* List = nullptr;
             for (auto* Widget : Widgets)
                 if (auto* Candidate = Cast<UICSaveLoadWidget>(Widget))
-                    if (Candidate->GetParent()) List = Candidate;
+                    if (Candidate->GetParent() || Candidate->IsInViewport()) List = Candidate;
             if (!List) return false;
             Test->TestEqual(TEXT("Title save list stays in load mode"), PC->GetSessionMenu(), FString(TEXT("Load")));
             if (Stage == 31 || Stage == 32)
             {
                 const int32 Slot = Stage == 31 ? 1 : 0;
-                auto* Rows = CastChecked<UVerticalBox>(List->GetWidgetFromName(TEXT("IC_SaveLoad_SlotList")));
+                TArray<UUserWidget*> Rows;
+                UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World,Rows,UICSaveSlotWidget::StaticClass(),false);
                 UICSaveSlotWidget* Row = nullptr;
-                for (int32 I = 0; I < Rows->GetChildrenCount(); ++I)
-                    if (auto* Candidate = Cast<UICSaveSlotWidget>(Rows->GetChildAt(I)))
-                        if (Candidate->GetSlotIndex() == Slot) Row = Candidate;
+                for (auto* Widget : Rows)
+                    if (auto* Candidate=Cast<UICSaveSlotWidget>(Widget); Candidate && Candidate->GetParent()
+                        && Candidate->GetOwningPlayer()==PC && Candidate->GetSlotIndex()==Slot)
+                    {
+                        Row=Candidate;
+                        break;
+                    }
                 if (!Row || !Click(Client, CastChecked<UButton>(Row->GetWidgetFromName(TEXT("IC_SaveSlot_Button"))))) return false;
                 Test->TestEqual(TEXT("Clicking a saved row changes selected load slot"), PC->SelectedLoadSlot, Slot);
             }
@@ -717,7 +765,10 @@ private:
     {
         TArray<FColor> Pixels; FIntVector Size;
         if (!FSlateApplication::Get().TakeScreenshot(Client->GetWindow().ToSharedRef(), Pixels, Size)) return;
-        const FString Folder = FPaths::ProjectSavedDir() / TEXT("CreationMenuReview"); IFileManager::Get().MakeDirectory(*Folder, true);
+        FString Folder;
+        if (!FParse::Value(FCommandLine::Get(), TEXT("-ICFrontendCaptureDir="), Folder))
+            Folder = FPaths::ProjectSavedDir() / TEXT("CreationMenuReview");
+        IFileManager::Get().MakeDirectory(*Folder, true);
         for (auto& Pixel : Pixels) Pixel.A = 255;
         TArray64<uint8> PNG; FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Pixels, PNG);
         FFileHelper::SaveArrayToFile(PNG, *(Folder / Name + TEXT(".png")));
