@@ -1,9 +1,39 @@
 #include "Player/Character/ICCameraSpringArm.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "NPC/Character/ICNPCBase.h"
+#include "World/State/ICWorldStateSubsystem.h"
 
 FVector UICCameraSpringArm::BlendLocations(const FVector& Desired,const FVector& Hit,bool bHit,float DeltaTime)
 {
     const FVector Origin=GetComponentLocation()+TargetOffset;
-    const FVector SafeLocation=bHit?Hit:Desired;
+    FVector SafeLocation=bHit?Hit:Desired;
+    if (bHit)
+    {
+        const UWorld* World = GetWorld();
+        const UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
+        const auto* State = GameInstance ? GameInstance->GetSubsystem<UICWorldStateSubsystem>() : nullptr;
+        if (State)
+        {
+            FCollisionQueryParams Query(SCENE_QUERY_STAT(ICCompanionCameraProbe), false, GetOwner());
+            const FCollisionShape Probe = FCollisionShape::MakeSphere(ProbeSize);
+            SafeLocation = Desired;
+            for (;;)
+            {
+                FHitResult Obstruction;
+                if (!World->SweepSingleByChannel(Obstruction, Origin, Desired, FQuat::Identity, ProbeChannel, Probe, Query))
+                    break;
+                const auto* NPC = Cast<AICNPCBase>(Obstruction.GetActor());
+                const auto* Member = NPC ? State->GetStoredCharacter(NPC->GetCharacterID()) : nullptr;
+                if (!Member || Member->Mode != EICCharacterMode::Companion || Member->PartySlot < 0)
+                {
+                    SafeLocation = Obstruction.Location;
+                    break;
+                }
+                Query.AddIgnoredActor(NPC);
+            }
+        }
+    }
     const FVector Offset=SafeLocation-Origin;
     const float SafeDistance=Offset.Size();
     // Retract immediately for collision; ease only outward, never beyond the safe trace.

@@ -1,5 +1,6 @@
 #include "Core/Flow/ICGameFlowSubsystem.h"
 #include "UI/Framework/ICText.h"
+#include "Quest/ICFinalTrial.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Core/Flow/ICLoadingScreenSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
@@ -63,6 +64,37 @@ FICCreationOptionRow UICGameFlowSubsystem::GetOption(int32 Question, int32 Optio
     return Row ? *Row : FICCreationOptionRow();
 }
 
+int32 UICGameFlowSubsystem::GetCorrectAnswerCount() const
+{
+    if (!Answers.IsComplete()) return INDEX_NONE;
+    const int32 Selected[] = {Answers.Story, Answers.Music, Answers.Happiness};
+    int32 Score = 0;
+    for (int32 I = 0; I < UE_ARRAY_COUNT(Selected); ++I)
+    {
+        const auto* Row = FindOption(I + 2, Selected[I]);
+        if (!Row) return INDEX_NONE;
+        Score += Row->bCorrectAnswer ? 1 : 0;
+    }
+    return Score;
+}
+
+const FICCreationResultRow* UICGameFlowSubsystem::FindStartingResult() const
+{
+    const int32 Score = GetCorrectAnswerCount();
+    if (Score < 0) return nullptr;
+    auto* Self = const_cast<UICGameFlowSubsystem*>(this);
+    if (!Self->Results) Self->Results = GetDefault<UICGameFlowSettings>()->CreationResults.LoadSynchronous();
+    if (!Results || Results->GetRowStruct() != FICCreationResultRow::StaticStruct()) return nullptr;
+    const auto* Row = Results->FindRow<FICCreationResultRow>(FName(*FString::Printf(TEXT("Score%d"), Score)), TEXT("Creation result"), false);
+    return Row && Row->CorrectAnswers == Score && Row->JobIndex >= 0 && Row->JobIndex < 4 ? Row : nullptr;
+}
+
+int32 UICGameFlowSubsystem::GetStartingJob() const
+{
+    const auto* Result = FindStartingResult();
+    return Result ? Result->JobIndex : INDEX_NONE;
+}
+
 void UICGameFlowSubsystem::BeginQuestions()
 {
     CancelPendingTravel();
@@ -82,7 +114,7 @@ bool UICGameFlowSubsystem::BeginNewGame(AICPlayerController* Controller)
 {
     if (!Controller || !Answers.IsComplete() || bPendingNewGame)
         return false;
-    const auto* Reward = FindOption(3, Answers.Music);
+    const auto* Reward = FindStartingResult();
     if (!Reward || Reward->WeaponItemID.IsNone() || Reward->SkillID.IsNone())
     {
         Fail(*ICText::Get(TEXT("Native_7cfd365c9376")).ToString());
@@ -171,6 +203,8 @@ void UICGameFlowSubsystem::Fail(const FString& Reason)
 
 void UICGameFlowSubsystem::ReturnToTitle(AICPlayerController* Controller)
 {
+    if (auto* Trial = GetGameInstance()->GetSubsystem<UICFinalTrialSubsystem>(); Trial && !Trial->CanLeaveSession())
+    { if (Controller) Controller->ShowLocalized(ICText::Get(TEXT("FinalTrialNoSave"))); return; }
     if (!Controller)
         return;
     auto* Saves = GetGameInstance()->GetSubsystem<UICSaveSubsystem>();

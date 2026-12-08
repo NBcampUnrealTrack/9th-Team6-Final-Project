@@ -5,18 +5,25 @@
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/GameInstance.h"
+#include "World/State/ICWorldStateSubsystem.h"
 
 void AICPlayerCharacter::BeginPlay()
 {
     Super::BeginPlay();
     if(GetMesh()->GetSkeletalMeshAsset())RefreshFacialAnimation();
     Inventory->OnChanged.AddUniqueDynamic(this, &ThisClass::WeaponInventoryChanged);
+    if (auto* State = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>() : nullptr)
+        State->OnInventoryChanged.AddUniqueDynamic(this, &ThisClass::RefreshTradePack);
+    RefreshTradePack();
 }
 
 void AICPlayerCharacter::EndPlay(const EEndPlayReason::Type Reason)
 {
     CancelWeaponTransition();
     Inventory->OnChanged.RemoveDynamic(this, &ThisClass::WeaponInventoryChanged);
+    if (auto* State = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>() : nullptr)
+        State->OnInventoryChanged.RemoveDynamic(this, &ThisClass::RefreshTradePack);
     Super::EndPlay(Reason);
 }
 
@@ -31,6 +38,7 @@ void AICPlayerCharacter::RestoreFromWorldState_Implementation(const FICWorldStat
     CancelWeaponTransition();
     Super::RestoreFromWorldState_Implementation(Candidate);
     RefreshWeaponAppearance();
+    RefreshTradePack();
 }
 
 bool AICPlayerCharacter::IsSwitchingWeapon() const

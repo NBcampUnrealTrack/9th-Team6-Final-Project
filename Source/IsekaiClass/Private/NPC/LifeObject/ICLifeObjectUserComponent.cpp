@@ -14,9 +14,11 @@
 #include "Time/ICTimeSubsystem.h"
 #include "SmartObjectSubsystem.h"
 #include "Animation/AnimMontage.h"
+#include "Animation/AnimInstance.h"
 #include "AIController.h"
 #include "GameFramework/Character.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -82,11 +84,34 @@ bool UICLifeObjectUserComponent::ResolveAnchor(FName AnchorID, FTransform& OutTr
     return Spawns && !AnchorID.IsNone() && Spawns->ResolveLoadedAnchor(AnchorID, OutTransform);
 }
 
-double UICLifeObjectUserComponent::GetPlaySecond() const
+double UICLifeObjectUserComponent::GetClockPlaySecond() const
 {
     const UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     if (const UICTimeSubsystem* Time = GI ? GI->GetSubsystem<UICTimeSubsystem>() : nullptr) return Time->GetClock().PlaySecond;
     return GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+}
+
+double UICLifeObjectUserComponent::GetPlaySecond() const
+{
+    return (DialogueStartedAt >= 0.0 ? DialogueStartedAt : GetClockPlaySecond()) - DialogueSeconds;
+}
+
+void UICLifeObjectUserComponent::SetDialoguePaused(bool bPaused)
+{
+    if (bPaused == (DialogueStartedAt >= 0.0)) return;
+    if (bPaused) DialogueStartedAt = GetClockPlaySecond();
+    else
+    {
+        DialogueSeconds += FMath::Max(0.0, GetClockPlaySecond() - DialogueStartedAt);
+        DialogueStartedAt = -1.0;
+    }
+
+    const ACharacter* Character = Cast<ACharacter>(GetOwner());
+    UAnimInstance* Anim = Character ? Character->GetMesh()->GetAnimInstance() : nullptr;
+    UAnimMontage* Montage = PlayingMontage.Get();
+    if (!Anim || !Montage) return;
+    if (bPaused) Anim->Montage_Pause(Montage);
+    else Anim->Montage_Resume(Montage);
 }
 
 void UICLifeObjectUserComponent::Say(const FString& Message, const FColor& /*Color*/) const
@@ -111,7 +136,7 @@ bool UICLifeObjectUserComponent::RefreshRoutine(bool bForce)
     const UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     const UICDefinitionSubsystem* Definitions = GI ? GI->GetSubsystem<UICDefinitionSubsystem>() : nullptr;
     const UICTimeSubsystem* Time = GI ? GI->GetSubsystem<UICTimeSubsystem>() : nullptr;
-    if (NPC && Definitions && Time)
+    if (NPC && Definitions && Time && NPC->IsRoutineUnlocked())
     {
         FICDefinitionResult Result;
         if (const FICScheduleRow* Schedule = Definitions->Find<FICScheduleRow>(NPC->GetNPCDefinition().ScheduleID, Result))
@@ -142,7 +167,7 @@ bool UICLifeObjectUserComponent::RefreshRoutine(bool bForce)
 bool UICLifeObjectUserComponent::ShouldHoldLife() const
 {
     const AICNPCBase* NPC = GetNPC();
-    if (!NPC) return true;
+    if (!NPC || !NPC->IsRoutineUnlocked()) return true;
     if (NPC->IsInteracting()) return true;
     if (const AICAIController* AI = Cast<AICAIController>(NPC->GetController()); AI && AI->IsInteractionHeld()) return true;
     const UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
@@ -234,6 +259,20 @@ bool UICLifeObjectUserComponent::HasClaim() const
     return Claim.IsValid() && ClaimedObject.IsValid() && Life && Life->IsClaimAlive(Claim);
 }
 
+bool UICLifeObjectUserComponent::ClaimHomeFurniture(AICLifeObjectActor& Object)
+{
+    if (HasClaim()) return GetClaimedObject() == &Object;
+    Candidates.Reset();
+    FSmartObjectSlotHandle Slot;
+    for (int32 Index = 0; Object.GetSlotHandle(Index, Slot); ++Index)
+    {
+        auto& Candidate = Candidates.AddDefaulted_GetRef();
+        Candidate.Object = &Object;
+        Candidate.SlotIndex = Index;
+    }
+    return ClaimBestCandidate();
+}
+
 AICLifeObjectActor* UICLifeObjectUserComponent::GetClaimedObject() const
 {
     return ClaimedObject.Get();
@@ -280,6 +319,7 @@ bool UICLifeObjectUserComponent::BeginUse()
         if (UCapsuleComponent* Capsule = Character->GetCapsuleComponent())
         {
             // 의자·침대 메시와 캡슐이 겹쳐도 밀려나지 않게 사용 중에만 서로 무시한다.
+            bPreviouslyIgnoredObject = Capsule->GetMoveIgnoreActors().Contains(Object);
             Capsule->IgnoreActorWhenMoving(Object, true);
             bCollisionIgnored = true;
         }
@@ -302,8 +342,9 @@ void UICLifeObjectUserComponent::EndUse()
     {
         if (ACharacter* Character = Cast<ACharacter>(GetOwner()))
             if (UCapsuleComponent* Capsule = Character->GetCapsuleComponent())
-                if (AICLifeObjectActor* Object = ClaimedObject.Get()) Capsule->IgnoreActorWhenMoving(Object, false);
+                if (AICLifeObjectActor* Object = ClaimedObject.Get()) Capsule->IgnoreActorWhenMoving(Object, bPreviouslyIgnoredObject);
         bCollisionIgnored = false;
+        bPreviouslyIgnoredObject = false;
     }
     if (bRestoreOrientToMovement)
     {
@@ -320,6 +361,13 @@ bool UICLifeObjectUserComponent::PlayPresentation()
     AICLifeObjectActor* Object = ClaimedObject.Get();
     ACharacter* Character = Cast<ACharacter>(GetOwner());
     if (!bUsing || !Object || !Character) return false;
+
+    if (auto* SeatMontage = Object->ResolveSeatMontage(*Character);
+        SeatMontage && Character->PlayAnimMontage(SeatMontage) > 0.f)
+    {
+        PlayingMontage = SeatMontage;
+        return true;
+    }
 
     const FICLifeSlotPresentation* Presentation = Object->FindActorPresentation(ClaimedSlotIndex);
     if (!Presentation)
@@ -338,7 +386,8 @@ bool UICLifeObjectUserComponent::PlayPresentation()
     }
     UAnimMontage* Montage = Presentation->Montage.LoadSynchronous();
     if (!Montage) return false;
-    Character->PlayAnimMontage(Montage, Presentation->PlayRate, Presentation->StartSection);
+    if (Character->PlayAnimMontage(Montage, Presentation->PlayRate, Presentation->StartSection) <= 0.f)
+        return false;
     PlayingMontage = Montage;
     Say(FString::Printf(TEXT("[생활] %s : %s 재생"), *GetUserID().ToString(), *Montage->GetName()), FColor::Green);
     return true;
@@ -353,6 +402,9 @@ void UICLifeObjectUserComponent::StopPresentation()
 
 bool UICLifeObjectUserComponent::IsSleeping() const
 {
+    if (const AICLifeObjectActor* Object = GetClaimedObject(); bUsing && Object &&
+        Object->RegionID == TEXT("PLAYER_HOUSE") && Object->ObjectType == EICLifeObjectType::Bed)
+        return true;
     return GetFallback() == EICLifeFallback::SleepOnFloor && (bUsing || bFloorSleeping);
 }
 

@@ -26,7 +26,14 @@ class ISEKAICLASS_API UICItemUseService : public UBlueprintFunctionLibrary
 {
     GENERATED_BODY()
 public:
+    static double FoodGradePotency(int32 Grade);
+    static FName FoodStatusForGrade(FName Status, int32 Grade);
 
     UFUNCTION(BlueprintCallable,Category="IC|Items")
-    static FICItemUseResult Prepare(UICInventoryComponent* Inventory,UICDefinitionSubsystem* Definitions,FName ItemID,const FICCharacterState& Target);
+    static FICItemUseResult Prepare(UICInventoryComponent* Inventory,UICDefinitionSubsystem* Definitions,FName ItemID,const FICCharacterState& Target,
+        bool bPartyUse = false);
+private:
+    friend class AICGrowthDesk;
+    static FICItemUseResult PrepareAtGrowthDesk(UICInventoryComponent* Inventory,UICDefinitionSubsystem* Definitions,FName ItemID,const FICCharacterState& Target);
+    static FICItemUseResult PrepareInternal(UICInventoryComponent* Inventory,UICDefinitionSubsystem* Definitions,FName ItemID,const FICCharacterState& Target,bool bPartyUse,bool bAtGrowthDesk);
 };

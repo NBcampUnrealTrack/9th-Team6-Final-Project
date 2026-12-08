@@ -1,4 +1,8 @@
-#include "Life/World/ICLifeActor.h"
+﻿#include "Life/World/ICLifeActor.h"
+#include "Life/World/ICFishingCatch.h"
+#include "Life/Production/ICLifeMasterySubsystem.h"
+#include "Life/Production/ICLifeSkillBonuses.h"
+#include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "Life/World/ICLifeTargetSubsystem.h"
 #include "Life/Production/ICGatheringSubsystem.h"
 #include "UI/Life/ICLifeWidgets.h"
@@ -20,6 +24,36 @@
 #include "UI/Framework/ICText.h"
 #include "Data/Text/ICTextLibrary.h"
 #include "Internationalization/StringTable.h"
+#include "Quest/ICQuestSubsystem.h"
+
+namespace
+{
+void ReportCollectedActivity(UGameInstance* GI, const TArray<FICItemAmount>& Items,
+    EICLifeActivity Activity, const FGuid& Receipt)
+{
+    auto* Quests = GI ? GI->GetSubsystem<UICQuestSubsystem>() : nullptr;
+    if (!Quests) return;
+    TMap<FName, int32> Counts;
+    for (const auto& Item : Items) Counts.FindOrAdd(Item.ItemID) += Item.Count;
+    for (const auto& Item : Counts)
+    {
+        const FGuid Event = FGuid::NewDeterministicGuid(Receipt.ToString() + TEXT(":collect:") + Item.Key.ToString());
+        Quests->ReportObjectiveEvent(EICQuestObjectiveType::Collect, Item.Key, Item.Value,
+            Event, Activity, Item.Key, NAME_None, true);
+    }
+}
+
+bool PayLifeAction(UGameInstance* GI,FICWorldState& Next,const FICProductionRow* Production,FName Track,FText& Failure)
+{
+    if(!Production)return false;
+    double Cost=Production->SPCost,Duration=Production->DurationPlaySeconds;
+    if(!FMath::IsFinite(Cost)||Cost<0)return false;
+    if(auto* Mastery=GI->GetSubsystem<UICLifeMasterySubsystem>())Mastery->ConsumeActionBonus(Next,Track,GI->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond,Cost,Duration);
+    auto* Player=Next.Characters.Find(UICWorldStateSubsystem::PlayerId());
+    if(!Player||Player->HP<=0||Player->IsDowned()||Player->SP<Cost){Failure=ICText::Get(TEXT("AtlasLifeNeedSP"));return false;}
+    Player->SP-=Cost;return true;
+}
+}
 
 AICLifeActor::AICLifeActor()
 {
@@ -47,14 +81,14 @@ void AICLifeActor::BeginPlay()
         GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->OnTimeJumped.AddUniqueDynamic(this,&ThisClass::GameTimeJumped);
         GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->OnWorldRestored.AddUniqueDynamic(this,&ThisClass::RefreshLife);
     }
-    RefreshLife();
     LifeLabel->SetVisibility(bShowLifeLabel);
+    RefreshLife();
     if(bShowLifeLabel)
         if(auto* Type=LoadClass<UUserWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_LifeLabel.WBP_IC_LifeLabel_C")))
         {
             LifeLabel->SetWidgetClass(Type);LifeLabel->InitWidget();
             if(auto* Widget=LifeLabel->GetUserWidgetObject())
-                if(auto* Text=Cast<UTextBlock>(Widget->GetWidgetFromName(TEXT("LifeLabelText"))))Text->SetText(InteractionText);
+                if(auto* Text=Cast<UTextBlock>(Widget->GetWidgetFromName(TEXT("LifeLabelText"))))Text->SetText(GetInteractionText());
         }
     GetWorldTimerManager().SetTimer(RefreshTimer,this,&ThisClass::RefreshLife,.25f,true);
 }
@@ -62,6 +96,7 @@ void AICLifeActor::EndPlay(const EEndPlayReason::Type Reason)
 {
     if (auto* Targets=GetWorld()->GetSubsystem<UICLifeTargetSubsystem>()) Targets->Unregister(this);
     GetWorldTimerManager().ClearTimer(RefreshTimer);
+    GetWorldTimerManager().ClearTimer(TreeFallTimer);
     if(GetGameInstance())
     {
         GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->OnTimeJumped.RemoveDynamic(this,&ThisClass::GameTimeJumped);
@@ -84,11 +119,11 @@ int32 AICLifeActor::ResolveGrowthStage(const FICCropRow& Crop,double ElapsedMinu
 int32 AICLifeActor::GetGrowthStage() const
 {
     auto* GI=GetGameInstance();if(!GI||LifeType!=EICDefinitionType::Crop)return INDEX_NONE;
-    const auto World=GI->GetSubsystem<UICWorldStateSubsystem>()->ExportState();const auto* Saved=World.Crops.Find(PointKey());
+    const auto* Saved=GI->GetSubsystem<UICWorldStateSubsystem>()->GetCropAt(PointKey());
     FICDefinitionResult R;const auto* Crop=GI->GetSubsystem<UICDefinitionSubsystem>()->Find<FICCropRow>(DefinitionID,R);
     const double Now=GI->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute;
-    return Saved&&Crop&&Saved->CropID==DefinitionID&&Now>=Saved->RegrowthAtGameMinute
-        ?ResolveGrowthStage(*Crop,Now-FMath::Max(Saved->PlantedAtGameMinute,Saved->RegrowthAtGameMinute)):INDEX_NONE;
+    return Saved&&Crop&&Saved->CropID==DefinitionID
+        ?ResolveGrowthStage(*Crop,Now-Saved->PlantedAtGameMinute):INDEX_NONE;
 }
 bool AICLifeActor::IsHarvestable() const
 {
@@ -99,16 +134,17 @@ bool AICLifeActor::IsHarvestable() const
 bool AICLifeActor::IsResourceAvailable() const
 {
     if(!GetGameInstance()||LifeType!=EICDefinitionType::Resource)return false;
-    const auto Snapshot=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
+    const auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
     const auto Clock=GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock();
-    if(const auto* Ready=Snapshot.ResourceReadyAtGameMinute.Find(PointKey()))return Clock.GameMinute>=*Ready;
-    return Clock.PlaySecond>=Snapshot.ResourceReadyAt.FindRef(PointKey());
+    if(const auto* Ready=State->GetResourceReadyAtGameMinute(PointKey()))return Clock.GameMinute>=*Ready;
+    return Clock.PlaySecond>=State->GetResourceReadyAtPlaySecond(PointKey());
 }
 void AICLifeActor::EnsureNaturalCrop()
 {
-    if(!GetGameInstance()||LifeType!=EICDefinitionType::Crop)return;FICDefinitionResult Result;
+    if(!GetGameInstance()||LifeType!=EICDefinitionType::Crop||bPlantingPlot)return;FICDefinitionResult Result;
     auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();const auto* Crop=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>()->Find<FICCropRow>(DefinitionID,Result);
-    auto Next=State->ExportState();if(bPlantingPlot||!Crop||!Crop->bGrowsNaturally||!Next.bPlayerCreated||Next.Crops.Contains(PointKey()))return;
+    if(!Crop||!Crop->bGrowsNaturally||!State->HasCreatedPlayer()||State->GetCropRecord(PointKey()))return;
+    auto Next=State->ExportState();
     auto& Saved=Next.Crops.Add(PointKey());Saved.CropID=DefinitionID;Saved.OwnerCharacterID=UICWorldStateSubsystem::PlayerId();
     Saved.PlantedAtGameMinute=GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute;
     Saved.HarvestableAtGameMinute=Saved.PlantedAtGameMinute;for(const auto& Stage:Crop->GrowthStages)Saved.HarvestableAtGameMinute+=Stage.DurationGameMinutes;
@@ -119,20 +155,19 @@ FText AICLifeActor::GetInteractionText() const
     if(!GetGameInstance())return Super::GetInteractionText();
     if(LifeType==EICDefinitionType::Resource&&!IsResourceAvailable())
     {
-        const auto Saved=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
+        const auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
         const auto Clock=GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock();
-        if(const auto* Ready=Saved.ResourceReadyAtGameMinute.Find(PointKey()))
+        if(const auto* Ready=State->GetResourceReadyAtGameMinute(PointKey()))
             return ICText::FormatText(TEXT("Life_Regrowing"),InteractionText,FMath::CeilToInt(FMath::Max(0.,*Ready-Clock.GameMinute)));
     }
     if(LifeType==EICDefinitionType::Crop)
     {
-        if(bPlantingPlot){const auto Saved=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();if(!Saved.Crops.Contains(PointKey()))return NSLOCTEXT("ICFarm","EmptyPlot","빈 밭 · 씨앗 심기");}
+        if(!GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->HasCropAt(PointKey()))
+            return bPlantingPlot ? NSLOCTEXT("ICFarm","EmptyPlot","빈 밭 · 씨앗 심기") : FText::GetEmpty();
         FICDefinitionResult R;const auto* Crop=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>()->Find<FICCropRow>(DefinitionID,R);
         const int32 Stage=GetGrowthStage();if(!Crop)return Super::GetInteractionText();
         if(IsHarvestable())return ICText::FormatText(TEXT("Life_HarvestReady"),InteractionText);
         if(Stage>=0)return ICText::FormatText(TEXT("Life_Growing"),InteractionText,Stage+1,Crop->GrowthStages.Num());
-        const auto Saved=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
-        if(const auto* Plot=Saved.Crops.Find(PointKey()))return ICText::FormatText(TEXT("Life_Regrowing"),InteractionText,FMath::CeilToInt(FMath::Max(0.,Plot->RegrowthAtGameMinute-GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute)));
     }
     return Super::GetInteractionText();
 }
@@ -142,20 +177,38 @@ void AICLifeActor::RefreshLife()
     auto* D=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;
     if(LifeType==EICDefinitionType::Crop)
     {
-        if(bPlantingPlot){const auto Saved=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();if(const auto* Crop=Saved.Crops.Find(PointKey()))DefinitionID=Crop->CropID;else DefinitionID=NAME_None;}
+        auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
+        if(bPlantingPlot)
+        {
+            const auto* Saved=State->GetCropAt(PointKey());
+            DefinitionID=Saved ? Saved->CropID : NAME_None;
+        }
         EnsureNaturalCrop();
         const auto* Crop=D->Find<FICCropRow>(DefinitionID,R);const int32 Stage=GetGrowthStage();
         auto* Mesh=Crop&&Crop->GrowthStages.IsValidIndex(Stage)?Crop->GrowthStages[Stage].Mesh.LoadSynchronous():nullptr;
-        const auto Saved=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
-        if(!bPlantingPlot&&Stage==INDEX_NONE&&!Saved.Crops.Contains(PointKey())&&Crop&&!Crop->GrowthStages.IsEmpty()&&(bPreviewUnplantedCrop||Crop->bGrowsNaturally))Mesh=Crop->GrowthStages[0].Mesh.LoadSynchronous();
+        if(!bPlantingPlot&&Stage==INDEX_NONE&&Crop&&!Crop->GrowthStages.IsEmpty()&&(bPreviewUnplantedCrop||Crop->bGrowsNaturally))
+        {
+            if(!State->GetCropRecord(PointKey()))Mesh=Crop->GrowthStages[0].Mesh.LoadSynchronous();
+        }
         if(VisualMesh->GetStaticMesh()!=Mesh)VisualMesh->SetStaticMesh(Mesh);
         if(bPlantingPlot&&Mesh)
-        {const auto Bounds=Mesh->GetBoundingBox();const auto Center=Bounds.GetCenter();const auto Scale=Shape->GetComponentScale();VisualMesh->SetRelativeLocation(FVector(-Center.X/FMath::Max(.01f,Scale.X),-Center.Y/FMath::Max(.01f,Scale.Y),-83.333-Bounds.Min.Z/FMath::Max(.01f,Scale.Z)));}
+        {
+            const double VisualScale = Crop->GrowthStages[Stage].WorldScale;
+            const FBox Bounds = Mesh->GetBoundingBox();
+            const FVector Center = Bounds.GetCenter() * VisualScale;
+            const FVector Scale = Shape->GetComponentScale();
+            VisualMesh->SetWorldScale3D(FVector(VisualScale));
+            VisualMesh->SetRelativeLocation(FVector(-Center.X/FMath::Max(.01,Scale.X),
+                -Center.Y/FMath::Max(.01,Scale.Y),
+                -83.333+(PlantingGroundOffset-Bounds.Min.Z*VisualScale)/FMath::Max(.01,Scale.Z)));
+        }
         VisualMesh->SetVisibility(Mesh!=nullptr);PresentedStage=Stage;
+        LifeLabel->SetVisibility(bShowLifeLabel&&(bPlantingPlot||Mesh!=nullptr));
         if(Crop&&!Crop->NameKey.IsEmpty())InteractionText=FText::FromStringTable(TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Definitions.ST_IC_Definitions"),Crop->NameKey);
     }
     else if(LifeType==EICDefinitionType::Resource)
     {
+        if (GetWorldTimerManager().IsTimerActive(TreeFallTimer)) return;
         const auto* Resource=D->Find<FICResourceRow>(DefinitionID,R);const bool Available=IsResourceAvailable();
         if(Resource)
         {
@@ -166,7 +219,19 @@ void AICLifeActor::RefreshLife()
             if(auto* Material=Resource->MaterialOverride.LoadSynchronous()){VisualMesh->SetMaterial(0,Material);for(int32 I=0;I<OreMesh->GetNumMaterials();++I)OreMesh->SetMaterial(I,Material);}
             if(!Resource->NameKey.IsEmpty())InteractionText=FText::FromStringTable(TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Definitions.ST_IC_Definitions"),Resource->NameKey);
         }
-        VisualMesh->SetVisibility(VisualMesh->GetStaticMesh()!=nullptr);OreMesh->SetVisibility(Available&&OreMesh->GetRestCollection()!=nullptr);
+        else
+        {
+            VisualMesh->SetStaticMesh(nullptr);
+            OreMesh->SetVisibility(false);
+        }
+        VisualMesh->SetVisibility(VisualMesh->GetStaticMesh()!=nullptr);
+        if (bBlocksPawnWhileAvailable)
+        {
+            VisualMesh->SetCollisionProfileName(TEXT("BlockAll"));
+            VisualMesh->SetCollisionEnabled(Available && VisualMesh->GetStaticMesh()
+                ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+        }
+        OreMesh->SetVisibility(Available&&!VisualMesh->GetStaticMesh()&&OreMesh->GetRestCollection()!=nullptr);
     }
     if(auto* Widget=LifeLabel->GetUserWidgetObject())if(auto* Text=Cast<UTextBlock>(Widget->GetWidgetFromName(TEXT("LifeLabelText"))))Text->SetText(GetInteractionText());
 }
@@ -180,7 +245,7 @@ bool AICLifeActor::CanPlantCrop(AICPlayerController* Controller,FName CropID,FTe
     if(!Crop){Failure=NSLOCTEXT("ICFarm","InvalidCrop","심을 작물 정보를 찾을 수 없습니다.");return false;}
     if(!Crop->AllowedPlotAnchorIDs.IsEmpty()&&!Crop->AllowedPlotAnchorIDs.Contains(PointKey()))
     {Failure=NSLOCTEXT("ICFarm","PlotRestricted","이 밭에는 선택한 씨앗을 심을 수 없습니다.");return false;}
-    if(GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState().Crops.Contains(PointKey()))
+    if(GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->HasCropAt(PointKey()))
     {Failure=NSLOCTEXT("ICFarm","PlotOccupied","이미 작물이 심어진 밭입니다.");return false;}
     if(!Controller->GetInventory()||Controller->GetInventory()->CountItem(Crop->SeedItemID)<1)
     {Failure=NSLOCTEXT("ICFarm","NeedSeed","심을 씨앗이 부족합니다.");return false;}
@@ -191,10 +256,12 @@ bool AICLifeActor::Plant(AICPlayerController* Controller)
     FText Failure;if(!CanPlantCrop(Controller,DefinitionID,Failure))return false;
     auto* GI=GetGameInstance();auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();auto* D=GI->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;
     const auto* Crop=D->Find<FICCropRow>(DefinitionID,R);if(!Crop||!State->FlushParticipants())return false;
-    auto Next=State->ExportState();if(Next.Crops.Contains(PointKey()))return false;
+    if(State->HasCropAt(PointKey()))return false;
+    auto Next=State->ExportState();
     auto* Staging=NewObject<UICInventoryComponent>();Staging->BeginStaging(D,Next.Job);
     if(!Staging->ApplySnapshot(Next.Inventory)||!Staging->Consume(Crop->SeedItemID,1))return false;
-    auto& Planted=Next.Crops.Add(PointKey());Planted.CropID=DefinitionID;Planted.OwnerCharacterID=UICWorldStateSubsystem::PlayerId();
+    if(!PayLifeAction(GI,Next,D->Find<FICProductionRow>(Crop->PlantingProductionID,R),TEXT("farm"),Failure))return false;
+    auto& Planted=Next.Crops.Add(PointKey(),FICCropState{});Planted.CropID=DefinitionID;Planted.OwnerCharacterID=UICWorldStateSubsystem::PlayerId();
     Planted.PlantedAtGameMinute=GI->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute;
     Planted.HarvestableAtGameMinute=Planted.PlantedAtGameMinute;
     for(const auto& Stage:Crop->GrowthStages)Planted.HarvestableAtGameMinute+=Stage.DurationGameMinutes;
@@ -204,7 +271,7 @@ bool AICLifeActor::TryInteract_Implementation(AICPlayerController* Controller)
 {
     if(!Controller||!GetGameInstance())return false;
     if(LifeType==EICDefinitionType::FishingPoint)return false; // The controller resolves the aimed landing before starting fishing.
-    if(LifeType==EICDefinitionType::Crop&&bPlantingPlot&&!GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState().Crops.Contains(PointKey()))return UICSeedPickerWidget::Open(Controller,this);
+    if(LifeType==EICDefinitionType::Crop&&bPlantingPlot&&!GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->HasCropAt(PointKey()))return UICSeedPickerWidget::Open(Controller,this);
     return GetGameInstance()->GetSubsystem<UICGatheringSubsystem>()->StartGather(this,Controller);
 }
 namespace
@@ -283,7 +350,7 @@ bool AICLifeActor::ContainsFishingLanding(FVector Point) const
     for(const auto* Surface:Regions)if(InsideFishingSurface(Surface,Point))return true;
     return false;
 }
-bool AICLifeActor::CompletePlayerAction(AICPlayerController* Controller,FName CropToPlant,FText& Failure)
+bool AICLifeActor::CompletePlayerAction(AICPlayerController* Controller,FName CropToPlant,FText& Failure,int32 FarmWorkDay)
 {
     if(!Controller||!GetGameInstance())return false;
     if(LifeType==EICDefinitionType::Resource)return CompleteResourceGather(Controller,Failure);
@@ -294,44 +361,205 @@ bool AICLifeActor::CompletePlayerAction(AICPlayerController* Controller,FName Cr
         if(!Done){RefreshLife();Failure=NSLOCTEXT("ICFarm","PlantFailed","씨앗을 심지 못했습니다. 밭과 씨앗을 확인하고 다시 시도해 주세요.");}
         return Done;
     }
-    if(LifeType==EICDefinitionType::FishingPoint)
+    if (LifeType==EICDefinitionType::FishingPoint)
     {
-        auto* GI=GetGameInstance();auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();auto* D=GI->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;
-        const auto* Point=D->Find<FICFishingPointRow>(DefinitionID,R);if(!Point||!State->FlushParticipants())return false;
-        auto Next=State->ExportState();auto* Inventory=NewObject<UICInventoryComponent>();Inventory->BeginStaging(D,Next.Job);if(!Inventory->ApplySnapshot(Next.Inventory))return false;
-        double Weight=0;for(const auto& Fish:Point->FishSelections)Weight+=FMath::Max(0.,Fish.Weight);if(Weight<=0)return false;
-        const FGuid Receipt=FGuid::NewGuid();FRandomStream Random(GetTypeHash(Receipt));
-        if(Random.FRand()>FMath::Clamp(Point->SuccessChance,0.,1.)){Controller->ShowLocalized(NSLOCTEXT("ICFishing","NoCatch","아무것도 낚지 못했습니다. 다시 시도할 수 있습니다."));return true;}
-        double Choice=Random.FRand()*Weight;const FICFishingSelectionEntry* Selected=nullptr;
-        for(const auto& Fish:Point->FishSelections){Choice-=FMath::Max(0.,Fish.Weight);if(Choice<=0){Selected=&Fish;break;}}
-        if(!Selected)return false;const auto* Fish=D->Find<FICFishRow>(Selected->FishID,R);
-        if(!Fish||Selected->CatchCount<=0||!Inventory->AddItem(Fish->ItemID,Selected->CatchCount,false)){Failure=ICText::Get(TEXT("Life_BagFull"));return false;}
-        Next.Inventory=Inventory->GetSnapshot();if(!State->CommitGameplayTransaction(Next,Receipt))return false;
-        FICItemAmount Reward;Reward.ItemID=Fish->ItemID;Reward.Count=Selected->CatchCount;State->OnItemsReceived.Broadcast({Reward});return true;
+        FICFishingCatch Catch;
+        return SelectFishingCatch(*Controller,Catch) &&
+            (!Catch.Receipt.IsValid() || GrantFishingCatch(Catch,Failure));
     }
     if(LifeType!=EICDefinitionType::Crop)return false;
     auto* GI=GetGameInstance();auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();auto* D=GI->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;
     if(!State->FlushParticipants())return false;auto Next=State->ExportState();TArray<FICItemAmount> Yields;
+    int32 HarvestYieldCount=0;EPlayerItemGrade HarvestGrade=EPlayerItemGrade::Common;
     if(LifeType==EICDefinitionType::Crop)
     {
         if(!Next.Crops.Contains(PointKey()))return false;
         const auto* Crop=D->Find<FICCropRow>(DefinitionID,R);if(!Crop||!IsHarvestable())return false;
-        Yields=Crop->HarvestYields;
-        if(Crop->bGrowsNaturally&&!bPlantingPlot)
+        if(!PayLifeAction(GI,Next,D->Find<FICProductionRow>(Crop->HarvestProductionID,R),TEXT("farm"),Failure))return false;
+        Yields=Crop->HarvestYields;HarvestYieldCount=Yields.Num();
+        if(const auto* SeedDefinition=D->Find<FICItemRow>(Crop->SeedItemID,R)) HarvestGrade=SeedDefinition->DefaultGrade;
+        const float SeedRoll = FMath::FRand();
+        if (!Crop->NextGradeSeedItemID.IsNone() && SeedRoll < Crop->NextGradeSeedChance)
         {
-            auto& Saved=Next.Crops.FindChecked(PointKey());Saved.PlantedAtGameMinute=GI->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute;
-            Saved.RegrowthAtGameMinute=Saved.PlantedAtGameMinute+Crop->RegrowthGameMinutes;
-            Saved.HarvestableAtGameMinute=Saved.RegrowthAtGameMinute;for(const auto& Stage:Crop->GrowthStages)Saved.HarvestableAtGameMinute+=Stage.DurationGameMinutes;
+            FICItemAmount Seed;
+            Seed.ItemID = Crop->NextGradeSeedItemID;
+            Seed.Count = 1;
+            Yields.Add(Seed);
         }
-        else Next.Crops.Remove(PointKey());
+        else if (!Crop->SeedItemID.IsNone() && SeedRoll < Crop->SeedDropChance)
+        {
+            FICItemAmount Seed;
+            Seed.ItemID = Crop->SeedItemID;
+            Seed.Count = 1;
+            Yields.Add(Seed);
+        }
+        if(bPlantingPlot)Next.Crops.Remove(PointKey());
+        else Next.Crops.FindChecked(PointKey()).bHarvested=true;
     }
     else return false;
     auto* Staging=NewObject<UICInventoryComponent>();Staging->BeginStaging(D,Next.Job);
     if(Yields.IsEmpty()||!Staging->ApplySnapshot(Next.Inventory))return false;
-    for(const auto& Item:Yields)if(!Staging->AddItem(Item.ItemID,Item.Count,false))return false;
+    auto* Mastery = GI->GetSubsystem<UICLifeMasterySubsystem>();
+    if (FMath::FRand() < Mastery->Resolve(Next,TEXT("farm")).ExtraYieldChance) ++Yields[0].Count;
+    const int32 HarvestSeedGrade=int32(HarvestGrade);
+    const auto FarmBonus=FICLifeSkillBonuses::Resolve(Next,D,GI->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond);
+    Yields[0].Count+=FarmBonus.BonusYield(TEXT("farm"),FMath::FRand());
+    HarvestGrade=static_cast<EPlayerItemGrade>(FarmBonus.UpgradeGrade(int32(HarvestGrade),TEXT("farm"),FMath::FRand()));
+    for(int32 Index=0;Index<Yields.Num();++Index)
+    {
+        const auto& Item=Yields[Index];const auto* Definition=D->Find<FICItemRow>(Item.ItemID,R);
+        const bool bGradedCrop=Index<HarvestYieldCount && Definition && Definition->Kind==EPlayerItemKind::Material;
+        if(bGradedCrop ? !Staging->AddGradedMaterial(Item.ItemID,Item.Count,HarvestGrade) : !Staging->AddItem(Item.ItemID,Item.Count,false))return false;
+    }
+    FICDefinitionResult XPResult;
+    const auto* CropDefinition=D->Find<FICCropRow>(DefinitionID,XPResult);
+    const auto* HarvestProduction=CropDefinition?D->Find<FICProductionRow>(CropDefinition->HarvestProductionID,XPResult):nullptr;
+    Mastery->Award(Next,TEXT("farm"),HarvestProduction?HarvestProduction->CompletionMasteryXP:0);
+    const FGuid HarvestReceipt=FGuid::NewGuid();
+    FString CropBase=DefinitionID.ToString();if(CropBase.Len()>2&&CropBase[CropBase.Len()-2]=='_')CropBase.LeftChopInline(2);
+    auto HarvestEvent=UICAtlasAchievementLibrary::Make(HarvestReceipt,TEXT("crop_harvested"),FName(*CropBase),CropDefinition?CropDefinition->RegionID:NAME_None,Yields[0].Count,int32(HarvestGrade),GI->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute);
+    HarvestEvent.Values.Add(TEXT("selfPlanted"),bPlantingPlot?TEXT("true"):TEXT("false"));
+    if(FarmWorkDay==INDEX_NONE)UICAtlasAchievementLibrary::Record(Next,HarvestEvent);
+    if(FarmWorkDay==INDEX_NONE&&CropDefinition&&!CropDefinition->NextGradeSeedItemID.IsNone()&&Yields.ContainsByPredicate([&](const FICItemAmount& Y){return Y.ItemID==CropDefinition->NextGradeSeedItemID;}))
+    {HarvestEvent.Event=TEXT("seed_upgraded");HarvestEvent.Values.Add(TEXT("fromGrade"),FString::Chr(TEXT("CBASR")[HarvestSeedGrade]));HarvestEvent.Values.Add(TEXT("toGrade"),FString::Chr(TEXT("CBASR")[FMath::Min(4,HarvestSeedGrade+1)]));UICAtlasAchievementLibrary::Record(Next,HarvestEvent);}
+    if (FarmWorkDay != INDEX_NONE) Next.Codex.FarmLastWorkDay = FarmWorkDay;
     Next.Inventory=Staging->GetSnapshot();const bool Success=State->CommitGameplayTransaction(Next,FGuid::NewGuid());
-    if(Success)State->OnItemsReceived.Broadcast(Yields);
+    if(Success)
+    {
+        State->OnItemsReceived.Broadcast(Yields);
+        ReportCollectedActivity(GI, Yields, EICLifeActivity::Harvesting, HarvestReceipt);
+    }
     RefreshLife();return Success;
+}
+
+bool AICLifeActor::SelectFishingCatch(AICPlayerController& Controller, FICFishingCatch& Catch) const
+{
+    auto* GI=GetGameInstance();
+    auto* Definitions=GI->GetSubsystem<UICDefinitionSubsystem>();
+    FICDefinitionResult Result;
+    const auto* Point=Definitions->Find<FICFishingPointRow>(DefinitionID,Result);
+    if (!Point) return false;
+    Catch={};
+    Catch.WaterID=DefinitionID;
+    const double Minute=GI->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute;
+    Catch.SelectedAtGameMinute=Minute;
+    double Weight=0.;
+    for (const auto& Entry : Point->FishSelections) Weight+=Entry.ActiveWeight(Minute);
+    const FGuid Receipt=FGuid::NewGuid();
+    FRandomStream Random(GetTypeHash(Receipt));
+    if (Weight<=0. || !Point->IsOpen(Minute) || Random.FRand()>FMath::Clamp(Point->SuccessChance,0.,1.))
+    {
+        Controller.ShowLocalized(NSLOCTEXT("ICFishing","NoCatch","아무것도 낚지 못했습니다. 다시 시도할 수 있습니다."));
+        return true;
+    }
+    if (!Point->RegionalItems.IsEmpty() && Random.FRand()<Point->RegionalItemChance)
+    {
+        double Total=0.;
+        for(int32 I=0;I<Point->RegionalItems.Num();++I)
+            Total+=Point->RegionalItemWeights.IsValidIndex(I)?FMath::Max(0.,Point->RegionalItemWeights[I]):1.;
+        double Roll=Random.FRand()*Total;
+        for(int32 I=0;I<Point->RegionalItems.Num()&&Total>0.;++I)
+        {
+            const double W=Point->RegionalItemWeights.IsValidIndex(I)?FMath::Max(0.,Point->RegionalItemWeights[I]):1.;
+            Roll-=W;if(W<=0.||Roll>=0.)continue;
+            Catch.Reward=Point->RegionalItems[I];Catch.Receipt=Receipt;return true;
+        }
+    }
+    double Choice=Random.FRand()*Weight;
+    for (const auto& Entry : Point->FishSelections)
+    {
+        const double ActiveWeight=Entry.ActiveWeight(Minute);
+        if (ActiveWeight<=0.) continue;
+        Choice-=ActiveWeight;
+        if (Choice>0.) continue;
+        const auto* Fish=Definitions->Find<FICFishRow>(Entry.FishID,Result);
+        if (!Fish || Entry.CatchCount<=0) return false;
+        Catch.FishID=Entry.FishID;
+        Catch.Reward={Fish->ItemID,Entry.CatchCount};
+        const auto* Mastery=GI->GetSubsystem<UICLifeMasterySubsystem>();
+        const auto State=GI->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
+        const auto Rank=Mastery->Resolve(State,TEXT("fish"));
+        if (Random.FRand()<Rank.ExtraYieldChance) ++Catch.Reward.Count;
+        Catch.Grade=UICLifeMasterySubsystem::RollMaterialGrade(Rank,Random.FRand());
+        const auto Bonus=FICLifeSkillBonuses::Resolve(State,Definitions,GI->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond);
+        Catch.Reward.Count+=Bonus.BonusYield(TEXT("fish"),Random.FRand());
+        Catch.Grade=Bonus.UpgradeGrade(Catch.Grade,TEXT("fish"),Random.FRand());
+        Catch.Receipt=Receipt;
+        return true;
+    }
+    return false;
+}
+
+bool AICLifeActor::GrantFishingCatch(const FICFishingCatch& Catch, FText& Failure) const
+{
+    auto* GI=GetGameInstance();
+    auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();
+    if (!Catch.Receipt.IsValid() || !State->FlushParticipants()) return false;
+    auto Next=State->ExportState();
+    if(Next.CompletedTransactionIDs.Contains(Catch.Receipt))return false;
+    auto* Definitions=GI->GetSubsystem<UICDefinitionSubsystem>();
+    FICDefinitionResult R;
+    const auto* Point=Definitions->Find<FICFishingPointRow>(DefinitionID,R);
+    const auto* Fish=Catch.FishID.IsNone()?nullptr:Definitions->Find<FICFishRow>(Catch.FishID,R);
+    if(!Point||Catch.WaterID!=DefinitionID||Catch.Reward.Count<=0||Catch.Grade<0||Catch.Grade>4)return false;
+    if(!Catch.FishID.IsNone()&&!Fish)return false;
+    if(Fish&&Fish->ItemID!=Catch.Reward.ItemID)return false;
+    if(!Fish&&!Point->RegionalItems.ContainsByPredicate([&](const FICItemAmount& I){return I.ItemID==Catch.Reward.ItemID&&I.Count==Catch.Reward.Count;}))return false;
+    const double SPCost=Fish?Fish->CatchSPCost:0.;
+    auto* Character=Next.Characters.Find(UICWorldStateSubsystem::PlayerId());
+    if(!Character||!FMath::IsFinite(SPCost)||SPCost<0.)return false;
+    if(Character->SP<SPCost){Failure=ICText::Get(TEXT("AtlasFishingNeedSP"));return false;}
+    Character->SP-=SPCost;
+    auto* Inventory=NewObject<UICInventoryComponent>();
+    Inventory->BeginStaging(GI->GetSubsystem<UICDefinitionSubsystem>(),Next.Job);
+    if (!Inventory->ApplySnapshot(Next.Inventory)) return false;
+    FICDefinitionResult ItemResult;
+    const auto* Item=GI->GetSubsystem<UICDefinitionSubsystem>()->Find<FICItemRow>(Catch.Reward.ItemID,ItemResult);
+    auto GrantClue=[&](FName ID)
+    {
+        const auto* Clue=Definitions->Find<FICItemRow>(ID,R);
+        const auto* Recipe=Clue?Definitions->Find<FICRecipeRow>(Clue->RecipeUnlockID,R):nullptr;
+        if(!Recipe)return false;
+        Next.Codex.AcquiredItemIDs.Add(ID);
+        if(Next.UnlockedRecipeIDs.Contains(Clue->RecipeUnlockID))
+        {if(Clue->SellPrice<0||int64(Next.Gold)+Clue->SellPrice>MAX_int32)return false;Next.Gold+=Clue->SellPrice;}
+        else Next.UnlockedRecipeIDs.Add(Clue->RecipeUnlockID);
+        return true;
+    };
+    const bool bDirectClue=Catch.Reward.ItemID==Point->RecipeClueItemID&&!Point->RecipeClueItemID.IsNone();
+    const bool bGradedFish=!Catch.FishID.IsNone()&&Item&&Item->Kind==EPlayerItemKind::Material;
+    if (bDirectClue ? !GrantClue(Catch.Reward.ItemID) : bGradedFish ? !Inventory->AddGradedMaterial(Catch.Reward.ItemID,Catch.Reward.Count,static_cast<EPlayerItemGrade>(Catch.Grade))
+                    : !Inventory->AddItem(Catch.Reward.ItemID,Catch.Reward.Count,false))
+    {
+        Failure=ICText::Get(TEXT("Life_BagFull"));
+        return false;
+    }
+    TArray<FICItemAmount> Received{Catch.Reward};
+    bool bClue=Catch.Reward.ItemID==Point->RecipeClueItemID&&!Point->RecipeClueItemID.IsNone();
+    if(!Point->RecipeClueItemID.IsNone())
+    {
+        int32& Counter=Next.FishingCatchesSinceClue.FindOrAdd(DefinitionID);
+        Counter=FMath::Min(Counter,MAX_int32-1)+1;
+        if(!bClue&&Point->RecipeCluePity>0&&Counter>=Point->RecipeCluePity)
+        {
+            if(!GrantClue(Point->RecipeClueItemID)){Failure=ICText::Get(TEXT("Life_BagFull"));return false;}
+            Received.Add({Point->RecipeClueItemID,1});bClue=true;
+        }
+        if(bClue)Counter=0;
+    }
+    if(Fish)GI->GetSubsystem<UICLifeMasterySubsystem>()->Award(Next,TEXT("fish"),Fish->CompletionMasteryXP);
+    if(Fish)
+    {
+        auto Event=UICAtlasAchievementLibrary::Make(Catch.Receipt,TEXT("fish_caught"),Catch.FishID,Point->RegionID,Catch.Reward.Count,Catch.Grade,Catch.SelectedAtGameMinute);
+        Event.Values.Add(TEXT("waterId"),DefinitionID.ToString());Event.Values.Add(TEXT("perfect"),Catch.bPerfect?TEXT("true"):TEXT("false"));
+        UICAtlasAchievementLibrary::Record(Next,Event);
+    }
+    if(bClue)UICAtlasAchievementLibrary::Record(Next,UICAtlasAchievementLibrary::Make(Catch.Receipt,TEXT("fishing_clue_acquired"),Point->RecipeClueItemID,Point->RegionID,1,0,Catch.SelectedAtGameMinute));
+    Next.Inventory=Inventory->GetSnapshot();
+    if (!State->CommitGameplayTransaction(Next,Catch.Receipt)) return false;
+    State->OnItemsReceived.Broadcast(Received);
+    if (Fish) ReportCollectedActivity(GI, {Catch.Reward}, EICLifeActivity::Fishing, Catch.Receipt);
+    return true;
 }
 
 bool AICLifeActor::CompleteResourceGather(AICPlayerController* Controller, FText& Failure)
@@ -345,13 +573,126 @@ bool AICLifeActor::CompleteResourceGather(AICPlayerController* Controller, FText
     if(!IsResourceAvailable())return false;
     auto* Staging=NewObject<UICInventoryComponent>();Staging->BeginStaging(Definitions,Next.Job);
     if(Resource->Yields.IsEmpty()||!Staging->ApplySnapshot(Next.Inventory))return false;
-    for(const auto& Item:Resource->Yields)
-        if(!Staging->AddItem(Item.ItemID,Item.Count,false))
+    TArray<FICItemAmount> Yields = Resource->Yields;
+    auto* Mastery = GI->GetSubsystem<UICLifeMasterySubsystem>();
+    const FName Track = Resource->Activity == EICLifeActivity::Mining ? TEXT("mine") :
+        Resource->Activity == EICLifeActivity::Woodcutting ? TEXT("wood") : TEXT("gather");
+    if(!PayLifeAction(GI,Next,Definitions->Find<FICProductionRow>(Resource->ProductionID,Result),Track,Failure))return false;
+    const auto SkillBonus=FICLifeSkillBonuses::Resolve(Next,Definitions,Clock->GetClock().PlaySecond);
+    const bool bFoundRare = Resource->Activity == EICLifeActivity::Gathering && !Resource->RareYield.ItemID.IsNone()
+        && Resource->RareYield.Count > 0 && Resource->RareChance>0 && FMath::FRand() < FMath::Min(1.,Resource->RareChance+SkillBonus.RareYield.FindRef(Track));
+    if (bFoundRare && !Resource->bAddRareYield)
+    {
+        Yields = {Resource->RareYield};
+    }
+    else
+    {
+        if (FMath::FRand() < Mastery->Resolve(Next,Track).ExtraYieldChance) ++Yields[0].Count;
+        if (bFoundRare) Yields.Add(Resource->RareYield);
+    }
+    Yields[0].Count+=SkillBonus.BonusYield(Track,FMath::FRand());
+    const auto Rank=Mastery->Resolve(Next,Track);
+    const FGuid GatherReceipt=FGuid::NewGuid();
+    for(const auto& Item:Yields)
+    {
+        const auto* Definition=Definitions->Find<FICItemRow>(Item.ItemID,Result);
+        // A seed already encodes its crop grade. Resource quality rolls must not
+        // turn a C-grade seed into an A-labelled stack that still plants a C crop.
+        const bool bMaterial=Definition&&Definition->Kind==EPlayerItemKind::Material&&Definition->CropID.IsNone();
+        const auto Grade=static_cast<EPlayerItemGrade>(bMaterial?SkillBonus.UpgradeGrade(UICLifeMasterySubsystem::RollMaterialGrade(Rank,FMath::FRand()),Track,FMath::FRand()):0);
+        if(bMaterial ? !Staging->AddGradedMaterial(Item.ItemID,Item.Count,Grade) : !Staging->AddItem(Item.ItemID,Item.Count,false))
         {Failure=ICText::Get(TEXT("Life_BagFull"));return false;}
+        if(!Definition||Definition->CropID.IsNone())
+            UICAtlasAchievementLibrary::Record(Next,UICAtlasAchievementLibrary::Make(GatherReceipt,TEXT("resource_collected"),DefinitionID,Resource->RegionID,Item.Count,int32(Grade),Clock->GetClock().GameMinute));
+    }
     Next.Inventory=Staging->GetSnapshot();
     Next.ResourceReadyAt.Remove(PointKey());
     Next.ResourceReadyAtGameMinute.Add(PointKey(),Clock->GetClock().GameMinute+Resource->RegenerationGameMinutes);
+    const auto* GatherProduction=Definitions->Find<FICProductionRow>(Resource->ProductionID,Result);
+    Mastery->Award(Next,Track,GatherProduction?GatherProduction->CompletionMasteryXP:0);
+    // Commit broadcasts RefreshLife, which clears the depleted node's visible mesh.
+    // Capture the intact mesh pose before committing so shards match its actual placement.
+    const FTransform OrePose=VisualMesh->GetStaticMesh()?VisualMesh->GetComponentTransform():OreMesh->GetComponentTransform();
+    const FVector OreCenter=VisualMesh->GetStaticMesh()?VisualMesh->Bounds.Origin:OreMesh->Bounds.Origin;
+    const float OreRadius=FMath::Max(200.f,float(VisualMesh->Bounds.SphereRadius)*2.f);
     const bool Success=State->CommitGameplayTransaction(Next,FGuid::NewGuid());
-    if(Success)State->OnItemsReceived.Broadcast(Resource->Yields);
+    if (Success)
+    {
+        ReportCollectedActivity(GI, Yields, Resource->Activity, GatherReceipt);
+        if (Resource->Activity == EICLifeActivity::Woodcutting && Controller->GetPawn())
+            StartTreeFall(Controller->GetPawn()->GetActorLocation());
+        if (Resource->Activity == EICLifeActivity::Mining)
+        {
+            if (const auto* Collection = OreMesh->GetRestCollection())
+                if (auto* Debris = GetWorld()->SpawnActor<AActor>())
+                {
+                    auto* Shards = NewObject<UGeometryCollectionComponent>(Debris);
+                    Debris->AddInstanceComponent(Shards);
+                    Debris->SetRootComponent(Shards);
+                    Shards->SetRestCollection(Collection);
+                    // The harvest already broke the rock. Simulate the authored fracture pieces
+                    // immediately, independently of the individual asset's cluster thresholds.
+                    Shards->EnableClustering=false;
+                    Shards->ObjectType=EObjectStateTypeEnum::Chaos_Object_Dynamic;
+                    Shards->SetCollisionProfileName(TEXT("PhysicsActor"));
+                    if (auto* Material = Resource->MaterialOverride.LoadSynchronous())
+                        for (int32 Index=0;Index<Shards->GetNumMaterials();++Index) Shards->SetMaterial(Index,Material);
+                    Shards->SetWorldTransform(OrePose);
+                    Shards->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+                    Shards->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+                    Shards->SetSimulatePhysics(true);
+                    Shards->SetEnableGravity(true);
+                    Shards->RegisterComponent();
+                    // Chaos creates the physics proxy after registration; immediate strain
+                    // was lost before its first simulation step.
+                    TWeakObjectPtr<UGeometryCollectionComponent> WeakShards=Shards;
+                    FTimerHandle BreakTimer;
+                    GetWorldTimerManager().SetTimer(BreakTimer,[WeakShards,OreCenter,OreRadius]()
+                    {
+                        if(auto* Pieces=WeakShards.Get())
+                        {
+                            Pieces->AddRadialImpulse(OreCenter-FVector(0,0,30),OreRadius,240.f,RIF_Linear,true);
+                        }
+                    },.12f,false);
+                    Debris->SetLifeSpan(3);
+                }
+        }
+        State->OnItemsReceived.Broadcast(Yields);
+    }
     RefreshLife();return Success;
+}
+
+void AICLifeActor::StartTreeFall(const FVector& PlayerLocation)
+{
+    if (!VisualMesh->GetStaticMesh()) return;
+    TreeRestTransform = VisualMesh->GetComponentTransform();
+    const FBox Bounds = VisualMesh->GetStaticMesh()->GetBoundingBox();
+    TreeHinge = TreeRestTransform.TransformPosition(FVector(0,0,Bounds.Min.Z));
+    const FVector Away = (TreeHinge-PlayerLocation).GetSafeNormal2D();
+    TreeFallAxis = Away.IsNearlyZero() ? FVector::RightVector : FVector::CrossProduct(FVector::UpVector,Away);
+    TreeFallStart = GetWorld()->GetTimeSeconds();
+    VisualMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    GetWorldTimerManager().SetTimer(TreeFallTimer,this,&ThisClass::AnimateTreeFall,1.0f/30.0f,true);
+}
+
+void AICLifeActor::AnimateTreeFall()
+{
+    const double Elapsed = GetWorld()->GetTimeSeconds()-TreeFallStart;
+    constexpr double FallSeconds = 1.2;
+    constexpr double ClearSeconds = 1.0;
+    if (Elapsed >= FallSeconds+ClearSeconds)
+    {
+        GetWorldTimerManager().ClearTimer(TreeFallTimer);
+        RefreshLife();
+        return;
+    }
+
+    const double Lean = FMath::Square(FMath::Clamp(Elapsed/FallSeconds,0.0,1.0))*UE_DOUBLE_HALF_PI;
+    const FQuat Rotation(TreeFallAxis,Lean);
+    const double Remaining = 1.0-FMath::Clamp((Elapsed-FallSeconds)/ClearSeconds,0.0,1.0);
+    FTransform Pose = TreeRestTransform;
+    Pose.SetRotation(Rotation*Pose.GetRotation());
+    Pose.SetLocation(TreeHinge + Rotation.RotateVector(Pose.GetLocation()-TreeHinge)*Remaining);
+    Pose.SetScale3D(Pose.GetScale3D()*Remaining);
+    VisualMesh->SetWorldTransform(Pose);
 }

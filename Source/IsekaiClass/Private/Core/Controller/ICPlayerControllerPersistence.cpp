@@ -73,6 +73,8 @@ bool AICPlayerController::DebugCreatePlayer()
 void AICPlayerController::CreatePlayer()
 {
     IC_TRACE_FUNCTION();
+    if (const auto* Flow = GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>(); Flow && Flow->bPendingNewGame)
+        Job = Flow->GetStartingJob();
     UE_LOG(LogICCore, Log, TEXT("[Player.Create.Request] Preset=%d Job=%d NameLength=%d Rule=%s RetrySave=%d"),Preset,Job,PlayerName.Len(),*NewGameDefinitionID.ToString(),bInitialSavePending);
     FString Reason;
     if (!ValidateCreationRequest(Reason)) { ReportCreationFailure(Reason); return; }
@@ -89,9 +91,10 @@ void AICPlayerController::CreatePlayer()
         {ReportCreationFailure(*ICText::Get(TEXT("Native_441ae20e4d47")).ToString());return;}
 
         auto* Flow=GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>();
-        const auto* Choice=Flow->bPendingNewGame?Flow->FindOption(3,Flow->Answers.Music):nullptr;
-        const auto* Story=Flow->bPendingNewGame?Flow->FindOption(2,Flow->Answers.Story):nullptr;
-        if(Flow->bPendingNewGame&&(!Flow->Answers.IsComplete()||!Choice||!Story))
+        const bool UseScenarioRewards = Flow->bPendingNewGame;
+        const auto* Choice=UseScenarioRewards?Flow->FindStartingResult():nullptr;
+        const auto* Story=UseScenarioRewards?Flow->FindOption(2,Flow->Answers.Story):nullptr;
+        if(Flow->bPendingNewGame&&(!Flow->Answers.IsComplete()||(UseScenarioRewards&&(!Choice||!Story))))
         {ReportCreationFailure(*ICText::Get(TEXT("Native_914e4fd91023")).ToString());return;}
         const FName StartingWeapon=Choice?Choice->WeaponItemID:Rules->StartingWeapons[Job];
         const FName StartingSkill=Choice?Choice->SkillID:Rules->StartingSkills[Job];
@@ -111,6 +114,11 @@ void AICPlayerController::CreatePlayer()
         { ReportCreationFailure(*ICText::Get(TEXT("Native_b322167a84ef")).ToString()); return; }
 
         FICWorldState Initial;
+        if (!Initial.PlayerHouse.SetStarterLayout())
+        {
+            ReportCreationFailure(ICText::Get(TEXT("HouseStarterUnavailable")).ToString());
+            return;
+        }
         Initial.bPlayerCreated = true;
         Initial.PlayerName = PlayerName.TrimStartAndEnd();
         Initial.Preset = Preset;
@@ -128,7 +136,7 @@ void AICPlayerController::CreatePlayer()
                 const auto* Combat=NPC?Inventory->GetDefinitions()->Find<FICRecruitCombatRow>(NPC->RecruitCombatID,Result):nullptr;
                 if(!NPC||!Combat||Combat->UniqueSkillID!=StartingSkill||!State->EnsureCharacter(Choice->NPCID,EICCharacterKind::Recruitable))
                 {ReportCreationFailure(*ICText::Get(TEXT("Native_0e2e404d5095")).ToString());return;}
-                auto NPCState=State->GetSnapshot(Choice->NPCID);NPCState.Affinity=FMath::Clamp(NPCState.Affinity+300,0,500);
+                auto NPCState=State->GetSnapshot(Choice->NPCID);NPCState.Affinity=FMath::Clamp(NPCState.Affinity+Choice->AffinityBonus,0,500);
                 Initial.Characters.Add(Choice->NPCID,NPCState);
             }
             if(Story&&!Story->RecipeID.IsNone())

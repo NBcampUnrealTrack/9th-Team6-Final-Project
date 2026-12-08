@@ -54,8 +54,12 @@ bool FICPartyMenuCheck::RunTest(const FString& Parameters)
         auto Label=[&](const TCHAR* Key){return CastChecked<UTextBlock>(Party->GetWidgetFromName(Key))->GetText().ToString();};
         TestEqual(TEXT("Without companions the roster contains only the player"),Party->Members.Num(),1);
         TestEqual(TEXT("Right pane uses actual player name"),Label(TEXT("TXT_Name")),Data.PlayerName);
-        TestEqual(TEXT("The player main setting comes from the profile DT"),Label(TEXT("TXT_MainSetting")),FString(TEXT("게임 속에 떨어진 수험생")));
-        TestTrue(TEXT("The exact supplied story is present"),Label(TEXT("TXT_Story")).Contains(TEXT("3년 전 게임 속으로 떨어졌다."))&&Label(TEXT("TXT_Story")).Contains(TEXT("일단 모든 친구들을 만나러 가자")));
+        if (const auto* Profiles = Party->ProfileTable.LoadSynchronous())
+            if (const auto* Profile = Profiles->FindRow<FICCharacterProfileRow>(Party->SelectedCharacter, TEXT("Party profile")))
+            {
+                TestEqual(TEXT("Player main setting comes from the current DT"), Label(TEXT("TXT_MainSetting")), Profile->MainSetting.ToString());
+                TestEqual(TEXT("Player story comes from the current DT"), Label(TEXT("TXT_Story")), Profile->Story.ToString());
+            }
         FICDefinitionResult R;const auto* Preset=D->Find<FICPlayerPresetRow>(TEXT("PRESET_PLAYER_F"),R);
         TestEqual(TEXT("Actual selected preset portrait"),CastChecked<UImage>(Card(0)->GetWidgetFromName(TEXT("IMG_Portrait")))->GetBrush().GetResourceObject(),static_cast<UObject*>(Preset?Preset->Portrait.LoadSynchronous():nullptr));
         TestEqual(TEXT("Stats read live GAS including derived bonuses"),Label(TEXT("STAT_STR")),FString::FromInt(FMath::RoundToInt(Player->GetICAbilitySystem()->Stat(EICStat::STR))));

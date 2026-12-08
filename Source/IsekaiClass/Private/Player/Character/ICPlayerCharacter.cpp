@@ -1,5 +1,7 @@
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Player/Character/ICCameraSpringArm.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "UI/Framework/ICDisplayPolicy.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Combat/GAS/ICGameplayTags.h"
@@ -94,6 +96,12 @@ AICPlayerCharacter::AICPlayerCharacter()
     LifeActions=CreateDefaultSubobject<UICPlayerLifeComponent>(TEXT("LifeActions"));
     QuestGuide=CreateDefaultSubobject<UICQuestGuideComponent>(TEXT("QuestGuide"));
     PartyWarp=CreateDefaultSubobject<UICPartyWarpComponent>(TEXT("PartyWarp"));
+    TradePack = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TradePack"));
+    TradePack->SetupAttachment(GetMesh());
+    TradePack->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    TradePack->SetGenerateOverlapEvents(false);
+    TradePack->SetCanEverAffectNavigation(false);
+    TradePack->SetHiddenInGame(true);
     CameraArm=CreateDefaultSubobject<UICCameraSpringArm>(TEXT("CameraArm"));
     CameraArm->SetupAttachment(RootComponent);
     CameraArm->TargetArmLength=420;
@@ -138,12 +146,12 @@ void AICPlayerCharacter::ApplyPreset(int32 Preset)
         {
             AnimationProfile = Row->AnimationProfile;
             if (ICPlayerAppearance::Apply(GetMesh(), Row->Mesh.LoadSynchronous(), Row->AnimationClass.LoadSynchronous(), Row->MeshTransform))
-            { RefreshFacialAnimation();RefreshWeaponAppearance();return; }
+            { RefreshFacialAnimation();RefreshWeaponAppearance();RefreshTradePack();return; }
         }
     }
     if(!AppearancePresets.IsValidIndex(Preset)){UE_LOG(LogICCore, Warning, TEXT("[Appearance.PresetMissing] Character=%s Preset=%d Available=%d: BP Appearance Presets 확인 필요"),*GetNameSafe(this),Preset,AppearancePresets.Num());return;}
     const FICPlayerAppearancePreset& Appearance=AppearancePresets[Preset];
     const bool bApplied=ICPlayerAppearance::Apply(GetMesh(),Appearance.Mesh,Appearance.AnimClass,Appearance.MeshTransform);
-    if(bApplied){RefreshFacialAnimation();RefreshWeaponAppearance();}
+    if(bApplied){RefreshFacialAnimation();RefreshWeaponAppearance();RefreshTradePack();}
     UE_LOG(LogICCore, Verbose, TEXT("[Appearance.Preset] Character=%s Preset=%d Success=%d"),*GetNameSafe(this),Preset,bApplied);
 }

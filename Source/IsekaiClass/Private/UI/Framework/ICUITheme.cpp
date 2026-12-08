@@ -1,4 +1,5 @@
 #include "UI/Framework/ICUITheme.h"
+#include "UI/CharacterCreate/ICCharacterCreateWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/Button.h"
@@ -51,10 +52,12 @@ void Apply(UWidgetTree* Tree)
             // The warp list supplies opaque button styles for readable destination and modal text.
             if(Button->GetName().StartsWith(TEXT("BTN_Warp"))||Button->GetFName()==TEXT("BTN_MapClose"))return;
             auto Style=Button->GetStyle();
-            Style.Normal=MorpheusBrush(FLinearColor(.107f,.175f,.258f,.22f));
-            Style.Hovered=MorpheusBrush(FLinearColor(.258f,.896f,1.f,.32f));
-            Style.Pressed=MorpheusBrush(FLinearColor(.258f,.896f,1.f,.52f));
-            Style.Disabled=MorpheusBrush(FLinearColor(.08f,.1f,.14f,.12f));
+            // Forest-letter palette: dark greens retain contrast with the existing
+            // ivory captions, including selected and keyboard-focused states.
+            Style.Normal=MorpheusBrush(FLinearColor(.075f,.12f,.075f,.72f));
+            Style.Hovered=MorpheusBrush(FLinearColor(.24f,.31f,.16f,.94f));
+            Style.Pressed=MorpheusBrush(FLinearColor(.35f,.32f,.16f,1.f));
+            Style.Disabled=MorpheusBrush(FLinearColor(.07f,.08f,.06f,.38f));
             Button->SetStyle(Style);Button->SetBackgroundColor(FLinearColor::White);FocusedButtons.Remove(Button);
         }
         else if(auto* Border=Cast<UBorder>(Widget))
@@ -63,15 +66,18 @@ void Apply(UWidgetTree* Tree)
             const auto* Texture=Cast<UTexture2D>(Border->Background.GetResourceObject());
             const bool Firefight=Texture&&Texture->GetPathName().Contains(TEXT("/SampleUI/FirefightUI/"));
             if(Firefight||Name==TEXT("Card")||Name.Contains(TEXT("Frame"))||Name.Contains(TEXT("Panel"))||Name==TEXT("MenuCard"))
-            {Border->SetBrush(PanelBrush());Border->SetBrushColor(FLinearColor(.007f,.016f,.026f,.96f));}
+            {Border->SetBrush(PanelBrush());Border->SetBrushColor(FLinearColor(.025f,.055f,.025f,.96f));}
         }
     });
 }
 void UpdateFocus(UWidget* Root)
 {
-    Visit(Root,[](UWidget* Widget)
+    const bool bCharacterCreation = IsValid(Root) && Root->IsA<UICCharacterCreateWidget>();
+    Visit(Root,[bCharacterCreation](UWidget* Widget)
     {
         auto* Button=Cast<UButton>(Widget);if(!Button)return;
+        // The quiz keeps native focus navigation and reserves its gold fill for hover.
+        if (bCharacterCreation && Button->GetName().StartsWith(TEXT("BTN_Choice"))) return;
         const bool Focus=Button->HasKeyboardFocus()||Button->HasFocusedDescendants();
         const auto* Previous=FocusedButtons.Find(Button);
         if(!Previous&&!Focus)return;

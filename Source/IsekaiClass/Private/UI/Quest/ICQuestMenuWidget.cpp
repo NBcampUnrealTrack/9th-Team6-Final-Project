@@ -3,6 +3,7 @@
 #include "Settings/ICGameUserSettings.h"
 #include "UI/Quest/ICQuestDisplay.h"
 #include "UI/Framework/ICFrontendLayout.h"
+#include "UI/Framework/ICText.h"
 #include "Quest/ICQuestSubsystem.h"
 #include "Quest/ICQuestGuideComponent.h"
 #include "GameFramework/Pawn.h"
@@ -53,8 +54,7 @@ UButton* QuestMenuButton(UWidgetTree* T,FName Name,FText Text,bool Caption=true)
 }
 FText QuestText(const FString& Key,FText Fallback=FText::GetEmpty())
 {
-    auto* Strings=LoadObject<UStringTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Quest.ST_IC_Quest"));
-    const auto Text=UICTextLibrary::ResolveText(Strings,Key);return Text.bSuccess?Text.Text:Fallback;
+    const auto Text=UICTextLibrary::ResolveQuestText(Key);return Text.bSuccess?Text.Text:Fallback;
 }
 FText DefinitionName(const FString& Key,FName ID)
 {
@@ -330,6 +330,12 @@ void UICQuestMenuWidget::BackToList(){bShowingDetails=false;bReadingDetails=fals
 bool UICQuestMenuWidget::StartSelectedQuest()
 {
     auto* Q=GetGameInstance()?GetGameInstance()->GetSubsystem<UICQuestSubsystem>():nullptr;
+    if (Q && !Q->GetActiveTradeQuest().IsNone() && Q->GetActiveTradeQuest() != SelectedQuest)
+    {
+        SetMessage(CastChecked<UICQuestDetailWidget>(GetWidgetFromName(TEXT("QuestDetail"))),
+            ICText::Get(TEXT("Trade_TrackingLocked")));
+        return false;
+    }
     const bool Done=Q&&Q->StartQuest(SelectedQuest);RefreshQuests();
     if(bShowingDetails)SetMessage(CastChecked<UICQuestDetailWidget>(GetWidgetFromName(TEXT("QuestDetail"))),Done?FText::GetEmpty():NSLOCTEXT("ICQuestMenu","StartFailed","이 퀘스트를 시작할 수 없습니다."));return Done;
 }

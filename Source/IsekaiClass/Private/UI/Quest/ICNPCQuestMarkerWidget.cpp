@@ -2,13 +2,27 @@
 #include "NPC/Character/ICNPCBase.h"
 #include "Quest/ICQuestSubsystem.h"
 #include "Components/TextBlock.h"
+#include "Core/Controller/ICPlayerController.h"
 #include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
 
 void UICNPCQuestMarkerWidget::SetNPC(AICNPCBase* Value) { NPC=Value; RefreshMarker(); }
 void UICNPCQuestMarkerWidget::RefreshMarker()
 {
     auto* Quests=GetGameInstance()?GetGameInstance()->GetSubsystem<UICQuestSubsystem>():nullptr;
-    const int32 Marker=NPC.IsValid()&&Quests?Quests->GetNPCQuestMarker(NPC->NPCDefinitionID):0;
+    const auto* Player = Cast<AICPlayerController>(GetOwningPlayer());
+    if (!Player && GetWorld())
+        Player = Cast<AICPlayerController>(GetWorld()->GetFirstPlayerController());
+    const bool bBuilding = Player && Player->Menu == TEXT("PlayerHouse");
+    int32 Marker = !bBuilding && NPC.IsValid() && Quests ? Quests->GetNPCQuestMarker(NPC->NPCDefinitionID) : 0;
+    if (Marker == 1)
+    {
+        const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
+        const float Range = FMath::Max(0.f, AvailableQuestDisplayDistance);
+        if (!Pawn || FVector::DistSquared(Pawn->GetActorLocation(), NPC->GetActorLocation()) > FMath::Square(Range))
+            Marker = 0;
+    }
     if(auto* Text=Cast<UTextBlock>(GetWidgetFromName(TEXT("QuestMarkerText"))))
     {
         Text->SetText(FText::FromString(Marker==2?TEXT("?"):Marker==1?TEXT("!"):TEXT("")));

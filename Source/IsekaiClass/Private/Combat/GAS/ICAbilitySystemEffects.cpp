@@ -1,7 +1,10 @@
-#include "Combat/GAS/ICAbilitySystemComponent.h"
+﻿#include "Combat/GAS/ICAbilitySystemComponent.h"
+#include "Enemy/Patterns/ICPatternEnemy.h"
+#include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "NPC/Character/ICNPCBase.h"
 #include "World/Spawn/ICSpawnSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
+#include "Inventory/Components/ICInventoryComponent.h"
 #include "Engine/GameInstance.h"
 #include "Combat/GAS/Attributes/ICAttributeSets.h"
 #include "Combat/GAS/Effects/ICGameplayEffects.h"
@@ -21,11 +24,16 @@ FICAttackCapture UICAbilitySystemComponent::CaptureAttack(const FICCombatMagnitu
     // PersonalCHA and the serialized magnitude flag remain readable for older assets.
     Result.CriticalChance=Stat(EICStat::CriticalChance);Result.CriticalMultiplier=Stat(EICStat::CriticalMultiplier);
     if(Survival&&Survival->GetSP()<=0)Result.OutputMultiplier*=Rules->ExhaustedDamageMultiplier;
-    for(const auto& E:Runtime.Combat.Effects)if(const auto* Rule=Definitions()?Definitions()->Find<FICStatusEffectRow>(E.EffectID,R):nullptr)Result.OutputMultiplier*=Rule->DamageDealtMultiplier;
+    for(const auto& E:Runtime.Combat.Effects)if(const auto* Rule=Definitions()?Definitions()->Find<FICStatusEffectRow>(E.EffectID,R):nullptr)Result.OutputMultiplier*=E.ScaleMultiplier(Rule->DamageDealtMultiplier);
     return Result;
 }
 bool UICAbilitySystemComponent::ApplyDamage(const FICAttackCapture& Attack, UICAbilitySystemComponent* Source, bool Critical, bool Guardable, bool AutoDodge, bool CancelCasting)
 {
+    if(Source)
+    {
+        if(auto* Enemy=Cast<AICEnemyBase>(GetAvatarActor()))UICAtlasAchievementLibrary::BeginEncounter(this,Enemy->GetSpawnKey());
+        if(auto* Enemy=Cast<AICEnemyBase>(Source->GetAvatarActor()))UICAtlasAchievementLibrary::BeginEncounter(this,Enemy->GetSpawnKey());
+    }
     IC_TRACE_FUNCTION(); if(!IsAlive()||HasMatchingGameplayTag(ICTags::Invulnerable)||HasMatchingGameplayTag(ICTags::Returning))return false;
     if(AutoDodge&&FMath::FRand()<Stat(EICStat::AutoDodgeChance))return false;
     FICDefinitionResult R;FICCombatSettingsRow Defaults;const auto* Rules=Definitions()?Definitions()->Find<FICCombatSettingsRow>(TEXT("CFG_COMBAT_001"),R):nullptr;if(!Rules)Rules=&Defaults;
@@ -33,8 +41,9 @@ bool UICAbilitySystemComponent::ApplyDamage(const FICAttackCapture& Attack, UICA
     if(Guardable&&bGuarding&&Source&&GetAvatarActor()&&Source->GetAvatarActor())
     {const FVector Incoming=(Source->GetAvatarActor()->GetActorLocation()-GetAvatarActor()->GetActorLocation()).GetSafeNormal2D();
      if(FVector::DotProduct(GetAvatarActor()->GetActorForwardVector(),Incoming)>=FMath::Cos(FMath::DegreesToRadians(Rules->GuardArcDegrees*.5)))Guard=Rules->GuardDamageMultiplier;}
-    double Received=1;for(const auto& E:Runtime.Combat.Effects)if(const auto* Def=Definitions()?Definitions()->Find<FICStatusEffectRow>(E.EffectID,R):nullptr)Received*=Def->DamageReceivedMultiplier;
-    double Damage=Attack.Magnitude*Rules->DefenseFormulaK/(Rules->DefenseFormulaK+FMath::Max(0.,Stat(EICStat::Defense)))*Guard*Received*Attack.OutputMultiplier;
+    double Received=1;for(const auto& E:Runtime.Combat.Effects)if(const auto* Def=Definitions()?Definitions()->Find<FICStatusEffectRow>(E.EffectID,R):nullptr)Received*=E.ScaleMultiplier(Def->DamageReceivedMultiplier);
+    const double DefenseMultiplier=Attack.bIgnoreDefense?1.:Rules->DefenseFormulaK/(Rules->DefenseFormulaK+FMath::Max(0.,Stat(EICStat::Defense)));
+    double Damage=Attack.Magnitude*DefenseMultiplier*Guard*Received*Attack.OutputMultiplier;
     if(Critical&&FMath::FRand()<Attack.CriticalChance)Damage*=Attack.CriticalMultiplier;
     if(Damage>0)Damage=FMath::Max(1.,FMath::RoundToDouble(Damage));
     TArray<int32> Shields;
@@ -42,6 +51,12 @@ bool UICAbilitySystemComponent::ApplyDamage(const FICAttackCapture& Attack, UICA
     Shields.Sort([this](int32 A,int32 B){IC_TRACE_FUNCTION();const auto& X=Runtime.Combat.Effects[A];const auto& Y=Runtime.Combat.Effects[B];return (X.bInfinite?DBL_MAX:X.ExpiresAtPlaySecond)<(Y.bInfinite?DBL_MAX:Y.ExpiresAtPlaySecond);});
     for(int32 I:Shields){auto& Shield=Runtime.Combat.Effects[I];const double Used=FMath::Min(Shield.RemainingShield,Damage);Shield.RemainingShield-=Used;Damage-=Used;if(Damage<=0)break;}
     const float PreviousHP=Combat->GetHealth();
+    const bool bPartyMember=Runtime.Kind==EICCharacterKind::Player||(Runtime.Mode==EICCharacterMode::Companion&&Runtime.PartySlot>=0);
+    if(bPartyMember&&Damage>0)
+    {
+        if(Source)if(const auto* Pattern=Cast<AICPatternEnemy>(Source->GetAvatarActor());Pattern&&Pattern->IsHeavyAttackCommitted())UICAtlasAchievementLibrary::CombatMetric(this,TEXT("telegraphHits"));
+        if(Damage>=PreviousHP)UICAtlasAchievementLibrary::CombatMetric(this,Runtime.Kind==EICCharacterKind::Player?TEXT("playerDeaths"):TEXT("partyKnockouts"));
+    }
     if(Damage>0)ChangeResource(TEXT("HP"),-Damage);
     const float AppliedDamage=PreviousHP-Combat->GetHealth();
     if(AppliedDamage>0)
@@ -66,12 +81,27 @@ bool UICAbilitySystemComponent::ExecuteEffect(const FICSkillEffectRow& Effect, U
     const FICAttackCapture Attack=Captured?*Captured:CaptureAttack(Effect.Magnitude,Effect.DamageType,true);
     switch(Effect.Kind)
     {
-        case EICSkillEffectKind::Damage:return Target->ApplyDamage(Attack,this,Effect.bCanCritical,Effect.bCanBeGuarded,Effect.bCanBeAutoDodged,Effect.bCancelsCastingOnEffectiveHit);
+        case EICSkillEffectKind::Damage:
+        {
+            if (!Target->ApplyDamage(Attack,this,Effect.bCanCritical,Effect.bCanBeGuarded,
+                Effect.bCanBeAutoDodged,Effect.bCancelsCastingOnEffectiveHit)) return false;
+            for (const FName ID : Effect.AppliedStatusEffectIDs) Target->ApplyStatus(ID,this);
+            return true;
+        }
         case EICSkillEffectKind::Heal:
         {
             if(!Target->IsAlive())return false;double Multiplier=1;FICDefinitionResult R;
-            for(const auto& E:Target->Runtime.Combat.Effects)if(const auto* Def=Target->Definitions()?Target->Definitions()->Find<FICStatusEffectRow>(E.EffectID,R):nullptr)Multiplier*=Def->HealingReceivedMultiplier;
-            return Target->ChangeResource(TEXT("HP"),FMath::RoundToDouble(Attack.Magnitude*Multiplier));
+            const auto* Inventory=GetOwner()->FindComponentByClass<UICInventoryComponent>();
+            const auto Equipment=Inventory?Inventory->GetSnapshot().Equipment:Runtime.Equipment;
+            if(Definitions())for(const auto& Weapon:Equipment)
+                if(const auto* Item=Definitions()->Find<FICItemRow>(Weapon.ItemID,R);Item&&Item->EquipSlot==EPlayerEquipSlot::Weapon)
+                    if(const auto* Gear=Definitions()->Find<FICEquipmentRow>(Item->EquipmentID,R))Multiplier*=FMath::Max(0.,Gear->HealingDoneMultiplier);
+            for(const auto& E:Target->Runtime.Combat.Effects)if(const auto* Def=Target->Definitions()?Target->Definitions()->Find<FICStatusEffectRow>(E.EffectID,R):nullptr)Multiplier*=E.ScaleMultiplier(Def->HealingReceivedMultiplier);
+            if(Runtime.Mode==EICCharacterMode::Companion&&Runtime.PartySlot>=0&&Target->Runtime.Kind==EICCharacterKind::Player&&Target->Combat->GetHealth()<Target->Combat->GetMaxHealth()&&FMath::RoundToDouble(Attack.Magnitude*Multiplier)>0)
+                UICAtlasAchievementLibrary::CombatMetric(this,TEXT("companionHealsReceived"));
+            bool bApplied=Target->ChangeResource(TEXT("HP"),FMath::RoundToDouble(Attack.Magnitude*Multiplier));
+            for (const FName ID : Effect.AppliedStatusEffectIDs) bApplied |= Target->ApplyStatus(ID,this);
+            return bApplied;
         }
         case EICSkillEffectKind::Shield:case EICSkillEffectKind::ApplyStatus:
         {
@@ -85,9 +115,13 @@ bool UICAbilitySystemComponent::ExecuteEffect(const FICSkillEffectRow& Effect, U
         {
             FICDefinitionResult R;TArray<FGuid> Remove;
             for(const auto& E:Target->Runtime.Combat.Effects)if(const auto* Def=Target->Definitions()?Target->Definitions()->Find<FICStatusEffectRow>(E.EffectID,R):nullptr)
-                if(Effect.DispellableStatusEffectIDs.Contains(E.EffectID)||Def->DispelTags.HasAny(Effect.DispellableEffectTags))Remove.Add(E.InstanceID);
+                if((Def->AllowedDispelSkillIDs.IsEmpty()||Def->AllowedDispelSkillIDs.Contains(Skill.ID)) &&
+                    (Effect.DispellableStatusEffectIDs.Contains(E.EffectID)||Def->DispelTags.HasAny(Effect.DispellableEffectTags)))Remove.Add(E.InstanceID);
             if(Effect.MaximumDispelCount>0&&Remove.Num()>Effect.MaximumDispelCount)Remove.SetNum(Effect.MaximumDispelCount);
-            for(FGuid ID:Remove)Target->RemoveStatus(ID);return !Remove.IsEmpty();
+            for(FGuid ID:Remove)Target->RemoveStatus(ID);
+            bool bApplied=!Remove.IsEmpty();
+            for(FName ID:Effect.AppliedStatusEffectIDs)bApplied|=Target->ApplyStatus(ID,this);
+            return bApplied;
         }
         case EICSkillEffectKind::Revive:
             if(!Target->Runtime.IsDowned()||!Target->Combat||!GetWorld()->GetSubsystem<UICSpawnSubsystem>()->CanReviveAtCurrentPlacement(Cast<AICCharacterBase>(Target->GetAvatarActor())))return false;
@@ -96,8 +130,15 @@ bool UICAbilitySystemComponent::ExecuteEffect(const FICSkillEffectRow& Effect, U
                 Effect.ReviveMPPolicy==EICReviveMPPolicy::Preserve?Target->Combat->GetMana():Effect.ReviveMPPolicy==EICReviveMPPolicy::AtLeastMaxMPRatio?FMath::Max<double>(Target->Combat->GetMana(),Target->Combat->GetMaxMana()*Effect.ReviveMPRatio):Target->Combat->GetMaxMana()*Effect.ReviveMPRatio,0);
             if(auto* NPC=Cast<AICNPCBase>(Target->GetAvatarActor())){NPC->SetActorEnableCollision(true);NPC->FlushToWorldState_Implementation(GetWorld()->GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>());NPC->RefreshExecution();}return true;
         case EICSkillEffectKind::Movement:
-            if(!Target->GetAvatarActor())return false;
-            return Target->GetAvatarActor()->SetActorLocation(Target->GetAvatarActor()->GetActorLocation()+Target->GetAvatarActor()->GetActorForwardVector()*Effect.MovementDistanceCm,true);
+            if(!Target->GetAvatarActor()||!Target->IsAlive()||!FMath::IsFinite(Effect.MovementDistanceCm)
+                ||!FMath::IsFinite(Effect.MovementPlaySeconds)||Effect.MovementDistanceCm<=0||Effect.MovementPlaySeconds<=0)return false;
+            Target->SkillMovementStarted=Target->PlaySecond();
+            Target->SkillMovementDuration=Effect.MovementPlaySeconds;
+            Target->SkillMovementDistance=Effect.MovementDistanceCm;
+            Target->SkillMovementAlpha=0;
+            Target->SkillMovementDirection=Target->GetAvatarActor()->GetActorForwardVector().GetSafeNormal2D();
+            for(FName ID:Effect.AppliedStatusEffectIDs)Target->ApplyStatus(ID,this);
+            return true;
         default:UE_LOG(LogICCore, Warning, TEXT("[GAS.UnsupportedEffect] ID=%s Custom=%s"),*Effect.ID.ToString(),*Effect.CustomExecutionTag.ToString());return false;
     }
 }
@@ -107,6 +148,7 @@ bool UICAbilitySystemComponent::CanApplyStatus(FName ID, UICAbilitySystemCompone
     if(!Rule||!Combat||HasMatchingGameplayTag(ICTags::Returning)||HasAnyMatchingGameplayTags(Rule->BlockedByTargetTags)
         ||(Rule->bBlockedByInvulnerability&&HasMatchingGameplayTag(ICTags::Invulnerable))||!Conditions(Rule->ApplicationConditions,this))return false;
     if(Rule->Kind==EICStatusKind::Custom)return false;
+    if(Rule->bPlayerOnly && Runtime.Kind!=EICCharacterKind::Player)return false;
     if((Runtime.IsDowned()&&Rule->TargetState==EICCombatTargetState::Living)||(!Runtime.IsDowned()&&Rule->TargetState==EICCombatTargetState::Downed)||(!Runtime.IsDowned()&&!IsAlive()))return false;
     if(Source&&Source->GetAvatarActor()&&GetAvatarActor())
     {
@@ -182,6 +224,12 @@ void UICAbilitySystemComponent::AdvanceEffects(double Now)
                 E->NextTickPlaySecond+=Rule->TickIntervalPlaySeconds;
                 if(Rule->Kind==EICStatusKind::DamageOverTime)
                 {
+                    if(Rule->PeriodicTargetMaxHPRatio>0 && FMath::IsFinite(Rule->PeriodicTargetMaxHPRatio))
+                    {
+                        C.Magnitude=Combat->GetMaxHealth()*FMath::Clamp(Rule->PeriodicTargetMaxHPRatio,0.,1.)*E->Stacks;
+                        C.OutputMultiplier=1.;
+                        C.bIgnoreDefense=true;
+                    }
                     ApplyDamage(C,nullptr,Rule->bPeriodicCanCritical,Rule->bPeriodicCanBeGuarded,Rule->bPeriodicCanBeAutoDodged,Rule->bPeriodicCancelsCasting);
                     if(Runtime.Kind==EICCharacterKind::Recruitable&&Runtime.PartySlot==INDEX_NONE&&Combat->GetHealth()<1)SetVitals(1,Combat->GetMana(),0);
                 }

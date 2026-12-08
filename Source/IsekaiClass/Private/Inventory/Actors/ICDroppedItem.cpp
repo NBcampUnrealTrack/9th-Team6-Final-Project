@@ -11,29 +11,55 @@
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
 
+namespace
+{
+UStaticMesh* OverflowChestMesh()
+{
+    return LoadObject<UStaticMesh>(nullptr,TEXT("/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Props/ExteriorProps/SM_Farm_Chest_01.SM_Farm_Chest_01"));
+}
+void FitOverflowChest(UStaticMeshComponent* Component)
+{
+    if(auto* Asset=OverflowChestMesh())
+    {
+        Component->SetStaticMesh(Asset);
+        const FVector Size=Asset->GetBoundingBox().GetSize();
+        Component->SetRelativeScale3D(FVector(45.f/FMath::Max(1.f,FMath::Max(Size.X,Size.Y))));
+    }
+}
+}
+
 AICDroppedItem::AICDroppedItem()
 {
     IC_TRACE_FUNCTION();
     PrimaryActorTick.bCanEverTick=true;PrimaryActorTick.TickInterval=.25f;
     Mesh=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));RootComponent=Mesh;
-    Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
-    Mesh->SetRelativeScale3D(FVector(.25f));
+    FitOverflowChest(Mesh);
     Mesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
     Mesh->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
     Label=CreateDefaultSubobject<UTextRenderComponent>(TEXT("Label"));Label->SetupAttachment(Mesh);
-    Label->SetRelativeLocation(FVector(0,0,140));Label->SetHorizontalAlignment(EHTA_Center);Label->SetWorldSize(28.f);
+    Label->SetAbsolute(false,false,true);
+    Label->SetHorizontalAlignment(EHTA_Center);Label->SetWorldSize(18.f);
 }
 void AICDroppedItem::Initialize(const FICDropState& Record)
 {
     IC_TRACE_FUNCTION();
     RecordID=Record.ID;DropID=FName(*Record.ID.ToString(EGuidFormats::Digits));Item=Record.Contents.IsEmpty()?FPlayerItemInstance():Record.Contents[0];
     FText Name=FText::FromName(Item.ItemID);
-    UStaticMesh* DisplayMesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
-    FVector DisplayScale(.25f);
     if(auto* GI=GetGameInstance())if(auto* Definitions=GI->GetSubsystem<UICDefinitionSubsystem>())
     {FICDefinitionResult Result;if(const auto* Row=Definitions->Find<FICItemRow>(Item.ItemID,Result))
-    {Name=Row->GetLabel();if(auto* Asset=Row->WorldMesh.LoadSynchronous())DisplayMesh=Asset;DisplayScale=Row->WorldMeshScale;}}
-    Mesh->SetStaticMesh(DisplayMesh);Mesh->SetRelativeScale3D(DisplayScale);
+    {Name=Row->GetLabel();}}
+    // One small recoverable parcel, regardless of the material or weapon inside.
+    FitOverflowChest(Mesh);
+    if(UStaticMesh* Asset=Mesh->GetStaticMesh())
+    {
+        const FBox Bounds=Asset->GetBoundingBox();
+        Label->SetRelativeLocation(FVector(0,0,Bounds.Max.Z+35.f/Mesh->GetRelativeScale3D().Z));
+        FHitResult Ground;FCollisionQueryParams Query(SCENE_QUERY_STAT(OverflowChestGround),false,this);
+        if(GetWorld()->LineTraceSingleByObjectType(Ground,Record.Position+FVector(0,0,50),
+            Record.Position-FVector(0,0,1500),FCollisionObjectQueryParams(ECC_WorldStatic),Query)
+            &&Ground.ImpactNormal.Z>.5f)
+            SetActorLocation(Ground.ImpactPoint+FVector(0,0,2.f-Bounds.Min.Z*Mesh->GetRelativeScale3D().Z));
+    }
     Label->SetText(FText::Format(NSLOCTEXT("ICInventory","DropLabel","{0} ×{1}"),Name,FText::AsNumber(Item.Count)));
     UE_LOG(LogICInventory, VeryVerbose, TEXT("[Drop.Display] Actor=%s Drop=%s Item=%s Count=%d"),*GetNameSafe(this),*RecordID.ToString(),*Item.ItemID.ToString(),Item.Count);
 }

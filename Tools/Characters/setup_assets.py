@@ -74,8 +74,8 @@ def preview_mesh(animation,pack):
     raise RuntimeError('No matching source mesh for '+animation.get_path_name())
 
 
-def source_rig(pack,mesh):
-    path=GAME+'/Animation/Common/Retarget/IK_SRC_'+pack
+def source_rig(pack,mesh,path=None):
+    path=path or GAME+'/Animation/Common/Retarget/IK_SRC_'+pack
     if EAL.does_asset_exist(path):
         rig=asset(path)
         if u.IKRigController.get_controller(rig).get_skeletal_mesh()!=mesh:
@@ -88,12 +88,12 @@ def source_rig(pack,mesh):
     save(rig);return rig
 
 
-def retarget(pack,animations,target,target_rig,folder):
+def retarget(pack,animations,target,target_rig,folder,source=None,rig=None):
     prefix='RT_'+pack+'_'
     expected={name:folder+'/'+prefix+seq.get_name() for name,seq in animations.items()}
     if all(EAL.does_asset_exist(p) for p in expected.values()):return {k:asset(p) for k,p in expected.items()}
-    source=preview_mesh(next(iter(animations.values())),pack)
-    rig=source_rig(pack,source)
+    source=source or preview_mesh(next(iter(animations.values())),pack)
+    rig=rig or source_rig(pack,source)
     rtg_path=folder+'/RTG_'+pack
     existing_retargeter=EAL.does_asset_exist(rtg_path)
     rtg=create(rtg_path,u.IKRetargeter,u.IKRetargetFactory())

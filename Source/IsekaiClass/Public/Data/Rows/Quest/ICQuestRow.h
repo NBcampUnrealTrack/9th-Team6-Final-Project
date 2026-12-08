@@ -25,7 +25,10 @@ enum class EICQuestObjectiveType : uint8
     Affinity ,
     Stat ,
     Visit ,
-    PossessItem
+    PossessItem ,
+    DeliverCargo,
+    // Append to preserve serialized values in existing saves and DataTables.
+    Companion
 };
 
 UENUM(BlueprintType)
@@ -134,6 +137,10 @@ struct ISEKAICLASS_API FICQuestRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Acceptance")
     TArray<FName> PrerequisiteQuestIDs;
 
+    /** Includes undiscovered classmates: a missing resident state cannot satisfy the gate. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Acceptance")
+    bool bRequireAllClassmatesAtMaxAffinity = false;
+
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Acceptance")
     TArray<FICConditionGroup> AcceptanceConditions;
@@ -147,6 +154,9 @@ struct ISEKAICLASS_API FICQuestRow : public FICDefinitionRow
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Acceptance")
     TArray<FICItemAmount> AcceptanceQuestItems;
+
+    /** Optional overland cargo carried from OfferNPCID to TurnInNPCID until delivery. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Trade") TSoftObjectPtr<class UStaticMesh> TradeCargo;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Objectives")
     EICConditionPolicy ObjectiveGroupPolicy = EICConditionPolicy::All;

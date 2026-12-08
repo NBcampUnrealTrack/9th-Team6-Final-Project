@@ -47,7 +47,7 @@ void UICCharacterStatusWidget::RefreshPresentation()
     const float Values[] = {HPPercent, MPPercent, SPPercent};
     for (int32 Index = 0; Index < UE_ARRAY_COUNT(Names); ++Index)
         if (auto* Bar = Cast<UProgressBar>(GetWidgetFromName(Names[Index])))
-        {Bar->SetPercent(bDowned?0.f:FMath::IsFinite(Values[Index]) ? FMath::Clamp(Values[Index], 0.f, 1.f) : 0.f);const FLinearColor Colors[]={FLinearColor(.76f,.17f,.18f),FLinearColor(.15f,.42f,.83f),FLinearColor(.76f,.63f,.18f)};Bar->SetFillColorAndOpacity(bDowned?FLinearColor(.28f,.28f,.28f):Colors[Index]);Bar->SetRenderOpacity(bDowned?.5f:1.f);}
+        {Bar->SetPercent(bDowned?0.f:FMath::IsFinite(Values[Index]) ? FMath::Clamp(Values[Index], 0.f, 1.f) : 0.f);const FLinearColor Colors[]={FLinearColor(.9f,.34f,.43f),FLinearColor(.28f,.59f,.91f),FLinearColor(1.f,.77f,.29f)};Bar->SetFillColorAndOpacity(bDowned?FLinearColor(.28f,.28f,.28f):Colors[Index]);Bar->SetRenderOpacity(bDowned?.5f:1.f);}
     for (int32 Index=0; Index<3; ++Index)
         if (auto* Segment=Cast<UProgressBar>(GetWidgetFromName(FName(*FString::Printf(TEXT("BAR_MP%d"),Index+1)))))
         {
@@ -74,7 +74,7 @@ void UICCharacterStatusWidget::BuildSkillCooldownOverlay(UWidgetTree* Tree)
     Fill(Overlay->AddChildToOverlay(Image));
 
     auto* Remaining = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TXT_SkillCooldown"));
-    Remaining->SetFont(ICFrontendLayout::Font(24, true));
+    Remaining->SetFont(ICFrontendLayout::StoryFont(24, true));
     Remaining->SetJustification(ETextJustify::Center);
     Remaining->SetColorAndOpacity(FLinearColor::White);
     Remaining->SetShadowColorAndOpacity(FLinearColor::Black);
@@ -86,7 +86,7 @@ void UICCharacterStatusWidget::BuildSkillCooldownOverlay(UWidgetTree* Tree)
 
     auto* Key = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TXT_SkillKey"));
     Key->SetText(FText::FromString(TEXT("Q")));
-    Key->SetFont(ICFrontendLayout::Font(16, true));
+    Key->SetFont(ICFrontendLayout::StoryFont(16, true));
     Key->SetColorAndOpacity(FLinearColor(1.f, .77f, .3f));
     Key->SetShadowColorAndOpacity(FLinearColor::Black);
     Key->SetShadowOffset(FVector2D(1.f, 1.f));
@@ -96,7 +96,7 @@ void UICCharacterStatusWidget::BuildSkillCooldownOverlay(UWidgetTree* Tree)
     KeySlot->SetVerticalAlignment(VAlign_Bottom);
     KeySlot->SetPadding(FMargin(3.f));
     auto* Badge=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("StatusBuffBadge"));Badge->SetBrushColor(FLinearColor(.05f,.55f,.16f));Badge->SetPadding(FMargin(2,0));Badge->SetVisibility(ESlateVisibility::Collapsed);
-    auto* Plus=Tree->ConstructWidget<UTextBlock>();Plus->SetText(FText::FromString(TEXT("+")));Plus->SetFont(ICFrontendLayout::Font(18,true));Plus->SetJustification(ETextJustify::Center);Badge->SetContent(Plus);
+    auto* Plus=Tree->ConstructWidget<UTextBlock>();Plus->SetText(FText::FromString(TEXT("+")));Plus->SetFont(ICFrontendLayout::StoryFont(18,true));Plus->SetJustification(ETextJustify::Center);Badge->SetContent(Plus);
     auto* BadgeSlot=Overlay->AddChildToOverlay(Badge);BadgeSlot->SetHorizontalAlignment(HAlign_Right);BadgeSlot->SetVerticalAlignment(VAlign_Bottom);
 }
 
@@ -114,7 +114,9 @@ void UICCharacterStatusWidget::UpdateSkillCooldown(bool bHasSkill, float Progres
     }
     if (auto* Remaining = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_SkillCooldown"))))
     {
-        Remaining->SetText(FText::AsNumber(FMath::CeilToInt(SafeRemaining)));
+        FNumberFormattingOptions Digits;
+        Digits.SetMinimumFractionalDigits(1).SetMaximumFractionalDigits(1).SetRoundingMode(ERoundingMode::ToPositiveInfinity);
+        Remaining->SetText(FText::AsNumber(SafeRemaining, &Digits));
         Remaining->SetVisibility(bCoolingDown&&!bDowned ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
     }
     if (auto* Key = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_SkillKey"))))
@@ -180,7 +182,7 @@ void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& Stat
                     Badges.Add({FName(*Effect.InstanceID.ToString()),Name(*Rule),Rule->Presentation.Icon.LoadSynchronous(),Effect.bHarmful,Effect.Stacks,Effect.bInfinite?-1.:Effect.ExpiresAtPlaySecond-Now});
         for(const auto* Rule:ICPartyStatus::ActiveSynergies(World,Definitions))
             Badges.Add({Rule->ID,Name(*Rule)});
-        if(const auto* Pet=World.Codex.CharacterPets.Find(State.CharacterId);Pet&&World.Codex.PetEssence.FindRef(*Pet)>=100)
+        if(const auto* Pet=World.Codex.CharacterPets.Find(State.CharacterId);Pet&&(World.Codex.Individuals.Contains(*Pet)))
             Badges.Add({FName(*FString::Printf(TEXT("PetBuff_%d"),*Pet)),NSLOCTEXT("ICStatus","PetBuff","펫 버프")});
     }
     // A compact HUD card cannot grow forever. Show dangerous effects first,
@@ -210,7 +212,8 @@ void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& Stat
         }
         Cell->RemoveFromParent();
         Row->AddChildToHorizontalBox(Cell)->SetPadding(FMargin(2,0,0,0));
-        CastChecked<UBorder>(Cell->GetWidgetFromName(TEXT("Frame")))->SetBrushColor(Badge.Harmful?FLinearColor(.75f,.08f,.08f,.9f):FLinearColor(.08f,.55f,.18f,.9f));
+        CastChecked<UBorder>(Cell->GetWidgetFromName(TEXT("Frame")))->SetBrushColor(
+            Badge.Harmful ? FLinearColor(.66f,.25f,.37f,.94f) : FLinearColor(.31f,.42f,.59f,.94f));
         CastChecked<UTextBlock>(Cell->GetWidgetFromName(TEXT("TXT_Count")))->SetText(Badge.Stacks>1?FText::AsNumber(Badge.Stacks):FText::GetEmpty());
         Cell->SetToolTipText(Badge.Remaining>=0?FText::Format(NSLOCTEXT("ICStatus","EffectTime","{0} · {1}초"),Badge.Name,FText::AsNumber(FMath::CeilToInt(Badge.Remaining))):Badge.Name);
     }

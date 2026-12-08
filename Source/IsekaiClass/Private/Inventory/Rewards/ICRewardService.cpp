@@ -1,9 +1,98 @@
 #include "Inventory/Rewards/ICRewardService.h"
+#include "Combat/Party/ICPartyStatus.h"
 #include "UI/Framework/ICText.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "World/State/ICWorldStateSubsystem.h"
+#include "Time/ICTimeSubsystem.h"
 #include "Debug/ICLog.h"
+#include "Life/Production/ICLifeSkillBonuses.h"
+
+namespace
+{
+double EffectiveRewardLUK(const FICWorldState& World,UICDefinitionSubsystem* D,double Now)
+{
+    const auto* Player=World.Characters.Find(UICWorldStateSubsystem::PlayerId());if(!Player)return 1.;
+    TArray<FICStatModifier> Mods;FICDefinitionResult R;
+    auto* Bag=NewObject<UICInventoryComponent>();Bag->BeginStaging(D,World.Job);
+    if(Bag->ApplySnapshot(World.Inventory))Mods=Bag->GetEquipmentStats().Modifiers;
+    for(const auto& E:Player->Combat.Effects)if(E.bInfinite||E.ExpiresAtPlaySecond>Now)
+        if(const auto* Rule=D->Find<FICStatusEffectRow>(E.EffectID,R))for(auto M:Rule->StatModifiers){M.Flat*=E.Stacks*E.ModifierPotency();M.Percent*=E.Stacks*E.ModifierPotency();Mods.Add(M);}
+    if(const auto* Index=World.Codex.CharacterPets.Find(UICWorldStateSubsystem::PlayerId()))
+    {
+        if(const auto* I=World.Codex.Individuals.Find(*Index))
+        {
+            if(I->bGenetic)Mods.Append(I->InheritedStats);
+            else if(const auto* Pet=D->Find<FICMonsterRow>(I->Monster,R))
+                for(auto M:Pet->PetBuffs){if(I->bRare)M.Flat=FMath::FloorToDouble(M.Flat*1.2);Mods.Add(M);}
+        }
+    }
+    TArray<FICStatModifier> Exclusive;
+    for(const auto* Group:ICPartyStatus::ActiveSynergies(World,D,nullptr))for(const auto& M:Group->StatModifiers)
+        if(Group->bAdditiveWithOtherGroups)Mods.Add(M);else if(M.Stat==EICStat::LUK)Exclusive.Add(M);
+    double Flat=0,Percent=0;for(const auto& M:Mods)if(M.Stat==EICStat::LUK){Flat+=M.Flat;Percent+=M.Percent;}
+    double Value=(Player->MainStats.LUK+Flat)*(1+Percent);
+    if(!Exclusive.IsEmpty()){Value=-DBL_MAX;for(const auto& M:Exclusive)Value=FMath::Max(Value,(Player->MainStats.LUK+Flat+M.Flat)*(1+Percent+M.Percent));}
+    const auto* Settings=D->Find<FICStatSettingsRow>(TEXT("CFG_STAT_001"),R);
+    return FMath::RoundToDouble(FMath::Clamp(Value,1.,double(Settings?Settings->MainStatCap:10000)));
+}
+double RewardGoldMultiplier(const FICWorldState& World,UICDefinitionSubsystem* Definitions,double Now)
+{
+    const auto* Player=World.Characters.Find(UICWorldStateSubsystem::PlayerId());
+    double Multiplier=1.;
+    if(!Player||Player->IsDowned())return Multiplier;
+    FICDefinitionResult Lookup;
+    for(const auto& Effect:Player->Combat.Effects)
+    {
+        if(!Effect.bInfinite&&Effect.ExpiresAtPlaySecond<=Now)continue;
+        const auto* Rule=Definitions->Find<FICStatusEffectRow>(Effect.EffectID,Lookup);
+        if(Rule)Multiplier=FMath::Max(Multiplier,Rule->RewardGoldMultiplier);
+    }
+    return Multiplier;
+}
+}
+
+bool FICRewardService::ApplyFixedReward(FICWorldState& Candidate, const FICRewardRow& Reward,
+    UICDefinitionSubsystem* Definitions, bool bApplyRewardBonus)
+{
+    if (!Definitions || Reward.Overflow != EICRewardOverflow::RejectAll || Reward.Gold < 0) return false;
+    const auto* Time=Definitions->GetGameInstance()?Definitions->GetGameInstance()->GetSubsystem<UICTimeSubsystem>():nullptr;
+    const double Granted=Reward.Gold*(bApplyRewardBonus&&Time?
+        RewardGoldMultiplier(Candidate,Definitions,Time->GetClock().PlaySecond):1.);
+    if(!FMath::IsFinite(Granted)||Granted>MAX_int32-int64(Candidate.Gold))return false;
+
+    FICWorldState Next = Candidate;
+    if (!Reward.Items.IsEmpty())
+    {
+        auto* Bag = NewObject<UICInventoryComponent>();
+        Bag->BeginStaging(Definitions, Next.Job);
+        if (!Bag->ApplySnapshot(Next.Inventory)) return false;
+        for (const auto& Item : Reward.Items)
+            if (!Bag->AddItem(Item.ItemID, Item.Count, false)) return false;
+        Next.Inventory = Bag->GetSnapshot();
+    }
+    Next.Gold += FMath::RoundToInt(Granted);
+    for (const auto& Affinity : Reward.Affinity)
+    {
+        auto* Character = Next.Characters.Find(Affinity.NPCID);
+        if(!Character)
+        {
+            FICCharacterState Initial;
+            if(!UICWorldStateSubsystem::BuildInitialNPCState(Affinity.NPCID,Definitions,Initial))return false;
+            Character=&Next.Characters.Add(Affinity.NPCID,MoveTemp(Initial));
+        }
+        if (!Character || Character->Kind == EICCharacterKind::Background) return false;
+        Character->Affinity = FMath::Clamp<int64>(int64(Character->Affinity) + Affinity.Amount, 0, 500);
+    }
+    for (FName ID : Reward.UnlockRecipeIDs)
+    {
+        FICRecipeRow Recipe;
+        if (!Definitions->GetRecipe(ID, Recipe).bSuccess) return false;
+        Next.UnlockedRecipeIDs.Add(ID);
+    }
+    Candidate = MoveTemp(Next);
+    return true;
+}
 bool FICRewardService::PrepareLifeLoot(FICWorldState& Candidate,FName DropTableID,const FGuid& Receipt,UICDefinitionSubsystem* D,const FVector& Position,double Now,TArray<FICItemAmount>& Received,FString& Reason)
 {
     Received.Reset();Reason.Empty();if(!D||!Receipt.IsValid())return false;
@@ -13,7 +102,7 @@ bool FICRewardService::PrepareLifeLoot(FICWorldState& Candidate,FName DropTableI
     FICWorldState Next=Candidate;FRandomStream Random(GetTypeHash(Receipt));
     const auto* Player=Next.Characters.Find(UICWorldStateSubsystem::PlayerId());
     FICStatSettingsRow Defaults;const auto* Stats=D->Find<FICStatSettingsRow>(TEXT("CFG_STAT_001"),R);if(!Stats)Stats=&Defaults;
-    const double LUK=Player?Player->MainStats.LUK:1;
+    const double LUK=EffectiveRewardLUK(Next,D,Now);
     const double Luck=1+Stats->LUKRewardBonus*(LUK-1)/(LUK-1+Stats->LUKCurveK);
     for(const auto& Entry:Drop->Entries)
         if(!D->Find<FICItemRow>(Entry.ItemID,R)||Entry.MinimumCount<1||Entry.MaximumCount<Entry.MinimumCount||!FMath::IsFinite(Entry.Probability)||Entry.Probability<0||Entry.Probability>1||!FMath::IsFinite(Entry.Weight)||Entry.Weight<0||Entry.bEquipmentGradeRoll)return false;
@@ -51,7 +140,9 @@ bool FICRewardService::PrepareLifeLoot(FICWorldState& Candidate,FName DropTableI
             for(const auto& Entry:Drop->Entries){Choice-=Entry.Weight*(Entry.bApplyPlayerLUKToProbability?Luck:1);if(Choice<=0){if(!Grant(Entry))return false;break;}}
         }
     }
-    const int64 Gold=static_cast<int64>(Next.Gold)+FMath::RoundToInt64(Random.RandRange(Drop->MinimumGold,Drop->MaximumGold)*(Drop->bApplyPlayerLUKToGold?Luck:1));
+    const double Granted=Random.RandRange(Drop->MinimumGold,Drop->MaximumGold)*(Drop->bApplyPlayerLUKToGold?Luck:1)*RewardGoldMultiplier(Next,D,Now);
+    if(!FMath::IsFinite(Granted)||Granted>MAX_int32-int64(Next.Gold))return false;
+    const int64 Gold=static_cast<int64>(Next.Gold)+FMath::RoundToInt64(Granted);
     if(Gold>MAX_int32||Gold<0)return false;
     Next.Gold=Gold;Next.Inventory=Bag->GetSnapshot();if(!Ground.Contents.IsEmpty())Next.Drops.Add(Ground);
     Next.CompletedTransactionIDs.Add(Receipt);if(!UICWorldStateSubsystem::ValidateState(Next))return false;
@@ -61,11 +152,11 @@ bool FICRewardService::PrepareMonsterDefeat(FICWorldState& Candidate,FName Key,c
 {
     IC_TRACE_FUNCTION();Reason.Empty();auto* Slot=Candidate.SpawnSlots.Find(Key);if(!D||!Slot||!Slot->IncarnationID.IsValid()){Reason=ICText::Get(TEXT("Native_8fdc440ab009")).ToString();return false;}
     if(Candidate.CompletedTransactionIDs.Contains(Slot->IncarnationID))return true;
-    FICWorldState Next=Candidate;FRandomStream Random(GetTypeHash(Slot->IncarnationID));FICDefinitionResult R;const auto* Drop=Monster.DropTableID.IsNone()?nullptr:D->Find<FICDropTableRow>(Monster.DropTableID,R);
+    FICWorldState Next=Candidate;const double SkillLoot=FICLifeSkillBonuses::Resolve(Next,D,Now).Loot;FRandomStream Random(GetTypeHash(Slot->IncarnationID));FICDefinitionResult R;const auto* Drop=Monster.DropTableID.IsNone()?nullptr:D->Find<FICDropTableRow>(Monster.DropTableID,R);
     if(!Monster.DropTableID.IsNone()&&!Drop){Reason=R.Reason;return false;}
     const FName FirstFlag=FName(*(TEXT("KILL_FIRST_")+Monster.ID.ToString()));const FName RewardID=Next.Flags.FindRef(FirstFlag)?Monster.RepeatKillRewardID:Monster.FirstKillRewardID;const auto* Reward=RewardID.IsNone()?nullptr:D->Find<FICRewardRow>(RewardID,R);
     if(!RewardID.IsNone()&&!Reward){Reason=R.Reason;return false;}
-    const auto* Player=Next.Characters.Find(UICWorldStateSubsystem::PlayerId());FICStatSettingsRow Defaults;const auto* Stats=D->Find<FICStatSettingsRow>(TEXT("CFG_STAT_001"),R);if(!Stats)Stats=&Defaults;const double LUK=Player?Player->MainStats.LUK:1;const double Luck=1+Stats->LUKRewardBonus*(LUK-1)/(LUK-1+Stats->LUKCurveK);
+    const auto* Player=Next.Characters.Find(UICWorldStateSubsystem::PlayerId());FICStatSettingsRow Defaults;const auto* Stats=D->Find<FICStatSettingsRow>(TEXT("CFG_STAT_001"),R);if(!Stats)Stats=&Defaults;const double LUK=EffectiveRewardLUK(Next,D,Now);const double Luck=1+Stats->LUKRewardBonus*(LUK-1)/(LUK-1+Stats->LUKCurveK);
     FICDropState Ground;Ground.ID=FGuid::NewGuid();Ground.Position=Slot->Position;Ground.CreatedPlaySecond=Now;
     auto BuildGroundItem=[&](FName ID,int32 Count,const FICDropEntry* Entry)
     {
@@ -84,7 +175,7 @@ bool FICRewardService::PrepareMonsterDefeat(FICWorldState& Candidate,FName Key,c
         for(const auto& Entry:Drop->Entries)if(!D->Find<FICItemRow>(Entry.ItemID,R)||Entry.MinimumCount<1||Entry.MaximumCount<Entry.MinimumCount||!FMath::IsFinite(Entry.Probability)||Entry.Probability<0||Entry.Probability>1||!FMath::IsFinite(Entry.Weight)||Entry.Weight<0){Reason=ICText::Get(TEXT("Native_c28eef04b65b")).ToString();return false;}
         for(int32 Roll=0;Roll<Drop->Rolls;++Roll)
         {
-            if(Drop->Selection==EICDropSelection::IndependentProbability){for(const auto& Entry:Drop->Entries)if(Random.FRand()<FMath::Clamp(Entry.Probability*(Entry.bApplyPlayerLUKToProbability?Luck:1),0.,1.))if(!BuildGroundItem(Entry.ItemID,Random.RandRange(Entry.MinimumCount,Entry.MaximumCount),&Entry)){Reason=ICText::Get(TEXT("Native_141355b744dc")).ToString();return false;}}
+            if(Drop->Selection==EICDropSelection::IndependentProbability){for(const auto& Entry:Drop->Entries)if(Random.FRand()<FMath::Clamp(Entry.Probability*(Entry.bApplyPlayerLUKToProbability?Luck:1)*SkillLoot,0.,1.))if(!BuildGroundItem(Entry.ItemID,Random.RandRange(Entry.MinimumCount,Entry.MaximumCount),&Entry)){Reason=ICText::Get(TEXT("Native_141355b744dc")).ToString();return false;}}
             else{double Total=0;for(const auto& Entry:Drop->Entries)Total+=Entry.Weight*(Entry.bApplyPlayerLUKToProbability?Luck:1);double Choice=Random.FRand()*Total;for(const auto& Entry:Drop->Entries){Choice-=Entry.Weight*(Entry.bApplyPlayerLUKToProbability?Luck:1);if(Choice<=0){if(!BuildGroundItem(Entry.ItemID,Random.RandRange(Entry.MinimumCount,Entry.MaximumCount),&Entry)){Reason=ICText::Get(TEXT("Native_24b0dd0a7bdd")).ToString();return false;}break;}}}
         }
         Gold+=FMath::RoundToInt64(Random.RandRange(Drop->MinimumGold,Drop->MaximumGold)*(Drop->bApplyPlayerLUKToGold?Luck:1));
@@ -98,7 +189,10 @@ bool FICRewardService::PrepareMonsterDefeat(FICWorldState& Candidate,FName Key,c
         Next.Inventory=Staging->GetSnapshot();for(const auto& Affinity:Reward->Affinity){auto* Character=Next.Characters.Find(Affinity.NPCID);if(!Character||Character->Kind==EICCharacterKind::Background){Reason=ICText::Get(TEXT("Native_e7fa81f84aab")).ToString();return false;}Character->Affinity=FMath::Clamp(Character->Affinity+Affinity.Amount,0,500);}
         for(FName ID:Reward->UnlockRecipeIDs){if(!D->Find<FICRecipeRow>(ID,R)){Reason=R.Reason;return false;}Next.UnlockedRecipeIDs.Add(ID);}
     }
-    if(Gold>MAX_int32||Gold<0){Reason=ICText::Get(TEXT("Native_86bddc6005a7")).ToString();return false;}
+    const double Granted=(Gold-Next.Gold)*RewardGoldMultiplier(Next,D,Now);
+    if(!FMath::IsFinite(Granted)||Granted>MAX_int32-int64(Next.Gold)||Granted<0)
+    {Reason=ICText::Get(TEXT("Native_86bddc6005a7")).ToString();return false;}
+    Gold=Next.Gold+FMath::RoundToInt64(Granted);
     if(Drop&&Drop->bAutoCollectItems&&!Ground.Contents.IsEmpty())
     {
         auto* Staging=NewObject<UICInventoryComponent>();Staging->BeginStaging(D,Next.Job);
@@ -118,7 +212,9 @@ bool FICRewardService::PrepareMonsterDefeat(FICWorldState& Candidate,FName Key,c
     if(Monster.PetCodexIndex>=0)
     {
         int32& Essence=Next.Codex.PetEssence.FindOrAdd(Monster.PetCodexIndex);
-        Essence=static_cast<int32>(FMath::Min<int64>(MAX_int32,static_cast<int64>(Essence)+Random.RandRange(1,10)));
+        const bool Boss=Monster.Kind==EICMonsterKind::RegionalBoss||Monster.Kind==EICMonsterKind::FinalBoss;
+        const int32 GrantedEssence=Boss?15+(!Next.Flags.FindRef(FirstFlag)?25:0):5;
+        Essence=static_cast<int32>(FMath::Min<int64>(MAX_int32,static_cast<int64>(Essence)+GrantedEssence));
     }
     Next.Gold=Gold;if(!Ground.Contents.IsEmpty())Next.Drops.Add(Ground);Next.Flags.Add(FirstFlag,true);Next.CompletedTransactionIDs.Add(Slot->IncarnationID);auto& Updated=Next.SpawnSlots.FindChecked(Key);Updated.bRewardPending=false;
     if(!UICWorldStateSubsystem::ValidateState(Next)){Reason=ICText::Get(TEXT("Native_8ea2e2c4ddba")).ToString();return false;}Candidate=MoveTemp(Next);return true;

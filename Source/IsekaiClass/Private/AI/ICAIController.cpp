@@ -1,6 +1,7 @@
 #include "AI/ICAIController.h"
 #include "StateTree.h"
 #include "NPC/Character/ICNPCBase.h"
+#include "NPC/Schedule/ICNPCScheduleLibrary.h"
 #include "NPC/Behavior/ICNPCHomeBehaviorComponent.h"
 #include "Enemy/Character/ICEnemyBase.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
@@ -36,9 +37,10 @@ bool AICAIController::StartExecution(UStateTree* Tree,UBehaviorTree* Behavior)
     IC_TRACE_FUNCTION();if(!GetPawn())return false;StopExecution();bExecutionReady=true;NextMonsterActionAt=0;
     if(Behavior){bUsesAuthoredTree=RunBehaviorTree(Behavior);if(!bUsesAuthoredTree)UE_LOG(LogICCore,Warning,TEXT("[AI.BehaviorFailed] %s"),*GetPathNameSafe(Behavior));}
     else if(Tree){ScheduleRunner->SetStateTree(Tree);ScheduleRunner->StartLogic();bUsesAuthoredTree=ScheduleRunner->IsRunning();if(!bUsesAuthoredTree)UE_LOG(LogICCore,Warning,TEXT("[AI.StateTreeFailed] %s"),*GetPathNameSafe(Tree));}
+    if (bInteractionHold && ScheduleRunner->IsRunning()) ScheduleRunner->PauseLogic(TEXT("Dialogue"));
     NextDecisionAt=0;return true;
 }
-void AICAIController::StopExecution() { IC_TRACE_FUNCTION();bExecutionReady=false;bUsesAuthoredTree=false;ResetCompanionFollow();StopMovement();Target.Reset();OrderedTarget.Reset();ScheduleRunner->StopLogic(TEXT("상태 전환"));if(BrainComponent&&BrainComponent!=ScheduleRunner)BrainComponent->StopLogic(TEXT("상태 전환")); }
+void AICAIController::StopExecution() { IC_TRACE_FUNCTION();bExecutionReady=false;bUsesAuthoredTree=false;ResetCompanionFollow();StopMovement();Target.Reset();OrderedTarget.Reset();ScheduleRunner->StopLogic(TEXT("상태 전환"));if(ScheduleRunner->IsPaused())ScheduleRunner->ResumeLogic(TEXT("상태 전환"));if(BrainComponent&&BrainComponent!=ScheduleRunner)BrainComponent->StopLogic(TEXT("상태 전환")); }
 void AICAIController::OrderAttack(AICCharacterBase* Enemy)
 {
     auto* NPC=Cast<AICNPCBase>(GetPawn());auto* State=GetGameInstance()?GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>():nullptr;
@@ -75,9 +77,28 @@ bool AICAIController::DecideCompanionCombat(AICNPCBase* NPC)
 }
 void AICAIController::SetInteractionHold(bool bHold,AActor* FaceTarget)
 {
-    IC_TRACE_FUNCTION();bInteractionHold=bHold;
-    if(bHold){StopMovement();if(FaceTarget)SetFocus(FaceTarget);}
-    else ClearFocus(EAIFocusPriority::Gameplay);
+    IC_TRACE_FUNCTION();
+    if (bInteractionHold == bHold) return;
+    bInteractionHold = bHold;
+    auto* Path = GetPathFollowingComponent();
+    if (bHold)
+    {
+        if (ScheduleRunner->IsRunning()) ScheduleRunner->PauseLogic(TEXT("Dialogue"));
+        if (Path && (Path->GetStatus() == EPathFollowingStatus::Moving || Path->GetStatus() == EPathFollowingStatus::Waiting))
+        {
+            DialogueMoveRequest = Path->GetCurrentRequestId();
+            Path->PauseMove(DialogueMoveRequest);
+        }
+        if (FaceTarget) SetFocus(FaceTarget);
+        else ClearFocus(EAIFocusPriority::Gameplay);
+        return;
+    }
+
+    ClearFocus(EAIFocusPriority::Gameplay);
+    if (Path && DialogueMoveRequest.IsValid() && Path->GetCurrentRequestId() == DialogueMoveRequest)
+        Path->ResumeMove(DialogueMoveRequest);
+    DialogueMoveRequest = FAIRequestID::InvalidRequest;
+    if (ScheduleRunner->IsPaused()) ScheduleRunner->ResumeLogic(TEXT("Dialogue"));
 }
 void AICAIController::RestoreScheduleFacing()
 {
@@ -92,19 +113,13 @@ void AICAIController::RestoreScheduleFacing()
 
     FICDefinitionResult R;
     const auto* Schedule=D->Find<FICScheduleRow>(NPC->GetNPCDefinition().ScheduleID,R);
-    if(!Schedule)return;
-    const int32 Minute=int32(FMath::FloorToDouble(T->GetClock().GameMinute))%1440;
-    for(const auto& Segment:Schedule->Segments)
-    {
-        if(Minute<Segment.StartGameMinute||Minute>=Segment.EndGameMinute)continue;
-        FTransform Anchor;
-        if(!Spawns->ResolveLoadedAnchor(Segment.DestinationAnchorID,Anchor))return;
-        NPC->GetCharacterMovement()->StopMovementImmediately();
-        NPC->GetCharacterMovement()->bOrientRotationToMovement=false;
-        SetControlRotation(Anchor.Rotator());
-        NPC->SetActorRotation(Anchor.Rotator());
-        return;
-    }
+    const auto* Segment = Schedule ? UICNPCScheduleLibrary::FindActiveSegment(*Schedule, T->GetClock().GameMinute) : nullptr;
+    FTransform Anchor;
+    if (!Segment || !Spawns->ResolveLoadedAnchor(Segment->DestinationAnchorID, Anchor)) return;
+    NPC->GetCharacterMovement()->StopMovementImmediately();
+    NPC->GetCharacterMovement()->bOrientRotationToMovement=false;
+    SetControlRotation(Anchor.Rotator());
+    NPC->SetActorRotation(Anchor.Rotator());
 }
 bool AICAIController::RequestHomeBehaviorMove(const FVector& Goal, float AcceptanceRadiusCm)
 {
@@ -178,6 +193,7 @@ void AICAIController::Decide()
     IC_TRACE_FUNCTION();auto* C=Cast<AICCharacterBase>(GetPawn());if(!C)return;auto* ASC=C->GetICAbilitySystem();auto* D=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();auto* S=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();auto* T=GetGameInstance()->GetSubsystem<UICTimeSubsystem>();FICDefinitionResult R;
     if(auto* NPC=Cast<AICNPCBase>(C))
     {
+        if (!NPC->IsRoutineUnlocked()) { StopMovement(); return; }
         if(bInteractionHold){StopMovement();return;}
         const auto State=S->GetSnapshot(C->GetCharacterID());if(State.IsDowned()){StopExecution();return;}
         if(State.Mode==EICCharacterMode::Companion){DecideCompanionFollow(NPC);return;}
@@ -185,9 +201,22 @@ void AICAIController::Decide()
         constexpr float ArrivalDistanceCm=150.f;
         FVector Goal;FRotator GoalRotation=FRotator::ZeroRotator;bool HasGoal=false;
         {
-            const auto* Schedule=D->Find<FICScheduleRow>(NPC->GetNPCDefinition().ScheduleID,R);const int32 Minute=int32(FMath::FloorToDouble(T->GetClock().GameMinute))%1440;
-            if(Schedule)for(const auto& Segment:Schedule->Segments)if(Minute>=Segment.StartGameMinute&&Minute<Segment.EndGameMinute)
-            {FTransform Anchor;HasGoal=GetWorld()->GetSubsystem<UICSpawnSubsystem>()->ResolveLoadedAnchor(Segment.DestinationAnchorID,Anchor);Goal=Anchor.GetLocation();GoalRotation=Anchor.Rotator();if(HasGoal&&FVector::DistSquared(C->GetActorLocation(),Goal)<=FMath::Square(ArrivalDistanceCm)){auto Updated=State;if(Updated.CurrentAnchorID!=Segment.DestinationAnchorID){Updated.CurrentAnchorID=Segment.DestinationAnchorID;S->SetCharacterState(Updated);}}break;}
+            const auto* Schedule = D->Find<FICScheduleRow>(NPC->GetNPCDefinition().ScheduleID, R);
+            const auto* Segment = Schedule ? UICNPCScheduleLibrary::FindActiveSegment(*Schedule, T->GetClock().GameMinute) : nullptr;
+            FTransform Anchor;
+            HasGoal = Segment && GetWorld()->GetSubsystem<UICSpawnSubsystem>()->ResolveLoadedAnchor(Segment->DestinationAnchorID, Anchor);
+            if (HasGoal)
+            {
+                Goal = Anchor.GetLocation();
+                GoalRotation = Anchor.Rotator();
+                if (State.CurrentAnchorID != Segment->DestinationAnchorID &&
+                    FVector::DistSquared(C->GetActorLocation(), Goal) <= FMath::Square(ArrivalDistanceCm))
+                {
+                    auto Updated = State;
+                    Updated.CurrentAnchorID = Segment->DestinationAnchorID;
+                    S->SetCharacterState(Updated);
+                }
+            }
         }
         if(HasGoal&&FVector::DistSquared(C->GetActorLocation(),Goal)>FMath::Square(ArrivalDistanceCm))
         {

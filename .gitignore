@@ -5,6 +5,8 @@
 /DerivedDataCache/
 /Plugins/**/Binaries/
 /Plugins/**/Intermediate/
+/Build/Windows/FileOpenOrder/CookerOpenOrder.log
+/Build/Windows/FileOpenOrder/EditorOpenOrder.log
 
 # Generated IDE projects and Visual Studio local state
 .vs/
@@ -52,3 +54,7 @@ __pycache__/
 *.pyc
 
 /.idea
+
+# Atlas working files are stored on the K: drive via local junctions.
+/Docs/AtlasRebuild/
+/Tools/AtlasRebuild/

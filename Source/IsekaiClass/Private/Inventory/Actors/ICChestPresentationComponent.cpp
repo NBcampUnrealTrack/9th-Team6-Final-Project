@@ -41,12 +41,22 @@ void UICChestPresentationComponent::ApplyPose()
     SetRelativeRotation(FRotator(OpenRotation.Pitch*Alpha,OpenRotation.Yaw*Alpha,OpenRotation.Roll*Alpha));
     if(Lid)Lid->SetRelativeLocation(LidClosedOffset-HingeOffset);
 }
-bool UICChestPresentationComponent::OpenForPlayer(AICPlayerController* Player,FName Container,bool Home)
+bool UICChestPresentationComponent::OpenForPlayer(AICPlayerController* Player,FName Container,bool Home,bool bCollectDirectly)
 {
     if(!Player||Player->IsDead()||Container.IsNone())return false;
-    if(!Lid||!Lid->GetStaticMesh()){Player->OpenContainer(Container,Home,true);return true;}
+    if (!Lid || !Lid->GetStaticMesh())
+    {
+        if (bCollectDirectly)
+        {
+            if (auto* ResidentBox = Cast<AICNPCContainerActor>(GetOwner())) return ResidentBox->CollectStock(Player);
+            return false;
+        }
+        Player->OpenContainer(Container, Home, true);
+        return true;
+    }
     if(bOpening||bWaitingForUI)return false;
     if(Player->ActiveChestPresentation.IsValid()&&Player->ActiveChestPresentation.Get()!=this)Player->ActiveChestPresentation->CloseChest();
+    bDirectCollection = bCollectDirectly;
     Player->ActiveChestPresentation=this;PendingPlayer=Player;ContainerID=Container;bHome=Home;bOpening=true;bWaitingForUI=true;SetComponentTickEnabled(true);return true;
 }
 void UICChestPresentationComponent::CloseChest()
@@ -62,13 +72,20 @@ void UICChestPresentationComponent::TickComponent(float Delta,ELevelTick Type,FA
         if(!Player||Player->IsDead()||!Player->GetPawn()||!Player->Menu.IsEmpty()||GetOwner()->IsHidden()
             ||FVector::DistSquared(Player->GetPawn()->GetActorLocation(),GetOwner()->GetActorLocation())>FMath::Square(350.f))CloseChest();
     }
-    OpenAmount=FMath::Clamp(OpenAmount+(bOpening?1:-1)*Delta/FMath::Max(.1f,AnimationSeconds),0.f,1.f);ApplyPose();
+    const float Duration = bDirectCollection ? .35f : FMath::Max(.1f, AnimationSeconds);
+    OpenAmount=FMath::Clamp(OpenAmount+(bOpening?1:-1)*Delta/Duration,0.f,1.f);ApplyPose();
     if(bOpening&&OpenAmount>=1)
     {
         if(bWaitingForUI)
         {
             bWaitingForUI=false;
-            auto* Player=PendingPlayer.Get();const auto* NPCChest=Cast<AICNPCContainerActor>(GetOwner());
+            auto* Player=PendingPlayer.Get();auto* NPCChest=Cast<AICNPCContainerActor>(GetOwner());
+            if (bDirectCollection)
+            {
+                if (NPCChest && Player) NPCChest->CollectStock(Player);
+                CloseChest();
+                return;
+            }
             if(Player&&(!NPCChest||NPCChest->CanAccessContainer(Player)))Player->OpenContainer(ContainerID,bHome,true);else CloseChest();
         }
         SetComponentTickEnabled(false);

@@ -1,13 +1,17 @@
 #include "UI/Dialogue/ICNPCDialogueWidget.h"
+#include "UI/Dialogue/ICStoryTextWidget.h"
 #include "Settings/ICGameUserSettings.h"
 
 #include "UI/Dialogue/ICDialogueEntryWidget.h"
 #include "UI/Dialogue/ICNPCGiftWidget.h"
+#include "UI/Framework/ICText.h"
 #include "UI/Life/ICLifeWidgets.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "Engine/LocalPlayer.h"
 #include "UI/Dialogue/ICAffinityHeartsWidget.h"
 #include "NPC/Character/ICNPCBase.h"
+#include "Life/Gacha/ICGachaMachine.h"
+#include "Life/World/ICPlayerHouse.h"
 #include "Character/Animation/ICFacialAnimationComponent.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Core/Controller/ICPlayerController.h"
@@ -18,7 +22,13 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Engine/GameInstance.h"
+#include "EngineUtils.h"
 #include "InputCoreTypes.h"
+#include "LevelSequence.h"
+#include "LevelSequenceActor.h"
+#include "LevelSequencePlayer.h"
+#include "MovieSceneSequencePlaybackSettings.h"
+#include "World/Spawn/ICSpawnSubsystem.h"
 
 static const FName DialogueQuestsEntry(TEXT("IC.Dialogue.Quests"));
 static const FName DialogueRecruitEntry(TEXT("IC.Dialogue.Recruit"));
@@ -26,6 +36,12 @@ static const FName DialogueDismissEntry(TEXT("IC.Dialogue.Dismiss"));
 static const FName DialogueTalkEntry(TEXT("IC.Dialogue.Talk"));
 static const FName DialogueGiftEntry(TEXT("IC.Dialogue.Gift"));
 static const FName DialogueTradeEntry(TEXT("IC.Dialogue.Trade"));
+static const FName DialogueGachaEntry(TEXT("IC.Dialogue.Gacha"));
+static const FName GachaHostID(TEXT("NPC_R01_007"));
+static const FName DialogueGachaRule(TEXT("GAC_R01_BASIC_001"));
+static const FName VillageHeadID(TEXT("NPC_R01_004"));
+static const FName DialogueLoanEntry(TEXT("IC.Dialogue.VillageLoan"));
+static const FName DialoguePlotEntry(TEXT("IC.Dialogue.VillagePlot"));
 static const FName DialogueOptionsEntry(TEXT("IC.Dialogue.Options"));
 static const FName DialogueAcceptEntry(TEXT("IC.Dialogue.Accept"));
 static const FName DialogueTurnInEntry(TEXT("IC.Dialogue.TurnIn"));
@@ -53,6 +69,8 @@ void UICNPCDialogueWidget::OpenForNPC(AICNPCBase* InNPC)
     if (!NPC || !GetGameInstance()) return;
 
     const FICNPCRow& Definition = NPC->GetNPCDefinition();
+    if (auto* State = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>())
+        State->RecordNPCConversation(Definition.ID);
     const FICTextLookupResult Name = UICTextLibrary::ResolveText(NPCStringTable, Definition.NameKey);
     SpeakerText->SetText(Name.bSuccess ? Name.Text : FText::FromName(Definition.ID));
     RefreshAffinity();
@@ -84,6 +102,22 @@ void UICNPCDialogueWidget::ShowInteractionOptions()
             bRecruitEntryShown = !Dismiss;
         }
     AddEntry(DialogueQuestsEntry, QuestsText);
+    if (NPC->GetNPCDefinition().ID == VillageHeadID && BoundState)
+    {
+        const int32 Balance = UICQuestSubsystem::GetVillageLoanBalance(BoundState->ExportState());
+        if (Balance > 0)
+            AddEntry(DialogueLoanEntry, FText::Format(ICText::Get(TEXT("VillageLoanEntry")), FText::AsNumber(1000), FText::AsNumber(Balance)));
+        else if (const int32 Tier = BoundState->GetPlayerHouse().PlotTier; Tier < FICHouseBuildState::MaxPlotTier)
+            AddEntry(DialoguePlotEntry, FText::Format(ICText::Get(Tier == 1 ? TEXT("VillagePlotFenceEntry") : TEXT("VillagePlotFarmEntry")),
+                FText::AsNumber(AICPlayerHouse::PlotExpansionGold)));
+    }
+    if (NPC->GetNPCDefinition().ID == GachaHostID)
+    {
+        FICDefinitionResult Result;
+        const auto* Definitions = GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
+        if (const auto* Rule = Definitions ? Definitions->Find<FICGachaMachineRow>(DialogueGachaRule, Result) : nullptr)
+            AddEntry(DialogueGachaEntry, FText::Format(ICText::Get(TEXT("VillageGachaEntry")), FText::AsNumber(Rule->CostGold)));
+    }
     if(GetGameInstance())
     {auto* Definitions=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;for(FName ServiceID:NPC->GetNPCDefinition().ServiceIDs)if(const auto* Service=Definitions->Find<FICServiceRow>(ServiceID,R);Service&&Service->Type==EICServiceType::Shop){AddEntry(DialogueTradeEntry,NSLOCTEXT("ICShop","DialogueEntry","상점 · 구매 / 판매"));break;}}
     for (const FICNPCInteractionOption& Option : Options)
@@ -104,6 +138,7 @@ void UICNPCDialogueWidget::ShowInteractionOptions()
 
 void UICNPCDialogueWidget::ResetDialogue()
 {
+    StopTextStory();
     StopSpeaking();
     SelectedDialogueID = NAME_None;
     SelectedNodeID = NAME_None;
@@ -125,6 +160,7 @@ void UICNPCDialogueWidget::ShowInitialDialogue()
     TArray<FICDialogueRow> Candidates;
     for (FName DialogueID : Definition.DialogueIDs)
     {
+        if(DialogueID.ToString().StartsWith(TEXT("DLG_PERSONAL_")))continue;
         FICDialogueRow Dialogue;
         if (!Definitions || !Definitions->GetDialogue(DialogueID, Dialogue).bSuccess
             || Dialogue.NPCID != Definition.ID) continue;
@@ -144,7 +180,7 @@ void UICNPCDialogueWidget::ShowInitialDialogue()
     bShowingInteractionOptions = false;
     DialogueEventID = FGuid::NewGuid();
     ClearEntries();
-    SetSpokenLine(NSLOCTEXT("ICDialogue","Greeting","안녕하세요. 무슨 일로 오셨나요?"), NPC->GetNPCDefinition().ID);
+    SetSpokenLine(ICText::Get(TEXT("NPC_ShortGreeting")), NPC->GetNPCDefinition().ID);
     AddEntry(DialogueOptionsEntry, NextText);
 }
 
@@ -199,6 +235,8 @@ void UICNPCDialogueWidget::SetSpokenLine(const FText& Line, FName SpeakerID, EIC
 
 void UICNPCDialogueWidget::NativeDestruct()
 {
+    StopTextStory();
+    StopCinematic();
     StopSpeaking();
     if(GiftPicker)
     {
@@ -319,7 +357,7 @@ void UICNPCDialogueWidget::MoveSelection(int32 Direction)
 void UICNPCDialogueWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
 {
     Super::NativeTick(Geometry,DeltaSeconds);
-    if(GiftPicker)return;
+    if(GiftPicker||StoryTextScreen)return;
     // New choices join Slate after they are built. Focus them once their path exists.
     if(bEntryFocusPending&&SelectedEntry.IsValid())
     {
@@ -372,7 +410,7 @@ void UICNPCDialogueWidget::AddQuestEntries()
             if (!IsOfferable && !IsReady) continue;
             const FText& Status = IsReady ? ReadyStatusText : IsActive ? ActiveStatusText
                 : OfferStatusText;
-            const FICTextLookupResult Name = UICTextLibrary::ResolveText(QuestStringTable, Quest.NameKey);
+            const FICTextLookupResult Name = UICTextLibrary::ResolveQuestText(Quest.NameKey,QuestStringTable);
             AddEntry(QuestID, FText::Format(QuestEntryFormatText, Status,
                 Name.bSuccess ? Name.Text : FText::FromName(QuestID)));
         }
@@ -415,7 +453,7 @@ void UICNPCDialogueWidget::ShowQuest(FName QuestID)
     {
         ResetDialogue();
         ClearEntries();
-        const FICTextLookupResult Description = UICTextLibrary::ResolveText(QuestStringTable, Quest.DescriptionKey);
+        const FICTextLookupResult Description = UICTextLibrary::ResolveQuestText(Quest.DescriptionKey,QuestStringTable);
         DialogueText->SetText(Description.bSuccess ? Description.Text : FText::FromName(QuestID));
         if (IsActive)
         {
@@ -455,6 +493,39 @@ bool UICNPCDialogueWidget::TryShowNode(FName DialogueID, FName NodeID)
     }
 
     const FName CurrentNodeID = NodeID.IsNone() ? Dialogue.EntryNodeID : NodeID;
+    if (!Dialogue.bFullScreenText && NodeID.IsNone() && !Dialogue.OpeningCinematic.IsNull() && FinishedCinematicDialogueID != DialogueID)
+    {
+        if (bCinematicPending) return true;
+        ULevelSequence* Sequence = Dialogue.OpeningCinematic.LoadSynchronous();
+        if (!Sequence) return false;
+        auto* Spawns = GetWorld()->GetSubsystem<UICSpawnSubsystem>();
+        TMap<FName, AActor*> Bindings;
+        for (const auto& Binding : Dialogue.CinematicNPCBindings)
+        {
+            AActor* Actor = Binding.Value == UICWorldStateSubsystem::PlayerId() ? GetOwningPlayerPawn()
+                : (Spawns ? Spawns->FindCharacter(Binding.Value) : nullptr);
+            if (!IsValid(Actor)) return false; // Do not silently skip missing cast.
+            Bindings.Add(Binding.Key, Actor);
+        }
+        FMovieSceneSequencePlaybackSettings Settings;
+        Settings.bDisableMovementInput = true;
+        Settings.bDisableLookAtInput = true;
+        Settings.FinishCompletionStateOverride = EMovieSceneCompletionModeOverride::ForceRestoreState;
+        ALevelSequenceActor* SequenceActor = nullptr;
+        CinematicPlayer = ULevelSequencePlayer::CreateLevelSequencePlayer(GetWorld(), Sequence, Settings, SequenceActor);
+        CinematicActor = SequenceActor;
+        if (!CinematicPlayer || !CinematicActor) { StopCinematic(); return false; }
+        for (const auto& Binding : Bindings) CinematicActor->SetBindingByTag(Binding.Key, {Binding.Value}, false);
+        PendingCinematicDialogueID = DialogueID;
+        DialogueEventID.Invalidate();
+        bCinematicPending = true;
+        SetRenderOpacity(0.f);
+        ClearEntries();
+        if (auto* Controller = Cast<AICPlayerController>(GetOwningPlayer())) Controller->SetDialogueCinematicActive(true);
+        CinematicPlayer->OnFinished.AddUniqueDynamic(this, &ThisClass::CinematicFinished);
+        CinematicPlayer->Play();
+        return true;
+    }
     const FICDialogueNode* Node = Dialogue.Nodes.FindByPredicate(
         [CurrentNodeID](const FICDialogueNode& Candidate) { return Candidate.NodeID == CurrentNodeID; });
     if (!Node)
@@ -504,11 +575,71 @@ bool UICNPCDialogueWidget::TryShowNode(FName DialogueID, FName NodeID)
         AddEntry(DialogueBackEntry, BackText);
     }
     if(!SelectedQuestID.IsNone())AddEntry(DialogueCloseEntry, CloseText);
+    if (Dialogue.bFullScreenText)
+    {
+        if (!StoryTextScreen)
+        {
+            auto* StoryClass=LoadClass<UICStoryTextWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_StoryText.WBP_IC_StoryText_C"));
+            StoryTextScreen=StoryClass?CreateWidget<UICStoryTextWidget>(GetOwningPlayer(),StoryClass):nullptr;
+            if (!StoryTextScreen) return false;
+            StoryTextScreen->OnAdvance.AddUniqueDynamic(this,&ThisClass::AdvanceTextStory);
+            StoryTextScreen->OnAbort.AddUniqueDynamic(this,&ThisClass::AbortTextStory);
+            StoryTextScreen->AddToViewport(9000);
+        }
+        const auto Title=UICTextLibrary::ResolveText(NPCStringTable,Dialogue.NameKey);
+        FText Speaker=SpeakerText->GetText();
+        if(Node->SpeakerNPCID==UICWorldStateSubsystem::PlayerId())
+        {
+            if(auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>())Speaker=FText::FromString(State->ExportState().PlayerName);
+        }
+        else if(!Node->SpeakerNPCID.IsNone())
+        {
+            FICNPCRow SpeakingNPC;
+            if(Definitions->GetNPC(Node->SpeakerNPCID,SpeakingNPC).bSuccess)
+            {const auto Name=UICTextLibrary::ResolveText(NPCStringTable,SpeakingNPC.NameKey);if(Name.bSuccess)Speaker=Name.Text;}
+        }
+        StoryAdvanceEntry=SelectedEntry.IsValid()?SelectedEntry->GetEntryID():DialogueOptionsEntry;
+        const FText Label=SelectedEntry.IsValid()?SelectedEntry->GetEntryText():NextText;
+        const int32 Page=Dialogue.Nodes.IndexOfByPredicate([Node](const FICDialogueNode& Candidate){return Candidate.NodeID==Node->NodeID;})+1;
+        SetRenderOpacity(0.f);bEntryFocusPending=false;
+        StoryTextScreen->Present(Title.bSuccess?Title.Text:FText::GetEmpty(),Speaker,Line.Text,Label,Page,Dialogue.Nodes.Num());
+    }
+    else StopTextStory();
     return true;
 }
 
 void UICNPCDialogueWidget::HandleEntry(FName EntryID)
 {
+    if (bCinematicPending) return;
+    if ((EntryID == DialogueLoanEntry || EntryID == DialoguePlotEntry) && NPC && NPC->GetNPCDefinition().ID == VillageHeadID)
+    {
+        if (auto* Player = Cast<AICPlayerController>(GetOwningPlayer()))
+        {
+            if (EntryID == DialogueLoanEntry)
+            {
+                if (auto* Quests = GetGameInstance()->GetSubsystem<UICQuestSubsystem>()) Quests->PayVillageLoan(*Player);
+            }
+            else
+                for (TActorIterator<AICPlayerHouse> House(GetWorld()); House; ++House)
+                {
+                    House->PurchasePlotTier(*Player);
+                    break;
+                }
+            ShowInteractionOptions();
+            DialogueText->SetText(Player->NoticeDisplayText);
+        }
+        return;
+    }
+    if (EntryID == DialogueGachaEntry && NPC && NPC->GetNPCDefinition().ID == GachaHostID)
+    {
+        if (auto* Player = Cast<AICPlayerController>(GetOwningPlayer()))
+        {
+            AICGachaMachine::DrawForPlayer(*Player, DialogueGachaRule, NPC->GetActorLocation());
+            ShowInteractionOptions();
+            DialogueText->SetText(Player->NoticeDisplayText);
+        }
+        return;
+    }
     if(EntryID==DialogueTradeEntry&&NPC)
     {auto* Definitions=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;for(FName ServiceID:NPC->GetNPCDefinition().ServiceIDs)if(const auto* Service=Definitions->Find<FICServiceRow>(ServiceID,R);Service&&Service->Type==EICServiceType::Shop){UICShopWidget::Open(Cast<AICPlayerController>(GetOwningPlayer()),ServiceID);return;}}
     if (EntryID == DialogueDismissEntry)
@@ -548,8 +679,17 @@ void UICNPCDialogueWidget::HandleEntry(FName EntryID)
     UICQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UICQuestSubsystem>();
     if (EntryID == DialogueAcceptEntry || EntryID == DialogueTurnInEntry)
     {
-        if (Quests && (EntryID == DialogueAcceptEntry ? Quests->AcceptQuest(SelectedQuestID)
-            : Quests->TurnInQuest(SelectedQuestID, NPC->GetNPCDefinition().ID))) ShowQuestList();
+        const FName NPCID = NPC->GetNPCDefinition().ID;
+        const bool bTaking = EntryID == DialogueAcceptEntry;
+        if (Quests && (bTaking ? Quests->AcceptQuestFromNPC(SelectedQuestID, NPCID)
+            : Quests->TurnInQuest(SelectedQuestID, NPCID)))
+        {
+            FICQuestRow Definition;
+            if (Definitions && Definitions->GetQuest(SelectedQuestID, Definition).bSuccess && !Definition.TradeCargo.IsNull())
+                if (auto* PC = Cast<AICPlayerController>(GetOwningPlayer()))
+                    PC->ShowLocalized(ICText::Get(bTaking ? TEXT("Trade_PickedUp") : TEXT("Trade_Delivered")));
+            ShowQuestList();
+        }
         return;
     }
 
@@ -584,6 +724,7 @@ void UICNPCDialogueWidget::HandleEntry(FName EntryID)
 
 void UICNPCDialogueWidget::CompleteDialogue(bool IsTerminalChoice)
 {
+    if (bCinematicPending) return;
     if (!NPC || !GetGameInstance() || !DialogueEventID.IsValid()) return;
     UICQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UICQuestSubsystem>();
     if (!Quests) return;
@@ -605,6 +746,8 @@ void UICNPCDialogueWidget::CompleteDialogue(bool IsTerminalChoice)
 
 void UICNPCDialogueWidget::CloseDialogue()
 {
+    StopTextStory();
+    StopCinematic();
     StopSpeaking();
     if (AICPlayerController* Controller = Cast<AICPlayerController>(GetOwningPlayer()))
     {
@@ -616,6 +759,12 @@ void UICNPCDialogueWidget::CloseDialogue()
 FReply UICNPCDialogueWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& KeyEvent)
 {
     const FKey Key=KeyEvent.GetKey();
+    if (bCinematicPending)
+    {
+        // Escape aborts instead of completing the reunion. It can be retried.
+        if (Key == EKeys::Escape || UICGameUserSettings::IsGamepadBackKey(Key)) CloseDialogue();
+        return FReply::Handled();
+    }
     if(Key==EKeys::W||Key==EKeys::Up||Key==EKeys::Gamepad_DPad_Up)
     {MoveSelection(-1);return FReply::Handled();}
     if(Key==EKeys::S||Key==EKeys::Down||Key==EKeys::Gamepad_DPad_Down)
@@ -639,4 +788,46 @@ FReply UICNPCDialogueWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, c
 FReply UICNPCDialogueWidget::NativeOnKeyUp(const FGeometry& Geometry,const FKeyEvent& KeyEvent)
 {
     return Super::NativeOnKeyUp(Geometry,KeyEvent);
+}
+
+void UICNPCDialogueWidget::StopCinematic()
+{
+    const bool bHadCinematic=CinematicPlayer||CinematicActor||bCinematicPending;
+    if (CinematicPlayer)
+    {
+        CinematicPlayer->OnFinished.RemoveDynamic(this, &ThisClass::CinematicFinished);
+        CinematicPlayer->Stop();
+    }
+    if (CinematicActor) CinematicActor->Destroy();
+    CinematicPlayer = nullptr;
+    CinematicActor = nullptr;
+    bCinematicPending = false;
+    PendingCinematicDialogueID = NAME_None;
+    SetRenderOpacity(1.f);
+    if (bHadCinematic)
+        if (auto* Controller = Cast<AICPlayerController>(GetOwningPlayer())) Controller->SetDialogueCinematicActive(false);
+}
+
+void UICNPCDialogueWidget::StopTextStory()
+{
+    if(StoryTextScreen)
+    {
+        StoryTextScreen->OnAdvance.RemoveDynamic(this,&ThisClass::AdvanceTextStory);
+        StoryTextScreen->OnAbort.RemoveDynamic(this,&ThisClass::AbortTextStory);
+        StoryTextScreen->RemoveFromParent();StoryTextScreen=nullptr;
+    }
+    StoryAdvanceEntry=NAME_None;SetRenderOpacity(1.f);
+}
+void UICNPCDialogueWidget::AdvanceTextStory()
+{
+    if(StoryTextScreen&&!StoryAdvanceEntry.IsNone())HandleEntry(StoryAdvanceEntry);
+}
+void UICNPCDialogueWidget::AbortTextStory(){CloseDialogue();}
+
+void UICNPCDialogueWidget::CinematicFinished()
+{
+    const FName DialogueID = PendingCinematicDialogueID;
+    FinishedCinematicDialogueID = DialogueID;
+    StopCinematic();
+    ShowNode(DialogueID);
 }

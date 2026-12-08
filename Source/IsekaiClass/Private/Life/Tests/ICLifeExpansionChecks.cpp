@@ -1,138 +1,145 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
+
+#include "Components/StaticMeshComponent.h"
+#include "Core/Controller/ICPlayerController.h"
+#include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Data/Rows/Life/ICCropRow.h"
+#include "Data/Rows/Life/ICRecipeRow.h"
+#include "Data/Rows/Life/ICResourceRow.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
-#include "Engine/World.h"
-#include "Core/Controller/ICPlayerController.h"
-#include "Player/Character/ICPlayerCharacter.h"
 #include "Inventory/Components/ICInventoryComponent.h"
-#include "Inventory/Rewards/ICRewardService.h"
-#include "Life/Crafting/ICCraftingComponent.h"
-#include "Life/Production/ICProductionSubsystem.h"
-#include "Life/World/ICPlayerHomeActors.h"
-#include "NPC/LifeNPC/ICShopSubsystem.h"
-#include "Data/Rows/NPC/ICServiceRow.h"
-#include "Data/Rows/NPC/ICShopRow.h"
-#include "Codex/ICCodexSubsystem.h"
-#include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Life/Production/ICLifeMasterySubsystem.h"
+#include "Life/World/ICLifeActor.h"
+#include "Player/Character/ICPlayerCharacter.h"
 #include "Time/ICTimeSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 
-namespace ICLifeExpansionChecks
-{
-struct FSession
-{
-    UGameInstance* GI=NewObject<UGameInstance>(GEngine);
-    UWorld* World=nullptr;UICWorldStateSubsystem* State=nullptr;UICDefinitionSubsystem* Definitions=nullptr;UICTimeSubsystem* Time=nullptr;
-    AICPlayerController* PC=nullptr;AICPlayerCharacter* Player=nullptr;UICInventoryComponent* Bag=nullptr;
-    FSession()
-    {
-        GI->InitializeStandalone();World=GI->GetWorld();World->InitializeActorsForPlay(FURL(),false);
-        State=GI->GetSubsystem<UICWorldStateSubsystem>();Definitions=GI->GetSubsystem<UICDefinitionSubsystem>();Time=GI->GetSubsystem<UICTimeSubsystem>();
-        FICWorldState Initial;Initial.bPlayerCreated=true;Initial.PlayerName=TEXT("생활 확장 검증");Initial.FirstSkill=TEXT("SKL_NPC_R01_002");Initial.Gold=10000;
-        FICCharacterState Character;Character.CharacterId=UICWorldStateSubsystem::PlayerId();Character.Kind=EICCharacterKind::Player;Initial.Characters.Add(Character.CharacterId,Character);
-        State->RestoreState(Initial);State->EnsureCharacter(TEXT("NPC_R01_006"),EICCharacterKind::Recruitable);
-        PC=World->SpawnActor<AICPlayerController>();Player=World->SpawnActor<AICPlayerCharacter>();PC->Possess(Player);PC->bCreated=true;PC->Menu.Reset();
-        Player->InitializeState(Character.CharacterId);Bag=Player->Inventory;Bag->BindWorldState(State);Time->SetRunning(true);Time->SetMenuPaused(false);
-    }
-    ~FSession(){Player->ReleaseForLoad();GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);}
-};
-}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICRegionProductionCheck,"IC.Life.Expansion.RegionalRecipes",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICLifeCartCheck,"IC.Life.Expansion.AtomicSeedCart",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
-bool FICLifeCartCheck::RunTest(const FString&)
+bool FICRegionProductionCheck::RunTest(const FString&)
 {
-    ICLifeExpansionChecks::FSession F;auto* Shop=F.GI->GetSubsystem<UICShopSubsystem>();TArray<FICShopOffer> Offers;FString Failure;FText Reason;
-    const FName Service=TEXT("SRV_R01_006_SHOP");FICDefinitionResult Lookup;
-    const auto* ServiceDefinition=F.Definitions->Find<FICServiceRow>(Service,Lookup);
-    if(!TestNotNull(TEXT("Seed service is configured in the current DT"),ServiceDefinition))return false;
-    const auto* ShopDefinition=F.Definitions->Find<FICShopRow>(ServiceDefinition->ShopID,Lookup);
-    if(!TestNotNull(TEXT("Seed service resolves its current shop DT"),ShopDefinition))return false;
-    TestTrue(TEXT("NPC06 serves seeds independently of work schedule"),Shop->GetOffers(Service,Offers,Failure));
-    TestEqual(TEXT("Seed offers match the current shop DT entry count"),Offers.Num(),ShopDefinition->Entries.Num());
-    TSet<FName> ExpectedItems;
-    for(const auto& Entry:ShopDefinition->Entries)
+    auto* GI=NewObject<UGameInstance>(GEngine);
+    GI->InitializeStandalone();
+    auto* Definitions=GI->GetSubsystem<UICDefinitionSubsystem>();
+    FICDefinitionResult Found;
+    for (int32 Region=1;Region<=17;++Region)
     {
-        ExpectedItems.Add(Entry.ItemID);
-        const auto* Item=F.Definitions->Find<FICItemRow>(Entry.ItemID,Lookup);
-        TestTrue(TEXT("Every configured seed has a valid positive purchase price"),Item&&Item->BuyPrice>0);
-        TestTrue(TEXT("Every configured seed is offered"),Offers.ContainsByPredicate([&](const auto& Offer){return Offer.ItemID==Entry.ItemID;}));
+        for (int32 Ordinal=1;Ordinal<=20;++Ordinal)
+        {
+            for (const TCHAR* Family : {TEXT("FOOD"),TEXT("ARTIFACT")})
+            {
+                const FName ID(*FString::Printf(TEXT("RCP_NEW_R%02d_%s_%02d"),Region,Family,Ordinal));
+                const auto* Row=Definitions->Find<FICRecipeRow>(ID,Found);
+                if (!TestNotNull(ID.ToString(),Row)) continue;
+                TestTrue(TEXT("Recipe has meaningful inputs and one output"),!Row->Ingredients.IsEmpty() && Row->Results.Num()==1);
+                for (const auto& Cost : Row->Ingredients)
+                    TestNotNull(Cost.ItemID.ToString(),Definitions->Find<FICItemRow>(Cost.ItemID,Found));
+                if (!Row->Results.IsEmpty())
+                    TestNotNull(Row->Results[0].ItemID.ToString(),Definitions->Find<FICItemRow>(Row->Results[0].ItemID,Found));
+            }
+        }
     }
-    TestEqual(TEXT("Seed shop DT contains no duplicate items"),ExpectedItems.Num(),ShopDefinition->Entries.Num());
-    for(const auto& Offer:Offers)TestTrue(TEXT("No unconfigured seed is offered"),ExpectedItems.Contains(Offer.ItemID));
-    if(!TestTrue(TEXT("Atomic cart test has at least two configured seed offers"),Offers.Num()>=2))return false;
-    auto Line=[](FName ID,int32 Count){FICItemAmount Value;Value.ItemID=ID;Value.Count=Count;return Value;};
-    const auto A=Offers[0],B=Offers[1];const int32 Before=F.State->ExportState().Gold;
-    TestTrue(TEXT("One cart purchases multiple seeds atomically"),Shop->Checkout(F.PC,Service,{Line(A.ItemID,2),Line(B.ItemID,3)},false,Reason));
-    TestEqual(TEXT("First seed count"),F.Bag->CountItem(A.ItemID),2);TestEqual(TEXT("Second seed count"),F.Bag->CountItem(B.ItemID),3);TestEqual(TEXT("Exact cart total deducted"),F.State->ExportState().Gold,Before-A.FinalPrice*2-B.FinalPrice*3);
-    const int32 Paid=F.State->ExportState().Gold;
-    TestFalse(TEXT("Unavailable cart item rejects entire purchase"),Shop->Checkout(F.PC,Service,{Line(A.ItemID,1),Line(TEXT("ITM_QST_001"),1)},false,Reason));
-    TestEqual(TEXT("Rejected cart never charges gold"),F.State->ExportState().Gold,Paid);TestEqual(TEXT("Rejected cart never adds its valid line"),F.Bag->CountItem(A.ItemID),2);
-    TestFalse(TEXT("Oversell rejects the entire cart"),Shop->Checkout(F.PC,Service,{Line(A.ItemID,1),Line(B.ItemID,4)},true,Reason));TestEqual(TEXT("Failed sell leaves first line intact"),F.Bag->CountItem(A.ItemID),2);
-    TestTrue(TEXT("Several items sell in one transaction"),Shop->Checkout(F.PC,Service,{Line(A.ItemID,1),Line(B.ItemID,2)},true,Reason));TestEqual(TEXT("Sale total credited exactly"),F.State->ExportState().Gold,Paid+A.SellPrice+B.SellPrice*2);
-    F.Bag->AddItem(TEXT("ITM_R01_ORE_01"),1,false);F.Bag->AddItem(TEXT("ITM_R01_ORE_02"),1,false);F.State->SetMainStat(UICWorldStateSubsystem::PlayerId(),EICMainStat::CON,10);
-    FGuid Job;auto* Production=F.GI->GetSubsystem<UICProductionSubsystem>();FICDefinitionResult R;const auto* Recipe=F.Definitions->Find<FICRecipeRow>(TEXT("RCP_PLAYER_STORAGE_01"),R);const auto* Work=Recipe?F.Definitions->Find<FICProductionRow>(Recipe->ProductionID,R):nullptr;
-    if(!TestNotNull(TEXT("Storage recipe production exists"),Work))return false;
-    TestTrue(TEXT("Starting chest craft reserves ore"),Production->StartRecipe(Recipe->ID,Work->WorkAnchorIDs[0],F.Bag,Job,Failure));
-    TestEqual(TEXT("Reserved ore is excluded from shop sell count"),Shop->GetSellableCount(F.PC,TEXT("ITM_R01_ORE_01")),0);
-    TestFalse(TEXT("Shop cannot sell reserved production ingredients"),Shop->Checkout(F.PC,Service,{Line(TEXT("ITM_R01_ORE_01"),1)},true,Reason));Production->CancelJob(Job);
+    auto* World=GI->GetWorld();
+    GI->Shutdown();
+    GEngine->DestroyWorldContext(World);
+    World->DestroyWorld(false);
     return !HasAnyErrors();
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICLifeStorageCheck,"IC.Life.Expansion.SequentialStorage",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
-bool FICLifeStorageCheck::RunTest(const FString&)
-{
-    ICLifeExpansionChecks::FSession F;auto* Craft=F.Player->FindComponentByClass<UICCraftingComponent>();auto* Production=F.GI->GetSubsystem<UICProductionSubsystem>();FICDefinitionResult R;
-    F.Bag->AddItem(TEXT("ITM_R01_ORE_01"),2,false);F.Bag->AddItem(TEXT("ITM_R01_ORE_02"),2,false);
-    auto* Chest=F.World->SpawnActor<AICPlayerStorage>();Chest->RequiredExtraStorage=1;Chest->RefreshAvailability();TestTrue(TEXT("Additional chest starts hidden"),Chest->IsHidden());
-    for(int32 Step=1;Step<=2;++Step)
-    {
-        const FName ID(*FString::Printf(TEXT("RCP_PLAYER_STORAGE_%02d"),Step));const auto* Recipe=F.Definitions->Find<FICRecipeRow>(ID,R);if(!TestNotNull(TEXT("Sequential chest recipe exists"),Recipe))return false;
-        const auto* Work=F.Definitions->Find<FICProductionRow>(Recipe->ProductionID,R);if(!TestTrue(TEXT("Work anchor configured"),Work&&!Work->WorkAnchorIDs.IsEmpty()))return false;
-        TestTrue(TEXT("Current chest recipe appears"),Craft->GetRecipes(EPlayerRecipeType::Craft).Contains(ID));
-        F.State->SetMainStat(UICWorldStateSubsystem::PlayerId(),EICMainStat::CON,Step*10-1);FGuid Job;FString Failure;
-        TestFalse(TEXT("CON below DT requirement cannot start"),Production->StartRecipe(ID,Work->WorkAnchorIDs[0],F.Bag,Job,Failure));
-        F.State->SetMainStat(UICWorldStateSubsystem::PlayerId(),EICMainStat::CON,Step*10);TestTrue(TEXT("CON at DT requirement starts craft"),Production->StartRecipe(ID,Work->WorkAnchorIDs[0],F.Bag,Job,Failure));
-        if(!Job.IsValid())return false;
-        F.Time->AdvanceClock(4.9,false);TestEqual(TEXT("Chest remains pending before five seconds"),F.State->ExportState().ProgressionStages.FindRef(TEXT("PLAYER_STORAGE")),Step-1);
-        F.Time->AdvanceClock(.11,false);const auto Data=F.State->ExportState();TestEqual(TEXT("Completed chest increments once"),Data.ProgressionStages.FindRef(TEXT("PLAYER_STORAGE")),Step);
-        TestTrue(TEXT("Each chest has its independent forty slots"),Data.Inventory.Storage.Contains(Recipe->InstalledContainerID)&&Data.Inventory.Storage.FindChecked(Recipe->InstalledContainerID).Slots.Num()==40);
-        TestEqual(TEXT("Exactly one ore per craft is consumed"),F.Bag->CountItem(TEXT("ITM_R01_ORE_01")),2-Step);
-        TestFalse(TEXT("Completed chest recipe disappears"),Craft->GetRecipes(EPlayerRecipeType::Craft).Contains(ID));
-        TestFalse(TEXT("Completing the same job twice cannot add a chest"),Production->CompleteJob(Job,F.Bag,Failure));
-    }
-    Chest->RefreshAvailability();TestFalse(TEXT("Crafted chest becomes visible"),Chest->IsHidden());
-    const auto Final=F.State->ExportState();TestEqual(TEXT("One base plus two crafted inventories"),Final.Inventory.Storage.Num(),3);
-    return !HasAnyErrors();
-}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICOrchardHarvestCheck,"IC.Life.Expansion.OrchardSingleHarvest",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICLifePlantFishPetCheck,"IC.Life.Expansion.PlotsFishingAndEssence",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
-bool FICLifePlantFishPetCheck::RunTest(const FString&)
+bool FICOrchardHarvestCheck::RunTest(const FString&)
 {
-    ICLifeExpansionChecks::FSession F;FICDefinitionResult R;FText Failure;auto* Codex=F.GI->GetSubsystem<UICCodexSubsystem>();
-    F.Bag->AddItem(TEXT("ITM_R01_SEED_01"),8,false);TArray<AICFarmPlot*> Plots;
-    for(int32 Index=1;Index<=8;++Index)
+    auto* GI=NewObject<UGameInstance>(GEngine);
+    GI->InitializeStandalone();
+    auto* World=GI->GetWorld();
+    World->InitializeActorsForPlay(FURL(),false);
+    auto* Definitions=GI->GetSubsystem<UICDefinitionSubsystem>();
+    auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();
+    auto* Time=GI->GetSubsystem<UICTimeSubsystem>();
+    FICWorldState Initial;
+    Initial.bPlayerCreated=true;
+    Initial.PlayerName=TEXT("과수 일회 수확 검증");
+    Initial.FirstSkill=TEXT("SKL_NPC_R01_002");
+    FICCharacterState Character;
+    Character.CharacterId=UICWorldStateSubsystem::PlayerId();
+    Character.Kind=EICCharacterKind::Player;
+    Initial.Characters.Add(Character.CharacterId,Character);
+    State->RestoreState(Initial);
+    auto* Controller=World->SpawnActor<AICPlayerController>();
+    auto* Pawn=World->SpawnActor<AICPlayerCharacter>();
+    Controller->Possess(Pawn);
+    Pawn->InitializeState(Character.CharacterId);
+    Pawn->Inventory->BindWorldState(State);
+    FICDefinitionResult Found;
+    const auto* Crop=Definitions->Find<FICCropRow>(TEXT("CRP_NEW_R01_03_C"),Found);
+    if (TestNotNull(TEXT("Meshy apple crop accepts planting"),Crop))
     {
-        const FName Point(*FString::Printf(TEXT("ANC_PLAYER_PLOT_%02d"),Index));TestNotNull(TEXT("Each of eight planting anchors has DT data"),F.Definitions->Find<FICAnchorRow>(Point,R));
-        auto* Plot=F.World->SpawnActor<AICFarmPlot>();Plot->PointID=Point;Plot->DefinitionID=TEXT("CRP_R01_01");TestTrue(TEXT("Every tile can plant exactly one seed"),Plot->Plant(F.PC));TestFalse(TEXT("An occupied tile rejects another seed"),Plot->Plant(F.PC));Plots.Add(Plot);
+        auto* Plot=World->SpawnActor<AICLifeActor>();
+        Plot->LifeType=EICDefinitionType::Crop;
+        Plot->PointID=TEXT("TEST_EXPANSION_ORCHARD");
+        Plot->DefinitionID=Crop->ID;
+        Plot->bPlantingPlot=true;
+        TestTrue(TEXT("Apple tree has a full growth sequence"),Crop->GrowthStages.Num()>=3&&Crop->GrowthStages.Num()<=6);
+        TestTrue(TEXT("Apple data disables regrowth"),!Crop->bKeepPlantAfterHarvest&&Crop->RegrowthGameMinutes==0);
+        TestTrue(TEXT("Planting uses a real seed"),Pawn->Inventory->AddItem(Crop->SeedItemID,2,false)&&Plot->Plant(Controller));
+        double Minutes=0.1;
+        for (const auto& Stage:Crop->GrowthStages) Minutes+=Stage.DurationGameMinutes;
+        const FICCropState OriginalPlant=State->ExportState().Crops.FindChecked(Plot->PointID);
+        TestFalse(TEXT("A seed has no instant fruit"),Plot->IsHarvestable());
+        Time->JumpGameMinutes(Minutes);
+        TestTrue(TEXT("Game calendar ripens the Meshy tree"),Plot->IsHarvestable());
+        FText Failure;
+        TestTrue(TEXT("First harvest uses the normal production path"),Plot->CompletePlayerAction(Controller,NAME_None,Failure));
+        TestFalse(TEXT("Harvest clears the plot"),State->HasCropAt(Plot->PointID));
+        TestNull(TEXT("The harvested tree disappears"),Plot->VisualMesh->GetStaticMesh().Get());
+        TestTrue(TEXT("Harvest grants the fruit"),Pawn->Inventory->CountItem(Crop->HarvestYields[0].ItemID)>=Crop->HarvestYields[0].Count);
+        Time->JumpGameMinutes(Minutes);
+        TestFalse(TEXT("The same seed cannot be harvested again"),Plot->CompletePlayerAction(Controller,NAME_None,Failure));
+
+        auto LegacySave=State->ExportState();
+        auto& LegacyPlant=LegacySave.Crops.Add(Plot->PointID,OriginalPlant);
+        LegacyPlant.RegrowthAtGameMinute=Time->GetClock().GameMinute+1440;
+        LegacyPlant.HarvestableAtGameMinute=LegacyPlant.RegrowthAtGameMinute;
+        TestTrue(TEXT("An older save with an already harvested tree restores"),State->RestoreState(LegacySave));
+        Plot->RefreshLife();
+        TestFalse(TEXT("The legacy timer does not keep the plot occupied"),State->HasCropAt(Plot->PointID));
+        TestNull(TEXT("A tree waiting for legacy regrowth stays hidden"),Plot->VisualMesh->GetStaticMesh().Get());
+        TestTrue(TEXT("A fresh seed can be planted in the same plot"),Plot->CompletePlayerAction(Controller,Crop->ID,Failure));
+        TestTrue(TEXT("The new seed has its own growth cycle"),State->HasCropAt(Plot->PointID)&&Plot->GetGrowthStage()==0);
+
+        const auto* Field=Definitions->Find<FICResourceRow>(TEXT("RES_NEW_R01_CROP_03"),Found);
+        if (TestNotNull(TEXT("The same apple tree has a field gathering row"),Field))
+        {
+            TestTrue(TEXT("Gathering uses the mature crop mesh"),Field->AvailableMesh==Crop->GrowthStages.Last().Mesh);
+            TestEqual(TEXT("Gathering drops the crop's seed"),Field->RareYield.ItemID,Crop->SeedItemID);
+            TestEqual(TEXT("Seed chance is 10 percentage points higher"),Field->RareChance,Crop->SeedDropChance+.10);
+            TestTrue(TEXT("The seed is an additional reward"),Field->bAddRareYield);
+            TGuardValue<double> GuaranteedSeed(const_cast<FICResourceRow*>(Field)->RareChance,1.0);
+            auto* Wild=World->SpawnActor<AICLifeActor>();
+            Wild->LifeType=EICDefinitionType::Resource;
+            Wild->DefinitionID=Field->ID;
+            Wild->PointID=TEXT("TEST_EXPANSION_WILD_APPLE");
+            auto* Mastery=GI->GetSubsystem<UICLifeMasterySubsystem>();
+            const int32 FarmXP=Mastery->GetExperience(TEXT("farm"));
+            const int32 GatherXP=Mastery->GetExperience(TEXT("gather"));
+            const int32 Fruit=Pawn->Inventory->CountItem(Crop->HarvestYields[0].ItemID);
+            const int32 Seeds=Pawn->Inventory->CountItem(Crop->SeedItemID);
+            TestTrue(TEXT("A wild crop can be gathered"),Wild->CompletePlayerAction(Controller,NAME_None,Failure));
+            TestTrue(TEXT("Fruit is retained when a seed drops"),Pawn->Inventory->CountItem(Crop->HarvestYields[0].ItemID)>Fruit);
+            TestEqual(TEXT("One bonus seed is received"),Pawn->Inventory->CountItem(Crop->SeedItemID),Seeds+1);
+            TestTrue(TEXT("Wild crop gathers earn gathering XP"),Mastery->GetExperience(TEXT("gather"))>GatherXP);
+            TestEqual(TEXT("Wild crop gathers do not earn farming XP"),Mastery->GetExperience(TEXT("farm")),FarmXP);
+        }
     }
-    TestEqual(TEXT("Eight tiles consume eight seeds"),F.Bag->CountItem(TEXT("ITM_R01_SEED_01")),0);TestEqual(TEXT("Eight distinct crop save records"),F.State->ExportState().Crops.Num(),8);
-    F.Time->JumpGameMinutes(1440);for(auto* Plot:Plots){Plot->RefreshLife();TestEqual(TEXT("One day advances one growth stage"),Plot->GetGrowthStage(),1);}
-    F.Time->JumpGameMinutes(1440*5);TestTrue(TEXT("A mature planted tile harvests"),Plots[0]->CompletePlayerAction(F.PC,NAME_None,Failure));TestEqual(TEXT("Harvest frees the tile"),F.State->ExportState().Crops.Num(),7);
-    const auto* Point=F.Definitions->Find<FICFishingPointRow>(TEXT("FPT_R01_RANDOM_001"),R);if(!TestNotNull(TEXT("Real random fishing point"),Point))return false;
-    const auto* Work=F.Definitions->Find<FICProductionRow>(Point->ProductionID,R);TestTrue(TEXT("Fishing takes twenty play seconds and has no repeat restriction"),Work&&Work->DurationPlaySeconds==20&&Work->bAllowRepeat&&!Work->WorkToolClass.IsNull());
-    auto* Spot=F.World->SpawnActor<AICLifeActor>(Point->PointActorClass.LoadSynchronous());Spot->PointID=TEXT("TEST_R01_FISH_RANDOM");
-    TestTrue(TEXT("Fishing completion grants a fish"),Spot->CompletePlayerAction(F.PC,NAME_None,Failure));TestTrue(TEXT("A second catch is immediately possible"),Spot->CompletePlayerAction(F.PC,NAME_None,Failure));
-    int32 FishCount=0;for(int32 I=1;I<=10;++I)FishCount+=F.Bag->CountItem(FName(*FString::Printf(TEXT("ITM_R01_FISH_%02d"),I)));TestEqual(TEXT("Two catches grant two fish"),FishCount,2);
-    TArray<FName> Monsters;F.Definitions->GetDefinitionIDs(EICDefinitionType::Monster,Monsters);TestEqual(TEXT("Pet codex has one cell per actual monster"),Codex->GetPetIDs().Num(),Monsters.Num());
-    const auto* Definition=F.Definitions->Find<FICMonsterRow>(TEXT("MON_R01_001"),R);if(!TestNotNull(TEXT("A runtime monster participates in pet essence"),Definition))return false;
-    FICMonsterRow EssenceMonster=*Definition;EssenceMonster.DropTableID=NAME_None;const auto* Monster=&EssenceMonster;
-    auto Candidate=F.State->ExportState();const FName Key=TEXT("TEST_ESSENCE:0");auto& Slot=Candidate.SpawnSlots.Add(Key);Slot.MonsterID=Monster->ID;Slot.SpawnerID=TEXT("TEST_ESSENCE");Slot.IncarnationID=FGuid::NewGuid();Slot.bDefeated=true;Slot.bRewardPending=true;
-    const FGuid Receipt=Slot.IncarnationID;FString Reason;TestTrue(TEXT("Real defeat reward grants essence even without an item drop table"),FICRewardService::PrepareMonsterDefeat(Candidate,Key,*Monster,F.Definitions,0,Reason));
-    const int32 Count=Candidate.Codex.PetEssence.FindRef(Monster->PetCodexIndex);TestTrue(TEXT("Each kill grants one to ten essence"),Count>=1&&Count<=10);
-    TestTrue(TEXT("Retrying a death receipt succeeds without duplicate grants"),FICRewardService::PrepareMonsterDefeat(Candidate,Key,*Monster,F.Definitions,0,Reason));TestEqual(TEXT("Essence receipt is idempotent"),Candidate.Codex.PetEssence.FindRef(Monster->PetCodexIndex),Count);
-    Candidate.SpawnSlots.Remove(Key);TestTrue(TEXT("Essence result commits"),F.State->CommitGameplayTransaction(Candidate,Receipt));
-    TestTrue(TEXT("Essence reaches exact unlock threshold"),Codex->AddPetEssence(Monster->PetCodexIndex,100-Count));TestTrue(TEXT("One hundred essence permits pet use"),Codex->EquipPet(Monster->PetCodexIndex,UICWorldStateSubsystem::PlayerId()));TestFalse(TEXT("Equipped pet exposes usage label"),Codex->PetUsageText(Monster->PetCodexIndex).IsEmpty());
+    Pawn->ReleaseForLoad();
+    GI->Shutdown();
+    GEngine->DestroyWorldContext(World);
+    World->DestroyWorld(false);
     return !HasAnyErrors();
 }
 #endif

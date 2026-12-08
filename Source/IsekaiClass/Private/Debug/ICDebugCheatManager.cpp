@@ -12,6 +12,13 @@
 #include "NPC/LifeObject/ICLifeObjectSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/PlayerStart.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Save/ICSaveSubsystem.h"
+#include "Misc/PackageName.h"
+#include "TimerManager.h"
 
 void UICDebugCheatManager::ICCreateTestPlayer()
 {
@@ -230,6 +237,99 @@ void UICDebugCheatManager::ICTeleport(float X, float Y, float Z)
         if (!PC->GetPawn() || !FMath::IsFinite(X) || !FMath::IsFinite(Y) || !FMath::IsFinite(Z)) { PC->Show(TEXT("유효한 좌표를 입력하세요.")); return; }
         PC->GetPawn()->SetActorLocation(FVector(X, Y, Z)); PC->Show(TEXT("개발자 순간이동 완료"));
     }
+#endif
+}
+
+#if !UE_BUILD_SHIPPING
+namespace ICBossEntranceCheat
+{
+    // 세바로그 보스룸이 붙어 있는 오픈월드 검증 맵. GameMode Override 없이 메인 게임모드(BP_ICGameMode)로 실행된다.
+    const TCHAR* MapPath=TEXT("/Game/IsekaiClass/World/Maps/L_OpenWorld_BossValidation");
+
+    bool IsBossMap(const UWorld* World)
+    {
+        if(!World) return false;
+        const FString Name=World->GetMapName();
+        return Name.EndsWith(TEXT("L_OpenWorld_BossValidation")) || Name.EndsWith(TEXT("L_BossArena_CombatTest"));
+    }
+
+    /** 입구 앞 PlayerStart: Team6.BossEntrance → Team6.BossValidation.Start, 단독 보스맵이면 유일한 PlayerStart. */
+    APlayerStart* FindEntrance(UWorld* World)
+    {
+        if(!IsBossMap(World)) return nullptr;
+        for(const TCHAR* Tag : {TEXT("Team6.BossEntrance"),TEXT("Team6.BossValidation.Start")})
+            for(TActorIterator<APlayerStart> It(World);It;++It)
+                if(It->ActorHasTag(Tag)) return *It;
+        if(World->GetMapName().EndsWith(TEXT("L_BossArena_CombatTest")))
+            for(TActorIterator<APlayerStart> It(World);It;++It) return *It;
+        return nullptr;
+    }
+
+    bool MoveToEntrance(APlayerController* PC,APlayerStart* Entrance)
+    {
+        APawn* Pawn=PC?PC->GetPawn():nullptr;
+        if(!Pawn || !Entrance || !Pawn->TeleportTo(Entrance->GetActorLocation(),Entrance->GetActorRotation(),false,false)) return false;
+        if(auto* C=Cast<ACharacter>(Pawn)) C->GetCharacterMovement()->StopMovementImmediately();
+        PC->SetControlRotation(Entrance->GetActorRotation());
+        if(auto* ICPC=Cast<AICPlayerController>(PC)) ICPC->Show(TEXT("보스룸 입구로 이동"));
+        UE_LOG(LogICCore,Display,TEXT("[Cheat.BossEntrance] Arrived at entrance: %s"),*Entrance->GetActorLocation().ToString());
+        return true;
+    }
+
+    /**
+     * 맵 이동 뒤 메인 게임이 저장된 오픈월드 좌표로 플레이어를 복원하므로,
+     * GameInstance 타이머로 도착을 지켜보다가 복원이 끝난 뒤 입구 앞으로 옮긴다.
+     */
+    void ScheduleArrival(UGameInstance* GI)
+    {
+        if(!GI) return;
+        TSharedRef<FTimerHandle> Handle=MakeShared<FTimerHandle>();
+        TSharedRef<int32> Checks=MakeShared<int32>(0);
+        TSharedRef<int32> Stable=MakeShared<int32>(0);
+        GI->GetTimerManager().SetTimer(*Handle,FTimerDelegate::CreateWeakLambda(GI,[GI,Handle,Checks,Stable]()
+        {
+            if(++(*Checks)>60)
+            {
+                UE_LOG(LogICCore,Warning,TEXT("[Cheat.BossEntrance] Arrival timed out; use ICBossEntrance again."));
+                GI->GetTimerManager().ClearTimer(*Handle);return;
+            }
+            UWorld* World=GI->GetWorld();
+            if(!IsBossMap(World) || !World->HasBegunPlay()) return;
+            APlayerController* PC=GI->GetFirstLocalPlayerController(World);
+            APlayerStart* Entrance=FindEntrance(World);
+            if(!PC || !PC->GetPawn()) return;
+            if(!Entrance) { GI->GetTimerManager().ClearTimer(*Handle);return; }
+            if(FVector::Dist(PC->GetPawn()->GetActorLocation(),Entrance->GetActorLocation())>500.)
+            {
+                MoveToEntrance(PC,Entrance);*Stable=0;
+            }
+            else if(++(*Stable)>=4) GI->GetTimerManager().ClearTimer(*Handle);
+        }),.5f,true);
+    }
+}
+#endif
+
+void UICDebugCheatManager::ICBossEntrance()
+{
+#if !UE_BUILD_SHIPPING
+    auto* PC=Cast<AICPlayerController>(GetOuterAPlayerController());
+    if(!PC || !PC->GetWorld()) return;
+    if(ICBossEntranceCheat::IsBossMap(PC->GetWorld()))
+    {
+        if(!ICBossEntranceCheat::MoveToEntrance(PC,ICBossEntranceCheat::FindEntrance(PC->GetWorld())))
+            UE_LOG(LogICCore,Warning,TEXT("[Cheat.BossEntrance] Missing entrance PlayerStart or pawn; position preserved."));
+        return;
+    }
+    const FString Map=ICBossEntranceCheat::MapPath;
+    if(!FPackageName::DoesPackageExist(Map))
+    {
+        UE_LOG(LogICCore,Warning,TEXT("[Cheat.BossEntrance] Missing map %s; current world preserved."),*Map);return;
+    }
+    if(auto* State=PC->GetWorldState()) State->FlushParticipants();
+    if(auto* Saves=PC->GetSaves()) Saves->SetAutoSaveSuspended(true);
+    if(auto* Time=PC->GetTime()) Time->PrepareForTravel();
+    ICBossEntranceCheat::ScheduleArrival(PC->GetGameInstance());
+    UGameplayStatics::OpenLevel(PC,FName(*Map),true,TEXT("game=/Game/IsekaiClass/Core/GameFramework/BP_ICGameMode.BP_ICGameMode_C"));
 #endif
 }
 

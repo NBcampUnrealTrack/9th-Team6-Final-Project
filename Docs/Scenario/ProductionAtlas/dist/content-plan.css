@@ -1,0 +1,34 @@
+.content-plan .section-head { align-items: start; }
+.content-plan-head p { max-width: 78ch; word-break: keep-all; }
+.content-plan-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.content-plan-notice { color: var(--lime2); font-size: .85rem; }
+.content-plan-notice:empty { display: none; }
+.content-plan-guide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.content-plan-guide > section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; }
+.content-plan-guide h3 { margin: 0; font-size: 1.05rem; }
+.content-plan-guide ul { margin: 10px 0 0; padding-inline-start: 1.2rem; color: var(--muted); font-size: .9rem; }
+.content-plan-guide li + li { margin-top: 7px; }
+.content-plan-group { margin-top: 24px; }
+.content-plan-group h3 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 10px; font-size: 1.12rem; }
+.content-plan-group h3 span { color: var(--muted); font-size: .82rem; font-weight: 400; }
+.content-plan-group h3 a:hover { color: var(--lime2); }
+.content-plan-item { border: 1px solid var(--line); border-radius: 9px; margin-bottom: 8px; background: var(--panel); }
+.content-plan-item summary { cursor: pointer; padding: 11px 15px; font-weight: 700; }
+.content-plan-item summary::marker { color: var(--lime); }
+.content-plan-item summary:hover { color: var(--lime2); }
+.content-plan-item summary small { color: var(--muted); font-weight: 500; margin-left: 10px; }
+.content-plan-item[open] > summary { border-bottom: 1px solid var(--line); }
+.content-plan-details { padding: 14px 17px 17px; }
+.content-plan-details dl { margin: 0 0 18px; }
+.content-plan-details dl > div { display: grid; grid-template-columns: 6.5rem 1fr; gap: 10px; margin: 0 0 9px; }
+.content-plan-details dt, .content-plan-details label { color: var(--warm); font-weight: 700; }
+.content-plan-details dd { margin: 0; overflow-wrap: anywhere; }
+.content-plan textarea { display: block; width: 100%; max-width: 100%; min-height: 7em; margin: 7px 0 9px; padding: 10px; border: 1px solid var(--line); border-radius: 7px; background: #101715; color: inherit; font: inherit; font-size: .9rem; resize: vertical; }
+.content-plan textarea[hidden] { display: none; }
+.content-plan textarea:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+
+@media (max-width: 700px) {
+  .content-plan-guide { grid-template-columns: 1fr; }
+  .content-plan-details dl > div { grid-template-columns: 1fr; gap: 0; }
+  .content-plan-item summary small { display: block; margin-left: 17px; }
+}

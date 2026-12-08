@@ -15,6 +15,9 @@
 #include "NPC/Character/ICNPCBase.h"
 #include "EngineUtils.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimMontage.h"
+#include "Engine/SkeletalMesh.h"
 
 AICLifeObjectActor::AICLifeObjectActor()
 {
@@ -82,6 +85,22 @@ void AICLifeObjectActor::OnNPCUseStarted(AICNPCBase* NPC)
 
 bool AICLifeObjectActor::TryInteract_Implementation(AICPlayerController* Controller)
 {
+    if (ObjectType == EICLifeObjectType::Seat && bPlayerCanSit)
+    {
+        auto* Player = Controller ? Cast<AICPlayerCharacter>(Controller->GetPawn()) : nullptr;
+        if (!Player || !Player->LifeActions) return false;
+        if (Player->LifeActions->GetActiveSeat() == this)
+        {
+            Player->LifeActions->RequestStandFromSeat();
+            return true;
+        }
+        if (IsPlayerLocked() || IsOccupiedByAnyNPC())
+        {
+            Controller->ShowLocalized(NSLOCTEXT("ICLifeObject", "InUseByNPC", "다른 사람이 사용 중입니다."));
+            return true;
+        }
+        return Player->LifeActions->BeginSeat(*this);
+    }
     if (ObjectType != EICLifeObjectType::Bed || !bPlayerCanSleep)
         return Super::TryInteract_Implementation(Controller);
     if (!Controller || !Controller->GetPawn()) return false;
@@ -201,10 +220,30 @@ bool AICLifeObjectActor::IsOccupiedByAnyNPC() const
 }
 FText AICLifeObjectActor::GetInteractionText() const
 {
+    if (ObjectType == EICLifeObjectType::Seat && bPlayerCanSit)
+    {
+        if (IsPlayerLocked()) return NSLOCTEXT("ICLifeObject", "SeatStand", "일어나기");
+        return IsOccupiedByAnyNPC() ? NSLOCTEXT("ICLifeObject", "SeatBusy", "의자 · 사용 중")
+            : NSLOCTEXT("ICLifeObject", "SeatSit", "의자 · 앉기");
+    }
     if(ObjectType!=EICLifeObjectType::Bed)return Super::GetInteractionText();
     if(IsOccupiedByAnyNPC()||IsPlayerLocked())return NSLOCTEXT("ICLifeObject","BedBusyHint","침대 · 사용 중");
     return OwnerNPCID.IsNone()?NSLOCTEXT("ICLifeObject","BedFreeHint","빈 침대 · 잠자기")
         :FText::Format(NSLOCTEXT("ICLifeObject","OwnedBedHint","NPC 침대 · 잠자기 (호감도 {0} 초과)"),FText::AsNumber(PlayerRequiredAffinity));
+}
+
+UAnimMontage* AICLifeObjectActor::ResolveSeatMontage(const ACharacter& Character) const
+{
+    if (!bPlayerCanSit || ObjectType != EICLifeObjectType::Seat || SeatMontages.IsEmpty()) return nullptr;
+    const auto* Mesh = Character.GetMesh() ? Character.GetMesh()->GetSkeletalMeshAsset() : nullptr;
+    const auto* Skeleton = Mesh ? Mesh->GetSkeleton() : nullptr;
+    if (const auto* Player = Cast<AICPlayerCharacter>(&Character);
+        Player && SeatMontages.IsValidIndex(Player->CurrentPreset) && SeatMontages[Player->CurrentPreset]
+        && SeatMontages[Player->CurrentPreset]->GetSkeleton() == Skeleton)
+        return SeatMontages[Player->CurrentPreset];
+    for (UAnimMontage* Montage : SeatMontages)
+        if (Montage && Montage->GetSkeleton() == Skeleton) return Montage;
+    return SeatMontages[0]; // VRoid NPCs can use the common humanoid bone layout.
 }
 
 bool AICLifeObjectActor::IsUsedByNPC(FName NPCID) const

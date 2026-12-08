@@ -1,9 +1,18 @@
 #include "Debug/ICBlueprintMaintenanceLibrary.h"
+#include "Components/WidgetComponent.h"
+#include "Engine/DataTable.h"
+#include "Enemy/ICMonsterPresentation.h"
+#include "Enemy/Character/ICEnemyBase.h"
+#include "Components/CapsuleComponent.h"
 #include "UI/Framework/ICFrontendLayout.h"
+#include "Materials/MaterialInterface.h"
 #include "UI/Framework/ICUITheme.h"
 #include "UI/Gameplay/ICGameplayLayout.h"
+#include "UI/Life/ICPlayerHouseWidget.h"
+#include "UI/Life/ICGrowthDeskWidget.h"
 #include "NPC/LifeObject/ICLifeObjectActor.h"
 #include "SmartObjectComponent.h"
+#include "SmartObjectSubsystem.h"
 #include "Components/StaticMeshComponent.h"
 #include "Internationalization/StringTable.h"
 #include "Internationalization/StringTableCore.h"
@@ -14,13 +23,27 @@
 #include "Serialization/JsonSerializer.h"
 #include "Dom/JsonObject.h"
 #if WITH_EDITOR
+#include "EngineUtils.h"
+#include "Landscape.h"
+#include "LandscapeDataAccess.h"
+#include "LandscapeEdit.h"
+#include "LandscapeEditLayer.h"
+#include "LandscapeInfo.h"
+#include "LandscapeLayerInfoObject.h"
+#include "Life/World/ICPlayerHouse.h"
+#include "Life/World/ICHouseStyleRow.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/FontFace.h"
 #include "Misc/Paths.h"
+#include "Misc/PackageName.h"
+#include "UObject/SavePackage.h"
+#include "UObject/Package.h"
 #include "WidgetBlueprint.h"
 #include "Blueprint/WidgetTree.h"
 #include "Blueprint/UserWidget.h"
 #include "UI/Framework/ICUIRootWidget.h"
 #include "UI/Settings/ICSettingsWidget.h"
+#include "UI/CharacterCreate/ICCharacterCreateWidget.h"
 #include "Editor.h"
 #include "UI/Framework/ICDisplayPolicy.h"
 #include "Widgets/Layout/SBorder.h"
@@ -32,6 +55,9 @@
 #include "Components/Button.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Components/SizeBox.h"
 #include "UI/Dialogue/ICAffinityHeartsWidget.h"
 #include "UI/Gameplay/ICCombatFeedbackWidget.h"
 #include "UI/Gameplay/ICMovementCooldownWidget.h"
@@ -46,12 +72,251 @@
 #include "Framework/Application/SlateApplication.h"
 #include "RenderingThread.h"
 #include "AssetCompilingManager.h"
+#include "ShaderCompiler.h"
 #include "Engine/Blueprint.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "EdGraph/EdGraph.h"
 #include "EdGraph/EdGraphNode.h"
 #include "EdGraphNode_Comment.h"
 #endif
+
+int32 UICBlueprintMaintenanceLibrary::RefreshRegionalBossVisuals(UWorld* World)
+{
+#if WITH_EDITOR
+    if (!World || World->WorldType != EWorldType::Editor) return 0;
+    const auto* Table=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Combat/DT_IC_Monster.DT_IC_Monster"));
+    if (!Table) return 0;
+    int32 Changed=0;
+    for (TActorIterator<AICEnemyBase> It(World);It;++It)
+    {
+        auto* Enemy=*It;
+        const auto* Row=Table->FindRow<FICMonsterRow>(Enemy->MonsterID,TEXT("Boss appearance"));
+        if (!Row || Row->Kind==EICMonsterKind::Normal) continue;
+        auto* Mesh=Enemy->GetMesh();
+        const double FeetZ=Enemy->GetActorLocation().Z-Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+        Enemy->Modify(); Mesh->Modify();
+        if (!ICMonsterPresentation::FitHeight(Mesh,ICMonsterPresentation::NormalFieldHeightCm*Row->VisualScaleMultiplier)) continue;
+        ICMonsterPresentation::SetFeetHeight(Mesh,FeetZ);
+        if(Enemy->HealthBar){Enemy->HealthBar->Modify();Enemy->HealthBar->SetVisibility(false);}
+        Enemy->MarkPackageDirty();++Changed;
+    }
+    return Changed;
+#else
+    return 0;
+#endif
+}
+
+TArray<AActor*> UICBlueprintMaintenanceLibrary::BuildStarterHouseEditorPreview(AICPlayerHouse* House)
+{
+    TArray<AActor*> Actors;
+#if WITH_EDITOR
+    if (!House || House->GetWorld()->WorldType != EWorldType::Editor) return Actors;
+    FICHouseBuildState Layout;
+    if (!Layout.SetStarterLayout()) return Actors;
+    for (const auto& Piece : Layout.Pieces)
+    {
+        auto* Mesh = House->GetPieceMesh(Piece);
+        if (!Mesh) continue;
+        FActorSpawnParameters Params; Params.ObjectFlags |= RF_Transient;
+        auto* Actor = House->GetWorld()->SpawnActor<AStaticMeshActor>(Params);
+        if (!Actor) continue;
+        auto* Shape=Actor->GetStaticMeshComponent();
+        Shape->SetMobility(EComponentMobility::Movable);
+        Shape->SetStaticMesh(Mesh);
+        Shape->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        if (const auto* Style=FICHouseStyleRow::Find(Piece))
+            if (auto* Finish=Style->Finish.LoadSynchronous()) Shape->SetMaterial(Piece.IsRoofSection()?2:0,Finish);
+        Actor->SetActorTransform(House->MeshTransform(Piece,*Mesh));
+        Actor->SetActorLabel(FString::Printf(TEXT("HousePreview_%s_%d_%d"),
+            *StaticEnum<EICHousePiece>()->GetNameStringByValue(int64(Piece.Kind)),Piece.Cell.X,Piece.Cell.Y));
+        Actor->Tags.Add(TEXT("IC_HousePlacementPreview"));
+        Actors.Add(Actor);
+    }
+#endif
+    return Actors;
+}
+
+bool UICBlueprintMaintenanceLibrary::PrepareHousePlot(AICPlayerHouse* House, FName PavingLayer)
+{
+#if WITH_EDITOR
+    if (!House || House->GetWorld()->WorldType != EWorldType::Editor)
+        return false;
+
+    constexpr double Cell = FICHouseBuildState::CellSize;
+    constexpr double Width = FICHouseBuildState::GridWidth * Cell;
+    constexpr double South = FICHouseBuildState::FirstRow * Cell;
+    constexpr double North = FICHouseBuildState::LastRow * Cell;
+    constexpr double GradeBlend = 360;
+    const FTransform Plot = House->GetPlotTransform();
+    for (TActorIterator<ALandscape> It(House->GetWorld()); It; ++It)
+    {
+        ALandscape& Landscape = **It;
+        auto* Info = Landscape.GetLandscapeInfo();
+        FIntRect Extent;
+        if (!Info || !Info->GetLandscapeExtent(Extent))
+            continue;
+
+        const FTransform LandscapeTransform = Landscape.LandscapeActorToWorld();
+        const FVector VertexScale = LandscapeTransform.GetScale3D().GetAbs();
+        // The surface is interpolated between landscape vertices. Keep those
+        // vertices flat and fully painted even for cells at the plot boundary.
+        const double GradePadding = FMath::Max(120.0, FMath::Max(VertexScale.X, VertexScale.Y) * 1.5);
+        const double PaintPadding = FMath::Max(VertexScale.X, VertexScale.Y) * .75;
+        const double Margin = GradePadding + GradeBlend;
+        FBox Bounds(ForceInit);
+        for (const double X : {-Margin, Width + Margin})
+            for (const double Y : {South - Margin, North + Margin})
+                Bounds += LandscapeTransform.InverseTransformPosition(Plot.TransformPosition({X, Y, 0}));
+        const FIntPoint Min(FMath::FloorToInt(Bounds.Min.X), FMath::FloorToInt(Bounds.Min.Y));
+        const FIntPoint Max(FMath::CeilToInt(Bounds.Max.X), FMath::CeilToInt(Bounds.Max.Y));
+        if (Min.X < Extent.Min.X || Min.Y < Extent.Min.Y || Max.X > Extent.Max.X || Max.Y > Extent.Max.Y)
+            continue;
+
+        const int32 Stride = Max.X - Min.X + 1;
+        FLandscapeEditDataInterface Read(Info, FGuid());
+        TMap<FIntPoint, uint16> BaseHeights;
+        Read.GetHeightDataFast(Min.X, Min.Y, Max.X, Max.Y, BaseHeights);
+        if (BaseHeights.Num() != Stride * (Max.Y - Min.Y + 1))
+            continue;
+
+        ULandscapeLayerInfoObject* Paint = nullptr;
+        ULandscapeLayerInfoObject* PreviousPaving = nullptr;
+        TArray<uint8> BasePaint;
+        for (const auto& Layer : Info->Layers)
+        {
+            auto* LayerInfo = Layer.LayerInfoObj.Get();
+            if (!LayerInfo)
+                continue;
+            TArray<uint8> Weights;
+            Weights.Init(0, BaseHeights.Num());
+            Read.GetWeightDataFast(LayerInfo, Min.X, Min.Y, Max.X, Max.Y, Weights.GetData(), Stride);
+            int32 Total = 0;
+            for (const uint8 Weight : Weights) Total += Weight;
+            UE_LOG(LogTemp, Display, TEXT("IC_HOUSE_PLOT_LAYER %s %0.1f"), *LayerInfo->GetLayerName().ToString(),
+                double(Total) / Weights.Num());
+            if (LayerInfo->GetLayerName() == PavingLayer)
+            {
+                Paint = LayerInfo;
+                BasePaint = MoveTemp(Weights);
+            }
+            else if (LayerInfo->GetLayerName() == FName(TEXT("Layer_3")))
+                PreviousPaving = LayerInfo;
+        }
+        if (PavingLayer.IsNone())
+            return true;
+        if (!Paint)
+            return false;
+
+        const bool bLayered = Landscape.HasLayersContent();
+        const FName EditName(TEXT("Player House Plot"));
+        FGuid EditGuid;
+        bool bRepainting = false;
+        ULandscapeEditLayerBase* PlotEditLayer = nullptr;
+        if (bLayered)
+        {
+            PlotEditLayer = Landscape.GetEditLayer(EditName);
+            bRepainting = PlotEditLayer != nullptr;
+            if (!PlotEditLayer) PlotEditLayer = Landscape.GetEditLayer(Landscape.CreateLayer(EditName));
+            if (!PlotEditLayer)
+                return false;
+            EditGuid = PlotEditLayer->GetGuid();
+            // A later lawn restoration layer can otherwise cover a strip of the
+            // construction area. This dedicated plot layer owns the final grade.
+            const int32 PlotIndex = Landscape.GetLayerIndex(EditGuid);
+            const int32 TopIndex = Landscape.GetEditLayers().Num()-1;
+            UE_LOG(LogTemp, Display, TEXT("IC_HOUSE_PLOT_EDIT_ORDER %d -> %d"), PlotIndex, TopIndex);
+            if (PlotIndex != TopIndex && !Landscape.ReorderLayer(PlotIndex, TopIndex)) return false;
+        }
+
+        TMap<FIntPoint, uint16> ExistingPlotHeights;
+        if (bRepainting)
+        {
+            FLandscapeEditDataInterface PlotRead(Info, EditGuid);
+            PlotRead.GetHeightDataFast(Min.X, Min.Y, Max.X, Max.Y, ExistingPlotHeights);
+        }
+        TArray<uint16> Heights;
+        TArray<uint8> Weights;
+        Heights.Reserve(BaseHeights.Num());
+        Weights.Reserve(BaseHeights.Num());
+        const int32 Target = LandscapeDataAccess::GetTexHeight(
+            LandscapeTransform.InverseTransformPosition(Plot.GetLocation() - FVector(0, 0, 25)).Z);
+        for (int32 Y = Min.Y; Y <= Max.Y; ++Y)
+            for (int32 X = Min.X; X <= Max.X; ++X)
+            {
+                const FVector Local = Plot.InverseTransformPosition(LandscapeTransform.TransformPosition({double(X), double(Y), 0}));
+                const double Distance = FMath::Max(FMath::Max(-Local.X, Local.X - Width), FMath::Max(South - Local.Y, Local.Y - North));
+                const double Grade = 1 - FMath::SmoothStep(GradePadding, Margin, Distance);
+                const double Pave = 1 - FMath::SmoothStep(PaintPadding, GradePadding, Distance);
+                const int32 Base = BaseHeights.FindChecked({X, Y});
+                const int32 BaseWeight = bLayered ? 0 : BasePaint[Heights.Num()];
+                const uint16* Prior = ExistingPlotHeights.Find({X,Y});
+                const int32 Existing = bLayered ? (Prior ? int32(*Prior) : 32768) : Base;
+                Heights.Add(uint16(FMath::Clamp(Existing + FMath::RoundToInt((Target - Base) * Grade), 0, 65535)));
+                Weights.Add(uint8(FMath::RoundToInt(FMath::Lerp(double(BaseWeight), 255.0, Pave))));
+            }
+
+        FLandscapeEditDataInterface Edit(Info, EditGuid);
+        Edit.SetHeightData(Min.X, Min.Y, Max.X, Max.Y, Heights.GetData(), Stride, true);
+        if (bRepainting)
+        {
+            if (PreviousPaving)
+            {
+                TArray<uint8> Cleared;
+                Cleared.Init(0, Weights.Num());
+                Edit.SetAlphaData(PreviousPaving, Min.X, Min.Y, Max.X, Max.Y, Cleared.GetData(), Stride);
+            }
+            // Legacy weight blending normalizes against other targets only after the edit layers merge.
+            // Subtract the competing paint in this edit layer to fully replace it within the rectangle.
+            if (Paint->GetBlendMethod() == ELandscapeTargetLayerBlendMethod::FinalWeightBlending)
+                for (const auto& Layer : Info->Layers)
+                {
+                    auto* Other = Layer.LayerInfoObj.Get();
+                    if (!Other || Other == Paint || Other == PreviousPaving || Other == ALandscape::VisibilityLayer ||
+                        Other->GetBlendMethod() != ELandscapeTargetLayerBlendMethod::FinalWeightBlending)
+                        continue;
+                    PlotEditLayer->AddOrUpdateWeightmapAllocationLayerBlend(Other, true, true);
+                    Edit.SetAlphaData(Other, Min.X, Min.Y, Max.X, Max.Y, Weights.GetData(), Stride);
+                }
+        }
+        Edit.SetAlphaData(Paint, Min.X, Min.Y, Max.X, Max.Y, Weights.GetData(), Stride);
+        Edit.Flush();
+        if (bLayered)
+        {
+            Landscape.RequestLayersContentUpdateForceAll();
+            Landscape.ForceUpdateLayersContent();
+        }
+        Landscape.MarkPackageDirty();
+        FLandscapeEditDataInterface Verify(Info, FGuid());
+        TArray<uint8> NewPaint;
+        TMap<FIntPoint, uint16> NewHeights;
+        Verify.GetHeightDataFast(Min.X, Min.Y, Max.X, Max.Y, NewHeights);
+        NewPaint.Init(0, Weights.Num());
+        Verify.GetWeightDataFast(Paint, Min.X, Min.Y, Max.X, Max.Y, NewPaint.GetData(), Stride);
+        int32 PaintedCells = 0;
+        int32 FlatCells = 0;
+        for (int32 Row = FICHouseBuildState::FirstRow; Row < FICHouseBuildState::LastRow; ++Row)
+            for (int32 Column = 0; Column < FICHouseBuildState::GridWidth; ++Column)
+            {
+                const FVector Sample = LandscapeTransform.InverseTransformPosition(Plot.TransformPosition({(Column + .5) * Cell, (Row + .5) * Cell, 0}));
+                const int32 Index = (FMath::RoundToInt(Sample.Y) - Min.Y) * Stride + FMath::RoundToInt(Sample.X) - Min.X;
+                if (NewPaint.IsValidIndex(Index) && NewPaint[Index] >= 240) ++PaintedCells;
+                else UE_LOG(LogTemp, Warning, TEXT("IC_HOUSE_PLOT_PAINT_MISS Cell=%d,%d Weight=%d"),
+                    Column, Row, NewPaint.IsValidIndex(Index) ? int32(NewPaint[Index]) : -1);
+                const uint16* Height = NewHeights.Find({FMath::RoundToInt32(Sample.X), FMath::RoundToInt32(Sample.Y)});
+                if (Height && FMath::Abs(int32(*Height) - Target) <= 1) ++FlatCells;
+            }
+        UE_LOG(LogTemp, Display, TEXT("IC_HOUSE_PLOT_PAINT %s %d/%d cells"), *Paint->GetLayerName().ToString(),
+            PaintedCells, FICHouseBuildState::GridWidth * FICHouseBuildState::GridDepth);
+        UE_LOG(LogTemp, Display, TEXT("IC_HOUSE_PLOT_FLAT %d/%d cells"), FlatCells,
+            FICHouseBuildState::GridWidth * FICHouseBuildState::GridDepth);
+        if (bRepainting && PaintedCells != FICHouseBuildState::GridWidth * FICHouseBuildState::GridDepth)
+            return false;
+        if (FlatCells != FICHouseBuildState::GridWidth * FICHouseBuildState::GridDepth) return false;
+        return true;
+    }
+#endif
+    return false;
+}
 
 UFont* UICBlueprintMaintenanceLibrary::CreateFrontendFont(const FString& RegularFile,const FString& BoldFile)
 {
@@ -76,6 +341,128 @@ UFont* UICBlueprintMaintenanceLibrary::CreateFrontendFont(const FString& Regular
     Package->MarkPackageDirty();return Font;
 #else
     return nullptr;
+#endif
+}
+
+UFont* UICBlueprintMaintenanceLibrary::CreateStoryFont(const FString& RegularFile,const FString& BoldFile)
+{
+#if WITH_EDITOR
+    const TCHAR* PackageName=TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_StoryPlex");
+    if(auto* Existing=LoadObject<UFont>(nullptr,TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_StoryPlex.FONT_IC_StoryPlex")))return Existing;
+    TArray<uint8> Regular, Bold;
+    if(!FFileHelper::LoadFileToArray(Regular,*RegularFile)||!FFileHelper::LoadFileToArray(Bold,*BoldFile))return nullptr;
+    auto* Existing=LoadObject<UFont>(nullptr,TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_UI.FONT_IC_UI"));
+    if(!Existing)return nullptr;
+    auto* Package=CreatePackage(PackageName);
+    auto* Font=NewObject<UFont>(Package,TEXT("FONT_IC_StoryPlex"),RF_Public|RF_Standalone);
+    Font->FontCacheType=EFontCacheType::Runtime;
+    auto& Composite=Font->GetMutableInternalCompositeFont();
+    for(int32 Index=0;Index<2;++Index)
+    {
+        const FName FaceName=Index==0?TEXT("Regular"):TEXT("Bold");
+        const auto& Bytes=Index==0?Regular:Bold;const FString& File=Index==0?RegularFile:BoldFile;
+        auto* Face=NewObject<UFontFace>(Font,FaceName);
+        Face->InitializeFromBulkData(File,EFontHinting::Default,Bytes.GetData(),Bytes.Num());Face->LoadingPolicy=EFontLoadingPolicy::Inline;
+        auto& Entry=Composite.DefaultTypeface.Fonts.AddDefaulted_GetRef();Entry.Name=FaceName;Entry.Font=FFontData(Face);
+    }
+    // Each font owns its inline fallback face: another font's private
+    // subobject cannot be serialized as an external package reference.
+    const FString FallbackFile=FPaths::EngineContentDir()/TEXT("Slate/Fonts/DroidSansFallback.ttf");
+    TArray<uint8> FallbackBytes;
+    if(!FFileHelper::LoadFileToArray(FallbackBytes,*FallbackFile))return nullptr;
+    auto* Fallback=NewObject<UFontFace>(Font,TEXT("IC_CJK_Fallback"));
+    Fallback->InitializeFromBulkData(FallbackFile,EFontHinting::Default,FallbackBytes.GetData(),FallbackBytes.Num());
+    Fallback->LoadingPolicy=EFontLoadingPolicy::Inline;
+    const auto AddFallback=[Fallback](FTypeface& Typeface)
+    {
+        for(const FName Name:{FName(TEXT("Regular")),FName(TEXT("Bold"))})
+        {auto& Entry=Typeface.Fonts.AddDefaulted_GetRef();Entry.Name=Name;Entry.Font=FFontData(Fallback);}
+    };
+    AddFallback(Composite.FallbackTypeface.Typeface);
+    auto& Japanese=Composite.SubTypefaces.AddDefaulted_GetRef();
+    Japanese.EditorName=TEXT("Japanese");Japanese.Cultures=TEXT("ja");
+    Japanese.CharacterRanges.Add(FInt32Range::Inclusive(0x3000,0x30FF));
+    Japanese.CharacterRanges.Add(FInt32Range::Inclusive(0x3400,0x9FFF));
+    Japanese.CharacterRanges.Add(FInt32Range::Inclusive(0xFF00,0xFFEF));AddFallback(Japanese.Typeface);
+    Composite.MakeDirty();Package->MarkPackageDirty();return Font;
+#else
+    return nullptr;
+#endif
+}
+
+int32 UICBlueprintMaintenanceLibrary::ApplyStoryFont(UBlueprint* Blueprint)
+{
+#if WITH_EDITOR
+    auto* Widget=Cast<UWidgetBlueprint>(Blueprint);
+    auto* Font=LoadObject<UFont>(nullptr,TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_StoryPlex.FONT_IC_StoryPlex"));
+    if(!Widget||!Widget->WidgetTree||!Font)return -1;
+    int32 Count=0;
+    Widget->WidgetTree->ForEachWidget([&](UWidget* Child)
+    {
+        auto* Text=Cast<UTextBlock>(Child);if(!Text)return;
+        const FString Name=Text->GetName();
+        if(!Name.Contains(TEXT("Title"))&&!Name.Contains(TEXT("Heading"))&&!Name.Contains(TEXT("Speaker"))&&
+           Name!=TEXT("DialogueText")&&Name!=TEXT("StoryBody"))return;
+        auto Style=Text->GetFont();Style.FontObject=Font;
+        Style.TypefaceFontName=Style.Size>=24?TEXT("Bold"):TEXT("Regular");
+        Text->SetFont(Style);++Count;
+    });
+    if(Count)FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Widget);
+    return Count;
+#else
+    return -1;
+#endif
+}
+
+bool UICBlueprintMaintenanceLibrary::SetTitleLogo(UBlueprint* Blueprint,UTexture2D* Logo)
+{
+#if WITH_EDITOR
+    auto* BP=Cast<UWidgetBlueprint>(Blueprint);if(!BP||!BP->WidgetTree||!Logo)return false;
+    auto* Title=BP->WidgetTree->FindWidget(TEXT("TXT_Title"));
+    auto* Parent=Title?Cast<UVerticalBox>(Title->GetParent()):nullptr;
+    if(!Parent)return false;
+    if(auto* ExistingImage=BP->WidgetTree->FindWidget(TEXT("IMG_TitleLogo")))
+    {
+        ExistingImage->bIsVariable=true;
+        BP->WidgetVariableNameToGuidMap.FindOrAdd(ExistingImage->GetFName(),FGuid::NewGuid());
+        if(auto* ExistingSize=BP->WidgetTree->FindWidget(TEXT("LogoSize")))
+        {ExistingSize->bIsVariable=true;BP->WidgetVariableNameToGuidMap.FindOrAdd(ExistingSize->GetFName(),FGuid::NewGuid());}
+        FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);return true;
+    }
+    const int32 Index=Parent->GetChildIndex(Title);if(Index==INDEX_NONE)return false;
+    auto* Size=BP->WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("LogoSize"));
+    Size->SetWidthOverride(480);Size->SetHeightOverride(145);
+    auto* Image=BP->WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_TitleLogo"));
+    FSlateBrush Brush;Brush.SetResourceObject(Logo);Brush.DrawAs=ESlateBrushDrawType::Image;
+    // The supplied logo is a full screenshot; display only its logo region.
+    Brush.SetUVRegion(FBox2D(FVector2D(.35,.34),FVector2D(.65,.50)));Image->SetBrush(Brush);
+    Size->SetContent(Image);Image->bIsVariable=true;Size->bIsVariable=true;
+    BP->WidgetVariableNameToGuidMap.FindOrAdd(Image->GetFName(),FGuid::NewGuid());
+    BP->WidgetVariableNameToGuidMap.FindOrAdd(Size->GetFName(),FGuid::NewGuid());
+    if(auto* Slot=Cast<UVerticalBoxSlot>(Parent->InsertChildAt(Index,Size)))
+    {Slot->SetHorizontalAlignment(HAlign_Center);Slot->SetPadding(FMargin(0,0,0,24));}
+    else return false;
+    Title->SetVisibility(ESlateVisibility::Collapsed);
+    FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);return true;
+#else
+    return false;
+#endif
+}
+
+bool UICBlueprintMaintenanceLibrary::SetTitleLogoMaterial(UBlueprint* Blueprint, UMaterialInterface* Material)
+{
+#if WITH_EDITOR
+    auto* BP=Cast<UWidgetBlueprint>(Blueprint);
+    auto* Logo=BP&&BP->WidgetTree?Cast<UImage>(BP->WidgetTree->FindWidget(TEXT("IMG_TitleLogo"))):nullptr;
+    if(!Logo||!Material)return false;
+    FSlateBrush Brush=Logo->GetBrush();
+    Brush.SetResourceObject(Material);
+    Logo->Modify();
+    Logo->SetBrush(Brush);
+    FBlueprintEditorUtils::MarkBlueprintAsModified(BP);
+    return true;
+#else
+    return false;
 #endif
 }
 
@@ -179,21 +566,23 @@ bool UICBlueprintMaintenanceLibrary::RenderFrontendPreview(UBlueprint* Blueprint
     if(!Preview)return false;
     if(bSettings)Preview->Initialize();
     if(!bSettings)Preview->WidgetTree=DuplicateObject<UWidgetTree>(BP->WidgetTree,Preview);Preview->SetIsEnabled(true);
-    if(!bSettings&&Question>=0&&Question<5)
+    if (BP->GetFName() == TEXT("WBP_CharacterCreate") && Question >= 0 && Question <= 5)
     {
+        const bool bIdentity = Question == 0 || Question == 5;
+        UICCharacterCreateWidget::ApplyStepVisuals(Preview->WidgetTree, bIdentity ? 0 : Question, Question == 5 ? 0 : 1);
         auto SetText=[Preview](const TCHAR* Name,FText Text){if(auto* Widget=Cast<UTextBlock>(Preview->WidgetTree->FindWidget(Name)))Widget->SetText(Text);};
         SetText(TEXT("TXT_Question"),ICFrontendLayout::Text(*FString::Printf(TEXT("Question%d"),Question+1)));
-        if(auto* Name=Preview->WidgetTree->FindWidget(TEXT("EDIT_Name")))Name->SetVisibility(Question==0?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
-        if(auto* Next=Preview->WidgetTree->FindWidget(TEXT("BTN_Next")))Next->SetVisibility(Question==0?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
-        if(auto* Keyboard=Preview->WidgetTree->FindWidget(TEXT("NameKeyboard")))Keyboard->SetVisibility(Question==0?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+        if(auto* Name=Cast<UEditableTextBox>(Preview->WidgetTree->FindWidget(TEXT("EDIT_Name"))))
+        {if(bIdentity)Name->SetText(FText::FromString(TEXT("민서")));}
+        if(auto* Keyboard=Preview->WidgetTree->FindWidget(TEXT("NameKeyboard")))Keyboard->SetVisibility(ESlateVisibility::Collapsed);
+        if(auto* Help=Preview->WidgetTree->FindWidget(TEXT("TXT_CreationHelp")))Help->SetVisibility(ESlateVisibility::Collapsed);
         auto* Table=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Settings/DT_IC_CreationOptions.DT_IC_CreationOptions"));
         for(int32 I=0;I<4;++I)
         {
             auto* Button=Cast<UButton>(Preview->WidgetTree->FindWidget(FName(*FString::Printf(TEXT("BTN_Choice%d"),I))));
-            if(!Button)continue;Button->SetVisibility(Question>0&&Question<5&&(Question!=1||I<2)?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
-            FText Value=ICFrontendLayout::Text(I==0?TEXT("Male"):TEXT("Female"));
-            if(Table&&Question>1&&Question<5)if(auto* Row=Table->FindRow<FICCreationOptionRow>(FName(*FString::Printf(TEXT("Q%d_%d"),Question+1,I+1)),TEXT("Preview")))Value=Row->Label;
-            if(auto* Text=Cast<UTextBlock>(Button->GetContent()))Text->SetText(Value);
+            if (!Button || !Table || bIdentity) continue;
+            if (auto* Row = Table->FindRow<FICCreationOptionRow>(FName(*FString::Printf(TEXT("Q%d_%d"), Question + 1, I + 1)), TEXT("Preview")))
+                if (auto* Text = Cast<UTextBlock>(Button->GetContent())) Text->SetText(Row->Label);
         }
     }
     if(BP->GetFName()==TEXT("WBP_IC_GameMenu")&&Question>=0&&Question<5)
@@ -275,7 +664,14 @@ bool UICBlueprintMaintenanceLibrary::BuildFrontendWidget(UBlueprint* Blueprint,F
 #if WITH_EDITOR
     auto* Widget=Cast<UWidgetBlueprint>(Blueprint);if(!Widget||!Widget->WidgetTree)return false;
     Widget->WidgetTree=NewObject<UWidgetTree>(Widget,NAME_None,RF_Transactional);
-    ICFrontendLayout::Build(Widget->WidgetTree,Kind);
+    if (Kind == TEXT("PlayerHouse"))
+        UICPlayerHouseWidget::BuildLayout(*Widget->WidgetTree);
+    else if(Kind==TEXT("GrowthDesk"))
+        UICGrowthDeskWidget::BuildLayout(Widget->WidgetTree);
+    else if(Kind==TEXT("GrowthBookChoice"))
+        UICGrowthBookChoice::BuildLayout(Widget->WidgetTree);
+    else
+        ICFrontendLayout::Build(Widget->WidgetTree,Kind);
     TSet<FName> Names;
     Widget->WidgetTree->ForEachWidget([&](UWidget* Child){Child->bIsVariable=true;Names.Add(Child->GetFName());Widget->WidgetVariableNameToGuidMap.FindOrAdd(Child->GetFName(),FGuid::NewGuid());});
     for(auto It=Widget->WidgetVariableNameToGuidMap.CreateIterator();It;++It)if(!Names.Contains(It.Key()))It.RemoveCurrent();
@@ -299,11 +695,23 @@ bool UICBlueprintMaintenanceLibrary::ApplyFrontendTheme(UBlueprint* Blueprint)
 
 bool UICBlueprintMaintenanceLibrary::SetLifeObjectDefinition(AICLifeObjectActor* Object,USmartObjectDefinition* Definition)
 {
-    if(!Object||!Object->SmartObject||!Definition)return false;Object->SmartObject->Modify();Object->SmartObject->SetDefinition(Definition);
+    if(!Object||!Object->SmartObject||!Definition||!Definition->Validate())return false;
+    auto* Component=Object->SmartObject.Get();
+    if(Component->GetDefinition()!=Definition)
+    {
+        // SetDefinition deliberately refuses a registered simulation component.
+        // Report success only after the requested slot definition really sticks.
+        auto* Subsystem=USmartObjectSubsystem::GetCurrent(Object->GetWorld());
+        const bool bWasBound=Component->IsBoundToSimulation();
+        if(bWasBound&&(!Subsystem||!Subsystem->RemoveSmartObject(Component)))return false;
+        Component->Modify();Component->SetDefinition(Definition);
+        if(bWasBound&&!Subsystem->RegisterSmartObject(Component))return false;
+        if(Component->GetDefinition()!=Definition)return false;
+    }
     if(Object->ObjectType==EICLifeObjectType::Bed&&Object->Shape)
     {
-        Object->Shape->SetCollisionEnabled(ECollisionEnabled::QueryOnly);Object->Shape->SetCollisionResponseToAllChannels(ECR_Ignore);
-        Object->Shape->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+        Object->Shape->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+        Object->Shape->SetCanEverAffectNavigation(false);
     }
     return true;
 }
@@ -325,9 +733,20 @@ bool UICBlueprintMaintenanceLibrary::AddAdventureHUD(UBlueprint* Blueprint)
     BP->Modify();BP->WidgetTree->Modify();
     if(!ICGameplayLayout::EnsureAdventureHUD(BP->WidgetTree))return false;
     for(const auto* Name:{TEXT("HUD_BossBar"),TEXT("BAR_BossHP"),TEXT("TXT_BossName"),TEXT("TXT_BossHP"),
-        TEXT("HUD_ControlGuide"),TEXT("TXT_GuideTitle"),TEXT("TXT_GuideBody"),TEXT("TXT_GuideNext"),TEXT("GuideFocus")})
+        TEXT("HUD_ControlGuide"),TEXT("TXT_GuideTitle"),TEXT("TXT_GuideBody"),TEXT("TXT_GuideNext"),TEXT("GuideFocus"),TEXT("TXT_HouseBuildHint")})
         if(auto* Widget=BP->WidgetTree->FindWidget(Name))
         {Widget->bIsVariable=true;BP->WidgetVariableNameToGuidMap.FindOrAdd(Widget->GetFName(),FGuid::NewGuid());}
+    // EnsureAdventureHUD can add both named decoration widgets and unnamed
+    // containers. The compiler tracks every source widget, not only variables.
+    // Keep existing widget GUIDs and remove mappings for retired decorations.
+    TSet<FName> CurrentNames;
+    BP->WidgetTree->ForEachWidget([BP,&CurrentNames](UWidget* Widget)
+    {
+        CurrentNames.Add(Widget->GetFName());
+        BP->WidgetVariableNameToGuidMap.FindOrAdd(Widget->GetFName(),FGuid::NewGuid());
+    });
+    for (auto It = BP->WidgetVariableNameToGuidMap.CreateIterator(); It; ++It)
+        if (!CurrentNames.Contains(It.Key())) It.RemoveCurrent();
     FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);return true;
 #else
     return false;
@@ -440,4 +859,40 @@ int32 UICBlueprintMaintenanceLibrary::ClearBlueprintDocumentation(UBlueprint* Bl
     if(Count)FBlueprintEditorUtils::MarkBlueprintAsModified(Blueprint);
 #endif
     return Count;
+}
+
+void UICBlueprintMaintenanceLibrary::FinishAtlasCaptureAssets()
+{
+#if WITH_EDITOR
+    FAssetCompilingManager::Get().FinishAllCompilation();
+    if(GShaderCompilingManager)GShaderCompilingManager->FinishAllCompilation();
+    FlushRenderingCommands();
+#endif
+}
+
+bool UICBlueprintMaintenanceLibrary::SaveExternalWorldActors(const TArray<AActor*>& Actors)
+{
+#if WITH_EDITOR
+    if(Actors.IsEmpty())return false;
+    TMap<UPackage*,FString> Paths;
+    for(const auto* Actor:Actors)
+    {
+        auto* Package=IsValid(Actor)?Actor->GetExternalPackage():nullptr;
+        FString Filename;
+        if(!Package||!Package->GetName().StartsWith(TEXT("/Game/__ExternalActors__/"))||
+            !FPackageName::TryConvertLongPackageNameToFilename(Package->GetName(),Filename,FPackageName::GetAssetPackageExtension()))
+            return false;
+        Paths.Add(Package,MoveTemp(Filename));
+    }
+    FSavePackageArgs Args;
+    Args.TopLevelFlags=RF_Standalone;
+    for(const auto& Pair:Paths)
+    {
+        Pair.Key->MarkPackageDirty();
+        if(!UPackage::SavePackage(Pair.Key,nullptr,*Pair.Value,Args))return false;
+    }
+    return true;
+#else
+    return false;
+#endif
 }

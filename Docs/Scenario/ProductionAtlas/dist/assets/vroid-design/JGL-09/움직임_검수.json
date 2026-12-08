@@ -1,0 +1,20 @@
+{
+ "id": "JGL-09",
+ "sha256VRM": "7b97ba8c5b75f18cc869737168e01307e503e7dfa100c86af9ac44a0d342f7aa",
+ "poses": [
+  "기본",
+  "팔 뻗기",
+  "걷기",
+  "앉기",
+  "뒤돌기"
+ ],
+ "angles": [
+  "앞",
+  "뒤",
+  "옆"
+ ],
+ "columns": 61,
+ "rows": 106,
+ "bodyHeightMetres": 1.773267885151519,
+ "contacts": []
+}

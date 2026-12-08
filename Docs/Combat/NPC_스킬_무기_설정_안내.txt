@@ -42,10 +42,10 @@ SKL_NPC_R01_007 | 관통 화살 | 시전 0.3 | 쿨타임 7 | MP 9 | Projectile 3
   원본: /Game/IsekaiClass/VFX/SampleVFX/MagicProjectilesVol4/Particles/NiagaraSystems/NS_Projectile_Arrow01
   새 본체: /Game/IsekaiClass/VFX/CombatEffect/Skill/NPC/R01_07/NS_R01_07_Skill.NS_R01_07_Skill
   새 명중: /Game/IsekaiClass/VFX/CombatEffect/Skill/NPC/R01_07/NS_R01_07_Hit.NS_R01_07_Hit
-SKL_NPC_R01_008 | 별빛 대폭발 | 시전 0.9 | 쿨타임 25 | MP 30 | GroundArea 600 | 기본값 85 + 계수 3.5 | 3회
-  원본: /Game/IsekaiClass/VFX/SampleVFX/Free/Free_Magic/VFX_Niagara/NS_Free_Magic_Attack1
-  새 본체: /Game/IsekaiClass/VFX/CombatEffect/Skill/NPC/R01_08/NS_R01_08_Skill.NS_R01_08_Skill
-  새 명중: /Game/IsekaiClass/VFX/CombatEffect/Skill/NPC/R01_08/NS_R01_08_Hit.NS_R01_08_Hit
+SKL_NPC_R01_008 | 결의의 불꽃 | 시전 3.745초 | 재사용 24초 | MP 22 | 반경 16m 내 플레이어 및 동료 최대 4명 | 물리·마법 공격력 ×2, 18초
+  상태 효과: STE_MAIN_LEON
+  몽타주: /Game/IsekaiClass/VFX/CombatEffect/New_Skill/Library/Signature/S21/AM_S21
+  시전과 적용 효과: DT_IC_SkillLibraryVFX의 S21, S21_Finish
 SKL_NPC_R01_009 | 회복의 선율 | 시전 0.5 | 쿨타임 15 | MP 18 | Sphere 650 | 기본값 0 + 계수 0 | 1회
   원본: /Game/IsekaiClass/VFX/SampleVFX/Free/Free_Spells/VFX_Niagara/NS_Free_Spells_Aura_Notes
   새 본체: /Game/IsekaiClass/VFX/CombatEffect/Skill/NPC/R01_09/NS_R01_09_Skill.NS_R01_09_Skill

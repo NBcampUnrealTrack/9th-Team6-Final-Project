@@ -1,0 +1,636 @@
+{
+  "document": "VRoid 외형 제작 지시서",
+  "units": "cm · 맨발 정면 설계 목표",
+  "character": {
+    "sex": "androgynous",
+    "age": "adult",
+    "race": "dwarf",
+    "hair": "#4d405d",
+    "eyes": "#523b73",
+    "skin": "#d9a786",
+    "fabrics": [
+      "#504378",
+      "#DAC4A0",
+      "#39314E",
+      "#4F392B"
+    ],
+    "name": "헤킨",
+    "work": "여행대 계수 담당",
+    "region": "드워프 설원 마을",
+    "faction": "",
+    "id": "SNW-10",
+    "height": 150,
+    "heads": 5.5,
+    "headCm": 27.3,
+    "legCm": 66.0,
+    "body": "드워프 중 큰 키, 넓은 골반과 둥근 어깨",
+    "face": "중성적인 얼굴, 짙은 보랏빛 눈과 곧은 눈썹",
+    "hairShape": "먹보라 턱밑 단발, 양쪽 귀가 드러나는 깔끔한 옆가르마",
+    "tailoring": {
+      "outerHem": "허벅지 중간",
+      "innerSleeve": "손목",
+      "outerSleeve": "민소매 또는 어깨 덮개",
+      "lowerHem": "발목 부근",
+      "shoeHeight": "발목 위",
+      "shoeStyle": "작업화",
+      "shoeBuild": "앞코의 폭과 발볼을 먼저 잡고 가장 아래에 연속된 밑창 테두리를 둔다. 발끝과 뒤축의 마모는 별도의 채색층에 얹는다.",
+      "feature": "앞섶 사선과 옆 여밈의 높이"
+    },
+    "hairGroups": [
+      [
+        "앞·가르마",
+        "정면 원화에서 이마가 보이는 폭과 가르마의 위치를 잡는다. 눈썹의 시작과 눈꼬리를 기준으로 가장 긴 앞가닥의 끝을 맞춘다."
+      ],
+      [
+        "옆가닥",
+        "관자·구레나룻을 좌우로 따로 두고, 옆에서 봤을 때 볼선과 귀의 경계를 확인한다."
+      ],
+      [
+        "후두부·묶음",
+        "후면의 외곽선부터 잡고 끝단 가닥을 얹는다. 고개를 돌릴 때 귀 바로 뒤와 목덜미가 비는지 확인한다."
+      ]
+    ],
+    "lower": "짙은 남보라 바지",
+    "back": "목 뒤 털칼라를 낮추고 견갑 밑으로 가로띠 한 줄",
+    "layers": [
+      {
+        "role": "안옷",
+        "cut": "밀착 안상의",
+        "family": "N00_010_01_Onepiece",
+        "design": "크림색 밀착 긴팔 상의",
+        "fit": "몸에 닿는 층부터 맞춘다. 겉옷 밖에 보여야 하는 목과 손목 길이를 남긴다.",
+        "pattern": "assets/vroid-design/SNW-10/part-01-cut.png",
+        "saved": {
+          "layers": [
+            "바탕 원단",
+            "가장자리 마감",
+            "허리 여밈면",
+            "깃·앞여밈",
+            "리넨 짜임",
+            "원화의 한쪽 여밈과 앞뒤 밑단 바탕 원단",
+            "원화의 한쪽 여밈과 앞뒤 밑단 가장자리 마감",
+            "원화의 한쪽 여밈과 앞뒤 밑단 깃·앞여밈",
+            "설원 의복의 소매통과 겹친 앞자락 바탕 원단",
+            "설원 의복의 소매통과 겹친 앞자락 가장자리 마감",
+            "설원 의복의 소매통과 겹친 앞자락 깃·앞여밈",
+            "착용 단면과 맞춘 재단과 안단 가장자리 마감",
+            "착용 단면과 맞춘 재단과 안단 깃·앞여밈",
+            "마지막 착용 때 확인한 겨드랑이·앞여밈·옷단 가장자리 마감",
+            "마지막 착용 때 확인한 겨드랑이·앞여밈·옷단 깃·앞여밈"
+          ],
+          "controls": {
+            "ArmInflate1": 15.0,
+            "ArmInflate2": 18.0,
+            "ArmInflate3": 29.0,
+            "ArmInflate4": 11.0,
+            "ArmPuff2": 20.0,
+            "ArmPuff3": 23.0
+          }
+        },
+        "paint": "assets/vroid-design/SNW-10/part-01-paint.png"
+      },
+      {
+        "role": "겉옷",
+        "cut": "조끼",
+        "family": "N00_007_02_Tops",
+        "design": "청보라 털 안감 조끼, 종아리 위 길이와 비대칭 앞여밈",
+        "fit": "양쪽 몸판의 앞트임과 뒤판의 길이를 본뜨고 몸판 UV에서 소매를 비운다.",
+        "pattern": "assets/vroid-design/SNW-10/part-02-cut.png",
+        "saved": {
+          "layers": [
+            "바탕 원단",
+            "가장자리 마감",
+            "허리 여밈면",
+            "깃·앞여밈",
+            "양털 파일",
+            "착용 원화에 맞춘 허리와 아랫자락 바탕 원단",
+            "착용 원화에 맞춘 허리와 아랫자락 가장자리 마감",
+            "착용 원화에 맞춘 허리와 아랫자락 허리 여밈면",
+            "착용 원화에 맞춘 허리와 아랫자락 깃·앞여밈",
+            "원화의 한쪽 여밈과 앞뒤 밑단 바탕 원단",
+            "원화의 한쪽 여밈과 앞뒤 밑단 가장자리 마감",
+            "원화의 한쪽 여밈과 앞뒤 밑단 허리 여밈면",
+            "원화의 한쪽 여밈과 앞뒤 밑단 깃·앞여밈",
+            "두 앞자락과 밑단에 이어진 양털과 외가죽 버클",
+            "설원 의복의 소매통과 겹친 앞자락 바탕 원단",
+            "설원 의복의 소매통과 겹친 앞자락 가장자리 마감",
+            "설원 의복의 소매통과 겹친 앞자락 깃·앞여밈",
+            "어깨에서 오른쪽 앞섶까지 만나는 두 털깃",
+            "착용 단면과 맞춘 재단과 안단 바탕 원단",
+            "착용 단면과 맞춘 재단과 안단 가장자리 마감",
+            "착용 단면과 맞춘 재단과 안단 깃·앞여밈",
+            "둥글게 꺾여 반대쪽 어깨까지 닿는 털깃",
+            "마지막 착용 때 확인한 겨드랑이·앞여밈·옷단 바탕 원단",
+            "마지막 착용 때 확인한 겨드랑이·앞여밈·옷단 가장자리 마감",
+            "마지막 착용 때 확인한 겨드랑이·앞여밈·옷단 깃·앞여밈",
+            "양 어깨를 감싸고 등까지 이어지는 넓은 털깃"
+          ],
+          "controls": {
+            "AllVolume": 71.0,
+            "ShoulderWide": 2.0,
+            "WestThin00": 24.0,
+            "WestThin01": 21.0,
+            "UnderLong": 31.0,
+            "UnderWide": 30.0
+          }
+        },
+        "paint": "assets/vroid-design/SNW-10/part-02-paint.png"
+      },
+      {
+        "role": "하의",
+        "cut": "일자 바지",
+        "family": "N00_011_03_Bottoms",
+        "design": "짙은 남보라 바지",
+        "fit": "원화에서 겉옷 아래 드러나는 바지 폭과 바짓단 높이를 재고, 이 인물의 실제 착용 메시에서 허벅지·무릎·발목 폭을 각각 보정했다.",
+        "pattern": "assets/vroid-design/SNW-10/part-03-cut.png",
+        "saved": {
+          "layers": [
+            "바탕 원단",
+            "가장자리 마감",
+            "옆선·덧단",
+            "허리단",
+            "리넨 짜임",
+            "재단 보정 바탕 원단",
+            "재단 보정 가장자리 마감",
+            "재단 보정 옆선·덧단"
+          ],
+          "controls": {
+            "InflateAll": 70.0,
+            "WaistFemaleShrink": 47.0,
+            "WaistMaleShrink": 47.0,
+            "KneesSpread": 72.0,
+            "LegShrink4": 44.92,
+            "AnkleSpreadRound": 60.0
+          }
+        },
+        "paint": "assets/vroid-design/SNW-10/part-03-paint.png"
+      },
+      {
+        "role": "신발",
+        "cut": "발목·중간 장화",
+        "family": "N00_008_01_Shoes",
+        "design": "넓은 굽 갈색 장화",
+        "fit": "밑창, 앞코와 부츠 입구를 원화의 높이에 맞췄다. 종아리를 두르는 입구는 뒷면에서도 이어진다.",
+        "pattern": "assets/vroid-design/SNW-10/part-04-cut.png",
+        "saved": {
+          "layers": [
+            "바탕 원단",
+            "가장자리 마감",
+            "발등·여밈면",
+            "밑창·굽"
+          ],
+          "controls": {
+            "Crease": 28.0,
+            "InflateAll": 26.0,
+            "InflateAnkle": 30.0,
+            "TopSpread": 31.0,
+            "ToeWide": 72.0,
+            "ToeThick": 42.0,
+            "FootThick": 37.0,
+            "SoleThick1": 37.0,
+            "SoleThick2": 25.0,
+            "HeelLow": 96.0,
+            "HeelLowFlat": 58.0
+          }
+        },
+        "paint": "assets/vroid-design/SNW-10/part-04-paint.png"
+      }
+    ],
+    "integratedSkirt": false,
+    "wornMeasurements": {
+      "height": 153.4,
+      "head": 28.6,
+      "legs": 74.3,
+      "shoulder": 31.0
+    },
+    "sheet": "assets/vroid-design/SNW-10/sheet.webp",
+    "front": "assets/vroid-design/SNW-10/front.webp",
+    "frontExtent": [
+      0.0188,
+      0.9854
+    ],
+    "views": {
+      "canvas": [
+        1536,
+        1024
+      ],
+      "upper": [
+        [
+          84,
+          165,
+          611,
+          459
+        ],
+        [
+          837,
+          163,
+          614,
+          459
+        ]
+      ],
+      "lower": [
+        [
+          84,
+          513,
+          611,
+          419
+        ],
+        [
+          837,
+          513,
+          614,
+          417
+        ]
+      ],
+      "shoes": [
+        [
+          196,
+          830,
+          388,
+          186
+        ],
+        [
+          956,
+          830,
+          372,
+          184
+        ]
+      ],
+      "widths": [
+        {
+          "label": "어깨선",
+          "y": 0.27017,
+          "start": 0.15125,
+          "end": 0.3575,
+          "cm": 47.9
+        },
+        {
+          "label": "허리선",
+          "y": 0.39587,
+          "start": 0.1875,
+          "end": 0.32125,
+          "cm": 31.0
+        },
+        {
+          "label": "골반선",
+          "y": 0.52158,
+          "start": 0.14875,
+          "end": 0.35875,
+          "cm": 48.7
+        }
+      ]
+    },
+    "costume": "assets/vroid-design/SNW-10/costume.webp",
+    "modelFiles": [
+      {
+        "title": "편집용 VROID",
+        "src": "../../../../../브이로이드 최종/아틀라스_제작본/8.설원마을/R08_헤킨/R08_헤킨.vroid"
+      },
+      {
+        "title": "게임용 VRM",
+        "src": "../../../../../브이로이드 최종/아틀라스_제작본/8.설원마을/R08_헤킨/R08_헤킨.vrm"
+      },
+      {
+        "title": "전체샷 PNG",
+        "src": "../../../../../브이로이드 최종/아틀라스_제작본/8.설원마을/R08_헤킨/전체샷.png"
+      },
+      {
+        "title": "상체샷 PNG",
+        "src": "../../../../../브이로이드 최종/아틀라스_제작본/8.설원마을/R08_헤킨/상체샷.png"
+      }
+    ],
+    "render": "assets/vroid-design/SNW-10/worn.webp",
+    "renderThumb": "assets/vroid-design/SNW-10/worn-thumb.webp",
+    "wornViews": [
+      {
+        "title": "옆면",
+        "src": "assets/vroid-design/SNW-10/model-side.webp"
+      },
+      {
+        "title": "뒷면",
+        "src": "assets/vroid-design/SNW-10/model-back.webp"
+      },
+      {
+        "title": "신발과 밑창",
+        "src": "assets/vroid-design/SNW-10/model-footwear.webp"
+      }
+    ],
+    "fittedSource": {
+      "vroid": "e04440cd15739006fb9b4ace0933c9efc8d2bf32c3b93917bcd7679feb19b0ab",
+      "vrm": "ae41c1a3ad0a38c78a6fd54f94b9c3be8ea018a2c78eb9e3ef67ff22f00db956"
+    },
+    "garmentQC": {
+      "poses": [
+        "기본",
+        "팔 뻗기",
+        "걷기",
+        "앉기",
+        "뒤돌기"
+      ],
+      "angles": [
+        "앞",
+        "뒤",
+        "옆"
+      ],
+      "patches": 1,
+      "observations": [
+        {
+          "pose": "뒤돌기",
+          "angle": "앞",
+          "role": "겉옷",
+          "part": "팔꿈치와 손목",
+          "cells": 3,
+          "depthMM": 8.4,
+          "center": [
+            56.0,
+            43.3
+          ]
+        }
+      ],
+      "src": "assets/vroid-design/SNW-10/움직임_검수.json"
+    },
+    "garmentComparison": [
+      {
+        "key": "neck",
+        "label": "목과 깃",
+        "reference": "assets/vroid-design/SNW-10/compare-neck-reference.webp",
+        "worn": "assets/vroid-design/SNW-10/compare-neck-worn.webp"
+      },
+      {
+        "key": "arms",
+        "label": "양팔과 소맷단",
+        "reference": "assets/vroid-design/SNW-10/compare-arms-reference.webp",
+        "worn": "assets/vroid-design/SNW-10/compare-arms-worn.webp"
+      },
+      {
+        "key": "lower",
+        "label": "허리 아래",
+        "reference": "assets/vroid-design/SNW-10/compare-lower-reference.webp",
+        "worn": "assets/vroid-design/SNW-10/compare-lower-worn.webp"
+      },
+      {
+        "key": "rear-neck",
+        "label": "뒤깃과 어깨",
+        "reference": "assets/vroid-design/SNW-10/compare-rear-neck-reference.webp",
+        "worn": "assets/vroid-design/SNW-10/compare-rear-neck-worn.webp"
+      },
+      {
+        "key": "rear-arms",
+        "label": "등과 소매 뒤쪽",
+        "reference": "assets/vroid-design/SNW-10/compare-rear-arms-reference.webp",
+        "worn": "assets/vroid-design/SNW-10/compare-rear-arms-worn.webp"
+      },
+      {
+        "key": "rear-lower",
+        "label": "뒤 허리와 밑단",
+        "reference": "assets/vroid-design/SNW-10/compare-rear-lower-reference.webp",
+        "worn": "assets/vroid-design/SNW-10/compare-rear-lower-worn.webp"
+      }
+    ],
+    "nativeFit": [
+      {
+        "title": "정면",
+        "src": "assets/vroid-design/SNW-10/fit-editor-front.webp"
+      },
+      {
+        "title": "60도",
+        "src": "assets/vroid-design/SNW-10/fit-editor-three-quarter.webp"
+      },
+      {
+        "title": "뒷면",
+        "src": "assets/vroid-design/SNW-10/fit-editor-back.webp"
+      }
+    ],
+    "motionFit": [
+      {
+        "title": "걷기",
+        "src": "assets/vroid-design/SNW-10/fit-stride.webp"
+      },
+      {
+        "title": "팔 뻗기",
+        "src": "assets/vroid-design/SNW-10/fit-reach.webp"
+      },
+      {
+        "title": "앉기",
+        "src": "assets/vroid-design/SNW-10/fit-sit.webp"
+      },
+      {
+        "title": "뒤돌기",
+        "src": "assets/vroid-design/SNW-10/fit-turn.webp"
+      }
+    ],
+    "necklineViews": [
+      {
+        "title": "앞목과 앞섶",
+        "src": "assets/vroid-design/SNW-10/fit-neck-front.webp"
+      },
+      {
+        "title": "옆목과 어깨",
+        "src": "assets/vroid-design/SNW-10/fit-neck-side.webp"
+      },
+      {
+        "title": "뒤깃과 등",
+        "src": "assets/vroid-design/SNW-10/fit-neck-back.webp"
+      },
+      {
+        "title": "팔을 든 어깨와 겨드랑이",
+        "src": "assets/vroid-design/SNW-10/fit-armhole.webp"
+      }
+    ],
+    "sleeveViews": [
+      {
+        "title": "팔을 굽힌 소매",
+        "src": "assets/vroid-design/SNW-10/fit-elbow.webp"
+      },
+      {
+        "title": "손목과 소맷단",
+        "src": "assets/vroid-design/SNW-10/fit-wrist.webp"
+      }
+    ],
+    "lowerViews": [
+      {
+        "title": "허리와 앞트임",
+        "src": "assets/vroid-design/SNW-10/fit-waist.webp"
+      },
+      {
+        "title": "앉을 때 무릎과 옆선",
+        "src": "assets/vroid-design/SNW-10/fit-bent-knee.webp"
+      },
+      {
+        "title": "걸을 때 뒤트임과 밑단",
+        "src": "assets/vroid-design/SNW-10/fit-moving-hem.webp"
+      }
+    ],
+    "shoeViews": [
+      {
+        "title": "발등과 여밈",
+        "src": "assets/vroid-design/SNW-10/fit-vamp.webp"
+      },
+      {
+        "title": "보행 중 뒤축",
+        "src": "assets/vroid-design/SNW-10/fit-moving-heel.webp"
+      }
+    ]
+  },
+  "templates": {
+    "N00_007_02_Tops": {
+      "native": "롱코트(셔츠 칼라)",
+      "controls": [
+        "ShoulderWide",
+        "AllVolume",
+        "ArmWide00",
+        "UnderShort",
+        "UnderWide"
+      ],
+      "uv": "assets/vroid-design/uv/N00_007_02_Tops.png",
+      "zones": "assets/vroid-design/uv/N00_007_02_Tops-zones.png",
+      "seams": "assets/vroid-design/uv/N00_007_02_Tops-seams.png",
+      "stencil": "assets/vroid-design/uv/N00_007_02_Tops-native.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "legend": [
+        [
+          "앞판",
+          "#e5ad84"
+        ],
+        [
+          "뒤판",
+          "#76aba0"
+        ],
+        [
+          "옆면",
+          "#879cc0"
+        ],
+        [
+          "소매",
+          "#d0bb71"
+        ],
+        [
+          "밑단",
+          "#a48bac"
+        ]
+      ]
+    },
+    "N00_008_01_Shoes": {
+      "native": "롱부츠",
+      "controls": [
+        "TopSpread",
+        "ToeWide",
+        "HeelLow",
+        "HeelLowFlat"
+      ],
+      "uv": "assets/vroid-design/uv/N00_008_01_Shoes.png",
+      "zones": "assets/vroid-design/uv/N00_008_01_Shoes-zones.png",
+      "seams": "assets/vroid-design/uv/N00_008_01_Shoes-seams.png",
+      "stencil": "assets/vroid-design/uv/N00_008_01_Shoes-native.png",
+      "size": [
+        512,
+        1024
+      ],
+      "legend": [
+        [
+          "앞코·앞판",
+          "#e5ad84"
+        ],
+        [
+          "뒤축",
+          "#76aba0"
+        ],
+        [
+          "옆가죽",
+          "#879cc0"
+        ],
+        [
+          "발등",
+          "#d0bb71"
+        ],
+        [
+          "밑창",
+          "#a48bac"
+        ],
+        [
+          "입구·통",
+          "#929994"
+        ]
+      ]
+    },
+    "N00_010_01_Onepiece": {
+      "native": "보디슈트",
+      "controls": [
+        "BodyInflate1",
+        "ArmInflate1"
+      ],
+      "uv": "assets/vroid-design/uv/N00_010_01_Onepiece.png",
+      "zones": "assets/vroid-design/uv/N00_010_01_Onepiece-zones.png",
+      "seams": "assets/vroid-design/uv/N00_010_01_Onepiece-seams.png",
+      "stencil": "assets/vroid-design/uv/N00_010_01_Onepiece-native.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "legend": [
+        [
+          "앞판",
+          "#e5ad84"
+        ],
+        [
+          "뒤판",
+          "#76aba0"
+        ],
+        [
+          "옆면",
+          "#879cc0"
+        ],
+        [
+          "소매",
+          "#d0bb71"
+        ],
+        [
+          "밑단",
+          "#a48bac"
+        ]
+      ]
+    },
+    "N00_011_03_Bottoms": {
+      "native": "기본 바지",
+      "controls": [
+        "LegShrink2",
+        "KneesShrink",
+        "AnkleShrinkRound"
+      ],
+      "uv": "assets/vroid-design/uv/N00_011_03_Bottoms.png",
+      "zones": "assets/vroid-design/uv/N00_011_03_Bottoms-zones.png",
+      "seams": "assets/vroid-design/uv/N00_011_03_Bottoms-seams.png",
+      "stencil": "assets/vroid-design/uv/N00_011_03_Bottoms-native.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "legend": [
+        [
+          "앞판",
+          "#e5ad84"
+        ],
+        [
+          "뒤판",
+          "#76aba0"
+        ],
+        [
+          "옆선",
+          "#879cc0"
+        ],
+        [
+          "허리",
+          "#d0bb71"
+        ],
+        [
+          "밑단",
+          "#a48bac"
+        ]
+      ]
+    }
+  },
+  "surface": "템플릿 UV에 새로 그리기. 원단, 깃·앞섶, 소맷부리·밑단, 봉제·장식을 구분. 한 벌의 몸판과 소매는 같은 UV에 유지."
+}

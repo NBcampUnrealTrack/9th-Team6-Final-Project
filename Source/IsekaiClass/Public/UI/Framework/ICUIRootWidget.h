@@ -16,7 +16,7 @@ public:
     void Unmount(UUserWidget* Widget);
     void SetHUD(UUserWidget* Widget);
     void AddHUDWidget(UUserWidget* Widget);
-    void SetPointerUIVisible(bool Visible);
+    void SetHUDVisible(bool bVisible);
 
 protected:
     virtual void NativeOnInitialized() override;

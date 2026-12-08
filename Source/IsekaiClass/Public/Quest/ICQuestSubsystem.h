@@ -27,6 +27,7 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="IC|Quest")
     bool AcceptQuest(FName QuestID);
+    bool AcceptQuestFromNPC(FName QuestID, FName NPCID);
 
     UFUNCTION(BlueprintCallable, Category="IC|Quest") bool StartQuest(FName QuestID);
     UFUNCTION(BlueprintCallable, Category="IC|Quest") bool AbandonQuest(FName QuestID);
@@ -43,6 +44,12 @@ public:
     /** 0: none, 1: available quest, 2: current quest objective/turn-in. */
     UFUNCTION(BlueprintPure, Category="IC|Quest") int32 GetNPCQuestMarker(FName NPCID) const;
 
+    /** Resolve one tracked quest consistently, including saves with multiple started quests. */
+    static FName GetTrackedQuestID(const FICWorldState& World);
+    static int32 GetVillageLoanBalance(const FICWorldState& World);
+    static bool IsVillageLoanBlockingStory(const FICWorldState& World);
+    bool PayVillageLoan(class AICPlayerController& Player);
+
     /** Dedicated dialogue for an unfinished Talk objective in a started quest, or None. */
     UFUNCTION(BlueprintPure, Category="IC|Quest")
     FName GetNPCObjectiveDialogue(FName NPCID) const;
@@ -54,9 +61,13 @@ public:
     bool GetObjectiveProgress(const FICQuestObjectiveDefinition& Objective, const FICQuestState& Quest,
         const FICWorldState& World, int32& CurrentCount) const;
 
+    FName GetActiveTradeQuest() const;
+    TSoftObjectPtr<UStaticMesh> GetActiveTradeCargo() const;
+
     UFUNCTION(BlueprintCallable, Category="IC|Quest")
     bool ReportObjectiveEvent(EICQuestObjectiveType Type, FName TargetID, int32 Count, FGuid EventID,
-        EICLifeActivity Activity = EICLifeActivity::Gathering, FName OutputItemID = NAME_None, FName DialogueID = NAME_None);
+        EICLifeActivity Activity = EICLifeActivity::Gathering, FName OutputItemID = NAME_None, FName DialogueID = NAME_None,
+        bool bActivityObjectivesOnly = false);
 
     UFUNCTION(BlueprintCallable, Category="IC|Quest")
     bool DeliverItem(FName QuestID, FName ObjectiveID);
@@ -89,7 +100,8 @@ private:
     void HandleCharacterChanged(FName CharacterID);
 
     void EvaluateQuests();
-    bool AcceptQuestInternal(FName QuestID);
+    bool AcceptQuestInternal(FName QuestID, FName OfferNPCID = NAME_None);
+    void ResumeQuestAfterTrade(FICWorldState& World, FICQuestState& Trade) const;
     /** Commit a quest mutation without treating its state notifications as new gameplay events. */
     bool CommitQuestState(const FICWorldState& Candidate, FGuid TransactionID);
     bool CanAccept(const FICQuestRow& Definition, const FICWorldState& World) const;

@@ -27,6 +27,29 @@ constexpr FExpressionPreset ExpressionPresets[] = {
     {EICDialogueExpression::Surprised, TEXT("Surprised")},
 };
 
+void UpdateVroidFaceLightDirection(USkeletalMeshComponent& Mesh)
+{
+    static const FName HeadBone(TEXT("J_Bip_C_Head"));
+    // Matches the ICFaceLightDirection vector in the WorldReactive materials.
+    constexpr int32 DirectionData = 24;
+    const int32 HeadIndex = Mesh.GetBoneIndex(HeadBone);
+    const auto* Asset = Mesh.GetSkeletalMeshAsset();
+    if (!Asset || !Asset->GetRefBasesInvMatrix().IsValidIndex(HeadIndex)) return;
+
+    // These VRoid meshes face +Y in their reference pose. Convert that direction
+    // into head bone space so the material follows a nod or turn, even in close-ups.
+    const FMatrix44f& RefToHead = Asset->GetRefBasesInvMatrix()[HeadIndex];
+    const FVector4f BoneDirection4 = RefToHead.TransformVector(FVector3f(0.f, 1.f, 0.2f));
+    const FVector BoneDirection(BoneDirection4.X, BoneDirection4.Y, BoneDirection4.Z);
+    const FVector Direction = Mesh.GetBoneTransform(HeadIndex).TransformVectorNoScale(BoneDirection).GetSafeNormal();
+    const auto& Data = Mesh.GetCustomPrimitiveData().Data;
+    if (!Data.IsValidIndex(DirectionData + 3) ||
+        !Direction.Equals(FVector(Data[DirectionData], Data[DirectionData + 1], Data[DirectionData + 2]), 0.002))
+    {
+        Mesh.SetCustomPrimitiveDataVector4(DirectionData, FVector4(Direction.X, Direction.Y, Direction.Z, 1.0));
+    }
+}
+
 int32 MouthForCharacter(TCHAR Character)
 {
     // Modern Hangul medial vowels, in Unicode order: a, ae, ya, yae, eo ... i.
@@ -87,6 +110,7 @@ void UICFacialAnimationComponent::InitializeFace(USkeletalMeshComponent* Mesh)
     const bool bCanAnimate = bFaceReady || bSpeechReady || !ExpressionMorphs.IsEmpty();
     if (FaceMesh && bCanAnimate)
     {
+        UpdateVroidFaceLightDirection(*FaceMesh);
         // Feed component overrides before the skeletal mesh evaluates its existing post-process graph.
         FaceMesh->AddTickPrerequisiteComponent(this);
         AddTickPrerequisiteActor(GetOwner());
@@ -240,6 +264,7 @@ void UICFacialAnimationComponent::TickComponent(float DeltaSeconds, ELevelTick T
     Super::TickComponent(DeltaSeconds, TickType, ThisTickFunction);
     if (!FaceMesh) return;
     if (BoundMesh.Get() != FaceMesh->GetSkeletalMeshAsset()) { InitializeFace(FaceMesh); return; }
+    UpdateVroidFaceLightDirection(*FaceMesh);
     const auto* NPC = Cast<AICNPCBase>(GetOwner());
     const auto* Character = Cast<AICCharacterBase>(GetOwner());
     const auto* Ability = Character ? Character->GetICAbilitySystem() : nullptr;

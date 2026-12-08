@@ -27,6 +27,8 @@ class ISEKAICLASS_API UICNPCScheduleLibrary : public UBlueprintFunctionLibrary
 {
     GENERATED_BODY()
 public:
+    static const FICScheduleSegment* FindActiveSegment(const FICScheduleRow& Schedule, double GameMinute);
+
     UFUNCTION(BlueprintPure, Category="IC|NPC|Schedule")
     static FICNPCScheduleResolution ResolveSchedule(const FICScheduleRow& Schedule, double GameMinute);
 };

@@ -1,0 +1,23 @@
+.life-rebuild { margin: 1rem 0 3rem; }
+.life-rebuild-region { margin: 1.6rem 0; scroll-margin-top: 5rem; }
+.life-rebuild-regions { display: flex; flex-wrap: wrap; gap: .35rem; margin: 1rem 0; }
+.life-rebuild-regions a { padding: .32rem .65rem; border: 1px solid #66717f; border-radius: .35rem; }
+.life-rebuild-regions a[aria-current] { background: #bda56a; color: #19160f; }
+.life-rebuild-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: .8rem; }
+.life-rebuild-card { border: 1px solid #536171; border-radius: .6rem; padding: .8rem; min-width: 0; }
+.life-rebuild-card h3 { margin-top: 0; }
+.life-rebuild-card p { margin: .35rem 0; }
+.life-rebuild-card code { display: block; overflow-wrap: anywhere; opacity: .82; }
+.life-rebuild-card img { display: block; width: 100%; max-height: 160px; object-fit: contain; border-radius: .35rem; }
+.life-rebuild img.life-rebuild-icon { display: inline-block; width: 38px; height: 38px; vertical-align: middle; margin-right: .45rem; background: #17212c; object-fit: contain; border-radius: .35rem; }
+.life-rebuild-stages, .life-rebuild-angles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .3rem; }
+.life-rebuild-stages figure, .life-rebuild-card figure { margin: .25rem 0; }
+.life-rebuild-card figcaption { text-align: center; font-size: .78rem; margin-top: .2rem; }
+.life-rebuild-table { overflow-x: auto; margin: .6rem 0 1rem; }
+.life-rebuild-table table { width: 100%; border-collapse: collapse; }
+.life-rebuild-table th, .life-rebuild-table td { text-align: left; padding: .52rem; border-bottom: 1px solid #536171; }
+.life-rebuild-status { padding: 1rem; border: 1px solid #536171; border-radius: .5rem; }
+.life-rebuild-tree { max-width: 900px; }
+.life-rebuild-tree > .life-rebuild-angles img { max-height: 275px; }
+.life-rebuild-timber { align-items: center; grid-auto-columns: minmax(0, 1fr) minmax(84px, 28%); }
+.life-rebuild-tree .life-rebuild-timber .life-rebuild-icon { display: block; width: 76px; height: 76px; margin: auto; }

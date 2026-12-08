@@ -1,9 +1,13 @@
 #include "UI/Gameplay/ICPartyMenuWidget.h"
+#include "UI/Codex/ICPetActivitiesWidget.h"
+#include "Data/Text/ICLocalization.h"
+#include "Components/WidgetSwitcher.h"
 #include "Codex/ICCodexSubsystem.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "Data/Rows/Character/ICCharacterProfileRow.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Data/Text/ICTextLibrary.h"
+#include "UI/Framework/ICText.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Character/Base/ICCharacterBase.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
@@ -48,7 +52,8 @@ void Add(UVerticalBox* Box,UWidget* Child,float Gap=8)
 }
 void SetText(UUserWidget* Widget,const TCHAR* Name,FText Value)
 {if(auto* T=Cast<UTextBlock>(Widget->GetWidgetFromName(Name)))T->SetText(Value);}
-const TCHAR* StatKeys[]={TEXT("HP"),TEXT("MP"),TEXT("SP"),TEXT("STR"),TEXT("DEX"),TEXT("INT"),TEXT("CON"),TEXT("LUK"),TEXT("Physical"),TEXT("Magic"),TEXT("Defense"),TEXT("Speed")};
+const TCHAR* StatKeys[]={TEXT("HP"),TEXT("MP"),TEXT("SP"),TEXT("STR"),TEXT("DEX"),TEXT("INT"),TEXT("CON"),TEXT("LUK"),
+    TEXT("Physical"),TEXT("Magic"),TEXT("Defense"),TEXT("Speed"),TEXT("AttackSpeed"),TEXT("CriticalChance"),TEXT("CriticalMultiplier"),TEXT("AutoDodge")};
 }
 
 bool UICPartyPortraitWidget::BuildLayout(UWidgetTree* Tree)
@@ -59,13 +64,22 @@ bool UICPartyPortraitWidget::BuildLayout(UWidgetTree* Tree)
     {Brush->DrawAs=ESlateBrushDrawType::Box;Brush->Margin=FMargin(0);Brush->TintColor=FLinearColor::White;}
     Button->SetStyle(Style);
     auto* Image=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Portrait"));
-    auto* Slot=Cast<UButtonSlot>(Button->SetContent(Image));Slot->SetPadding(FMargin(4));Slot->SetHorizontalAlignment(HAlign_Fill);Slot->SetVerticalAlignment(VAlign_Fill);
+    auto* Content=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("MemberContent"));
+    Content->AddChildToHorizontalBox(Sized(Tree,Image,42,42))->SetPadding(FMargin(5,3,10,3));
+    auto* Name=Text(Tree,TEXT("MemberCaption"),FText::GetEmpty(),16);
+    Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+    auto* Label=Content->AddChildToHorizontalBox(Name);
+    Label->SetVerticalAlignment(VAlign_Center);
+    Label->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    auto* Slot=Cast<UButtonSlot>(Button->SetContent(Content));
+    Slot->SetPadding(FMargin(4));Slot->SetHorizontalAlignment(HAlign_Fill);Slot->SetVerticalAlignment(VAlign_Fill);
     return true;
 }
 void UICPartyPortraitWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
-    if(auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Select"))))Button->OnClicked.AddUniqueDynamic(this,&ThisClass::Pick);
+    if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_Select"))))
+        Button->OnClicked.AddUniqueDynamic(this, &ThisClass::Pick);
 }
 void UICPartyPortraitWidget::Present(int32 Index,FName ID,UTexture2D* Portrait,bool Selected)
 {
@@ -73,17 +87,43 @@ void UICPartyPortraitWidget::Present(int32 Index,FName ID,UTexture2D* Portrait,b
     if(auto* Image=Cast<UImage>(GetWidgetFromName(TEXT("IMG_Portrait"))))
     {Image->SetBrushFromTexture(Portrait);Image->SetVisibility(Portrait?ESlateVisibility::HitTestInvisible:ESlateVisibility::Hidden);}
     if(auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Select"))))
-        Button->SetBackgroundColor(Selected?FLinearColor(1,.74f,.3f):FLinearColor(.16f,.21f,.3f));
+        Button->SetBackgroundColor(Selected?FLinearColor(.93f,.72f,.34f):FLinearColor(.12f,.18f,.25f));
+    if (auto* Label = Cast<UTextBlock>(GetWidgetFromName(TEXT("MemberCaption"))); Label && GetGameInstance())
+    {
+        Label->SetText(GetGameInstance()->GetSubsystem<UICCodexSubsystem>()->CharacterName(ID));
+        Label->SetColorAndOpacity(Selected ? FLinearColor(.07f, .06f, .045f) : FLinearColor(.91f, .93f, .97f));
+    }
     if(auto* Box=Cast<USizeBox>(GetParent()))
-    {Box->SetWidthOverride(Selected?104:80);Box->SetHeightOverride(Selected?104:80);}
+    {Box->SetWidthOverride(Selected?216:204);Box->SetHeightOverride(Selected?56:52);}
 }
 void UICPartyPortraitWidget::Pick(){OnPicked.Broadcast(MemberIndex);}
 
 bool UICPartyMenuWidget::BuildLayout(UWidgetTree* Tree)
 {
-    auto* Root=Tree->ConstructWidget<UHorizontalBox>();Tree->RootWidget=Root;
+    auto* Shell=Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("PartyShell"));
+    Tree->RootWidget=Shell;
+    auto* Tabs=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("PartyTabs"));
+    Add(Shell,Tabs,9);
+    const FText Captions[]={ICLocalization::Localize(FText::FromString(TEXT("편성"))),
+        ICLocalization::Localize(FText::FromString(TEXT("스킬"))),
+        ICLocalization::Localize(FText::FromString(TEXT("추적"))),ICText::Get(TEXT("PetRosterManage"))};
+    for(int32 Index=0;Index<UE_ARRAY_COUNT(Captions);++Index)
+    {
+        auto* Tab=Tree->ConstructWidget<UButton>(UButton::StaticClass(),FName(*FString::Printf(TEXT("PartyPage%d"),Index)));
+        Tab->SetContent(Text(Tree,NAME_None,Captions[Index],18));
+        auto* TabSlot=Tabs->AddChildToHorizontalBox(Tab);
+        TabSlot->SetPadding(FMargin(0,0,8,0));
+        TabSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    }
+    auto* Pages=Tree->ConstructWidget<UWidgetSwitcher>(UWidgetSwitcher::StaticClass(),TEXT("PartyPageSwitcher"));
+    Shell->AddChildToVerticalBox(Pages)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    auto* Root=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("PartyFormation"));
+    Pages->AddChild(Root);
+    for(const FName Name:{FName(TEXT("PartySkillHost")),FName(TEXT("PartyTrackingHost")),FName(TEXT("PartyPetHost"))})
+        Pages->AddChild(Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),Name));
     auto* Roster=Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("PortraitList"));
-    auto* Left=Root->AddChildToHorizontalBox(Sized(Tree,Roster,144,0));Left->SetPadding(FMargin(0,0,32,0));
+    auto* Left=Root->AddChildToHorizontalBox(Sized(Tree,Roster,226,0));Left->SetPadding(FMargin(0,0,32,0));
+    Add(Roster,Text(Tree,TEXT("PartyRosterHeading"),ICLocalization::Localize(FText::FromString(TEXT("파티원"))),17),0);
     auto* CardClass=LoadClass<UICPartyPortraitWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_PartyPortrait.WBP_IC_PartyPortrait_C"));
     for(int32 Index=0;Index<4;++Index)
     {
@@ -115,17 +155,18 @@ bool UICPartyMenuWidget::BuildLayout(UWidgetTree* Tree)
     Add(Stats,Text(Tree,TEXT("StatsHeading"),NSLOCTEXT("ICParty","Stats","스탯"),18),8);
     auto* Groups=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("StatsGrid"));Add(Stats,Groups,0);
     UVerticalBox* Panels[3];const TCHAR* GroupNames[]={TEXT("ResourcesGroup"),TEXT("AttributesGroup"),TEXT("CombatGroup")};
-    const TCHAR* Headings[]={TEXT("HP / MP / SP"),TEXT("기본 능력"),TEXT("전투 능력")};
+    const FText Headings[]={FText::AsCultureInvariant(TEXT("HP / MP / SP")),ICText::Get(TEXT("SystemMainStats")),ICText::Get(TEXT("SystemDerivedStats"))};
     for(int32 Group=0;Group<3;++Group)
     {
         auto* Frame=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),GroupNames[Group]);Frame->SetBrushColor(FLinearColor(.045f,.065f,.095f));Frame->SetPadding(FMargin(12));
         auto* Placement=Groups->AddChildToHorizontalBox(Frame);Placement->SetSize(FSlateChildSize(ESlateSizeRule::Fill));Placement->SetPadding(FMargin(0,0,Group<2?10:0,0));Placement->SetVerticalAlignment(VAlign_Fill);
         Panels[Group]=Tree->ConstructWidget<UVerticalBox>();Frame->SetContent(Panels[Group]);
-        auto* Heading=Text(Tree,NAME_None,FText::FromString(Headings[Group]),14);Heading->SetColorAndOpacity(FLinearColor(1,.76f,.34f));Add(Panels[Group],Heading,12);
+        auto* Heading=Text(Tree,NAME_None,Headings[Group],14);Heading->SetColorAndOpacity(FLinearColor(1,.76f,.34f));Add(Panels[Group],Heading,12);
     }
     const FText Labels[]={NSLOCTEXT("ICParty","HP","HP"),NSLOCTEXT("ICParty","MP","MP"),NSLOCTEXT("ICParty","SP","SP"),
         NSLOCTEXT("ICParty","STR","근력"),NSLOCTEXT("ICParty","DEX","민첩"),NSLOCTEXT("ICParty","INT","지능"),NSLOCTEXT("ICParty","CON","체력"),NSLOCTEXT("ICParty","LUK","행운"),
-        NSLOCTEXT("ICParty","Physical","물공"),NSLOCTEXT("ICParty","Magic","마공"),NSLOCTEXT("ICParty","Defense","방어력"),NSLOCTEXT("ICParty","Speed","이속")};
+        NSLOCTEXT("ICParty","Physical","물공"),NSLOCTEXT("ICParty","Magic","마공"),NSLOCTEXT("ICParty","Defense","방어력"),NSLOCTEXT("ICParty","Speed","이속"),
+        ICText::Get(TEXT("SystemAttackSpeed")),ICText::Get(TEXT("SystemCriticalChance")),ICText::Get(TEXT("SystemCriticalDamage")),ICText::Get(TEXT("SystemAutoDodge"))};
     for(int32 Index=0;Index<UE_ARRAY_COUNT(StatKeys);++Index)
     {
         auto* Row=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),FName(*FString::Printf(TEXT("ROW_%s"),StatKeys[Index])));
@@ -143,9 +184,48 @@ UICPartyMenuWidget::UICPartyMenuWidget(const FObjectInitializer& Initializer):Su
 void UICPartyMenuWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
+    PartyPages=Cast<UWidgetSwitcher>(GetWidgetFromName(TEXT("PartyPageSwitcher")));
+    if (PartyPages && GetOwningPlayer())
+    {
+        const FName Functions[] = {GET_FUNCTION_NAME_CHECKED(ThisClass, OpenFormation),
+            GET_FUNCTION_NAME_CHECKED(ThisClass, OpenSkills), GET_FUNCTION_NAME_CHECKED(ThisClass, OpenTracking),GET_FUNCTION_NAME_CHECKED(ThisClass, OpenPets)};
+        for (int32 Index = 0; Index < UE_ARRAY_COUNT(Functions); ++Index)
+        {
+            if(auto* Tab=Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("PartyPage%d"),Index)))))
+            {
+                FScriptDelegate Handler;
+                Handler.BindUFunction(this,Functions[Index]);
+                Tab->OnClicked.AddUnique(Handler);
+            }
+        }
+        const auto MountPanel=[this](FName HostName,EICPetPanel Mode)->UICPetActivitiesWidget*
+        {
+            auto* Host=Cast<USizeBox>(GetWidgetFromName(HostName));
+            if(!Host)return nullptr;
+            auto* Panel=UICPetActivitiesWidget::Create(GetOwningPlayer(),Mode);
+            if(Panel)Host->SetContent(Panel);
+            return Panel;
+        };
+        PlayerSkills=MountPanel(TEXT("PartySkillHost"),EICPetPanel::Skills);
+        PetTracking=MountPanel(TEXT("PartyTrackingHost"),EICPetPanel::Tracking);
+        PetEquipment=MountPanel(TEXT("PartyPetHost"),EICPetPanel::Equipment);
+        OpenFormation();
+    }
     for(int32 Index=0;Index<4;++Index)if(auto* Card=Cast<UICPartyPortraitWidget>(GetWidgetFromName(FName(*FString::Printf(TEXT("Member%d"),Index)))))
         Card->OnPicked.AddUniqueDynamic(this,&ThisClass::PortraitPicked);
     RefreshParty();
+}
+void UICPartyMenuWidget::OpenFormation(){SelectPartyPage(0);if(PetEquipment)PetEquipment->RefreshChoices();}
+void UICPartyMenuWidget::OpenSkills(){SelectPartyPage(1);if(PlayerSkills)PlayerSkills->RefreshChoices();}
+void UICPartyMenuWidget::OpenTracking(){SelectPartyPage(2);if(PetTracking)PetTracking->RefreshChoices();}
+void UICPartyMenuWidget::OpenPets(){SelectPartyPage(3);if(PetEquipment)PetEquipment->RefreshChoices();}
+void UICPartyMenuWidget::SelectPartyPage(int32 Index)
+{
+    if (!PartyPages || Index >= PartyPages->GetNumWidgets()) return;
+    PartyPages->SetActiveWidgetIndex(Index);
+    for (int32 I = 0; I < 4; ++I)
+        if (auto* Tab = Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("PartyPage%d"), I)))))
+            Tab->SetBackgroundColor(I == Index ? FLinearColor(.79f, .60f, .26f) : FLinearColor(.16f, .24f, .33f));
 }
 void UICPartyMenuWidget::NativeConstruct()
 {
@@ -201,12 +281,13 @@ void UICPartyMenuWidget::ScrollStory(float Amount)
 {if(auto* Story=Cast<UScrollBox>(GetWidgetFromName(TEXT("StoryScroll"))))Story->SetScrollOffset(FMath::Clamp(Story->GetScrollOffset()+Amount,0.f,Story->GetScrollOffsetOfEnd()));}
 void UICPartyMenuWidget::RefreshDetails()
 {
+    if (PetEquipment) PetEquipment->SetCompanion(SelectedCharacter);
     auto* GI=GetGameInstance();auto* State=GI?GI->GetSubsystem<UICWorldStateSubsystem>():nullptr;auto* D=GI?GI->GetSubsystem<UICDefinitionSubsystem>():nullptr;
     const bool HasCharacter=State&&!SelectedCharacter.IsNone()&&State->GetStoredCharacter(SelectedCharacter);
     if(auto* Details=GetWidgetFromName(TEXT("CharacterDetails")))Details->SetVisibility(HasCharacter?ESlateVisibility::Visible:ESlateVisibility::Hidden);
     if(!HasCharacter)return;
     const bool Player=SelectedCharacter==UICWorldStateSubsystem::PlayerId();const auto Data=State->ExportState();const auto Snapshot=State->GetSnapshot(SelectedCharacter);
-    FText Name=FText::FromString(Data.PlayerName);FICDefinitionResult R;
+    FText Name=FText::AsCultureInvariant(Data.PlayerName);FICDefinitionResult R;
     if(!Player)
     {
         const auto* NPC=D?D->Find<FICNPCRow>(SelectedCharacter,R):nullptr;
@@ -223,18 +304,31 @@ void UICPartyMenuWidget::RefreshDetails()
     const UICAbilitySystemComponent* ASC=nullptr;
     for(TActorIterator<AICCharacterBase> It(GetWorld());It;++It)if(It->GetCharacterID()==SelectedCharacter){ASC=It->GetICAbilitySystem();break;}
     const auto* Clock=GI?GI->GetSubsystem<UICTimeSubsystem>():nullptr;
-    SetText(this,TEXT("TXT_CurrentStatuses"),ICPartyStatus::Describe(ASC?ASC->Capture():Snapshot,Data,D,Clock?Clock->GetClock().PlaySecond:0,ASC));
+    const auto Live=ASC?ASC->Capture():Snapshot;
+    SetText(this,TEXT("TXT_CurrentStatuses"),ICPartyStatus::Describe(Live,Data,D,Clock?Clock->GetClock().PlaySecond:0,ASC));
     const double Main[]={double(Snapshot.MainStats.STR),double(Snapshot.MainStats.DEX),double(Snapshot.MainStats.INT),double(Snapshot.MainStats.CON),double(Snapshot.MainStats.LUK)};
-    const EICStat Stats[]={EICStat::STR,EICStat::DEX,EICStat::INT,EICStat::CON,EICStat::LUK,EICStat::PhysicalAttack,EICStat::MagicAttack,EICStat::Defense,EICStat::MoveSpeed};
+    const EICStat Stats[]={EICStat::STR,EICStat::DEX,EICStat::INT,EICStat::CON,EICStat::LUK,EICStat::PhysicalAttack,EICStat::MagicAttack,EICStat::Defense,EICStat::MoveSpeed,
+        EICStat::AttackSpeed,EICStat::CriticalChance,EICStat::CriticalMultiplier,EICStat::AutoDodgeChance};
     for(int32 Index=0;Index<UE_ARRAY_COUNT(StatKeys);++Index)
     {
-        FString Value;
+        FText Value;
         if(Index<3)
-        {const float Current[]={Snapshot.HP,Snapshot.MP,Snapshot.SP},Max[]={Snapshot.MaxHP,Snapshot.MaxMP,Snapshot.MaxSP};Value=FString::Printf(TEXT("%d / %d"),FMath::FloorToInt(Current[Index]),FMath::FloorToInt(Max[Index]));}
-        else if(ASC)Value=FString::FromInt(FMath::RoundToInt(ASC->Stat(Stats[Index-3])));
-        else if(Index<8)Value=FString::FromInt(FMath::RoundToInt(Main[Index-3]));
-        else Value=TEXT("—");
-        SetText(this,*FString::Printf(TEXT("STAT_%s"),StatKeys[Index]),FText::FromString(Value));
+        {
+            const float Current[]={Live.HP,Live.MP,Live.SP},Max[]={Live.MaxHP,Live.MaxMP,Live.MaxSP};
+            Value=FText::Format(FText::AsCultureInvariant(TEXT("{0} / {1}")),FText::AsNumber(FMath::FloorToInt(Current[Index])),FText::AsNumber(FMath::FloorToInt(Max[Index])));
+        }
+        else if(ASC)
+        {
+            const auto Stat=Stats[Index-3];const double Current=ASC->Stat(Stat);
+            FNumberFormattingOptions Decimals;Decimals.SetMaximumFractionalDigits(2);
+            if(Stat==EICStat::CriticalChance||Stat==EICStat::AutoDodgeChance)Value=FText::AsPercent(Current,&Decimals);
+            else if(Stat==EICStat::AttackSpeed||Stat==EICStat::CriticalMultiplier)
+                Value=FText::Format(FText::AsCultureInvariant(TEXT("×{0}")),FText::AsNumber(Current,&Decimals));
+            else Value=FText::AsNumber(FMath::RoundToInt(Current));
+        }
+        else if(Index<8)Value=FText::AsNumber(FMath::RoundToInt(Main[Index-3]));
+        else Value=FText::AsCultureInvariant(TEXT("—"));
+        SetText(this,*FString::Printf(TEXT("STAT_%s"),StatKeys[Index]),Value);
     }
     if(auto* SP=GetWidgetFromName(TEXT("ROW_SP")))SP->SetVisibility(Player?ESlateVisibility::Visible:ESlateVisibility::Hidden);
 }

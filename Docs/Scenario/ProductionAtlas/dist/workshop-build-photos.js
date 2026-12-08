@@ -1,0 +1,1 @@
+window.ATLAS_WORKSHOP_BUILD_PHOTOS = ["assets/life-rebuild/base-house/assembled-cutaway.webp", "assets/life-rebuild/base-house/assembled-stair-join.webp", "assets/life-rebuild/base-house/stairs-approach.webp", "assets/life-rebuild/base-house/stairs-midway.webp", "assets/life-rebuild/base-house/upper-floor.webp", "assets/life-rebuild/base-house/doorway-interaction.webp"];

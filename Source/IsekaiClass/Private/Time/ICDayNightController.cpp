@@ -6,6 +6,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/GameInstance.h"
+#include "Engine/Level.h"
 #include "Engine/SkyLight.h"
 #include "UObject/UnrealType.h"
 
@@ -55,6 +56,21 @@ void AICDayNightController::BindLights()
             if(bPrimarySun)Light->SetAtmosphereSunLightIndex(0);
             Suns.Add({Light,Light->Intensity,Light->GetLightColor()});
         }
+    // A level can provide an optional, independent moon using this actor tag.
+    // Keep the sky Blueprint bound to the authored sun so its stars and sky colors follow solar elevation.
+    static const FName MoonTag(TEXT("IC.DayNight.Moon"));
+    if (const auto* Level=GetLevel())
+        for (AActor* Actor : Level->Actors)
+            if (auto* Moon=Cast<ADirectionalLight>(Actor); IsValid(Moon) && Moon->ActorHasTag(MoonTag) && !SunLights.Contains(Moon))
+                if (auto* Light=Cast<UDirectionalLightComponent>(Moon->GetLightComponent()))
+                {
+                    Light->SetMobility(EComponentMobility::Movable);
+                    Light->SetForwardShadingPriority(0);
+                    Light->SetAtmosphereSunLight(true);
+                    Light->SetAtmosphereSunLightIndex(1);
+                    Suns.Add({Light,Light->Intensity,Light->GetLightColor(),true});
+                    break;
+                }
     for(const auto& Actor:SkyLights)if(IsValid(Actor))
         if(auto* Light=Actor->GetLightComponent())
         {
@@ -102,6 +118,18 @@ void AICDayNightController::RefreshFromClock()
     LastAppliedMinute=Minute;CurrentState=EvaluateTime(Minute);
     for(const auto& Binding:Suns)if(auto* Light=Binding.Light.Get())
     {
+        if (Binding.bMoon)
+        {
+            const float Night=1.f-FMath::SmoothStep(-12.f,-3.f,CurrentState.SunElevationDegrees);
+            // Keep the moon lower and offset from the sun's opposite bearing for readable night silhouettes.
+            FRotator Orbit=(-CurrentState.SunRotation.Vector()).Rotation();
+            Orbit.Pitch*=.65f;
+            Orbit.Yaw=FRotator::NormalizeAxis(Orbit.Yaw-40.f);
+            Light->SetWorldRotation(Orbit);
+            Light->SetIntensity(Binding.Intensity*Night);
+            Light->SetVisibility(Night>0.f);
+            continue;
+        }
         Light->SetWorldRotation(CurrentState.SunRotation);
         Light->SetIntensity(Binding.Intensity*CurrentState.SunIntensityScale);
         Light->SetLightColor(Binding.Color*CurrentState.SunTint,false);

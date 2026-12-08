@@ -186,8 +186,9 @@ for r in load('Life/DT_IC_Crop'):
     stages = re.findall(r'\(StageID=.*?Mesh=[^)]*\)', r['GrowthStages'])
     stages = [s for s in stages if 'Mesh=None' not in s]
     assert stages, r['ID']
-    r.update(bGrowsNaturally='True', RegrowthGameMinutes='120', GrowthStages='(' + ','.join(stages) + ')')
-    growth.append({'id': r['ID'], 'stages': len(stages), 'day_minutes': 1440, 'regrowth_minutes': 120})
+    r.update(bGrowsNaturally='True', RegrowthGameMinutes='0', bKeepPlantAfterHarvest='False',
+             GrowthStages='(' + ','.join(stages) + ')')
+    growth.append({'id': r['ID'], 'stages': len(stages), 'day_minutes': 1440})
 
 # A native combat character replaces the old decorative chicken BP.
 actors = u.get_editor_subsystem(u.EditorActorSubsystem)

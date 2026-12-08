@@ -4,7 +4,6 @@
 #include "Components/TextBlock.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Data/Text/ICTextLibrary.h"
-#include "Internationalization/StringTable.h"
 #include "Quest/ICQuestSubsystem.h"
 #include "UI/Quest/ICQuestDisplay.h"
 #include "World/State/ICWorldStateSubsystem.h"
@@ -38,9 +37,7 @@ void UICQuestTrackerWidget::RefreshQuests()
     UICWorldStateSubsystem* State = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
     UICDefinitionSubsystem* Definitions = GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
     UICQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UICQuestSubsystem>();
-    UStringTable* Strings = LoadObject<UStringTable>(nullptr,
-        TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Quest.ST_IC_Quest"));
-    if (!State || !Definitions || !Quests || !Strings)
+    if (!State || !Definitions || !Quests)
     {
         SetVisibility(ESlateVisibility::Collapsed);
         return;
@@ -50,7 +47,10 @@ void UICQuestTrackerWidget::RefreshQuests()
     TArray<FName> QuestIDs;
     FICQuestDisplay::GetActiveQuestIDs(Snapshot, QuestIDs);
 
+    FText Title;
     TArray<FText> Lines;
+    if (UICQuestSubsystem::IsVillageLoanBlockingStory(Snapshot))
+        Lines.Add(ICText::Get(TEXT("VillageLoanStoryBlocked")));
     for (const FName QuestID : QuestIDs)
     {
         FICQuestRow Definition;
@@ -59,26 +59,25 @@ void UICQuestTrackerWidget::RefreshQuests()
             continue;
         }
 
-        const FICTextLookupResult Name = UICTextLibrary::ResolveText(Strings, Definition.NameKey);
+        const FICTextLookupResult Name = UICTextLibrary::ResolveQuestText(Definition.NameKey);
         const FICQuestState& Quest = Snapshot.Quests.FindChecked(QuestID);
-        Lines.Add(Name.bSuccess ? Name.Text : FText::FromName(QuestID));
+        if (Name.bSuccess) Title = Name.Text;
         for (const FICQuestObjectiveGroup& Group : Definition.ObjectiveGroups)
         {
             for (const FICQuestObjectiveDefinition& Objective : Group.Objectives)
             {
-                const FICTextLookupResult Description = UICTextLibrary::ResolveText(Strings, Objective.DescriptionKey);
+                const FICTextLookupResult Description = UICTextLibrary::ResolveQuestText(Objective.DescriptionKey);
                 if (Description.bSuccess)
                 {
-                    Lines.Add(FText::Format(ICText::Get(TEXT("Native_4dfde083f2db")),
-                        FICQuestDisplay::FormatObjective(Description.Text, Objective, Quest, Snapshot, Quests)));
+                    Lines.Add(FICQuestDisplay::FormatObjective(Description.Text, Objective, Quest, Snapshot, Quests));
                 }
             }
         }
     }
 
-    // A HUD tracker is a quick glance, not the full quest menu. Keep it inside
-    // its panel and point players to the remaining entries without clipping.
-    constexpr int32 MaxHUDLines = 8;
+    if (QuestHeading) QuestHeading->SetText(Title);
+    else if (!Title.IsEmpty()) Lines.Insert(Title, 0);
+    constexpr int32 MaxHUDLines = 2;
     if (Lines.Num() > MaxHUDLines)
     {
         const int32 Hidden = Lines.Num() - (MaxHUDLines - 1);
@@ -87,5 +86,5 @@ void UICQuestTrackerWidget::RefreshQuests()
     }
 
     QuestText->SetText(FText::Join(FText::FromString(TEXT("\n")), Lines));
-    SetVisibility(Lines.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+    SetVisibility(Title.IsEmpty() && Lines.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 }

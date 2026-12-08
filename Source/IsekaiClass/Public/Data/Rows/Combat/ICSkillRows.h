@@ -22,6 +22,8 @@ struct ISEKAICLASS_API FICSkillRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Presentation", meta=(ClampMin="-1",ClampMax="14")) int32 CodexIndex=INDEX_NONE;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Owner") bool bRequiresEquippedWeapon = true;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Unlock") bool bInitiallyUnlocked = false;
+    /** Permanent player unlock through this NPC; initial character choice is separate. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Unlock", meta=(ClampMin="0",ClampMax="500")) int32 LearnAffinity = 100;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Unlock") FName PreviousSkillID;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Unlock") FICConditionGroup UnlockConditions;
@@ -46,9 +48,19 @@ struct ISEKAICLASS_API FICSkillRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Skill") TArray<FICSkillHitDefinition> Hits;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Skill") FICAutoSkillRules AutoRules;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Animation") TSoftObjectPtr<UAnimMontage> Montage;
+    /** Additional skeletons can perform the same authored skill timeline. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Animation") TArray<TSoftObjectPtr<UAnimMontage>> AlternateMontages;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Animation") FName CastSection;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Animation") FName RecoverySection;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") FICCombatPresentation Presentation;
+
+    bool IsPartySupport() const
+    {
+        return (Purpose == EICSkillPurpose::Heal || Purpose == EICSkillPurpose::Buff ||
+            Purpose == EICSkillPurpose::Shield || Purpose == EICSkillPurpose::Dispel || Purpose == EICSkillPurpose::Revive)
+            && (TargetRules.Target == EICCombatTarget::Self || TargetRules.Target == EICCombatTarget::PartyMember ||
+                TargetRules.Target == EICCombatTarget::LivingParty || TargetRules.Target == EICCombatTarget::DownedCompanion);
+    }
 };
 
 

@@ -30,7 +30,12 @@ struct ISEKAICLASS_API FICScheduleRow : public FICDefinitionRow
 {
     GENERATED_BODY()
 
+    /** Day A, also used by every legacy schedule without variants. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Schedule") TArray<FICScheduleSegment> Segments;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Schedule") TArray<FICScheduleSegment> SegmentsB;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Schedule") TArray<FICScheduleSegment> SegmentsC;
+    /** Offsets the rotation after the opening day. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Schedule", meta=(ClampMin="0", ClampMax="2")) int32 DayVariantOffset = 0;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Schedule", meta=(ClampMin="0", Units="s")) double PathFailureRecoveryPlaySeconds = 5.0;
 
 };

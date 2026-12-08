@@ -3,13 +3,18 @@
 #include "Audio/ICBGMSubsystem.h"
 #include "Audio/ICBGMZone.h"
 #include "UI/Gameplay/ICGameplayWidget.h"
+#include "UI/Life/ICLifeWidgets.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "NPC/Character/ICNPCBase.h"
 #include "NPC/LifeObject/ICLifeObjectActor.h"
 #include "NPC/LifeObject/ICLifeObjectUserComponent.h"
 #include "Life/Production/ICPlayerLifeComponent.h"
+#include "Life/World/ICPlayerHomeActors.h"
+#include "Slate/SGameLayerManager.h"
 #include "Inventory/Components/ICInventoryComponent.h"
+#include "Combat/GAS/ICAbilitySystemComponent.h"
+#include "Components/TextBlock.h"
 #include "Time/ICTimeSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Engine/Engine.h"
@@ -19,6 +24,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Components/BoxComponent.h"
 #include "Widgets/SOverlay.h"
+#include "UObject/UObjectIterator.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICBGMContextCheck,"IC.Presentation.Music.ZonePriorityAndCombat",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICBGMContextCheck::RunTest(const FString&)
@@ -73,5 +79,81 @@ bool FICNPCBedAccessCheck::RunTest(const FString&)
     TestTrue(TEXT("Actual sleeping NPC is detected"),NPC->IsSleepingForInteraction());TestEqual(TEXT("Sleeping NPC exposes only sleeping text"),NPC->GetInteractionText().ToString(),FString(TEXT("(자는 중)")));
     TestFalse(TEXT("Sleeping NPC cannot open dialogue"),NPC->TryInteract(PC));TestFalse(TEXT("Player cannot use an occupied bed"),Bed->TryInteract(PC));
     NPC->LifeObjectUser->ReleaseAll(TEXT("TestDone"));NPC->ReleaseForLoad();Pawn->ReleaseForLoad();GI->Shutdown();World->DestroyWorld(false);return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICSleepSummaryCheck,"IC.Presentation.SleepSummary",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICSleepSummaryCheck::RunTest(const FString&)
+{
+    auto* GI = NewObject<UGameInstance>(GEngine);
+    GI->InitializeStandalone();
+    auto* World = GI->GetWorld();
+    auto& Context = *GEngine->GetWorldContextFromWorld(World);
+    auto* Viewport = NewObject<UGameViewportClient>(GEngine);
+    Context.GameViewport = Viewport;
+    Viewport->Init(Context, GI, false);
+    const auto Layers = SNew(SGameLayerManager);
+    Viewport->SetGameLayerManager(Layers);
+    const auto Overlay = SNew(SOverlay);
+    PRAGMA_DISABLE_DEPRECATION_WARNINGS
+    Viewport->SetViewportOverlayWidget(nullptr, Overlay);
+    PRAGMA_ENABLE_DEPRECATION_WARNINGS
+    World->InitializeActorsForPlay(FURL(), false);
+    auto* PC = World->SpawnActor<AICPlayerController>();
+    FString Error;
+    PC->SetPlayer(GI->CreateLocalPlayer(0, Error, false));
+    auto* Pawn = World->SpawnActor<AICPlayerCharacter>();
+    PC->Possess(Pawn);
+    PC->bCreated = true;
+    PC->Menu.Empty();
+    auto* State = GI->GetSubsystem<UICWorldStateSubsystem>();
+    FICWorldState Initial;
+    Initial.bPlayerCreated = true;
+    Initial.PlayerName = TEXT("침대 검증");
+    Initial.FirstSkill = TEXT("SKL_NPC_R01_002");
+    FICCharacterState Player;
+    Player.CharacterId = UICWorldStateSubsystem::PlayerId();
+    Player.Kind = EICCharacterKind::Player;
+    Initial.Characters.Add(Player.CharacterId, Player);
+    State->RestoreState(Initial);
+    Pawn->EnableCombat(true, true);
+    Pawn->InitializeState(Player.CharacterId);
+    Pawn->Inventory->BindWorldState(State);
+    TestTrue(TEXT("Player stats are connected as the live state participant"), State->RegisterStateParticipant(Player.CharacterId, PC));
+    auto* Time = GI->GetSubsystem<UICTimeSubsystem>();
+    auto* Bed = World->SpawnActor<AICPlayerBed>();
+    TestTrue(TEXT("The actual player bed starts sleeping"), Bed->TryInteract(PC));
+    Pawn->LifeActions->EndWork();
+    const auto FindSummary = [PC]() -> UICSleepSummaryWidget*
+    {
+        for (TObjectIterator<UICSleepSummaryWidget> It; It; ++It)
+            if (It->GetOwningPlayer() == PC && It->IsInViewport()) return *It;
+        return nullptr;
+    };
+    TestNull(TEXT("Cancelling sleep before recovery leaves no notification"), FindSummary());
+    auto* Ability = Pawn->GetICAbilitySystem();
+    const auto Vitals = Ability->Capture();
+    Ability->SetVitals(Vitals.MaxHP - 45, Vitals.MaxMP, Vitals.MaxSP - 30);
+    FICClockState Late; Late.GameMinute = 1350; Time->RestoreClock(Late);
+    TestTrue(TEXT("Player can rest again after cancelling"), Bed->TryInteract(PC));
+    Pawn->LifeActions->TickComponent(1.7f, LEVELTICK_All, nullptr);
+    TestNull(TEXT("Summary waits until the wake fade finishes"), FindSummary());
+    Pawn->LifeActions->TickComponent(1.f, LEVELTICK_All, nullptr);
+    if (auto* Summary = FindSummary(); TestNotNull(TEXT("Waking shows a mounted summary widget"), Summary))
+    {
+        const auto Read = [Summary](FName Name)
+        {
+            const auto* Label = Cast<UTextBlock>(Summary->GetWidgetFromName(Name));
+            return Label ? Label->GetText().ToString() : FString();
+        };
+        TestEqual(TEXT("Clock range wraps past midnight"), Read(TEXT("TXT_SleepTimeRange")), FString(TEXT("22:30 → 00:30")));
+        const auto Recovery = Read(TEXT("TXT_SleepRecovery"));
+        TestTrue(TEXT("The gained HP and SP are shown"), Recovery.Contains(TEXT("45")) && Recovery.Contains(TEXT("30")));
+        Summary->RemoveFromParent();
+    }
+
+    Pawn->ReleaseForLoad();
+    GI->Shutdown();
+    World->DestroyWorld(false);
+    return !HasAnyErrors();
 }
 #endif

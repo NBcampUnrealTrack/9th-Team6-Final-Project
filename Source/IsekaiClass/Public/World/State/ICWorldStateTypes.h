@@ -9,6 +9,7 @@
 #include "World/State/Types/ICClockStateTypes.h"
 #include "World/State/Types/ICLifeStateTypes.h"
 #include "World/State/Types/ICCodexStateTypes.h"
+#include "Life/World/ICHouseBuildTypes.h"
 #include "ICWorldStateTypes.generated.h"
 
 USTRUCT(BlueprintType)
@@ -16,6 +17,7 @@ struct FICWorldState
 {
     GENERATED_BODY()
     UPROPERTY(BlueprintReadOnly, SaveGame) bool bPlayerCreated = false;
+    UPROPERTY(SaveGame) FICHouseBuildState PlayerHouse;
     UPROPERTY(BlueprintReadOnly, SaveGame) FString PlayerName;
     UPROPERTY(BlueprintReadOnly, SaveGame) int32 Preset = 0;
     UPROPERTY(BlueprintReadOnly, SaveGame) int32 Job = 0;
@@ -32,8 +34,11 @@ struct FICWorldState
     UPROPERTY(BlueprintReadOnly, SaveGame) TSet<FName> DefeatedBosses;
     UPROPERTY(BlueprintReadOnly, SaveGame) TMap<FName, double> ResourceReadyAt;
     UPROPERTY(BlueprintReadOnly, SaveGame) TMap<FName, double> ResourceReadyAtGameMinute;
+    UPROPERTY(SaveGame) TMap<FName, int32> FishingCatchesSinceClue;
+    UPROPERTY(SaveGame) TMap<FName, int32> RanchLifetimeHarvests;
     UPROPERTY(BlueprintReadOnly, SaveGame) TMap<FName,FICRanchAnimalState> RanchAnimals;
     UPROPERTY(BlueprintReadOnly,SaveGame) TMap<FName,double> FurnitureLootReadyAt;
+    UPROPERTY(SaveGame) int64 NPCStorageSettledMinute = -1;
     UPROPERTY(BlueprintReadOnly, SaveGame) TArray<FICDropState> Drops;
 
     UPROPERTY(BlueprintReadOnly, SaveGame) TMap<FGuid, FICProductionJobState> ProductionJobs;
@@ -49,6 +54,8 @@ struct FICWorldState
     UPROPERTY(BlueprintReadOnly, SaveGame) FICCodexState Codex;
     UPROPERTY(BlueprintReadOnly, SaveGame) TSet<FName> UnlockedRecipeIDs;
     UPROPERTY(BlueprintReadOnly, SaveGame) TMap<FName, int32> ProgressionStages;
+    UPROPERTY(SaveGame) TMap<FName, FString> AchievementProgressJSON;
+    UPROPERTY(SaveGame) TSet<FString> AchievementEventReceipts;
     UPROPERTY(BlueprintReadOnly, SaveGame) TMap<FName, bool> Flags;
     UPROPERTY(BlueprintReadOnly, SaveGame) TSet<FGuid> CompletedTransactionIDs;
     UPROPERTY(BlueprintReadOnly, SaveGame) TSet<FGuid> ProcessedEventIDs;

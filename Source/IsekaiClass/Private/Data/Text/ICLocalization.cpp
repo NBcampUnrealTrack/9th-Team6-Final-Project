@@ -1,67 +1,138 @@
 #include "Data/Text/ICLocalization.h"
+
+#include "Dom/JsonObject.h"
 #include "Internationalization/Internationalization.h"
 #include "Internationalization/PolyglotTextData.h"
+#include "Internationalization/StringTable.h"
+#include "Internationalization/StringTableCore.h"
 #include "Internationalization/TextLocalizationManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Misc/SecureHash.h"
 #include "Serialization/JsonSerializer.h"
-#include "Dom/JsonObject.h"
-#include "Internationalization/StringTable.h"
-#include "Internationalization/StringTableCore.h"
 
-// Keep translation state out of the shared anonymous namespace used by Unity builds.
 namespace ICLocalizationState
 {
-bool Loaded=false;
-TMap<FString,FString> English;
-TMap<FString,FText> Cache;
-TArray<FString> Phrases;
+constexpr const TCHAR* Cultures[] = {TEXT("ko"), TEXT("en"), TEXT("ja")};
+static_assert(UE_ARRAY_COUNT(Cultures) == ICLocalization::LanguageCount);
+constexpr const TCHAR* CatalogueFiles[] = {TEXT("English.json"), TEXT("Japanese.json")};
+
+struct FCatalogue
+{
+    TMap<FString, FString> Exact;
+    TArray<FString> Phrases;
+};
+
+bool bLoaded = false;
+FCatalogue Catalogues[UE_ARRAY_COUNT(CatalogueFiles)];
+TMap<FString, FText> Cache;
+
+void ReadCatalogue(FCatalogue& Catalogue, const FString& Path)
+{
+    FString Source;
+    TSharedPtr<FJsonObject> Object;
+    if (!FFileHelper::LoadFileToString(Source, *Path) ||
+        !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Source), Object) || !Object) return;
+
+    for (const auto& Pair : Object->Values)
+    {
+        FString Value;
+        if (Pair.Value->TryGetString(Value) && !Value.IsEmpty()) Catalogue.Exact.Add(FString(*Pair.Key), MoveTemp(Value));
+    }
+    Catalogue.Exact.GetKeys(Catalogue.Phrases);
+    Catalogue.Phrases.Sort([](const FString& A, const FString& B)
+    {
+        return A.Len() == B.Len() ? A < B : A.Len() > B.Len();
+    });
+}
+
 void Load()
 {
-    if(Loaded)return;Loaded=true;
-    FString Source;TSharedPtr<FJsonObject> Object;
-    if(!FFileHelper::LoadFileToString(Source,*(FPaths::ProjectContentDir()/TEXT("IsekaiClass/Localization/English.json")))
-        ||!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Source),Object)||!Object)return;
-    for(const auto& Pair:Object->Values)
-    {FString Value;if(Pair.Value->TryGetString(Value)&&!Value.IsEmpty())English.Add(FString(*Pair.Key),Value);}
-    English.GetKeys(Phrases);Phrases.Sort([](const FString& A,const FString& B){return A.Len()>B.Len();});
+    if (bLoaded) return;
+    bLoaded = true;
+    const FString Folder = FPaths::ProjectContentDir() / TEXT("IsekaiClass/Localization");
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(CatalogueFiles); ++Index)
+        ReadCatalogue(Catalogues[Index], Folder / CatalogueFiles[Index]);
+
     TArray<FPolyglotTextData> Entries;
-    auto Register=[&](const FString& Namespace,const FString& Key,const FString& Native)
+    const auto Register = [&Entries](const FString& Namespace, const FString& Key, const FString& Native)
     {
-        if(const auto* Translation=English.Find(Native))
-        {FPolyglotTextData Entry(ELocalizedTextSourceCategory::Game,Namespace,Key,Native,TEXT("ko"));Entry.AddLocalizedString(TEXT("en"),*Translation);Entries.Add(MoveTemp(Entry));}
+        if (Namespace.IsEmpty() || Key.IsEmpty() || Native.IsEmpty()) return;
+        FPolyglotTextData Entry(ELocalizedTextSourceCategory::Game, Namespace, Key, Native, Cultures[0]);
+        for (int32 Index = 0; Index < UE_ARRAY_COUNT(Catalogues); ++Index)
+            if (const FString* Translation = Catalogues[Index].Exact.Find(Native))
+                Entry.AddLocalizedString(Cultures[Index + 1], *Translation);
+        if (Entry.GetLocalizedCultures().Num()) Entries.Add(MoveTemp(Entry));
     };
-    for(const TCHAR* Name:{TEXT("ST_IC_UI"),TEXT("ST_IC_Definitions"),TEXT("ST_IC_Quest"),TEXT("ST_IC_Dialogue")})
+    for (const TCHAR* Name : {TEXT("ST_IC_UI"), TEXT("ST_IC_Definitions"), TEXT("ST_IC_Quest"), TEXT("ST_IC_Dialogue")})
     {
-        const FString Path=FString::Printf(TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/%s.%s"),Name,Name);
-        if(auto* Table=LoadObject<UStringTable>(nullptr,*Path))
-        {const auto Strings=Table->GetStringTable();Strings->EnumerateSourceStrings([&](const FString& Key,const FString& Native){Register(Strings->GetNamespace(),Key,Native);return true;});}
+        const FString Path = FString::Printf(TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/%s.%s"), Name, Name);
+        if (auto* Table = LoadObject<UStringTable>(nullptr, *Path))
+        {
+            const auto Strings = Table->GetStringTable();
+            Strings->EnumerateSourceStrings([&](const FString& Key, const FString& Native)
+            {
+                Register(Strings->GetNamespace(), Key, Native);
+                return true;
+            });
+        }
     }
-    FString KeySource;TArray<TSharedPtr<FJsonValue>> Keys;
-    if(FFileHelper::LoadFileToString(KeySource,*(FPaths::ProjectContentDir()/TEXT("IsekaiClass/Localization/NativeKeys.json")))
-        &&FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(KeySource),Keys))
-        for(const auto& Value:Keys)if(const auto Row=Value->AsObject())Register(Row->GetStringField(TEXT("namespace")),Row->GetStringField(TEXT("key")),Row->GetStringField(TEXT("source")));
-    FTextLocalizationManager::Get().RegisterPolyglotTextData(Entries,true);
+    FString KeySource;
+    TArray<TSharedPtr<FJsonValue>> Keys;
+    if (FFileHelper::LoadFileToString(KeySource, *(Folder / TEXT("NativeKeys.json"))) &&
+        FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(KeySource), Keys))
+    {
+        for (const auto& Value : Keys)
+            if (const auto Row = Value->AsObject())
+                Register(Row->GetStringField(TEXT("namespace")), Row->GetStringField(TEXT("key")), Row->GetStringField(TEXT("source")));
+    }
+    FTextLocalizationManager::Get().RegisterPolyglotTextData(Entries, true);
 }
-FString Translate(const FString& Source)
+
+FString Translate(const FCatalogue& Catalogue, const FString& Source)
 {
-    if(const auto* Exact=English.Find(Source))return *Exact;
-    FString Result=Source;
-    // Longest phrases first handles runtime item names, quantities and HUD notices.
-    for(const auto& Phrase:Phrases)if(Phrase.Len()>=2&&Result.Contains(Phrase))Result.ReplaceInline(*Phrase,**English.Find(Phrase),ESearchCase::CaseSensitive);
+    if (const FString* Exact = Catalogue.Exact.Find(Source)) return *Exact;
+
+    // Legacy notices assembled as strings still use known phrases. Match against the original input only.
+    struct FMatch { int32 Start; int32 Length; const FString* Translation; };
+    TArray<FMatch, TInlineAllocator<8>> Matches;
+    for (const FString& Phrase : Catalogue.Phrases)
+    {
+        if (Phrase.Len() < 2 || Phrase.Len() > Source.Len()) continue;
+        int32 Start = Source.Find(Phrase, ESearchCase::CaseSensitive);
+        while (Start != INDEX_NONE)
+        {
+            const int32 End = Start + Phrase.Len();
+            if (!Matches.ContainsByPredicate([Start, End](const FMatch& Match)
+                { return Start < Match.Start + Match.Length && Match.Start < End; }))
+                Matches.Add({Start, Phrase.Len(), Catalogue.Exact.Find(Phrase)});
+            if (End == Source.Len()) break;
+            Start = Source.Find(Phrase, ESearchCase::CaseSensitive, ESearchDir::FromStart, End);
+        }
+    }
+    Matches.Sort([](const FMatch& A, const FMatch& B) { return A.Start > B.Start; });
+    FString Result = Source;
+    for (const FMatch& Match : Matches)
+        Result = Result.Left(Match.Start) + *Match.Translation + Result.Mid(Match.Start + Match.Length);
     return Result;
 }
+
 bool HasKorean(const FString& Value)
-{for(TCHAR C:Value)if(C>=0xAC00&&C<=0xD7A3)return true;return false;}
+{
+    for (TCHAR C : Value)
+        if (C >= 0xAC00 && C <= 0xD7A3) return true;
+    return false;
 }
+}
+
 void ICLocalization::ApplyLanguage(int32 Language)
 {
-    ICLocalizationState::Load();const FString Culture=Language==1?TEXT("en"):TEXT("ko");
+    ICLocalizationState::Load();
+    const FString Culture = ICLocalizationState::Cultures[Language >= 0 && Language < LanguageCount ? Language : 0];
 #if WITH_EDITOR
-    if(GIsEditor)
+    if (GIsEditor)
     {
-        // Game settings must not change the editor's language or locale.
+        // The game language must not change the editor's language or locale.
         FTextLocalizationManager::Get().ConfigureGameLocalizationPreviewLanguage(Culture);
         FTextLocalizationManager::Get().EnableGameLocalizationPreview(Culture);
     }
@@ -72,18 +143,26 @@ void ICLocalization::ApplyLanguage(int32 Language)
     }
     FTextLocalizationManager::Get().WaitForAsyncTasks();
 }
+
 FText ICLocalization::Localize(const FText& Text)
 {
-    ICLocalizationState::Load();
-    const FString* Native=FTextInspector::GetSourceString(Text);
-    const FString Source=Native?*Native:Text.ToString();
-    if(!ICLocalizationState::HasKorean(Source))return Text;
-    if(const auto* Existing=ICLocalizationState::Cache.Find(Source))return *Existing;
-    const FString Translation=ICLocalizationState::Translate(Source);if(Translation==Source){ICLocalizationState::Cache.Add(Source,Text);return Text;}
-    FTCHARToUTF8 Bytes(*Source);const FString Key=FMD5::HashBytes(reinterpret_cast<const uint8*>(Bytes.Get()),Bytes.Length());
-    FPolyglotTextData Data(ELocalizedTextSourceCategory::Game,TEXT("IC.Runtime"),Key,Source,TEXT("ko"));
-    Data.AddLocalizedString(TEXT("en"),Translation);
-    FTextLocalizationManager::Get().RegisterPolyglotTextData(Data,true);
-    // GetText is available in cooked builds, unlike the editor-only ChangeKey API.
-    FText Result=Data.GetText();ICLocalizationState::Cache.Add(Source,Result);return Result;
+    using namespace ICLocalizationState;
+    if (Text.IsCultureInvariant() && !Text.IsInitializedFromString()) return Text;
+    const FString* Native = FTextInspector::GetSourceString(Text);
+    const FString Source = Native ? *Native : Text.ToString();
+    if (!HasKorean(Source)) return Text;
+    Load();
+    if (const FText* Existing = Cache.Find(Source)) return *Existing;
+
+    const FTCHARToUTF8 Bytes(*Source);
+    const FString Key = FMD5::HashBytes(reinterpret_cast<const uint8*>(Bytes.Get()), Bytes.Length());
+    FPolyglotTextData Data(ELocalizedTextSourceCategory::Game, TEXT("IC.Runtime"), Key, Source, Cultures[0]);
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(Catalogues); ++Index)
+    {
+        const FString Translation = Translate(Catalogues[Index], Source);
+        if (Translation != Source) Data.AddLocalizedString(Cultures[Index + 1], Translation);
+    }
+    if (Data.GetLocalizedCultures().IsEmpty()) return Text;
+    FTextLocalizationManager::Get().RegisterPolyglotTextData(Data, true);
+    return Cache.Add(Source, Data.GetText());
 }

@@ -1,5 +1,7 @@
 #include "Core/Flow/ICLoadingScreenSubsystem.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/TextBlock.h"
+#include "Data/Text/ICLocalization.h"
 #include "UI/Framework/ICText.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"
 #include "Engine/Engine.h"
@@ -53,6 +55,8 @@ void UICLoadingScreenSubsystem::BeforeMap(const FString& MapName)
     if(!ensureMsgf(Type,TEXT("WBP_IC_LoadingMovie is required")))return;
     // The GameInstance owns the saved WBP throughout map travel.
     MovieWidget=CreateWidget<UUserWidget>(GetGameInstance(),Type);if(!MovieWidget)return;
+    if (auto* Status = Cast<UTextBlock>(MovieWidget->GetWidgetFromName(TEXT("TXT_Loading"))))
+        Status->SetText(ICLocalization::Localize(ICFrontendLayout::Text(TEXT("LoadingPleaseWait"))));
     Screen.bAutoCompleteWhenLoadingCompletes=true;Screen.bMoviesAreSkippable=false;Screen.MinimumLoadingScreenDisplayTime=.8f;
     Screen.WidgetLoadingScreen=MovieWidget->TakeWidget();
     GetMoviePlayer()->SetupLoadingScreen(Screen);

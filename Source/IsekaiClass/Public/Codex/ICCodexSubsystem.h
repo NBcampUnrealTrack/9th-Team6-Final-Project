@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Data/Rows/Combat/ICCombatTypes.h"
+#include "Data/Rows/Combat/ICMonsterRows.h"
 #include "ICCodexSubsystem.generated.h"
 
 class UICDefinitionSubsystem;
@@ -22,6 +23,7 @@ public:
     UFUNCTION(BlueprintPure,Category="Codex") bool IsPetUnlocked(int32 Index) const;
     UFUNCTION(BlueprintCallable,Category="Codex") bool AddPetEssence(int32 Index,int32 Amount);
     UFUNCTION(BlueprintCallable,Category="Codex") bool EquipPet(int32 Index,FName CharacterID);
+    bool UnequipPet(FName CharacterID);
     UFUNCTION(BlueprintPure,Category="Codex") int32 GetEquippedPet(FName CharacterID) const;
     UFUNCTION(BlueprintPure,Category="Codex") TArray<FName> GetPartyMembers() const;
     UFUNCTION(BlueprintPure,Category="Codex") UTexture2D* GetEquippedPetPortrait(FName CharacterID) const;
@@ -33,6 +35,7 @@ public:
     UFUNCTION(BlueprintPure,Category="Codex") bool IsSkillUnlocked(FName SkillID) const;
     const FICMonsterRow* FindPet(int32 Index) const;
     TArray<const FICMonsterRow*> PetDefinitions() const;
+    TArray<const FICMonsterRow*> PetSpecies() const;
     FText PetName(int32 Index) const;
     FText PetBuffText(int32 Index) const;
     FText CharacterName(FName ID) const;
@@ -43,6 +46,7 @@ public:
     TArray<FName> SkillCells() const;
     TArray<FName> EquippedSkills() const;
     TArray<FName> ProductItems(int32 Category) const;
+    FText FishingProductDescription(FName ItemID) const;
     TArray<FName> Recipes(int32 Category) const;
     FText SkillDescription(FName ID) const;
     FText RecipeDescription(FName ID) const;
@@ -51,4 +55,5 @@ public:
     UFUNCTION(BlueprintPure,Category="Codex") FText NPCDescription(FName ID) const;
 private:
     UICDefinitionSubsystem* Definitions() const;
+    mutable TMap<int32, TUniquePtr<FICMonsterRow>> IndividualRows;
 };

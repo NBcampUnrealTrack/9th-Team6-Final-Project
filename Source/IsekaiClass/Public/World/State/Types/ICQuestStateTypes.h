@@ -19,4 +19,6 @@ struct FICQuestState
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) int32 CompletionCount = 0;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) double AcceptedAtGameMinute = 0;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) double CompletedAtGameMinute = 0;
+    /** A normal quest temporarily paused while this trade delivery is underway. */
+    UPROPERTY(SaveGame) FName ResumeQuestAfterTrade;
 };

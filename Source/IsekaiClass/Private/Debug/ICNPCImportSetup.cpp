@@ -98,3 +98,44 @@ bool UICCharacterSetupLibrary::CalibrateImportedNPC(USkeletalMesh* Mesh, UICChar
     return false;
 #endif
 }
+
+bool UICCharacterSetupLibrary::CalibrateImportedNPCSleep(USkeletalMesh* Mesh, UICCharacterAnimationProfile* Profile,
+    FVector HeadTarget, float MattressHeightCm, float AnchorHeightCm)
+{
+#if WITH_EDITOR
+    if(!Mesh||!Profile||!Profile->Sleep||Profile->Sleep->GetSkeleton()!=Mesh->GetSkeleton()
+        ||!FMath::IsFinite(MattressHeightCm)||MattressHeightCm<1.f||MattressHeightCm>200.f
+        ||HeadTarget.ContainsNaN()||HeadTarget.Size2D()<20.f)return false;
+    FPreviewScene Scene{FPreviewScene::ConstructionValues()};
+    auto* Owner=Scene.GetWorld()->SpawnActor<AActor>();
+    auto* Component=NewObject<USkeletalMeshComponent>(Owner);
+    Owner->AddInstanceComponent(Component);Owner->SetRootComponent(Component);
+    Component->SetSkeletalMesh(Mesh);Component->SetDisablePostProcessBlueprint(true);
+    Component->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+    Component->RegisterComponent();
+    const FName HeadBone(TEXT("J_Bip_C_Head")),HipBone(TEXT("J_Bip_C_Hips"));
+    bool Valid=Component->GetBoneIndex(HeadBone)!=INDEX_NONE&&Component->GetBoneIndex(HipBone)!=INDEX_NONE;
+    if(Valid)
+    {
+        Component->PlayAnimation(Profile->Sleep,true);
+        Component->SetPosition(Profile->Sleep->GetPlayLength()*.35f,false);
+        Component->TickAnimation(0,false);Component->RefreshBoneTransforms();Component->UpdateComponentToWorld();
+        const FVector Head=Component->GetSocketLocation(HeadBone),Hip=Component->GetSocketLocation(HipBone);
+        const FVector Axis=Head-Hip;
+        Valid=!Head.ContainsNaN()&&!Hip.ContainsNaN()&&Axis.Size2D()>15.f;
+        if(Valid)
+        {
+            const double Yaw=FMath::RadiansToDegrees(FMath::Atan2(HeadTarget.Y,HeadTarget.X)-FMath::Atan2(Axis.Y,Axis.X));
+            const FQuat Rotation=FRotator(0,Yaw,0).Quaternion();
+            const FVector RotatedHead=Rotation.RotateVector(Head),RotatedHip=Rotation.RotateVector(Hip);
+            // The pelvis bone sits inside the body. Keep its underside above the mattress.
+            FVector Translation=HeadTarget-RotatedHead;
+            Translation.Z=MattressHeightCm+8.f-RotatedHip.Z-AnchorHeightCm;
+            Profile->Modify();Profile->SleepMeshTransform=FTransform(Rotation,Translation);Profile->MarkPackageDirty();
+        }
+    }
+    Component->UnregisterComponent();Owner->Destroy();return Valid;
+#else
+    return false;
+#endif
+}

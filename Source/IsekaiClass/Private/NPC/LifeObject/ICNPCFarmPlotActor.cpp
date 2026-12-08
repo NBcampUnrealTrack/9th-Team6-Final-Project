@@ -4,7 +4,6 @@
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Time/ICTimeSubsystem.h"
-#include "Inventory/Components/ICInventoryComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/GameInstance.h"
 
@@ -118,7 +117,6 @@ bool AICNPCFarmPlotActor::ProcessMidnightGrowth()
 void AICNPCFarmPlotActor::OnNPCUseStarted(AICNPCBase* NPC)
 {
     if (!NPC) return;
-    if (IsMature()) { HarvestToNPC(*NPC); return; }
     UGameInstance* GI = GetGameInstance();
     UICWorldStateSubsystem* State = GI ? GI->GetSubsystem<UICWorldStateSubsystem>() : nullptr;
     UICTimeSubsystem* Time = GI ? GI->GetSubsystem<UICTimeSubsystem>() : nullptr;
@@ -126,6 +124,16 @@ void AICNPCFarmPlotActor::OnNPCUseStarted(AICNPCBase* NPC)
     const int32 Day = FMath::FloorToInt(Time->GetClock().GameMinute / 1440.0);
     FICWorldState Next = State->ExportState();
     FICNPCFarmPlotState& Plot = Next.NPCFarmPlots.FindOrAdd(GetPlotKey());
+    if (IsMature())
+    {
+        Plot.CropID = NAME_None;
+        Plot.GrowthStage = 0;
+        ++Plot.Cycle;
+        Plot.LastTendedDay = INDEX_NONE;
+        Plot.LastGrowthDay = INDEX_NONE;
+        if (State->CommitGameplayTransaction(Next, FGuid::NewGuid())) RefreshFarmPresentation();
+        return;
+    }
     if (Plot.CropID.IsNone())
     {
         Plot.CropID = ChoosePlantableCropID();
@@ -134,63 +142,6 @@ void AICNPCFarmPlotActor::OnNPCUseStarted(AICNPCBase* NPC)
     if (Plot.LastTendedDay == Day) return;
     Plot.LastTendedDay = Day;
     if (State->CommitGameplayTransaction(Next, FGuid::NewGuid())) RefreshFarmPresentation();
-}
-
-bool AICNPCFarmPlotActor::HarvestToNPC(AICNPCBase& NPC)
-{
-    UGameInstance* GI = GetGameInstance();
-    UICWorldStateSubsystem* State = GI ? GI->GetSubsystem<UICWorldStateSubsystem>() : nullptr;
-    if (!State || !State->FlushParticipants()) return false;
-    TArray<FICNPCWorkReward> Harvests = FallbackHarvestRewards;
-    if (UICDefinitionSubsystem* Definitions = GI ? GI->GetSubsystem<UICDefinitionSubsystem>() : nullptr)
-    {
-        FICDefinitionResult Result;
-        if (const FICCropRow* Crop = Definitions->Find<FICCropRow>(GetActiveCropID(), Result))
-        {
-            Harvests.Reset();
-            for (const FICItemAmount& Yield : Crop->HarvestYields)
-            {
-                FICNPCWorkReward& Reward = Harvests.AddDefaulted_GetRef();
-                Reward.ItemID = Yield.ItemID;
-                Reward.Count = Yield.Count;
-                Reward.Weight = 1.f;
-            }
-        }
-    }
-    FICWorldState Next = State->ExportState();
-    const bool bRewardRolled = FMath::FRand() < FMath::Clamp(HarvestRewardChance, 0.f, 1.f);
-    if (bRewardRolled && !Harvests.IsEmpty())
-    {
-        UICDefinitionSubsystem* Definitions = GI ? GI->GetSubsystem<UICDefinitionSubsystem>() : nullptr;
-        const FName NPCStorageID = FindPersonalContainerID(NPC);
-        if (Definitions && !NPCStorageID.IsNone())
-        {
-            UICInventoryComponent* Inventory = NewObject<UICInventoryComponent>();
-            Inventory->BeginStaging(Definitions, Next.Job);
-            for (const FICNPCWorkReward& Yield : Harvests)
-            {
-                if (!Inventory->AddItemToStorage(Next.Inventory, NPCStorageID, Yield.ItemID, Yield.Count))
-                {
-                    Next.Inventory = State->ExportState().Inventory;
-                    break;
-                }
-            }
-        }
-    }
-
-    FICNPCFarmPlotState& Plot = Next.NPCFarmPlots.FindOrAdd(GetPlotKey());
-    // A reset begins a distinct cycle. The next NPC interaction will choose a fresh crop.
-    Plot.CropID = NAME_None;
-    Plot.GrowthStage = 0;
-    ++Plot.Cycle;
-    Plot.LastTendedDay = INDEX_NONE;
-    Plot.LastGrowthDay = INDEX_NONE;
-    const bool bCommitted = State->CommitGameplayTransaction(Next, FGuid::NewGuid());
-    if (bCommitted)
-    {
-        RefreshFarmPresentation();
-    }
-    return bCommitted;
 }
 
 void AICNPCFarmPlotActor::RefreshFarmPresentation()

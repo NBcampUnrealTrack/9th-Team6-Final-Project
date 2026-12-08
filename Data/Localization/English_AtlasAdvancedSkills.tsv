@@ -1,0 +1,38 @@
+틈새 베기	Gap Cut
+물리 공격력의 0.8배 피해를 두 번 주고 방어력을 6초 동안 8% 감소시킵니다.	Deals damage equal to 0.8 times Physical Attack twice and reduces Defense by 8% over 6 seconds.
+빗겨치는 칼날	Sweeping Blades
+전방 범위에 물리 공격력의 0.9배 피해를 두 번 줍니다.	Deals damage equal to 0.9 times Physical Attack twice in a forward area.
+수호의 자세	Guardian Stance
+자신이 받는 피해를 8초 동안 15% 감소시킵니다.	Reduces your damage taken by 15% over 8 seconds.
+꿰뚫는 시선	Piercing Gaze
+물리 공격력의 1.8배 피해를 줍니다.	Deals damage equal to 1.8 times Physical Attack.
+발목 묶기	Ankle Bind
+물리 공격력의 0.9배 피해를 주고 이동속도를 4초 동안 25% 감소시킵니다.	Deals damage equal to 0.9 times Physical Attack and reduces movement speed by 25% over 4 seconds.
+솔잎 소나기	Pine Needle Shower
+물리 공격력의 0.6배 피해를 세 번 줍니다.	Deals damage equal to 0.6 times Physical Attack three times.
+불씨 엮기	Weaving Embers
+마법 공격력의 1.4배 피해를 주고 6초 동안 2초마다 0.2배 화상 피해를 줍니다.	Deals damage equal to 1.4 times Magic Attack and burn damage equal to 0.2 times Magic Attack every 2 seconds over 6 seconds.
+서리의 고리	Ring of Frost
+범위에 마법 공격력의 1.0배 피해를 주고 이동속도를 5초 동안 20% 감소시킵니다.	Deals damage equal to Magic Attack in an area and reduces movement speed by 20% over 5 seconds.
+별무리 낙하	Falling Constellation
+범위에 마법 공격력의 2.1배 피해를 줍니다.	Deals damage equal to 2.1 times Magic Attack in an area.
+새벽의 숨결	Breath of Dawn
+범위 내 아군의 HP를 마법 공격력의 0.8배만큼 회복합니다.	Restores nearby allies' HP equal to 0.8 times Magic Attack.
+이어지는 온기	Lingering Warmth
+범위 내 아군에게 8초 동안 2초마다 마법 공격력의 0.25배만큼 HP를 회복시킵니다.	Restores nearby allies' HP by 0.25 times Magic Attack every 2 seconds over 8 seconds.
+등불의 결계	Lantern Ward
+범위 내 아군에게 8초 동안 마법 공격력의 1.0배 보호막을 부여합니다.	Grants nearby allies a shield equal to Magic Attack over 8 seconds.
+방어 균열	Defense Fracture
+방어력이 6초 동안 8% 감소합니다.	Defense is reduced by 8% over 6 seconds.
+수호 자세	Guarding Stance
+받는 피해가 8초 동안 15% 감소합니다.	Damage taken is reduced by 15% over 8 seconds.
+묶인 발목	Bound Ankles
+이동속도가 4초 동안 25% 감소합니다.	Movement speed is reduced by 25% over 4 seconds.
+불씨 화상	Ember Burn
+6초 동안 2초마다 화상 피해를 입습니다.	Takes burn damage every 2 seconds over 6 seconds.
+서리 둔화	Frost Slow
+이동속도가 5초 동안 20% 감소합니다.	Movement speed is reduced by 20% over 5 seconds.
+따뜻한 회복	Warm Recovery
+8초 동안 2초마다 HP를 회복합니다.	Restores HP every 2 seconds over 8 seconds.
+등불 보호막	Lantern Shield
+피해를 흡수하는 보호막이 8초 동안 유지됩니다.	A damage-absorbing shield lasts 8 seconds.

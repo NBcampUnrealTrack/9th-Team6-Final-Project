@@ -6,6 +6,8 @@
 class UDataTable;
 class UTexture2D;
 class UWidgetTree;
+class UWidgetSwitcher;
+class UICPetActivitiesWidget;
 class UICWorldStateSubsystem;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FICPartyPortraitPicked,int32,Index);
 
@@ -52,5 +54,14 @@ private:
     float StatusRefreshAt = 0;
     UFUNCTION() void CharacterChanged(FName ID);
     UFUNCTION() void PortraitPicked(int32 Index);
+    UFUNCTION() void OpenFormation();
+    UFUNCTION() void OpenSkills();
+    UFUNCTION() void OpenTracking();
+    UFUNCTION() void OpenPets();
+    void SelectPartyPage(int32 Index);
     void RefreshDetails();
+    UPROPERTY(Transient) TObjectPtr<UWidgetSwitcher> PartyPages;
+    UPROPERTY(Transient) TObjectPtr<UICPetActivitiesWidget> PetEquipment;
+    UPROPERTY(Transient) TObjectPtr<UICPetActivitiesWidget> PetTracking;
+    UPROPERTY(Transient) TObjectPtr<UICPetActivitiesWidget> PlayerSkills;
 };

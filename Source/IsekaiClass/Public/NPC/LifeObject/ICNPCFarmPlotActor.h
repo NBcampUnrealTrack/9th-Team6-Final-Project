@@ -8,8 +8,8 @@
 class UStaticMeshComponent;
 
 /**
- * NPC-only field. NPCs tending a non-mature field schedule one midnight growth;
- * an NPC using a mature field harvests into that NPC's personal container.
+ * NPC-only field. Tending schedules midnight growth and harvesting resets the
+ * visual crop. Resident storage stock is planned independently.
  */
 UCLASS(Blueprintable)
 class ISEKAICLASS_API AICNPCFarmPlotActor : public AICNPCWorkRewardActor
@@ -25,9 +25,9 @@ public:
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category="IC|NPC Farm") FName PlotID;
     /** A zero-stage field chooses one of these crops on its first NPC interaction. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|NPC Farm") TArray<FName> PlantableCropIDs;
-    /** Mature crops reset after harvest regardless of this roll; rewards are granted only on success. */
+    /** Serialized legacy setting. Storage production is configured in its own data table. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|NPC Farm", meta=(ClampMin="0.0", ClampMax="1.0")) float HarvestRewardChance = 0.6f;
-    /** Used only when the selected crop has no player crop definition; leave empty to use primitive/default presentation. */
+    /** Serialized legacy rewards. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|NPC Farm|Fallback") TArray<TSoftObjectPtr<UStaticMesh>> FallbackStageMeshes;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|NPC Farm|Fallback") TArray<FICNPCWorkReward> FallbackHarvestRewards;
     /** Stage mesh only; keeps the inherited interaction/collision mesh intact. */
@@ -44,6 +44,5 @@ private:
     FName ChoosePlantableCropID() const;
     int32 GetStageCount() const;
     bool ProcessMidnightGrowth();
-    bool HarvestToNPC(AICNPCBase& NPC);
     int32 LastObservedDay = INDEX_NONE;
 };

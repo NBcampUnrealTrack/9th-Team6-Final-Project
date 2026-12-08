@@ -4,11 +4,16 @@
 #include "UI/Gameplay/ICGameplayLayout.h"
 #include "UI/Framework/ICDisplayPolicy.h"
 #include "UI/Settings/ICSettingsLayout.h"
+#include "UI/Settings/ICUnstuckWidget.h"
 #include "UI/Life/ICCraftingStationWidget.h"
 #include "UI/Life/ICEnhancementWidget.h"
 #include "UI/Life/ICLifeWidgets.h"
 #include "UI/Life/ICStorageWidget.h"
+#include "UI/Codex/ICPetActivitiesWidget.h"
+#include "UI/Dialogue/ICStoryTextWidget.h"
 #include "UI/Map/ICMapWidget.h"
+#include "UI/Map/ICAtlasMapView.h"
+#include "UI/Map/ICMapPlayerMarkerShape.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
@@ -39,9 +44,12 @@
 #include "Styling/CoreStyle.h"
 #include "Engine/Font.h"
 #include "UI/CharacterCreate/ICNameKeyButton.h"
+#include "UI/CharacterCreate/ICCharacterCreateWidget.h"
+#include "UI/Gameplay/ICFirefightHUDLayout.h"
 #include "Components/UniformGridPanel.h"
 #include "Components/UniformGridSlot.h"
 #include "Engine/Texture2D.h"
+#include "Materials/MaterialInterface.h"
 
 namespace ICFrontendLayout
 {
@@ -50,6 +58,11 @@ FSlateFontInfo Font(int32 Size, bool Bold)
     auto* Asset = LoadObject<UFont>(nullptr, TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_UI.FONT_IC_UI"));
     return Asset ? FSlateFontInfo(Asset, Size, Bold ? TEXT("Bold") : TEXT("Regular"))
                  : FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), Size);
+}
+FSlateFontInfo StoryFont(int32 Size, bool Bold)
+{
+    auto* Asset=LoadObject<UFont>(nullptr,TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_StoryPlex.FONT_IC_StoryPlex"));
+    return Asset?FSlateFontInfo(Asset,Size,Bold?TEXT("Bold"):TEXT("Regular")):Font(Size,Bold);
 }
 FText Text(const TCHAR* Key)
 {
@@ -94,29 +107,6 @@ static UButton* Button(UWidgetTree* Tree, FName Name, const TCHAR* Key,bool With
     if(WithCaption)Widget->AddChild(Label(Tree, FName(*(Name.ToString() + TEXT("_Text"))), Text(Key)));
     return Widget;
 }
-static UVerticalBox* Card(UWidgetTree* Tree, float Width = 680.f)
-{
-    auto* Background = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Background"));
-    Background->SetBrushColor(FLinearColor(.018f, .026f, .045f, 1.f));
-    Background->SetPadding(FMargin(24));
-    Tree->RootWidget = Background;
-    auto* Safe = Tree->ConstructWidget<USafeZone>(USafeZone::StaticClass(), TEXT("SafeZone"));
-    Background->SetContent(Safe);
-    auto* Scale = Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("FormScale"));
-    Scale->SetStretch(EStretch::ScaleToFit);
-    Scale->SetStretchDirection(EStretchDirection::DownOnly);
-    Safe->SetContent(Scale);
-    auto* Size = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("FormWidth"));
-    Size->SetWidthOverride(Width);
-    Scale->SetContent(Size);
-    auto* Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Card"));
-    Panel->SetBrushColor(FLinearColor(.035f, .048f, .075f));
-    Panel->SetPadding(FMargin(40, 32));
-    Size->SetContent(Panel);
-    auto* Box = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Form"));
-    Panel->SetContent(Box);
-    return Box;
-}
 static void Fill(UOverlay* Parent, UWidget* Child)
 {
     if (Child->IsA<UCanvasPanel>() || Child->IsA<UOverlay>())
@@ -125,6 +115,77 @@ static void Fill(UOverlay* Parent, UWidget* Child)
     Slot->SetHorizontalAlignment(HAlign_Fill);
     Slot->SetVerticalAlignment(VAlign_Fill);
 }
+
+static void BuildLoading(UWidgetTree* Tree, bool bMovie)
+{
+    auto* Background = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Background"));
+    Background->SetBrushColor(FLinearColor::Black);
+    Background->SetPadding(FMargin(0));
+    Tree->RootWidget = Background;
+
+    auto* Scale = Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("LoadingScale"));
+    Scale->SetStretch(EStretch::ScaleToFit);
+    Background->SetContent(Scale);
+    Background->SetHorizontalAlignment(HAlign_Fill);
+    Background->SetVerticalAlignment(VAlign_Fill);
+    auto* Design = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("LoadingDesign"));
+    Design->SetWidthOverride(ICDisplayPolicy::DesignWidth);
+    Design->SetHeightOverride(ICDisplayPolicy::DesignHeight);
+    Scale->SetContent(Design);
+    auto* Canvas = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("LoadingCanvas"));
+    Design->SetContent(Canvas);
+    auto* Art = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("IMG_LoadingArtwork"));
+    Art->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_LoadingWatercolor.T_IC_LoadingWatercolor")));
+    Art->SetVisibility(ESlateVisibility::HitTestInvisible);
+    auto* ArtSlot = Canvas->AddChildToCanvas(Art);
+    ArtSlot->SetAnchors(FAnchors(0, 0, 1, 1));
+    ArtSlot->SetOffsets(FMargin(0));
+
+    auto* Content = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Card"));
+    auto* ContentSlot = Canvas->AddChildToCanvas(Content);
+    ContentSlot->SetAnchors(FAnchors(.503f, .528f));
+    ContentSlot->SetAlignment({.5f, .5f});
+    ContentSlot->SetAutoSize(true);
+
+    auto* Spinner = Tree->ConstructWidget<UICRadialCooldownBar>(UICRadialCooldownBar::StaticClass(), TEXT("LoadingSpinner"));
+    Spinner->Progress = 1.f;
+    Spinner->Thickness = 5.f;
+    Spinner->SweepAngleDegrees = 104.f;
+    Spinner->RotationPeriod = 1.15f;
+    Spinner->TrackColor = FLinearColor(.32f, .26f, .17f);
+    Spinner->FillColor = FLinearColor(1.f, .85f, .61f);
+    auto* SpinnerSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("LoadingRingSize"));
+    SpinnerSize->SetWidthOverride(46);
+    SpinnerSize->SetHeightOverride(46);
+    SpinnerSize->SetContent(Spinner);
+    auto* SpinnerSlot = Content->AddChildToHorizontalBox(SpinnerSize);
+    SpinnerSlot->SetVerticalAlignment(VAlign_Center);
+    SpinnerSlot->SetPadding(FMargin(0, 0, 17, 0));
+
+    auto* Status = Label(Tree, bMovie ? TEXT("TXT_Loading") : TEXT("TXT_Status"), Text(TEXT("LoadingPleaseWait")), 23);
+    Status->SetFont(StoryFont(23));
+    Status->SetColorAndOpacity(FLinearColor(.98f, .91f, .79f));
+    Status->SetJustification(ETextJustify::Center);
+    Status->SetAutoWrapText(false);
+    Status->SetWrapTextAt(0);
+    Content->AddChildToHorizontalBox(Status)->SetVerticalAlignment(VAlign_Center);
+
+    if (!bMovie)
+    {
+        auto* Actions = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("LoadingActions"));
+        auto* ActionSlot = Canvas->AddChildToCanvas(Actions);
+        ActionSlot->SetAnchors(FAnchors(.5f, .63f));
+        ActionSlot->SetAlignment({.5f, 0.f});
+        ActionSlot->SetAutoSize(true);
+        auto* Retry = Button(Tree, TEXT("BTN_Retry"), TEXT("Retry"));
+        Retry->SetVisibility(ESlateVisibility::Collapsed);
+        Row(Actions, Retry);
+        auto* Back = Button(Tree, TEXT("BTN_Title"), TEXT("ToTitle"));
+        Back->SetVisibility(ESlateVisibility::Collapsed);
+        Row(Actions, Back, 0);
+    }
+}
+
 static void Portraits(UWidgetTree* Tree,UVerticalBox* Box,const TCHAR* Prefix,float Width,float Height,float Gap=14)
 {
     auto* Line=Tree->ConstructWidget<UHorizontalBox>();
@@ -145,12 +206,19 @@ static void Portraits(UWidgetTree* Tree,UVerticalBox* Box,const TCHAR* Prefix,fl
 static UVerticalBox* SavePanel(UWidgetTree* Tree,float Width,float Height,bool Modal)
 {
     auto* Root=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SaveBackground"));
-    Root->SetBrushColor(FLinearColor(.018f,.026f,.045f,Modal?.96f:1.f));Root->SetPadding(FMargin(32));
+    Root->SetBrushColor(Modal?FLinearColor(.10f,.11f,.14f,.92f):FLinearColor(.27f,.28f,.31f,1.f));Root->SetPadding(FMargin(32));
     Tree->RootWidget=Root;
-    auto* Safe=Tree->ConstructWidget<USafeZone>();Root->SetContent(Safe);
+    auto* Layers=Tree->ConstructWidget<UOverlay>();Root->SetContent(Layers);
+    // A future photograph can be assigned to this slot without modifying save data.
+    auto* Scenery=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_SaveScenery"));
+    Scenery->SetVisibility(ESlateVisibility::Collapsed);Fill(Layers,Scenery);
+    auto* Safe=Tree->ConstructWidget<USafeZone>();Fill(Layers,Safe);
     auto* Scale=Tree->ConstructWidget<UScaleBox>();Scale->SetStretch(EStretch::ScaleToFit);Scale->SetStretchDirection(EStretchDirection::DownOnly);Safe->SetContent(Scale);
     auto* Size=Tree->ConstructWidget<USizeBox>();Size->SetWidthOverride(Width);Size->SetHeightOverride(Height);Scale->SetContent(Size);
-    auto* Card=Tree->ConstructWidget<UBorder>();Card->SetBrushColor(FLinearColor(.035f,.048f,.075f));Card->SetPadding(FMargin(32));Size->SetContent(Card);
+    auto* Card=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SaveWatercolorPanel"));
+    if(auto* Paper=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorPanel.T_IC_WatercolorPanel")))
+    {FSlateBrush Brush;Brush.SetResourceObject(Paper);Brush.DrawAs=ESlateBrushDrawType::Image;Card->SetBrush(Brush);}
+    Card->SetBrushColor(FLinearColor(.36f,.40f,.56f,.96f));Card->SetPadding(FMargin(32));Size->SetContent(Card);
     auto* Box=Tree->ConstructWidget<UVerticalBox>();Card->SetContent(Box);return Box;
 }
 static void SaveActions(UWidgetTree* Tree,UVerticalBox* Box,const TArray<TPair<FName,const TCHAR*>>& Actions,FName Name=NAME_None)
@@ -158,7 +226,16 @@ static void SaveActions(UWidgetTree* Tree,UVerticalBox* Box,const TArray<TPair<F
     auto* Bar=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),Name);
     for(const auto& Action:Actions)
     {
-        auto* Slot=Bar->AddChildToHorizontalBox(Button(Tree,Action.Key,Action.Value));
+        auto* ActionButton=Button(Tree,Action.Key,Action.Value);
+        if(auto* Ribbon=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorButton.T_IC_WatercolorButton")))
+        {
+            auto Style=ActionButton->GetStyle();FSlateBrush Brush;Brush.SetResourceObject(Ribbon);Brush.DrawAs=ESlateBrushDrawType::Image;
+            Style.Normal=Style.Hovered=Style.Pressed=Style.Disabled=Brush;
+            Style.Hovered.TintColor=FLinearColor(1.f,.88f,.72f,1.f);Style.Pressed.TintColor=FLinearColor(.80f,.78f,.90f,1.f);
+            Style.Disabled.TintColor=FLinearColor(.5f,.5f,.5f,.5f);ActionButton->SetStyle(Style);
+            if(auto* Caption=Cast<UTextBlock>(ActionButton->GetContent()))Caption->SetColorAndOpacity(FLinearColor(.10f,.13f,.26f));
+        }
+        auto* Slot=Bar->AddChildToHorizontalBox(ActionButton);
         Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));Slot->SetPadding(FMargin(0,0,12,0));
     }
     Row(Box,Bar,0);
@@ -167,15 +244,18 @@ static void BuildSave(UWidgetTree* Tree,FName Kind)
 {
     if(Kind==TEXT("SaveSlot"))
     {
-        auto* Size=Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("SlotSize"));Size->SetHeightOverride(90);Tree->RootWidget=Size;
+        auto* Size=Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("SlotSize"));Size->SetHeightOverride(220);Tree->RootWidget=Size;
         auto* Pick=Button(Tree,TEXT("IC_SaveSlot_Button"),TEXT("Save_EmptySlot"),false,UICSaveRowButton::StaticClass());Size->SetContent(Pick);
-        auto* Line=Tree->ConstructWidget<UHorizontalBox>();
-        auto* Content=Cast<UButtonSlot>(Pick->SetContent(Line));Content->SetHorizontalAlignment(HAlign_Fill);Content->SetVerticalAlignment(VAlign_Center);Content->SetPadding(FMargin(20,8));
+        auto* Line=Tree->ConstructWidget<UVerticalBox>();
+        auto* Content=Cast<UButtonSlot>(Pick->SetContent(Line));Content->SetHorizontalAlignment(HAlign_Fill);Content->SetVerticalAlignment(VAlign_Fill);Content->SetPadding(FMargin(10));
+        auto* Preview=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SaveSlotPreview"));
+        Preview->SetBrushColor(FLinearColor(.10f,.12f,.10f,1.f));
+        auto* PreviewSlot=Line->AddChildToVerticalBox(Preview);PreviewSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));PreviewSlot->SetPadding(FMargin(0,0,0,8));
         auto* Summary=Label(Tree,TEXT("IC_SaveSlot_Label"),Text(TEXT("Save_EmptySlot")),18);
         Summary->SetAutoWrapText(false);Summary->SetWrapTextAt(0);Summary->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
-        auto* TextSlot=Line->AddChildToHorizontalBox(Summary);TextSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));TextSlot->SetVerticalAlignment(VAlign_Center);TextSlot->SetPadding(FMargin(0,0,16,0));
-        auto* Faces=Tree->ConstructWidget<UVerticalBox>();Line->AddChildToHorizontalBox(Faces)->SetVerticalAlignment(VAlign_Center);
-        Portraits(Tree,Faces,TEXT("IC_SaveSlot_Party"),50,64,0);
+        Line->AddChildToVerticalBox(Summary)->SetPadding(FMargin(0,0,0,6));
+        auto* Faces=Tree->ConstructWidget<UVerticalBox>();Line->AddChildToVerticalBox(Faces);
+        Portraits(Tree,Faces,TEXT("IC_SaveSlot_Party"),32,40,0);
         return;
     }
     if(Kind==TEXT("SaveConfirm"))
@@ -195,7 +275,13 @@ static void BuildSave(UWidgetTree* Tree,FName Kind)
     auto* Scroll=Tree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("IC_SaveLoad_Scroll"));
     Scroll->SetScrollbarThickness(FVector2D(3,3));
     auto* MainSlot=Box->AddChildToVerticalBox(Scroll);MainSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));MainSlot->SetPadding(FMargin(0,0,0,14));
-    Scroll->AddChild(Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("IC_SaveLoad_SlotList")));
+    auto* SlotList=Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("IC_SaveLoad_SlotList"));
+    Scroll->AddChild(SlotList);
+    auto* Carousel=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("IC_SaveLoad_Carousel"));
+    SlotList->AddChildToVerticalBox(Carousel)->SetHorizontalAlignment(HAlign_Fill);
+    // Existing save metadata, not a generated or inferred map preview.
+    auto* Detail=Label(Tree,TEXT("IC_SaveLoad_Detail"),FText::GetEmpty(),18);
+    Detail->SetWrapTextAt(1400);Row(Box,Detail,10);
     auto* Notice=Label(Tree,TEXT("IC_SaveLoad_Notice"),FText::GetEmpty(),16);Notice->SetWrapTextAt(1450);Row(Box,Notice,12);
     auto* Help=Label(Tree,TEXT("SaveHelp"),NSLOCTEXT("ICSaveUI","VerticalControls","W/S · ↑/↓  선택     F/G  확인     Delete  삭제     ESC  뒤로"),16);
     Help->SetColorAndOpacity(FLinearColor(.48f,.76f,.84f));Row(Box,Help,0);
@@ -219,8 +305,43 @@ void Build(UWidgetTree* Tree, FName Kind)
     }
     if(Kind==TEXT("MapPlayerMarker"))
     {
-        auto* Size=Tree->ConstructWidget<USizeBox>();Size->SetWidthOverride(32);Size->SetHeightOverride(32);Tree->RootWidget=Size;
-        auto* Text=Label(Tree,TEXT("PlayerArrow"),FText::FromString(TEXT("▲")),26);Text->SetColorAndOpacity(FLinearColor(.4f,1,.4f));Text->SetJustification(ETextJustify::Center);Text->SetAutoWrapText(false);Size->SetContent(Text);return;
+        Tree->RootWidget=Tree->ConstructWidget<UICMapPlayerMarkerShape>(UICMapPlayerMarkerShape::StaticClass(),TEXT("PlayerDirectionMarker"));
+        return;
+    }
+    if(Kind==TEXT("MapActorMarker"))
+    {
+        auto* Root=Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(),TEXT("ActorMarkerLayout"));
+        Tree->RootWidget=Root;
+        const FName Names[]={TEXT("BuildingMarker"),TEXT("NPCMarker"),TEXT("MonsterMarker")};
+        const TCHAR* Glyphs[]={TEXT("■"),TEXT("●"),TEXT("◆")};
+        const FLinearColor Colors[]={{1.f,.7f,.18f},{.2f,.85f,1.f},{1.f,.2f,.18f}};
+        for(int32 Index=0;Index<UE_ARRAY_COUNT(Names);++Index)
+        {
+            auto* Marker=Label(Tree,Names[Index],FText::AsCultureInvariant(Glyphs[Index]),15);
+            Marker->SetFont(Font(15,true));
+            Marker->SetAutoWrapText(false);
+            Marker->SetJustification(ETextJustify::Center);
+            Marker->SetColorAndOpacity(Colors[Index]);
+            Marker->SetShadowColorAndOpacity(FLinearColor::Black);
+            Marker->SetShadowOffset({1,1});
+            Marker->SetVisibility(ESlateVisibility::Collapsed);
+            Fill(Root,Marker);
+        }
+        return;
+    }
+    if(Kind==TEXT("MasteryRow"))
+    {
+        auto* Root=Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("MasteryRowLayout"));
+        Tree->RootWidget=Root;
+        auto* Name=Label(Tree,TEXT("MasteryName"),FText::GetEmpty(),20);
+        Row(Root,Name,5);
+        auto* Bar=Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(),TEXT("MasteryProgress"));
+        Bar->SetFillColorAndOpacity(FLinearColor(.24f,.75f,.62f));
+        Row(Root,Bar,5);
+        auto* Detail=Label(Tree,TEXT("MasteryDetail"),FText::GetEmpty(),15);
+        Detail->SetColorAndOpacity(FLinearColor(.75f,.79f,.67f));
+        Row(Root,Detail,0);
+        return;
     }
     if(Kind==TEXT("MapPortalMarker"))
     {
@@ -231,12 +352,10 @@ void Build(UWidgetTree* Tree, FName Kind)
         for(int32 I=0;I<3;++I){auto* Marker=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),Names[I]);Marker->SetBrushColor(Colors[I]);auto* S=Canvas->AddChildToCanvas(Marker);S->SetAlignment({.5,.5});S->SetSize({22,22});}
         auto* Text=Label(Tree,TEXT("TXT_Label"),FText::GetEmpty(),20);auto* S=Canvas->AddChildToCanvas(Text);S->SetPosition({17,-14});S->SetSize({200,30});return;
     }
-    if(Kind==TEXT("LoadingMovie"))
+    if (Kind == TEXT("LoadingMovie") || Kind == TEXT("Loading"))
     {
-        auto* Black=Tree->ConstructWidget<UBorder>();Black->SetBrushColor(FLinearColor::Black);Tree->RootWidget=Black;
-        auto* Body=Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("MovieBody"));Black->SetContent(Body);Black->SetHorizontalAlignment(HAlign_Center);Black->SetVerticalAlignment(VAlign_Center);
-        Row(Body,Label(Tree,TEXT("TXT_Title"),Text(TEXT("Title")),36),28);
-        Row(Body,Tree->ConstructWidget<UThrobber>(),18);Row(Body,Label(Tree,TEXT("TXT_Loading"),Text(TEXT("Loading")),20),0);return;
+        BuildLoading(Tree, Kind == TEXT("LoadingMovie"));
+        return;
     }
     if(Kind==TEXT("ActionRow"))
     {
@@ -247,9 +366,10 @@ void Build(UWidgetTree* Tree, FName Kind)
     if(Kind==TEXT("TextLine")){Tree->RootWidget=Label(Tree,TEXT("TXT_Label"),FText::GetEmpty(),18);return;}
     if(Kind==TEXT("KeyBindingRow"))
     {
-        auto* Frame=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("Frame"));Frame->SetPadding(FMargin(22,16));Tree->RootWidget=Frame;
+        auto* Frame=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("Frame"));Frame->SetPadding(FMargin(22,16));Frame->SetBrushColor(FLinearColor(.80f,.82f,.91f,.88f));Tree->RootWidget=Frame;
         auto* Line=Tree->ConstructWidget<UHorizontalBox>();Frame->SetContent(Line);
-        Line->AddChildToHorizontalBox(Label(Tree,TEXT("TXT_Label"),FText::GetEmpty(),18))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        auto* Caption=Label(Tree,TEXT("TXT_Label"),FText::GetEmpty(),18);Caption->SetColorAndOpacity(FLinearColor(.16f,.20f,.36f));
+        Line->AddChildToHorizontalBox(Caption)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
         auto* Width=Tree->ConstructWidget<USizeBox>();Width->SetWidthOverride(280);Width->SetHeightOverride(38);Line->AddChildToHorizontalBox(Width);
         auto* Selector=Tree->ConstructWidget<UInputKeySelector>(UInputKeySelector::StaticClass(),TEXT("SEL_Key"));Selector->SetAllowModifierKeys(false);Selector->SetAllowGamepadKeys(false);Selector->SetEscapeKeys({EKeys::Escape});
         auto Style=Selector->GetTextStyle();Style.SetFont(Font(17));Selector->SetTextStyle(Style);Selector->SetKeySelectionText(NSLOCTEXT("ICSettings","PressKey","새 키를 누르세요…"));Width->SetContent(Selector);return;
@@ -257,10 +377,11 @@ void Build(UWidgetTree* Tree, FName Kind)
     if(Kind==TEXT("StatusEffect"))
     {
         auto* Frame=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("Frame"));Frame->SetPadding(FMargin(2));Tree->RootWidget=Frame;
+        Frame->SetBrush(ICFirefightHUDLayout::WatercolorBrush(TEXT("BlankSlot"), FBox2D({.057f,.062f},{.945f,.945f})));
         auto* Layer=Tree->ConstructWidget<UOverlay>();Frame->SetContent(Layer);
         auto* Size=Tree->ConstructWidget<USizeBox>();Size->SetWidthOverride(24);Size->SetHeightOverride(24);Layer->AddChildToOverlay(Size);
         auto* Icon=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Icon"));Size->SetContent(Icon);
-        auto* Count=Label(Tree,TEXT("TXT_Count"),FText::GetEmpty(),10);Count->SetShadowColorAndOpacity(FLinearColor::Black);Count->SetShadowOffset({1,1});auto* S=Layer->AddChildToOverlay(Count);S->SetHorizontalAlignment(HAlign_Right);S->SetVerticalAlignment(VAlign_Bottom);return;
+        auto* Count=Label(Tree,TEXT("TXT_Count"),FText::GetEmpty(),10);Count->SetFont(StoryFont(10,true));Count->SetShadowColorAndOpacity(FLinearColor::Black);Count->SetShadowOffset({1,1});auto* S=Layer->AddChildToOverlay(Count);S->SetHorizontalAlignment(HAlign_Right);S->SetVerticalAlignment(VAlign_Bottom);return;
     }
     if(Kind==TEXT("QuestReward"))
     {
@@ -283,14 +404,23 @@ void Build(UWidgetTree* Tree, FName Kind)
         auto* Arc=Tree->ConstructWidget<UICRadialCooldownBar>(UICRadialCooldownBar::StaticClass(),TEXT("SkipGauge"));Arc->StartAngleDegrees=-90;Arc->SweepAngleDegrees=180;Arc->Thickness=5;Arc->FillColor=FLinearColor(.44,.83,.9);Arc->Progress=0;Place(Arc,{.5,.86},{76,76});
         return;
     }
+    if(Kind==TEXT("PetActivities")){UICPetActivitiesWidget::BuildLayout(Tree);return;}
+    if(Kind==TEXT("StoryText")){UICStoryTextWidget::BuildLayout(Tree);return;}
+    if(Kind==TEXT("SleepSummary")){UICSleepSummaryWidget::BuildLayout(Tree);return;}
     if(Kind==TEXT("CraftingStation")){UICCraftingStationWidget::BuildLayout(Tree);return;}
+    if(Kind==TEXT("CookingStation")){UICCraftingStationWidget::BuildLayout(Tree,Kind);return;}
+    if(Kind==TEXT("WatercolorRecipeChoice")){UICRecipeChoiceButton::BuildLayout(Tree);return;}
+    if(Kind==TEXT("SmokeStation")||Kind==TEXT("FermentStation")||Kind==TEXT("DryStation"))
+    {UICCraftingStationWidget::BuildLayout(Tree,Kind);return;}
     if(Kind==TEXT("Enhancement")){UICEnhancementWidget::BuildLayout(Tree);return;}
     if(Kind==TEXT("Shop")){UICShopWidget::BuildLayout(Tree);return;}
     if(Kind==TEXT("Storage")){UICStorageWidget::BuildLayout(Tree);return;}
     if(Kind==TEXT("Map")||Kind==TEXT("Minimap")){UICMapWidget::BuildLayout(Tree,Kind==TEXT("Minimap"));return;}
+    if(Kind==TEXT("AtlasMapView")){UICAtlasMapView::BuildLayout(Tree);return;}
     if(Kind==TEXT("StorageTransferPopup")){UICStorageTransferPopup::BuildLayout(Tree);return;}
     if(Kind==TEXT("SeedPicker")){UICSeedPickerWidget::BuildLayout(Tree);return;}
     if(Kind==TEXT("SleepFade")){UICSleepFadeWidget::BuildLayout(Tree);return;}
+    if(Kind==TEXT("Unstuck")){UICUnstuckWidget::BuildLayout(Tree);return;}
     if (!Tree || Tree->RootWidget)
         return;
     if (ICGameplayLayout::Build(Tree, Kind))
@@ -307,21 +437,30 @@ void Build(UWidgetTree* Tree, FName Kind)
     if(Kind==TEXT("Death"))
     {
         auto* Background=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("DeathBackground"));
-        Background->SetBrushColor(FLinearColor::Black);Background->SetPadding(FMargin(0));Tree->RootWidget=Background;
+        Background->SetBrushColor(FLinearColor(.18f,.20f,.28f,.96f));Background->SetPadding(FMargin(0));Tree->RootWidget=Background;
         auto* Canvas=Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(),TEXT("DeathCanvas"));Background->SetContent(Canvas);
-        auto* Width=Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("DeathContent"));Width->SetWidthOverride(440);
+        auto* Width=Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("DeathContent"));Width->SetWidthOverride(1000);Width->SetHeightOverride(410);
         auto* Placement=Canvas->AddChildToCanvas(Width);Placement->SetAnchors(FAnchors(.5f,.5f));Placement->SetAlignment({.5f,.5f});Placement->SetAutoSize(true);
-        auto* Content=Tree->ConstructWidget<UVerticalBox>();Width->SetContent(Content);
+        auto* Panel=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("DeathWatercolorPanel"));
+        if(auto* Texture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorDeath.T_IC_WatercolorDeath")))
+        {FSlateBrush Brush;Brush.SetResourceObject(Texture);Brush.DrawAs=ESlateBrushDrawType::Image;Panel->SetBrush(Brush);}
+        Panel->SetPadding(FMargin(100,95,100,70));Width->SetContent(Panel);
+        auto* Content=Tree->ConstructWidget<UVerticalBox>();Panel->SetContent(Content);
         auto* Title=Label(Tree,TEXT("TXT_Death"),NSLOCTEXT("ICDeath","Title","사망하였습니다."),46);
-        Title->SetJustification(ETextJustify::Center);Title->SetColorAndOpacity(FLinearColor::White);Row(Content,Title,48);
+        Title->SetJustification(ETextJustify::Center);Title->SetColorAndOpacity(FLinearColor::White);Row(Content,Title,54);
         const TCHAR* Keys[]={TEXT("Load"),TEXT("ToTitle"),TEXT("Quit")};
         const TCHAR* Names[]={TEXT("BTN_Load"),TEXT("BTN_MainMenu"),TEXT("BTN_Quit")};
         const FText Labels[]={NSLOCTEXT("ICDeath","Load","불러오기"),NSLOCTEXT("ICDeath","MainMenu","메인메뉴"),NSLOCTEXT("ICDeath","Quit","그만하기")};
+        auto* Actions=Tree->ConstructWidget<UHorizontalBox>();Row(Content,Actions,0);
         for(int32 Index=0;Index<3;++Index)
         {
             auto* Action=Button(Tree,Names[Index],Keys[Index]);
             auto* Caption=CastChecked<UTextBlock>(Action->GetContent());Caption->SetText(Labels[Index]);Caption->SetJustification(ETextJustify::Center);Caption->SetFont(Font(24));
-            auto* Height=Tree->ConstructWidget<USizeBox>();Height->SetHeightOverride(68);Height->SetContent(Action);Row(Content,Height,Index==2?0:16);
+            auto Style=Action->GetStyle();
+            if(auto* Texture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorButton.T_IC_WatercolorButton")))
+            {for(auto* Brush:{&Style.Normal,&Style.Hovered,&Style.Pressed}){Brush->SetResourceObject(Texture);Brush->DrawAs=ESlateBrushDrawType::Image;Brush->TintColor=FLinearColor::White;}Action->SetStyle(Style);}
+            Caption->SetColorAndOpacity(FLinearColor(.14f,.18f,.30f));
+            auto* Height=Tree->ConstructWidget<USizeBox>();Height->SetHeightOverride(68);Height->SetContent(Action);auto* Slot=Actions->AddChildToHorizontalBox(Height);Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));Slot->SetPadding(FMargin(8,0));
         }
         return;
     }
@@ -348,78 +487,119 @@ void Build(UWidgetTree* Tree, FName Kind)
                                                                         TEXT("Layer_Loading")));
         return;
     }
-    auto* Box = Card(Tree, Kind == TEXT("Questions") ? 1080.f : 680.f);
     if (Kind == TEXT("Mainmenu"))
     {
-        auto* Emblem=Tree->ConstructWidget<UImage>();
-        Emblem->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/SampleUI/MorpheusGUI/textures/Icons/512/t_Compass_512.t_Compass_512")));
-        Emblem->SetColorAndOpacity(FLinearColor(.9f,.72f,.4f));
-        auto* EmblemSize=Tree->ConstructWidget<USizeBox>();EmblemSize->SetWidthOverride(52);EmblemSize->SetHeightOverride(52);EmblemSize->SetContent(Emblem);
-        Box->AddChildToVerticalBox(EmblemSize)->SetHorizontalAlignment(HAlign_Center);
-        auto* Title = Label(Tree, TEXT("TXT_Title"), Text(TEXT("Title")), 46);
-        Title->SetJustification(ETextJustify::Center);
-        Row(Box, Title, 24);
-        auto* Subtitle = Label(Tree, TEXT("TXT_Subtitle"), Text(TEXT("Subtitle")), 16);
-        Subtitle->SetJustification(ETextJustify::Center);
-        Row(Box, Subtitle, 32);
-        Row(Box, Button(Tree, TEXT("BTN_Continue"), TEXT("Continue")));
-        Row(Box, Button(Tree, TEXT("BTN_Start"), TEXT("Start")));
-        Row(Box, Button(Tree, TEXT("BTN_SaveList"), TEXT("SaveList")));
-        Row(Box, Button(Tree, TEXT("BTN_Settings"), TEXT("Settings")));
-        Row(Box, Button(Tree, TEXT("BTN_Quit"), TEXT("Quit")), 0);
-    }
-    else if (Kind == TEXT("Questions"))
-    {
-        auto* Question = Label(Tree, TEXT("TXT_Question"), Text(TEXT("Question1")), 28);
-        Question->SetAutoWrapText(false);
-        Question->SetWrapTextAt(0.f);
-        Row(Box, Question, 24);
-        auto* Name = Tree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("EDIT_Name"));
-        Name->SetHintText(Text(TEXT("NameHint")));
-        auto NameStyle = Name->GetWidgetStyle();
-        NameStyle.SetFont(Font(24));
-        NameStyle.SetForegroundColor(FSlateColor(FLinearColor(.06f,.08f,.12f)));
-        NameStyle.SetFocusedForegroundColor(FSlateColor(FLinearColor(.06f,.08f,.12f)));
-        NameStyle.SetReadOnlyForegroundColor(FSlateColor(FLinearColor(.12f,.14f,.18f)));
-        Name->SetWidgetStyle(NameStyle);
-        Row(Box, Name, 20);
-        auto* Keyboard=Tree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(),TEXT("NameKeyboard"));
-        Keyboard->SetMinDesiredSlotWidth(94);Keyboard->SetMinDesiredSlotHeight(58);Keyboard->SetSlotPadding(FMargin(3));
-        for(int32 I=0;I<40;++I)
+        auto* Scale = Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("TitleScale"));
+        Scale->SetStretch(EStretch::ScaleToFit);
+        Scale->SetStretchDirection(EStretchDirection::Both);
+        auto* Design = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("TitleDesign"));
+        Design->SetWidthOverride(1920.f);
+        Design->SetHeightOverride(1080.f);
+        Scale->SetContent(Design);
+        Tree->RootWidget = Scale;
+
+        auto* Canvas = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("TitleCanvas"));
+        Canvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+        Canvas->SetClipping(EWidgetClipping::ClipToBounds);
+        Design->SetContent(Canvas);
+        const auto Place = [Canvas](UWidget* Widget, FVector2D Position, FVector2D Size)
         {
-            auto* Key=Tree->ConstructWidget<UICNameKeyButton>(UICNameKeyButton::StaticClass(),FName(*FString::Printf(TEXT("NameKey%d"),I)));
-            const FString Jamo=TEXT("ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔㅁㄴㅇㄹㅎㅗㅓㅏㅣㅋㅌㅊㅍㅠㅜㅡ");
-            const FString Caption=I<26?FString::Chr(Jamo[I]):I<36?FString::FromInt(I-26):I==36?TEXT("한/EN"):I==37?TEXT("Shift"):I==38?TEXT("지우기"):TEXT("공백");
-            Key->KeyIndex=I;Key->SetContent(Label(Tree,NAME_None,FText::FromString(Caption),19));
-            if(auto* KeyLabel=Cast<UTextBlock>(Key->GetContent())){KeyLabel->SetJustification(ETextJustify::Center);KeyLabel->SetAutoWrapText(false);KeyLabel->SetWrapTextAt(0);}
-            auto* KeySlot=Keyboard->AddChildToUniformGrid(Key,I/10,I%10);
-            KeySlot->SetHorizontalAlignment(HAlign_Fill);KeySlot->SetVerticalAlignment(VAlign_Fill);
-        }
-        Row(Box,Keyboard,14);
-        auto* Help=Label(Tree,TEXT("TXT_CreationHelp"),NSLOCTEXT("ICCreation","Controls","방향키 / WASD / 패드 이동    G · F / 확인 버튼 선택    LB 한·영    RB Shift"),15);
-        Help->SetJustification(ETextJustify::Center);Help->SetAutoWrapText(false);Help->SetWrapTextAt(0);Row(Box,Help,14);
-        for (int32 I = 0; I < 4; ++I)
+            auto* Slot = Canvas->AddChildToCanvas(Widget);
+            Slot->SetPosition(Position);
+            Slot->SetSize(Size);
+        };
+        const auto Texture = [](const TCHAR* Asset)
         {
-            auto* Choice = Button(Tree, FName(*FString::Printf(TEXT("BTN_Choice%d"), I)), TEXT("Next"));
-            auto* Caption = CastChecked<UTextBlock>(Choice->GetContent());
-            Caption->SetAutoWrapText(false);
-            Caption->SetWrapTextAt(0.f);
-            Row(Box, Choice, 10);
+            const FString Path = FString::Printf(
+                TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/Title/T_IC_Title_%s.T_IC_Title_%s"), Asset, Asset);
+            return LoadObject<UTexture2D>(nullptr, *Path);
+        };
+        const auto Image = [Tree, &Place](FName Name, UTexture2D* Art, FVector2D Position, FVector2D Size)
+        {
+            auto* Widget = Tree->ConstructWidget<UImage>(UImage::StaticClass(), Name);
+            Widget->SetBrushFromTexture(Art);
+            Widget->SetVisibility(ESlateVisibility::HitTestInvisible);
+            Place(Widget, Position, Size);
+            return Widget;
+        };
+
+        Image(TEXT("IMG_TitleScenery"), Texture(TEXT("Scenery")), {0, 0}, {1920, 1080});
+        if (auto* Logo = Texture(TEXT("Logo")))
+            Image(TEXT("IMG_TitleLogo"), Logo, {0, 0}, {float(Logo->GetSizeX()), float(Logo->GetSizeY())});
+
+        auto* Notice = Label(Tree, TEXT("TXT_Subtitle"), FText::GetEmpty(), 20);
+        Notice->SetColorAndOpacity(FLinearColor(.96f,.96f,1.f));
+        Notice->SetFont(StoryFont(20, true));
+        Notice->SetShadowColorAndOpacity(FLinearColor(.02f,.03f,.10f,.9f));
+        Notice->SetShadowOffset({1, 1});
+        Notice->SetAutoWrapText(true);
+        Place(Notice, {112, 801}, {520, 80});
+
+        auto* Selection = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("TitleSelection"));
+        Selection->SetVisibility(ESlateVisibility::Collapsed);
+        Place(Selection, {83, 559}, {545, 123});
+        const auto AddSelectionArt = [Tree, Selection](FName Name, UTexture2D* Art, FVector2D Position, FVector2D Size)
+        {
+            auto* Layer = Tree->ConstructWidget<UImage>(UImage::StaticClass(), Name);
+            Layer->SetBrushFromTexture(Art);
+            Layer->SetVisibility(ESlateVisibility::HitTestInvisible);
+            auto* Placement = Selection->AddChildToCanvas(Layer);
+            Placement->SetPosition(Position);
+            Placement->SetSize(Size);
+        };
+        AddSelectionArt(TEXT("IMG_TitleSelection"), Texture(TEXT("Brush")), {0, 0}, {545, 123});
+        AddSelectionArt(TEXT("IMG_TitleSelectionArrow"), Texture(TEXT("Arrow")), {31, 43}, {53, 36});
+        const auto Action = [Tree, &Place](FName Name, const TCHAR* Key, FVector2D Position, FVector2D Size,
+                                           UTexture2D* Face = nullptr)
+        {
+            auto* Control = Button(Tree, Name, Key);
+            // Keep the localized text for assistive reading; the visible label is its own texture.
+            Control->GetContent()->SetRenderOpacity(0.f);
+            FButtonStyle Style;
+            Style.Normal.SetResourceObject(Face);
+            Style.Normal.DrawAs = Face ? ESlateBrushDrawType::Image : ESlateBrushDrawType::NoDrawType;
+            Style.Hovered = Style.Pressed = Style.Disabled = Style.Normal;
+            Style.Hovered.TintColor = FLinearColor(1.12f, 1.12f, 1.15f, 1.f);
+            Style.Pressed.TintColor = FLinearColor(.85f, .87f, .94f, 1.f);
+            Style.NormalPadding = Style.PressedPadding = FMargin(0);
+            Control->SetStyle(Style);
+            Place(Control, Position, Size);
+        };
+        const auto PlaceLabel = [&Image, &Texture](FName Name, const TCHAR* Asset, float X, float CenterY)
+        {
+            if (auto* Art = Texture(Asset))
+            {
+                const FVector2D Size(Art->GetSizeX() / 3.0, Art->GetSizeY() / 3.0);
+                Image(Name, Art, {X, CenterY - Size.Y * .5}, Size);
+            }
+        };
+        const TCHAR* Buttons[] = {TEXT("BTN_Continue"), TEXT("BTN_Start"), TEXT("BTN_SaveList")};
+        const TCHAR* Keys[] = {TEXT("Continue"), TEXT("Start"), TEXT("Load")};
+        const TCHAR* Assets[] = {TEXT("Continue"), TEXT("NewGame"), TEXT("Load")};
+        for (int32 Index = 0; Index < UE_ARRAY_COUNT(Buttons); ++Index)
+        {
+            const float Y = 511.f + Index * 108.f;
+            const FString Name(Buttons[Index]);
+            if (Index != 1)
+            {
+                auto* Rule = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), FName(*(Name + TEXT("_Rule"))));
+                Rule->SetBrushColor(FLinearColor(.96f, .89f, .81f, .52f));
+                Rule->SetVisibility(ESlateVisibility::HitTestInvisible);
+                Place(Rule, {115,Y+44}, {462, 1});
+            }
+            Action(Buttons[Index], Keys[Index], {83,Y-48}, {545,96});
+            const FString Caption = FString(Assets[Index]) + TEXT("Label");
+            PlaceLabel(FName(*(Name + TEXT("_Label"))), *Caption, 196.f, Y);
         }
-        Row(Box, Label(Tree, TEXT("TXT_Error"), FText::GetEmpty(), 16), 14);
-        Row(Box, Button(Tree, TEXT("BTN_Next"), TEXT("SetName")), 0);
+
+        Action(TEXT("BTN_Settings"), TEXT("Settings"), {1779,38}, {96,96}, Texture(TEXT("SettingsBadge")));
+        Image(TEXT("BTN_Settings_Icon"), Texture(TEXT("SettingsIcon")), {1796,55}, {62,62});
+
+        Image(TEXT("IMG_TitleExitCorner"), Texture(TEXT("ExitCorner")), {1574,803}, {346,276});
+        Action(TEXT("BTN_Quit"), TEXT("Quit"), {1749,928}, {134,112});
+        Image(TEXT("BTN_Quit_Icon"), Texture(TEXT("ExitIcon")), {1770,943.5}, {92,81});
+        return;
     }
-    else if (Kind == TEXT("Loading"))
-    {
-        Row(Box, Label(Tree, TEXT("TXT_Title"), Text(TEXT("Title")), 36), 28);
-        Row(Box, Tree->ConstructWidget<UThrobber>(UThrobber::StaticClass(), TEXT("LoadingSpinner")), 20);
-        Row(Box, Label(Tree, TEXT("TXT_Status"), Text(TEXT("Loading")), 22), 20);
-        auto* Retry = Button(Tree, TEXT("BTN_Retry"), TEXT("Retry"));
-        Retry->SetVisibility(ESlateVisibility::Collapsed);
-        Row(Box, Retry);
-        auto* Back = Button(Tree, TEXT("BTN_Title"), TEXT("ToTitle"));
-        Back->SetVisibility(ESlateVisibility::Collapsed);
-        Row(Box, Back, 0);
-    }
+    if(Kind==TEXT("Questions")) { UICCharacterCreateWidget::BuildLayout(Tree); return; }
 }
 }

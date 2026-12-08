@@ -1,4 +1,6 @@
 #include "Combat/GAS/Simulation/ICCombatSimulation.h"
+#include "NPC/Schedule/ICNPCScheduleLibrary.h"
+#include "NPC/World/ICNPCStoryGate.h"
 #include "UI/Framework/ICText.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Inventory/Components/ICInventoryComponent.h"
@@ -15,16 +17,30 @@ TArray<FICStatModifier> Modifiers(const FICCharacterState& C,const FICWorldState
         auto* Staging=NewObject<UICInventoryComponent>(GetTransientPackage());Staging->BeginStaging(D,Class?static_cast<int32>(Class->CharacterClass)-1:World.Job);auto I=Staging->GetSnapshot();I.Equipment=Equipment;if(Staging->ApplySnapshot(I))Mods=Staging->GetEquipmentStats().Modifiers;
     }
     for(const auto& E:C.Combat.Effects)if(E.bInfinite||E.ExpiresAtPlaySecond>=At)if(const auto* Rule=D->Find<FICStatusEffectRow>(E.EffectID,R))for(auto M:Rule->StatModifiers)
-    {M.Flat*=E.Stacks;M.Percent*=E.Stacks;Mods.Add(M);}
+    {M.Flat*=E.Stacks*E.ModifierPotency();M.Percent*=E.Stacks*E.ModifierPotency();Mods.Add(M);}
     return Mods;
 }
 double Modified(EICStat Stat,double Base,const TArray<FICStatModifier>& Mods)
 { IC_TRACE_FUNCTION();double Flat=0,Percent=0;for(const auto& M:Mods)if(M.Stat==Stat){Flat+=M.Flat;Percent+=M.Percent;}return FMath::Max(0.,(Base+Flat)*(1+Percent)); }
-void Rebuild(FICCharacterState& C,const FICWorldState& World,UICDefinitionSubsystem* D,double At,double& Defense)
+double MaxHPMultiplier(const FICCharacterState& C,UICDefinitionSubsystem* Definitions,double At)
+{
+    double Multiplier=1.;
+    FICDefinitionResult Result;
+    for(const auto& Effect:C.Combat.Effects)
+        if(Effect.bInfinite||Effect.ExpiresAtPlaySecond>At)
+            if(const auto* Rule=Definitions->Find<FICStatusEffectRow>(Effect.EffectID,Result))
+                if(const auto* Value=Rule->FinalStatMultipliers.Find(EICStat::MaxHP))
+                    Multiplier*=Effect.ScaleMultiplier(*Value);
+    return Multiplier;
+}
+void Rebuild(FICCharacterState& C,const FICWorldState& World,UICDefinitionSubsystem* D,double At,double& Defense,double& PreviousHPMultiplier)
 {
     IC_TRACE_FUNCTION();FICDefinitionResult R;FICStatSettingsRow Defaults;const auto* Rule=D->Find<FICStatSettingsRow>(TEXT("CFG_STAT_001"),R);if(!Rule)Rule=&Defaults;
     const auto Mods=Modifiers(C,World,D,At);const double CON=FMath::Clamp(FMath::RoundToDouble(Modified(EICStat::CON,C.MainStats.CON,Mods)),1.,double(Rule->MainStatCap));const double INT=FMath::Clamp(FMath::RoundToDouble(Modified(EICStat::INT,C.MainStats.INT,Mods)),1.,double(Rule->MainStatCap));
-    C.MaxHP=FMath::Max(1.,FMath::RoundToDouble(Modified(EICStat::MaxHP,Rule->BaseMaxHP+Rule->HPPerCON*(CON-1),Mods)));
+    const double Multiplier=MaxHPMultiplier(C,D,At);
+    C.MaxHP=FMath::Max(1.,FMath::RoundToDouble(Modified(EICStat::MaxHP,Rule->BaseMaxHP+Rule->HPPerCON*(CON-1),Mods))*Multiplier);
+    C.HP*=Multiplier/PreviousHPMultiplier;
+    PreviousHPMultiplier=Multiplier;
     C.MaxMP=FMath::RoundToDouble(Modified(EICStat::MaxMP,Rule->BaseMaxMP+Rule->MPPerINT*(INT-1),Mods));
     Defense=FMath::RoundToDouble(Modified(EICStat::Defense,Rule->BaseDefense+Rule->DefensePerCON*(CON-1),Mods));C.HP=FMath::Min(C.HP,C.MaxHP);C.MP=FMath::Min(C.MP,C.MaxMP);
 }
@@ -38,7 +54,8 @@ bool ICCombatSimulation::RecoverFromSleep(FICCharacterState& C,const FICWorldSta
         const auto* Rule=D->Find<FICStatusEffectRow>(E.EffectID,R);
         return Rule && Rule->bRemovedByLivingTargetSleep;
     });
-    double Defense=0;Rebuild(C,World,D,C.LastSimPlaySecond,Defense);
+    double Defense=0,HPMultiplier=MaxHPMultiplier(C,D,C.LastSimPlaySecond);
+    Rebuild(C,World,D,C.LastSimPlaySecond,Defense,HPMultiplier);
     if(C.Kind==EICCharacterKind::Player)
     {
         FICStatSettingsRow Defaults;const auto* Rule=D->Find<FICStatSettingsRow>(TEXT("CFG_STAT_001"),R);if(!Rule)Rule=&Defaults;
@@ -46,7 +63,7 @@ bool ICCombatSimulation::RecoverFromSleep(FICCharacterState& C,const FICWorldSta
         const double CON=FMath::Clamp(FMath::RoundToDouble(Modified(EICStat::CON,C.MainStats.CON,Mods)),1.,double(Rule->MainStatCap));
         const double INT=FMath::Clamp(FMath::RoundToDouble(Modified(EICStat::INT,C.MainStats.INT,Mods)),1.,double(Rule->MainStatCap));
         const auto* New=D->Find<FICNewGameRow>(TEXT("CFG_NEWGAME_001"),R);
-        C.MaxHP=FMath::Max(1.,FMath::RoundToDouble(Modified(EICStat::MaxHP,(New?New->InitialMaxHP:Rule->BaseMaxHP)+Rule->HPPerCON*(CON-(New?New->InitialStats.CON:1)),Mods)));
+        C.MaxHP=FMath::Max(1.,FMath::RoundToDouble(Modified(EICStat::MaxHP,(New?New->InitialMaxHP:Rule->BaseMaxHP)+Rule->HPPerCON*(CON-(New?New->InitialStats.CON:1)),Mods))*HPMultiplier);
         C.MaxMP=FMath::RoundToDouble(Modified(EICStat::MaxMP,(New?New->InitialMaxMP:Rule->BaseMaxMP)+Rule->MPPerINT*(INT-(New?New->InitialStats.INT:1)),Mods));
         C.MaxSP=FMath::RoundToDouble(Modified(EICStat::MaxSP,(New?New->InitialMaxSP:Rule->BaseMaxSP)+Rule->SPPerCON*(CON-(New?New->InitialStats.CON:1)),Mods));
         C.SP=C.MaxSP;C.SPDrainElapsedPlaySeconds=0;
@@ -60,6 +77,7 @@ bool ICCombatSimulation::Advance(FICCharacterState& C,const FICWorldState& World
     for(const auto& E:C.Combat.Effects)if(!D->Find<FICStatusEffectRow>(E.EffectID,R))return false;
     if(C.Kind==EICCharacterKind::Recruitable)
     {
+        double HPMultiplier=MaxHPMultiplier(C,D,C.LastSimPlaySecond);
         FICCombatSettingsRow Defaults;const auto* Combat=D->Find<FICCombatSettingsRow>(TEXT("CFG_COMBAT_001"),R);if(!Combat)Combat=&Defaults;
         while(true)
         {
@@ -67,8 +85,8 @@ bool ICCombatSimulation::Advance(FICCharacterState& C,const FICWorldState& World
             for(int32 I=0;I<C.Combat.Effects.Num();++I){const auto& E=C.Combat.Effects[I];const auto* Rule=D->Find<FICStatusEffectRow>(E.EffectID,R);
                 if(Rule&&Rule->TickIntervalPlaySeconds>0&&(Rule->Kind==EICStatusKind::DamageOverTime||Rule->Kind==EICStatusKind::HealOverTime)&&E.NextTickPlaySecond<=Now&&(E.bInfinite||E.NextTickPlaySecond<=E.ExpiresAtPlaySecond)&&E.NextTickPlaySecond<At){At=E.NextTickPlaySecond;Index=I;}}
             if(Index==INDEX_NONE)break;auto& E=C.Combat.Effects[Index];const auto* Rule=D->Find<FICStatusEffectRow>(E.EffectID,R);E.NextTickPlaySecond+=Rule->TickIntervalPlaySeconds;if(C.IsDowned())continue;
-            double Defense=0;Rebuild(C,World,D,At,Defense);double Received=1;bool Immune=false;
-            for(const auto& Active:C.Combat.Effects)if(Active.bInfinite||Active.ExpiresAtPlaySecond>=At)if(const auto* AR=D->Find<FICStatusEffectRow>(Active.EffectID,R)){Received*=Rule->Kind==EICStatusKind::DamageOverTime?AR->DamageReceivedMultiplier:AR->HealingReceivedMultiplier;Immune|=AR->GrantedStateTags.HasTagExact(FGameplayTag::RequestGameplayTag(TEXT("IC.State.Invulnerable"),false));}
+            double Defense=0;Rebuild(C,World,D,At,Defense,HPMultiplier);double Received=1;bool Immune=false;
+            for(const auto& Active:C.Combat.Effects)if(Active.bInfinite||Active.ExpiresAtPlaySecond>=At)if(const auto* AR=D->Find<FICStatusEffectRow>(Active.EffectID,R)){Received*=Active.ScaleMultiplier(Rule->Kind==EICStatusKind::DamageOverTime?AR->DamageReceivedMultiplier:AR->HealingReceivedMultiplier);Immune|=AR->GrantedStateTags.HasTagExact(FGameplayTag::RequestGameplayTag(TEXT("IC.State.Invulnerable"),false));}
             double Amount=FMath::Max(0.,E.CapturedMagnitudes.FindRef(TEXT("Magnitude"))*E.Stacks)*Received;
             if(Rule->Kind==EICStatusKind::DamageOverTime)
             {
@@ -81,13 +99,13 @@ bool ICCombatSimulation::Advance(FICCharacterState& C,const FICWorldState& World
             }
             else C.HP=FMath::Min(C.MaxHP,C.HP+float(FMath::RoundToDouble(Amount)));
         }
-        C.Combat.Effects.RemoveAll([Now](const auto& E){return !E.bInfinite&&E.ExpiresAtPlaySecond<=Now;});double Defense=0;Rebuild(C,World,D,Now,Defense);
+        C.Combat.Effects.RemoveAll([Now](const auto& E){return !E.bInfinite&&E.ExpiresAtPlaySecond<=Now;});double Defense=0;Rebuild(C,World,D,Now,Defense,HPMultiplier);
     }
     if(C.Mode==EICCharacterMode::Scheduled)
     {
-        const auto* NPC=D->Find<FICNPCRow>(C.CharacterId,R);const auto* Schedule=NPC?D->Find<FICScheduleRow>(NPC->ScheduleID,R):nullptr;const double Minute=FMath::Fmod(GameMinute,1440.);
-        if(Schedule)for(const auto& Segment:Schedule->Segments)if(Minute>=Segment.StartGameMinute&&Minute<Segment.EndGameMinute)
-        {if(const auto* End=D->Find<FICAnchorRow>(Segment.DestinationAnchorID,R))C.CurrentAnchorID=End->ID;break;}
+        const auto* NPC=D->Find<FICNPCRow>(C.CharacterId,R);const auto* Schedule=NPC&&ICNPCStoryGate::CanRunRoutine(*NPC,World)?D->Find<FICScheduleRow>(NPC->ScheduleID,R):nullptr;
+        if (const auto* Segment = Schedule ? UICNPCScheduleLibrary::FindActiveSegment(*Schedule, GameMinute) : nullptr)
+            if (const auto* End = D->Find<FICAnchorRow>(Segment->DestinationAnchorID, R)) C.CurrentAnchorID = End->ID;
     }
     C.LastSimPlaySecond=C.Combat.LastCapturedPlaySecond=Now;C.LastSimGameMinute=GameMinute;return true;
 }
@@ -95,6 +113,7 @@ bool ICCombatSimulation::PrepareItemStatus(FICCharacterState& C,FName ID,UICDefi
 {
     IC_TRACE_FUNCTION();FICDefinitionResult R;const auto* Rule=D?D->Find<FICStatusEffectRow>(ID,R):nullptr;Reason.Empty();if(!Rule){Reason=ICText::Get(TEXT("Native_f9c291b0252e")).ToString();return false;}
     if(Rule->Kind==EICStatusKind::Custom||(!Rule->bPermanent&&(!FMath::IsFinite(Rule->DurationPlaySeconds)||Rule->DurationPlaySeconds<=0))){Reason=ICText::Get(TEXT("Native_8c34a6eea538")).ToString();return false;}
+    if(Rule->bPlayerOnly&&C.Kind!=EICCharacterKind::Player)return false;
     if((C.IsDowned()&&Rule->TargetState==EICCombatTargetState::Living)||(!C.IsDowned()&&Rule->TargetState==EICCombatTargetState::Downed)||Rule->TargetSide==EICEffectTargetSide::Hostile){Reason=ICText::Get(TEXT("Native_efca012e03d0")).ToString();return false;}
     FGameplayTagContainer Tags;
     for(const auto& E:C.Combat.Effects)if(const auto* Active=D->Find<FICStatusEffectRow>(E.EffectID,R))

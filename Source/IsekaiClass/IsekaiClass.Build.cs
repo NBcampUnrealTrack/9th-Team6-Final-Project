@@ -33,6 +33,10 @@ public class IsekaiClass : ModuleRules
             "GeometryCollectionEngine",
             "AIModule"
         });
+        PrivateDependencyModuleNames.Add("Foliage");
+        // Fishing water bounds use ALandscapeProxy in packaged games too.
+        PrivateDependencyModuleNames.Add("Landscape");
+        PrivateDependencyModuleNames.AddRange(new string[] { "LevelSequence", "MovieScene" });
 
         if (Target.bBuildEditor)
         {

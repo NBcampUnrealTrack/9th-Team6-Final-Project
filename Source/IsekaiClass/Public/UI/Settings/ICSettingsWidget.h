@@ -7,6 +7,7 @@
 #include "ICSettingsWidget.generated.h"
 
 class UICSettingsWidget;
+class UICUnstuckWidget;
 class UWidget;
 class UInputKeySelector;
 UCLASS()
@@ -47,9 +48,11 @@ protected:
     virtual FReply NativeOnKeyUp(const FGeometry& Geometry,const FKeyEvent& Event) override;
 private:
     friend class UICSettingBinding;
+    friend class FICUnstuckSettingsCheck;
     UPROPERTY() TArray<TObjectPtr<UICSettingBinding>> Bindings;
     UPROPERTY() TArray<TObjectPtr<UICSettingBinding>> KeyBindings;
     UPROPERTY(Transient) TObjectPtr<UInputKeySelector> PendingKeySelector;
+    TWeakObjectPtr<UICUnstuckWidget> UnstuckScreen;
     TMap<FName,double> Draft,Before;
     TMap<FString,FString> DraftKeys,BeforeKeys;
     TArray<FICMonitor> Displays,OldDisplays;
@@ -73,8 +76,11 @@ private:
     void WriteDraft();
     void SaveApplied();
     void Status(const FText& Text);
+    void OpenUnstuck();
+    UFUNCTION() void RedeemCoupon();
     UFUNCTION() void Close();
     TArray<UWidget*> NavigationOptions() const;
+    void SelectControl(UWidget* Control);
     void RefreshNavigation();
     void AdjustSelected(int32 Direction);
 };

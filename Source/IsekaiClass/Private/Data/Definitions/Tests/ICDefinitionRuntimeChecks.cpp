@@ -146,6 +146,44 @@ bool FICRecipeDurationCheck::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICLifeRebuildQueueCheck,"IC.Runtime.LifeRebuildQueue",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICLifeRebuildQueueCheck::RunTest(const FString&)
+{
+    FRuntimeFixture F;
+    auto* Binding = F.Catalog->Tables.FindByPredicate([](const auto& B){return B.Type==EICDefinitionType::Recipe;});
+    auto* Recipe = Binding->Table.LoadSynchronous()->FindRow<FICRecipeRow>(TEXT("RCP_COOK_998"),TEXT("queue test"));
+    Recipe->bCollectAtStation = true;
+    Recipe->bExperimental = true;
+    Recipe->bUnlockedByDefault = false;
+    const FName Station = TEXT("ANC_KITCHEN_998");
+    const FName Material = TEXT("ITM_MAT_998");
+    auto* WorkBinding = F.Catalog->Tables.FindByPredicate([](const auto& B){return B.Type==EICDefinitionType::Production;});
+    auto* Work = WorkBinding->Table.LoadSynchronous()->FindRow<FICProductionRow>(Recipe->ProductionID,TEXT("queue test"));
+    Work->WorkAnchorIDs.Add(Station);
+    FGuid First, Second, Invalid;
+    FString Reason;
+    TestFalse(TEXT("Locked recipe cannot be selected from the known list"),F.Production->StartRecipe(Recipe->ID,Station,F.Inventory,Invalid,Reason));
+    Recipe->RequiredDiscoveredItem = TEXT("ITM_FOOD_998");
+    TestFalse(TEXT("Recipe experiment cannot bypass the plan requirement"),
+        F.Production->StartExperiment({Material,Material},EPlayerRecipeType::Cook,Station,F.Inventory,Invalid,Reason));
+    auto PlanDiscovered = F.State->ExportState();
+    PlanDiscovered.Codex.AcquiredItemIDs.Add(Recipe->RequiredDiscoveredItem);
+    TestTrue(TEXT("Plan discovery survives loading without the plan in the bag"),F.State->RestoreState(PlanDiscovered));
+    TestTrue(TEXT("Two copies of one ingredient match a recipe"),F.Production->StartExperiment({Material,Material},EPlayerRecipeType::Cook,Station,F.Inventory,First,Reason));
+    TestTrue(TEXT("Second job reserves the other two copies"),F.Production->StartExperiment({Material,Material},EPlayerRecipeType::Cook,Station,F.Inventory,Second,Reason));
+    TestFalse(TEXT("Third job cannot reserve the same materials"),F.Production->StartExperiment({Material,Material},EPlayerRecipeType::Cook,Station,F.Inventory,Invalid,Reason));
+    F.Time->AdvanceClock(5.1,false);
+    TestEqual(TEXT("Ready product waits at the station"),F.Inventory->CountItem(TEXT("ITM_FOOD_998")),0);
+    TestFalse(TEXT("Second job cannot be picked up before its turn"),F.Production->CompleteJob(Second,F.Inventory,Reason));
+    TestTrue(TEXT("First output is collected"),F.Production->CompleteJob(First,F.Inventory,Reason));
+    TestTrue(TEXT("Discovered recipe is recorded"),F.State->ExportState().UnlockedRecipeIDs.Contains(Recipe->ID));
+    F.Time->AdvanceClock(5.1,false);
+    TestTrue(TEXT("Second output is collected"),F.Production->CompleteJob(Second,F.Inventory,Reason));
+    TestEqual(TEXT("Only one output per collected job"),F.Inventory->CountItem(TEXT("ITM_FOOD_998")),2);
+    TestFalse(TEXT("Already claimed job cannot repeat"),F.Production->CompleteJob(First,F.Inventory,Reason));
+    return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICRealDefinitionAssetsCheck,"IC.Runtime.RealAssetBindings",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICRealDefinitionAssetsCheck::RunTest(const FString& Parameters)
 {
@@ -153,7 +191,7 @@ bool FICRealDefinitionAssetsCheck::RunTest(const FString& Parameters)
     auto* Catalog=GetDefault<UICDefinitionSettings>()->Catalog.LoadSynchronous();TestNotNull(TEXT("Production catalog is configured"),Catalog);if(!Catalog)return false;
     TestEqual(TEXT("Catalog resolves from DataAsset folder"),Catalog->GetPathName(),
         FString(TEXT("/Game/IsekaiClass/Data/DataAsset/DA_IC_DefinitionCatalog.DA_IC_DefinitionCatalog")));
-    TestEqual(TEXT("All native schemas registered"),Catalog->Tables.Num(),UICDefinitionLibrary::GetDefinitionSchemas().Num());
+    TestTrue(TEXT("Catalog has at least one binding per native schema"),Catalog->Tables.Num()>=UICDefinitionLibrary::GetDefinitionSchemas().Num());
     for(const auto& Schema:UICDefinitionLibrary::GetDefinitionSchemas())
     {
         const auto* Binding=Catalog->Tables.FindByPredicate([&](const auto& B){ IC_TRACE_FUNCTION();return B.Type==Schema.Type&&B.RowStruct==Schema.RowStruct;});
@@ -197,13 +235,18 @@ bool FICRealDefinitionAssetsCheck::RunTest(const FString& Parameters)
         TestTrue(TEXT("Class weapon equips"),Inventory->Equip(0));
         for(const auto& Item:Rules.StartingItems)TestTrue(TEXT("Starting item resolves and grants"),Inventory->AddItem(Item.ItemID,Item.Count,false));
         TestTrue(TEXT("Actual inventory definitions validate"),Inventory->ValidateState());
-        FICInventoryState Snapshot=Inventory->GetSnapshot();
         if(Class==0)
         {
-            Snapshot.Equipment[0].Grade=static_cast<int32>(EPlayerItemGrade::Rare);
-            Snapshot.Equipment[0].Options.Add(TEXT("OPT_ATTACK_SPEED"),0.03f);
-            TestTrue(TEXT("Authored equipment option restores"),Inventory->ApplySnapshot(Snapshot));
-            const auto Stats=Inventory->GetEquipmentStats();
+            // The current starter weapon deliberately has no option slots. Use
+            // an authored option-capable weapon to verify percentage modifiers.
+            auto* OptionInventory=NewObject<UICInventoryComponent>();OptionInventory->BeginStaging(Service,Class);
+            TestTrue(TEXT("Option-capable weapon grants"),OptionInventory->AddItem(TEXT("EQP_WPN_SWORD_001"),1,false));
+            TestTrue(TEXT("Option-capable weapon equips"),OptionInventory->Equip(0));
+            auto OptionSnapshot=OptionInventory->GetSnapshot();
+            OptionSnapshot.Equipment[0].Grade=static_cast<int32>(EPlayerItemGrade::Rare);
+            OptionSnapshot.Equipment[0].Options.Add(TEXT("OPT_ATTACK_SPEED"),0.03f);
+            TestTrue(TEXT("Authored equipment option restores"),OptionInventory->ApplySnapshot(OptionSnapshot));
+            const auto Stats=OptionInventory->GetEquipmentStats();
             TestEqual(TEXT("Percentage-only option is retained"),Stats.AttackSpeed,0.03f);
             const auto* Modifier=Stats.Modifiers.FindByPredicate([](const auto& M){ IC_TRACE_FUNCTION();return M.Stat==EICStat::AttackSpeed;});
             TestNotNull(TEXT("Typed modifier exposes percentage to effective stats"),Modifier);

@@ -30,6 +30,7 @@ struct FICAttackCapture
     UPROPERTY(BlueprintReadOnly) double CriticalChance = 0;
     UPROPERTY(BlueprintReadOnly) double CriticalMultiplier = 1;
     UPROPERTY(BlueprintReadOnly) double OutputMultiplier = 1;
+    UPROPERTY(BlueprintReadOnly) bool bIgnoreDefense = false;
 };
 
 UCLASS()
@@ -74,6 +75,9 @@ public:
     bool CanAcceptInteractionInput() const;
     UFUNCTION(BlueprintCallable, Category="IC|Combat") bool NotifyCombatEvent(FGuid ActionID, FName Event, int32 HitIndex);
     UFUNCTION(BlueprintPure, Category="IC|Combat") FGuid GetActionID() const;
+    AICCharacterBase* GetActionTarget() const;
+    /** R17 single-node enemies cannot play montages; expose the authored source sequence. */
+    UAnimSequence* GetR17SkillAnimation(float& OutRate) const;
     UFUNCTION(BlueprintCallable, Category="IC|Combat") bool ApplyStatus(FName EffectID, UICAbilitySystemComponent* Source);
     bool CanApplyStatus(FName EffectID,UICAbilitySystemComponent* Source) const;
     UFUNCTION(BlueprintCallable, Category="IC|Combat") bool RemoveStatus(FGuid InstanceID);
@@ -99,6 +103,7 @@ public:
     void SetOrdinaryStaggerImmunity(bool Immune) { bOrdinaryStaggerImmune=Immune; }
     UPROPERTY(BlueprintAssignable) FICGASStateChanged OnStateChanged;
 private:
+    double AppliedMaxHealthMultiplier = 1.;
     UPROPERTY(Transient) TObjectPtr<UICCombatAttributeSet> Combat;
     UPROPERTY(Transient) TObjectPtr<UICPrimaryAttributeSet> Primary;
     UPROPERTY(Transient) TObjectPtr<UICSurvivalAttributeSet> Survival;
@@ -118,6 +123,8 @@ private:
     double StartedAt = 0, RecentCombatAt = -100, DodgeReadyAt = 0, StaggerReadyAt = 0, StaggerUntil = 0;
     double ActionEndsAt = 0;
     double MovementCooldownDuration = 0, MovementDuration = 0, MovementDistance = 0, MovementAlpha = 0;
+    double SkillMovementStarted = 0, SkillMovementDuration = 0, SkillMovementDistance = 0, SkillMovementAlpha = 0;
+    FVector SkillMovementDirection = FVector::ZeroVector;
     double DodgeInvulnerableUntil = 0;
     TArray<double> DodgeMovementCurve;
     int32 ComboIndex = 0;
@@ -136,6 +143,7 @@ private:
     FVector StartLocation = FVector::ZeroVector, DodgeDirection = FVector::ZeroVector;
     double LastTickAt = 0;
     void AdvanceAction(double Now);
+    void AdvanceSkillMovement(double Now);
     bool ValidateAction(FString& Reason) const;
     bool CommitFirstEffect();
     bool EmitHit(int32 Index,bool ContinueTrace=false);

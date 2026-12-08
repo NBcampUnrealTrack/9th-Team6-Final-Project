@@ -41,6 +41,11 @@ bool FICQuestObjectiveEvaluator::IsComplete(const FICQuestObjectiveDefinition& O
     {
     case EICQuestObjectiveType::PossessItem:
         return CountOwnedItem(World.Inventory, Objective.Target.ID) >= Objective.RequiredCount;
+    case EICQuestObjectiveType::Companion:
+        if (const FICCharacterState* Character = World.Characters.Find(Objective.Target.ID))
+            return Character->Mode == EICCharacterMode::Companion
+                && Character->PartySlot >= 0 && !Character->IsDowned();
+        return false;
     case EICQuestObjectiveType::Affinity:
         if (const FICCharacterState* Character = World.Characters.Find(Objective.Target.ID))
             return CompareValues(Character->Affinity, Objective.RequiredValue, Objective.Compare);
@@ -98,6 +103,8 @@ bool FICQuestObjectiveEvaluator::GetProgress(const FICQuestObjectiveDefinition& 
     int64 Progress = Quest.Objectives.FindRef(Objective.ObjectiveID);
     if (Objective.Type == EICQuestObjectiveType::PossessItem)
         Progress = CountOwnedItem(World.Inventory, Objective.Target.ID);
+    else if (Objective.Type == EICQuestObjectiveType::Companion)
+        Progress = IsComplete(Objective, Quest, World) ? 1 : 0;
     else if (Objective.Type == EICQuestObjectiveType::DeliverItem)
         Progress += CountOwnedItem(World.Inventory, Objective.Target.ID);
     else if (Objective.Type == EICQuestObjectiveType::Visit && IsComplete(Objective, Quest, World))

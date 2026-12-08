@@ -1,0 +1,37 @@
+SlotID,Code,Name,NameEN,NameJA,Side,Kind,Modifier,Value,Seconds,TickSeconds,MaxStacks,Hits,Icon
+S02,Arc,전격 둔화,Arc Slow,電弧鈍化,Hostile,StatModifier,MoveSpeed,-0.08,7,0,3,All,Slow
+S03,Frost,서리 균열,Frost Fracture,霜の亀裂,Hostile,StatModifier,Defense,-0.06,8,0,3,All,ArmorBreak
+S03,Chill,서리 발목,Frostbind,霜縛り,Hostile,StatModifier,MoveSpeed,-0.10,5,0,1,Final,Slow
+S05,Stride,무흔보,Unmarked Step,無痕歩,Party,StatModifier,FinalMoveSpeed,2,16,0,1,Final,Haste
+S08,Ember,박힌 불씨,Lodged Ember,食い込む火種,Hostile,DamageOverTime,Periodic,0.20,6,2,1,Final,Burn
+S09,Fortune,만선의 계약,Contract of Plenty,満船の契約,Player,StatModifier,RewardGoldMultiplier,2,90,0,1,Final,Gold
+S10,FrozenDraw,얼어붙은 손,Frozen Draw,凍てつく手,Hostile,StatModifier,AttackSpeed,-0.19,6,0,1,Final,AttackDown
+S13,Glass,유리 파편,Glass Splinters,硝子の破片,Hostile,StatModifier,Defense,-0.05,7,0,3,All,ArmorBreak
+S13,Scatter,별가루 실명,Stardust Glare,星屑の眩光,Hostile,StatModifier,CriticalChance,-0.06,6,0,1,Final,CritDown
+S15,Starbrand,밤의 낙인,Night Brand,夜の烙印,Hostile,StatModifier,DamageReceivedMultiplier,1.13,8,0,1,Final,Exposed
+S16,EmberTrail,옮겨붙은 불씨,Carried Flame,燃え移る火種,Hostile,DamageOverTime,Periodic,0.18,6,2,1,Final,Burn
+S18,MuteForce,유성의 압박,Meteor Pressure,流星の圧力,Hostile,StatModifier,DamageDealtMultiplier,0.82,6,0,1,Final,AttackDown
+S19,Static,과전하,Static Charge,過電荷,Hostile,StatModifier,AttackSpeed,-0.07,8,0,3,All,Lightning
+S20,Drag,소용돌이의 사슬,Vortex Drag,渦の鎖,Hostile,StatModifier,MoveSpeed,-0.27,7,0,1,Final,Slow
+S20,Drain,공허의 균열,Void Rupture,虚空の亀裂,Hostile,StatModifier,MagicAttack,-0.12,7,0,1,Final,MagicDown
+S21,Resolve,결의의 불꽃,Flame of Resolve,決意の炎,Party,StatModifier,FinalAttack,2,18,0,1,Final,AttackUp
+S22,Wither,달그늘 쇠약,Moonshadow Blight,月影の衰弱,Hostile,StatModifier,HealingReceivedMultiplier,0.75,7,0,1,Final,HealDown
+S23,Scorch,태양 그을음,Solar Scorch,太陽の焦痕,Hostile,DamageOverTime,Periodic,0.18,6,2,1,Final,Burn
+S24,Stream,비단 물길,Silkstream,絹の水脈,Party,HealOverTime,Periodic,0.10,8,2,1,Final,HealOverTime
+S26,Testimony,흠 없는 증언,Flawless Testimony,瑕なき証言,Party,StatModifier,FinalMaxHP,4,18,0,1,Final,HealthUp
+S27,IronPact,따뜻한 쇠의 맹세,Warm Iron Oath,温かな鉄の誓い,Party,StatModifier,Defense,0.18,10,0,1,Final,DefenseUp
+S27,Resolve,쇠의 온기,Ironwarmth,鉄の温もり,Party,StatModifier,DamageReceivedMultiplier,0.94,7,0,1,Final,Shield
+S29,Breath,차오르는 숨,Rising Breath,満ちる息吹,Party,HealOverTime,Periodic,0.12,10,2,1,Final,HealOverTime
+S30,Dawn,등불의 온기,Lantern Warmth,灯火の温もり,Party,StatModifier,HealingReceivedMultiplier,1.16,10,0,1,Final,HealUp
+S30,Lightfoot,여명 발걸음,Dawnstep,暁の歩み,Party,StatModifier,MoveSpeed,0.12,7,0,1,Final,Haste
+F02,StarSplit,별빛 균열,Starlit Split,星光の亀裂,Hostile,StatModifier,DamageReceivedMultiplier,1.16,8,0,1,Final,Exposed
+F03,BurningCut,불붙은 검흔,Burning Scar,燃える剣痕,Hostile,DamageOverTime,Periodic,0.10,8,2,3,All,Burn
+F04,DeepFrost,깊은 동결,Deep Frost,深い霜,Hostile,StatModifier,MoveSpeed,-0.09,8,0,3,All,Slow
+F05,Pollen,숨 막는 꽃가루,Choking Pollen,息詰まる花粉,Hostile,StatModifier,MoveSpeed,-0.14,10,0,1,Final,Slow
+F05,Alarm,폭죽의 섬광,Firework Dazzle,花火の閃光,Hostile,StatModifier,CriticalChance,-0.08,6,0,1,Final,CritDown
+F06,Venom,자줏빛 맹독,Violet Venom,紫の猛毒,Hostile,DamageOverTime,Periodic,0.08,8,2,3,All,Poison
+F06,WeakeningTail,남은 독기,Lingering Toxin,残留毒素,Hostile,StatModifier,DamageDealtMultiplier,0.90,6,0,1,Final,AttackDown
+F07,GridLock,격자 속박,Gridlock,格子の束縛,Hostile,StatModifier,AttackSpeed,-0.08,9,0,3,All,Lightning
+F09,DoubleShell,두 겹 물빛의 서약,Twinwater Oath,双水の誓い,Party,Shield,DamageReceivedMultiplier,0.88,12,0,1,Final,Shield
+F10,FirstLight,첫새벽의 숨,Firstlight Breath,朝明けの息吹,Party,HealOverTime,Periodic,0.13,12,2,1,Final,HealOverTime
+F10,Courage,새벽별의 용기,First Star Courage,暁星の勇気,Party,StatModifier,DamageDealtMultiplier,1.12,8,0,1,Final,AttackUp

@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이세계 클래스 세계지도</title>
+<style>
+  :root { color-scheme: dark; font-family: "Malgun Gothic", sans-serif; background: #11191b; color: #f0e7d5; }
+  body { margin: 0; }
+  main { max-width: 1480px; margin: auto; padding: clamp(20px, 4vw, 54px); }
+  header { display: flex; gap: 16px 32px; justify-content: space-between; align-items: center; flex-wrap: wrap; margin-bottom: 20px; }
+  h1 { font-size: clamp(22px, 3vw, 34px); margin: 0; letter-spacing: -.035em; }
+  nav { display: flex; flex-wrap: wrap; gap: 7px; }
+  button { font: inherit; font-size: 13px; color: #e0dacd; background: #1c282a; border: 1px solid #3d4a46; padding: 9px 13px; border-radius: 6px; cursor: pointer; }
+  button[aria-pressed="true"] { color: #17201e; background: #e4c899; border-color: #e4c899; }
+  button:focus-visible { outline: 2px solid #e4c899; outline-offset: 3px; }
+  figure { margin: 0; }
+  .viewport { display: grid; place-items: center; overflow: hidden; background: #152225; border: 1px solid #3d4a46; border-radius: 8px; }
+  .map-frame { position: relative; width: 100%; aspect-ratio: 3 / 2; transform-origin: 0 0; transition: transform 220ms ease-out; }
+  .map-frame[data-interactive] img { cursor: zoom-in; }
+  @media (prefers-reduced-motion: reduce) { .map-frame { transition: none; } }
+  img { width: 100%; height: auto; display: block; }
+  img[hidden] { display: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .names { position: absolute; inset: 0; pointer-events: none; }
+  .names button { position: absolute; transform: translate(-50%, 100%); padding: 3px 6px; font-size: clamp(7px, 1vw, 13px); line-height: 1.2; white-space: nowrap; pointer-events: auto; border: 1px solid #8f694d; border-radius: 3px; background: #fff1cc; color: #36261b; }
+  .map-tools { display: flex; gap: 16px; justify-content: space-between; margin: 10px 0 0; align-items: baseline; font-size: 13px; }
+  .toggles { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  input { accent-color: #e4c899; }
+  #caption { color: #c2c0ad; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>이세계 클래스 세계지도</h1>
+    <nav id="themes" aria-label="지도 테마"></nav>
+  </header>
+  <figure>
+    <div class="viewport">
+      <div id="map-frame" class="map-frame">
+        <img id="map" alt="">
+        <canvas id="overlay" aria-hidden="true"></canvas>
+        <div id="names" class="names" hidden></div>
+      </div>
+    </div>
+    <div class="map-tools">
+      <div class="toggles">
+        <button id="reset-view" type="button" hidden>전체 지도</button>
+        <label id="boundary-toggle"><input type="checkbox" id="show-boundaries" checked> 이동 범위</label>
+        <label id="route-toggle"><input type="checkbox" id="show-routes"> 표시한 길</label>
+        <label><input type="checkbox" id="show-names"> 지역 이름</label>
+      </div>
+      <span id="caption" aria-live="polite"></span>
+    </div>
+  </figure>
+</main>
+<script src="RegionFeatures.js?v=western-layout"></script>
+<script src="Routes.js"></script>
+<script src="WalkableAreas.js"></script>
+<script>
+const themes = [
+  ["그림 지도", "Settlement_Contour_Western_Layout.png"],
+  ["언리얼 실측", null]
+];
+const nav = document.getElementById("themes");
+const frame = document.getElementById("map-frame");
+const map = document.getElementById("map");
+const caption = document.getElementById("caption");
+const names = document.getElementById("names");
+const showNames = document.getElementById("show-names");
+const overlay = document.getElementById("overlay");
+const showRoutes = document.getElementById("show-routes");
+const showBoundaries = document.getElementById("show-boundaries");
+const resetView = document.getElementById("reset-view");
+let isSurvey = false;
+let activeRegion = null;
+[overlay.width, overlay.height] = WORLD_ROUTES.canvas;
+
+function drawRoutes(ctx) {
+  ctx.strokeStyle = "#f1c57d";
+  ctx.lineWidth = 3.8;
+  ctx.setLineDash([9, 8]);
+  for (const [first, ...rest] of WORLD_ROUTES.paths) {
+    ctx.beginPath();
+    ctx.moveTo(...first);
+    rest.forEach(point => ctx.lineTo(...point));
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+
+function addRegionPath(ctx, polygon) {
+  const [[u, v], ...edges] = polygon;
+  ctx.moveTo(u * overlay.width, v * overlay.height);
+  for (const [x, y] of edges) ctx.lineTo(x * overlay.width, y * overlay.height);
+  ctx.closePath();
+}
+
+function drawOverlay() {
+  const ctx = overlay.getContext("2d");
+  ctx.clearRect(0, 0, overlay.width, overlay.height);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (isSurvey) {
+    if (showBoundaries.checked) {
+      for (const region of WORLD_WALKABLE.regions) {
+        if (!region.rings.length) continue;
+        ctx.beginPath();
+        region.rings.forEach(polygon => addRegionPath(ctx, polygon));
+        ctx.fillStyle = "rgba(174, 207, 163, 0.24)";
+        ctx.strokeStyle = "#d6e6b2";
+        ctx.lineWidth = 2.8;
+        ctx.fill("evenodd");
+        ctx.stroke();
+      }
+    }
+    if (showRoutes.checked) drawRoutes(ctx);
+    return;
+  }
+
+  if (activeRegion) {
+    ctx.beginPath();
+    ctx.rect(0, 0, overlay.width, overlay.height);
+    addRegionPath(ctx, activeRegion.area_uv);
+    ctx.fillStyle = "rgba(42, 30, 21, 0.68)";
+    ctx.fill("evenodd");
+    ctx.beginPath();
+    addRegionPath(ctx, activeRegion.area_uv);
+    ctx.strokeStyle = "#63472e";
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+  }
+}
+
+function refreshNames() { names.hidden = isSurvey || !!activeRegion || !showNames.checked; }
+
+function focusRegion(region) {
+  activeRegion = region;
+  resetView.hidden = !region;
+  if (region) {
+    const columns = region.area_uv.map(([u]) => u);
+    const rows = region.area_uv.map(([, v]) => v);
+    const left = Math.min(...columns), right = Math.max(...columns);
+    const top = Math.min(...rows), bottom = Math.max(...rows);
+    const zoom = Math.min(4.2, 0.84 / Math.max(right - left, bottom - top));
+    const x = 50 - (left + right) * 50 * zoom;
+    const y = 50 - (top + bottom) * 50 * zoom;
+    frame.style.transform = `translate(${x}%, ${y}%) scale(${zoom})`;
+    caption.textContent = `${region.name} · ${region.characteristic}`;
+  } else {
+    frame.style.transform = "";
+    caption.textContent = isSurvey ? "지면 충돌과 경사 표본으로 확인한 경계" : "지역을 클릭하면 확대됩니다";
+  }
+  refreshNames();
+  drawOverlay();
+}
+
+function containsPoint(region, x, y) {
+  const {area_uv: polygon} = region;
+  let inside = false;
+  for (let i = 0, previous = polygon.length - 1; i < polygon.length; previous = i++) {
+    const [ax, ay] = polygon[previous];
+    const [bx, by] = polygon[i];
+    if ((ay > y) !== (by > y) && x < ax + (bx - ax) * (y - ay) / (by - ay)) inside = !inside;
+  }
+  return inside;
+}
+
+function show(index) {
+  const [name, source] = themes[index];
+  isSurvey = source === null;
+  map.hidden = isSurvey;
+  if (source) map.src = source;
+  else map.removeAttribute("src");
+  map.alt = `L_NewOpenWorld ${name}`;
+  frame.toggleAttribute("data-interactive", !isSurvey);
+  showNames.disabled = isSurvey;
+  document.getElementById("boundary-toggle").hidden = !isSurvey;
+  document.getElementById("route-toggle").hidden = !isSurvey;
+  focusRegion(null);
+  [...nav.children].forEach((button, n) => {
+    button.setAttribute("aria-pressed", String(index === n));
+  });
+}
+themes.forEach(([name], index) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = name;
+  button.addEventListener("click", () => show(index));
+  nav.append(button);
+});
+REGION_FEATURES.forEach(region => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = region.name;
+  button.style.left = `${region.feature_uv[0] * 100}%`;
+  button.style.top = `${region.feature_uv[1] * 100}%`;
+  button.title = region.characteristic;
+  button.addEventListener("click", event => { event.stopPropagation(); focusRegion(region); });
+  names.append(button);
+});
+frame.addEventListener("click", event => {
+  if (isSurvey || activeRegion) return;
+  const box = frame.getBoundingClientRect();
+  const x = (event.clientX - box.left) / box.width;
+  const y = (event.clientY - box.top) / box.height;
+  const region = REGION_FEATURES.find(candidate => containsPoint(candidate, x, y));
+  if (region) focusRegion(region);
+});
+resetView.addEventListener("click", () => focusRegion(null));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && activeRegion) focusRegion(null);
+});
+showNames.addEventListener("change", refreshNames);
+showBoundaries.addEventListener("change", drawOverlay);
+showRoutes.addEventListener("change", drawOverlay);
+show(0);
+</script>
+</body>
+</html>

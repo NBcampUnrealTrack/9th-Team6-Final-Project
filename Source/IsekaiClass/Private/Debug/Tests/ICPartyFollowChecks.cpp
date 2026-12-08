@@ -26,7 +26,9 @@
 #include "AI/ICAIController.h"
 #include "Time/ICTimeSubsystem.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Enemy/Character/ICEnemyBase.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "NavigationSystem.h"
 #include "BehaviorTree/BehaviorTree.h"
@@ -67,6 +69,49 @@ struct FSession
         Player->ReleaseForLoad();GI->Shutdown();World->DestroyWorld(false);
     }
 };
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICCompanionCameraCollisionCheck,"IC.PartyFollow.CameraCollision",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICCompanionCameraCollisionCheck::RunTest(const FString&)
+{
+    ICPartyFollowChecks::FSession Session;
+    auto* Arm = Session.Player->FindComponentByClass<USpringArmComponent>();
+    if (!TestNotNull(TEXT("The player uses a spring arm"), Arm)) return false;
+
+    Session.Player->SetActorLocation(FVector(8000,8000,1000));
+    Session.Player->SetActorRotation(FRotator::ZeroRotator);
+    Arm->bUsePawnControlRotation = false;
+    Arm->SetRelativeRotation(FRotator::ZeroRotator);
+    Arm->SocketOffset = FVector::ZeroVector;
+    Arm->TargetOffset = FVector::ZeroVector;
+    Arm->TargetArmLength = 400.f;
+    const FVector Origin = Arm->GetComponentLocation();
+
+    auto* Companion = Session.Companions[0];
+    Companion->SetActorLocation(Origin - FVector(150,0,0));
+    Companion->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera,ECR_Block);
+    const auto CameraDistance = [Arm,Origin]()
+    {
+        for (int32 Tick = 0; Tick < 16; ++Tick)
+            Arm->TickComponent(.1f, LEVELTICK_All, nullptr);
+        return FVector::Distance(Arm->GetSocketTransform(USpringArmComponent::SocketName).GetLocation(),Origin);
+    };
+    TestTrue(TEXT("The camera passes through a current companion"), CameraDistance() > 395.f);
+
+    auto* Wall = Session.World->SpawnActor<AActor>();
+    auto* Box = NewObject<UBoxComponent>(Wall);
+    Wall->SetRootComponent(Box);
+    Box->SetBoxExtent(FVector(10,100,100));
+    Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Box->SetCollisionResponseToChannel(ECC_Camera,ECR_Block);
+    Box->RegisterComponent();
+    Wall->SetActorLocation(Origin - FVector(250,0,0));
+    const double WallDistance = CameraDistance();
+    TestTrue(TEXT("A wall behind the companion still retracts the camera"), WallDistance > 180.f && WallDistance < 250.f);
+
+    TestTrue(TEXT("The companion can be dismissed"), Session.State->SetPartySlot(Companion->GetCharacterID(),INDEX_NONE));
+    TestTrue(TEXT("The dismissed NPC resumes its original camera collision"), CameraDistance() < 150.f);
+    return !HasAnyErrors();
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICCompanionSprintCheck,"IC.PartyFollow.CompanionSprint",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)

@@ -25,11 +25,18 @@ struct ISEKAICLASS_API FICStatusEffectRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Stacking") EICStackingPolicy StackingPolicy = EICStackingPolicy::KeepStrongerRefreshDuration;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Stacking", meta=(ClampMin="1")) int32 MaximumStacks = 1;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Modifiers") TArray<FICStatModifier> StatModifiers;
+    /** Applied after gear, synergy, and ordinary stat caps. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Modifiers") TMap<EICStat,double> FinalStatMultipliers;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Modifiers", meta=(ClampMin="1")) double RewardGoldMultiplier = 1.0;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Effect") bool bPlayerOnly = false;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Modifiers", meta=(ClampMin="0")) double DamageDealtMultiplier = 1.0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Modifiers", meta=(ClampMin="0")) double DamageReceivedMultiplier = 1.0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Modifiers", meta=(ClampMin="0")) double HealingReceivedMultiplier = 1.0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Periodic") EICDamageType PeriodicDamageType = EICDamageType::Physical;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Periodic") FICCombatMagnitude PeriodicMagnitude;
+    // Optional damage based on the affected character's maximum HP per tick.
+    // Zero preserves the source-stat based behaviour of existing effects.
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Periodic", meta=(ClampMin="0", ClampMax="1")) double PeriodicTargetMaxHPRatio = 0.0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Periodic") bool bPeriodicCanCritical = false;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Periodic") bool bPeriodicCanBeGuarded = false;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Periodic") bool bPeriodicCanBeAutoDodged = false;
@@ -47,4 +54,20 @@ struct ISEKAICLASS_API FICStatusEffectRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Effect") FGameplayTag CustomExecutionTag;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") FICCombatPresentation Presentation;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation", meta=(ClampMin="0")) double ExpiryWarningPlaySeconds = 5.0;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") TMap<FName,double> MasteryXPBonus;
+    /** Consumed atomically by the next successful matching life action. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") FName LifeActionTrack;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double LifeSPDiscountRatio = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double LifeSPDiscountCap = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double LifeDurationMultiplier = 1;
+    /** Persistent skill bonuses: best value wins; never multiplied across skills. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") TMap<FName,double> LifeDurationMultipliers;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") TMap<FName,double> LifeQualityUpgradeChances;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") TMap<FName,double> LifeExtraYieldChances;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") TMap<FName,double> LifeRareYieldBonus;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double FoodDurationMultiplier = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double FoodPotencyMultiplier = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double ShopSellMultiplier = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double ShopBuyMultiplier = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life") double LootChanceMultiplier = 1;
 };

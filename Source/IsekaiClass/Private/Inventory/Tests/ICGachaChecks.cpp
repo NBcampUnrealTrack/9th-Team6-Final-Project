@@ -23,15 +23,15 @@ bool FICGachaCheck::RunTest(const FString&)
     if(!TestNotNull(TEXT("Actual gacha DT is registered"),Rule)){GI->Shutdown();World->DestroyWorld(false);return false;}
     TestEqual(TEXT("Draw costs 1000G by default"),Rule->CostGold,1000);TestEqual(TEXT("Two independently weighted groups"),Rule->Pools.Num(),2);
     TestEqual(TEXT("Gathering pool has weight 50"),Rule->Pools[0].Weight,50.);TestEqual(TEXT("Book pool has weight 50"),Rule->Pools[1].Weight,50.);
-    TestEqual(TEXT("Ten gathering items"),Rule->Pools[0].Items.Num(),10);TestEqual(TEXT("Fifteen usable elixirs"),Rule->Pools[1].Items.Num(),15);
-    TestEqual(TEXT("Growth rewards use the elixir pool"),Rule->Pools[1].PoolID,FName(TEXT("GROWTH_ELIXIR")));
+    TestEqual(TEXT("Ten gathering items"),Rule->Pools[0].Items.Num(),10);TestEqual(TEXT("Fifteen usable growth books"),Rule->Pools[1].Items.Num(),15);
+    TestEqual(TEXT("Legacy pool identifier remains save-compatible"),Rule->Pools[1].PoolID,FName(TEXT("GROWTH_ELIXIR")));
     for(const auto& Prize:Rule->Pools[1].Items)
     {
-        const auto* Elixir=D->Find<FICItemRow>(Prize.ItemID,R);
-        if(!TestNotNull(TEXT("Every elixir prize resolves"),Elixir))continue;
-        TestTrue(TEXT("Elixir category and use effect match"),Elixir->Category==EPlayerItemCategory::Elixir&&Elixir->UseEffect==EICItemEffect::GrowthElixir);
-        TestTrue(TEXT("Elixirs use potion icons"),Elixir->Icon.ToSoftObjectPath().ToString().Contains(TEXT("Potion")));
-        TestTrue(TEXT("Runtime item labels are elixirs"),Elixir->DisplayName.ToString().Contains(TEXT("엘릭서")));
+        const auto* Book=D->Find<FICItemRow>(Prize.ItemID,R);
+        if(!TestNotNull(TEXT("Every growth book prize resolves"),Book))continue;
+        TestTrue(TEXT("Book category and effect match"),Book->Category==EPlayerItemCategory::GrowthBook&&Book->UseEffect==EICItemEffect::GrowthBook);
+        TestTrue(TEXT("Books have authored scroll icons"),Book->Icon.ToSoftObjectPath().ToString().Contains(TEXT("Scroll")));
+        TestTrue(TEXT("Growth rewards resolve canonical book IDs"),Prize.ItemID.ToString().StartsWith(TEXT("ITM_GROWTH_")));
     }
     FICWorldState Initial;Initial.bPlayerCreated=true;Initial.PlayerName=TEXT("뽑기 검증");Initial.FirstSkill=TEXT("SKL_NPC_R01_002");Initial.Gold=10000;
     FICCharacterState Player;Player.CharacterId=UICWorldStateSubsystem::PlayerId();Player.Kind=EICCharacterKind::Player;Initial.Characters.Add(Player.CharacterId,Player);
@@ -44,7 +44,7 @@ bool FICGachaCheck::RunTest(const FString&)
         TestEqual(TEXT("Space available result goes to bag"),Result.ReceivedCount,1);
         const FString ID=Result.Prize.ItemID.ToString();
         if(ID.StartsWith(TEXT("ITM_R01_PLANT_")))++Gathering;
-        else if(ID.StartsWith(TEXT("ITM_ELIXIR_"))){++Books;const auto* Book=D->Find<FICItemRow>(Result.Prize.ItemID,R);if(Book)Attributes.Add(Book->GrowthStat);}
+        else if(ID.StartsWith(TEXT("ITM_GROWTH_"))){++Books;const auto* Book=D->Find<FICItemRow>(Result.Prize.ItemID,R);if(Book)Attributes.Add(Book->GrowthStat);}
         else AddError(TEXT("Draw returned an item outside authored pools"));
     }
     TestTrue(TEXT("Both pools receive draws around the configured half share"),Gathering>80&&Gathering<176&&Books>80&&Books<176);
@@ -57,11 +57,11 @@ bool FICGachaCheck::RunTest(const FString&)
     Changed.Pools[1].Weight=0;Next=Initial;TestFalse(TEXT("All disabled pools reject safely"),FICGachaService::PrepareDraw(Next,Changed,D,Random,FVector::ZeroVector,0,Draw));TestEqual(TEXT("Bad configuration never charges"),Next.Gold,10000);
 
     auto* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
-    TArray<FName> ItemIDs;D->GetDefinitionIDs(EICDefinitionType::Item,ItemIDs);
-    for(FName ID:ItemIDs){const auto* Item=D->Find<FICItemRow>(ID,R);TestTrue(TEXT("Current item drops default to cubes"),Item&&Item->WorldMesh.LoadSynchronous()==Cube);}
     FICDropState Record;Record.ID=FGuid::NewGuid();FPlayerItemInstance Prize;Prize.ItemID=TEXT("ITM_R01_PLANT_01");Prize.Count=1;Prize.InstanceID=FGuid::NewGuid();Record.Contents.Add(Prize);
-    auto* Drop=World->SpawnActor<AICDroppedItem>();Drop->Initialize(Record);TestEqual(TEXT("Actual dropped actor displays the cube"),Drop->Mesh->GetStaticMesh().Get(),Cube);
     auto* Definition=const_cast<FICItemRow*>(D->Find<FICItemRow>(Prize.ItemID,R));
+    auto* Drop=World->SpawnActor<AICDroppedItem>();Drop->Initialize(Record);
+    auto* AuthoredMesh=Definition->WorldMesh.LoadSynchronous();
+    TestEqual(TEXT("A drop uses its authored mesh or cube fallback"),Drop->Mesh->GetStaticMesh().Get(),AuthoredMesh?AuthoredMesh:Cube);
     {
         TGuardValue<TSoftObjectPtr<UStaticMesh>> Shape(Definition->WorldMesh,TSoftObjectPtr<UStaticMesh>(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"))));
         TGuardValue<FVector> Scale(Definition->WorldMeshScale,FVector(.6,.7,.8));Drop->Initialize(Record);

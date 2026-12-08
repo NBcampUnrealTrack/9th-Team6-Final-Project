@@ -3,7 +3,7 @@
 #include "GameFramework/CheatManager.h"
 #include "ICDebugCheatManager.generated.h"
 
-UCLASS()
+UCLASS() 
 class ISEKAICLASS_API UICDebugCheatManager : public UCheatManager
 {
     GENERATED_BODY()
@@ -26,6 +26,8 @@ public:
     /** Increase a registered NPC's current affinity, capped at five hearts (500). */
     UFUNCTION(Exec) void ICAddAffinity(FName NpcId, int32 Amount);
     UFUNCTION(Exec) void ICTeleport(float X, float Y, float Z);
+    /** 세바로그 보스 검증 맵(L_OpenWorld_BossValidation)을 열거나, 그 맵 안에서는 보스룸 입구 앞으로 이동한다. */
+    UFUNCTION(Exec) void ICBossEntrance();
     UFUNCTION(Exec) void ICCompleteActiveQuests();
     UFUNCTION(Exec) void ICInteractNearestNPC();
     UFUNCTION(Exec) void ICEndNPCInteraction();

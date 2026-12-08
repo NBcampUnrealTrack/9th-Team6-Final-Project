@@ -87,6 +87,8 @@ bool FICStateRoundTripCheck::RunTest(const FString& Parameters)
     FICContainerOwnershipState Ownership;Ownership.OwnerCharacterID=Player.CharacterId;Ownership.bPlayerOwned=true;Ownership.HomeID=TEXT("HOME_TEST");S.ContainerOwnership.Add(TEXT("PlayerHome"),Ownership);
     FICStorageInstallationState Storage;Storage.HomeID=Ownership.HomeID;Storage.ContainerID=TEXT("PlayerHome");Storage.ProductionID=TEXT("PRD_STORAGE");S.StorageInstallations.Add(TEXT("ANC_STORAGE"),Storage);
     S.DiscoveredRegionIDs.Add(TEXT("REG_R08"));S.UnlockedRecipeIDs.Add(TEXT("RCP_TEST"));S.Flags.Add(TEXT("FLAG_TEST"),true);
+    S.Codex.TalkedNPCs.Add(TEXT("NPC_R01_002"));
+    S.Codex.PreferredGifts.FindOrAdd(TEXT("NPC_R01_002")).Items.Add(TEXT("ITM_NEW_CROP_R01_03"));
     FICQuestState Quest;Quest.bAccepted=true;Quest.bCompleted=true;Quest.bRewardClaimed=true;Quest.RewardTransactionID=FGuid::NewGuid();Quest.CompletionCount=1;Quest.Objectives.Add(TEXT("OBJ_TEST"),2);S.Quests.Add(TEXT("QST_TEST"),Quest);S.CompletedTransactionIDs.Add(Quest.RewardTransactionID);
     S.ProcessedEventIDs.Add(FGuid::NewGuid());Save->Preview.ThumbnailPNG={1,2,3};
     TArray<uint8> Bytes;TestTrue(TEXT("Encode durable schema"),UICSaveGame::EncodeForFile(Save,Bytes));
@@ -97,6 +99,9 @@ bool FICStateRoundTripCheck::RunTest(const FString& Parameters)
     TestEqual(TEXT("Cooldown deadline"),RestoredPlayer.Combat.SkillReadyAtPlaySecond.FindRef(TEXT("SKL_TEST")),350.0);
     TestTrue(TEXT("Quest reward receipt"),Restored.CompletedTransactionIDs.Contains(Quest.RewardTransactionID));
     TestTrue(TEXT("Unlocks and flags"),Restored.UnlockedRecipeIDs.Contains(TEXT("RCP_TEST"))&&Restored.Flags.FindRef(TEXT("FLAG_TEST")));
+    TestTrue(TEXT("Talked NPC is restored"),Restored.Codex.TalkedNPCs.Contains(TEXT("NPC_R01_002")));
+    const auto* KnownGifts=Restored.Codex.PreferredGifts.Find(TEXT("NPC_R01_002"));
+    TestTrue(TEXT("Only the gifted preference is restored"),KnownGifts&&KnownGifts->Items.Num()==1&&KnownGifts->Items.Contains(TEXT("ITM_NEW_CROP_R01_03")));
     TestEqual(TEXT("Crop growth deadline"),Restored.Crops.FindChecked(TEXT("ANC_CROP")).HarvestableAtGameMinute,1000.0);
     TestEqual(TEXT("Resource PlayClock deadline"),Restored.ResourcePoints.FindChecked(TEXT("ANC_RESOURCE")).ReadyAtPlaySecond,500.0);
     TestTrue(TEXT("Spawn progress"),Restored.SpawnSlots.FindChecked(TEXT("SPN_TEST_0")).bDefeated);
@@ -234,6 +239,40 @@ bool FICElixirSaveMigrationCheck::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICFixedBagMigrationCheck,"IC.WorldState.FixedBagMigration",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICFixedBagMigrationCheck::RunTest(const FString&)
+{
+    auto* State = NewObject<UICWorldStateSubsystem>(NewObject<UGameInstance>());
+    auto Legacy = PlayerWorld();
+    Legacy.Inventory.Bag.Slots.SetNum(60);
+    FICProductionJobState Job;
+    Job.JobID = FGuid::NewGuid();
+    Job.OwnerCharacterID = UICWorldStateSubsystem::PlayerId();
+    Job.ProductionID = TEXT("PRD_TEST");
+    Job.WorkAnchorID = TEXT("ANC_WORK");
+    for (int32 Index = 0; Index < 45; ++Index)
+    {
+        auto& Item = Legacy.Inventory.Bag.Slots[Index];
+        Item.ItemID = TEXT("ITM_R01_PLANT_01");
+        Item.InstanceID = FGuid::NewGuid();
+        Item.Count = 1;
+        FICMaterialReservationState& Material = Job.Materials.AddDefaulted_GetRef();
+        Material.ItemID = Item.ItemID;
+        Material.ItemInstanceID = Item.InstanceID;
+    }
+    Legacy.ProductionJobs.Add(Job.JobID, Job);
+    if (!TestTrue(TEXT("An old bag with more than forty reserved stacks loads"), State->RestoreState(Legacy))) return false;
+    const auto Saved = State->ExportState();
+    TestEqual(TEXT("The active bag has forty slots"), Saved.Inventory.Bag.Slots.Num(), 40);
+    const auto* Overflow = Saved.Inventory.Storage.Find(TEXT("PlayerBagOverflow_1"));
+    if (!TestNotNull(TEXT("Overflow is stored in a recoverable page"), Overflow)) return false;
+    TestEqual(TEXT("The first overflow stack keeps its reserved instance"), Overflow->Slots[0].InstanceID,
+        Legacy.Inventory.Bag.Slots[40].InstanceID);
+    TestTrue(TEXT("Production still has all reserved materials"), UICWorldStateSubsystem::ValidateState(Saved));
+    return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICSchemaInvariantCheck,"IC.WorldState.SchemaInvariants",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICSchemaInvariantCheck::RunTest(const FString& Parameters)
 {
@@ -241,7 +280,14 @@ bool FICSchemaInvariantCheck::RunTest(const FString& Parameters)
     FICWorldState S=PlayerWorld();TestTrue(TEXT("Initial character/resources unchanged"),UICWorldStateSubsystem::ValidateState(S));
     TestEqual(TEXT("Storage capacity forty"),S.Inventory.Storage.FindChecked(TEXT("PlayerHome")).Slots.Num(),40);
     TestTrue(TEXT("R08 NPC ID allowed"),UICWorldStateSubsystem::IsCharacterIdValid(TEXT("NPC_R08_001")));
-    TestFalse(TEXT("R09 NPC ID rejected"),UICWorldStateSubsystem::IsCharacterIdValid(TEXT("NPC_R09_001")));
+    for (int32 Region=1; Region<=17; ++Region)
+        TestTrue(TEXT("Every authored region supports fresh resident IDs"),UICWorldStateSubsystem::IsCharacterIdValid(
+            FName(*FString::Printf(TEXT("NPC_R%02d_201"),Region))));
+    TestFalse(TEXT("Unknown R18 is rejected; epilogue residents belong to R05"),UICWorldStateSubsystem::IsCharacterIdValid(TEXT("NPC_R18_001")));
+    TestFalse(TEXT("Zero serial is rejected"),UICWorldStateSubsystem::IsCharacterIdValid(TEXT("NPC_R05_000")));
+    FICCharacterState Fresh;Fresh.CharacterId=TEXT("NPC_R14_201");Fresh.Kind=EICCharacterKind::Recruitable;
+    auto WithFresh=S;WithFresh.Characters.Add(Fresh.CharacterId,Fresh);
+    TestTrue(TEXT("An ID suffix no longer overrides its explicit recruitable role"),UICWorldStateSubsystem::ValidateState(WithFresh));
     auto Bad=S;Bad.Characters.FindChecked(UICWorldStateSubsystem::PlayerId()).SPDrainElapsedPlaySeconds=10;
     TestFalse(TEXT("Invalid SP partial interval rejected"),UICWorldStateSubsystem::ValidateState(Bad));
     Bad=S;Bad.CompletedTransactionIDs.Add(FGuid());TestFalse(TEXT("Invalid receipt rejected"),UICWorldStateSubsystem::ValidateState(Bad));

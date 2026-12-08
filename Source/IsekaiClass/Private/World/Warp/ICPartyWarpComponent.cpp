@@ -1,15 +1,67 @@
 #include "World/Warp/ICPartyWarpComponent.h"
 
+#include "Components/CapsuleComponent.h"
+#include "Quest/ICFinalTrial.h"
 #include "Character/Base/ICCharacterBase.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Data/Rows/World/ICWarpRow.h"
 #include "Debug/ICLog.h"
 #include "Engine/GameInstance.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/Character/ICPlayerCharacter.h"
+#include "Quest/ICQuestSubsystem.h"
+#include "UI/Framework/ICText.h"
 #include "World/Spawn/ICSpawnSubsystem.h"
+#include "World/ICAtlasCatalog.h"
+#include "World/Warp/ICWarpStone.h"
 #include "World/State/ICStateParticipant.h"
 #include "World/State/ICWorldStateSubsystem.h"
+#include "World/Streaming/ICDestinationStreaming.h"
+
+namespace
+{
+const AICWarpStone* FindAtlasStone(UWorld& World, FName WarpID)
+{
+    const AICWarpStone* Found = nullptr;
+    for (TActorIterator<AICWarpStone> It(&World); It; ++It)
+        if (!It->AtlasRegionID.IsNone() && It->GetEffectiveWarpID() == WarpID)
+        {
+            if (Found) return nullptr;
+            Found = *It;
+        }
+    return Found;
+}
+
+bool ResolveArrival(const AICPlayerCharacter& Player, const FICWarpRow& Destination, FTransform& Arrival, bool bRequireGround = true)
+{
+    UWorld* World = Player.GetWorld();
+    if (!World) return false;
+    if (!ICAtlas::RegionForWarp(Destination.ID))
+    {
+        const auto* Spawns = World->GetSubsystem<UICSpawnSubsystem>();
+        return Spawns && Spawns->ResolveLoadedAnchor(Destination.ArrivalAnchorID, Arrival);
+    }
+
+    const auto* Stone = FindAtlasStone(*World, Destination.ID);
+    if (!Stone || !Stone->ArrivalPoint) return false;
+    const FVector At = Stone->ArrivalPoint->GetComponentLocation();
+    if (!bRequireGround)
+    {
+        Arrival = FTransform(Stone->ArrivalPoint->GetComponentRotation(), At);
+        return true;
+    }
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(AtlasWarpGround), false, &Player);
+    Query.AddIgnoredActor(Stone);
+    FHitResult Hit;
+    const FCollisionObjectQueryParams GroundObjects(ECC_WorldStatic);
+    if (!World->LineTraceSingleByObjectType(Hit, At + FVector(0, 0, 100), At - FVector(0, 0, 350), GroundObjects, Query) ||
+        Hit.ImpactNormal.Z < .65) return false;
+    Arrival = FTransform(Stone->ArrivalPoint->GetComponentRotation(), Hit.ImpactPoint +
+        FVector(0, 0, Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 3));
+    return true;
+}
+}
 
 UICPartyWarpComponent::UICPartyWarpComponent()
 {
@@ -32,6 +84,14 @@ bool UICPartyWarpComponent::ResolveWarp(FName WarpID, FICWarpRow& OutWarp, FStri
 {
     OutReason.Empty();
     if (WarpID.IsNone()) { OutReason = TEXT("워프 ID가 없습니다."); return false; }
+
+    if (const auto* Region = ICAtlas::RegionForWarp(WarpID))
+    {
+        OutWarp = FICWarpRow();
+        OutWarp.ID = WarpID;
+        OutWarp.RegionID = Region->RegionID;
+        return true;
+    }
 
     const AICPlayerCharacter* Player = GetPlayerCharacter();
     UGameInstance* GameInstance = Player ? Player->GetGameInstance() : nullptr;
@@ -75,6 +135,15 @@ bool UICPartyWarpComponent::UnlockWarp(FName WarpID, FVector StoneLocation, FStr
     }
 
     FICWorldState Next = State->ExportState();
+    if (const auto* Region = ICAtlas::RegionForWarp(WarpID))
+    {
+        if (!FindAtlasStone(*Player->GetWorld(), WarpID))
+        {
+            OutReason = TEXT("이 지역의 포탈 배치가 없거나 동일한 지역 ID가 두 번 배치되었습니다.");
+            return false;
+        }
+        Next.DiscoveredRegionIDs.Add(Region->RegionID);
+    }
     Next.UnlockedWarps.Add(Warp.ID);
     if (!State->ApplyWorldProgress(Next)) { OutReason = TEXT("워프게이트 해금 상태를 저장하지 못했습니다."); return false; }
     UE_LOG(LogICWorldState, Log, TEXT("[Warp.Unlocked] Warp=%s"), *Warp.ID.ToString());
@@ -92,6 +161,17 @@ bool UICPartyWarpComponent::IsWarpUnlocked(FName WarpID) const
 
 bool UICPartyWarpComponent::CanWarp(FName DestinationWarpID, int32 CostGold, FString& OutReason) const
 {
+    if (GetWorld() && GetWorld()->GetGameInstance())
+    if (auto* Trial = GetWorld()->GetGameInstance()->GetSubsystem<UICFinalTrialSubsystem>(); Trial && Trial->IsSaveForbidden())
+    { OutReason = ICText::Get(TEXT("FinalTrialNoSave")).ToString(); return false; }
+    const auto* Carrier = GetPlayerCharacter();
+    const auto* Instance = Carrier ? Carrier->GetGameInstance() : nullptr;
+    const auto* Quests = Instance ? Instance->GetSubsystem<UICQuestSubsystem>() : nullptr;
+    if (Quests && !Quests->GetActiveTradeQuest().IsNone())
+    {
+        OutReason = ICText::Get(TEXT("Trade_PortalsLocked")).ToString();
+        return false;
+    }
     if (CostGold < 0) { OutReason = TEXT("워프 비용은 0 이상이어야 합니다."); return false; }
     FICWarpRow Destination;
     if (!ResolveWarp(DestinationWarpID, Destination, OutReason)) return false;
@@ -101,9 +181,8 @@ bool UICPartyWarpComponent::CanWarp(FName DestinationWarpID, int32 CostGold, FSt
     if (!State || State->ExportState().Gold < CostGold) { OutReason = TEXT("골드가 부족합니다."); return false; }
 
     const AICPlayerCharacter* Player = GetPlayerCharacter();
-    const UICSpawnSubsystem* Spawns = Player ? Player->GetWorld()->GetSubsystem<UICSpawnSubsystem>() : nullptr;
     FTransform ArrivalTransform;
-    if (!Spawns || !Spawns->ResolveLoadedAnchor(Destination.ArrivalAnchorID, ArrivalTransform))
+    if (!Player || !ResolveArrival(*Player, Destination, ArrivalTransform, !GetWorld()->IsPartitionedWorld()))
     {
         OutReason = TEXT("워프 도착 지점이 현재 맵에 준비되지 않았습니다.");
         return false;
@@ -112,6 +191,16 @@ bool UICPartyWarpComponent::CanWarp(FName DestinationWarpID, int32 CostGold, FSt
 }
 
 bool UICPartyWarpComponent::WarpParty(FName DestinationWarpID, int32 CostGold, FString& OutReason)
+{
+    return WarpPartyInternal(DestinationWarpID, CostGold, OutReason, false);
+}
+
+bool UICPartyWarpComponent::RecoverToHome(FString& OutReason)
+{
+    return WarpPartyInternal(TEXT("WRP_OW_01_HOME"), 0, OutReason, true);
+}
+
+bool UICPartyWarpComponent::WarpPartyInternal(FName DestinationWarpID, int32 CostGold, FString& OutReason, bool bRecoveringHome)
 {
     if (!CanWarp(DestinationWarpID, CostGold, OutReason)) return false;
 
@@ -122,10 +211,34 @@ bool UICPartyWarpComponent::WarpParty(FName DestinationWarpID, int32 CostGold, F
     UICWorldStateSubsystem* State = GetWorldState();
     UICSpawnSubsystem* Spawns = Player ? Player->GetWorld()->GetSubsystem<UICSpawnSubsystem>() : nullptr;
     FTransform ArrivalTransform;
-    if (!Player || !State || !Spawns || !Spawns->ResolveLoadedAnchor(Destination.ArrivalAnchorID, ArrivalTransform))
+    if (!Player || !ResolveArrival(*Player, Destination, ArrivalTransform, !GetWorld()->IsPartitionedWorld())) return false;
+    FICDestinationStreaming DestinationCells(GetWorld(), ArrivalTransform.GetLocation());
+    if (!DestinationCells.Load())
+    {
+        OutReason = TEXT("워프 도착 지점이 현재 맵에 준비되지 않았습니다.");
+        return false;
+    }
+    if (!Player || !State || !Spawns || !ResolveArrival(*Player, Destination, ArrivalTransform))
     {
         OutReason = TEXT("워프 도착 지점을 준비할 수 없습니다.");
         return false;
+    }
+    if (bRecoveringHome)
+    {
+        const FVector At = ArrivalTransform.GetLocation();
+        const auto* Capsule = Player->GetCapsuleComponent();
+        const float HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
+        FHitResult Ground;
+        const FCollisionQueryParams Query(SCENE_QUERY_STAT(UnstuckHomeGround), false, Player);
+        const FCollisionObjectQueryParams GroundObjects(ECC_WorldStatic);
+        if (!Player->GetWorld()->LineTraceSingleByObjectType(Ground, At, At - FVector(0, 0, HalfHeight + 120), GroundObjects, Query) ||
+            !Player->GetCharacterMovement()->IsWalkable(Ground))
+        {
+            OutReason = TEXT("The home arrival anchor has no walkable ground.");
+            return false;
+        }
+        const float Clearance = Capsule->GetScaledCapsuleRadius() * (1.f / Ground.ImpactNormal.Z - 1.f) + 3.f;
+        ArrivalTransform.SetLocation(Ground.ImpactPoint + FVector(0, 0, HalfHeight + Clearance));
     }
 
     const FICWorldState Snapshot = State->ExportState();
@@ -149,6 +262,7 @@ bool UICPartyWarpComponent::WarpParty(FName DestinationWarpID, int32 CostGold, F
         const FTransform CompanionBefore = Companion ? FTransform(Companion->GetActorRotation(), Companion->GetActorLocation()) : FTransform::Identity;
         if (!Companion || !Spawns->FindSafePartyPlacement(Pair.Key, Placement) || !Companion->TeleportTo(Placement.GetLocation(), Placement.Rotator()))
         {
+            if (bRecoveringHome) continue;
             for (const FMovedCompanion& Moved : MovedCompanions)
                 if (IsValid(Moved.Character)) Moved.Character->TeleportTo(Moved.Before.GetLocation(), Moved.Before.Rotator());
             Player->TeleportTo(PlayerBefore.GetLocation(), PlayerBefore.Rotator());
@@ -159,7 +273,7 @@ bool UICPartyWarpComponent::WarpParty(FName DestinationWarpID, int32 CostGold, F
         MovedCompanions.Add({Companion, CompanionBefore});
     }
 
-    // Positions are persisted only after every actor reached the destination.
+    // Record the destination after actors have been placed.
     if (!State->SetPlayerTransform(Player->GetActorLocation(), Player->GetActorRotation()))
     {
         OutReason = TEXT("플레이어 위치를 저장하지 못했습니다.");
@@ -168,7 +282,7 @@ bool UICPartyWarpComponent::WarpParty(FName DestinationWarpID, int32 CostGold, F
     for (const FMovedCompanion& Moved : MovedCompanions)
         if (IsValid(Moved.Character)) IICStateParticipant::Execute_FlushToWorldState(Moved.Character, State);
 
-    if (!State->SetPlayerGold(Snapshot.Gold - CostGold))
+    if (!bRecoveringHome && !State->SetPlayerGold(Snapshot.Gold - CostGold))
     {
         OutReason = TEXT("워프 비용을 처리하지 못했습니다.");
         return false;

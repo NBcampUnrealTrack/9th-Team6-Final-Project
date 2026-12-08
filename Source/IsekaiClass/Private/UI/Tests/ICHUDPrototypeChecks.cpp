@@ -16,6 +16,7 @@
 #include "UI/Quest/ICQuestTrackerWidget.h"
 #include "UI/Map/ICMapWidget.h"
 #include "UI/Map/ICMapPlayerMarkerShape.h"
+#include "UI/Map/ICMapTextureImage.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -58,8 +59,8 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
     if (TestNotNull(TEXT("HUD contains a separate menu WBP"), Menu))
     {
         auto* Pages = Cast<UWidgetSwitcher>(Menu->GetWidgetFromName(TEXT("MenuPages")));
-        const FName ExpectedTabs[] = {TEXT("Party"), TEXT("Inventory"), TEXT("Quest"), TEXT("Codex"), TEXT("Settings")};
-        TestEqual(TEXT("Menu has exactly the requested five tabs"), UICGameMenuWidget::Tabs().Num(), 5);
+        const FName ExpectedTabs[] = {TEXT("Party"), TEXT("Inventory"), TEXT("Quest"), TEXT("Codex"), TEXT("NPC"), TEXT("Mastery"), TEXT("Settings")};
+        TestEqual(TEXT("Menu includes the separate NPC tab"), UICGameMenuWidget::Tabs().Num(), 7);
         TestEqual(TEXT("Each tab has a page"), Pages ? Pages->GetNumWidgets() : 0, UICGameMenuWidget::Tabs().Num());
         for (int32 Index = 0; Pages && Index < UICGameMenuWidget::Tabs().Num(); ++Index)
         {
@@ -162,7 +163,7 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
         }
         auto* Slot = Cast<UCanvasPanelSlot>(Status->Slot);
         TestTrue(TEXT("Player card is anchored at bottom left"), Slot && Slot->GetAnchors().Minimum == FVector2D(0, 1));
-        TestEqual(TEXT("Player card reserves room beside the portrait"), Slot ? Slot->GetSize().X : 0.0, 280.0);
+        TestEqual(TEXT("Player card reserves room beside the portrait"), Slot ? Slot->GetSize().X : 0.0, 445.0);
 
         auto* State = GI->GetSubsystem<UICWorldStateSubsystem>();
         auto* Definitions = GI->GetSubsystem<UICDefinitionSubsystem>();
@@ -276,6 +277,7 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
         Companions->ReleaseSlateResources(true);
     }
     auto* QuickSlots = HUD ? Cast<UICQuickSlotsWidget>(HUD->GetWidgetFromName(TEXT("HUD_QuickSlots"))) : nullptr;
+    TestNull(TEXT("Missing item definition has no HUD icon"),UICQuickSlotsWidget::ResolveHUDIcon(nullptr));
     if (TestNotNull(TEXT("Four-slot group has inventory binding code"), QuickSlots))
     {
         const auto QuickSlotSlate = QuickSlots->TakeWidget();
@@ -285,7 +287,7 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
         auto Card = [QuickSlots](int32 Index) { return CastChecked<UICQuickSlotWidget>(QuickSlots->GetWidgetFromName(FName(*FString::Printf(TEXT("QuickSlot%d"), Index + 1)))); };
         for (int32 Index = 0; Index < 4; ++Index)
         {
-            TestEqual(TEXT("Unregistered slot is visible as an empty frame"), Card(Index)->GetVisibility(), ESlateVisibility::HitTestInvisible);
+            TestEqual(TEXT("Unregistered slot is completely hidden"), Card(Index)->GetVisibility(), ESlateVisibility::Collapsed);
             TestNull(TEXT("Empty slot has no icon"), Card(Index)->Icon);
         }
 
@@ -322,7 +324,7 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
         Stack(4, IDs[0], 40); Stack(5, IDs[0], 3);
         Snapshot.Bag.Slots[5].bLocked = true;
         TestTrue(TEXT("Own items before registering quick slots"), State->CommitInventoryState(Snapshot));
-        TestEqual(TEXT("Unregistered owned item stays visible as an empty frame"), Card(0)->GetVisibility(), ESlateVisibility::HitTestInvisible);
+        TestEqual(TEXT("An unregistered owned item leaves its slot hidden"), Card(0)->GetVisibility(), ESlateVisibility::Collapsed);
         auto* Inventory = NewObject<UICInventoryComponent>(PC);
         Inventory->BindDefinitions(Definitions);
         Inventory->BindWorldState(State);
@@ -333,11 +335,32 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
             TestEqual(TEXT("Slot uses its registered ID"), Card(Index)->ItemID, IDs[Index]);
             TestEqual(TEXT("Slot count matches usable inventory quantity"), Card(Index)->Count, Count);
             TestEqual(TEXT("Slot shows its DT icon"), Card(Index)->Icon.Get(), Icons[Index]);
-            TestEqual(TEXT("Image brush follows the registered item"), CastChecked<UImage>(Card(Index)->GetWidgetFromName(TEXT("IMG_ItemIcon")))->GetBrush().GetResourceObject(), static_cast<UObject*>(Icons[Index]));
+            auto* Image = CastChecked<UImage>(Card(Index)->GetWidgetFromName(TEXT("IMG_ItemIcon")));
+            TestTrue(TEXT("HUD converts inventory artwork to a white alpha silhouette"), Image->GetDynamicMaterial()!=nullptr);
             TestEqual(TEXT("Visible count follows inventory"), CastChecked<UTextBlock>(Card(Index)->GetWidgetFromName(TEXT("TXT_Count")))->GetText().ToString(), FText::AsNumber(Count).ToString());
             TestEqual(TEXT("Occupied slot is visible"), Card(Index)->GetVisibility(), ESlateVisibility::HitTestInvisible);
+            const auto* KeyArt = Cast<UWidgetSwitcher>(Card(Index)->GetWidgetFromName(TEXT("QuickSlotKeyArt")));
+            if (TestNotNull(TEXT("Quick slot has a key badge switcher"), KeyArt))
+            {
+                const auto* Badge = Cast<UImage>(KeyArt->GetActiveWidget());
+                const FString Expected = FString::Printf(TEXT("T_IC_HUD_SlotKey%d"), Index + 1);
+                TestEqual(TEXT("Keyboard badge uses the correct number texture"),
+                    Badge ? GetNameSafe(Badge->GetBrush().GetResourceObject()) : FString(), Expected);
+            }
         };
         Check(0, Inventory->CountItem(IDs[0])); Check(1, 2); Check(2, 7);
+        auto* SeparateHUDIcon=NewObject<UTexture2D>(GI);
+        auto* FirstRow=Table->FindRow<FICItemRow>(IDs[0],TEXT("HUDTest"));
+        FirstRow->HUDIcon=SeparateHUDIcon;
+        QuickSlots->RefreshQuickSlots();
+        TestEqual(TEXT("A separate HUD icon appears for the same saved item ID"),Card(0)->Icon.Get(),SeparateHUDIcon);
+        TestEqual(TEXT("The HUD image uses the separate icon"),CastChecked<UImage>(Card(0)->GetWidgetFromName(TEXT("IMG_ItemIcon")))->GetBrush().GetResourceObject(),static_cast<UObject*>(SeparateHUDIcon));
+        TestEqual(TEXT("HUD icon does not replace the inventory icon"),FirstRow->Icon.Get(),Icons[0]);
+        TestEqual(TEXT("Choosing a HUD icon does not change the bound item ID"),Card(0)->ItemID,IDs[0]);
+        TestEqual(TEXT("Choosing a HUD icon does not change the owned quantity"),Card(0)->Count,Inventory->CountItem(IDs[0]));
+        FirstRow->HUDIcon.Reset();
+        QuickSlots->RefreshQuickSlots();
+        Check(0,Inventory->CountItem(IDs[0]));
         TestEqual(TEXT("Missing DT icon keeps a registered slot visible as an empty frame"), Card(3)->GetVisibility(), ESlateVisibility::HitTestInvisible);
         Table->FindRow<FICItemRow>(IDs[3], TEXT("HUDTest"))->Icon = Icons[3];
         QuickSlots->RefreshQuickSlots();
@@ -346,19 +369,19 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
         TestTrue(TEXT("Using an item updates HUD immediately"), Inventory->Consume(IDs[0], 1));
         Check(0, 99);
         TestTrue(TEXT("Consume remaining usable stacks"), Inventory->Consume(IDs[0], 99));
-        TestEqual(TEXT("Exhausted slot keeps its frame even with a locked stack remaining"), Card(0)->GetVisibility(), ESlateVisibility::HitTestInvisible);
+        TestEqual(TEXT("Exhausted slot hides even with a locked stack remaining"), Card(0)->GetVisibility(), ESlateVisibility::Collapsed);
         TestNull(TEXT("Exhaustion clears old image"), Card(0)->Icon);
         TestTrue(TEXT("Reacquire the registered item"), Inventory->AddItem(IDs[0], 3));
         Check(0, 3);
         Snapshot = State->GetInventorySnapshot();
         Snapshot.QuickSlots[0] = NAME_None;
         TestTrue(TEXT("Unregister an occupied quick slot"), State->CommitInventoryState(Snapshot));
-        TestEqual(TEXT("Unregistered slot clears its item and keeps the frame"), Card(0)->GetVisibility(), ESlateVisibility::HitTestInvisible);
+        TestEqual(TEXT("Unbinding hides the entire slot"), Card(0)->GetVisibility(), ESlateVisibility::Collapsed);
         TestTrue(TEXT("Loading restores registered slots and quantities"), State->RestoreState(SavedSlots));
         Check(0, 100); Check(1, 2); Check(2, 7); Check(3, 1);
         Table->RemoveRow(IDs[1]);
         QuickSlots->RefreshQuickSlots();
-        TestEqual(TEXT("Unresolved DT item stays visible as an empty frame"), Card(1)->GetVisibility(), ESlateVisibility::HitTestInvisible);
+        TestEqual(TEXT("Unresolved DT item hides its slot"), Card(1)->GetVisibility(), ESlateVisibility::Collapsed);
         TestNull(TEXT("Missing definition clears old icon"), Card(1)->Icon);
         TestTrue(TEXT("Restore the original inventory after transient tests"), State->RestoreState(OriginalState));
         Definitions->ConfigureCatalog(OriginalCatalog);
@@ -376,8 +399,8 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
     TestNotNull(TEXT("Minimap widget exists"),Minimap);
     TestTrue(TEXT("HUD map always initializes in minimap mode"),Minimap&&Minimap->bMinimap);
     TestEqual(TEXT("Radar minimap uses the readable close-range zoom"),Minimap?Minimap->MinimapZoom:0.f,4.f);
-    TestNotNull(TEXT("Radar minimap has a north indicator"),Minimap?Minimap->GetWidgetFromName(TEXT("TXT_MiniNorth")):nullptr);
-    TestNotNull(TEXT("Radar minimap explains world marker colours"),Minimap?Minimap->GetWidgetFromName(TEXT("TXT_MiniLegend")):nullptr);
+    TestNotNull(TEXT("HUD minimap has one native drawing surface"),Minimap?Cast<UICMapTextureImage>(Minimap->GetRootWidget()):nullptr);
+    TestNull(TEXT("HUD minimap no longer has the square frame"),Minimap?Minimap->GetWidgetFromName(TEXT("MinimapFrameTop")):nullptr);
     TestNull(TEXT("Standalone Q skill panel is removed"), HUD ? HUD->GetWidgetFromName(TEXT("HUD_SkillCooldown")) : nullptr);
     TestNotNull(TEXT("Player portrait contains the Q cooldown overlay"), Status ? Status->GetWidgetFromName(TEXT("PortraitCooldownOverlay")) : nullptr);
     TestNotNull(TEXT("Player portrait contains remaining seconds"), Status ? Status->GetWidgetFromName(TEXT("TXT_SkillCooldown")) : nullptr);

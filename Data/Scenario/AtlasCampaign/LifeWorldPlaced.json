@@ -1,0 +1,897 @@
+{
+  "map": "/Game/IsekaiClass/World/Maps/L_NewOpenWorld",
+  "points": [
+    {
+      "definition": "RES_NEW_R01_CROP_01",
+      "id": "PNT_RES_NEW_R01_CROP_01",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -50878.57,
+        627290.5,
+        -5121.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_CROP_02",
+      "id": "PNT_RES_NEW_R01_CROP_02",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -52099.67,
+        628150.97,
+        -5121.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_CROP_01",
+      "id": "PNT_RES_NEW_R02_CROP_01",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -58377.83,
+        537294.33,
+        -6395.07
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_CROP_01",
+      "id": "PNT_RES_NEW_R03_CROP_01",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -3379.88,
+        429798.19,
+        1824.11
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_CROP_02",
+      "id": "PNT_RES_NEW_R03_CROP_02",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -4600.98,
+        430658.65,
+        1823.63
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_CROP_01",
+      "id": "PNT_RES_NEW_R04_CROP_01",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -22416.02,
+        319191.34,
+        -50.67
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_CROP_02",
+      "id": "PNT_RES_NEW_R04_CROP_02",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -42371.82,
+        320014.62,
+        973.19
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_CROP_01",
+      "id": "PNT_RES_NEW_R05_CROP_01",
+      "region": "R05",
+      "layer": "gather",
+      "cm": [
+        91615.8,
+        257305.09,
+        -400.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_CROP_02",
+      "id": "PNT_RES_NEW_R05_CROP_02",
+      "region": "R05",
+      "layer": "gather",
+      "cm": [
+        90836.86,
+        258076.62,
+        -400.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_CROP_01",
+      "id": "PNT_RES_NEW_R06_CROP_01",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -3379.88,
+        187307.78,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_CROP_01",
+      "id": "PNT_RES_NEW_R07_CROP_01",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        4119.38,
+        114810.3,
+        999.3
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_CROP_01",
+      "id": "PNT_RES_NEW_R08_CROP_01",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -93376.9,
+        19813.77,
+        5800.26
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_CROP_02",
+      "id": "PNT_RES_NEW_R08_CROP_02",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -94598.0,
+        20674.23,
+        5918.22
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_CROP_01",
+      "id": "PNT_RES_NEW_R10_CROP_01",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        140528.3,
+        265466.69,
+        1925.79
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_CROP_01",
+      "id": "PNT_RES_NEW_R11_CROP_01",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        259545.54,
+        260520.9,
+        2777.79
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_CROP_01",
+      "id": "PNT_RES_NEW_R12_CROP_01",
+      "region": "R12",
+      "layer": "gather",
+      "cm": [
+        301607.72,
+        254804.92,
+        3442.06
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_CROP_01",
+      "id": "PNT_RES_NEW_R13_CROP_01",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        317818.14,
+        166669.12,
+        2736.49
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_CROP_02",
+      "id": "PNT_RES_NEW_R13_CROP_02",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        315070.91,
+        175913.37,
+        789.69
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_CROP_01",
+      "id": "PNT_RES_NEW_R14_CROP_01",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        267291.21,
+        128556.42,
+        3498.89
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_CROP_01",
+      "id": "PNT_RES_NEW_R15_CROP_01",
+      "region": "R15",
+      "layer": "gather",
+      "cm": [
+        206611.19,
+        -22684.14,
+        4291.45
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_CROP_01",
+      "id": "PNT_RES_NEW_R16_CROP_01",
+      "region": "R16",
+      "layer": "gather",
+      "cm": [
+        124115.13,
+        -205176.67,
+        20636.41
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_CROP_01",
+      "id": "PNT_RES_NEW_R17_CROP_01",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        8725.13,
+        -372252.72,
+        2860.06
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_CROP_02",
+      "id": "PNT_RES_NEW_R02_CROP_02",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -59598.92,
+        538154.79,
+        -6485.09
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_CROP_03",
+      "id": "PNT_RES_NEW_R05_CROP_03",
+      "region": "R05",
+      "layer": "gather",
+      "cm": [
+        89948.27,
+        259298.26,
+        120.29
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_CROP_02",
+      "id": "PNT_RES_NEW_R06_CROP_02",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -4600.98,
+        188168.25,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_CROP_03",
+      "id": "PNT_RES_NEW_R08_CROP_03",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -95322.27,
+        21831.24,
+        6026.62
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_CROP_02",
+      "id": "PNT_RES_NEW_R11_CROP_02",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        260567.6,
+        260817.26,
+        2689.22
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_CROP_02",
+      "id": "PNT_RES_NEW_R12_CROP_02",
+      "region": "R12",
+      "layer": "gather",
+      "cm": [
+        300513.93,
+        255521.81,
+        3747.14
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_CROP_02",
+      "id": "PNT_RES_NEW_R14_CROP_02",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        265482.7,
+        128067.46,
+        3496.56
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_CROP_02",
+      "id": "PNT_RES_NEW_R16_CROP_02",
+      "region": "R16",
+      "layer": "gather",
+      "cm": [
+        122856.4,
+        -204279.78,
+        20257.4
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_CROP_03",
+      "id": "PNT_RES_NEW_R16_CROP_03",
+      "region": "R16",
+      "layer": "gather",
+      "cm": [
+        122447.6,
+        -203183.5,
+        20096.97
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_CROP_04",
+      "id": "PNT_RES_NEW_R01_CROP_04",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -53830.19,
+        628049.44,
+        -5165.02
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_CROP_05",
+      "id": "PNT_RES_NEW_R01_CROP_05",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -54898.72,
+        627446.95,
+        -5225.5
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_CROP_03",
+      "id": "PNT_RES_NEW_R02_CROP_03",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -60323.19,
+        539311.8,
+        -6502.81
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_CROP_04",
+      "id": "PNT_RES_NEW_R02_CROP_04",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -61329.45,
+        538053.27,
+        -6502.81
+      ]
+    },
+    {
+      "definition": "RES_NEW_R02_CROP_05",
+      "id": "PNT_RES_NEW_R02_CROP_05",
+      "region": "R02",
+      "layer": "gather",
+      "cm": [
+        -62397.98,
+        537450.78,
+        -6502.81
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_CROP_03",
+      "id": "PNT_RES_NEW_R03_CROP_03",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -5325.24,
+        431815.66,
+        1658.11
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_CROP_04",
+      "id": "PNT_RES_NEW_R03_CROP_04",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -6331.5,
+        430557.13,
+        1641.23
+      ]
+    },
+    {
+      "definition": "RES_NEW_R03_CROP_05",
+      "id": "PNT_RES_NEW_R03_CROP_05",
+      "region": "R03",
+      "layer": "gather",
+      "cm": [
+        -7400.03,
+        429954.64,
+        1572.09
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_CROP_03",
+      "id": "PNT_RES_NEW_R04_CROP_03",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -27373.23,
+        322779.84,
+        1792.01
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_CROP_04",
+      "id": "PNT_RES_NEW_R04_CROP_04",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -27745.54,
+        322764.68,
+        1845.48
+      ]
+    },
+    {
+      "definition": "RES_NEW_R04_CROP_05",
+      "id": "PNT_RES_NEW_R04_CROP_05",
+      "region": "R04",
+      "layer": "gather",
+      "cm": [
+        -24423.75,
+        305030.34,
+        46.43
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_CROP_04",
+      "id": "PNT_RES_NEW_R05_CROP_04",
+      "region": "R05",
+      "layer": "gather",
+      "cm": [
+        88995.54,
+        258318.3,
+        -104.99
+      ]
+    },
+    {
+      "definition": "RES_NEW_R05_CROP_05",
+      "id": "PNT_RES_NEW_R05_CROP_05",
+      "region": "R05",
+      "layer": "gather",
+      "cm": [
+        87692.14,
+        258008.78,
+        -110.43
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_CROP_03",
+      "id": "PNT_RES_NEW_R06_CROP_03",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -5325.24,
+        189325.26,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_CROP_04",
+      "id": "PNT_RES_NEW_R06_CROP_04",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -6331.51,
+        188066.72,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R06_CROP_05",
+      "id": "PNT_RES_NEW_R06_CROP_05",
+      "region": "R06",
+      "layer": "gather",
+      "cm": [
+        -7400.03,
+        187464.24,
+        4824.98
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_CROP_02",
+      "id": "PNT_RES_NEW_R07_CROP_02",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        2898.28,
+        115670.76,
+        1027.47
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_CROP_03",
+      "id": "PNT_RES_NEW_R07_CROP_03",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        2008.21,
+        116077.07,
+        981.89
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_CROP_04",
+      "id": "PNT_RES_NEW_R07_CROP_04",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        1167.75,
+        115569.24,
+        1154.52
+      ]
+    },
+    {
+      "definition": "RES_NEW_R07_CROP_05",
+      "id": "PNT_RES_NEW_R07_CROP_05",
+      "region": "R07",
+      "layer": "gather",
+      "cm": [
+        -120.78,
+        114966.75,
+        1233.61
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_CROP_04",
+      "id": "PNT_RES_NEW_R08_CROP_04",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -96328.53,
+        20572.71,
+        6127.15
+      ]
+    },
+    {
+      "definition": "RES_NEW_R08_CROP_05",
+      "id": "PNT_RES_NEW_R08_CROP_05",
+      "region": "R08",
+      "layer": "gather",
+      "cm": [
+        -97397.06,
+        19970.22,
+        6252.69
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_CROP_02",
+      "id": "PNT_RES_NEW_R10_CROP_02",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        157037.14,
+        257381.32,
+        3106.9
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_CROP_03",
+      "id": "PNT_RES_NEW_R10_CROP_03",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        173296.6,
+        268616.71,
+        2136.16
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_CROP_04",
+      "id": "PNT_RES_NEW_R10_CROP_04",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        173212.38,
+        267913.14,
+        1993.88
+      ]
+    },
+    {
+      "definition": "RES_NEW_R10_CROP_05",
+      "id": "PNT_RES_NEW_R10_CROP_05",
+      "region": "R10",
+      "layer": "gather",
+      "cm": [
+        171676.45,
+        266413.84,
+        1901.82
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_CROP_03",
+      "id": "PNT_RES_NEW_R11_CROP_03",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        258834.67,
+        263158.77,
+        2438.85
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_CROP_04",
+      "id": "PNT_RES_NEW_R11_CROP_04",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        260832.66,
+        261819.21,
+        2552.07
+      ]
+    },
+    {
+      "definition": "RES_NEW_R11_CROP_05",
+      "id": "PNT_RES_NEW_R11_CROP_05",
+      "region": "R11",
+      "layer": "gather",
+      "cm": [
+        245960.92,
+        264891.47,
+        4479.13
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_CROP_03",
+      "id": "PNT_RES_NEW_R12_CROP_03",
+      "region": "R12",
+      "layer": "gather",
+      "cm": [
+        299165.25,
+        256484.55,
+        3905.73
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_CROP_04",
+      "id": "PNT_RES_NEW_R12_CROP_04",
+      "region": "R12",
+      "layer": "gather",
+      "cm": [
+        298656.1,
+        255563.86,
+        3525.55
+      ]
+    },
+    {
+      "definition": "RES_NEW_R12_CROP_05",
+      "id": "PNT_RES_NEW_R12_CROP_05",
+      "region": "R12",
+      "layer": "gather",
+      "cm": [
+        297587.57,
+        254961.37,
+        3500.91
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_CROP_03",
+      "id": "PNT_RES_NEW_R13_CROP_03",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        314661.72,
+        176825.65,
+        856.78
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_CROP_04",
+      "id": "PNT_RES_NEW_R13_CROP_04",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        313655.46,
+        175567.11,
+        789.68
+      ]
+    },
+    {
+      "definition": "RES_NEW_R13_CROP_05",
+      "id": "PNT_RES_NEW_R13_CROP_05",
+      "region": "R13",
+      "layer": "gather",
+      "cm": [
+        312586.93,
+        174964.63,
+        789.68
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_CROP_03",
+      "id": "PNT_RES_NEW_R14_CROP_03",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        264941.97,
+        129303.07,
+        3496.56
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_CROP_04",
+      "id": "PNT_RES_NEW_R14_CROP_04",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        263989.24,
+        128323.12,
+        3495.54
+      ]
+    },
+    {
+      "definition": "RES_NEW_R14_CROP_05",
+      "id": "PNT_RES_NEW_R14_CROP_05",
+      "region": "R14",
+      "layer": "gather",
+      "cm": [
+        262479.1,
+        128088.84,
+        2764.52
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_CROP_02",
+      "id": "PNT_RES_NEW_R15_CROP_02",
+      "region": "R15",
+      "layer": "gather",
+      "cm": [
+        205550.63,
+        -20909.69,
+        3741.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_CROP_03",
+      "id": "PNT_RES_NEW_R15_CROP_03",
+      "region": "R15",
+      "layer": "gather",
+      "cm": [
+        204665.83,
+        -20666.67,
+        3741.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_CROP_04",
+      "id": "PNT_RES_NEW_R15_CROP_04",
+      "region": "R15",
+      "layer": "gather",
+      "cm": [
+        203659.57,
+        -21925.2,
+        3741.0
+      ]
+    },
+    {
+      "definition": "RES_NEW_R15_CROP_05",
+      "id": "PNT_RES_NEW_R15_CROP_05",
+      "region": "R15",
+      "layer": "gather",
+      "cm": [
+        204191.04,
+        -25127.69,
+        3784.86
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_CROP_04",
+      "id": "PNT_RES_NEW_R16_CROP_04",
+      "region": "R16",
+      "layer": "gather",
+      "cm": [
+        121494.87,
+        -204163.46,
+        19926.29
+      ]
+    },
+    {
+      "definition": "RES_NEW_R16_CROP_05",
+      "id": "PNT_RES_NEW_R16_CROP_05",
+      "region": "R16",
+      "layer": "gather",
+      "cm": [
+        120394.97,
+        -207271.88,
+        20010.67
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_CROP_02",
+      "id": "PNT_RES_NEW_R17_CROP_02",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        -9150.57,
+        -386089.41,
+        3836.03
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_CROP_03",
+      "id": "PNT_RES_NEW_R17_CROP_03",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        -348.92,
+        -371174.85,
+        2298.75
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_CROP_04",
+      "id": "PNT_RES_NEW_R17_CROP_04",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        -2530.47,
+        -370763.03,
+        2772.8
+      ]
+    },
+    {
+      "definition": "RES_NEW_R17_CROP_05",
+      "id": "PNT_RES_NEW_R17_CROP_05",
+      "region": "R17",
+      "layer": "gather",
+      "cm": [
+        -212.57,
+        -387954.88,
+        2796.79
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_LEGACY_CROP_02",
+      "id": "PNT_RES_NEW_R01_LEGACY_CROP_02",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -53630.74,
+        626290.46,
+        -5124.1
+      ]
+    },
+    {
+      "definition": "RES_NEW_R01_LEGACY_CROP_05",
+      "id": "PNT_RES_NEW_R01_LEGACY_CROP_05",
+      "region": "R01",
+      "layer": "gather",
+      "cm": [
+        -53131.3,
+        624331.66,
+        -5121.26
+      ]
+    }
+  ],
+  "foliage": []
+}

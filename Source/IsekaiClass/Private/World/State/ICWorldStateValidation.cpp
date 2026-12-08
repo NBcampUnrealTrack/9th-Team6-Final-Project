@@ -42,6 +42,8 @@ bool UICWorldStateSubsystem::ValidateAdditionalState(const FICWorldState& S, FSt
     IC_TRACE_FUNCTION();
     Reason.Reset();
     auto Fail = [&Reason](const FString& Field) { IC_TRACE_FUNCTION(); Reason = Field + TEXT(": invalid value or inconsistent reference.");UE_LOG(LogICWorldState, Verbose, TEXT("[State.Validation.Rejected] %s"),*Reason); return false; };
+    if (!S.PlayerHouse.IsValid()) return Fail(TEXT("PlayerHouse"));
+    if (S.NPCStorageSettledMinute < -1) return Fail(TEXT("NPCStorageSettledMinute"));
     for (const auto& Pair : S.Characters)
     {
         const auto& C = Pair.Value;
@@ -71,9 +73,15 @@ bool UICWorldStateSubsystem::ValidateAdditionalState(const FICWorldState& S, FSt
     for (const auto& Cooldown:S.Inventory.ItemReadyAtPlaySecond)
         if(Cooldown.Key.IsNone()||!TimeValid(Cooldown.Value))return Fail(TEXT("Inventory.ItemReadyAtPlaySecond"));
     for (const auto& Item : S.Inventory.Bag.Slots) if (!Item.IsEmpty()) BagItems.Add(Item.InstanceID, &Item);
+    for (const auto& Container : S.Inventory.Storage)
+        if (Container.Key.ToString().StartsWith(TEXT("PlayerBagOverflow_")))
+            for (const auto& Item : Container.Value.Slots)
+                if (!Item.IsEmpty()) BagItems.Add(Item.InstanceID, &Item);
     TMap<FGuid, int64> ReservedCounts;
     int64 ReservedGold = 0;
-    TSet<FGuid> CompletionIDs;
+    TSet<FGuid> CompletionIDs, HeldWeapons;
+    for(const auto& Counter:S.FishingCatchesSinceClue)if(Counter.Key.IsNone()||Counter.Value<0)return Fail(TEXT("FishingCatchesSinceClue"));
+    for(const auto& Counter:S.RanchLifetimeHarvests)if(Counter.Key.IsNone()||Counter.Value<0)return Fail(TEXT("RanchLifetimeHarvests"));
     for (const auto& Pair : S.ProductionJobs)
     {
         const auto& J = Pair.Value;
@@ -90,6 +98,14 @@ bool UICWorldStateSubsystem::ValidateAdditionalState(const FICWorldState& S, FSt
         {
             if (CompletionIDs.Contains(J.CompletionTransactionID)) return Fail(Field + TEXT(".CompletionTransactionID"));
             CompletionIDs.Add(J.CompletionTransactionID);
+        }
+        if(Active&&J.bEnhancementJob)
+        {
+            const auto& Held=J.EnhancementWeapon;
+            if(!J.bCostsCommitted||Held.IsEmpty()||Held.Count!=1||!Held.InstanceID.IsValid()||Held.Grade<0||Held.Grade>4||Held.Upgrade<0||Held.Upgrade>=10||J.EnhancementXP<0||HeldWeapons.Contains(Held.InstanceID)||BagItems.Contains(Held.InstanceID))return Fail(Field+TEXT(".EnhancementWeapon"));
+            for(const auto& I:S.Inventory.Equipment)if(!I.IsEmpty()&&I.InstanceID==Held.InstanceID)return Fail(Field+TEXT(".EnhancementWeaponEquipped"));
+            for(const auto& C:S.Inventory.Storage)for(const auto& I:C.Value.Slots)if(!I.IsEmpty()&&I.InstanceID==Held.InstanceID)return Fail(Field+TEXT(".EnhancementWeaponStored"));
+            HeldWeapons.Add(Held.InstanceID);
         }
         if (Active && !J.bCostsCommitted) ReservedGold += J.ReservedGold;
         TSet<FGuid> JobItems;
@@ -157,11 +173,57 @@ bool UICWorldStateSubsystem::ValidateAdditionalState(const FICWorldState& S, FSt
     }
     if (!NamesValid(S.DiscoveredRegionIDs) || !NamesValid(S.DiscoveredAnchorIDs) || !NamesValid(S.CodexEntryIDs) || !NamesValid(S.UnlockedRecipeIDs)) return Fail(TEXT("WorldProgress.IDs"));
     if(!NamesValid(S.Codex.AcquiredItemIDs))return Fail(TEXT("Codex.AcquiredItemIDs"));
+    if(!NamesValid(S.Codex.OpenedTreasureIDs))return Fail(TEXT("Codex.OpenedTreasureIDs"));
+    if(!NamesValid(S.Codex.TalkedNPCs))return Fail(TEXT("Codex.TalkedNPCs"));
+    for(const auto& Pair:S.Codex.PreferredGifts)
+        if(!S.Codex.TalkedNPCs.Contains(Pair.Key)||!NamesValid(Pair.Value.Items))return Fail(TEXT("Codex.PreferredGifts"));
     for(const auto& Pair:S.Codex.PetEssence)if(Pair.Key<0||Pair.Value<0)return Fail(TEXT("Codex.PetEssence"));
     for(const auto& Pair:S.Codex.CharacterPets)
     {
         const auto* Character=S.Characters.Find(Pair.Key);
-        if(!Character||!Character->HasStats()||Pair.Value<0||S.Codex.PetEssence.FindRef(Pair.Value)<100)return Fail(TEXT("Codex.CharacterPets"));
+        if(!Character||!Character->HasStats()||Pair.Value<0||
+            (Pair.Value<1000 ? !S.Codex.UnlockedPets.Contains(Pair.Value)&&S.Codex.PetEssence.FindRef(Pair.Value)<100 : !S.Codex.Individuals.Contains(Pair.Value))) return Fail(TEXT("Codex.CharacterPets"));
+    }
+    if (S.Codex.NextIndividualID < 1000) return Fail(TEXT("Codex.NextIndividualID"));
+    for (const auto& Pair : S.Codex.Individuals)
+        if (Pair.Key < 1000 || Pair.Key >= S.Codex.NextIndividualID || Pair.Value.Monster.IsNone() || Pair.Value.Name.IsEmpty() ||
+            !FMath::IsFinite(Pair.Value.ExpiresAtMinute)) return Fail(TEXT("Codex.Individuals"));
+    const auto& Tracking = S.Codex.Tracking;
+    if (Tracking.ID.IsValid() && (Tracking.Pet < 0 || Tracking.Region.IsNone() || Tracking.Item.IsNone() ||
+        Tracking.Count < 1 || !FMath::IsFinite(Tracking.ReadyAtSecond))) return Fail(TEXT("Codex.Tracking"));
+    for (const auto& Pair : S.Codex.Breeding)
+    {
+        const auto* Fence = S.PlayerHouse.Find(Pair.Key);
+        const auto& Job = Pair.Value;
+        if(Job.bAtlasJob)
+        {
+            if(!Fence||Fence->Kind!=EICHousePiece::PetFence||Job.ParentA<0||Job.ParentA>=1000||!FMath::IsFinite(Job.ReadyAtPlaySecond)||Job.ReadyAtPlaySecond<=0||Job.Pending.Monster.IsNone()||!Job.Pending.bAtlasPermanent)return Fail(TEXT("Codex.Breeding.Atlas"));
+            continue;
+        }
+        if (!Fence || Fence->Kind != EICHousePiece::PetFence || (!Job.bLegacyHatch&&(Job.ParentA < 0 || Job.ParentB < 0 || Job.ParentA == Job.ParentB)) ||
+            !FMath::IsFinite(Job.ReadyAtMinute) || !FMath::IsFinite(Job.LifeMinutes) || (S.Codex.PetRosterVersion<2&&Job.LifeMinutes <= 0) || Job.ReadyAtMinute<=0 || Job.Pending.Monster.IsNone())
+            return Fail(TEXT("Codex.Breeding"));
+    }
+    if(S.Codex.PetRosterVersion>=2)
+    {
+        if(S.Codex.Individuals.Num()>FMath::Max(10,S.Codex.LegacyOwnedAllowance))return Fail(TEXT("Codex.Capacity"));
+        TSet<int32> Busy;
+        for(const auto& P:S.Codex.CharacterPets)
+        {if(!S.Codex.Individuals.Contains(P.Value)||Busy.Contains(P.Value))return Fail(TEXT("Codex.EquippedOwned"));Busy.Add(P.Value);}
+        if(Tracking.ID.IsValid())
+        {if(!S.Codex.Individuals.Contains(Tracking.Pet)||Busy.Contains(Tracking.Pet))return Fail(TEXT("Codex.TrackingOwned"));Busy.Add(Tracking.Pet);}
+        if(S.Codex.FarmPet>=0)
+        {if(!S.Codex.Individuals.Contains(S.Codex.FarmPet)||Busy.Contains(S.Codex.FarmPet))return Fail(TEXT("Codex.FarmOwned"));Busy.Add(S.Codex.FarmPet);}
+        for(const auto& P:S.Codex.Breeding)
+        {
+            const auto& J=P.Value;if(J.bAtlasJob)return Fail(TEXT("Codex.RetiredBreeding"));
+            if(J.bLegacyHatch)continue;
+            for(int32 ID:{J.ParentA,J.ParentB})
+            {if(!S.Codex.Individuals.Contains(ID)||Busy.Contains(ID))return Fail(TEXT("Codex.ParentOwned"));Busy.Add(ID);}
+        }
+        for(const auto& P:S.Codex.Individuals)for(const auto& M:P.Value.InheritedStats)
+            if(!FMath::IsFinite(M.Flat)||M.Flat<0||M.Flat>10000||M.Percent!=0||
+                (M.Stat!=EICStat::STR&&M.Stat!=EICStat::CON&&M.Stat!=EICStat::INT&&M.Stat!=EICStat::DEX&&M.Stat!=EICStat::LUK))return Fail(TEXT("Codex.InheritedStats"));
     }
     for (const auto& Pair : S.ProgressionStages) if (Pair.Key.IsNone() || Pair.Value < 0) return Fail(TEXT("ProgressionStages"));
     for (const auto& Pair : S.Flags) if (Pair.Key.IsNone()) return Fail(TEXT("Flags"));
@@ -173,6 +235,7 @@ bool UICWorldStateSubsystem::ValidateStateClock(const FICWorldState& S, const FI
 {
     IC_TRACE_FUNCTION();
     if (!Clock.IsValid()) return false;
+    if (S.NPCStorageSettledMinute < -1 || S.NPCStorageSettledMinute > Clock.GameMinute) return false;
     for (const auto& Pair : S.Characters)
         if (Pair.Value.LastSimGameMinute > Clock.GameMinute || Pair.Value.LastSimPlaySecond > Clock.PlaySecond || Pair.Value.Combat.LastCapturedPlaySecond > Clock.PlaySecond) return false;
     for (const auto& Pair : S.ProductionJobs) if (Pair.Value.StartedAtPlaySecond > Clock.PlaySecond) return false;

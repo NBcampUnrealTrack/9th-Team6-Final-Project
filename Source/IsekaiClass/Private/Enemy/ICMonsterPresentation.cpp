@@ -38,3 +38,18 @@ bool ICMonsterPresentation::FitHeight(USkeletalMeshComponent* Mesh,double Height
     SetFeetHeight(Mesh,Feet);
     return true;
 }
+
+void ICMonsterPresentation::ApplyMaterialOverrides(USkeletalMeshComponent& Mesh,const FICMonsterRow& Definition)
+{
+    if (Definition.MaterialOverrides.IsEmpty()) return;
+    const auto Slots = Mesh.GetMaterialSlotNames();
+    for (int32 SlotIndex = 0; SlotIndex < Slots.Num(); ++SlotIndex)
+    {
+        const FString SlotName = Slots[SlotIndex].ToString();
+        const int32 MaterialIndex = Definition.Kind != EICMonsterKind::Normal ? SlotIndex
+            : SlotName.Contains(TEXT("face")) ? 1 : SlotName.Contains(TEXT("dragon")) ? 0 : INDEX_NONE;
+        if (Definition.MaterialOverrides.IsValidIndex(MaterialIndex))
+            if (auto* Material = Definition.MaterialOverrides[MaterialIndex].LoadSynchronous())
+                Mesh.SetMaterial(SlotIndex, Material);
+    }
+}

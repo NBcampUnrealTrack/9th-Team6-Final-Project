@@ -1,5 +1,6 @@
 #include "UI/Life/ICLifeWidgets.h"
 #include "UI/Framework/ICWidgetTemplates.h"
+#include "UI/Framework/ICText.h"
 #include "Settings/ICGameUserSettings.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -20,11 +21,14 @@
 #include "Codex/ICCodexSubsystem.h"
 #include "Life/World/ICLifeActor.h"
 #include "Life/Production/ICGatheringSubsystem.h"
+#include "Life/Production/ICPlayerLifeComponent.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Data/Text/ICLocalization.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "TimerManager.h"
+#include "HAL/PlatformTime.h"
 
 namespace ICExpandedLifeUI
 {
@@ -54,6 +58,68 @@ void UICLifeChoiceButton::Configure(int32 Index,FText Caption)
 bool UICSleepFadeWidget::BuildLayout(UWidgetTree* Tree)
 {auto* Black=Tree->ConstructWidget<UBorder>();Black->SetBrushColor(FLinearColor::Black);Tree->RootWidget=Black;return true;}
 void UICSleepFadeWidget::NativeOnInitialized(){Super::NativeOnInitialized();}
+
+void UICSleepSummaryWidget::BuildLayout(UWidgetTree* Tree)
+{
+    using namespace ICExpandedLifeUI;
+    auto* Root = Tree->ConstructWidget<UOverlay>();
+    Tree->RootWidget = Root;
+    auto* Card = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SleepSummaryCard"));
+    Card->SetPadding(FMargin(32, 15));
+    Card->SetBrushColor(FLinearColor(.026f, .04f, .062f, .96f));
+    auto* Placement = Root->AddChildToOverlay(Card);
+    Placement->SetHorizontalAlignment(HAlign_Center);
+    Placement->SetVerticalAlignment(VAlign_Top);
+    Placement->SetPadding(FMargin(0, 56, 0, 0));
+    auto* Lines = Tree->ConstructWidget<UVerticalBox>();
+    Card->SetContent(Lines);
+    auto* Clock = LifeLabel(Tree, TEXT("TXT_SleepTimeRange"), FText::GetEmpty(), 30);
+    auto* Duration = LifeLabel(Tree, TEXT("TXT_SleepDuration"), FText::GetEmpty(), 16);
+    auto* Recovery = LifeLabel(Tree, TEXT("TXT_SleepRecovery"), FText::GetEmpty(), 18);
+    for (auto* Label : {Clock, Duration, Recovery})
+    {
+        Label->SetJustification(ETextJustify::Center);
+        Label->SetAutoWrapText(false);
+        LifeRow(Lines, Label, Label == Recovery ? 0 : 5);
+    }
+    Clock->SetFont(ICFrontendLayout::Font(30, true));
+    Duration->SetColorAndOpacity(FLinearColor(.74f, .82f, .90f));
+    Recovery->SetColorAndOpacity(FLinearColor(.56f, .89f, .74f));
+}
+
+void UICSleepSummaryWidget::NativeOnInitialized()
+{Super::NativeOnInitialized();SetVisibility(ESlateVisibility::HitTestInvisible);}
+
+UICSleepSummaryWidget* UICSleepSummaryWidget::Show(AICPlayerController& Player, const FICSleepSummary& Summary)
+{
+    auto* Type=LoadClass<UICSleepSummaryWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_SleepSummary.WBP_IC_SleepSummary_C"));
+    auto* Widget = Type?CreateWidget<UICSleepSummaryWidget>(&Player, Type):nullptr;
+    if (!Widget) return nullptr;
+    const auto TimeOfDay = [](double GameMinute)
+    {
+        const int32 Minute = FMath::FloorToInt(FMath::Fmod(FMath::Max(0., GameMinute), 1440.));
+        return FText::AsCultureInvariant(FString::Printf(TEXT("%02d:%02d"), Minute / 60, Minute % 60));
+    };
+    using namespace ICExpandedLifeUI;
+    LifeCaption(Widget, TEXT("TXT_SleepTimeRange"),
+        FText::Format(INVTEXT("{0} → {1}"), TimeOfDay(Summary.StartGameMinute), TimeOfDay(Summary.EndGameMinute)));
+    const int64 SleptMinutes = FMath::RoundToInt64(FMath::Max(0., Summary.EndGameMinute - Summary.StartGameMinute));
+    LifeCaption(Widget, TEXT("TXT_SleepDuration"), FText::Format(
+        ICLocalization::Localize(NSLOCTEXT("ICSleepSummary", "Duration", "수면 {0}시간 {1}분")),
+        FText::AsNumber(SleptMinutes / 60), FText::AsNumber(SleptMinutes % 60)));
+    const FNumberFormattingOptions RecoveryFormat = FNumberFormattingOptions().SetMaximumFractionalDigits(1);
+    LifeCaption(Widget, TEXT("TXT_SleepRecovery"), FText::Format(
+        ICLocalization::Localize(NSLOCTEXT("ICSleepSummary", "Recovery", "HP {0} 증가   ·   SP {1} 증가")),
+        FText::AsNumber(Summary.RecoveredHP, &RecoveryFormat), FText::AsNumber(Summary.RecoveredSP, &RecoveryFormat)));
+    Widget->DismissAt = FPlatformTime::Seconds() + 3.;
+    return Widget->AddToPlayerScreen(99) ? Widget : nullptr;
+}
+
+void UICSleepSummaryWidget::NativeTick(const FGeometry& Geometry, float DeltaSeconds)
+{
+    Super::NativeTick(Geometry, DeltaSeconds);
+    if (DismissAt > 0 && FPlatformTime::Seconds() >= DismissAt) RemoveFromParent();
+}
 
 bool UICSeedPickerWidget::BuildLayout(UWidgetTree* Tree)
 {
@@ -133,7 +199,7 @@ bool UICShopWidget::Open(AICPlayerController* Player,FName ServiceID)
     auto* Type=LoadClass<UICShopWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_Shop.WBP_IC_Shop_C"));auto* Widget=CreateWidget<UICShopWidget>(Player,Type);if(!Widget)return false;
     Player->SetMenu(TEXT(""));Widget->Service=ServiceID;auto* UI=ICExpandedLifeUI::LifeUI(Widget);if(!UI||!UI->OpenScreen(Widget,true,180))return false;Widget->Refresh();Widget->SetKeyboardFocus();return true;
 }
-void UICShopWidget::SelectTab(bool Sell){if(bSubmitting)return;bSelling=Sell;Selected=0;Cart.Reset();ICExpandedLifeUI::LifeCaption(this,TEXT("TXT_ShopNotice"),FText::GetEmpty());Refresh();}
+void UICShopWidget::SelectTab(bool Sell){if(bSubmitting)return;bSelling=Sell;Selected=0;Cart.Reset();ICExpandedLifeUI::LifeCaption(this,TEXT("TXT_ShopNotice"),Sell?ICText::Get(TEXT("AtlasShopLowGradeSale")):FText::GetEmpty());Refresh();}
 void UICShopWidget::Refresh()
 {
     using namespace ICExpandedLifeUI;auto* PC=Cast<AICPlayerController>(GetOwningPlayer());if(!PC)return;auto* Shop=GetGameInstance()->GetSubsystem<UICShopSubsystem>();
@@ -142,7 +208,7 @@ void UICShopWidget::Refresh()
     if(bSelling)
     {
         for(const auto& ItemSlot:PC->GetInventory()->GetSnapshot().Bag.Slots)if(!ItemSlot.IsEmpty()&&!Items.Contains(ItemSlot.ItemID))
-            if(const auto* Item=PC->GetInventory()->Find(ItemSlot.ItemID);Item&&Item->bCanSell&&Item->SellPrice>0&&Item->Kind!=EPlayerItemKind::Quest&&Shop->GetSellableCount(PC,ItemSlot.ItemID)>0){Items.Add(ItemSlot.ItemID);Prices.Add(ItemSlot.ItemID,Item->SellPrice);}
+            if(const auto* Item=PC->GetInventory()->Find(ItemSlot.ItemID);Item&&Item->bCanSell&&Item->SellPrice>0&&Item->Kind!=EPlayerItemKind::Quest&&Shop->GetSellableCount(PC,ItemSlot.ItemID)>0){int64 Quote=0;if(Shop->GetSellQuote(PC,ItemSlot.ItemID,1,Quote)){Items.Add(ItemSlot.ItemID);Prices.Add(ItemSlot.ItemID,static_cast<int32>(Quote));}}
     }
     else for(const auto& Offer:Offers){Items.Add(Offer.ItemID);Prices.Add(Offer.ItemID,Offer.FinalPrice);}
     for(int32 Index=0;Index<Items.Num();++Index)
@@ -153,8 +219,10 @@ void UICShopWidget::Refresh()
     auto* CartList=CastChecked<UScrollBox>(GetWidgetFromName(TEXT("ShopCart")));CartList->ClearChildren();int64 Total=0;
     for(int32 Index=0;Index<Cart.Num();++Index)
     {
-        const auto& Entry=Cart[Index];Total+=int64(Prices.FindRef(Entry.ItemID))*Entry.Count;auto* Button=ICWidgetTemplates::Create<UICLifeChoiceButton>(this,TEXT("WBP_IC_LifeChoice"));
-        Button->Configure(10000+Index,FText::Format(NSLOCTEXT("ICShop","CartLine","{0} × {1}   {2} G"),LifeItem(this,Entry.ItemID),FText::AsNumber(Entry.Count),FText::AsNumber(int64(Prices.FindRef(Entry.ItemID))*Entry.Count)));
+        const auto& Entry=Cart[Index];int64 LineTotal=int64(Prices.FindRef(Entry.ItemID))*Entry.Count;
+        if(bSelling&&!Shop->GetSellQuote(PC,Entry.ItemID,Entry.Count,LineTotal))LineTotal=0;
+        Total+=LineTotal;auto* Button=ICWidgetTemplates::Create<UICLifeChoiceButton>(this,TEXT("WBP_IC_LifeChoice"));
+        Button->Configure(10000+Index,FText::Format(NSLOCTEXT("ICShop","CartLine","{0} × {1}   {2} G"),LifeItem(this,Entry.ItemID),FText::AsNumber(Entry.Count),FText::AsNumber(LineTotal)));
         Button->OnChoice.AddUniqueDynamic(this,&ThisClass::ItemPicked);CartList->AddChild(Button);
     }
     LifeCaption(this,TEXT("TXT_ShopGold"),FText::Format(NSLOCTEXT("ICShop","Gold","보유 골드 {0} G"),FText::AsNumber(PC->Gold)));

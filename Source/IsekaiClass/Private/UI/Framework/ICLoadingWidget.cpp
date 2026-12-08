@@ -1,5 +1,6 @@
 #include "UI/Framework/ICLoadingWidget.h"
 #include "UI/Framework/ICFrontendLayout.h"
+#include "Data/Text/ICLocalization.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Blueprint/WidgetTree.h"
@@ -10,11 +11,12 @@
 #include "ContentStreaming.h"
 #include "Camera/PlayerCameraManager.h"
 #include "UObject/UObjectGlobals.h"
-#include "Components/Border.h"
 #include "UI/Framework/ICPrologueWidget.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Player/Character/ICPlayerAppearance.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "WorldPartition/WorldPartitionSubsystem.h"
+#include "WorldPartition/WorldPartitionRuntimeCell.h"
 
 void UICLoadingWidget::NativeConstruct()
 {
@@ -29,6 +31,14 @@ void UICLoadingWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
     if(Flow->Phase!=EICGameFlowPhase::Initializing||!PC||!PC->bCreated||PC->Menu!=TEXT("Loading"))return;
     UWorld* World = GetWorld();
     auto* Player=Cast<AICPlayerCharacter>(PC->GetPawn());auto* Mesh=Player?Player->GetMesh():nullptr;
+    if (Player && PC->PlayerCameraManager) PC->PlayerCameraManager->UpdateCamera(0.f);
+    // Level travel can finish before the destination partition cells activate.
+    // Keep the existing loading screen until their collision/actors are available.
+    if(World->IsPartitionedWorld())
+        if(auto* Partition=World->GetSubsystem<UWorldPartitionSubsystem>();Partition&&
+            (!Partition->IsAllStreamingCompleted() || (Player && !Partition->IsStreamingCompleted(EWorldPartitionRuntimeCellState::Activated,
+                {FWorldPartitionStreamingQuerySource(Player->GetActorLocation())}, false))))
+            {FirstPoseFrame=MAX_uint64;PreparedAnimation.Reset();return;}
     if(!World->AreActorsInitialized()||World->GetNumStreamingLevelsBeingLoaded()>0||World->IsVisibilityRequestPending()||
         (!ICPlayerAppearance::IsFirstPoseReady(Mesh)&&!ICPlayerAppearance::PrepareFirstPose(Mesh)))
         {FirstPoseFrame=MAX_uint64;PreparedAnimation.Reset();return;}
@@ -74,11 +84,12 @@ void UICLoadingWidget::Refresh()
 {
     auto* Flow = GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>();
     const bool Failed = Flow->Phase == EICGameFlowPhase::Failed;
-    if(auto* Background=Cast<UBorder>(GetWidgetFromName(TEXT("Background"))))Background->SetBrushColor(FLinearColor(.018f,.026f,.045f));
-    if(auto* Card=GetWidgetFromName(TEXT("Card")))Card->SetVisibility(ESlateVisibility::Visible);
     if (auto* Text = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Status"))))
-        Text->SetText(Failed ? FText::FromString(Flow->LastError) : ICFrontendLayout::Text(Flow->Phase==EICGameFlowPhase::Loading?TEXT("Loading"):TEXT("Preparing")));
-    if (auto* Spinner = GetWidgetFromName(TEXT("LoadingSpinner")))
+    {
+        Text->SetWrapTextAt(Failed ? 680.f : 0.f);
+        Text->SetText(Failed ? FText::FromString(Flow->LastError) : ICLocalization::Localize(ICFrontendLayout::Text(TEXT("LoadingPleaseWait"))));
+    }
+    if (auto* Spinner = GetWidgetFromName(TEXT("LoadingRingSize")))
         Spinner->SetVisibility(Failed ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
     for (const auto* Name : {TEXT("BTN_Retry"), TEXT("BTN_Title")})
         if (auto* Button = GetWidgetFromName(Name))

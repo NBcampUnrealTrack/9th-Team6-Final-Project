@@ -1,0 +1,20 @@
+{
+ "id": "FARM-01",
+ "sha256VRM": "41def5652e119e3d7521fbbd4d3d25954e4d4bbce779b8317d00b43e9d876c30",
+ "poses": [
+  "기본",
+  "팔 뻗기",
+  "걷기",
+  "앉기",
+  "뒤돌기"
+ ],
+ "angles": [
+  "앞",
+  "뒤",
+  "옆"
+ ],
+ "columns": 61,
+ "rows": 106,
+ "bodyHeightMetres": 1.5940452567907641,
+ "contacts": []
+}

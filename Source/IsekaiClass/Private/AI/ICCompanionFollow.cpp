@@ -1,6 +1,7 @@
 #include "AI/ICAIController.h"
 #include "NPC/Character/ICNPCBase.h"
 #include "Character/Base/ICCharacterBase.h"
+#include "Core/Controller/ICPlayerController.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
@@ -12,6 +13,8 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Debug/ICLog.h"
+#include "Life/World/ICPlayerHouse.h"
+#include "EngineUtils.h"
 
 void AICAIController::ResetCompanionFollow()
 {
@@ -66,7 +69,11 @@ void AICAIController::DecideCompanionFollow(AICNPCBase* NPC)
     else if(bRegrouping&&PlayerDistance<350.)bRegrouping=false;
     if(!ASC->CanAcceptMovementInput())
     {StopMovement();LastFollowProgressAt=Now;LastFollowProgressPosition=NPC->GetActorLocation();return;}
-    if(!bRegrouping&&DecideCompanionCombat(NPC))
+    const bool bFighting = !bRegrouping && DecideCompanionCombat(NPC);
+    for (TActorIterator<AICPlayerHouse> It(GetWorld()); It; ++It)
+        if (It->TryCompanionRoutine(*NPC, *this, *Player, !bRegrouping && !bFighting))
+            return;
+    if(bFighting)
     {LastFollowProgressAt=-1;LastFollowRequestAt=-1;bDirectFollowing=false;return;}
     ClearFocus(EAIFocusPriority::Gameplay);
     const int32 Slot=FMath::Clamp(Member->PartySlot,0,2);

@@ -2,6 +2,7 @@
 #include "Character/Animation/ICCharacterAnimInstance.h"
 #include "Character/Animation/ICFacialAnimationComponent.h"
 #include "Life/Production/ICPlayerLifeComponent.h"
+#include "NPC/LifeObject/ICLifeObjectUserComponent.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Combat/GAS/ICGameplayTags.h"
 #include "World/State/ICWorldStateSubsystem.h"
@@ -39,7 +40,9 @@ void AICCharacterBase::UpdatePresentationTransform(float GroundOffsetCm, const F
         bSleepPresentation=Sleeping;
     }
     const auto* Life=FindComponentByClass<UICPlayerLifeComponent>();
-    const bool HideWeapon=Sleeping||bWeaponSheathed||(Life&&Life->IsWorking());
+    const auto* ResidentLife=FindComponentByClass<UICLifeObjectUserComponent>();
+    const bool HideWeapon=Sleeping||bWeaponSheathed||(Life&&(Life->IsWorking()||Life->IsSeated()))
+        ||(ResidentLife&&ResidentLife->IsUsing());
     if(EquippedWeaponActor&&EquippedWeaponActor->IsHidden()!=HideWeapon)EquippedWeaponActor->SetActorHiddenInGame(HideWeapon);
 }
 AICCharacterBase::AICCharacterBase()
@@ -64,7 +67,10 @@ void AICCharacterBase::RefreshWeaponAppearance()
     const auto* Inventory = FindComponentByClass<UICInventoryComponent>();
     const auto InventoryState = Inventory ? Inventory->GetSnapshot() : FICInventoryState();
     bWeaponSheathed = Inventory && InventoryState.bWeaponSheathed;
-    const auto* Working=FindComponentByClass<UICPlayerLifeComponent>();const bool HideForLife=Working&&(Working->IsWorking()||Working->IsSleeping());
+    const auto* Working=FindComponentByClass<UICPlayerLifeComponent>();
+    const auto* ResidentLife=FindComponentByClass<UICLifeObjectUserComponent>();
+    const bool HideForLife=(Working&&(Working->IsWorking()||Working->IsSleeping()))
+        ||(ResidentLife&&ResidentLife->IsUsing());
     const auto Items = Inventory ? InventoryState.Equipment : State.Equipment;
     const FName ItemID = Items.IsValidIndex(0) ? Items[0].ItemID : NAME_None;
     if (ItemID == VisualEquipmentID)

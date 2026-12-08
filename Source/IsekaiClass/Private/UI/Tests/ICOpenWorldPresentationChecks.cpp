@@ -15,17 +15,23 @@
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "UI/Gameplay/ICGameplayWidget.h"
+#include "UI/Gameplay/ICGameMenuWidget.h"
+#include "UI/Life/ICPlayerHouseWidget.h"
 #include "UI/Gameplay/ICControlGuide.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "InputKeyEventArgs.h"
 #include "AI/ICAIController.h"
 #include "Time/ICTimeSubsystem.h"
 #include "Settings/ICGameUserSettings.h"
 #include "UI/Map/ICMapWidget.h"
+#include "UI/Map/ICAtlasMapView.h"
 #include "UI/Map/ICMapTextureImage.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
+#include "UI/Settings/ICSettingsWidget.h"
+#include "UI/Settings/ICUnstuckWidget.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/DataTable.h"
 #include "AssetCompilingManager.h"
@@ -34,7 +40,11 @@
 #include "Framework/Application/SlateApplication.h"
 #include "World/Warp/ICWarpStone.h"
 #include "Components/Button.h"
+#include "Components/EditableTextBox.h"
+#include "Camera/CameraActor.h"
+#include "Data/Rows/Settings/ICCouponRow.h"
 #include "Components/CanvasPanel.h"
+#include "Components/VerticalBox.h"
 #include "Components/WidgetComponent.h"
 #include "UI/Gameplay/ICCombatFeedbackWidget.h"
 #include "Data/Rows/World/ICAnchorRow.h"
@@ -50,6 +60,32 @@
 #include "Styling/CoreStyle.h"
 #include "RenderingThread.h"
 #include "RHI.h"
+#include "Quest/ICQuestSubsystem.h"
+#include "Character/Animation/ICCharacterAnimationProfile.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/BlendSpace.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/StaticMesh.h"
+#include "NPC/LifeObject/ICLifeObjectActor.h"
+#include "NPC/LifeObject/ICLifeObjectUserComponent.h"
+#include "NPC/Character/ICNPCBase.h"
+#include "Life/Production/ICPlayerLifeComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Animation/AnimInstance.h"
+#include "SmartObjectSubsystem.h"
+#include "SmartObjectComponent.h"
+#include "SmartObjectDefinition.h"
+#include "Debug/ICBlueprintMaintenanceLibrary.h"
+#include "Components/StateTreeAIComponent.h"
+#include "NPC/World/ICNPCStorageProductionSubsystem.h"
+#include "Save/ICSaveGame.h"
+#include "Save/ICSaveSubsystem.h"
+#include "Kismet/GameplayStatics.h"
 
 namespace
 {
@@ -76,11 +112,13 @@ struct FOpenWorldUIFixture
     AICPlayerCharacter* Player=nullptr;
     UICWorldStateSubsystem* State=nullptr;
     UICDefinitionSubsystem* Definitions=nullptr;
-    FOpenWorldUIFixture()
+    explicit FOpenWorldUIFixture(bool bWithGameMode = false)
     {
         GI->InitializeStandalone();World=GI->GetWorld();
         auto& Context=*GEngine->GetWorldContextFromWorld(World);auto* Viewport=NewObject<UGameViewportClient>(GEngine);
-        Context.GameViewport=Viewport;Viewport->Init(Context,GI,false);World->InitializeActorsForPlay(FURL(),false);
+        Context.GameViewport=Viewport;Viewport->Init(Context,GI,false);
+        if (bWithGameMode) World->SetGameMode(FURL());
+        World->InitializeActorsForPlay(FURL(),false);
         PC=World->SpawnActor<AICPlayerController>();FString Error;PC->SetPlayer(GI->CreateLocalPlayer(0,Error,false));
         Player=World->SpawnActor<AICPlayerCharacter>();Player->EnableCombat(true,true);PC->Possess(Player);
         State=GI->GetSubsystem<UICWorldStateSubsystem>();Definitions=GI->GetSubsystem<UICDefinitionSubsystem>();
@@ -100,6 +138,346 @@ struct FOpenWorldUIFixture
         Player->ReleaseForLoad();GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);
     }
 };
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICHUDVisibilityKeyCheck, "IC.UI.HUD.VisibilityKey",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICHUDVisibilityKeyCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    auto* HUD = F.HUD();
+    auto* UI = F.PC->GetLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>();
+    if (!TestNotNull(TEXT("Gameplay HUD"), HUD) || !TestNotNull(TEXT("UI manager"), UI)) return false;
+    for (int32 I=0; I<20 && HUD->IsControlGuideVisible(); ++I) HUD->AdvanceControlGuide();
+    UI->SetHUD(HUD);
+    auto* Layer = HUD->GetParent();
+    if (!TestNotNull(TEXT("HUD is mounted in its layer"), Layer)) return false;
+    auto Key = [&F](EInputEvent Event) {
+        return F.PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), EKeys::Z, Event, 0));
+    };
+    TestTrue(TEXT("HUD starts visible"), UI->IsHUDVisible());
+    TestTrue(TEXT("Z hides HUD"), Key(IE_Pressed));
+    TestFalse(TEXT("Player preference becomes hidden"), UI->IsHUDVisible());
+    TestEqual(TEXT("HUD layer is collapsed"), Layer->GetVisibility(), ESlateVisibility::Collapsed);
+    Key(IE_Repeat);
+    TestFalse(TEXT("Holding Z does not toggle repeatedly"), UI->IsHUDVisible());
+    F.PC->Menu = TEXT("Pause");
+    UI->SetMenuContext(F.PC, HUD, true);
+    TestTrue(TEXT("Menu remains visible while HUD is hidden"), Layer->GetVisibility() != ESlateVisibility::Collapsed);
+    Key(IE_Pressed);
+    TestFalse(TEXT("Z does not toggle while a menu is open"), UI->IsHUDVisible());
+    F.PC->Menu.Empty();
+    UI->SetMenuContext(F.PC, nullptr, false);
+    TestEqual(TEXT("Hidden HUD stays hidden after closing menu"), Layer->GetVisibility(), ESlateVisibility::Collapsed);
+    TestTrue(TEXT("Z restores HUD"), Key(IE_Pressed));
+    TestTrue(TEXT("Player preference becomes visible"), UI->IsHUDVisible());
+    TestEqual(TEXT("HUD layer is restored"), Layer->GetVisibility(), ESlateVisibility::SelfHitTestInvisible);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICPhotoCameraCheck, "IC.OpenWorld.PhotoCamera",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICPhotoCameraCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F(true);
+    if (!TestNotNull(TEXT("Photo fixture has an authoritative game mode"), F.World->GetAuthGameMode())) return false;
+    if (!TestNotNull(TEXT("The local photo player has a player state"), F.PC->PlayerState.Get())) return false;
+    F.World->BeginPlay();
+    F.PC->bCreated = true;
+    F.PC->Menu.Empty();
+    F.PC->SetViewTarget(F.Player);
+    const FVector PlayerPosition = F.Player->GetActorLocation();
+    auto Key = [&F](FKey Input, EInputEvent Event = IE_Pressed) {
+        F.PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Input, Event, 0));
+    };
+    Key(EKeys::L);
+    auto* Camera = Cast<ACameraActor>(F.PC->GetViewTarget());
+    if (!TestNotNull(TEXT("L switches to the free camera"), Camera)) return false;
+    TestTrue(TEXT("Opening photo mode pauses the world"), F.PC->IsPaused());
+    const FVector Before = Camera->GetActorLocation();
+    const double YawBefore = Camera->GetActorRotation().Yaw;
+    Key(EKeys::W);
+    Key(EKeys::D);
+    Key(EKeys::E);
+    FPlatformProcess::Sleep(.025f);
+    F.PC->PlayerTick(0.f);
+    Key(EKeys::W, IE_Released);
+    Key(EKeys::D, IE_Released);
+    Key(EKeys::E, IE_Released);
+    const FVector Shift = Camera->GetActorLocation() - Before;
+    TestTrue(TEXT("W raises the camera and D moves it right"), Shift.Z > 1.f && Shift.SizeSquared2D() > 1.f);
+    TestTrue(TEXT("E rotates the camera while the world is paused"), !FMath::IsNearlyEqual(Camera->GetActorRotation().Yaw, YawBefore));
+    TestTrue(TEXT("The player stays at the original position"), F.Player->GetActorLocation().Equals(PlayerPosition));
+    Key(EKeys::Escape);
+    TestTrue(TEXT("Escape resumes play and restores the original camera"), !F.PC->IsPaused() && F.PC->GetViewTarget() == F.Player);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICVillageLoanCheck, "IC.OpenWorld.VillageLoan",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICVillageLoanCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    F.GI->GetSubsystem<UICSaveSubsystem>()->SetAutoSaveSuspended(true);
+    auto* Quests = F.GI->GetSubsystem<UICQuestSubsystem>();
+    Quests->RefreshAvailableQuests();
+    TestEqual(TEXT("New saves start with a ten thousand gold balance"),
+        UICQuestSubsystem::GetVillageLoanBalance(F.State->ExportState()), 10000);
+    TestFalse(TEXT("House debt does not inject a retired campaign's story gate"),
+        UICQuestSubsystem::IsVillageLoanBlockingStory(F.State->ExportState()));
+    F.PC->SetGold(11000);
+    for (int32 Index = 0; Index < 10; ++Index)
+        if (!TestTrue(TEXT("An installment pays exactly one thousand gold"), Quests->PayVillageLoan(*F.PC))) return false;
+    TestEqual(TEXT("The balance is zero after ten installments"),
+        UICQuestSubsystem::GetVillageLoanBalance(F.State->ExportState()), 0);
+    TestEqual(TEXT("Ten thousand gold was deducted"), F.State->ExportState().Gold, 1000);
+    TestFalse(TEXT("An already paid loan cannot charge another installment"), Quests->PayVillageLoan(*F.PC));
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICCouponExpiryCheck, "IC.UI.CouponExpiry",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICCouponExpiryCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    auto* Type = LoadClass<UICSettingsWidget>(nullptr, TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_Settings.WBP_IC_Settings_C"));
+    auto* Widget = Type ? CreateWidget<UICSettingsWidget>(F.PC, Type) : nullptr;
+    auto* Field = Widget ? Cast<UEditableTextBox>(Widget->GetWidgetFromName(TEXT("Edit_Coupon"))) : nullptr;
+    auto* Button = Widget ? Cast<UButton>(Widget->GetWidgetFromName(TEXT("BTN_Coupon"))) : nullptr;
+    auto* Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/IsekaiClass/Data/DataTable/Settings/DT_IC_Coupon.DT_IC_Coupon"));
+    auto* Row = Table ? Table->FindRow<FICCouponRow>(TEXT("Welcome"), TEXT("Coupon expiry test"), false) : nullptr;
+    if (!TestNotNull(TEXT("Coupon input is available"), Field) || !TestNotNull(TEXT("Coupon button is available"), Button)
+        || !TestNotNull(TEXT("Coupon data is available"), Row)) return false;
+    const int32 InitialGold = F.State->ExportState().Gold;
+    TGuardValue<FString> RestoredExpiration(Row->ExpiresAtUtc, TEXT("2000-01-01T00:00:00Z"));
+    Field->SetText(FText::FromString(Row->Code));
+    Button->OnClicked.Broadcast();
+    auto AfterExpired = F.State->ExportState();
+    TestEqual(TEXT("An expired coupon does not pay gold"), AfterExpired.Gold, InitialGold);
+    TestFalse(TEXT("An expired coupon is not marked redeemed"), AfterExpired.ProgressionStages.Contains(TEXT("Coupon.Welcome")));
+    Row->ExpiresAtUtc = TEXT("2099-12-01T00:00:00Z");
+    Button->OnClicked.Broadcast();
+    auto AfterActive = F.State->ExportState();
+    TestTrue(TEXT("A future-dated coupon pays the configured reward once"),
+        AfterActive.Gold == InitialGold + Row->Gold && AfterActive.ProgressionStages.Contains(TEXT("Coupon.Welcome")));
+    Field->SetText(FText::FromString(Row->Code));
+    Button->OnClicked.Broadcast();
+    TestEqual(TEXT("An active coupon cannot be claimed twice"), F.State->ExportState().Gold, AfterActive.Gold);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICSharedTavernSeatCheck, "IC.OpenWorld.SharedTavernSeat",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICSharedTavernSeatCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    F.World->BeginPlay();
+    F.PC->bCreated = true;
+    F.PC->Menu.Empty();
+    auto* ChairClass = LoadClass<AICLifeObjectActor>(nullptr, TEXT(
+        "/Game/IsekaiClass/NPC/LifeObject/SmartObjects/BP_IC_LO_Chair.BP_IC_LO_Chair_C"));
+    if (!TestNotNull(TEXT("The existing chair Blueprint loads"), ChairClass)) return false;
+
+    const FTransform Placement(FVector(1000, 0, 0));
+    auto* Chair = F.World->SpawnActorDeferred<AICLifeObjectActor>(ChairClass, Placement,
+        nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+    if (!TestNotNull(TEXT("The chair spawns"), Chair)) return false;
+    Chair->ObjectID = TEXT("TEST_SHARED_TAVERN_CHAIR");
+    Chair->bPlayerCanSit = true;
+    Chair->SeatMontages = {
+        LoadObject<UAnimMontage>(nullptr, TEXT("/Game/IsekaiClass/Animation/Player/MainMale/LifeAnim/AM_Life_Sit_M.AM_Life_Sit_M")),
+        LoadObject<UAnimMontage>(nullptr, TEXT("/Game/IsekaiClass/Animation/Player/MainFemale/LifeAnim/AM_Life_Sit_F.AM_Life_Sit_F"))
+    };
+    Chair->FinishSpawning(Placement);
+    if (auto* SmartObjects = USmartObjectSubsystem::GetCurrent(F.World))
+        SmartObjects->DebugInitializeRuntime();
+    if (!Chair->HasActorBegunPlay()) Chair->DispatchBeginPlay();
+    if (!TestTrue(TEXT("The chair registers a live Smart Object slot"), Chair->IsSmartObjectReady())) return false;
+
+    auto* ResidentClass = LoadClass<AICNPCBase>(nullptr, TEXT("/Game/IsekaiClass/NPC/Blueprints/BP_ICNPCBase.BP_ICNPCBase_C"));
+    if (!TestNotNull(TEXT("Load the resident class used by L_NewOpenWorld"), ResidentClass)) return false;
+    auto* NPC = F.World->SpawnActor<AICNPCBase>(ResidentClass, FVector(1200, 0, 95), FRotator::ZeroRotator);
+    if (!TestNotNull(TEXT("A resident actor initializes"), NPC)) return false;
+    F.Player->ApplyPreset(0);
+    if (!TestTrue(TEXT("Load a resident definition for the normal conversation entry point"), NPC->InitializeNPC(TEXT("NPC_R01_004")))) return false;
+    auto* Runner = NPC->GetController() ? NPC->GetController()->FindComponentByClass<UStateTreeAIComponent>() : nullptr;
+    if (!TestTrue(TEXT("The authored NPC schedule runs"), Runner && Runner->IsRunning())) return false;
+    NPC->AnimationProfile = F.Player->AnimationProfile;
+    NPC->GetMesh()->SetSkeletalMeshAsset(F.Player->GetMesh()->GetSkeletalMeshAsset());
+    NPC->GetMesh()->SetAnimInstanceClass(F.Player->GetMesh()->GetAnimClass());
+    const auto* Movement = F.Player->GetCharacterMovement();
+    for (int32 Preset = 0; Preset < 2; ++Preset)
+    {
+        F.Player->ApplyPreset(Preset);
+        F.Player->SetActorLocation(FVector(1087, 0, 95));
+        F.Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+        TestTrue(TEXT("Player interacts with the existing Blueprint"), Chair->TryInteract(F.PC));
+        TestTrue(TEXT("Player is seated and occupies the chair"), F.Player->LifeActions->IsSeated() && Chair->IsPlayerLocked());
+        TestTrue(TEXT("Player stays seated with movement disabled"), Movement->MovementMode == MOVE_None);
+        TestFalse(TEXT("An NPC cannot claim a player-occupied chair"), NPC->LifeObjectUser->ClaimHomeFurniture(*Chair));
+        F.Player->LifeActions->RequestStandFromSeat();
+        for (int32 Frame = 0; Frame < 240 && F.Player->LifeActions->IsSeated(); ++Frame)
+        {
+            F.Player->GetMesh()->TickAnimation(.05f, false);
+            F.Player->GetMesh()->RefreshBoneTransforms();
+            F.Player->GetMesh()->ConditionallyDispatchQueuedAnimEvents();
+            F.Player->LifeActions->TickComponent(.05f, LEVELTICK_All, nullptr);
+        }
+        TestFalse(TEXT("Standing releases the chair"), Chair->IsPlayerLocked());
+        TestTrue(TEXT("Standing restores movement"), Movement->MovementMode == MOVE_Walking);
+    }
+    if (TestTrue(TEXT("NPC claims a freed chair"), NPC->LifeObjectUser->ClaimHomeFurniture(*Chair)))
+    {
+        TestTrue(TEXT("NPC occupies the chair"), NPC->LifeObjectUser->BeginUse() && Chair->IsOccupiedByAnyNPC());
+        TestTrue(TEXT("NPC plays the seating animation"), NPC->LifeObjectUser->PlayPresentation());
+        if (const auto* Anim = NPC->GetMesh()->GetAnimInstance())
+            TestTrue(TEXT("The seat montage is actually playing on the resident"), Anim->GetCurrentActiveMontage()
+                && Anim->GetCurrentActiveMontage() == Chair->ResolveSeatMontage(*NPC));
+        else
+            AddError(TEXT("The resident has no animation instance"));
+        TestFalse(TEXT("Player cannot sit on an NPC-occupied chair"), F.Player->LifeActions->BeginSeat(*Chair));
+        F.Player->SetActorLocation(NPC->GetActorLocation() + FVector(100, 0, 0));
+        const auto Claim = NPC->LifeObjectUser->GetClaimHandle();
+        if (TestTrue(TEXT("A player can talk to the seated resident"), NPC->TryInteract(F.PC)))
+        {
+            TestTrue(TEXT("Dialogue pauses the running schedule"), Runner->IsPaused());
+            TestTrue(TEXT("The resident keeps the same occupied chair during dialogue"),
+                NPC->LifeObjectUser->OwnsClaim(Claim) && Chair->IsOccupiedByAnyNPC());
+            TestFalse(TEXT("The player cannot take the chair during dialogue"), F.Player->LifeActions->BeginSeat(*Chair));
+            NPC->EndInteraction();
+            TestTrue(TEXT("The schedule resumes without restarting"), Runner->IsRunning() && !Runner->IsPaused());
+            TestTrue(TEXT("The resident resumes the same activity after dialogue"),
+                NPC->LifeObjectUser->OwnsClaim(Claim) && NPC->LifeObjectUser->IsUsing() && !NPC->IsInteracting());
+        }
+        NPC->LifeObjectUser->ReleaseAll(TEXT("TavernTestDone"));
+        TestFalse(TEXT("NPC departure releases the seat"), Chair->IsOccupiedByAnyNPC());
+    }
+    NPC->ReleaseForLoad();
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICResidentSlotReplacementCheck, "IC.NPC.LifeObject.RegisteredDefinitionReplacement",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICResidentSlotReplacementCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    F.World->BeginPlay();
+    auto* Template=LoadObject<USmartObjectDefinition>(nullptr,TEXT("/Game/IsekaiClass/NPC/LifeObject/Definitions/SOD_Single.SOD_Single"));
+    if(!TestNotNull(TEXT("Load the production Smart Object definition"),Template))return false;
+    auto* Definition=DuplicateObject<USmartObjectDefinition>(Template,GetTransientPackage());
+    const FVector Offset(210,-70,0);
+    Definition->GetMutableSlot(0).Offset=FVector3f(Offset);
+    auto* FurnitureClass=LoadClass<AICLifeObjectActor>(nullptr,TEXT("/Game/IsekaiClass/NPC/LifeObject/SmartObjects/BP_IC_LO_Bed01.BP_IC_LO_Bed01_C"));
+    if(!TestNotNull(TEXT("Load the same furnishing class used by the map"),FurnitureClass))return false;
+    const FTransform Placement(FVector(2000,3000,90));
+    auto* Object=F.World->SpawnActorDeferred<AICLifeObjectActor>(FurnitureClass,Placement,
+        nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+    if(!TestNotNull(TEXT("The furnishing spawns"),Object))return false;
+    Object->ObjectID=TEXT("TEST_RESIDENT_SLOT");
+    Object->FinishSpawning(Placement);
+    TestTrue(TEXT("Set the original definition"),UICBlueprintMaintenanceLibrary::SetLifeObjectDefinition(Object,Template));
+    auto* SO=USmartObjectSubsystem::GetCurrent(F.World);
+    if(!TestNotNull(TEXT("Smart Object simulation exists"),SO))return false;
+    SO->RegisterSmartObject(Object->SmartObject.Get());SO->DebugInitializeRuntime();
+    if(!TestTrue(TEXT("Exercise a bound component, not an unregistered asset"),Object->SmartObject->IsBoundToSimulation()))return false;
+    TestTrue(TEXT("Registered definition replacement succeeds"),UICBlueprintMaintenanceLibrary::SetLifeObjectDefinition(Object,Definition));
+    TestTrue(TEXT("The assigned definition really changed"),Object->SmartObject->GetDefinition()==Definition);
+    FTransform Slot;
+    TestTrue(TEXT("Replacement has a registered runtime slot"),Object->GetSlotTransform(0,Slot));
+    TestTrue(TEXT("The runtime slot uses the resident's approach offset"),Slot.GetLocation().Equals(Object->SmartObject->GetComponentTransform().TransformPosition(Offset),.1));
+    TestTrue(TEXT("Repeated assignment is safe"),UICBlueprintMaintenanceLibrary::SetLifeObjectDefinition(Object,Definition));
+    TestFalse(TEXT("Missing definition is rejected"),UICBlueprintMaintenanceLibrary::SetLifeObjectDefinition(Object,nullptr));
+    auto* Resident=F.World->SpawnActor<AICNPCBase>();
+    if(!TestNotNull(TEXT("A resident can use the replaced runtime slot"),Resident))return false;
+    auto* User=Resident->GetLifeObjectUser();
+    auto* Capsule=Resident->GetCapsuleComponent();
+    for(bool PreviouslyIgnored : {true,false})
+    {
+        Capsule->IgnoreActorWhenMoving(Object,PreviouslyIgnored);
+        TestTrue(TEXT("Resident reserves the replaced bed"),User->ClaimHomeFurniture(*Object));
+        TestTrue(TEXT("Resident occupies the replaced bed"),User->BeginUse());
+        TestTrue(TEXT("Furniture is ignored during use"),Capsule->GetMoveIgnoreActors().Contains(Object));
+        User->ReleaseAll(TEXT("DefinitionReplacementCheck"));
+        TestEqual(TEXT("Leaving restores the prior collision policy"),Capsule->GetMoveIgnoreActors().Contains(Object),PreviouslyIgnored);
+        TestFalse(TEXT("Leaving releases the bed"),Object->IsOccupiedByAnyNPC());
+    }
+    Resident->ReleaseForLoad();
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICNPCStockClockCheck, "IC.NPC.Storage.DailyProduction",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICNPCStockClockCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    auto* Time = F.GI->GetSubsystem<UICTimeSubsystem>();
+    auto* Production = F.GI->GetSubsystem<UICNPCStorageProductionSubsystem>();
+    const FName ContainerID(TEXT("CNT_NPC_R01_001_CHEST"));
+    const FName ItemID(TEXT("ITM_R01_PLANT_03"));
+    const auto CountStock = [&]()
+    {
+        const auto Inventory = F.State->GetInventorySnapshot();
+        int32 Count = 0;
+        if (const auto* Box = Inventory.Storage.Find(ContainerID))
+            for (const auto& Item : Box->Slots)
+                if (Item.ItemID == ItemID) Count += Item.Count;
+        return Count;
+    };
+
+    auto Clock = Time->GetClock();
+    Clock.GameMinute = 719.0;
+    Time->RestoreClock(Clock);
+    Production->SettleCurrentMinute();
+    TestEqual(TEXT("Stock does not appear before its DT minute"), CountStock(), 0);
+    Time->JumpGameMinutes(1.0);
+    TestEqual(TEXT("Stock arrives at noon without a resident or chest actor"), CountStock(), 1);
+    Production->SettleCurrentMinute();
+    TestEqual(TEXT("Opening the chest again in the same minute keeps one delivery"), CountStock(), 1);
+
+    auto* Save = NewObject<UICSaveGame>();
+    Save->Clock = Time->GetClock();
+    Save->WorldState = F.State->ExportState();
+    TArray<uint8> Bytes;
+    if (!TestTrue(TEXT("Save the timed production"), UGameplayStatics::SaveGameToMemory(Save, Bytes))) return false;
+    const auto* Reloaded = Cast<UICSaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes));
+    if (!TestNotNull(TEXT("Read the stock ledger back"), Reloaded)) return false;
+    TestTrue(TEXT("Load the inventory and settled time together"), F.State->RestoreState(Reloaded->WorldState));
+    Production->SettleCurrentMinute();
+    TestEqual(TEXT("The same delivery cannot replay after loading"), CountStock(), 1);
+    Time->JumpGameMinutes(20.0 * 1440.0);
+    TestEqual(TEXT("Long time skips respect the DT stock limit"), CountStock(), 4);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICResidentAnchorRestoreCheck, "IC.NPC.Spawn.RestoredHomeAfterRetiredAnchor",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICResidentAnchorRestoreCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    auto* Spawns = F.World->GetSubsystem<UICSpawnSubsystem>();
+    const FName ID(TEXT("NPC_R01_004"));
+    Spawns->OnWorldBeginPlay(*F.World);
+    if (!TestTrue(TEXT("Create the restored resident state"), F.State->EnsureCharacter(ID, EICCharacterKind::Recruitable))) return false;
+    auto* Home = F.World->SpawnActor<AICWorldAnchor>();
+    Home->AnchorID = TEXT("ANC_R01_004_HOME");
+    Home->SetActorLocation(FVector(3000, 0, 150));
+    TestTrue(TEXT("Register the resident's actual home"), Spawns->RegisterAnchor(Home));
+
+    auto Resident = F.State->GetSnapshot(ID);
+    Resident.CurrentAnchorID = TEXT("ANC_R01_004_WORK");
+    Resident.Affinity = 217;
+    TestTrue(TEXT("Keep a valid unloaded destination"), F.State->SetCharacterState(Resident));
+    Spawns->RefreshSpawns();
+    TestNull(TEXT("A valid unloaded destination must not spawn at home"), Spawns->FindCharacter(ID));
+    TestEqual(TEXT("Do not rewrite a valid unloaded anchor"), F.State->GetStoredCharacter(ID)->CurrentAnchorID, Resident.CurrentAnchorID);
+
+    Resident.CurrentAnchorID = TEXT("ANC_R01_LINE_R01_004");
+    TestTrue(TEXT("Restore a save from the removed lineup"), F.State->SetCharacterState(Resident));
+    Spawns->RefreshSpawns();
+    TestNotNull(TEXT("A resident with a deleted anchor can spawn again"), Spawns->FindCharacter(ID));
+    TestEqual(TEXT("Deleted staging anchor returns to the configured home"), F.State->GetStoredCharacter(ID)->CurrentAnchorID, Home->AnchorID);
+    TestEqual(TEXT("Restoration preserves earned affinity"), F.State->GetStoredCharacter(ID)->Affinity, 217);
+    return !HasAnyErrors();
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICOpenWorldGuideCheck,"IC.OpenWorld.GuideInputAndPersistence",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
@@ -138,6 +516,68 @@ bool FICOpenWorldWarpCheck::RunTest(const FString&)
     TestFalse(TEXT("Remote activation is rejected"),Warp->UnlockWarp(Inn,F.Player->GetActorLocation()+FVector(1000,0,0),Reason));
     TestTrue(TEXT("Nearby stone interaction unlocks the inn"),Warp->UnlockWarp(Inn,F.Player->GetActorLocation(),Reason));
     TestTrue(TEXT("Inn unlock persists in world progress"),F.State->ExportState().UnlockedWarps.Contains(Inn));
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICUnstuckSettingsCheck, "IC.OpenWorld.UnstuckFromSettings", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICUnstuckSettingsCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    F.PC->SetMenu(TEXT("Settings"));
+    auto* Settings = F.PC->SettingsScreen.Get();
+    if (!TestNotNull(TEXT("Settings mounts from the gameplay menu"), Settings)) return false;
+    auto SettingsSurface = Settings->TakeWidget();
+    auto* Button = Cast<UButton>(Settings->GetWidgetFromName(TEXT("BTN_Unstuck")));
+    if (!TestNotNull(TEXT("The authored settings widget has an unstuck button"), Button)) return false;
+    TestTrue(TEXT("The button is available in a game"), Button->GetParent()->IsVisible());
+
+    auto* Anchor = F.World->SpawnActor<AICWorldAnchor>();
+    Anchor->AnchorID = TEXT("ANC_WRP_OW_ARRIVAL_01_HOME");
+    Anchor->SetActorLocation(FVector(2000, 500, 100));
+    auto* Spawns = F.World->GetSubsystem<UICSpawnSubsystem>();
+    TestTrue(TEXT("Home arrival registers its authored anchor ID"), Spawns->RegisterAnchor(Anchor));
+    const FVector PositionBefore = F.Player->GetActorLocation();
+    FString Reason;
+    TestFalse(TEXT("Recovery rejects a home anchor over unloaded ground"), F.Player->PartyWarp->RecoverToHome(Reason));
+    TestEqual(TEXT("Rejected recovery preserves the original position"), F.Player->GetActorLocation(), PositionBefore);
+
+    auto* Ground = F.World->SpawnActor<AActor>();
+    auto* Floor = NewObject<UBoxComponent>(Ground);
+    Ground->SetRootComponent(Floor);
+    Ground->AddInstanceComponent(Floor);
+    Floor->SetBoxExtent(FVector(500, 500, 20));
+    Floor->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    Floor->SetCollisionObjectType(ECC_WorldStatic);
+    Floor->SetCollisionResponseToAllChannels(ECR_Block);
+    Floor->RegisterComponent();
+    Ground->SetActorLocation(FVector(2000, 500, -20));
+
+    Button->OnClicked.Broadcast();
+    auto* Countdown = Settings->UnstuckScreen.Get();
+    if (!TestNotNull(TEXT("The settings button opens the authored countdown WBP"), Countdown)) return false;
+    TestTrue(TEXT("The WBP is mounted as a modal"), Countdown->GetParent() != nullptr);
+    TestEqual(TEXT("The countdown begins at ten seconds"), Countdown->ShownSeconds, 10);
+    Button->OnClicked.Broadcast();
+    TestEqual(TEXT("Repeated activation keeps one countdown"), Settings->UnstuckScreen.Get(), Countdown);
+    Countdown->NativeTick(FGeometry(), 0.f);
+    TestEqual(TEXT("The countdown cannot warp before its deadline"), F.Player->GetActorLocation(), PositionBefore);
+    Countdown->NativeOnPreviewKeyDown(FGeometry(), FKeyEvent(EKeys::Escape, FModifierKeysState(), 0, false, 0, 0));
+    TestNull(TEXT("Escape dismisses the countdown"), Countdown->GetParent());
+    TestEqual(TEXT("Escape returns to settings"), F.PC->Menu, FString(TEXT("Settings")));
+    Countdown->NativeTick(FGeometry(), 0.f);
+    TestEqual(TEXT("Cancel leaves the player in place"), F.Player->GetActorLocation(), PositionBefore);
+
+    Button->OnClicked.Broadcast();
+    Countdown = Settings->UnstuckScreen.Get();
+    if (!TestNotNull(TEXT("Recovery can be restarted after canceling"), Countdown)) return false;
+    Countdown->Deadline = .01;
+    Countdown->NativeTick(FGeometry(), 0.f);
+    TestTrue(TEXT("Expiry moves the player to the village home anchor"),
+        FVector2D(F.Player->GetActorLocation()).Equals(FVector2D(Anchor->GetActorLocation()), 1.f));
+    TestTrue(TEXT("Expiry returns to gameplay"), F.PC->Menu.IsEmpty());
+    TestEqual(TEXT("Recovery preserves gold"), F.State->ExportState().Gold, 2000);
+    TestEqual(TEXT("Recovery records the new position"), F.State->ExportState().PlayerPosition, F.Player->GetActorLocation());
+    Spawns->UnregisterAnchor(Anchor);
     return !HasAnyErrors();
 }
 
@@ -243,8 +683,11 @@ bool FICWarpRequestCheck::RunTest(const FString&)
     Map->RequestTravel(Home);Map->NativeOnPreviewKeyDown(FGeometry(),FKeyEvent(EKeys::Right,FModifierKeysState(),0,false,0,0));Map->NativeOnPreviewKeyDown(FGeometry(),FKeyEvent(EKeys::Enter,FModifierKeysState(),0,false,0,0));
     TestFalse(TEXT("Keyboard can choose Cancel"),Map->IsConfirmingTravel());TestFalse(TEXT("Keyboard cancel does not travel"),Map->IsTraveling());
     TestTrue(TEXT("Test player balance changes through the economy API"),F.State->SetPlayerGold(100));
-    TestTrue(TEXT("Even a player with too little gold can open the question"),Map->RequestTravel(Home));Confirm->OnClicked.Broadcast();
-    TestFalse(TEXT("Insufficient gold cannot start travel"),Map->IsTraveling());TestTrue(TEXT("Failed confirmation keeps the popup open"),Map->IsConfirmingTravel());
+    TestTrue(TEXT("The question opens before the player's state changes"),Map->RequestTravel(Home));
+    F.PC->bInCombat=true;
+    Confirm->OnClicked.Broadcast();
+    F.PC->bInCombat=false;
+    TestFalse(TEXT("Combat beginning during confirmation prevents travel"),Map->IsTraveling());TestTrue(TEXT("Failed confirmation keeps the popup open"),Map->IsConfirmingTravel());
     auto* Error=Cast<UTextBlock>(Map->GetWidgetFromName(TEXT("TXT_WarpConfirmError")));TestTrue(TEXT("The popup explains the failed request"),Error&&!Error->GetText().IsEmpty());
     TestEqual(TEXT("Failed confirmation does not charge"),F.State->ExportState().Gold,100);Cancel->OnClicked.Broadcast();
     TestTrue(TEXT("Test player can afford the confirmed trip"),F.State->SetPlayerGold(2000));
@@ -331,11 +774,21 @@ bool FICMinimapWheelCheck::RunTest(const FString&)
     TestEqual(TEXT("Ordinary wheel leaves zoom unchanged"),Map->MinimapZoom,4.f);
     TestTrue(TEXT("Alt wheel up is consumed"),Map->HandleMinimapWheel(Wheel(1,true)));
     TestEqual(TEXT("One notch enlarges by 25 percent"),Map->MinimapZoom,5.f);
-    TestTrue(TEXT("Player remains centred after zoom"),Map->DisplayUV(PlayerPosition).Equals({.5,.5},1.e-6));
     if(auto* Image=Cast<UICMapTextureImage>(Map->GetWidgetFromName(TEXT("IMG_Map"))))
     {
-        TestTrue(TEXT("Background updates immediately"),(Image->UVMax-Image->UVMin).Equals({.2,.2},1.e-6));
-        TestTrue(TEXT("Background and markers share centre"),((Image->UVMin+Image->UVMax)*.5).Equals(Map->WorldToMapUV(PlayerPosition),1.e-6));
+        const auto& View = Image->GetMinimapView();
+        if (TestTrue(TEXT("HUD uses the circular renderer"), View.IsSet()))
+        {
+            TestEqual(TEXT("Background updates immediately"), View->WidthCm, 13000.);
+            TestTrue(TEXT("Player remains centred after zoom"), View->CenterUV.Equals(Map->WorldToMapUV(PlayerPosition), 1.e-6));
+            F.PC->SetControlRotation(FRotator(40, 90, 0));
+            F.Player->SetActorRotation(FRotator::ZeroRotator);
+            Map->RefreshMinimap();
+            TestTrue(TEXT("East moves to the top as the camera turns east"), View->ProjectOffset({0, 1000}).Equals({0, -1000. / 13000.}, 1.e-6));
+            TestTrue(TEXT("Player arrow still faces north relative to the rotating map"), View->PlayerAngle && FMath::IsNearlyEqual(*View->PlayerAngle, -90.));
+            TestTrue(TEXT("Rotated markers and aerial texture stay aligned"),
+                View->SampleUV(View->ProjectOffset({-600, 2000})).Equals(Map->WorldToMapUV(PlayerPosition + FVector(-600, 2000, 0)), 1.e-6));
+        }
     }
     else AddError(TEXT("Actual minimap image is missing"));
     TestTrue(TEXT("Alt wheel down is consumed"),Map->HandleMinimapWheel(Wheel(-1,true)));
@@ -355,112 +808,274 @@ bool FICMinimapWheelCheck::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICVillageMapCheck,"IC.UI.Map.VillageMapScreen",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
-bool FICVillageMapCheck::RunTest(const FString&)
+namespace
+{
+void AddTradeFixtureTable(UICDefinitionCatalog& Catalog, EICDefinitionType Type, UDataTable* Rows)
+{
+    auto& Binding = Catalog.Tables.AddDefaulted_GetRef();
+    Binding.Type = Type;
+    Binding.Table = Rows;
+    Binding.RowStruct = Rows->RowStruct;
+}
+
+bool CaptureCargoFit(UWorld& World, AICPlayerCharacter& Player, const FString& Filename, bool bFront = false)
+{
+    if (GUsingNullRHI) return true;
+    auto* Camera = World.SpawnActor<ASceneCapture2D>();
+    auto* Capture = Camera->GetCaptureComponent2D();
+    auto* Target = NewObject<UTextureRenderTarget2D>(Camera);
+    Target->ClearColor = FLinearColor(.13f, .16f, .19f);
+    Target->InitCustomFormat(960, 720, PF_B8G8R8A8, false);
+    Target->UpdateResourceImmediate(true);
+    Capture->TextureTarget = Target;
+    Capture->bCaptureEveryFrame = Capture->bCaptureOnMovement = false;
+    Capture->CaptureSource = SCS_FinalColorLDR;
+    Capture->ProjectionType = ECameraProjectionMode::Orthographic;
+    Capture->OrthoWidth = 252;
+    Capture->PostProcessSettings.bOverride_AutoExposureBias = true;
+    Capture->PostProcessSettings.AutoExposureBias = 0;
+    const FVector At = Player.GetActorLocation() + FVector(0, 0, 13);
+    const FVector View = Player.GetActorRotation().RotateVector(FVector(bFront ? 275 : -275, 162, 50));
+    Camera->SetActorLocationAndRotation(At + View, (-View).Rotation());
+    World.SendAllEndOfFrameUpdates();
+    for (int32 I = 0; I < 4; ++I)
+    {
+        Capture->CaptureScene();
+        FlushRenderingCommands();
+    }
+    TArray<FColor> Pixels;
+    const bool bRead = Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels);
+    TArray64<uint8> Bytes;
+    if (bRead) FImageUtils::PNGCompressImageArray(960, 720, Pixels, Bytes);
+    const FString Folder = FPaths::ProjectDir() / TEXT("Saved/TradeDelivery/Fit");
+    IFileManager::Get().MakeDirectory(*Folder, true);
+    Camera->Destroy();
+    return bRead && FFileHelper::SaveArrayToFile(Bytes, *(Folder / Filename));
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICTradeDeliveryFitCheck,"IC.OpenWorld.TradeDeliveryFit",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICTradeDeliveryFitCheck::RunTest(const FString&)
 {
     FOpenWorldUIFixture F;
-    F.World->Rename(TEXT("L_OpenWorld"),CreatePackage(TEXT("/Temp/UIMapReview/Village/L_OpenWorld")),REN_DontCreateRedirectors|REN_NonTransactional);
-    auto* HUD=F.HUD();if(!TestNotNull(TEXT("HUD loads for N shortcut"),HUD))return false;
-    auto HUDSlate=HUD->TakeWidget();
-    auto* Mini=Cast<UICMapWidget>(HUD->GetWidgetFromName(TEXT("HUD_Minimap")));
-    if(!TestNotNull(TEXT("HUD minimap owns N shortcut"),Mini))return false;
-    auto* UI=F.PC->GetLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>();
-    const auto Key=[](FKey Value,bool Repeat=false){return FKeyEvent(Value,FModifierKeysState(),0,Repeat,0,0);};
-    TestFalse(TEXT("M is left to the existing warp binding"),Mini->HandleVillageMapShortcut(Key(EKeys::M)));
-    TestTrue(TEXT("N opens the village map"),Mini->HandleVillageMapShortcut(Key(EKeys::N)));
-    auto* Map=UI->VillageMapScreen.Get();
-    if(!TestNotNull(TEXT("Village map is mounted"),Map))return false;
-    TestEqual(TEXT("Village screen selects the actual level projection"),Map->ActiveLevelMap,FName(TEXT("L_OpenWorld")));
-    TestTrue(TEXT("Village screen uses the village-only capture"),Map->MapTexture&&Map->MapTexture->GetName()==TEXT("T_OpenWorld_Village_UI"));
-    FAssetCompilingManager::Get().FinishAllCompilation();
-    TestEqual(TEXT("Map has a distinct menu context"),F.PC->Menu,FString(TEXT("VillageMap")));
-    TestTrue(TEXT("Opening the map exposes the cursor"),F.PC->bShowMouseCursor);
-    TestNotNull(TEXT("Village image exists"),Map->GetWidgetFromName(TEXT("IMG_Map")));
-    TestNull(TEXT("Village map is separate from warp destinations"),Map->GetWidgetFromName(TEXT("WarpDestinations")));
-    TestEqual(TEXT("Village starts fully zoomed out"),Map->VillageZoom,1.);
-    TestFalse(TEXT("Map viewing cannot request a warp"),Map->RequestTravel(TEXT("WRP_OW_01_HOME")));
-    if(!GUsingNullRHI)
+    F.Player->DispatchBeginPlay();
+    F.Player->ApplyPreset(0);
+
+    auto* QuestService = F.GI->GetSubsystem<UICQuestSubsystem>();
+    auto* FixtureDefinitions = NewObject<UICDefinitionSubsystem>(F.GI);
+    auto* Catalog = NewObject<UICDefinitionCatalog>(F.GI);
+    auto* QuestRows = NewObject<UDataTable>(Catalog);
+    QuestRows->RowStruct = FICQuestRow::StaticStruct();
+    auto* RewardRows = NewObject<UDataTable>(Catalog);
+    RewardRows->RowStruct = FICRewardRow::StaticStruct();
+    AddTradeFixtureTable(*Catalog, EICDefinitionType::Quest, QuestRows);
+    AddTradeFixtureTable(*Catalog, EICDefinitionType::Reward, RewardRows);
+
+    FICRewardRow Reward;
+    Reward.ID = TEXT("RWD_TRADE_TEST");
+    Reward.Gold = 75;
+    RewardRows->AddRow(Reward.ID, Reward);
+    FICQuestRow Trade;
+    Trade.ID = TEXT("QST_TRADE_TEST");
+    Trade.OfferNPCID = TEXT("NPC_R01_101");
+    Trade.TurnInNPCID = TEXT("NPC_R01_003");
+    Trade.RewardID = Reward.ID;
+    Trade.bRepeatable = true;
+    Trade.TradeCargo = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(
+        TEXT("/Game/IsekaiClass/Items/Meshy/TradeDelivery/SM_ClothJige.SM_ClothJige")));
+    auto& Handoff = Trade.ObjectiveGroups.AddDefaulted_GetRef().Objectives.AddDefaulted_GetRef();
+    Handoff.ObjectiveID = TEXT("Handoff");
+    Handoff.Type = EICQuestObjectiveType::DeliverCargo;
+    Handoff.Target.Type = EICDefinitionType::NPC;
+    Handoff.Target.ID = Trade.TurnInNPCID;
+    QuestRows->AddRow(Trade.ID, Trade);
+    FICQuestRow Normal;
+    Normal.ID = TEXT("QST_PREVIOUS_TEST");
+    QuestRows->AddRow(Normal.ID, Normal);
+    FixtureDefinitions->ConfigureCatalog(Catalog);
+    QuestService->ConfigureServices(FixtureDefinitions, F.State, F.GI->GetSubsystem<UICTimeSubsystem>());
+
+    TestTrue(TEXT("Existing quest starts before accepting cargo"), QuestService->AcceptQuest(Normal.ID));
+    TestTrue(TEXT("Fixture selects the normal quest rather than the auto-started tutorial"), QuestService->StartQuest(Normal.ID));
+    auto State = F.State->ExportState();
+    State.Quests.FindChecked(Normal.ID).Objectives.Add(TEXT("PreviousProgress"), 2);
+    TestTrue(TEXT("Previous quest snapshot is valid"), F.State->RestoreState(State));
+    TestFalse(TEXT("Cannot take cargo remotely"), QuestService->AcceptQuest(Trade.ID));
+    TestFalse(TEXT("A different NPC cannot hand out the cargo"), QuestService->AcceptQuestFromNPC(Trade.ID, Trade.TurnInNPCID));
+    TestTrue(TEXT("Pickup from offer NPC equips the pack"), QuestService->AcceptQuestFromNPC(Trade.ID, Trade.OfferNPCID));
+    TestFalse(TEXT("Other quests cannot release the travel lock"), QuestService->StartQuest(Normal.ID));
+    TestEqual(TEXT("Accepted cargo route is active"), QuestService->GetActiveTradeQuest(), Trade.ID);
+    TestFalse(TEXT("Pack mount has no physical collision"), F.Player->TradePack->IsCollisionEnabled());
+    if (!TestNotNull(TEXT("Meshy pack is attached"), F.Player->TradePack->GetStaticMesh().Get())) return false;
+
+    FString Reason;
+    TestFalse(TEXT("Warp execution refuses cargo before any cost or movement"),
+        F.Player->PartyWarp->WarpParty(TEXT("WRP_OW_01_HOME"), 50, Reason));
+    TestFalse(TEXT("Recovery cannot shortcut a delivery"), F.Player->PartyWarp->RecoverToHome(Reason));
+    TestFalse(TEXT("Different NPC cannot take the cargo"), QuestService->TurnInQuest(Trade.ID, Trade.OfferNPCID));
+    TestEqual(TEXT("Failed action grants no reward and spends no travel fee"), F.State->ExportState().Gold, 2000);
+    auto CarryingSave = F.State->ExportState();
+    TestTrue(TEXT("A carry-in-progress save loads"), F.State->RestoreState(CarryingSave));
+    TestEqual(TEXT("Loaded save keeps delivery active"), QuestService->GetActiveTradeQuest(), Trade.ID);
+    TestFalse(TEXT("A restored active delivery shows its cargo"), F.Player->TradePack->bHiddenInGame);
+
+    if (!GUsingNullRHI)
     {
-        FWidgetRenderer Renderer(true,true);auto Slate=Map->TakeWidget();
-        auto* Target=Renderer.DrawWidget(Slate,FVector2D(1920,1080));
-        TestEqual(TEXT("Village zoom bound comes from level data"),Map->MapMaximumZoom,8.);Map->RefreshVisuals(Map->GetPaintSpaceGeometry());
-        Renderer.DrawWidget(Target,Slate,FVector2D(1920,1080),.1f);
-        const auto G=Map->GetPaintSpaceGeometry();const auto Rect=Map->ImageRect(G);
-        TestTrue(TEXT("Map has a laid-out visible area"),Rect.Right>Rect.Left&&Rect.Bottom>Rect.Top);
-        const FVector2D CursorUV(.6,.4);
-        const FVector2D Local=FVector2D(Rect.Left,Rect.Top)+CursorUV*FVector2D(Rect.Right-Rect.Left,Rect.Bottom-Rect.Top);
-        const auto Pos=G.LocalToAbsolute(Local);
-        const auto Wheel=[&](float Delta){return FPointerEvent(0,Pos,Pos,TSet<FKey>{},EKeys::Invalid,Delta,FModifierKeysState());};
-        TestTrue(TEXT("Ordinary wheel on map is consumed"),Map->NativeOnMouseWheel(G,Wheel(1)).IsEventHandled());
-        TestEqual(TEXT("Wheel up zooms without Alt"),Map->VillageZoom,1.25);
-        const auto UnderCursor=Map->VillageCenterUV+(CursorUV-FVector2D(.5,.5))/Map->VillageZoom;
-        TestTrue(TEXT("Cursor keeps pointing to the same map location"),UnderCursor.Equals(CursorUV,1.e-6));
-        Map->NativeOnMouseWheel(G,Wheel(100));TestEqual(TEXT("Map zoom has an upper bound"),Map->VillageZoom,8.);
-        const FVector2D MapSize(Rect.Right-Rect.Left,Rect.Bottom-Rect.Top);
-        const auto Pointer=[](FVector2D At,FVector2D Previous,bool Held,FKey Button=EKeys::Invalid)
-        {return FPointerEvent(0,At,Previous,Held?TSet<FKey>{EKeys::LeftMouseButton}:TSet<FKey>{},Button,0,FModifierKeysState());};
-        Map->VillageCenterUV=FVector2D(.5,.5);Map->RefreshVisuals(G);
-        const auto Down=Map->NativeOnMouseButtonDown(G,Pointer(Pos,Pos,true,EKeys::LeftMouseButton));
-        TestTrue(TEXT("Left drag captures mouse on enlarged map"),Down.IsEventHandled()&&Down.GetMouseCaptor().IsValid()&&Map->bDraggingVillageMap);
-        const FVector2D LocalDelta(40,-24);const auto Moved=G.LocalToAbsolute(Local+LocalDelta);
-        const FVector MarkerWorld(Map->Layer.WorldOriginCm.X,Map->Layer.WorldOriginCm.Y,0);
-        const FVector2D MarkerBefore=Map->DisplayUV(MarkerWorld);
-        Map->NativeOnMouseMove(G,Pointer(Moved,Pos,true));
-        TestTrue(TEXT("Map follows drag at the current zoom and DPI"),Map->VillageCenterUV.Equals(FVector2D(.5,.5)-LocalDelta/(MapSize*Map->VillageZoom),1.e-6));
-        TestTrue(TEXT("Marker moves with the image"),(Map->DisplayUV(MarkerWorld)-MarkerBefore).Equals(LocalDelta/MapSize,1.e-6));
-        auto* PannedImage=Cast<UICMapTextureImage>(Map->GetWidgetFromName(TEXT("IMG_Map")));
-        TestTrue(TEXT("Pan updates texture window immediately"),PannedImage&&((PannedImage->UVMin+PannedImage->UVMax)*.5).Equals(Map->VillageCenterUV,1.e-6));
-        const auto Far=G.LocalToAbsolute(Local+FVector2D(100000,-100000));
-        Map->NativeOnMouseMove(G,Pointer(Far,Moved,true));
-        const double Half=.5/Map->VillageZoom;
-        TestTrue(TEXT("Dragging outside the widget stops at map edges"),Map->VillageCenterUV.Equals({Half,1.-Half},1.e-6));
-        const auto FarOther=G.LocalToAbsolute(Local+FVector2D(-100000,100000));
-        Map->NativeOnMouseMove(G,Pointer(FarOther,Far,true));
-        TestTrue(TEXT("Opposite map edges are also bounded"),Map->VillageCenterUV.Equals({1.-Half,Half},1.e-6));
-        const auto Up=Map->NativeOnMouseButtonUp(G,Pointer(FarOther,FarOther,false,EKeys::LeftMouseButton));
-        TestTrue(TEXT("Release outside the image ends capture"),Up.ShouldReleaseMouse()&&!Map->bDraggingVillageMap);
-        const FVector2D AfterRelease=Map->VillageCenterUV;
-        Map->NativeOnMouseMove(G,Pointer(Pos,FarOther,false));
-        TestTrue(TEXT("Pointer movement after release does not pan"),Map->VillageCenterUV.Equals(AfterRelease));
-        Map->NativeOnMouseButtonDown(G,Pointer(Pos,Pos,true,EKeys::LeftMouseButton));
-        Map->NativeOnMouseCaptureLost(FCaptureLostEvent(0,0));
-        TestFalse(TEXT("Losing mouse capture cancels drag"),Map->bDraggingVillageMap);
-        Map->NativeOnMouseButtonDown(G,Pointer(Pos,Pos,true,EKeys::RightMouseButton));
-        TestFalse(TEXT("Right click does not start a pan"),Map->bDraggingVillageMap);
-        const auto Outside=G.LocalToAbsolute(FVector2D(20,20));
-        Map->NativeOnMouseButtonDown(G,Pointer(Outside,Outside,true,EKeys::LeftMouseButton));
-        TestFalse(TEXT("Header and margins do not start a pan"),Map->bDraggingVillageMap);
-        Map->NativeOnMouseButtonDown(G,Pointer(Pos,Pos,true,EKeys::LeftMouseButton));
-        Map->NativeOnMouseWheel(G,Wheel(-100));TestEqual(TEXT("Zooming out restores the overview"),Map->VillageZoom,1.);
-        TestFalse(TEXT("Returning to full view cancels dragging"),Map->bDraggingVillageMap);
-        const auto FullViewDown=Map->NativeOnMouseButtonDown(G,Pointer(Pos,Pos,true,EKeys::LeftMouseButton));
-        TestTrue(TEXT("Overview cannot be dragged into blank space"),!Map->bDraggingVillageMap&&!FullViewDown.GetMouseCaptor().IsValid());
-        TestTrue(TEXT("Overview restores its centre"),Map->VillageCenterUV.Equals({.5,.5},1.e-6));
-        Renderer.DrawWidget(Target,Slate,FVector2D(1920,1080),.1f);FlushRenderingCommands();
-        TArray<FColor> Pixels;FReadSurfaceDataFlags Flags;Flags.SetLinearToGamma(false);
-        if(Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels,Flags))
+        for (const auto Direction : {FRotator(-35, 110, 0), FRotator(-42, -35, 0), FRotator(-60, 175, 0)})
         {
-            for(auto& Pixel:Pixels)Pixel.A=255;TArray64<uint8> PNG;FImageUtils::PNGCompressImageArray(1920,1080,Pixels,PNG);
-            const FString Folder=FPaths::ProjectSavedDir()/TEXT("OpenWorldMapReview");IFileManager::Get().MakeDirectory(*Folder,true);
-            FFileHelper::SaveArrayToFile(PNG,*(Folder/TEXT("VillageMapN.png")));
+            auto* Light = F.World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, Direction);
+            Light->GetComponent()->SetMobility(EComponentMobility::Movable);
+            Light->GetComponent()->SetIntensity(1.7f);
+            Light->GetComponent()->SetCastShadows(false);
         }
     }
-    Map->NativeOnPreviewKeyDown(FGeometry(),Key(EKeys::N,true));TestNotNull(TEXT("Holding N does not close the map immediately"),UI->VillageMapScreen.Get());
-    Map->NativeOnPreviewKeyDown(FGeometry(),Key(EKeys::N));
-    TestFalse(TEXT("Closing the map clears drag state"),Map->bDraggingVillageMap);
-    TestNull(TEXT("N closes the map"),UI->VillageMapScreen.Get());TestTrue(TEXT("Closing restores gameplay context"),F.PC->Menu.IsEmpty());TestFalse(TEXT("Closing restores hidden gameplay cursor"),F.PC->bShowMouseCursor);
-    Mini->HandleVillageMapShortcut(Key(EKeys::N));Map=UI->VillageMapScreen.Get();
-    if(Map)Map->NativeOnPreviewKeyDown(FGeometry(),Key(EKeys::Escape));
-    TestNull(TEXT("Escape closes map"),UI->VillageMapScreen.Get());
-    Mini->HandleVillageMapShortcut(Key(EKeys::N));Map=UI->VillageMapScreen.Get();
-    if(Map)if(auto* Button=Cast<UButton>(Map->GetWidgetFromName(TEXT("BTN_MapClose"))))Button->OnClicked.Broadcast();
-    TestNull(TEXT("Close button closes map"),UI->VillageMapScreen.Get());
-    Mini->HandleVillageMapShortcut(Key(EKeys::N));Map=UI->VillageMapScreen.Get();
-    if(Map)Map->NativeOnPreviewKeyDown(FGeometry(),Key(EKeys::M));
-    TestNull(TEXT("M closes village view"),UI->VillageMapScreen.Get());TestEqual(TEXT("M opens existing warp menu"),F.PC->Menu,FString(TEXT("Map")));
-    TestFalse(TEXT("N does not open underneath another menu"),Mini->HandleVillageMapShortcut(Key(EKeys::N)));
-    F.PC->SetMenu(TEXT(""));Mini->HandleVillageMapShortcut(Key(EKeys::N));F.PC->SetMenu(TEXT("Loading"));UI->Tick(.01f);
-    TestNull(TEXT("Other screen transitions release village map"),UI->VillageMapScreen.Get());
-    F.PC->SetMenu(TEXT(""));UI->CloseAllScreens();return !HasAnyErrors();
+    for (int32 Preset = 0; Preset < 2; ++Preset)
+    {
+        F.Player->ApplyPreset(Preset);
+        auto* Body = F.Player->GetMesh();
+        auto* Pack = F.Player->TradePack.Get();
+        if (!TestTrue(TEXT("Both VRoid presets have a valid attachment bone"), Pack->GetAttachParent() == Body
+            && Body->GetBoneIndex(Pack->GetAttachSocketName()) != INDEX_NONE)) return false;
+        const FTransform Mount = Pack->GetRelativeTransform();
+        const auto* Profile = F.Player->AnimationProfile.Get();
+        if (!TestNotNull(TEXT("Actual player motion profile loads"), Profile)) return false;
+        const auto& Unarmed = Profile->Unarmed;
+        UAnimSequence* Walk = nullptr;
+        UAnimSequence* Run = Unarmed.Sprint;
+        float LowestSpeed = BIG_NUMBER;
+        float HighestSpeed = 0;
+        UAnimSequence* Fastest = nullptr;
+        if (Unarmed.Locomotion)
+            for (const auto& Sample : Unarmed.Locomotion->GetBlendSamples())
+            {
+                const float Speed = Sample.SampleValue.Size();
+                if (Speed > .01f && Sample.Animation)
+                {
+                    if (Speed < LowestSpeed) { LowestSpeed = Speed; Walk = Sample.Animation; }
+                    if (Speed > HighestSpeed) { HighestSpeed = Speed; Fastest = Sample.Animation; }
+                }
+            }
+        UAnimSequence* Motions[] = {Walk, Run ? Run : Fastest, Unarmed.JumpStart ? Unarmed.JumpStart : Unarmed.Jump};
+        const TCHAR* Labels[] = {TEXT("Walk"), TEXT("Run"), TEXT("Jump")};
+        FAssetCompilingManager::Get().FinishAllCompilation();
+        for (int32 Motion = 0; Motion < UE_ARRAY_COUNT(Motions); ++Motion)
+        {
+            auto* Clip = Motions[Motion];
+            if (!TestNotNull(FString::Printf(TEXT("Player preset %d %s animation"), Preset, Labels[Motion]), Clip)) continue;
+            Body->PlayAnimation(Clip, false);
+            for (int32 Frame = 1; Frame <= 18; ++Frame)
+            {
+                F.Player->SetActorLocation(FVector(Frame * 30, 0, Motion == 2 ? 45 : 0));
+                Body->SetPosition((Frame / 19.f) * Clip->GetPlayLength(), false);
+                Body->TickAnimation(0.f, false);
+                Body->RefreshBoneTransforms();
+                Body->UpdateChildTransforms();
+                const FTransform Bone = Body->GetSocketTransform(Pack->GetAttachSocketName());
+                TestTrue(TEXT("Pack stays fixed to the chest through motion samples"),
+                    Pack->GetComponentTransform().GetRelativeTransform(Bone).Equals(Mount, .025));
+                if (Frame == 10)
+                {
+                    TestTrue(TEXT("Render actual motion pose"), CaptureCargoFit(*F.World, *F.Player,
+                        FString::Printf(TEXT("%s_%s.png"), Preset ? TEXT("Female") : TEXT("Male"), Labels[Motion])));
+                    if (Motion == 0)
+                        TestTrue(TEXT("Render the pack from the front"), CaptureCargoFit(*F.World, *F.Player,
+                            Preset ? TEXT("Female_Front.png") : TEXT("Male_Front.png"), true));
+                }
+            }
+        }
+    }
+    TestTrue(TEXT("Receiving NPC can complete the delivery"), QuestService->TurnInQuest(Trade.ID, Trade.TurnInNPCID));
+    TestFalse(TEXT("A repeat click never pays twice"), QuestService->TurnInQuest(Trade.ID, Trade.TurnInNPCID));
+    TestEqual(TEXT("Delivery releases cargo lock"), QuestService->GetActiveTradeQuest(), NAME_None);
+    TestTrue(TEXT("Delivery clears the visible pack"), F.Player->TradePack->bHiddenInGame);
+    const auto Delivered = F.State->ExportState();
+    TestEqual(TEXT("Reward is paid exactly once"), Delivered.Gold, 2075);
+    TestEqual(TEXT("Paused quest retains its progress"), Delivered.Quests.FindChecked(Normal.ID).Objectives.FindRef(TEXT("PreviousProgress")), 2);
+    TestTrue(TEXT("Paused quest resumes after delivery"), Delivered.Quests.FindChecked(Normal.ID).bStarted);
+    TestTrue(TEXT("A repeatable delivery can be started again"), QuestService->AcceptQuestFromNPC(Trade.ID, Trade.OfferNPCID));
+    TestTrue(TEXT("Abandoning clears the cargo"), QuestService->AbandonQuest(Trade.ID));
+    TestEqual(TEXT("Abandoning does not grant another reward"), F.State->ExportState().Gold, 2075);
+    return !HasAnyErrors();
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICEditableGameScreensCheck,"IC.UI.EditableGameScreens",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICEditableGameScreensCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    auto* Atlas=UICAtlasMapView::Create(F.PC);
+    if(TestNotNull(TEXT("Atlas runtime loads the WBP"),Atlas))
+    {
+        auto Snapshot=F.State->ExportState();
+        Snapshot.UnlockedWarps.Add(TEXT("WRP_ATLAS_R01"));
+        TestTrue(TEXT("Prepare a discovered region"),F.State->RestoreState(Snapshot));
+        Atlas->Configure();
+        auto* Back=Cast<UButton>(Atlas->GetWidgetFromName(TEXT("AtlasBackButton")));
+        const auto* Map=Cast<UICAtlasMapCanvas>(Atlas->GetWidgetFromName(TEXT("AtlasMapCanvas")));
+        TestTrue(TEXT("The authored atlas canvas has both map textures"),Map&&Map->Terrain&&Map->DiscoveryMask);
+        if(TestNotNull(TEXT("The WBP supplies the back button"),Back))
+        {
+            Atlas->HandleNavigation(EKeys::Right);
+            Atlas->HandleNavigation(EKeys::Enter);
+            TestEqual(TEXT("The atlas zooms into the discovered region"),Atlas->SelectedRegion(),FName(TEXT("R01")));
+            TestEqual(TEXT("The WBP back button appears when zoomed"),Back->GetVisibility(),ESlateVisibility::Visible);
+            Back->OnClicked.Broadcast();
+            TestEqual(TEXT("The WBP back button returns to the full map"),Atlas->SelectedRegion(),NAME_None);
+            TestEqual(TEXT("The back button hides on the full map"),Back->GetVisibility(),ESlateVisibility::Collapsed);
+        }
+        if(!GUsingNullRHI)
+        {
+            FWidgetRenderer Renderer(true,true);
+            const FVector2D Size(640,360);
+            const auto Slate=Atlas->TakeWidget();
+            auto* Target=Renderer.DrawWidget(Slate,Size);
+            if(TestNotNull(TEXT("Atlas renders into a target"),Target))
+            {
+                Renderer.DrawWidget(Target,Slate,Size,.1f);
+                FlushRenderingCommands();
+                TArray<FColor> Pixels;
+                TestTrue(TEXT("The authored canvas actually draws the map"),
+                    Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels)&&
+                    Pixels.ContainsByPredicate([](FColor Pixel){return Pixel.R>20&&Pixel.G>20;}));
+            }
+        }
+    }
+
+    auto* HouseClass=LoadClass<UICPlayerHouseWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_PlayerHouse.WBP_IC_PlayerHouse_C"));
+    auto* House=HouseClass?CreateWidget<UICPlayerHouseWidget>(F.PC,HouseClass):nullptr;
+    if(TestNotNull(TEXT("Construction opening uses its saved WBP"),House))
+    {
+        House->Configure(nullptr);
+        const auto* First=Cast<UTextBlock>(House->GetWidgetFromName(TEXT("HouseCatalogCaption0")));
+        const auto* Page=Cast<UTextBlock>(House->GetWidgetFromName(TEXT("HouseCatalogPageLabel")));
+        auto* Next=Cast<UButton>(House->GetWidgetFromName(TEXT("HouseCatalogNext")));
+        TestTrue(TEXT("Catalog cards display real construction entries"),First&&!First->GetText().IsEmpty());
+        if(TestTrue(TEXT("Catalog contains more than one page"),Page&&Next&&Next->GetIsEnabled()))
+        {
+            const FText Before=Page->GetText();
+            Next->OnClicked.Broadcast();
+            TestFalse(TEXT("Catalog paging is bound to the authored button"),Page->GetText().EqualTo(Before));
+        }
+        auto* Lights=Cast<UButton>(House->GetWidgetFromName(TEXT("HouseCategory2")));
+        const auto* LightMounts=House->GetWidgetFromName(TEXT("HouseLightMountRow"));
+        if(TestTrue(TEXT("Lighting category controls are present"),Lights&&LightMounts))
+        {
+            Lights->OnClicked.Broadcast();
+            TestEqual(TEXT("Lighting filters are shown by the authored category button"),
+                LightMounts->GetVisibility(),ESlateVisibility::Visible);
+        }
+    }
+
+    auto* HUD=F.HUD();
+    auto* Menu=HUD?Cast<UICGameMenuWidget>(HUD->GetWidgetFromName(TEXT("GameMenu"))):nullptr;
+    if(TestNotNull(TEXT("Game menu is available"),Menu))
+    {
+        TestTrue(TEXT("Mastery can be opened"),Menu->SelectTab(TEXT("Mastery")));
+        const auto* Rows=Cast<UVerticalBox>(Menu->GetWidgetFromName(TEXT("MasteryList")));
+        const auto* Row=Rows?Cast<UUserWidget>(Rows->GetChildAt(0)):nullptr;
+        TestTrue(TEXT("Mastery uses an authored row populated from the table"),
+            Row&&Row->GetClass()->GetName()==TEXT("WBP_IC_MasteryRow_C")&&Row->GetWidgetFromName(TEXT("MasteryProgress")));
+    }
+    return !HasAnyErrors();
 }
 #endif

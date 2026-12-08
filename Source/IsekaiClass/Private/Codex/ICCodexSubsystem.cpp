@@ -1,10 +1,15 @@
 #include "Codex/ICCodexSubsystem.h"
+#include "Codex/ICPetActivitySubsystem.h"
+#include "Data/Text/ICLocalization.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Data/Text/ICTextLibrary.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Inventory/Components/ICInventoryComponent.h"
+#include "UI/Framework/ICText.h"
+#include "World/ICAtlasCatalog.h"
+#include "Algo/Count.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -21,10 +26,15 @@ FText UICCodexSubsystem::ItemName(FName ID) const
 {FICDefinitionResult R;const auto* Item=Definitions()->Find<FICItemRow>(ID,R);return Item&&!Item->DisplayName.IsEmpty()?Item->DisplayName:DefinitionText(Item?Item->NameKey:FString(),ID);}
 int32 UICCodexSubsystem::GetPetEssence(int32 Index) const
 {return Index>=0?GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState().Codex.PetEssence.FindRef(Index):0;}
-bool UICCodexSubsystem::IsPetUnlocked(int32 Index) const{return FindPet(Index)&&GetPetEssence(Index)>=EssenceRequired;}
+bool UICCodexSubsystem::IsPetUnlocked(int32 Index) const
+{
+    if (Index >= 1000) return GetGameInstance()->GetSubsystem<UICPetActivitySubsystem>()->IsPetAlive(Index) && FindPet(Index);
+    const auto& Codex=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->GetCodexState();
+    return Index>=0&&Codex.UnlockedPets.Contains(Index)&&FindPet(Index);
+}
 bool UICCodexSubsystem::AddPetEssence(int32 Index,int32 Amount)
 {
-    if(!FindPet(Index)||Amount<=0)return false;auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();auto Next=State->ExportState();
+    if(Index>=1000||!FindPet(Index)||Amount<=0)return false;auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();auto Next=State->ExportState();
     if(!Next.bPlayerCreated)return false;
     auto& Count=Next.Codex.PetEssence.FindOrAdd(Index);Count=static_cast<int32>(FMath::Min<int64>(MAX_int32,int64(Count)+Amount));
     return State->CommitGameplayTransaction(Next,FGuid::NewGuid());
@@ -37,11 +47,27 @@ TArray<const FICMonsterRow*> UICCodexSubsystem::PetDefinitions() const
 {
     TArray<const FICMonsterRow*> Pets;TArray<FName> IDs;Definitions()->GetDefinitionIDs(EICDefinitionType::Monster,IDs);IDs.Sort(FNameLexicalLess());FICDefinitionResult R;
     for(FName ID:IDs)if(const auto* Row=Definitions()->Find<FICMonsterRow>(ID,R);Row&&Row->PetCodexIndex>=0&&!Row->bDeprecated)Pets.Add(Row);
+    const auto World = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
+    for (const auto& Pair : World.Codex.Individuals)
+    {
+        const auto* Template = Definitions()->Find<FICMonsterRow>(Pair.Value.Monster, R);
+        if (!Template) continue;
+        auto& Cached = IndividualRows.FindOrAdd(Pair.Key);
+        if (!Cached) Cached = MakeUnique<FICMonsterRow>();
+        *Cached = *Template;
+        Cached->ID = FName(*FString::Printf(TEXT("PET_INDIVIDUAL_%d"), Pair.Key));
+        Cached->PetCodexIndex = Pair.Key;
+        Cached->PetName = FText::AsCultureInvariant(Pair.Value.Name);
+        GetGameInstance()->GetSubsystem<UICPetActivitySubsystem>()->BuildIndividual(Pair.Value, *Cached);
+        Pets.Add(Cached.Get());
+    }
     Pets.Sort([](const FICMonsterRow& A,const FICMonsterRow& B){return A.PetCodexIndex<B.PetCodexIndex;});
     return Pets;
 }
+TArray<const FICMonsterRow*> UICCodexSubsystem::PetSpecies() const
+{auto Rows=PetDefinitions();Rows.RemoveAll([](const auto* R){return R->PetCodexIndex>=1000;});return Rows;}
 TArray<FName> UICCodexSubsystem::GetPetIDs() const
-{TArray<FName> IDs;for(const auto* Pet:PetDefinitions())IDs.Add(Pet->ID);return IDs;}
+{TArray<FName> IDs;for(const auto* Pet:PetSpecies())IDs.Add(Pet->ID);return IDs;}
 FText UICCodexSubsystem::PetUsageText(int32 Index) const
 {
     const auto State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState();TArray<FText> Names;
@@ -55,7 +81,7 @@ FText UICCodexSubsystem::PetBuffText(int32 Index) const
     const auto* Row=FindPet(Index);if(Row&&!Row->PetBuffDescription.IsEmpty())return Row->PetBuffDescription;
     TArray<FText> Lines;if(Row)for(const auto& M:Row->PetBuffs)
         Lines.Add(FText::FromString(FString::Printf(TEXT("%s  %+.2f  (%+.1f%%)"),*StaticEnum<EICStat>()->GetNameStringByValue(int64(M.Stat)),M.Flat,M.Percent*100)));
-    return Lines.IsEmpty()?NSLOCTEXT("ICCodex","NoPetBuff","버프 능력 미등록"):FText::Join(FText::FromString(TEXT("\n")),Lines);
+    return Lines.IsEmpty()?ICText::Get(TEXT("PetRosterNoBonus")):FText::Join(FText::FromString(TEXT("\n")),Lines);
 }
 TArray<FName> UICCodexSubsystem::GetPartyMembers() const
 {
@@ -67,7 +93,7 @@ TArray<FName> UICCodexSubsystem::GetPartyMembers() const
 }
 FText UICCodexSubsystem::CharacterName(FName ID) const
 {
-    if(ID==UICWorldStateSubsystem::PlayerId())return FText::FromString(GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState().PlayerName);
+    if(ID==UICWorldStateSubsystem::PlayerId())return FText::AsCultureInvariant(GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState().PlayerName);
     FICDefinitionResult R;const auto* NPC=Definitions()->Find<FICNPCRow>(ID,R);return DefinitionText(NPC?NPC->NameKey:FString(),ID);
 }
 UTexture2D* UICCodexSubsystem::CharacterPortrait(FName ID) const
@@ -82,9 +108,23 @@ UTexture2D* UICCodexSubsystem::GetEquippedPetPortrait(FName ID) const
 {const int32 Index=GetEquippedPet(ID);const auto* Row=IsPetUnlocked(Index)?FindPet(Index):nullptr;return Row?Row->Portrait.LoadSynchronous():nullptr;}
 bool UICCodexSubsystem::EquipPet(int32 Index,FName ID)
 {
-    if(!IsPetUnlocked(Index)||!GetPartyMembers().Contains(ID))return false;
+    if(Index<1000||!IsPetUnlocked(Index)||!GetPartyMembers().Contains(ID))return false;
     auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();if(!State->FlushParticipants())return false;
-    auto Next=State->ExportState();Next.Codex.CharacterPets.Add(ID,Index);return State->CommitGameplayTransaction(Next,FGuid::NewGuid());
+    auto Next=State->ExportState();
+    if (Index==Next.Codex.Tracking.Pet || Index==Next.Codex.FarmPet) return false;
+    for (const auto& Pair : Next.Codex.Breeding)
+        if (!Pair.Value.bAtlasJob&&(Pair.Value.ParentA==Index || Pair.Value.ParentB==Index)) return false;
+    for (const auto& Pair : Next.Codex.CharacterPets)
+        if (Pair.Value==Index && Pair.Key!=ID) return false;
+    Next.Codex.CharacterPets.Add(ID,Index);return State->CommitGameplayTransaction(Next,FGuid::NewGuid());
+}
+bool UICCodexSubsystem::UnequipPet(FName ID)
+{
+    auto* State = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
+    if (!State->FlushParticipants()) return false;
+    auto Next = State->ExportState();
+    if (!Next.Codex.CharacterPets.Remove(ID)) return false;
+    return State->CommitGameplayTransaction(Next, FGuid::NewGuid());
 }
 bool UICCodexSubsystem::HasAcquiredItem(FName ID) const
 {return GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->ExportState().Codex.AcquiredItemIDs.Contains(ID);}
@@ -120,7 +160,14 @@ bool UICCodexSubsystem::SetPlayerSkill(FName ID,FText& Error)
     Error=FText::GetEmpty();return true;
 }
 bool UICCodexSubsystem::IsSkillUnlocked(FName ID) const
-{return !ID.IsNone()&&GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->GetSnapshot(UICWorldStateSubsystem::PlayerId()).UnlockedSkillIDs.Contains(ID);}
+{
+    if(ID.IsNone())return false;
+    const auto* PC=GetWorld()?GetWorld()->GetFirstPlayerController():nullptr;
+    const auto* Player=PC?Cast<AICPlayerCharacter>(PC->GetPawn()):nullptr;
+    const auto* ASC=Player?Player->GetICAbilitySystem():nullptr;
+    if(ASC)return ASC->Capture().UnlockedSkillIDs.Contains(ID);
+    return GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->GetSnapshot(UICWorldStateSubsystem::PlayerId()).UnlockedSkillIDs.Contains(ID);
+}
 bool UICCodexSubsystem::IsPlayerSkillEquipped(FName ID) const
 {return !ID.IsNone()&&EquippedSkills().Contains(ID);}
 bool UICCodexSubsystem::UnsetPlayerSkill(FName ID)
@@ -133,28 +180,131 @@ bool UICCodexSubsystem::UnsetPlayerSkill(FName ID)
 }
 TArray<FName> UICCodexSubsystem::ProductItems(int32 Category) const
 {
-    TSet<FName> Items;auto* D=Definitions();TArray<FName> IDs;FICDefinitionResult R;
-    auto Add=[&](const TArray<FICItemAmount>& Yields,int32 Type){if(Category==Type)for(const auto& Item:Yields)Items.Add(Item.ItemID);};
-    D->GetDefinitionIDs(EICDefinitionType::Resource,IDs);for(FName ID:IDs)if(const auto* Row=D->Find<FICResourceRow>(ID,R))Add(Row->Yields,Row->Activity==EICLifeActivity::Mining?3:0);
-    IDs.Reset();D->GetDefinitionIDs(EICDefinitionType::Crop,IDs);for(FName ID:IDs)if(const auto* Row=D->Find<FICCropRow>(ID,R))Add(Row->HarvestYields,1);
-    IDs.Reset();D->GetDefinitionIDs(EICDefinitionType::Fish,IDs);for(FName ID:IDs)if(const auto* Row=D->Find<FICFishRow>(ID,R);Row&&Category==2)Items.Add(Row->ItemID);
-    IDs.Reset();D->GetDefinitionIDs(EICDefinitionType::Production,IDs);for(FName ID:IDs)if(const auto* Row=D->Find<FICProductionRow>(ID,R))
-    {int32 Type=INDEX_NONE;switch(Row->Activity){case EICLifeActivity::Harvesting:Type=1;break;case EICLifeActivity::Fishing:Type=2;break;case EICLifeActivity::Mining:Type=3;break;case EICLifeActivity::Gathering:case EICLifeActivity::Woodcutting:Type=0;break;default:break;}if(Type>=0)Add(Row->Results,Type);}
-    IDs.Reset();D->GetDefinitionIDs(EICDefinitionType::Item,IDs);for(FName ID:IDs)if(const auto* Row=D->Find<FICItemRow>(ID,R))
-    {if(Row->CodexProductCategory!=EICCodexProductCategory::Automatic){Items.Remove(ID);if(int32(Row->CodexProductCategory)-1==Category)Items.Add(ID);}
-     else if((Row->Category==EPlayerItemCategory::Gathering&&Category==0)||(Row->Category==EPlayerItemCategory::Fish&&Category==2))Items.Add(ID);}
-    auto Result=Items.Array();Result.RemoveAll([&](FName ID){return !D->Find<FICItemRow>(ID,R);});Result.Sort(FNameLexicalLess());return Result;
+    if(Category<0||Category>5) return {};
+    TSet<FName> Items;
+    TSet<FName> Timber;
+    auto* D=Definitions();
+    TArray<FName> IDs;
+    FICDefinitionResult Result;
+    const auto ProductTab=[](EICLifeActivity Activity) -> int32
+    {
+        switch(Activity)
+        {
+        case EICLifeActivity::Gathering: return 0;
+        case EICLifeActivity::Harvesting: return 1;
+        case EICLifeActivity::Fishing: return 2;
+        case EICLifeActivity::Mining: return 3;
+        case EICLifeActivity::Woodcutting: return 5;
+        default: return INDEX_NONE;
+        }
+    };
+    const auto Add=[&](const TArray<FICItemAmount>& Yields,int32 Tab)
+    {
+        for(const auto& Yield:Yields)
+        {
+            if(Tab==5) Timber.Add(Yield.ItemID);
+            if(Tab==Category) Items.Add(Yield.ItemID);
+        }
+    };
+    D->GetDefinitionIDs(EICDefinitionType::Resource,IDs);
+    for(FName ID:IDs)
+        if(const auto* Row=D->Find<FICResourceRow>(ID,Result);Row&&!Row->bDeprecated)
+            Add(Row->Yields,ProductTab(Row->Activity));
+    IDs.Reset();
+    D->GetDefinitionIDs(EICDefinitionType::Crop,IDs);
+    for(FName ID:IDs)
+        if(const auto* Row=D->Find<FICCropRow>(ID,Result);Row&&!Row->bDeprecated)
+            Add(Row->HarvestYields,1);
+    if(Category==2)
+    {
+        IDs.Reset();
+        D->GetDefinitionIDs(EICDefinitionType::Fish,IDs);
+        for(FName ID:IDs)
+            if(const auto* Row=D->Find<FICFishRow>(ID,Result);Row&&!Row->bDeprecated)
+                Items.Add(Row->ItemID);
+    }
+    IDs.Reset();
+    D->GetDefinitionIDs(EICDefinitionType::Production,IDs);
+    for(FName ID:IDs)
+        if(const auto* Row=D->Find<FICProductionRow>(ID,Result);Row&&!Row->bDeprecated)
+            Add(Row->Results,ProductTab(Row->Activity));
+    IDs.Reset();
+    D->GetDefinitionIDs(EICDefinitionType::Item,IDs);
+    for(FName ID:IDs)
+    {
+        const auto* Row=D->Find<FICItemRow>(ID,Result);
+        if(!Row||Row->bDeprecated) continue;
+        if(Row->CodexProductCategory!=EICCodexProductCategory::Automatic)
+        {
+            Items.Remove(ID);
+            int32 Tab=int32(Row->CodexProductCategory)-1;
+            if(Tab==0&&Timber.Contains(ID)) Tab=5;
+            if(Tab==Category) Items.Add(ID);
+        }
+        else if((Row->Category==EPlayerItemCategory::Gathering&&Category==0&&!Timber.Contains(ID))
+            ||(Row->Category==EPlayerItemCategory::Fish&&Category==2)) Items.Add(ID);
+    }
+    auto Sorted=Items.Array();
+    Sorted.RemoveAll([&](FName ID)
+    {
+        const auto* Item=D->Find<FICItemRow>(ID,Result);
+        return !Item||Item->bDeprecated;
+    });
+    Sorted.Sort(FNameLexicalLess());
+    return Sorted;
 }
+FText UICCodexSubsystem::FishingProductDescription(FName ItemID) const
+{
+    auto* D=Definitions();
+    FICDefinitionResult Result;
+    TArray<FName> PointIDs;
+    D->GetDefinitionIDs(EICDefinitionType::FishingPoint,PointIDs);
+    PointIDs.Sort(FNameLexicalLess());
+    const auto Time=[](int32 Minute)
+    {
+        return FText::FromString(FString::Printf(TEXT("%02d:%02d"),Minute/60,Minute%60));
+    };
+    const auto Window=[&Time](int32 Start,int32 End)
+    {
+        if(Start==End) return ICText::Get(TEXT("AtlasCodexAllDay"));
+        return FText::Format(FText::FromString(TEXT("{0}–{1}")),Time(Start),Time(End));
+    };
+    FNumberFormattingOptions Probability;
+    Probability.MaximumFractionalDigits=2;
+    const auto EntryLabel=[&](const FICFishingPointRow& Point,int32 Start,int32 End,double Chance)
+    {
+        return FText::Format(FText::FromString(TEXT("{0}   {1}   {2}")),DefinitionText(Point.NameKey,Point.ID),
+            Window(Start,End),FText::AsPercent(Chance,&Probability));
+    };
+    TArray<FText> Lines;
+    for(FName ID : PointIDs)
+    {
+        const auto* Point=D->Find<FICFishingPointRow>(ID,Result);
+        if(!Point||Point->bDeprecated||!Point->bWaterArea||Point->FishSelections.IsEmpty()) continue;
+        const double LootChance=Point->RegionalItems.IsEmpty()?0.:Point->RegionalItemChance;
+        const int32 LootSlots=Algo::CountIf(Point->RegionalItems,[ItemID](const FICItemAmount& Item){return Item.ItemID==ItemID;});
+        if(LootChance>0.&&LootSlots>0)
+            Lines.Add(EntryLabel(*Point,Point->OpensAtMinute,Point->ClosesAtMinute,LootChance*LootSlots/Point->RegionalItems.Num()));
+        for(const auto& Entry:Point->FishSelections)
+        {
+            const auto* Fish=D->Find<FICFishRow>(Entry.FishID,Result);
+            if(!Fish||Fish->ItemID!=ItemID||Entry.Weight<=0.) continue;
+            double Weight=0.;
+            for(const auto& Candidate:Point->FishSelections) Weight+=Candidate.ActiveWeight(Entry.OpensAtMinute);
+            if(Weight>0.)
+                Lines.Add(EntryLabel(*Point,Entry.OpensAtMinute,Entry.ClosesAtMinute,(1.-LootChance)*Entry.Weight/Weight));
+        }
+    }
+    if(Lines.IsEmpty()) return FText::GetEmpty();
+    Lines.Insert(ICText::Get(TEXT("AtlasCodexFishingWaters")),0);
+    return FText::Join(FText::FromString(TEXT("\n")),Lines);
+}
+
 TArray<FName> UICCodexSubsystem::Recipes(int32 Category) const
 {
     TArray<FName> IDs,Result;Definitions()->GetDefinitionIDs(EICDefinitionType::Recipe,IDs);FICDefinitionResult R;
-    for(FName ID:IDs)if(const auto* Recipe=Definitions()->Find<FICRecipeRow>(ID,R))
-    {
-        int32 Kind=Recipe->Type==EPlayerRecipeType::Cook?1:INDEX_NONE;auto Results=Recipe->Results;
-        if(Results.IsEmpty())if(const auto* P=Definitions()->Find<FICProductionRow>(Recipe->ProductionID,R))Results=P->Results;
-        if(Kind==INDEX_NONE)for(const auto& Yield:Results)if(const auto* Item=Definitions()->Find<FICItemRow>(Yield.ItemID,R);Item&&Item->EquipSlot==EPlayerEquipSlot::Weapon){Kind=0;break;}
-        if(Kind==Category)Result.Add(ID);
-    }
+    for(FName ID:IDs)if(const auto* Recipe=Definitions()->Find<FICRecipeRow>(ID,R);Recipe&&!Recipe->bDeprecated&&!Recipe->bTestOnly)
+        if((Recipe->Type==EPlayerRecipeType::Cook?1:0)==Category)Result.Add(ID);
     Result.Sort(FNameLexicalLess());return Result;
 }
 FText UICCodexSubsystem::SkillDescription(FName ID) const
@@ -183,7 +333,18 @@ FText UICCodexSubsystem::SkillDescription(FName ID) const
 }
 FText UICCodexSubsystem::RecipeDescription(FName ID) const
 {
-    FICDefinitionResult R;const auto* Row=Definitions()->Find<FICRecipeRow>(ID,R);if(!Row||!IsRecipeKnown(ID))return FText::GetEmpty();
+    FICDefinitionResult R;const auto* Row=Definitions()->Find<FICRecipeRow>(ID,R);if(!Row)return FText::GetEmpty();
+    if(!IsRecipeKnown(ID))
+    {
+        for(FName RegionID:ICAtlas::RegionIDs())for(FName ChestID:ICAtlas::ChestIDs(RegionID))
+        {
+            const auto* Chest=ICAtlas::Chest(ChestID);
+            const auto* Reward=Chest?ICAtlas::ChestReward(Chest->RewardID):nullptr;
+            if(Reward&&Reward->UnlockRecipeIDs.Contains(ID))
+                return ICText::FormatText(TEXT("TreasureRecipeSource"),ICAtlas::Region(RegionID)->GetDisplayName());
+        }
+        return ICText::Get(TEXT("TreasureRecipeLocked"));
+    }
     auto Ingredients=Row->Ingredients,Results=Row->Results;auto Tools=Row->Tools;double Duration=Row->WorkDurationPlaySeconds,SP=Row->SPCost;
     if(const auto* Production=Definitions()->Find<FICProductionRow>(Row->ProductionID,R))
     {if(Ingredients.IsEmpty()&&Row->IngredientGroups.IsEmpty())for(const auto& M:Production->Materials)Ingredients.Add(M.Item);if(Results.IsEmpty())Results=Production->Results;if(Tools.IsEmpty())Tools=Production->Tools;}
@@ -220,10 +381,7 @@ FText UICCodexSubsystem::NPCDescription(FName ID) const
         const auto Status=Character.Mode==EICCharacterMode::Companion?NSLOCTEXT("ICCodex","NPCInParty","현재 동료"):
             NPCAffinity(ID)>=300?NSLOCTEXT("ICCodex","NPCRecruitReady","동료 편입 가능"):
             NSLOCTEXT("ICCodex","NPCRecruitNeedsAffinity","동료 편입에 호감도 300 필요");
-        const auto* Combat=Definitions()->Find<FICRecruitCombatRow>(NPC->RecruitCombatID,R);
-        const auto* Skill=Combat?Definitions()->Find<FICSkillRow>(Combat->UniqueSkillID,R):nullptr;
-        const FText SkillName=Skill?DefinitionText(Skill->NameKey,Skill->ID):FText::GetEmpty();
-        return FText::Format(NSLOCTEXT("ICCodex","NPCRecruitDetail","{0}\n\n{1}\n{2}\n고유 스킬: {3}"),Detail,Relationship,Status,SkillName);
+        return FText::Format(FText::AsCultureInvariant(TEXT("{0}\n\n{1}\n{2}")),Detail,Relationship,Status);
     }
     return FText::Format(NSLOCTEXT("ICCodex","NPCResidentDetail","{0}\n\n{1}\n마을 주민"),Detail,Relationship);
 }

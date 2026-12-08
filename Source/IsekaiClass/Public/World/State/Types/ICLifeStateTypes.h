@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Data/Rows/Life/ICProductionTypes.h"
+#include "Inventory/Types/ICInventoryTypes.h"
 #include "ICLifeStateTypes.generated.h"
 
 UENUM(BlueprintType)
@@ -35,6 +36,14 @@ struct FICProductionJobState
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bCostsCommitted = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bResultsCommitted = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) FGuid CompletionTransactionID;
+    UPROPERTY(SaveGame) bool bAtlasJob = false;
+    UPROPERTY(SaveGame) bool bMasteryAwarded = false;
+    UPROPERTY(SaveGame) int32 ResultGrade = 0;
+    UPROPERTY(SaveGame) double DurationPlaySeconds = 0;
+    UPROPERTY(SaveGame) bool bEnhancementJob = false;
+    UPROPERTY(SaveGame) FPlayerItemInstance EnhancementWeapon;
+    UPROPERTY(SaveGame) bool bEnhancementSucceeded = false;
+    UPROPERTY(SaveGame) int32 EnhancementXP = 0;
 };
 
 USTRUCT(BlueprintType)
@@ -45,8 +54,12 @@ struct FICCropState
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) FName OwnerCharacterID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) double PlantedAtGameMinute = 0;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) double HarvestableAtGameMinute = 0;
-    /** A harvested natural crop is hidden until this calendar time. */
+    /** Older saves recorded a timestamp after harvesting, which now marks the crop as spent. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) double RegrowthAtGameMinute = 0;
+    /** Prevents a harvested natural crop from spawning again. */
+    UPROPERTY(SaveGame) bool bHarvested = false;
+
+    bool IsHarvested() const { return bHarvested || RegrowthAtGameMinute > 0; }
 };
 
 /** Persistent state for an NPC-managed field. This is intentionally separate from player crops. */

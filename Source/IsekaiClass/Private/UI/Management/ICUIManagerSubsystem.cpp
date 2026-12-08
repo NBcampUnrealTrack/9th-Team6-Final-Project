@@ -1,5 +1,4 @@
 #include "UI/Management/ICUIManagerSubsystem.h"
-#include "UI/Map/ICMapWidget.h"
 #include "Blueprint/UserWidget.h"
 #include "GameFramework/PlayerController.h"
 #include "Core/Controller/ICPlayerController.h"
@@ -15,6 +14,7 @@
 #include "CommonActivatableWidget.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/Application/NavigationConfig.h"
+#include "Widgets/SViewport.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/PanelWidget.h"
 #include "Components/WidgetSwitcher.h"
@@ -110,7 +110,9 @@ bool UICUIManagerSubsystem::EnsureRoot()
         return false;
     auto* Type=LoadClass<UICUIRootWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_Root.WBP_IC_Root_C"));
     Root = Type?CreateWidget<UICUIRootWidget>(PC,Type):nullptr;
-    return Root && Root->AddToPlayerScreen(0);
+    if (!Root || !Root->AddToPlayerScreen(0)) return false;
+    Root->SetHUDVisible(bUserHUDVisible);
+    return true;
 }
 void UICUIManagerSubsystem::SetHUD(UUserWidget* Widget)
 {
@@ -121,24 +123,10 @@ void UICUIManagerSubsystem::AddHUDWidget(UUserWidget* Widget)
 {
     if(EnsureRoot()){Root->AddHUDWidget(Widget);ICInputPresentation::BindTreeHints(Widget);}
 }
-bool UICUIManagerSubsystem::ToggleVillageMap()
+void UICUIManagerSubsystem::ToggleHUDVisibility()
 {
-    auto* PC=Cast<AICPlayerController>(GetLocalPlayer()->GetPlayerController(GetWorld()));
-    if(!PC)return false;
-    if(VillageMapScreen)
-    {
-        CloseScreen(VillageMapScreen);
-        if(PC->Menu==TEXT("VillageMap"))PC->SetMenu(TEXT(""));
-        return true;
-    }
-    if(!PC->bCreated||!PC->GetPawn()||PC->IsDead()||PC->IsPaused()||!PC->Menu.IsEmpty()||PC->bInEvent||PC->bInDialogue)return false;
-    auto* Map=UICMapWidget::CreateVillageMap(PC);
-    if(!Map)return false;
-    PC->SetMenu(TEXT("VillageMap"));
-    if(PC->Menu!=TEXT("VillageMap"))return false;
-    if(!OpenScreen(Map,true,200)){PC->SetMenu(TEXT(""));return false;}
-    VillageMapScreen=Map;
-    return true;
+    bUserHUDVisible = !bUserHUDVisible;
+    if (Root) Root->SetHUDVisible(bUserHUDVisible);
 }
 bool UICUIManagerSubsystem::OpenScreen(UUserWidget* Widget, bool PauseWorld, int32 ZOrder)
 {
@@ -149,7 +137,8 @@ bool UICUIManagerSubsystem::OpenScreen(UUserWidget* Widget, bool PauseWorld, int
     if (!EnsureRoot())
         return false;
     Root->Mount(Widget, ZOrder);
-    if(Widget->WidgetTree)ICUITheme::Apply(Widget->WidgetTree);
+    // Visual styles live in the saved WBP. Reapplying a C++ theme here would
+    // overwrite any edits made by a designer every time a screen opens.
     ICInputPresentation::BindTreeHints(Widget);
     Screens.Add({Widget, PauseWorld, ZOrder});
     RefreshContext();
@@ -159,7 +148,6 @@ void UICUIManagerSubsystem::CloseScreen(UUserWidget* Widget)
 {
     IC_TRACE_FUNCTION();
 
-    if(VillageMapScreen==Widget)VillageMapScreen=nullptr;
     Screens.RemoveAll([Widget](const FScreen& S) { return S.Widget == Widget; });
     if (MenuFocus.Get() == Widget)
         MenuFocus.Reset();
@@ -209,7 +197,14 @@ void UICUIManagerSubsystem::RefreshContext()
             Z = S.Z;
         }
     const bool HasMenu=IsPointerUIActive();
-    if(Root)Root->SetPointerUIVisible(HasMenu);
+    const auto* Player = Cast<AICPlayerController>(PC);
+    const bool bBuilding = Player && Player->Menu == TEXT("PlayerHouse");
+    if (Root)
+    {
+        // The game menu is part of the HUD widget tree, so expose the layer
+        // while a menu is open and restore the player's preference on close.
+        Root->SetHUDVisible(!bBuilding && (bUserHUDVisible || HasMenu));
+    }
     if(auto* Router=GetLocalPlayer()->GetSubsystem<UCommonUIActionRouterBase>();Router&&PC->PlayerInput&&!PC->IsActorBeingDestroyed())
         Router->SetActiveUIInputConfig(FUIInputConfig(HasMenu?ECommonInputMode::All:ECommonInputMode::Game,
             HasMenu?EMouseCaptureMode::NoCapture:EMouseCaptureMode::CapturePermanently_IncludingInitialMouseDown,
@@ -224,7 +219,7 @@ void UICUIManagerSubsystem::RefreshContext()
         FInputModeGameAndUI Mode;
         Mode.SetHideCursorDuringCapture(false);
         Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-        if (Focus)
+        if (Focus && !bBuilding)
         {
             Mode.SetWidgetToFocus(Focus->TakeWidget());
             UWidget* Desired=nullptr;
@@ -234,6 +229,12 @@ void UICUIManagerSubsystem::RefreshContext()
             if(Desired&&(!Desired->IsVisible()||!Desired->GetIsEnabled()))Desired=nullptr;
             if(Desired)Mode.SetWidgetToFocus(Desired->TakeWidget());
             PendingFocus=Desired?Desired:Focus;
+        }
+        else if (bBuilding)
+        {
+            PendingFocus.Reset();
+            if (auto* Viewport = GetWorld()->GetGameViewport())
+                Mode.SetWidgetToFocus(Viewport->GetGameViewportWidget());
         }
         PC->SetInputMode(Mode);
         if(auto* Viewport=GetWorld()->GetGameViewport())
@@ -251,7 +252,6 @@ void UICUIManagerSubsystem::RefreshContext()
 void UICUIManagerSubsystem::CloseAllScreens()
 {
     IC_TRACE_FUNCTION();
-    VillageMapScreen=nullptr;
     auto Copy = Screens;
     Screens.Reset();
     for (const FScreen& S : Copy)
@@ -280,11 +280,6 @@ void UICUIManagerSubsystem::Tick(float DeltaTime)
 {
     IC_TRACE_FUNCTION();
     ICInputPresentation::RefreshHints(GetLocalPlayer());
-    if(VillageMapScreen)
-    {
-        auto* PC=Cast<AICPlayerController>(GetLocalPlayer()->GetPlayerController(GetWorld()));
-        if(!PC||PC->Menu!=TEXT("VillageMap"))CloseScreen(VillageMapScreen);
-    }
     // Newly mounted screens may not have a Slate path until the next layout pass.
     // Complete the original focus request once; never take focus back on every key.
     if(auto* Target=PendingFocus.Get())

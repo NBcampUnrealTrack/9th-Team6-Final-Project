@@ -19,6 +19,8 @@ struct ISEKAICLASS_API FICAnchorRow : public FICDefinitionRow
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Anchor") EICAnchorType Type = EICAnchorType::Transit;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Anchor") FName RegionID;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Anchor") FName WorkshopTrack;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Anchor", meta=(ClampMin="1",ClampMax="3")) int32 WorkshopTier = 1;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Anchor") FName HomeID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Anchor") FName OwnerNPCID;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Anchor") FTransform WorldTransform = FTransform::Identity;

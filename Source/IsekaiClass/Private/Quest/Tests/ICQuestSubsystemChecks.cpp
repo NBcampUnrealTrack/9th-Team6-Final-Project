@@ -5,6 +5,7 @@
 #include "Engine/GameInstance.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Quest/ICQuestSubsystem.h"
+#include "UI/Quest/ICQuestDisplay.h"
 #include "Time/ICTimeSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 
@@ -96,6 +97,35 @@ struct FICQuestFixture
     }
 };
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICQuestTrackedDisplayCheck, "IC.Runtime.QuestTrackedDisplay",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICQuestTrackedDisplayCheck::RunTest(const FString& Parameters)
+{
+    FICWorldState World;
+    FICQuestState& First = World.Quests.Add(TEXT("QST_A"));
+    First.bAccepted = First.bStarted = true;
+    First.AcceptedAtGameMinute = 10;
+    FICQuestState& Second = World.Quests.Add(TEXT("QST_B"));
+    Second.bAccepted = Second.bStarted = true;
+    Second.AcceptedAtGameMinute = 20;
+    FICQuestState& Waiting = World.Quests.Add(TEXT("QST_C"));
+    Waiting.bAccepted = true;
+    Waiting.AcceptedAtGameMinute = 30;
+
+    TArray<FName> Displayed;
+    FICQuestDisplay::GetActiveQuestIDs(World, Displayed);
+    TestEqual(TEXT("Only one quest appears even in a multi-start save"), Displayed.Num(), 1);
+    if (Displayed.Num() == 1)
+        TestEqual(TEXT("HUD and guidance choose the newest started quest"), Displayed[0], FName(TEXT("QST_B")));
+    World.Quests.FindChecked(TEXT("QST_B")).AcceptedAtGameMinute = 10;
+    TestEqual(TEXT("Ties resolve deterministically"), UICQuestSubsystem::GetTrackedQuestID(World), FName(TEXT("QST_A")));
+    World.Quests.FindChecked(TEXT("QST_A")).bCompleted = true;
+    World.Quests.FindChecked(TEXT("QST_B")).bAbandoned = true;
+    FICQuestDisplay::GetActiveQuestIDs(World, Displayed);
+    TestTrue(TEXT("Waiting and finished quests do not appear in the HUD"), Displayed.IsEmpty());
+    return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICQuestStorageCheck, "IC.Runtime.QuestPossessionExcludesStorage",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FICQuestStorageCheck::RunTest(const FString& Parameters)
@@ -116,6 +146,41 @@ bool FICQuestStorageCheck::RunTest(const FString& Parameters)
     World.Inventory.Bag.Slots[0]=FPlayerItemInstance();
     Fixture.Quests->GetObjectiveProgress(Objective,Quest,World,Count);
     TestEqual(TEXT("Deposit removes possession progress"),Count,0);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICQuestCurrentCompanionCheck, "IC.Runtime.QuestCurrentCompanion",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICQuestCurrentCompanionCheck::RunTest(const FString& Parameters)
+{
+    FICQuestFixture Fixture;
+    FICQuestObjectiveDefinition Objective;
+    Objective.ObjectiveID = TEXT("OBJ_COMPANION");
+    Objective.Type = EICQuestObjectiveType::Companion;
+    Objective.Target.Type = EICDefinitionType::NPC;
+    Objective.Target.ID = TEXT("NPC_COMPANION_TEST");
+    FICQuestState Quest;
+    auto World = Fixture.State->ExportState();
+    TestFalse(TEXT("Undiscovered NPC is not accompanying"), Fixture.Quests->IsObjectiveSatisfied(Objective, Quest, World));
+    auto& Member = World.Characters.Add(Objective.Target.ID);
+    Member.CharacterId = Objective.Target.ID;
+    Member.Affinity = 500;
+    TestFalse(TEXT("Affinity alone is not recruitment"), Fixture.Quests->IsObjectiveSatisfied(Objective, Quest, World));
+    Member.Mode = EICCharacterMode::Companion;
+    TestFalse(TEXT("A released party slot does not count"), Fixture.Quests->IsObjectiveSatisfied(Objective, Quest, World));
+    Member.PartySlot = 1;
+    TestTrue(TEXT("The named active companion satisfies the goal"), Fixture.Quests->IsObjectiveSatisfied(Objective, Quest, World));
+    Member.LifeState = EICCharacterLifeState::Downed;
+    TestFalse(TEXT("A downed companion cannot perform the scene"), Fixture.Quests->IsObjectiveSatisfied(Objective, Quest, World));
+    Member.LifeState = EICCharacterLifeState::Alive;
+    Member.Mode = EICCharacterMode::Scheduled;
+    Member.PartySlot = INDEX_NONE;
+    Quest.Objectives.Add(Objective.ObjectiveID, 1);
+    int32 Progress = -1;
+    Fixture.Quests->GetObjectiveProgress(Objective, Quest, World, Progress);
+    TestEqual(TEXT("Dismissal clears current-state progress even with stale event data"), Progress, 0);
+    TestFalse(TEXT("A fabricated event cannot satisfy a current-party check"), Fixture.Quests->ReportObjectiveEvent(
+        EICQuestObjectiveType::Companion, Objective.Target.ID, 1, FGuid::NewGuid()));
     return !HasAnyErrors();
 }
 
@@ -344,12 +409,13 @@ bool FICQuestSingleRunCheck::RunTest(const FString&)
     TestEqual(TEXT("Repeated Start preserves current progress"),F.State->ExportState().Quests[First].Objectives.FindRef(TEXT("OBJ_RING")),1);
     TestTrue(TEXT("Switch quest"),F.Quests->StartQuest(Second));auto World=F.State->ExportState();
     TestTrue(TEXT("Stopped quest remains in the journal"),World.Quests[First].bAccepted&&!World.Quests[First].bStarted);
-    TestEqual(TEXT("Switch clears previous progress"),World.Quests[First].Objectives.Num(),0);
+    TestEqual(TEXT("Switch preserves earned progress"),World.Quests[First].Objectives.FindRef(TEXT("OBJ_RING")),1);
     TestTrue(TEXT("Exactly the new quest starts"),World.Quests[Second].bStarted);
     TestFalse(TEXT("Stopped quest ignores further events"),F.Quests->ReportObjectiveEvent(EICQuestObjectiveType::Defeat,Target,1,FGuid::NewGuid()));
     TestTrue(TEXT("Restart former quest"),F.Quests->StartQuest(First));
     TestFalse(TEXT("Old event cannot be replayed after restart"),F.Quests->ReportObjectiveEvent(EICQuestObjectiveType::Defeat,Target,1,FirstEvent));
     TestTrue(TEXT("New event advances restarted quest"),F.Quests->ReportObjectiveEvent(EICQuestObjectiveType::Defeat,Target,1,FGuid::NewGuid()));
+    TestEqual(TEXT("Resumed quest continues from its saved count"),F.State->ExportState().Quests[First].Objectives.FindRef(TEXT("OBJ_RING")),2);
     TestTrue(TEXT("Abandon running quest"),F.Quests->AbandonQuest(First));F.Quests->RefreshAvailableQuests();World=F.State->ExportState();
     TestTrue(TEXT("Abandoned auto quest stays removed"),!World.Quests[First].bAccepted&&!World.Quests[First].bStarted&&World.Quests[First].bAbandoned);
     TestEqual(TEXT("Abandon clears progress"),World.Quests[First].Objectives.Num(),0);
@@ -502,6 +568,8 @@ bool FICQuestInventoryTransitionCheck::RunTest(const FString& Parameters)
     Collect.Type = EICQuestObjectiveType::Collect;
     Collect.Target.Type = EICDefinitionType::Item;
     Collect.Target.ID = TEXT("ITM_QST_998");
+    const FName CollectItemID = Collect.Target.ID;
+    const FName CollectObjectiveID = Collect.ObjectiveID;
     FICQuestObjectiveDefinition Possess = Collect;
     Possess.ObjectiveID = TEXT("OBJ_POSSESS");
     Possess.Type = EICQuestObjectiveType::PossessItem;
@@ -514,10 +582,10 @@ bool FICQuestInventoryTransitionCheck::RunTest(const FString& Parameters)
     Progress.bAccepted = true;
     Progress.bStarted = true;
     TestTrue(TEXT("Restore active inventory quest"), Fixture.State->RestoreState(World));
-    TestTrue(TEXT("Picking up the item succeeds"), Fixture.Inventory->AddItem(Collect.Target.ID, 1, false));
+    TestTrue(TEXT("Picking up the item succeeds"), Fixture.Inventory->AddItem(CollectItemID, 1, false));
     const FICWorldState Result = Fixture.State->ExportState();
     const FICQuestState& Updated = Result.Quests.FindChecked(Definition.ID);
-    TestEqual(TEXT("Acquisition counts once"), Updated.Objectives.FindRef(Collect.ObjectiveID), 1);
+    TestEqual(TEXT("Acquisition counts once"), Updated.Objectives.FindRef(CollectObjectiveID), 1);
     TestTrue(TEXT("Acquisition and possession complete in the same inventory update"), Updated.bCompleted);
     return !HasAnyErrors();
 }
@@ -616,7 +684,10 @@ bool FICQuestAnyDeliveryCheck::RunTest(const FString& Parameters)
         TestFalse(TEXT("All group is not ready with one item"), Fixture.Quests->AreQuestObjectivesReady(Definition.ID));
         TestFalse(TEXT("Incomplete delivery is rejected"),
             Fixture.Quests->TurnInQuest(Definition.ID, Definition.TurnInNPCID));
-        TestEqual(TEXT("Rejected transaction keeps the first item"), Fixture.Inventory->CountItem(RingID), 1);
+        int32 RemainingRingCount = 0;
+        for (const auto& Item : Fixture.Inventory->GetSnapshot().QuestItems)
+            if (Item.ItemID == RingID) RemainingRingCount += Item.Count;
+        TestEqual(TEXT("Rejected transaction keeps the first quest item"), RemainingRingCount, 1);
         TestEqual(TEXT("Rejected transaction keeps objective progress"),
             Fixture.State->ExportState().Quests.FindChecked(Definition.ID).Objectives.Num(), 0);
     }

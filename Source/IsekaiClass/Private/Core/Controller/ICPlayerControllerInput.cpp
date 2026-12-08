@@ -35,6 +35,8 @@
 #include "Life/World/ICRanchAnimal.h"
 #include "Life/Crafting/ICCraftingStation.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/MeshComponent.h"
+#include "Materials/MaterialInterface.h"
 
 void AICPlayerController::SetupInputComponent()
 {
@@ -78,22 +80,43 @@ void AICPlayerController::SetupInputComponent()
 }
 
 bool AICPlayerController::CanHandleGameplayInput() const
-{ IC_TRACE_FUNCTION();const auto* C=Cast<AICPlayerCharacter>(GetPawn());return IsLocalController()&&bCreated&&!bDead&&Menu.IsEmpty()&&!IsPaused()&&GetPawn()&&(!C||!C->LifeActions||!C->LifeActions->IsSleeping()); }
+{
+    return Menu.IsEmpty() && CanMoveAndLook();
+}
+
+bool AICPlayerController::CanMoveAndLook() const
+{
+    const auto* PlayerCharacter = Cast<AICPlayerCharacter>(GetPawn());
+    return IsLocalController() && bCreated && !bDead && Menu.IsEmpty() &&
+        !IsPaused() && GetPawn() && (!PlayerCharacter || !PlayerCharacter->LifeActions || !PlayerCharacter->LifeActions->IsSleeping());
+}
 
 void AICPlayerController::FlushPressedKeys()
 {
     IC_TRACE_FUNCTION();
     ResetHeldInput();
+    HouseCameraPan = FVector2D::ZeroVector;
+    PhotoHeldKeys.Reset();
     Super::FlushPressedKeys();
 }
 
 void AICPlayerController::Move(const FInputActionValue& Value)
 {
     IC_TRACE_FUNCTION();
-    if (!CanHandleGameplayInput()) return;
+    if (IsAimingHouseBuild())
+    {
+        MoveDuringHouseBuild(Value.Get<FVector2D>());
+        return;
+    }
+    if (!CanMoveAndLook()) return;
     if (auto* TargetCharacter=Cast<AICPlayerCharacter>(GetPawn()))
     {
         const FVector2D Axis=Value.Get<FVector2D>().GetClampedToMaxSize(1.f);
+        if (TargetCharacter->LifeActions && TargetCharacter->LifeActions->IsSeated())
+        {
+            if (Axis.SizeSquared() > .04f) TargetCharacter->LifeActions->RequestStandFromSeat();
+            return;
+        }
         if(HasTargetSelection()&&bLastInputGamepad)
         {
             if(Axis.Size()<.4f){bTargetStickLatched=false;return;}
@@ -121,6 +144,7 @@ void AICPlayerController::Move(const FInputActionValue& Value)
 
 void AICPlayerController::StopMove(const FInputActionValue& Value)
 {
+    if (IsAimingHouseBuild()) MoveDuringHouseBuild(FVector2D::ZeroVector);
     bTargetStickLatched=false;
     if(auto* MoveCharacter=Cast<AICPlayerCharacter>(GetPawn()))MoveCharacter->MovementIntent=FVector::ZeroVector;
 }
@@ -129,10 +153,16 @@ void AICPlayerController::Look(const FInputActionValue& Value)
 {
     IC_TRACE_FUNCTION();
     if (!CanHandleGameplayInput()) return;
+    FVector2D Axis = Value.Get<FVector2D>();
+    if (bLastInputGamepad) Axis *= GetWorld()->GetDeltaSeconds() * 90.f;
+    else Axis *= .85;
+    ApplyLookInput(Axis);
+}
+
+void AICPlayerController::ApplyLookInput(const FVector2D& Axis)
+{
     if (const auto* TargetCharacter=Cast<AICPlayerCharacter>(GetPawn()))
     {
-        FVector2D Axis=Value.Get<FVector2D>();
-        if(bLastInputGamepad)Axis*=GetWorld()->GetDeltaSeconds()*90.f;
         if(!Axis.IsNearlyZero())bCameraLockOn=false;
         FRotator Rotation=GetControlRotation();
         const auto* Preferences=UICGameUserSettings::Get();
@@ -153,18 +183,25 @@ void AICPlayerController::ZoomCamera(const FInputActionValue& Value)
 void AICPlayerController::PlayerTick(float DeltaSeconds)
 {
     Super::PlayerTick(DeltaSeconds);
+    if (bPhotoMode)
+    {
+        UpdatePhotoCamera();
+        return;
+    }
     if (!IsLocalController() || IsMainMenuLevel()) return;
     TryInitializeGameplay();
     UpdateNPCDialogue(DeltaSeconds);
     SyncSaveSafety();
-    if (!CanHandleGameplayInput()) ResetHeldInput();
+    if (!CanMoveAndLook()) ResetHeldInput();
     if (bDirty) { bDirty=false; UpdateScreens(); }
+    if (IsAimingHouseBuild()) UpdateHouseCamera(DeltaSeconds);
     const TArray<AActor*> Choices = CanHandleGameplayInput() ? GetInteractionChoices() : TArray<AActor*>();
     if (!bInteractionPinned || !Choices.Contains(SelectedInteraction.Get()))
     {
         SelectedInteraction = Choices.IsEmpty() ? nullptr : Choices[0];
         bInteractionPinned = false;
     }
+    UpdateInteractionGlow(SelectedInteraction.Get());
     FString Hint;
     for (AActor* Choice : Choices)
     {
@@ -182,18 +219,28 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
                 Name, NSLOCTEXT("ICInteraction", "NPCTalkAction", "대화하기")).ToString();
         }
         else if (Cast<AICRanchAnimal>(Choice))
-            Label = NSLOCTEXT("ICInteraction","AnimalChoice","닭 잡기").ToString();
+            Label = NSLOCTEXT("ICInteraction","AnimalHarvestChoice","목축 수확").ToString();
         else if (auto* Zone = Cast<AICLifeActor>(Choice); Zone && Zone->LifeType == EICDefinitionType::FishingPoint)
-            Label = NSLOCTEXT("ICFishing","InteractionChoice","낚시 · 20초").ToString();
+            Label = ICText::Get(IsUsingGamepad()?TEXT("FishingControlsPad"):TEXT("FishingControlsKeys")).ToString();
         else if (auto* Object = Cast<AICInteractionActor>(Choice))
             Label = Object->GetInteractionText().ToString();
         if (!Hint.IsEmpty()) Hint += TEXT("\n");
         if (SelectedInteraction.Get() == Choice)
-            Hint += Choices.Num() > 1 ? TEXT("▶ [F] ") : TEXT("[F] ");
+        {
+            if (const auto* Zone = Cast<AICLifeActor>(Choice); Zone && Zone->LifeType == EICDefinitionType::FishingPoint)
+                Hint += Choices.Num() > 1 ? TEXT("▶ ") : TEXT("");
+            else
+                Hint += Choices.Num() > 1 ? TEXT("▶ [F] ") : TEXT("[F] ");
+        }
         Hint += Label;
     }
     if (Choices.Num() > 1)
         Hint += NSLOCTEXT("ICInteraction","WheelChoice","\n휠 ↑↓ 선택").ToString();
+    if(const auto* P=Cast<AICPlayerCharacter>(GetPawn());P && P->LifeActions && P->LifeActions->IsFishingRodEquipped() && !P->LifeActions->IsWorking())
+    {
+        if(!Hint.IsEmpty())Hint+=TEXT("\n");
+        Hint+=ICText::Get(P->LifeActions->IsFishingRodReady()?(IsUsingGamepad()?TEXT("FishingControlsPad"):TEXT("FishingRodReady")):TEXT("FishingRodPreparing")).ToString();
+    }
     Hint.ReplaceInline(TEXT("[F]"),*FString::Printf(TEXT("[%s]"),*ICInputPresentation::CommandLabel(this,EICInputCommand::Interact).ToString()));
     if (Hint!=InteractionHint) { InteractionHint=Hint; bDirty=true; }
     auto* C=Cast<AICPlayerCharacter>(GetPawn());
@@ -237,10 +284,10 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
         if(!Facing.IsNearlyZero())C->SetActorRotation(FMath::RInterpTo(C->GetActorRotation(),FRotator(0,Facing.Rotation().Yaw,0),DeltaSeconds,12.f));
     }
     if(!CombatTarget.IsValid()){bCameraLockOn=false;bExplicitCombatTarget=false;}
-    if(CanHandleGameplayInput())
+    if(CanMoveAndLook())
     {
         C->UpdateCameraDistance(DeltaSeconds);
-        if(bCameraLockOn&&CombatTarget.IsValid())
+        if(CanHandleGameplayInput()&&bCameraLockOn&&CombatTarget.IsValid())
         {
             const FVector Direction=CombatTarget->GetActorLocation()-C->Camera->GetComponentLocation();
             if(!Direction.IsNearlyZero())
@@ -253,7 +300,7 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
         }
     }
     C->GetCharacterMovement()->MaxWalkSpeed=ASC->Stat(EICStat::MoveSpeed)*(Survival.IsExhausted()?ExhaustedMoveSpeedMultiplier:1.f)*(C->IsSprinting()?C->SprintSpeedMultiplier:1.f);
-    if(!CanHandleGameplayInput()||!ASC->CanAcceptMovementInput())
+    if(!CanMoveAndLook()||!ASC->CanAcceptMovementInput())
     {
         C->ConsumeMovementInputVector();
         C->GetCharacterMovement()->MaxWalkSpeed=0;
@@ -297,6 +344,18 @@ void AICPlayerController::HandleInputCommand(EICInputCommand Command,int32 Slot)
 {
     if(const auto* C=Cast<AICPlayerCharacter>(GetPawn());C&&C->LifeActions&&C->LifeActions->IsSleeping())return;
     if (!IsLocalController() || Slot<0 || Slot>3) return;
+    if (const auto* SeatedPlayer = Cast<AICPlayerCharacter>(GetPawn());
+        SeatedPlayer && SeatedPlayer->LifeActions && SeatedPlayer->LifeActions->IsSeated())
+    {
+        if (Menu.IsEmpty() && Command == EICInputCommand::Interact)
+            SeatedPlayer->LifeActions->RequestStandFromSeat();
+        return;
+    }
+    if (Menu == TEXT("PlayerHouse"))
+    {
+        if (Command == EICInputCommand::Menu) SetMenu(TEXT(""));
+        return;
+    }
     if (Command==EICInputCommand::CompanionSkill && Slot>=3) return;
     if (Command==EICInputCommand::Skill && Slot!=0) return;
     if (Command==EICInputCommand::Block || Command==EICInputCommand::Fishing) return;
@@ -309,6 +368,9 @@ void AICPlayerController::HandleInputCommand(EICInputCommand Command,int32 Slot)
         Gathering->CancelGather();
         if(Command==EICInputCommand::Interact||Command==EICInputCommand::Menu)return;
     }
+    if(auto* P=Cast<AICPlayerCharacter>(GetPawn());P && P->LifeActions && P->LifeActions->IsFishingRodEquipped()
+        && Command!=EICInputCommand::Interact && Command!=EICInputCommand::QuestFollow)
+        P->LifeActions->EndWork();
     if (Menu==TEXT("Confirm"))
     { if(Command==EICInputCommand::Confirm)ConfirmModal(true); else if(Command==EICInputCommand::Menu)ConfirmModal(false); return; }
     if (Menu==TEXT("Quit")) { if(Command==EICInputCommand::Menu)CloseSessionMenu(); return; }
@@ -413,6 +475,35 @@ void AICPlayerController::HandleInputCommand(EICInputCommand Command,int32 Slot)
         default:break;
     }
     if(!Action.IsNone()) { ExecuteCombatInput(Action,Slot); OnCombatRequest.Broadcast(Action,Slot); }
+}
+
+void AICPlayerController::UpdateInteractionGlow(AActor* Target)
+{
+    if (!Cast<AICInteractionActor>(Target) && !Cast<AICDroppedItem>(Target)) Target = nullptr;
+    if (GlowTarget.Get() == Target && (Target || GlowMeshes.IsEmpty())) return;
+
+    for (const auto& Previous : GlowMeshes)
+        if (auto* Mesh = Previous.Get(); Mesh && Mesh->GetOverlayMaterial() == InteractionGlowMaterial)
+            Mesh->SetOverlayMaterial(nullptr);
+    GlowMeshes.Reset();
+    GlowTarget = Target;
+    if (!Target) return;
+
+    if (!bTriedInteractionGlowMaterial)
+    {
+        bTriedInteractionGlowMaterial = true;
+        InteractionGlowMaterial = LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/IsekaiClass/UI/Materials/M_ICInteractionRim.M_ICInteractionRim"));
+    }
+    if (!InteractionGlowMaterial) return;
+
+    TInlineComponentArray<UMeshComponent*> Meshes(Target);
+    for (auto* Mesh : Meshes)
+    {
+        if (!Mesh->IsRegistered() || !Mesh->IsVisible() || Mesh->bHiddenInGame || Mesh->GetOverlayMaterial()) continue;
+        Mesh->SetOverlayMaterial(InteractionGlowMaterial);
+        GlowMeshes.Add(Mesh);
+    }
 }
 
 AICInteractionActor* AICPlayerController::FindInteractionTarget(TArray<AActor*>* Candidates) const
@@ -534,6 +625,11 @@ TArray<AActor*> AICPlayerController::GetInteractionChoices() const
     TArray<AActor*> Choices;
     const auto* PlayerCharacter = Cast<AICPlayerCharacter>(GetPawn());
     if (!PlayerCharacter || !GetWorld()) return Choices;
+    if (PlayerCharacter->LifeActions && PlayerCharacter->LifeActions->IsSeated())
+    {
+        if (auto* Seat = PlayerCharacter->LifeActions->GetActiveSeat()) Choices.Add(Seat);
+        return Choices;
+    }
 
     FCollisionQueryParams Query;
     Query.AddIgnoredActor(PlayerCharacter);
@@ -583,7 +679,13 @@ void AICPlayerController::Interact()
     if (!Target && !Choices.IsEmpty()) Target = Choices[0];
     if (auto* Zone = Cast<AICLifeActor>(Target); Zone && Zone->LifeType == EICDefinitionType::FishingPoint)
     {
-        RequestFishing();
+        auto* P=Cast<AICPlayerCharacter>(GetPawn());
+        if(IsUsingGamepad())
+        {
+            if(P && P->LifeActions && P->LifeActions->IsFishingRodEquipped())RequestFishing();
+            else RequestFishingRod();
+        }
+        else ShowLocalized(ICText::Get(TEXT("FishingControlsKeys")));
         return;
     }
     if (auto* Drop = Cast<AICDroppedItem>(Target))
@@ -724,6 +826,8 @@ void AICPlayerController::ExecuteCombatInput(FName Action,int32 Slot)
         FICDefinitionResult Result;
         const auto* Skill=ASC->Definitions()?ASC->Definitions()->Find<FICSkillRow>(SkillID,Result):nullptr;
         if(!Skill) { Show(Result.Reason); return; }
+        if(Skill->IsPartySupport() || (Skill->TargetRules.Target==EICCombatTarget::LivingParty&&!Skill->TargetRules.bRequiresTarget))
+        { const auto Cast=ASC->RequestAction(Action,SkillID,nullptr); if(!Cast.bSuccess)Show(Cast.Reason); return; }
         if(Skill->Purpose!=EICSkillPurpose::Attack&&Skill->Purpose!=EICSkillPurpose::Utility)
         { BeginSkillTarget(Caster,SkillID); return; }
         if(Skill->TargetRules.Target==EICCombatTarget::Self)
@@ -761,14 +865,26 @@ bool AICPlayerController::EquipWeaponSkill(EICWeaponFamily Family,FName SkillID)
     return true;
 }
 
+void AICPlayerController::RequestFishingRod()
+{
+    if(!CanHandleGameplayInput() || HasTargetSelection())return;
+    auto* Gathering=GetGameInstance()->GetSubsystem<UICGatheringSubsystem>();
+    if(Gathering->IsGathering())Gathering->CancelGather();
+    auto* P=Cast<AICPlayerCharacter>(GetPawn());
+    if(P && P->LifeActions)P->LifeActions->ToggleFishingRod();
+}
 void AICPlayerController::RequestFishing()
 {
     if(!CanHandleGameplayInput()||HasTargetSelection())return;
     auto* Gathering=GetGameInstance()->GetSubsystem<UICGatheringSubsystem>();
     if(Gathering->IsGathering()){Gathering->CancelGather();return;}
     auto* FishingCharacter=Cast<AICPlayerCharacter>(GetPawn());if(!FishingCharacter||!FishingCharacter->LifeActions)return;
+    if(!FishingCharacter->LifeActions->IsFishingRodEquipped())
+    {ShowLocalized(ICText::Get(TEXT("FishingEquipFirst")));return;}
+    if(!FishingCharacter->LifeActions->IsFishingRodReady())
+    {ShowLocalized(ICText::Get(TEXT("FishingRodPreparing")));return;}
     FVector Landing;auto* Zone=FishingCharacter->LifeActions->ResolveFishingCast(Landing);
-    if(!Zone){ShowLocalized(NSLOCTEXT("ICFishing","AimWater","화면 중앙으로 물고기 구역을 조준한 뒤 상호작용하세요. 찌가 구역에 닿아야 낚시할 수 있습니다."));return;}
+    if(!Zone){ShowLocalized(ICText::Get(TEXT("FishingAimWater")));return;}
     if(!Gathering->StartFishing(Zone,this,Landing))
     {ShowLocalized(NSLOCTEXT("ICFishing","BlockedCast","낚시를 시작할 수 없습니다. 전투·행동 상태, 장애물과 낚시 구역을 확인하세요."));return;}
     OnFishingRequested.Broadcast();

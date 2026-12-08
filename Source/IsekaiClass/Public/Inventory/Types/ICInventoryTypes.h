@@ -14,7 +14,7 @@ enum class EPlayerEquipSlot : uint8 { Weapon=0, None=4 };
 UENUM(BlueprintType)
 enum class EPlayerItemTab : uint8 { Normal , Quest  };
 UENUM(BlueprintType)
-enum class EPlayerItemCategory : uint8 { Consumable , Food , Elixir , Material , Gathering , Fish , Crafted , Quest , Ticket , Equipment , Revival  };
+enum class EPlayerItemCategory : uint8 { Consumable , Food , Elixir UMETA(Hidden), Material , Gathering , Fish , Crafted , Quest , Ticket , Equipment , Revival , GrowthBook };
 UENUM(BlueprintType)
 enum class EPlayerItemGrade : uint8 { Common , Uncommon , Rare , Epic , Legendary  };
 
@@ -62,9 +62,11 @@ struct FPlayerItemInstance
     GENERATED_BODY()
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) FName ItemID;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) FGuid InstanceID;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) FName SocketedGemID;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) int32 Count=0;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) int32 Grade=0;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) int32 Upgrade=0;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) bool bSelfCrafted=false;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) TMap<FName,float> Options;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) FName OwnerID=TEXT("CHR_PLAYER");
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) bool bLocked=false;

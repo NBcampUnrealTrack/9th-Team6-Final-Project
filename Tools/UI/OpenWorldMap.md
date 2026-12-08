@@ -7,7 +7,7 @@
 
 - 이미지: `/Game/IsekaiClass/UI/Map/T_OpenWorld_Village_UI`
 - 지도 설정: `/Game/IsekaiClass/UI/Map/DT_IC_LevelMap`, 행 `L_OpenWorld`
-- 촬영 원본: `Content/IsekaiClass/UI/Map/Source/L_OpenWorld_DevelopedArea_TopDown.png`
+- 재촬영 출력 경로는 `Content/IsekaiClass/UI/Map/Source/L_OpenWorld_DevelopedArea_TopDown.png`다.
 - 중심: X = -56,000 cm, Y = 610,000 cm
 - 정사각형 폭: 65,000 cm, 해상도: 3072 × 3072
 - 이미지 오른쪽은 월드 +Y, 이미지 아래쪽은 월드 -X

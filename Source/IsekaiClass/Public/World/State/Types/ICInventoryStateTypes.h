@@ -41,7 +41,7 @@ struct FICInventoryState
     FICInventoryState()
     {
         IC_TRACE_FUNCTION();
-        Bag.Slots.SetNum(20);
+        Bag.Slots.SetNum(40);
         Equipment.SetNum(1);
         WeaponSlots.SetNum(4);
         QuickSlots.SetNum(4);

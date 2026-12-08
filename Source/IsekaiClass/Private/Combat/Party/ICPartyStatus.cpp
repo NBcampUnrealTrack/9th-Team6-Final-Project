@@ -5,6 +5,8 @@
 #include "Data/Rows/Combat/ICStatusEffectRow.h"
 #include "Data/Text/ICLocalization.h"
 #include "World/State/ICWorldStateSubsystem.h"
+#include "Codex/ICCodexSubsystem.h"
+#include "Engine/GameInstance.h"
 
 namespace
 {
@@ -69,7 +71,7 @@ bool ICPartyStatus::HasBuff(const FICCharacterState& S,const FICWorldState& W,UI
 {
     if(!LivingMember(S))return false;
     const auto* Pet=W.Codex.CharacterPets.Find(S.CharacterId);
-    if(!ActiveSynergies(W,D).IsEmpty()||(Pet&&W.Codex.PetEssence.FindRef(*Pet)>=100))return true;
+    if(!ActiveSynergies(W,D).IsEmpty()||(Pet&&(W.Codex.Individuals.Contains(*Pet))))return true;
     return S.Combat.Effects.ContainsByPredicate([](const auto& E){return !E.bHarmful;});
 }
 FText ICPartyStatus::Describe(const FICCharacterState& S,const FICWorldState& W,UICDefinitionSubsystem* D,double Now,const UICAbilitySystemComponent* Recipient)
@@ -77,18 +79,18 @@ FText ICPartyStatus::Describe(const FICCharacterState& S,const FICWorldState& W,
     TArray<FText> Lines;if(!D)return FText::GetEmpty();FICDefinitionResult Lookup;
     if(S.IsDowned())Lines.Add(NSLOCTEXT("ICPartyStatus","Downed","전투불능 · 부활서로 소생 가능 · 퇴출 불가"));
     if(LivingMember(S))for(const auto* R:ActiveSynergies(W,D,Recipient))Lines.Add(FText::Format(NSLOCTEXT("ICPartyStatus","Synergy","[파티 버프] {0}\n{1}"),Name(*R),Modifiers(R->StatModifiers)));
-    if(const auto* Pet=W.Codex.CharacterPets.Find(S.CharacterId);Pet&&LivingMember(S)&&W.Codex.PetEssence.FindRef(*Pet)>=100)
+    if(const auto* Pet=W.Codex.CharacterPets.Find(S.CharacterId);Pet&&LivingMember(S))
     {
-        TArray<FName> IDs;D->GetDefinitionIDs(EICDefinitionType::Monster,IDs);
-        for(FName ID:IDs)if(const auto* M=D->Find<FICMonsterRow>(ID,Lookup);M&&M->PetCodexIndex==*Pet)Lines.Add(FText::Format(NSLOCTEXT("ICPartyStatus","Pet","[펫 버프] {0}\n{1}"),M->PetName,Modifiers(M->PetBuffs)));
+        auto* Codex=D->GetGameInstance()->GetSubsystem<UICCodexSubsystem>();
+        if(Codex&&Codex->IsPetUnlocked(*Pet))if(const auto* M=Codex->FindPet(*Pet))Lines.Add(FText::Format(NSLOCTEXT("ICPartyStatus","Pet","[펫 버프] {0}\n{1}"),M->PetName,Modifiers(M->PetBuffs)));
     }
     for(const auto& E:S.Combat.Effects)if(const auto* R=D->Find<FICStatusEffectRow>(E.EffectID,Lookup);R&&(E.bInfinite||E.ExpiresAtPlaySecond>Now))
     {
-        auto Stacked=R->StatModifiers;for(auto& M:Stacked){M.Flat*=E.Stacks;M.Percent*=E.Stacks;}FText Detail=Modifiers(Stacked);TArray<FText> Extra;
+        auto Stacked=R->StatModifiers;for(auto& M:Stacked){M.Flat*=E.Stacks*E.ModifierPotency();M.Percent*=E.Stacks*E.ModifierPotency();}FText Detail=Modifiers(Stacked);TArray<FText> Extra;
         if(!Detail.IsEmpty())Extra.Add(Detail);
-        if(R->DamageDealtMultiplier!=1)Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","DamageDealt","주는 피해 ×{0}"),FText::AsNumber(R->DamageDealtMultiplier)));
-        if(R->DamageReceivedMultiplier!=1)Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","DamageReceived","받는 피해 ×{0}"),FText::AsNumber(R->DamageReceivedMultiplier)));
-        if(R->HealingReceivedMultiplier!=1)Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","Healing","받는 회복 ×{0}"),FText::AsNumber(R->HealingReceivedMultiplier)));
+        if(R->DamageDealtMultiplier!=1)Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","DamageDealt","주는 피해 ×{0}"),FText::AsNumber(E.ScaleMultiplier(R->DamageDealtMultiplier))));
+        if(R->DamageReceivedMultiplier!=1)Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","DamageReceived","받는 피해 ×{0}"),FText::AsNumber(E.ScaleMultiplier(R->DamageReceivedMultiplier))));
+        if(R->HealingReceivedMultiplier!=1)Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","Healing","받는 회복 ×{0}"),FText::AsNumber(E.ScaleMultiplier(R->HealingReceivedMultiplier))));
         if(E.RemainingShield>0)Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","Shield","보호막 {0}"),FText::AsNumber(E.RemainingShield)));
         for(const auto& P:E.CapturedMagnitudes)if(P.Key==TEXT("Magnitude"))Extra.Add(FText::Format(NSLOCTEXT("ICPartyStatus","Magnitude","효과량 {0}"),FText::AsNumber(P.Value)));
         const auto Duration=E.bInfinite?NSLOCTEXT("ICPartyStatus","Permanent","지속"):FText::Format(NSLOCTEXT("ICPartyStatus","Remaining","남은 {0}초"),FText::AsNumber(FMath::CeilToInt(E.ExpiresAtPlaySecond-Now)));

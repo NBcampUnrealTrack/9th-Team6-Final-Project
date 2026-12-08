@@ -10,6 +10,7 @@ class UBehaviorTree;
 class UBlackboardData;
 class USkeletalMesh;
 class UAnimSequence;
+class UMaterialInterface;
 
 
 USTRUCT(BlueprintType)
@@ -143,6 +144,7 @@ struct ISEKAICLASS_API FICMonsterRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Boss") TArray<FICBossPhaseDefinition> BossPhases;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TSoftClassPtr<APawn> PawnClass;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TSoftObjectPtr<USkeletalMesh> Mesh;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TArray<TSoftObjectPtr<UMaterialInterface>> MaterialOverrides;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TSoftClassPtr<UAnimInstance> AnimationClass;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TSoftObjectPtr<UAnimSequence> IdleAnimation;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TSoftObjectPtr<UAnimSequence> MoveAnimation;
@@ -156,5 +158,6 @@ struct ISEKAICLASS_API FICMonsterRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Pet") FText PetName;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Pet", meta=(MultiLine=true)) FText PetBuffDescription;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Pet") TArray<FICStatModifier> PetBuffs;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Pet") FName BreedingCropItemID;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TSoftObjectPtr<USoundBase> BattleBGM;
 };

@@ -5,6 +5,8 @@
 #include "UI/Gameplay/ICCharacterStatusWidget.h"
 #include "UI/Gameplay/ICQuickSlotsWidget.h"
 #include "World/State/ICWorldStateSubsystem.h"
+#include "World/ICAtlasCatalog.h"
+#include "UI/Map/ICMapWidget.h"
 #include "Engine/GameInstance.h"
 #include "UI/Framework/ICText.h"
 #include "Debug/ICLog.h"
@@ -21,7 +23,6 @@
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Rendering/DrawElementTypes.h"
-#include "UI/Gameplay/ICGameplayLayout.h"
 #include "Time/ICTimeSubsystem.h"
 
 AICPlayerController* UICGameplayWidget::GetICPlayerController() const
@@ -33,7 +34,6 @@ AICPlayerController* UICGameplayWidget::GetICPlayerController() const
 void UICGameplayWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
-    ICGameplayLayout::EnsureAdventureHUD(WidgetTree);
     RefreshSkillCooldown();
     SetIsFocusable(true);
     if (auto* Menu = Cast<UICGameMenuWidget>(GetWidgetFromName(TEXT("GameMenu"))))
@@ -78,9 +78,29 @@ void UICGameplayWidget::NativeTick(const FGeometry& Geometry, float DeltaSeconds
         Clock->SetVisibility(PC&&PC->bCreated?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
         if(PC&&PC->GetTime())Clock->SetText(FormatGameClock(PC->GetTime()->GetClock().GameMinute));
     }
+    if (const auto* Map = Cast<UICMapWidget>(GetWidgetFromName(TEXT("HUD_Minimap"))))
+    {
+        const FName RegionID = Map->GetMinimapRegion();
+        if (HUDRegion != RegionID)
+        {
+            HUDRegion = RegionID;
+            const auto* Region = ICAtlas::Region(RegionID);
+            if (auto* Strip = GetWidgetFromName(TEXT("HUD_RegionStrip")))
+                Strip->SetVisibility(Region ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+            if (auto* RegionName = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_HUDRegion"))); RegionName && Region)
+                RegionName->SetText(FText::Format(FText::AsCultureInvariant(TEXT("{0} {1}")), FText::FromName(RegionID), Region->GetDisplayName()));
+        }
+    }
     RefreshSkillCooldown();
     RefreshTargetInfo();
     RefreshControlGuide();
+    if (auto* Hint=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_HouseBuildHint"))))
+    {
+        const auto* PC=GetICPlayerController();
+        const bool Available=PC && PC->GetAvailablePlayerHouse();
+        Hint->SetVisibility(Available?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
+        if (Available) Hint->SetText(ICText::Get(TEXT("HouseAreaShortcut")));
+    }
 }
 FText UICGameplayWidget::FormatGameClock(double GameMinute)
 {
@@ -98,7 +118,7 @@ void UICGameplayWidget::RefreshSkillCooldown()
     const auto* Definitions = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>() : nullptr;
     FICDefinitionResult Result;
     const auto* Skill = Definitions ? Definitions->Find<FICSkillRow>(SkillID, Result) : nullptr;
-    const double RemainingSeconds = FMath::Max(0., PC->GetCurrentWeaponSkillCooldown());
+    const double RemainingSeconds = PC ? FMath::Max(0., PC->GetCurrentWeaponSkillCooldown()) : 0.;
     const double Duration = Skill ? Skill->CooldownPlaySeconds : 0.;
     const float Progress = Duration > 0. ? FMath::Clamp(float(1. - RemainingSeconds / Duration), 0.f, 1.f) : 1.f;
     Status->UpdateSkillCooldown(!SkillID.IsNone(), Progress, RemainingSeconds);
@@ -143,7 +163,7 @@ void UICGameplayWidget::RefreshCurrentScreen()
         if (auto* Notice = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Notice"))))
             Notice->SetText(PC->NoticeDisplayText);
         const bool Open = !PC->Menu.IsEmpty() && PC->Menu != TEXT("Death") && PC->Menu != TEXT("Loading") && PC->Menu != TEXT("Create") &&
-            PC->Menu != TEXT("Prologue") && PC->Menu != TEXT("Settings") && PC->Menu != TEXT("Dialogue") && PC->Menu != TEXT("Station") && PC->Menu != TEXT("Map") && PC->Menu != TEXT("VillageMap");
+            PC->Menu != TEXT("Prologue") && PC->Menu != TEXT("Settings") && PC->Menu != TEXT("Dialogue") && PC->Menu != TEXT("Station") && PC->Menu != TEXT("Map") && PC->Menu != TEXT("PlayerHouse");
         Menu->SetVisibility(Open ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
         Menu->SetSessionPresentation(PC->Menu, PC->Menu == TEXT("Confirm") ? PC->ModalDisplayText : PC->NoticeDisplayText);
         OnRefreshGameplayUI();
@@ -171,7 +191,7 @@ void UICGameplayWidget::RefreshCurrentScreen()
     if (auto* Text = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Notice"))))
         Text->SetText(PC->NoticeDisplayText);
     const bool HasPanel = !PC->Menu.IsEmpty() && PC->Menu != TEXT("Death") && PC->Menu != TEXT("Loading") && PC->Menu != TEXT("Create") &&
-                          PC->Menu != TEXT("Prologue") && PC->Menu != TEXT("Settings") && PC->Menu != TEXT("Dialogue") && PC->Menu != TEXT("Station") && PC->Menu != TEXT("Map") && PC->Menu != TEXT("VillageMap");
+                          PC->Menu != TEXT("Prologue") && PC->Menu != TEXT("Settings") && PC->Menu != TEXT("Dialogue") && PC->Menu != TEXT("Station") && PC->Menu != TEXT("Map") && PC->Menu != TEXT("PlayerHouse");
     if (auto* Panel = GetWidgetFromName(TEXT("MenuPanel")))
         Panel->SetVisibility(HasPanel ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     if (HasPanel)

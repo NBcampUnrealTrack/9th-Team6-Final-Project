@@ -1,4 +1,6 @@
 #include "UI/Life/ICEnhancementWidget.h"
+#include "UI/Life/ICCraftingStationWidget.h"
+#include "UI/Framework/ICText.h"
 #include "UI/Framework/ICWidgetTemplates.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Inventory/Components/ICInventoryComponent.h"
@@ -24,7 +26,7 @@ void UICEnhancementChoiceButton::Choose(){if(Screen.IsValid()){if(WeaponID.IsVal
 void UICEnhancementWidget::BuildLayout(UWidgetTree* T)
 {
     auto* Pages=T->ConstructWidget<UWidgetSwitcher>(UWidgetSwitcher::StaticClass(),TEXT("EnhancePages"));T->RootWidget=Pages;
-    auto* List=T->ConstructWidget<UVerticalBox>();Pages->AddChild(List);ICEnhanceLayout::Add(List,ICEnhanceLayout::Label(T,NAME_None,NSLOCTEXT("ICEnhance","PickWeapon","강화할 무기를 선택하세요. 장착 중인 무기도 강화할 수 있습니다.")));
+    auto* List=T->ConstructWidget<UVerticalBox>();Pages->AddChild(List);ICEnhanceLayout::Add(List,ICEnhanceLayout::Label(T,NAME_None,ICText::Get(TEXT("AtlasEnhancePickBag"))));
     ICEnhanceLayout::Add(List,T->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("EnhanceWeapons")),true);
     auto* Detail=T->ConstructWidget<UVerticalBox>();Pages->AddChild(Detail);
     ICEnhanceLayout::Add(Detail,ICEnhanceLayout::Label(T,TEXT("EnhanceWeaponName"),FText::GetEmpty(),23));ICEnhanceLayout::Add(Detail,ICEnhanceLayout::Label(T,TEXT("EnhanceOffer"),FText::GetEmpty()));
@@ -68,17 +70,19 @@ void UICEnhancementWidget::RefreshDetails()
     if(Table)for(const auto& Row:Table->GetRowNames())if(const auto* R=Table->FindRow<FICEnhancementOreRow>(Row,TEXT("Enhance"),false);R&&I->CountItem(R->ItemID)>0)
     {
         Ores.Add(R->ItemID);auto* B=ICWidgetTemplates::Create<UICEnhancementChoiceButton>(this,TEXT("WBP_IC_EnhancementChoice"));B->OreID=R->ItemID;B->Screen=this;B->OnClicked.AddDynamic(B,&UICEnhancementChoiceButton::Choose);
-        B->SetCaption(FText::Format(NSLOCTEXT("ICEnhance","OreRow","{0} · 보유 {1}개 · 소모 {2}개 · 확률 +{3}%"),Name(I,R->ItemID),I->CountItem(R->ItemID),R->Count,FText::AsNumber(R->SuccessBonus*100)));B->SetSelected(SelectedOre==R->ItemID);Scroll->AddChild(B);
+        B->SetCaption(FText::Format(ICText::Get(TEXT("AtlasEnhanceOre")),Name(I,R->ItemID),I->CountItem(R->ItemID)));B->SetSelected(SelectedOre==R->ItemID);Scroll->AddChild(B);
     }
     double P=0;int32 Cost=0,Count=0;FText Reason;const bool Ready=I->GetEnhancementOffer(SelectedWeapon,SelectedOre,P,Cost,Count,Reason);
-    Set(this,TEXT("EnhanceOffer"),Ready?FText::Format(NSLOCTEXT("ICEnhance","Offer","다음 +{0} · 성공 확률 {1}% · {2}G / 보유 {3}G"),W->Item.Upgrade+1,FText::AsNumber(P*100),Cost,PC->Gold):Reason);
+    Set(this,TEXT("EnhanceOffer"),Reason);
     GetWidgetFromName(TEXT("BTN_AttemptEnhance"))->SetIsEnabled(Ready&&!SelectedOre.IsNone()&&PC->Gold>=Cost);
     if(Ores.IsEmpty())Scroll->AddChild(ICWidgetTemplates::Text(this,NSLOCTEXT("ICEnhance","NoOres","가방에 강화용 광석이 없습니다.")));
 }
 void UICEnhancementWidget::Attempt()
 {
     auto* PC=Cast<AICPlayerController>(GetOwningPlayer());if(!bDetails||!PC||PC->Menu!=TEXT("Station")||PC->IsDead()||PC->bInCombat)return;
-    bool Success=false;FText Message;PC->GetInventory()->TryEnhanceWeapon(SelectedWeapon,SelectedOre,Success,Message);ICEnhanceLayout::Set(this,TEXT("EnhanceResult"),Message);RefreshDetails();
+    bool Success=false;FText Message;
+    if(PC->GetInventory()->TryEnhanceWeapon(SelectedWeapon,SelectedOre,Success,Message)&&StationScreen.IsValid()){StationScreen->ShowRecipeList();return;}
+    ICEnhanceLayout::Set(this,TEXT("EnhanceResult"),Message);RefreshDetails();
 }
 void UICEnhancementWidget::Cancel(){Activate();}
 bool UICEnhancementWidget::HandleKey(FKey Key)

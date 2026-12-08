@@ -10,6 +10,7 @@ class UICQuestGuideComponent;
 class UICPartyWarpComponent;
 class USpringArmComponent;
 class USkeletalMesh;
+class UStaticMeshComponent;
 class UICPlayerLifeComponent;
 USTRUCT(BlueprintType)
 struct FICPlayerAppearancePreset
@@ -51,6 +52,7 @@ public:
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="IC|Quest Guide") TObjectPtr<UICQuestGuideComponent> QuestGuide;
     /** Handles paid Warp Stone travel for this player and their active party. */
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="IC|Warp") TObjectPtr<UICPartyWarpComponent> PartyWarp;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="IC|Trade") TObjectPtr<UStaticMeshComponent> TradePack;
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly) TObjectPtr<USpringArmComponent> CameraArm;
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly) TObjectPtr<UCameraComponent> Camera;
 
@@ -59,6 +61,7 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Movement") float CameraSensitivity=1.0f;
     UFUNCTION(BlueprintCallable) void ApplyPreset(int32 Preset);
 private:
+    UFUNCTION() void RefreshTradePack();
     float DesiredCameraDistance=-1.f;
     bool bUsingProfileJumpPhysics=false;
     float SavedJumpZVelocity=0.f;

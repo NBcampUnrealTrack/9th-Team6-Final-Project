@@ -35,7 +35,7 @@ private:
 
 UICPrologueWidget* UICPrologueWidget::Show(AICPlayerController* PC,bool RevealWorld)
 {
-    if(!PC||!PC->GetLocalPlayer())return nullptr;
+    if(!PC||!PC->GetLocalPlayer()||!GetDefault<UICGameFlowSettings>()->bUseScenarioPrologue)return nullptr;
     auto* UI=PC->GetLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>();
     auto* Type=LoadClass<UICPrologueWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_Prologue.WBP_IC_Prologue_C"));
     if(!Type)return nullptr;

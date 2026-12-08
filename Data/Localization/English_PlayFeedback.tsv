@@ -1,0 +1,10 @@
+가축 수확 중 · 5초	Harvesting livestock · 5 seconds
+[H] 낚싯대 꺼내기 / 넣기 · [J] 찌 던지기 · 낚시	[H] Take out / put away rod · [J] Cast / fish
+상호작용: 낚싯대 꺼내기 → 다시 눌러 찌 던지기	Interact: take out rod → press again to cast
+[J] 찌 던지기 · [H] 낚싯대 넣기	[J] Cast · [H] Put away rod
+낚싯대를 꺼내는 중	Taking out fishing rod
+먼저 H로 낚싯대를 꺼내세요.	Press H to take out your fishing rod first.
+화면 중앙으로 낚시 수역을 조준하고 J로 찌를 던지세요.	Aim at fishing water with the center of the screen and press J to cast.
+"{0}: 상호작용 · {1}: 인벤토리
+낚시는 H로 낚싯대를 꺼내고 J로 찌를 던집니다. NPC·채집물·워프돌의 안내 문구를 확인하세요. 준비됐다면 {2}로 안내를 마치세요."	"{0}: Interact · {1}: Inventory
+Press H to take out your rod and J to cast. Follow prompts near NPCs, resources and warp stones. Press {2} when ready."

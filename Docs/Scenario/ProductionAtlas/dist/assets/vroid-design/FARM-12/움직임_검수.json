@@ -1,0 +1,33 @@
+{
+ "id": "FARM-12",
+ "sha256VRM": "c36b7a1df7218302f4b4dbf5ad1904d5773b65278bbcf57e96e384d57b292621",
+ "poses": [
+  "기본",
+  "팔 뻗기",
+  "걷기",
+  "앉기",
+  "뒤돌기"
+ ],
+ "angles": [
+  "앞",
+  "뒤",
+  "옆"
+ ],
+ "columns": 61,
+ "rows": 106,
+ "bodyHeightMetres": 1.7370979503361355,
+ "contacts": [
+  {
+   "pose": "뒤돌기",
+   "angle": "앞",
+   "role": "하의",
+   "part": "팔꿈치와 손목",
+   "cells": 3,
+   "depthMM": 8.7,
+   "center": [
+    50.0,
+    39.7
+   ]
+  }
+ ]
+}
