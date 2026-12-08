@@ -305,6 +305,86 @@ namespace ICBossEntranceCheat
         return true;
     }
 
+    // ICBossEntrance로 떠나기 직전 위치. ICBossReturn이 이 맵·좌표로 되돌린다.
+    const TCHAR* DefaultReturnMap=TEXT("/Game/IsekaiClass/World/Maps/L_NewOpenWorld_WP");
+    FString ReturnMap;
+    FVector ReturnLocation=FVector::ZeroVector;
+    FRotator ReturnRotation=FRotator::ZeroRotator;
+    bool bHasReturnPoint=false;
+
+    void ResumePlay(APlayerController* PC,const TCHAR* Log)
+    {
+        // 이동 전에 멈춰 둔 게임 시간·자동 저장을 일반 플레이 상태로 되돌린다(메뉴를 닫는 경로와 같은 처리).
+        if(auto* ICPC=Cast<AICPlayerController>(PC); ICPC && (ICPC->Menu.IsEmpty() || ICPC->Menu==TEXT("Loading")))
+        {
+            ICPC->SetMenu(FString());
+            UE_LOG(LogICCore,Display,TEXT("%s"),Log);
+        }
+    }
+
+    void SetHeld(APawn* Pawn,bool bHold)
+    {
+        auto* C=Cast<ACharacter>(Pawn);
+        if(!C || !C->GetCharacterMovement()) return;
+        C->GetCharacterMovement()->StopMovementImmediately();
+        C->GetCharacterMovement()->SetMovementMode(bHold?MOVE_None:MOVE_Walking);
+    }
+
+    bool HasFloor(UWorld* World,const FVector& Location,const AActor* Ignore)
+    {
+        FHitResult Hit;FCollisionQueryParams Query(TEXT("ICBossReturnFloor"),false,Ignore);
+        return World->LineTraceSingleByObjectType(Hit,Location+FVector(0,0,100),Location-FVector(0,0,1500),FCollisionObjectQueryParams(ECC_WorldStatic),Query);
+    }
+
+    /**
+     * 메인 맵으로 돌아간 뒤에도 게임이 마지막 저장 좌표(보스 맵 좌표)로 플레이어를 복원하므로,
+     * 복원이 끝날 때까지 지켜보다가 떠나기 전 위치로 옮긴다. 월드 파티션 셀이 올라와 바닥이 잡힐 때까지는 제자리에 붙잡아 둔다.
+     */
+    void ScheduleReturnArrival(UGameInstance* GI)
+    {
+        if(!GI) return;
+        TSharedRef<FTimerHandle> Handle=MakeShared<FTimerHandle>();
+        TSharedRef<int32> Checks=MakeShared<int32>(0);
+        TSharedRef<int32> Stable=MakeShared<int32>(0);
+        GI->GetTimerManager().SetTimer(*Handle,FTimerDelegate::CreateWeakLambda(GI,[GI,Handle,Checks,Stable]()
+        {
+            UWorld* World=GI->GetWorld();
+            APlayerController* PC=World?GI->GetFirstLocalPlayerController(World):nullptr;
+            APawn* Pawn=PC?PC->GetPawn():nullptr;
+            if(++(*Checks)>80)
+            {
+                UE_LOG(LogICCore,Warning,TEXT("[Cheat.BossReturn] Arrival timed out; use ICTeleport if the position is wrong."));
+                if(Pawn) SetHeld(Pawn,false);
+                if(PC) ResumePlay(PC,TEXT("[Cheat.BossReturn] Game time and autosave resumed after timeout."));
+                GI->GetTimerManager().ClearTimer(*Handle);return;
+            }
+            if(!World || IsBossMap(World) || !World->HasBegunPlay() || !Pawn) return;
+
+            FVector Target=ReturnLocation;FRotator Rotation=ReturnRotation;
+            if(!bHasReturnPoint)
+            {
+                // 떠난 위치를 모르면(보스 맵에서 바로 PIE를 시작한 경우) 메인 맵의 PlayerStart로 보낸다.
+                TActorIterator<APlayerStart> Start(World);
+                if(!Start){SetHeld(Pawn,false);ResumePlay(PC,TEXT("[Cheat.BossReturn] No return point; position preserved."));GI->GetTimerManager().ClearTimer(*Handle);return;}
+                Target=Start->GetActorLocation();Rotation=Start->GetActorRotation();
+            }
+            if(FVector::Dist(Pawn->GetActorLocation(),Target)>500.)
+            {
+                Pawn->TeleportTo(Target,Rotation,false,true);
+                PC->SetControlRotation(Rotation);
+                SetHeld(Pawn,true);*Stable=0;
+                UE_LOG(LogICCore,Display,TEXT("[Cheat.BossReturn] Moved to return point: %s"),*Target.ToString());
+                return;
+            }
+            if(!HasFloor(World,Pawn->GetActorLocation(),Pawn) && *Checks<60) return;
+            if(++(*Stable)<4) return;
+            SetHeld(Pawn,false);
+            GI->GetTimerManager().ClearTimer(*Handle);
+            if(auto* ICPC=Cast<AICPlayerController>(PC)) ICPC->Show(TEXT("보스 맵에서 원래 위치로 복귀"));
+            ResumePlay(PC,TEXT("[Cheat.BossReturn] Arrival settled; game time and autosave resumed."));
+        }),.5f,true);
+    }
+
     /**
      * 맵 이동 뒤 메인 게임이 저장된 오픈월드 좌표로 플레이어를 복원하므로,
      * GameInstance 타이머로 도착을 지켜보다가 복원이 끝난 뒤 입구 앞으로 옮긴다.
@@ -335,12 +415,7 @@ namespace ICBossEntranceCheat
             else if(++(*Stable)>=4)
             {
                 GI->GetTimerManager().ClearTimer(*Handle);
-                // 이동 전에 멈춰 둔 게임 시간·자동 저장을 일반 플레이 상태로 되돌린다(메뉴를 닫는 경로와 같은 처리).
-                if(auto* ICPC=Cast<AICPlayerController>(PC); ICPC && (ICPC->Menu.IsEmpty() || ICPC->Menu==TEXT("Loading")))
-                {
-                    ICPC->SetMenu(FString());
-                    UE_LOG(LogICCore,Display,TEXT("[Cheat.BossEntrance] Arrival settled; game time and autosave resumed."));
-                }
+                ResumePlay(PC,TEXT("[Cheat.BossEntrance] Arrival settled; game time and autosave resumed."));
             }
         }),.5f,true);
     }
@@ -363,11 +438,43 @@ void UICDebugCheatManager::ICBossEntrance()
     {
         UE_LOG(LogICCore,Warning,TEXT("[Cheat.BossEntrance] Missing map %s; current world preserved."),*Map);return;
     }
+    if(APawn* Pawn=PC->GetPawn())
+    {
+        ICBossEntranceCheat::ReturnMap=UWorld::RemovePIEPrefix(PC->GetWorld()->GetOutermost()->GetName());
+        ICBossEntranceCheat::ReturnLocation=Pawn->GetActorLocation();
+        ICBossEntranceCheat::ReturnRotation=PC->GetControlRotation();
+        ICBossEntranceCheat::bHasReturnPoint=true;
+        UE_LOG(LogICCore,Display,TEXT("[Cheat.BossEntrance] Return point saved: %s %s"),*ICBossEntranceCheat::ReturnMap,*ICBossEntranceCheat::ReturnLocation.ToString());
+    }
     if(auto* State=PC->GetWorldState()) State->FlushParticipants();
     if(auto* Saves=PC->GetSaves()) Saves->SetAutoSaveSuspended(true);
     if(auto* Time=PC->GetTime()) Time->PrepareForTravel();
     ICBossEntranceCheat::ScheduleArrival(PC->GetGameInstance());
     UGameplayStatics::OpenLevel(PC,FName(*Map),true,TEXT("game=/Game/IsekaiClass/Core/GameFramework/BP_ICGameMode.BP_ICGameMode_C"));
+#endif
+}
+
+void UICDebugCheatManager::ICBossReturn()
+{
+#if !UE_BUILD_SHIPPING
+    auto* PC=Cast<AICPlayerController>(GetOuterAPlayerController());
+    if(!PC || !PC->GetWorld()) return;
+    if(!ICBossEntranceCheat::IsBossMap(PC->GetWorld()))
+    {
+        PC->Show(TEXT("보스 맵에서만 쓸 수 있습니다. 보스 맵으로 가려면 ICBossEntrance"));return;
+    }
+    const FString Map=ICBossEntranceCheat::bHasReturnPoint&&!ICBossEntranceCheat::ReturnMap.IsEmpty()
+        ? ICBossEntranceCheat::ReturnMap : FString(ICBossEntranceCheat::DefaultReturnMap);
+    if(!FPackageName::DoesPackageExist(Map))
+    {
+        UE_LOG(LogICCore,Warning,TEXT("[Cheat.BossReturn] Missing map %s; current world preserved."),*Map);return;
+    }
+    UE_LOG(LogICCore,Display,TEXT("[Cheat.BossReturn] Returning to %s (saved point: %d)"),*Map,ICBossEntranceCheat::bHasReturnPoint?1:0);
+    if(auto* State=PC->GetWorldState()) State->FlushParticipants();
+    if(auto* Saves=PC->GetSaves()) Saves->SetAutoSaveSuspended(true);
+    if(auto* Time=PC->GetTime()) Time->PrepareForTravel();
+    ICBossEntranceCheat::ScheduleReturnArrival(PC->GetGameInstance());
+    UGameplayStatics::OpenLevel(PC,FName(*Map),true);
 #endif
 }
 
