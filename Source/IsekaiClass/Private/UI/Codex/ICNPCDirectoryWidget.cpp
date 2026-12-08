@@ -47,7 +47,7 @@ void Row(UVerticalBox* Parent,UWidget* Child,float Gap=8)
 { auto* Slot=Parent->AddChildToVerticalBox(Child); Slot->SetPadding(FMargin(0,0,0,Gap)); Slot->SetHorizontalAlignment(HAlign_Fill); }
 void Fill(UOverlay* Parent,UWidget* Child)
 { auto* Slot=Parent->AddChildToOverlay(Child); Slot->SetHorizontalAlignment(HAlign_Fill); Slot->SetVerticalAlignment(VAlign_Fill); }
-USizeBox* Size(UWidgetTree* T,UWidget* Child,float Width,float Height)
+USizeBox* NPCDirectorySizeBox(UWidgetTree* T,UWidget* Child,float Width,float Height)
 { auto* Box=T->ConstructWidget<USizeBox>(); if(Width>0)Box->SetWidthOverride(Width); if(Height>0)Box->SetHeightOverride(Height); Box->SetContent(Child); return Box; }
 UButton* Button(UWidgetTree* T,FName Name,FText Caption)
 {
@@ -100,11 +100,11 @@ bool UICNPCDirectoryWidget::BuildLayout(UWidgetTree* T)
     auto* Root=T->ConstructWidget<UOverlay>();T->RootWidget=Root;
     auto* Column=T->ConstructWidget<UVerticalBox>();Fill(Root,Column);
     auto* Header=T->ConstructWidget<UHorizontalBox>();
-    Header->AddChildToHorizontalBox(Size(T,Button(T,TEXT("BTN_RegionPrev"),FText::AsCultureInvariant(TEXT("‹"))),64,54));
+    Header->AddChildToHorizontalBox(NPCDirectorySizeBox(T,Button(T,TEXT("BTN_RegionPrev"),FText::AsCultureInvariant(TEXT("‹"))),64,54));
     auto* Region=T->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass(),TEXT("RegionChoice"));
     auto* RegionSlot=Header->AddChildToHorizontalBox(Region);RegionSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));RegionSlot->SetPadding(FMargin(10,0));
-    Header->AddChildToHorizontalBox(Size(T,Button(T,TEXT("BTN_RegionNext"),FText::AsCultureInvariant(TEXT("›"))),64,54));
-    Header->AddChildToHorizontalBox(Size(T,Label(T,TEXT("TXT_Count"),FText::GetEmpty(),20),110,54))->SetPadding(FMargin(14,10,0,0));
+    Header->AddChildToHorizontalBox(NPCDirectorySizeBox(T,Button(T,TEXT("BTN_RegionNext"),FText::AsCultureInvariant(TEXT("›"))),64,54));
+    Header->AddChildToHorizontalBox(NPCDirectorySizeBox(T,Label(T,TEXT("TXT_Count"),FText::GetEmpty(),20),110,54))->SetPadding(FMargin(14,10,0,0));
     Row(Column,Header,12);
 
     auto* Body=T->ConstructWidget<UHorizontalBox>();Column->AddChildToVerticalBox(Body)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -134,24 +134,24 @@ bool UICNPCDirectoryWidget::BuildLayout(UWidgetTree* T)
     auto* Portrait=T->ConstructWidget<UOverlay>();Fill(Portrait,T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Portrait")));
     auto* Unknown=Label(T,TEXT("TXT_PortraitUnknown"),FText::AsCultureInvariant(TEXT("?")),68);
     auto* UnknownSlot=Portrait->AddChildToOverlay(Unknown);UnknownSlot->SetHorizontalAlignment(HAlign_Center);UnknownSlot->SetVerticalAlignment(VAlign_Center);
-    DetailTop->AddChildToHorizontalBox(Size(T,Portrait,210,230))->SetPadding(FMargin(0,0,18,0));
+    DetailTop->AddChildToHorizontalBox(NPCDirectorySizeBox(T,Portrait,210,230))->SetPadding(FMargin(0,0,18,0));
     auto* Info=T->ConstructWidget<UVerticalBox>();DetailTop->AddChildToHorizontalBox(Info)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     Row(Info,Label(T,TEXT("TXT_Name"),FText::GetEmpty(),28));Row(Info,Label(T,TEXT("TXT_Job"),FText::GetEmpty(),19));
     Row(Info,Label(T,TEXT("TXT_Affinity"),FText::GetEmpty(),19),0);Row(Details,DetailTop,20);
     auto* Skill=T->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("BTN_Skill"));
     auto* SkillContent=T->ConstructWidget<UHorizontalBox>();auto* SkillButtonSlot=CastChecked<UButtonSlot>(Skill->SetContent(SkillContent));SkillButtonSlot->SetPadding(FMargin(8));
-    SkillContent->AddChildToHorizontalBox(Size(T,T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Skill")),56,56))->SetPadding(FMargin(0,0,12,0));
+    SkillContent->AddChildToHorizontalBox(NPCDirectorySizeBox(T,T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Skill")),56,56))->SetPadding(FMargin(0,0,12,0));
     SkillContent->AddChildToHorizontalBox(Label(T,TEXT("TXT_Skill"),FText::GetEmpty(),19))->SetVerticalAlignment(VAlign_Center);Row(Details,Skill,18);
     Row(Details,Label(T,TEXT("TXT_Gifts"),FText::GetEmpty(),18),8);
     auto* Gifts=T->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("GiftList"));Row(Details,Gifts,0);
 
     auto* Modal=T->ConstructWidget<UOverlay>(UOverlay::StaticClass(),TEXT("TransferModal"));Fill(Root,Modal);Modal->SetVisibility(ESlateVisibility::Collapsed);
     auto* Shade=T->ConstructWidget<UBorder>();Shade->SetBrushColor(FLinearColor(0,0,0,.72f));Fill(Modal,Shade);
-    auto* Popup=Paper(T,TEXT("TransferPanel"),FMargin(90,65));auto* PopupSize=Size(T,Popup,900,480);
+    auto* Popup=Paper(T,TEXT("TransferPanel"),FMargin(90,65));auto* PopupSize=NPCDirectorySizeBox(T,Popup,900,480);
     auto* PopupSlot=Modal->AddChildToOverlay(PopupSize);PopupSlot->SetHorizontalAlignment(HAlign_Center);PopupSlot->SetVerticalAlignment(VAlign_Center);
     auto* PopupColumn=T->ConstructWidget<UVerticalBox>();Popup->SetContent(PopupColumn);
     auto* TransferHeading=T->ConstructWidget<UHorizontalBox>();
-    TransferHeading->AddChildToHorizontalBox(Size(T,T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_TransferSkill")),56,56))->SetPadding(FMargin(0,0,12,0));
+    TransferHeading->AddChildToHorizontalBox(NPCDirectorySizeBox(T,T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_TransferSkill")),56,56))->SetPadding(FMargin(0,0,12,0));
     auto* NewSkill=Label(T,TEXT("TXT_TransferSkill"),FText::GetEmpty(),26);
     TransferHeading->AddChildToHorizontalBox(NewSkill)->SetVerticalAlignment(VAlign_Center);
     Row(PopupColumn,TransferHeading,15);
@@ -162,7 +162,7 @@ bool UICNPCDirectoryWidget::BuildLayout(UWidgetTree* T)
         auto* FramePlacement=Slots->AddChildToHorizontalBox(Frame);FramePlacement->SetSize(FSlateChildSize(ESlateSizeRule::Fill));FramePlacement->SetPadding(FMargin(3));
         auto* SlotColumn=T->ConstructWidget<UVerticalBox>();Frame->SetContent(SlotColumn);
         Row(SlotColumn,Label(T,WName(TEXT("TXT_Family"),I),FText::GetEmpty(),16),5);
-        Row(SlotColumn,Size(T,T->ConstructWidget<UImage>(UImage::StaticClass(),WName(TEXT("IMG_Slot"),I)),52,52),5);
+        Row(SlotColumn,NPCDirectorySizeBox(T,T->ConstructWidget<UImage>(UImage::StaticClass(),WName(TEXT("IMG_Slot"),I)),52,52),5);
         Row(SlotColumn,Label(T,WName(TEXT("TXT_Slot"),I),FText::GetEmpty(),16),0);
     }
     Row(PopupColumn,Slots,12);
@@ -280,8 +280,8 @@ void UICNPCDirectoryWidget::RefreshGifts()
         auto* Box=WidgetTree->ConstructWidget<UOverlay>();
         if(Gift.Icon){auto* Icon=WidgetTree->ConstructWidget<UImage>();Icon->SetBrushFromTexture(Gift.Icon);Fill(Box,Icon);}
         else {auto* Unknown=Label(WidgetTree,NAME_None,FText::AsCultureInvariant(TEXT("?")),30);auto* UnknownPlacement=Box->AddChildToOverlay(Unknown);UnknownPlacement->SetHorizontalAlignment(HAlign_Center);UnknownPlacement->SetVerticalAlignment(VAlign_Center);}
-        Row(Column,Size(WidgetTree,Box,70,70),3);Row(Column,Label(WidgetTree,NAME_None,Gift.Name,15),0);
-        List->AddChildToHorizontalBox(Size(WidgetTree,Column,100,110))->SetPadding(FMargin(0,0,10,0));
+        Row(Column,NPCDirectorySizeBox(WidgetTree,Box,70,70),3);Row(Column,Label(WidgetTree,NAME_None,Gift.Name,15),0);
+        List->AddChildToHorizontalBox(NPCDirectorySizeBox(WidgetTree,Column,100,110))->SetPadding(FMargin(0,0,10,0));
     }
     const FText Joined=Names.IsEmpty()?ICText::Get(TEXT("SystemNone")):FText::Join(FText::AsCultureInvariant(TEXT(", ")),Names);
     SetText(this,TEXT("TXT_Gifts"),ICText::FormatText(TEXT("SystemNPCGifts"),Count,Entry.Gifts.Num(),Joined));
