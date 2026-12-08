@@ -28,7 +28,8 @@ public:
     bool WarpParty(FName DestinationWarpID, int32 CostGold, FString& OutReason);
 
     /** Returns the player to the village home. Companions can catch up if their placement is unavailable. */
-    bool RecoverToHome(FString& OutReason);
+    bool GetHomeRecoveryLocation(FVector& Location) const;
+    bool RecoverToHome(FString& OutReason, bool bDestinationReady = false);
 
     /** A UI helper: all saved unlocked destination IDs. */
     UFUNCTION(BlueprintPure, Category="IC|Warp")
@@ -38,5 +39,5 @@ private:
     class AICPlayerCharacter* GetPlayerCharacter() const;
     class UICWorldStateSubsystem* GetWorldState() const;
     bool ResolveWarp(FName WarpID, struct FICWarpRow& OutWarp, FString& OutReason) const;
-    bool WarpPartyInternal(FName DestinationWarpID, int32 CostGold, FString& OutReason, bool bRecoveringHome);
+    bool WarpPartyInternal(FName DestinationWarpID, int32 CostGold, FString& OutReason, bool bRecoveringHome, bool bDestinationReady = false);
 };

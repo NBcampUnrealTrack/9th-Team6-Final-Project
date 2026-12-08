@@ -243,11 +243,37 @@ void UICPlayerLifeComponent::EndWork(bool bKeepFishingRod)
     }
     if(Player && !KeepRod)Player->RefreshWeaponAppearance();
 }
+bool UICPlayerLifeComponent::CanSleepAt(AActor* Bed) const
+{
+    const auto* Player = Cast<AICPlayerCharacter>(GetOwner());
+    const auto* PC = Player ? Cast<AICPlayerController>(Player->GetController()) : nullptr;
+    return PC && IsValid(Bed) && !bWorking && !bSleeping && !IsSeated() && PC->bCreated &&
+        !PC->bDead && !PC->bInCombat && !PC->bInDialogue && !PC->bInEvent && PC->Menu.IsEmpty() &&
+        FVector::DistSquared(Player->GetActorLocation(), Bed->GetActorLocation()) <= FMath::Square(350.f);
+}
+
 bool UICPlayerLifeComponent::BeginSleep(AActor* Bed)
 {
-    auto* Player=Cast<AICPlayerCharacter>(GetOwner());auto* PC=Player?Cast<AICPlayerController>(Player->GetController()):nullptr;
-    if(!PC||!IsValid(Bed)||bWorking||bSleeping||IsSeated()||!PC->bCreated||PC->bDead||PC->bInCombat||PC->bInDialogue||PC->bInEvent||!PC->Menu.IsEmpty())return false;
-    if(FVector::DistSquared(Player->GetActorLocation(),Bed->GetActorLocation())>FMath::Square(350.f))return false;
+    if (SleepChoiceWidget.IsValid() || !CanSleepAt(Bed)) return false;
+    auto* PC = CastChecked<AICPlayerController>(CastChecked<AICPlayerCharacter>(GetOwner())->GetController());
+    SleepChoiceWidget = UICSleepChoiceWidget::Open(*PC,
+        [WeakThis = TWeakObjectPtr<UICPlayerLifeComponent>(this), WeakBed = TWeakObjectPtr<AActor>(Bed)](int32 Minutes)
+        {
+            auto* Life = WeakThis.Get();
+            if (Life) Life->SleepChoiceWidget.Reset();
+            if (Life && Minutes > 0 && Life->CanSleepAt(WeakBed.Get()))
+                Life->StartSleep(WeakBed.Get(), Minutes);
+            else if (auto* LifeBed = Cast<AICLifeObjectActor>(WeakBed.Get()))
+                if (auto* Objects = UICLifeObjectSubsystem::Get(LifeBed)) Objects->UnlockForPlayer(*LifeBed);
+        });
+    return SleepChoiceWidget.IsValid();
+}
+
+void UICPlayerLifeComponent::StartSleep(AActor* Bed, int32 Minutes)
+{
+    auto* Player = CastChecked<AICPlayerCharacter>(GetOwner());
+    auto* PC = CastChecked<AICPlayerController>(Player->GetController());
+    SleepGameMinutes = Minutes;
     if(bFishingRodEquipped)EndWork();
     if (auto* Summary = SleepSummaryWidget.Get()) Summary->RemoveFromParent();
     SleepSummaryWidget.Reset();
@@ -274,7 +300,6 @@ bool UICPlayerLifeComponent::BeginSleep(AActor* Bed)
     auto* Type=LoadClass<UICSleepFadeWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_SleepFade.WBP_IC_SleepFade_C"));
     Fade=CreateWidget<UUserWidget>(PC,Type);
     if(Fade){Fade->SetVisibility(ESlateVisibility::HitTestInvisible);Fade->SetRenderOpacity(0);Fade->AddToViewport(1000);}
-    return true;
 }
 
 bool UICPlayerLifeComponent::BeginSeat(AICLifeObjectActor& Seat)
@@ -453,7 +478,7 @@ void UICPlayerLifeComponent::TickComponent(float Delta,ELevelTick TickType,FActo
             const auto* Ability = Player->GetICAbilitySystem();
             const double BeforeMinute = Time ? Time->GetClock().GameMinute : 0.;
             const FICCharacterState Before = Ability ? Ability->Capture() : FICCharacterState();
-            if(!PC->Sleep()){EndWork();return;}
+            if(!PC->SleepForGameMinutes(SleepGameMinutes)){EndWork();return;}
             if (Time && Ability)
             {
                 const auto After = Ability->Capture();
@@ -482,6 +507,9 @@ void UICPlayerLifeComponent::TickComponent(float Delta,ELevelTick TickType,FActo
 void UICPlayerLifeComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
     if (IsSeated()) FinishSeat(false);
+    if (auto* Choice = SleepChoiceWidget.Get()) Choice->Close();
+    if (SleepingLifeBed.IsValid())
+        if (auto* Life = UICLifeObjectSubsystem::Get(SleepingLifeBed.Get())) Life->UnlockForPlayer(*SleepingLifeBed);
     if (auto* Summary = SleepSummaryWidget.Get()) Summary->RemoveFromParent();
     if(SleepCamera)SleepCamera->Destroy();SleepCamera=nullptr;if(FishingLine)FishingLine->Destroy();FishingLine=nullptr;if(Tool)Tool->Destroy();Tool=nullptr;if(Fade)Fade->RemoveFromParent();Fade=nullptr;bWorking=bSleeping=false;Super::EndPlay(Reason);
 }

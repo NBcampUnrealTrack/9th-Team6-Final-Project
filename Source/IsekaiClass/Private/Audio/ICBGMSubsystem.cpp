@@ -49,15 +49,23 @@ void UICBGMSubsystem::Tick(float DeltaSeconds)
         ChangeMusic(PrologueRow);
         return;
     }
-    if (Flow && Flow->bPendingNewGame)
+    if (Flow && (Flow->bPendingNewGame || Flow->Phase == EICGameFlowPhase::Loading ||
+        Flow->Phase == EICGameFlowPhase::Initializing))
     {
-        ChangeMusic(NAME_None);
+        if (!CurrentRow.IsNone())
+            StopMusic();
         return;
     }
     if(PC&&(PC->Menu==TEXT("Create")||(Flow&&Flow->Phase==EICGameFlowPhase::Questions))){ChangeMusic(TEXT("BGM_CharacterCreate"));return;}
     if(PC&&PC->IsMainMenuLevel()){ChangeMusic(TEXT("BGM_MainMenu"));return;}
     if(!PC||!PC->bCreated||!PC->GetPawn()){ChangeMusic(NAME_None);return;}
     ChangeMusic(ResolveMusicRow(PC->GetPawn()->GetActorLocation(),PC->bInCombat));
+}
+
+void UICBGMSubsystem::OnWorldRevealed()
+{
+    RefreshIn = 0;
+    Tick(0.f);
 }
 void UICBGMSubsystem::StopMusic()
 {

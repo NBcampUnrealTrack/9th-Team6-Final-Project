@@ -40,7 +40,80 @@ bool AICAIController::StartExecution(UStateTree* Tree,UBehaviorTree* Behavior)
     if (bInteractionHold && ScheduleRunner->IsRunning()) ScheduleRunner->PauseLogic(TEXT("Dialogue"));
     NextDecisionAt=0;return true;
 }
-void AICAIController::StopExecution() { IC_TRACE_FUNCTION();bExecutionReady=false;bUsesAuthoredTree=false;ResetCompanionFollow();StopMovement();Target.Reset();OrderedTarget.Reset();ScheduleRunner->StopLogic(TEXT("상태 전환"));if(ScheduleRunner->IsPaused())ScheduleRunner->ResumeLogic(TEXT("상태 전환"));if(BrainComponent&&BrainComponent!=ScheduleRunner)BrainComponent->StopLogic(TEXT("상태 전환")); }
+void AICAIController::StopExecution() { IC_TRACE_FUNCTION();bExecutionReady=false;bUsesAuthoredTree=false;ResetCompanionFollow();StopMovement();Target.Reset();OrderedTarget.Reset();LastSeenMonsterTarget.Reset();LastMonsterSightAt=-1.;ScheduleRunner->StopLogic(TEXT("상태 전환"));if(ScheduleRunner->IsPaused())ScheduleRunner->ResumeLogic(TEXT("상태 전환"));if(BrainComponent&&BrainComponent!=ScheduleRunner)BrainComponent->StopLogic(TEXT("상태 전환")); }
+
+FPathFollowingRequestResult AICAIController::MoveTo(const FAIMoveRequest& MoveRequest, FNavPathSharedPtr* OutPath)
+{
+    const auto* Enemy = Cast<AICEnemyBase>(GetPawn());
+    if (!Enemy) return Super::MoveTo(MoveRequest, OutPath);
+
+    FAIMoveRequest Route = MoveRequest;
+    Route.SetUsePathfinding(true);
+    if (!Route.GetNavigationFilter()) Route.SetNavigationFilter(GetNonCompanionNavigationFilter());
+    // The attack branch, not an overlap with the target capsule, ends the chase.
+    if (const auto* Goal = Cast<AICCharacterBase>(Route.GetGoalActor()); Goal && Enemy->IsHostileTo(Goal))
+    {
+        Route.SetAcceptanceRadius(20.f);
+        Route.SetReachTestIncludesAgentRadius(false);
+        Route.SetReachTestIncludesGoalRadius(false);
+    }
+    return Super::MoveTo(Route, OutPath);
+}
+
+AICCharacterBase* AICAIController::FindMonsterTarget(AICEnemyBase& Enemy, AICCharacterBase* PreviousTarget,
+    bool& bCanSeeTarget, bool bPlayersOnly)
+{
+    const auto& Definition = Enemy.GetMonsterDefinition();
+    const double RangeSquared = FMath::Square(Definition.DetectionRangeCm);
+    const double Now = Enemy.GetICAbilitySystem()->PlaySecond();
+    constexpr double SightGracePlaySeconds = 3.0;
+    bCanSeeTarget = false;
+
+    const auto IsCandidate = [&](AICCharacterBase* Candidate)
+    {
+        if (!IsValid(Candidate) || Candidate == &Enemy || !Enemy.IsHostileTo(Candidate)) return false;
+        const auto* CandidateASC = Candidate->GetICAbilitySystem();
+        return CandidateASC && CandidateASC->IsAlive()
+            && (!bPlayersOnly || Candidate->IsPlayerControlled())
+            && FVector::DistSquared(Candidate->GetActorLocation(), Enemy.GetActorLocation()) <= RangeSquared;
+    };
+    const auto Remember = [&](AICCharacterBase* Candidate, bool bSeen)
+    {
+        bCanSeeTarget = bSeen;
+        if (bSeen)
+        {
+            LastSeenMonsterTarget = Candidate;
+            LastMonsterSightAt = Now;
+        }
+        return Candidate;
+    };
+
+    if (IsCandidate(PreviousTarget))
+    {
+        if (LineOfSightTo(PreviousTarget)) return Remember(PreviousTarget, true);
+        if (!Definition.bRequiresLineOfSight || (LastSeenMonsterTarget == PreviousTarget && LastMonsterSightAt >= 0.0
+            && Now >= LastMonsterSightAt && Now - LastMonsterSightAt < SightGracePlaySeconds)) return PreviousTarget;
+    }
+
+    AICCharacterBase* Closest = nullptr;
+    bool bClosestVisible = false;
+    double ClosestDistanceSquared = RangeSquared;
+    const double MinSightDot = FMath::Cos(FMath::DegreesToRadians(Definition.SightAngleDegrees * 0.5));
+    for (TActorIterator<AICCharacterBase> It(GetWorld()); It; ++It)
+    {
+        if (!IsCandidate(*It)) continue;
+        const FVector Delta = It->GetActorLocation() - Enemy.GetActorLocation();
+        const double DistanceSquared = Delta.SizeSquared();
+        if (DistanceSquared >= ClosestDistanceSquared || (Definition.SightAngleDegrees < 360.0
+            && FVector::DotProduct(Enemy.GetActorForwardVector(), Delta.GetSafeNormal()) < MinSightDot)) continue;
+        const bool bVisible = LineOfSightTo(*It);
+        if (Definition.bRequiresLineOfSight && !bVisible) continue;
+        Closest = *It;
+        ClosestDistanceSquared = DistanceSquared;
+        bClosestVisible = bVisible;
+    }
+    return Remember(Closest, bClosestVisible);
+}
 void AICAIController::OrderAttack(AICCharacterBase* Enemy)
 {
     auto* NPC=Cast<AICNPCBase>(GetPawn());auto* State=GetGameInstance()?GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>():nullptr;
@@ -241,21 +314,30 @@ void AICAIController::Decide()
     if(Enemy->OutsideLeash())Enemy->BeginReturn();
     if(Enemy->IsReturning())
     {Target.Reset();ClearFocus(EAIFocusPriority::Gameplay);if(FVector::DistSquared(C->GetActorLocation(),Enemy->GetOrigin())<=FMath::Square(FMath::Max(50.,M.ReturnAcceptanceRadiusCm))){StopMovement();Enemy->FinishReturn();}else MoveToLocation(Enemy->GetOrigin(),FMath::Max(20.,M.ReturnAcceptanceRadiusCm*.6),false,true,true,false,GetNonCompanionNavigationFilter());return;}
-    if(!Target.IsValid()||!Target->GetICAbilitySystem()||!Target->GetICAbilitySystem()->IsAlive())
-    {
-        Target.Reset();double Distance=FMath::Square(M.DetectionRangeCm);
-        for(TActorIterator<AICCharacterBase> It(GetWorld());It;++It)if(C->IsHostileTo(*It)&&It->GetICAbilitySystem()&&It->GetICAbilitySystem()->IsAlive()&&It->GetICAbilitySystem()->Capture().Kind==EICCharacterKind::Player)
-        {const auto Delta=It->GetActorLocation()-C->GetActorLocation();if(Delta.SizeSquared()<Distance&&(!M.bRequiresLineOfSight||LineOfSightTo(*It))&&(M.SightAngleDegrees>=360||FVector::DotProduct(C->GetActorForwardVector(),Delta.GetSafeNormal())>=FMath::Cos(FMath::DegreesToRadians(M.SightAngleDegrees*.5)))){Distance=Delta.SizeSquared();Target=*It;}}
-    }
+    bool bCanSeeTarget = false;
+    Target = FindMonsterTarget(*Enemy, Target.Get(), bCanSeeTarget, true);
     if(!Target.IsValid())
     {
         StopMovement();ClearFocus(EAIFocusPriority::Gameplay);
         if(FVector::DistSquared(C->GetActorLocation(),Enemy->GetOrigin())>FMath::Square(FMath::Max(50.,M.ReturnAcceptanceRadiusCm)))Enemy->BeginReturn();
         return;
     }
-    SetFocus(Target.Get());const double Distance=FVector::Distance(C->GetActorLocation(),Target->GetActorLocation());
-    if(Distance>M.DetectionRangeCm||(M.bRequiresLineOfSight&&!LineOfSightTo(Target.Get()))){StopMovement();Enemy->BeginReturn();return;}
-    if(Distance>Enemy->GetAttackRangeCm()){MoveToActor(Target.Get(),FMath::Max(20.,Enemy->GetAttackRangeCm()*.7),false,true,false,GetNonCompanionNavigationFilter());return;}StopMovement();
+    if (Enemy->IsOutsideLeash(Target->GetActorLocation()))
+    {
+        StopMovement();
+        Enemy->BeginReturn();
+        return;
+    }
+    const double Distance = FVector::Distance(C->GetActorLocation(), Target->GetActorLocation());
+    if (!bCanSeeTarget || Distance > Enemy->GetAttackRangeCm())
+    {
+        ClearFocus(EAIFocusPriority::Gameplay);
+        if (GetMoveStatus() == EPathFollowingStatus::Idle || GetPathFollowingComponent()->GetMoveGoal() != Target.Get())
+            MoveToActor(Target.Get(), 20.f, false, true, false, GetNonCompanionNavigationFilter());
+        return;
+    }
+    SetFocus(Target.Get());
+    StopMovement();
     C->GetCharacterMovement()->StopMovementImmediately();
     const FVector Facing=(Target->GetActorLocation()-C->GetActorLocation()).GetSafeNormal2D();
     if(!Facing.IsNearlyZero())

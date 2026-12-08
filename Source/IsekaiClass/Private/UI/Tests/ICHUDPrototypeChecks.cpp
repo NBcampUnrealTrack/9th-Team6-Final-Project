@@ -79,7 +79,7 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
         for (const auto* Removed : {TEXT("Equipment"), TEXT("Stats"), TEXT("Skills"), TEXT("Map")})
             TestNull(TEXT("Removed tabs are absent from the WBP"), Menu->GetWidgetFromName(FName(*FString::Printf(TEXT("TAB_%s"), Removed))));
         auto* SettingsPage = Menu->GetWidgetFromName(TEXT("Page_Settings"));
-        for (const auto* Action : {TEXT("Resume"), TEXT("Save"), TEXT("Load"), TEXT("Quit")})
+        for (const auto* Action : {TEXT("Resume"), TEXT("Save"), TEXT("Load"), TEXT("GameSettings"), TEXT("Quit")})
         {
             auto* Button = Menu->GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_%s"), Action)));
             bool bInsideSettings = false;
@@ -120,6 +120,10 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
         TestTrue(TEXT("Test shortcut returns to gameplay"), PC->Menu.IsEmpty());
         PC->SetMenu(TEXT("Pause"));
         Menu->SelectTab(TEXT("Settings"));
+        CastChecked<UButton>(Menu->GetWidgetFromName(TEXT("BTN_GameSettings")))->OnClicked.Broadcast();
+        TestEqual(TEXT("Game settings opens from the menu action"), PC->Menu, FString(TEXT("Settings")));
+        PC->CloseSessionMenu();
+        TestEqual(TEXT("Closing game settings returns to its menu tab"), Menu->GetSelectedTab(), FName(TEXT("Settings")));
         CastChecked<UButton>(Menu->GetWidgetFromName(TEXT("BTN_Save")))->OnClicked.Broadcast();
         TestEqual(TEXT("Settings Save opens the existing save screen"), PC->Menu, FString(TEXT("Save")));
         PC->CloseSessionMenu();
@@ -177,6 +181,17 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
         Character.HP = 40; Character.MaxHP = 100;
         Character.MP = 30; Character.MaxMP = 60;
         Character.SP = 25; Character.MaxSP = 100;
+        auto* Effects = CastChecked<UPanelWidget>(Status->GetWidgetFromName(TEXT("StatusEffects")));
+        Character.SP = 0;
+        Status->UpdateVitals(Character);
+        Status->UpdateStatusEffects(Character, Data, Definitions, 0);
+        auto* Exhaustion = Effects->GetChildAt(0);
+        TestTrue(TEXT("Zero player SP creates an exhaustion badge"), Exhaustion &&
+            Exhaustion->GetToolTipText().EqualTo(ICText::Get(TEXT("StatusExhaustion"))));
+        Character.SP = 25;
+        Status->UpdateVitals(Character);
+        Status->UpdateStatusEffects(Character, Data, Definitions, 0);
+        TestTrue(TEXT("Recovering SP removes the exhaustion badge"), Exhaustion && !Exhaustion->GetParent());
         Data.Characters.Add(Character.CharacterId, Character);
         TestTrue(TEXT("Create actual player state"), State->RestoreState(Data));
         TestEqual(TEXT("HUD resolves the owning controller"), HUD->GetICPlayerController(), PC);
@@ -191,7 +206,13 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
             TestTrue(TEXT("Player portrait uses requested folder"), Portrait && Portrait->GetPathName().StartsWith(TEXT("/Game/IsekaiClass/Player/Portrait/")));
             TestEqual(TEXT("Selected preset chooses the portrait"), Status->Portrait.Get(), Portrait);
             TestEqual(TEXT("Image widget uses selected portrait"), CastChecked<UImage>(Status->GetWidgetFromName(TEXT("IMG_Portrait")))->GetBrush().GetResourceObject(), static_cast<UObject*>(Portrait));
-            TestEqual(TEXT("Created player name appears in HUD"), CastChecked<UTextBlock>(Status->GetWidgetFromName(TEXT("TXT_Name")))->GetText().ToString(), Name);
+            const auto* NameLabel = CastChecked<UTextBlock>(Status->GetWidgetFromName(TEXT("TXT_Name")));
+            TestEqual(TEXT("Created player name appears in HUD"), NameLabel->GetText().ToString(), Name);
+            TestEqual(TEXT("Player name is configured to draw"), NameLabel->GetVisibility(), ESlateVisibility::HitTestInvisible);
+            auto* NameSlot = CastChecked<UCanvasPanelSlot>(NameLabel->GetParent()->Slot);
+            auto* EffectsSlot = CastChecked<UCanvasPanelSlot>(Status->GetWidgetFromName(TEXT("StatusEffectsPanel"))->Slot);
+            TestTrue(TEXT("Player name is above the effect badges"),
+                NameSlot->GetPosition().Y + NameSlot->GetSize().Y <= EffectsSlot->GetPosition().Y);
             TestEqual(TEXT("HP bar reflects actual HP and maximum"), CastChecked<UProgressBar>(Status->GetWidgetFromName(TEXT("BAR_HP")))->GetPercent(), HP);
             TestEqual(TEXT("MP bar reflects actual MP and maximum"), CastChecked<UProgressBar>(Status->GetWidgetFromName(TEXT("BAR_MP")))->GetPercent(), MP);
             TestEqual(TEXT("SP bar reflects actual SP and maximum"), CastChecked<UProgressBar>(Status->GetWidgetFromName(TEXT("BAR_SP")))->GetPercent(), SP);
@@ -256,7 +277,10 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
             TestFalse(TEXT("NPC DT exposes a portrait"), NPC->Portrait.IsNull());
             TestEqual(TEXT("Slot shows its actual companion"), Card(Index)->CharacterID, ID);
             TestEqual(TEXT("Portrait comes from that NPC DT row"), Card(Index)->Portrait.Get(), NPC->Portrait.LoadSynchronous());
-            TestEqual(TEXT("Name comes from the NPC DT NameKey"), Card(Index)->DisplayName.ToString(), UICTextLibrary::ResolveText(Names, NPC->NameKey).Text.ToString());
+            const auto* NameLabel = CastChecked<UTextBlock>(Card(Index)->GetWidgetFromName(TEXT("TXT_Name")));
+            TestEqual(TEXT("Companion label comes from the NPC DT NameKey"), NameLabel->GetText().ToString(),
+                UICTextLibrary::ResolveText(Names, NPC->NameKey).Text.ToString());
+            TestEqual(TEXT("Companion name is configured to draw"), NameLabel->GetVisibility(), ESlateVisibility::HitTestInvisible);
             TestEqual(TEXT("Recruited companion is visible"), Card(Index)->GetVisibility(), ESlateVisibility::HitTestInvisible);
         };
         CheckCard(0, IDs[0]);

@@ -640,7 +640,6 @@ void AICPlayerController::SetMenu(const FString& RequestedMenu)
     UpdateScreens();
     if (!NewMenu.IsEmpty()) UpdateInteractionGlow(nullptr);
     InteractionHint.Empty();bShowMouseCursor=!NewMenu.IsEmpty();
-    if(auto* Time=GetTime()){Time->SetRunning(bCreated&&!bDead);Time->SetMenuPaused(false);}
     UUserWidget* Focus=HouseScreen?static_cast<UUserWidget*>(HouseScreen.Get()):LoadingScreen?static_cast<UUserWidget*>(LoadingScreen.Get()):MapScreen?static_cast<UUserWidget*>(MapScreen.Get()):SettingsScreen?static_cast<UUserWidget*>(SettingsScreen.Get()):SessionSaveLoadScreen?static_cast<UUserWidget*>(SessionSaveLoadScreen.Get()):DeathScreen?static_cast<UUserWidget*>(DeathScreen.Get()):CharacterCreateScreen&&CharacterCreateScreen->IsActivated()?static_cast<UUserWidget*>(CharacterCreateScreen.Get()):IsMainMenuLevel()?static_cast<UUserWidget*>(MainMenuWidget.Get()):static_cast<UUserWidget*>(Screen.Get());
     if(GetLocalPlayer())if(auto* UI=GetLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>())UI->SetMenuContext(this,Focus,!NewMenu.IsEmpty()&&NewMenu!=TEXT("Dialogue")&&NewMenu!=TEXT("PlayerHouse"));
     FlushPressedKeys();bDirty=true;UpdateGamePhase();SyncSaveSafety();OnMenuChanged.Broadcast(Menu);
@@ -648,7 +647,7 @@ void AICPlayerController::SetMenu(const FString& RequestedMenu)
 void AICPlayerController::UpdateGamePhase()
 {
     IC_TRACE_FUNCTION();
-    if(auto* Time=GetTime()){Time->SetRunning(bCreated&&!bDead);Time->SetMenuPaused(false);}
+    if(auto* Time=GetTime())Time->SetRunning(bCreated&&!bDead);
     auto* State=GetWorld()?GetWorld()->GetGameState<AICGameState>():nullptr;
     if(State)State->SetPhase(IsMainMenuLevel()?EICGamePhase::Menu:bDead?EICGamePhase::Dead:!bCreated?EICGamePhase::CharacterCreation:!Menu.IsEmpty()&&Menu!=TEXT("Dialogue")&&Menu!=TEXT("PlayerHouse")?EICGamePhase::Menu:EICGamePhase::Playing);
 }

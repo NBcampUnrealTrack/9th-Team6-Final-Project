@@ -45,6 +45,7 @@ void UICGameMenuWidget::NativeOnInitialized()
     if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_Save")))) Button->OnClicked.AddUniqueDynamic(this, &ThisClass::Save);
     if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_Load")))) Button->OnClicked.AddUniqueDynamic(this, &ThisClass::Load);
     if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_GameSettings")))) Button->OnClicked.AddUniqueDynamic(this, &ThisClass::GameSettings);
+    if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_ReturnToTitle")))) Button->OnClicked.AddUniqueDynamic(this, &ThisClass::ReturnToTitle);
     if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_Quit")))) Button->OnClicked.AddUniqueDynamic(this, &ThisClass::Quit);
     if(auto* Content=Cast<UICCodexMenuWidget>(GetWidgetFromName(TEXT("CodexContent"))))Content->OnNavigationChanged.AddUniqueDynamic(this,&ThisClass::CodexNavigationChanged);
     if(auto* Content=Cast<UICNPCDirectoryWidget>(GetWidgetFromName(TEXT("NPCContent"))))Content->OnNavigationChanged.AddUniqueDynamic(this,&ThisClass::NPCNavigationChanged);
@@ -100,6 +101,8 @@ void UICGameMenuWidget::SetSessionPresentation(const FString& Menu, const FText&
     }
     for (const auto* Name : {TEXT("BTN_Save"), TEXT("BTN_Load"), TEXT("BTN_GameSettings")})
         if (auto* Button = GetWidgetFromName(Name)) Button->SetVisibility(Confirm ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    if (auto* Button = GetWidgetFromName(TEXT("BTN_ReturnToTitle")))
+        Button->SetVisibility(Confirm || Exit ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
     if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_Resume"))))
         if (auto* Caption = Cast<UTextBlock>(Button->GetContent()))
             Caption->SetText(ICFrontendLayout::Text(Confirm ? TEXT("Accept") : Exit ? TEXT("Back") : TEXT("Resume")));
@@ -116,7 +119,7 @@ void UICGameMenuWidget::RefreshNavigation()
     auto* NPCContent=SelectedTab==TEXT("NPC")?Cast<UICNPCDirectoryWidget>(GetWidgetFromName(TEXT("NPCContent"))):nullptr;
     if(auto* TabsWidget=GetWidgetFromName(TEXT("MenuTabs")))TabsWidget->SetIsEnabled((!Inventory||!Inventory->IsBusy())&&(!CodexContent||!CodexContent->IsModalOpen())&&(!NPCContent||!NPCContent->IsModalOpen()));
     TArray<UButton*> Actions;
-    for(const auto* Name:{TEXT("BTN_Resume"),TEXT("BTN_Save"),TEXT("BTN_Load"),TEXT("BTN_GameSettings"),TEXT("BTN_Quit")})
+    for(const auto* Name:{TEXT("BTN_Resume"),TEXT("BTN_Save"),TEXT("BTN_Load"),TEXT("BTN_GameSettings"),TEXT("BTN_ReturnToTitle"),TEXT("BTN_Quit")})
         if(auto* Button=Cast<UButton>(GetWidgetFromName(Name));Button&&Button->IsVisible()&&Button->GetIsEnabled())Actions.Add(Button);
     SettingsActionIndex=FMath::Clamp(SettingsActionIndex,0,FMath::Max(0,Actions.Num()-1));
     for(int32 Index=0;Index<Actions.Num();++Index)ICUITheme::SetSelected(Actions[Index],SelectedTab==TEXT("Settings")&&NavigationArea==1&&Index==SettingsActionIndex);
@@ -224,7 +227,7 @@ bool UICGameMenuWidget::HandleMenuKey(FKey Key,bool bRepeat)
     else if(SelectedTab==TEXT("Settings"))
     {
         TArray<UButton*> Actions;
-        for(const auto* Name:{TEXT("BTN_Resume"),TEXT("BTN_Save"),TEXT("BTN_Load"),TEXT("BTN_GameSettings"),TEXT("BTN_Quit")})
+        for(const auto* Name:{TEXT("BTN_Resume"),TEXT("BTN_Save"),TEXT("BTN_Load"),TEXT("BTN_GameSettings"),TEXT("BTN_ReturnToTitle"),TEXT("BTN_Quit")})
             if(auto* Button=Cast<UButton>(GetWidgetFromName(Name));Button&&Button->IsVisible()&&Button->GetIsEnabled())Actions.Add(Button);
         if(TabsVisible&&(Left||Right||(Up&&SettingsActionIndex==0)))NavigationArea=0;
         else if(Up||Down)SettingsActionIndex=FMath::Clamp(SettingsActionIndex+(Down?1:-1),0,FMath::Max(0,Actions.Num()-1));
@@ -308,3 +311,4 @@ void UICGameMenuWidget::Save() { OnSaveRequested.Broadcast(); }
 void UICGameMenuWidget::Load() { OnLoadRequested.Broadcast(); }
 void UICGameMenuWidget::GameSettings() { OnGameSettingsRequested.Broadcast(); }
 void UICGameMenuWidget::Quit() { OnQuitRequested.Broadcast(); }
+void UICGameMenuWidget::ReturnToTitle() { OnReturnToTitleRequested.Broadcast(); }

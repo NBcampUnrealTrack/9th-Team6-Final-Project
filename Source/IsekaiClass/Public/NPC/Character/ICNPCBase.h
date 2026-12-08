@@ -60,6 +60,7 @@ public:
 
     UFUNCTION(BlueprintCallable,Category="IC|NPC")
     void EndInteraction();
+    void FaceDialoguePlayer(const AActor* Player);
     UFUNCTION(BlueprintCallable, Category="IC|NPC") bool TryGiveGift(AICPlayerController* Requester, FName ItemID);
     UFUNCTION(BlueprintPure, Category="IC|NPC") bool CanRecruit() const;
     UFUNCTION(BlueprintCallable, Category="IC|NPC") bool TryRecruit(AICPlayerController* Requester);
@@ -99,8 +100,14 @@ protected:
 
 private:
     UFUNCTION() void HandleTimeJumped(double FromGameMinute, double ToGameMinute);
+    void UpdatePartyCollision(bool bCompanion);
+    FCollisionResponseContainer RegularCapsuleResponses;
+    FCollisionResponseContainer RegularMeshResponses;
+    bool bRegularAvoidanceEnabled = false;
+    bool bPartyPassThrough = false;
     FICNPCRow Definition;
     bool bInitialized=false,bInteracting=false;
+    TOptional<FRotator> DialogueSlotRotation;
     bool bLastRoutineUnlocked = true;
     FTimerHandle DefeatTimer;
 };

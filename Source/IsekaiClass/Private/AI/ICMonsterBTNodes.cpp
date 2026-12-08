@@ -12,7 +12,6 @@
 #include "Debug/ICLog.h"
 #include "Enemy/Character/ICEnemyBase.h"
 #include "Engine/GameInstance.h"
-#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NavigationSystem.h"
 
@@ -25,24 +24,6 @@ namespace
     const FName IsInAttackRangeKey(TEXT("IsInAttackRange"));
     const FName LastKnownTargetLocationKey(TEXT("LastKnownTargetLocation"));
     const FName IsInvestigatingKey(TEXT("IsInvestigating"));
-
-    bool IsVisibleHostileTarget(const AICEnemyBase* Enemy, AICCharacterBase* Candidate,
-        AICAIController* Controller, const FICMonsterRow& Definition)
-    {
-        if (!Enemy || !Candidate || Candidate == Enemy || !Enemy->IsHostileTo(Candidate)) return false;
-        const UICAbilitySystemComponent* TargetASC = Candidate->GetICAbilitySystem();
-        if (!TargetASC || !TargetASC->IsAlive()) return false;
-
-        const FVector Delta = Candidate->GetActorLocation() - Enemy->GetActorLocation();
-        if (Delta.SizeSquared() > FMath::Square(Definition.DetectionRangeCm)) return false;
-        if (Definition.bRequiresLineOfSight && (!Controller || !Controller->LineOfSightTo(Candidate))) return false;
-        if (Definition.SightAngleDegrees < 360.0)
-        {
-            const double MinDot = FMath::Cos(FMath::DegreesToRadians(Definition.SightAngleDegrees * 0.5));
-            if (FVector::DotProduct(Enemy->GetActorForwardVector(), Delta.GetSafeNormal()) < MinDot) return false;
-        }
-        return true;
-    }
 
     void WriteObject(UBlackboardComponent* Blackboard, const FName Key, UObject* Value)
     {
@@ -177,28 +158,11 @@ void UBTService_ICMonsterState::TickNode(UBehaviorTreeComponent& OwnerComp, uint
     const bool bWasReturning = Blackboard->GetValueAsBool(IsReturningKey);
     const bool bWasInvestigating = Blackboard->GetValueAsBool(IsInvestigatingKey);
     bool bInvestigating = bWasInvestigating;
+    bool bCanSeeTarget = false;
     AICCharacterBase* Target = nullptr;
     if (!Enemy->IsReturning())
     {
-        if (IsVisibleHostileTarget(Enemy, PreviousTarget, Controller, Definition))
-        {
-            Target = PreviousTarget;
-        }
-        else
-        {
-            double BestDistanceSquared = FMath::Square(Definition.DetectionRangeCm);
-            for (TActorIterator<AICCharacterBase> It(Enemy->GetWorld()); It; ++It)
-            {
-                AICCharacterBase* Candidate = *It;
-                if (!IsVisibleHostileTarget(Enemy, Candidate, Controller, Definition)) continue;
-                const double DistanceSquared = FVector::DistSquared(Enemy->GetActorLocation(), Candidate->GetActorLocation());
-                if (DistanceSquared < BestDistanceSquared)
-                {
-                    BestDistanceSquared = DistanceSquared;
-                    Target = Candidate;
-                }
-            }
-        }
+        Target = Controller->FindMonsterTarget(*Enemy, PreviousTarget, bCanSeeTarget);
 
         const double HomeDistanceSquared = FVector::DistSquared(Enemy->GetActorLocation(), Enemy->GetOrigin());
         const double ChaseLimitSquared = FMath::Square(FMath::Max(50.0, Definition.ChaseLimitCm));
@@ -207,7 +171,7 @@ void UBTService_ICMonsterState::TickNode(UBehaviorTreeComponent& OwnerComp, uint
             && FVector::DistSquared(Target->GetActorLocation(), Enemy->GetOrigin()) > ChaseLimitSquared;
         const bool bTargetOutsideLeash = Target && Enemy->IsOutsideLeash(Target->GetActorLocation());
 
-        if (Target && !bTargetOutsideChaseLimit && !bTargetOutsideLeash)
+        if (Target && bCanSeeTarget && !bTargetOutsideChaseLimit && !bTargetOutsideLeash)
         {
             FVector PursuitDirection = Target->GetVelocity().GetSafeNormal2D();
             if (PursuitDirection.IsNearlyZero())
@@ -251,7 +215,7 @@ void UBTService_ICMonsterState::TickNode(UBehaviorTreeComponent& OwnerComp, uint
 
     const bool bReturning = Enemy->IsReturning();
     if (bReturning) bInvestigating = false;
-    const bool bInAttackRange = !bReturning && Target
+    const bool bInAttackRange = !bReturning && Target && bCanSeeTarget
         && FVector::DistSquared(Enemy->GetActorLocation(), Target->GetActorLocation()) <= FMath::Square(Enemy->GetAttackRangeCm());
 
     WriteObject(Blackboard, TargetActorKey, bReturning ? nullptr : Target);
@@ -391,7 +355,8 @@ EBTNodeResult::Type UBTTask_ICMonsterAttack::PerformAttack(UBehaviorTreeComponen
 
     const FICMonsterRow& Definition = Enemy->GetMonsterDefinition();
     const double DistanceSquared = FVector::DistSquared(Enemy->GetActorLocation(), Target->GetActorLocation());
-    if (DistanceSquared > FMath::Square(Enemy->GetAttackRangeCm())) return EBTNodeResult::Failed;
+    if (DistanceSquared > FMath::Square(Enemy->GetAttackRangeCm()) || !Controller->LineOfSightTo(Target))
+        return EBTNodeResult::Failed;
 
     Controller->StopMovement();
     Enemy->GetCharacterMovement()->StopMovementImmediately();

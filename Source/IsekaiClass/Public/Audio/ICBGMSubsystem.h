@@ -41,6 +41,7 @@ public:
     UFUNCTION(BlueprintCallable,Category="BGM") void ClearMusicOverride(){OverrideRow=NAME_None;RefreshIn=0;}
     UFUNCTION(BlueprintCallable,Category="BGM") void SetPrologueMusic(FName Row){PrologueRow=Row;RefreshIn=0;}
     void EndPrologueMusic();
+    void OnWorldRevealed();
     void SilenceForDeath();
     void ResetForRestore();
     static bool CanPlayEffects(const UWorld* World);

@@ -227,10 +227,7 @@ void UICMapWidget::RefreshMap()
         if(bMinimap)TerrainLayers=MapRow->Layers;
         MapMinimumZoom=FMath::Max(1.,MapRow->MinimumZoom);MapMaximumZoom=FMath::Max(MapMinimumZoom,MapRow->MaximumZoom);
     }
-    const bool bLegacyPortalList = !bMinimap && !SourcePortal.IsNone() && !ICAtlas::RegionForWarp(SourcePortal);
-    Portals.Reset();if(auto* World=GetWorld())for(TActorIterator<AICWarpStone> It(World);It;++It)
-        if(!It->GetEffectiveWarpID().IsNone()&&(!bLegacyPortalList||It->AtlasRegionID.IsNone()))Portals.Add(*It);
-    Portals.Sort([](const auto& A,const auto& B){return A->GetEffectiveWarpID().LexicalLess(B->GetEffectiveWarpID());});
+    RefreshPortals();
     SelectedPortal=FMath::Clamp(SelectedPortal,0,FMath::Max(0,Portals.Num()-1));
     Monsters.Reset();
     if (bMinimap) RefreshMinimapMonsters();
@@ -241,6 +238,56 @@ void UICMapWidget::RefreshMap()
         bRegistered=!Changed||PC->GetWorldState()->ApplyWorldProgress(Next);
     }
 }
+void UICMapWidget::RefreshPortals()
+{
+    Portals.Reset();
+    MinimapLegacyPortalRegions.Reset();
+    auto* World = GetWorld();
+    if (!World) return;
+
+    const bool bLegacyPortalList = !bMinimap && !SourcePortal.IsNone() && !ICAtlas::RegionForWarp(SourcePortal);
+    auto* Instance = GetGameInstance();
+    auto* Definitions = bMinimap && Instance ? Instance->GetSubsystem<UICDefinitionSubsystem>() : nullptr;
+    for (TActorIterator<AICWarpStone> It(World); It; ++It)
+    {
+        const FName ID = It->GetEffectiveWarpID();
+        if (ID.IsNone() || (bLegacyPortalList && !It->AtlasRegionID.IsNone())) continue;
+        Portals.Add(*It);
+        if (Definitions && It->AtlasRegionID.IsNone())
+        {
+            FICDefinitionResult Lookup;
+            if (const auto* Row = Definitions->Find<FICWarpRow>(ID, Lookup); Row && !Row->bDeprecated)
+                MinimapLegacyPortalRegions.Add(ID, Row->RegionID);
+        }
+    }
+    Portals.Sort([](const auto& A, const auto& B) { return A->GetEffectiveWarpID().LexicalLess(B->GetEffectiveWarpID()); });
+}
+
+TOptional<FVector2D> UICMapWidget::FindNearestPortalOffset(FVector2D From, FName RegionID) const
+{
+    if (RegionID.IsNone()) return {};
+
+    TOptional<FVector2D> Nearest;
+    double NearestDistanceSquared = TNumericLimits<double>::Max();
+    for (const auto& Entry : Portals)
+    {
+        const auto* Portal = Entry.Get();
+        if (!Portal || Portal->IsHidden()) continue;
+        const FName PortalRegion = Portal->AtlasRegionID.IsNone()
+            ? MinimapLegacyPortalRegions.FindRef(Portal->WarpID) : Portal->AtlasRegionID;
+        if (PortalRegion != RegionID) continue;
+
+        const FVector2D Offset = FVector2D(Portal->GetActorLocation()) - From;
+        const double DistanceSquared = Offset.SizeSquared();
+        if (DistanceSquared < NearestDistanceSquared)
+        {
+            Nearest = Offset;
+            NearestDistanceSquared = DistanceSquared;
+        }
+    }
+    return Nearest;
+}
+
 void UICMapWidget::RefreshMinimapMonsters()
 {
     Monsters.Reset();
@@ -394,6 +441,8 @@ void UICMapWidget::RefreshMinimap()
         View.Forward = FVector2D(Forward);
         View.PlayerAngle = FRotator::NormalizeAxis(Player->GetActorRotation().Yaw - Heading);
         MinimapCenterUV = WorldToMapUV(Location);
+        if (const auto Offset = FindNearestPortalOffset(FVector2D(Location), GetMinimapRegion()); Offset && !Offset->IsNearlyZero())
+            View.PortalDirection = View.ProjectOffset(Offset->GetSafeNormal() * View.WidthCm);
 
         const auto AddMarker = [&View, &Location](FVector WorldLocation, EICMinimapMarker Type, double Limit)
         {
@@ -481,7 +530,11 @@ void UICMapWidget::NativeTick(const FGeometry& G,float Delta)
     if(RefreshElapsed>.5f)
     {
         RefreshElapsed=0;
-        if (bMinimap && (bRegistered || !Rules.bUnlockPlacedPortals)) RefreshMinimapMonsters();
+        if (bMinimap && (bRegistered || !Rules.bUnlockPlacedPortals))
+        {
+            RefreshPortals();
+            RefreshMinimapMonsters();
+        }
         else { RefreshMap(); RefreshLabels(); }
     }
     RefreshVisuals(G);

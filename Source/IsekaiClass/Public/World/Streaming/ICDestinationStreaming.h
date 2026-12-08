@@ -8,7 +8,8 @@
 class FICDestinationStreaming final : public IWorldPartitionStreamingSourceProvider
 {
 public:
-    FICDestinationStreaming(UWorld* InWorld, const FVector& Location) : World(InWorld), At(Location)
+    FICDestinationStreaming(UWorld* InWorld, const FVector& Location, bool bBlockOnSlowLoading = true)
+        : World(InWorld), At(Location), bBlockOnSlowStreaming(bBlockOnSlowLoading)
     {
         if (World && World->IsPartitionedWorld())
         {
@@ -26,14 +27,16 @@ public:
         World->BlockTillLevelStreamingCompleted();
         return Partition->IsStreamingCompleted(this);
     }
+    bool IsReady() const { return !Partition || Partition->IsStreamingCompleted(this); }
     virtual bool GetStreamingSource(FWorldPartitionStreamingSource& Out) const override
     {
         Out = FWorldPartitionStreamingSource(TEXT("IC_Destination"), At, FRotator::ZeroRotator,
-            EStreamingSourceTargetState::Activated, true, EStreamingSourcePriority::Highest, false);
+            EStreamingSourceTargetState::Activated, bBlockOnSlowStreaming, EStreamingSourcePriority::Highest, false);
         return true;
     }
 private:
     UWorld* World = nullptr;
     UWorldPartitionSubsystem* Partition = nullptr;
     FVector At;
+    bool bBlockOnSlowStreaming;
 };

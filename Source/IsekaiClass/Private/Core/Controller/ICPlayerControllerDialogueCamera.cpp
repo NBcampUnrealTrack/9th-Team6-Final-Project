@@ -54,7 +54,7 @@ bool DialoguePose(ACharacter* Speaker, AActor* Listener, const FICDialoguePresen
     FHitResult Hit;
     if(Speaker->GetWorld()->SweepSingleByChannel(Hit,Head,Position,FQuat::Identity,ECC_Camera,FCollisionShape::MakeSphere(FMath::Max(.1f,Rules.CameraCollisionRadiusCm)),Query))
     {
-        if(Hit.bStartPenetrating)return false;
+        if(Hit.bStartPenetrating||Hit.Distance < FVector::Distance(Head,Position)*.65)return false;
         Position=Hit.Location;
     }
     if(FVector::DistSquared(Focus,Position)<FMath::Square(25.))return false;
@@ -134,6 +134,7 @@ void AICPlayerController::UpdateNPCDialogue(float DeltaSeconds)
     if(!IsValid(NPC)||!GetPawn()||NPC->IsSleepingForInteraction()||bDead
         ||FVector::DistSquared(GetPawn()->GetActorLocation(),NPC->GetActorLocation())>FMath::Square(FMath::Max(250.f,Rules.CloseDistanceCm)))
     {SetMenu(TEXT(""));return;}
+    NPC->FaceDialoguePlayer(GetPawn());
     if(NPCDialogueCamera&&Rules.bUseCloseUpCamera)
     {
         auto* PlayerCharacter = bDialogueCameraOnPlayer ? Cast<ACharacter>(GetPawn()) : nullptr;

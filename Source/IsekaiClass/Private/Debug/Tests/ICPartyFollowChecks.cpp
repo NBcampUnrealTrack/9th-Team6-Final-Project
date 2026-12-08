@@ -114,6 +114,38 @@ bool FICCompanionCameraCollisionCheck::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICCompanionBodyCollisionCheck, "IC.PartyFollow.CompanionBodyCollision",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICCompanionBodyCollisionCheck::RunTest(const FString&)
+{
+    ICPartyFollowChecks::FSession F;
+    auto* Companion = F.Companions[0];
+    auto* Capsule = Companion->GetCapsuleComponent();
+    const auto* Movement = Companion->GetCharacterMovement();
+    const FName ID = Companion->GetCharacterID();
+    const FVector At(8000, 8000, 1000);
+    const FVector Start = At - FVector(220, 0, 0), End = At + FVector(220, 0, 0);
+    const auto CanWalkThrough = [&]
+    {
+        Companion->SetActorLocation(At);
+        F.Player->SetActorLocation(Start);
+        FHitResult Hit;
+        F.Player->SetActorLocation(End, true, &Hit);
+        return !Hit.bBlockingHit && F.Player->GetActorLocation().Equals(End);
+    };
+
+    TestTrue(TEXT("The player passes through a recruited companion"), CanWalkThrough());
+    TestEqual(TEXT("Companions do not block other NPCs"), Capsule->GetCollisionResponseToChannel(ECC_GameTraceChannel1), ECR_Ignore);
+    TestEqual(TEXT("Companions do not block the targeting visibility trace"), Capsule->GetCollisionResponseToChannel(ECC_Visibility), ECR_Ignore);
+    TestEqual(TEXT("Companions still collide with the world"), Capsule->GetCollisionResponseToChannel(ECC_WorldStatic), ECR_Block);
+    TestFalse(TEXT("Companion movement does not steer around the player through RVO"), Movement->bUseRVOAvoidance);
+    const auto SavedParty = F.State->ExportState();
+    TestTrue(TEXT("A companion can be dismissed"), F.State->SetPartySlot(ID, INDEX_NONE));
+    TestFalse(TEXT("The player can no longer pass through the dismissed resident"), CanWalkThrough());
+    TestTrue(TEXT("Loading a saved party restores the pass-through behavior"), F.State->RestoreState(SavedParty) && CanWalkThrough());
+    return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICCompanionSprintCheck,"IC.PartyFollow.CompanionSprint",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICCompanionSprintCheck::RunTest(const FString&)
 {

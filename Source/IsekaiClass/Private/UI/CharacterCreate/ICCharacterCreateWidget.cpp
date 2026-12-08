@@ -22,7 +22,6 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/Texture2D.h"
 #include "UI/CharacterCreate/ICNameKeyButton.h"
-#include "UI/Framework/ICPrologueWidget.h"
 #include "Settings/ICGameUserSettings.h"
 
 namespace
@@ -446,14 +445,7 @@ void UICCharacterCreateWidget::StartGame()
     const bool Started = Controller && (GetDefault<UICGameFlowSettings>()->bUseScenarioPrologue
         ? true : Flow->BeginNewGame(Controller));
     if (Started && GetDefault<UICGameFlowSettings>()->bUseScenarioPrologue)
-    {
-        // Give Slate time to show the requested loading screen before the existing story begins.
-        Flow->ShowLoadingThen(Controller, FSimpleDelegate::CreateWeakLambda(Controller, [Flow, Controller]
-        {
-            if (!UICPrologueWidget::Show(Controller))
-                Flow->Fail(*ICFrontendLayout::Text(TEXT("Retry")).ToString());
-        }), 1.2f);
-    }
+        Flow->ShowPrologueAfterLoading(Controller);
     if (!Started)
     {
         bStartingNewGame = false;

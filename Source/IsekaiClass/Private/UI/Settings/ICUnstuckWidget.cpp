@@ -3,12 +3,15 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Core/Controller/ICPlayerController.h"
+#include "Data/Text/ICLocalization.h"
 #include "Debug/ICLog.h"
 #include "Engine/LocalPlayer.h"
 #include "HAL/PlatformTime.h"
@@ -18,10 +21,13 @@
 #include "UI/Framework/ICUITheme.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "World/Warp/ICPartyWarpComponent.h"
+#include "World/Streaming/ICDestinationStreaming.h"
 
 namespace
 {
 constexpr int32 CountdownSeconds = 10;
+constexpr double MinLoadingSeconds = .45;
+constexpr double DestinationTimeoutSeconds = 30.0;
 }
 
 void UICUnstuckWidget::NativeOnInitialized()
@@ -37,41 +43,121 @@ void UICUnstuckWidget::NativeConstruct()
     Super::NativeConstruct();
     Deadline = FPlatformTime::Seconds() + CountdownSeconds;
     SetCountdown(CountdownSeconds);
+    CountdownTicker = FTSTicker::GetCoreTicker().AddTicker(
+        FTickerDelegate::CreateUObject(this, &ThisClass::UpdateCountdown));
 }
 
-void UICUnstuckWidget::NativeTick(const FGeometry& Geometry, float DeltaSeconds)
+void UICUnstuckWidget::NativeDestruct()
 {
-    Super::NativeTick(Geometry, DeltaSeconds);
+    FTSTicker::RemoveTicker(CountdownTicker);
+    CountdownTicker.Reset();
+    ClearDestination();
+    Super::NativeDestruct();
+}
+
+bool UICUnstuckWidget::UpdateCountdown(float)
+{
     auto* PC = Cast<AICPlayerController>(GetOwningPlayer());
-    if (!PC || PC->Menu != TEXT("Settings") || PC->IsDead())
+    if (!PC || PC->Menu != TEXT("Settings") || PC->IsDead() || !GetParent())
     {
         Cancel();
-        return;
+        return false;
     }
-    if (Deadline <= 0.0) return;
+    if (Deadline <= 0.0) return false;
 
-    const double Remaining = Deadline - FPlatformTime::Seconds();
+    const double Now = FPlatformTime::Seconds();
+    const double Remaining = Deadline - Now;
     SetCountdown(FMath::Clamp(FMath::CeilToInt(Remaining), 0, CountdownSeconds));
     if (auto* Progress = Cast<UProgressBar>(GetWidgetFromName(TEXT("BAR_Unstuck"))))
         Progress->SetPercent(FMath::Clamp(Remaining / CountdownSeconds, 0.0, 1.0));
-    if (Remaining > 0.0) return;
+    if (Remaining > 0.0) return true;
 
     auto* Player = Cast<AICPlayerCharacter>(PC->GetPawn());
     FString Reason;
-    if (!Player || !Player->PartyWarp || !Player->PartyWarp->RecoverToHome(Reason))
+    auto* Warp = Player ? Player->PartyWarp.Get() : nullptr;
+    if (!Warp)
     {
-        Deadline = 0.0;
-        UE_LOG(LogICWorldState, Warning, TEXT("[Warp.HomeRecoveryFailed] %s"), *Reason);
-        if (auto* Message = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_UnstuckDestination"))))
-            Message->SetText(ICFrontendLayout::Text(TEXT("UnstuckFailed")));
-        if (auto* Progress = GetWidgetFromName(TEXT("BAR_Unstuck"))) Progress->SetVisibility(ESlateVisibility::Collapsed);
-        if (auto* Time = GetWidgetFromName(TEXT("TXT_UnstuckSeconds"))) Time->SetVisibility(ESlateVisibility::Collapsed);
-        return;
+        ShowFailure(TEXT("Player warp component unavailable"));
+        return false;
+    }
+    if (LoadingStartedAt <= 0.0)
+    {
+        if (GetWorld()->IsPartitionedWorld())
+        {
+            FVector Location;
+            if (!Warp->GetHomeRecoveryLocation(Location))
+            {
+                ShowFailure(TEXT("Home recovery destination unavailable"));
+                return false;
+            }
+            Destination = MakeShared<FICDestinationStreaming>(GetWorld(), Location, false);
+            if (auto* Local = GetOwningLocalPlayer())
+                Local->GetSubsystem<UICUIManagerSubsystem>()->SetScreenPreparingWorld(this, true);
+        }
+        LoadingStartedAt = Now;
+        LoadingShownFrame = GFrameCounter;
+        SetLoadingVisible(true);
+        return true;
+    }
+    // Give Slate time to show the loading cover, including when the home cells are already active.
+    if (Now - LoadingStartedAt < MinLoadingSeconds || GFrameCounter - LoadingShownFrame < 2) return true;
+    if (Destination && !Destination->IsReady())
+    {
+        if (Now - LoadingStartedAt < DestinationTimeoutSeconds) return true;
+        ShowFailure(TEXT("Home recovery destination streaming timed out"));
+        return false;
+    }
+    if (!Warp->RecoverToHome(Reason, Destination.IsValid()))
+    {
+        ShowFailure(Reason);
+        return false;
     }
 
     Cancel();
     PC->SetMenu(TEXT(""));
     PC->AutoSavePlayer();
+    return false;
+}
+
+void UICUnstuckWidget::ClearDestination()
+{
+    Destination.Reset();
+    LoadingStartedAt = 0.0;
+    if (auto* Local = GetOwningLocalPlayer())
+        Local->GetSubsystem<UICUIManagerSubsystem>()->SetScreenPreparingWorld(this, false);
+}
+
+void UICUnstuckWidget::SetLoadingVisible(bool bLoading)
+{
+    if (auto* Loading = Cast<UBorder>(GetWidgetFromName(TEXT("UnstuckLoading"))))
+    {
+        if (bLoading && !Loading->GetContent())
+        {
+            auto* LoadingClass = LoadClass<UUserWidget>(nullptr,
+                TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_LoadingMovie.WBP_IC_LoadingMovie_C"));
+            if (auto* Cover = LoadingClass ? CreateWidget<UUserWidget>(GetOwningPlayer(), LoadingClass) : nullptr)
+            {
+                Loading->SetContent(Cover);
+                if (auto* Status = Cast<UTextBlock>(Cover->GetWidgetFromName(TEXT("TXT_Loading"))))
+                    Status->SetText(ICLocalization::Localize(ICFrontendLayout::Text(TEXT("UnstuckPreparing"))));
+            }
+        }
+        Loading->SetVisibility(bLoading ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+        if (auto* Countdown = GetWidgetFromName(TEXT("UnstuckCountdown")))
+            Countdown->SetVisibility(bLoading ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    }
+}
+
+void UICUnstuckWidget::ShowFailure(const FString& Reason)
+{
+    Deadline = 0.0;
+    ClearDestination();
+    SetLoadingVisible(false);
+    UE_LOG(LogICWorldState, Warning, TEXT("[Warp.HomeRecoveryFailed] %s"), *Reason);
+    if (auto* Message = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_UnstuckDestination"))))
+        Message->SetText(ICFrontendLayout::Text(TEXT("UnstuckFailed")));
+    if (auto* Progress = GetWidgetFromName(TEXT("BAR_Unstuck"))) Progress->SetVisibility(ESlateVisibility::Collapsed);
+    if (auto* Time = GetWidgetFromName(TEXT("TXT_UnstuckSeconds"))) Time->SetVisibility(ESlateVisibility::Collapsed);
 }
 
 FReply UICUnstuckWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
@@ -86,6 +172,7 @@ FReply UICUnstuckWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const
 void UICUnstuckWidget::Cancel()
 {
     Deadline = 0.0;
+    ClearDestination();
     if (auto* LocalPlayer = GetOwningLocalPlayer())
         if (auto* UI = LocalPlayer->GetSubsystem<UICUIManagerSubsystem>())
             UI->CloseScreen(this);
@@ -101,11 +188,15 @@ void UICUnstuckWidget::SetCountdown(int32 Seconds)
 
 void UICUnstuckWidget::BuildLayout(UWidgetTree* Tree)
 {
-    auto* Shade = Tree->ConstructWidget<UBorder>();
+    auto* Overlay = Tree->ConstructWidget<UOverlay>();
+    Tree->RootWidget = Overlay;
+    auto* Shade = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("UnstuckCountdown"));
     Shade->SetBrushColor(FLinearColor(.007f, .013f, .024f, .83f));
     Shade->SetHorizontalAlignment(HAlign_Center);
     Shade->SetVerticalAlignment(VAlign_Center);
-    Tree->RootWidget = Shade;
+    auto* ShadeSlot = Overlay->AddChildToOverlay(Shade);
+    ShadeSlot->SetHorizontalAlignment(HAlign_Fill);
+    ShadeSlot->SetVerticalAlignment(VAlign_Fill);
 
     auto* Width = Tree->ConstructWidget<USizeBox>();
     Width->SetWidthOverride(480);
@@ -144,4 +235,14 @@ void UICUnstuckWidget::BuildLayout(UWidgetTree* Tree)
     Button->AddChild(MakeLabel(TEXT("TXT_UnstuckCancel"), ICFrontendLayout::Text(TEXT("UnstuckCancel")), 18, FLinearColor(.92f, .94f, .96f)));
     auto* Slot = Content->AddChildToVerticalBox(Button);
     Slot->SetHorizontalAlignment(HAlign_Center);
+
+    auto* Loading = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("UnstuckLoading"));
+    Loading->SetBrushColor(FLinearColor::Black);
+    Loading->SetPadding(FMargin(0));
+    Loading->SetHorizontalAlignment(HAlign_Fill);
+    Loading->SetVerticalAlignment(VAlign_Fill);
+    Loading->SetVisibility(ESlateVisibility::Collapsed);
+    auto* LoadingSlot = Overlay->AddChildToOverlay(Loading);
+    LoadingSlot->SetHorizontalAlignment(HAlign_Fill);
+    LoadingSlot->SetVerticalAlignment(VAlign_Fill);
 }

@@ -1,4 +1,4 @@
-﻿---,DefinitionType,RegionID,ReplacementID,DefinitionTable,Notes,ID,NameKey,DescriptionKey,Tags,DataVersion,bDeprecated,bTestOnly
+---,DefinitionType,RegionID,ReplacementID,DefinitionTable,Notes,ID,NameKey,DescriptionKey,Tags,DataVersion,bDeprecated,bTestOnly
 ANC_KITCHEN_001,Anchor,None,None,/Game/IsekaiClass/Data/DataTable/World/DT_IC_Anchor.DT_IC_Anchor,Campaign catalog registration.,ANC_KITCHEN_001,,,(GameplayTags=),1,False,False
 ANC_FORGE_001,Anchor,None,None,/Game/IsekaiClass/Data/DataTable/World/DT_IC_Anchor.DT_IC_Anchor,Campaign catalog registration.,ANC_FORGE_001,,,(GameplayTags=),1,False,False
 ANC_MERCHANT_BED,Anchor,R01,None,/Game/IsekaiClass/Data/DataTable/World/DT_IC_Anchor.DT_IC_Anchor,Campaign catalog registration.,ANC_MERCHANT_BED,,,(GameplayTags=),1,False,False
@@ -15886,3 +15886,19 @@ SFE_MON_R01_BOSS_CLEAVE,SkillEffect,None,None,/Game/IsekaiClass/Data/DataTable/C
 SFE_MON_R01_BOSS_CHARGE,SkillEffect,None,None,/Game/IsekaiClass/Data/DataTable/Combat/DT_IC_MonsterPatternEffects.DT_IC_MonsterPatternEffects,Campaign catalog registration.,SFE_MON_R01_BOSS_CHARGE,,,(GameplayTags=),1,False,False
 SFE_MON_R01_BOSS_CHARGE_MOVE,SkillEffect,None,None,/Game/IsekaiClass/Data/DataTable/Combat/DT_IC_MonsterPatternEffects.DT_IC_MonsterPatternEffects,Campaign catalog registration.,SFE_MON_R01_BOSS_CHARGE_MOVE,,,(GameplayTags=),1,False,False
 SFE_MON_R01_BOSS_SWEEP,SkillEffect,None,None,/Game/IsekaiClass/Data/DataTable/Combat/DT_IC_MonsterPatternEffects.DT_IC_MonsterPatternEffects,Campaign catalog registration.,SFE_MON_R01_BOSS_SWEEP,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R02,Production,R02,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R02,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R03,Production,R03,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R03,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R04,Production,R04,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R04,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R05,Production,R05,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R05,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R06,Production,R06,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R06,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R07,Production,R07,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R07,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R08,Production,R08,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R08,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R09,Production,R09,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R09,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R10,Production,R10,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R10,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R11,Production,R11,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R11,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R12,Production,R12,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R12,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R13,Production,R13,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R13,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R14,Production,R14,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R14,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R15,Production,R15,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R15,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R16,Production,R16,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R16,,,(GameplayTags=),1,False,False
+PRD_NEW_FIELD_CROP_GATHER_R17,Production,R17,None,/Game/IsekaiClass/Data/DataTable/Life/DT_IC_Production.DT_IC_Production,Regional field crop gathering,PRD_NEW_FIELD_CROP_GATHER_R17,,,(GameplayTags=),1,False,False

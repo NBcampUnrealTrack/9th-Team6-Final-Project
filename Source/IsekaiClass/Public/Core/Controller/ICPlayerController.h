@@ -209,6 +209,7 @@ public:
     UFUNCTION(BlueprintCallable) float ConsumeProductionSP(float Amount);
     UFUNCTION() void HandlePlaySecondsAdvanced(double Seconds);
     UFUNCTION(BlueprintCallable) bool Sleep();
+    bool SleepForGameMinutes(int32 Minutes);
     UFUNCTION(BlueprintCallable) bool CraftRecipe(FName RecipeID);
     UFUNCTION(BlueprintCallable) void OpenContainer(FName ContainerID,bool bPlayerHome,bool bAccessGranted);
     UFUNCTION(BlueprintCallable,Category="IC|Input") void HandleInputCommand(EICInputCommand Command,int32 Slot=0);
@@ -227,6 +228,7 @@ public:
     void ZoomHouseCamera(float WheelDelta);
     UFUNCTION(BlueprintCallable,Category="IC|UI") void Show(const FString& Text);
     void ShowLocalized(const FText& Text);
+    void ShowHungerBubble();
     UFUNCTION(BlueprintCallable,Category="IC|Session") bool SavePlayer();
     bool AutoSavePlayer();
     UFUNCTION(BlueprintCallable,Category="IC|Session") bool LoadPlayer();
@@ -251,6 +253,10 @@ public:
     virtual bool CanRestoreWorldState_Implementation(const FICWorldState& Candidate) const override;
     virtual void RestoreFromWorldState_Implementation(const FICWorldState& Candidate) override;
 private:
+    UPROPERTY(Transient) TObjectPtr<class UICHungerBubble> HungerBubble;
+    TWeakObjectPtr<APawn> HungerBubblePawn;
+    double HungerBubbleExpiresAt = 0.0;
+    void UpdateHungerBubble();
     friend class UICGatheringSubsystem;
     TSoftObjectPtr<UWorld> SessionGameplayMap;
     UPROPERTY(Transient) TObjectPtr<UICSaveLoadWidget> SessionSaveLoadScreen;

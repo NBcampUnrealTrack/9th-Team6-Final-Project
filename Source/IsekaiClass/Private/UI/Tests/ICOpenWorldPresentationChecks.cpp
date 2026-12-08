@@ -17,6 +17,9 @@
 #include "UI/Gameplay/ICGameplayWidget.h"
 #include "UI/Gameplay/ICGameMenuWidget.h"
 #include "UI/Life/ICPlayerHouseWidget.h"
+#include "UI/Life/ICLifeWidgets.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Blueprint/WidgetTree.h"
 #include "UI/Gameplay/ICControlGuide.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
@@ -44,6 +47,8 @@
 #include "Camera/CameraActor.h"
 #include "Data/Rows/Settings/ICCouponRow.h"
 #include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/Border.h"
 #include "Components/VerticalBox.h"
 #include "Components/WidgetComponent.h"
 #include "UI/Gameplay/ICCombatFeedbackWidget.h"
@@ -57,6 +62,7 @@
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/SOverlay.h"
 #include "Styling/CoreStyle.h"
 #include "RenderingThread.h"
 #include "RHI.h"
@@ -148,6 +154,43 @@ bool FICHUDVisibilityKeyCheck::RunTest(const FString&)
     auto* HUD = F.HUD();
     auto* UI = F.PC->GetLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>();
     if (!TestNotNull(TEXT("Gameplay HUD"), HUD) || !TestNotNull(TEXT("UI manager"), UI)) return false;
+    if (!TestNotNull(TEXT("The authored aiming reticle is mounted"), HUD->AimReticle.Get())) return false;
+    auto* Aim = HUD->AimReticle.Get();
+    TestTrue(TEXT("The aiming reticle uses the crosshair design"), Aim->GetClass()->GetName().StartsWith(TEXT("WBP_IC_Crosshair")));
+    if (const auto* Crosshair = Cast<UUserWidget>(Aim))
+    {
+        const auto* Bars = Cast<UCanvasPanel>(Crosshair->GetRootWidget());
+        if (!TestNotNull(TEXT("The reticle has an authored center layout"), Bars)) return false;
+        int32 LavenderBars = 0;
+        const FLinearColor Lavender = FLinearColor::FromSRGBColor(FColor(241, 221, 255));
+        for (const auto* Child : Bars->GetAllChildren())
+            if (const auto* Border = Cast<UBorder>(Child); Border && Border->GetBrushColor().Equals(Lavender))
+                ++LavenderBars;
+        TestEqual(TEXT("All four reticle lines use the pastel color"), LavenderBars, 4);
+    }
+    if (auto* Slot = Cast<UCanvasPanelSlot>(Aim->Slot))
+        TestTrue(TEXT("The reticle is anchored to screen center"),
+            Slot->GetAnchors().Minimum.Equals({.5f, .5f}) && Slot->GetAnchors().Maximum.Equals({.5f, .5f}));
+    else AddError(TEXT("The reticle is missing its centered HUD canvas slot"));
+    F.PC->SetCombatState(true);
+    HUD->NativeTick(FGeometry(), 0.f);
+    TestEqual(TEXT("Combat shows the center crosshair"), Aim->GetVisibility(), ESlateVisibility::HitTestInvisible);
+    F.PC->Menu = TEXT("Pause");
+    HUD->NativeTick(FGeometry(), 0.f);
+    TestEqual(TEXT("A menu hides the crosshair"), Aim->GetVisibility(), ESlateVisibility::Collapsed);
+    F.PC->Menu.Reset();
+    F.PC->SetCombatState(false);
+    HUD->NativeTick(FGeometry(), 0.f);
+    auto Inventory = F.State->GetInventorySnapshot();
+    auto& Equipped = Inventory.Equipment[0];
+    Equipped.ItemID = TEXT("EQP_NEW_BOW_01");
+    Equipped.InstanceID = FGuid::NewGuid();
+    Equipped.Count = 1;
+    Inventory.bWeaponSheathed = false;
+    TestTrue(TEXT("An unsheathed bow can be restored for the test"), F.State->CommitInventoryState(Inventory));
+    TestEqual(TEXT("The bow is the active weapon"), F.Player->Inventory->GetEquippedWeaponFamily(), EICWeaponFamily::Bow);
+    HUD->NativeTick(FGeometry(), 0.f);
+    TestEqual(TEXT("Leaving combat hides the reticle even with an unsheathed bow"), Aim->GetVisibility(), ESlateVisibility::Collapsed);
     for (int32 I=0; I<20 && HUD->IsControlGuideVisible(); ++I) HUD->AdvanceControlGuide();
     UI->SetHUD(HUD);
     auto* Layer = HUD->GetParent();
@@ -523,6 +566,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICUnstuckSettingsCheck, "IC.OpenWorld.UnstuckF
 bool FICUnstuckSettingsCheck::RunTest(const FString&)
 {
     FOpenWorldUIFixture F;
+    if (!TestTrue(TEXT("Isolate the recovery autosave"), F.PC->GetSaves()->ConfigureServices(F.State, F.PC->GetTime(),
+        TEXT("IC_Test_Unstuck_") + FGuid::NewGuid().ToString(EGuidFormats::Digits)))) return false;
     F.PC->SetMenu(TEXT("Settings"));
     auto* Settings = F.PC->SettingsScreen.Get();
     if (!TestNotNull(TEXT("Settings mounts from the gameplay menu"), Settings)) return false;
@@ -559,25 +604,100 @@ bool FICUnstuckSettingsCheck::RunTest(const FString&)
     TestEqual(TEXT("The countdown begins at ten seconds"), Countdown->ShownSeconds, 10);
     Button->OnClicked.Broadcast();
     TestEqual(TEXT("Repeated activation keeps one countdown"), Settings->UnstuckScreen.Get(), Countdown);
-    Countdown->NativeTick(FGeometry(), 0.f);
+    Countdown->UpdateCountdown(0.f);
     TestEqual(TEXT("The countdown cannot warp before its deadline"), F.Player->GetActorLocation(), PositionBefore);
     Countdown->NativeOnPreviewKeyDown(FGeometry(), FKeyEvent(EKeys::Escape, FModifierKeysState(), 0, false, 0, 0));
     TestNull(TEXT("Escape dismisses the countdown"), Countdown->GetParent());
     TestEqual(TEXT("Escape returns to settings"), F.PC->Menu, FString(TEXT("Settings")));
-    Countdown->NativeTick(FGeometry(), 0.f);
+    Countdown->UpdateCountdown(0.f);
     TestEqual(TEXT("Cancel leaves the player in place"), F.Player->GetActorLocation(), PositionBefore);
 
     Button->OnClicked.Broadcast();
     Countdown = Settings->UnstuckScreen.Get();
     if (!TestNotNull(TEXT("Recovery can be restarted after canceling"), Countdown)) return false;
     Countdown->Deadline = .01;
-    Countdown->NativeTick(FGeometry(), 0.f);
+    Countdown->UpdateCountdown(0.f);
+    auto* Loading = Cast<UBorder>(Countdown->GetWidgetFromName(TEXT("UnstuckLoading")));
+    TestTrue(TEXT("Expiry opens the loading cover"), Loading && Loading->GetVisibility() == ESlateVisibility::Visible);
+    TestTrue(TEXT("The loading cover contains the shared watercolor screen"), Loading && Loading->GetContent());
+    TestEqual(TEXT("The player stays in place until the loading cover is painted"), F.Player->GetActorLocation(), PositionBefore);
+    Countdown->LoadingStartedAt -= 1.0;
+    Countdown->LoadingShownFrame = GFrameCounter - 2;
+    Countdown->UpdateCountdown(0.f);
     TestTrue(TEXT("Expiry moves the player to the village home anchor"),
         FVector2D(F.Player->GetActorLocation()).Equals(FVector2D(Anchor->GetActorLocation()), 1.f));
+    TestNull(TEXT("The cover closes after recovery"), Countdown->GetParent());
     TestTrue(TEXT("Expiry returns to gameplay"), F.PC->Menu.IsEmpty());
     TestEqual(TEXT("Recovery preserves gold"), F.State->ExportState().Gold, 2000);
     TestEqual(TEXT("Recovery records the new position"), F.State->ExportState().PlayerPosition, F.Player->GetActorLocation());
     Spawns->UnregisterAnchor(Anchor);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICSleepTimeChoiceCheck, "IC.OpenWorld.SleepTimeChoice",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICSleepTimeChoiceCheck::RunTest(const FString&)
+{
+    const auto Overlay = SNew(SOverlay);
+    FOpenWorldUIFixture F;
+    F.World->GetGameViewport()->SetViewportOverlayWidget(nullptr, Overlay);
+    auto* Saves = F.PC->GetSaves();
+    auto* Time = F.PC->GetTime();
+    TestTrue(TEXT("Isolate the sleep autosave"), Saves->ConfigureServices(F.State, Time,
+        TEXT("IC_Test_Sleep_") + FGuid::NewGuid().ToString(EGuidFormats::Digits)));
+    Saves->AutoSaveHealthThreshold = 1.f;
+    auto* Bed = F.World->SpawnActor<AActor>();
+    Bed->SetActorLocation(F.Player->GetActorLocation());
+    auto* Life = F.Player->LifeActions.Get();
+    const auto GetChoices = [&]()
+    {
+        TArray<UICLifeChoiceButton*> Choices;
+        TArray<UUserWidget*> Widgets;
+        UWidgetBlueprintLibrary::GetAllWidgetsOfClass(F.World, Widgets, UICSleepChoiceWidget::StaticClass(), false);
+        for (auto* Screen : Widgets)
+        {
+            if (!Screen->GetParent()) continue;
+            TArray<UWidget*> Children;
+            Screen->WidgetTree->GetAllWidgets(Children);
+            for (auto* Entry : Children)
+                if (auto* Button = Cast<UICLifeChoiceButton>(Entry)) Choices.Add(Button);
+        }
+        return Choices;
+    };
+    const auto Choose = [&GetChoices](int32 Minutes)
+    {
+        for (auto* Button : GetChoices())
+            if (Button->Choice == Minutes)
+            {
+                Button->Choose();
+                return true;
+            }
+        return false;
+    };
+    const auto InitialClock = Time->GetClock();
+    if (!TestTrue(TEXT("The bed opens the duration picker"), Life->BeginSleep(Bed))) return false;
+    TArray<int32> Actual;
+    for (const auto* Button : GetChoices()) Actual.Add(Button->Choice);
+    TestTrue(TEXT("The only durations are four, six and eight hours"), Actual == TArray<int32>{240, 360, 480, 0});
+    if (!TestTrue(TEXT("The picker offers cancel"), Choose(0))) return false;
+    TestFalse(TEXT("Canceling does not start sleep"), Life->IsSleeping());
+    TestEqual(TEXT("Canceling does not move game time"), Time->GetClock().GameMinute, InitialClock.GameMinute);
+
+    auto* Ability = F.Player->GetICAbilitySystem();
+    const auto Vitals = Ability->Capture();
+    Ability->SetVitals(Vitals.MaxHP, Vitals.MaxMP, Vitals.MaxSP);
+    for (const int32 Minutes : {240, 360, 480})
+    {
+        const auto Before = Time->GetClock();
+        if (!TestTrue(TEXT("The bed can be used at full SP"), Life->BeginSleep(Bed)) ||
+            !TestTrue(TEXT("The selected sleep duration is available"), Choose(Minutes))) return false;
+        TestTrue(TEXT("Selecting a duration begins the bed presentation"), Life->IsSleeping());
+        for (int32 I = 0; I < 200 && Life->IsSleeping(); ++I)
+            Life->TickComponent(.1f, LEVELTICK_All, nullptr);
+        TestFalse(TEXT("The sleep presentation finishes"), Life->IsSleeping());
+        TestEqual(TEXT("Sleep skips the selected duration at full SP"), Time->GetClock().GameMinute, Before.GameMinute + Minutes);
+        TestEqual(TEXT("Skipping game time does not add play time"), Time->GetClock().PlaySecond, Before.PlaySecond);
+    }
     return !HasAnyErrors();
 }
 
@@ -758,6 +878,11 @@ bool FICMinimapWheelCheck::RunTest(const FString&)
     auto Surface=HUD->TakeWidget();
     auto* Map=Cast<UICMapWidget>(HUD->GetWidgetFromName(TEXT("HUD_Minimap")));
     if(!TestNotNull(TEXT("Actual HUD minimap exists"),Map))return false;
+    auto* Wash = HUD->GetWidgetFromName(TEXT("HUD_MapWatercolorFrame"));
+    const auto* MapSlot = Cast<UCanvasPanelSlot>(Map->Slot);
+    const auto* WashSlot = Wash ? Cast<UCanvasPanelSlot>(Wash->Slot) : nullptr;
+    TestTrue(TEXT("The navigation symbols render above the watercolor wash"),
+        MapSlot && WashSlot && MapSlot->GetZOrder() > WashSlot->GetZOrder());
     Map->NativeConstruct();
     TestTrue(TEXT("Minimap input processor registers"),Map->MinimapWheelInput.IsValid());
     const auto Input=Map->MinimapWheelInput;
@@ -765,6 +890,16 @@ bool FICMinimapWheelCheck::RunTest(const FString&)
     TestTrue(TEXT("Reconstructing does not duplicate input registration"),Input==Map->MinimapWheelInput);
     Map->MapMinimumZoom=1.;Map->MapMaximumZoom=8.;Map->MinimapZoom=4.f;
     const FVector PlayerPosition=F.Player->GetActorLocation();
+    auto* RegionPortal = F.World->SpawnActor<AICWarpStone>(PlayerPosition + FVector(9000, 9000, 0), FRotator::ZeroRotator);
+    auto* OtherRegionPortal = F.World->SpawnActor<AICWarpStone>(PlayerPosition + FVector(400, 0, 0), FRotator::ZeroRotator);
+    auto* LegacyPortal = F.World->SpawnActor<AICWarpStone>(PlayerPosition + FVector(-16000, 0, 0), FRotator::ZeroRotator);
+    if (!RegionPortal || !OtherRegionPortal || !LegacyPortal) return false;
+    RegionPortal->AtlasRegionID = TEXT("R01");
+    OtherRegionPortal->AtlasRegionID = TEXT("R08");
+    LegacyPortal->WarpID = TEXT("WRP_OW_02_INN");
+    Map->DefaultMapRegion = TEXT("R01");
+    Map->RefreshPortals();
+    F.PC->SetControlRotation(FRotator::ZeroRotator);
     const auto Wheel=[](float Delta,bool Alt)
     {
         return FPointerEvent(0,FVector2D(100,100),FVector2D(100,100),TSet<FKey>{},EKeys::Invalid,Delta,
@@ -781,6 +916,9 @@ bool FICMinimapWheelCheck::RunTest(const FString&)
         {
             TestEqual(TEXT("Background updates immediately"), View->WidthCm, 13000.);
             TestTrue(TEXT("Player remains centred after zoom"), View->CenterUV.Equals(Map->WorldToMapUV(PlayerPosition), 1.e-6));
+            const double Diagonal = FMath::Sqrt(.5);
+            TestTrue(TEXT("The star shows the closest local portal beyond the zoom window"),
+                View->PortalDirection && View->PortalDirection->Equals({Diagonal, -Diagonal}, 1.e-6));
             F.PC->SetControlRotation(FRotator(40, 90, 0));
             F.Player->SetActorRotation(FRotator::ZeroRotator);
             Map->RefreshMinimap();
@@ -788,6 +926,18 @@ bool FICMinimapWheelCheck::RunTest(const FString&)
             TestTrue(TEXT("Player arrow still faces north relative to the rotating map"), View->PlayerAngle && FMath::IsNearlyEqual(*View->PlayerAngle, -90.));
             TestTrue(TEXT("Rotated markers and aerial texture stay aligned"),
                 View->SampleUV(View->ProjectOffset({-600, 2000})).Equals(Map->WorldToMapUV(PlayerPosition + FVector(-600, 2000, 0)), 1.e-6));
+            TestTrue(TEXT("The portal star rotates with the camera"),
+                View->PortalDirection && View->PortalDirection->Equals({-Diagonal, -Diagonal}, 1.e-6));
+            TestTrue(TEXT("North moves to the left when east is up"), View->ProjectOffset({View->WidthCm, 0}).Equals({-1, 0}, 1.e-6));
+
+            const auto CloserLegacy = Map->FindNearestPortalOffset(FVector2D(PlayerPosition - FVector(6000, 0, 0)), TEXT("R01"));
+            TestTrue(TEXT("A nearer legacy portal in the same region can become the target"),
+                CloserLegacy && CloserLegacy->Equals({-10000, 0}, 1.e-6));
+            RegionPortal->Destroy();
+            LegacyPortal->SetActorHiddenInGame(true);
+            Map->RefreshMinimap();
+            TestFalse(TEXT("The portal star is hidden when no visible portal is in the current region"),
+                View->PortalDirection.IsSet());
         }
     }
     else AddError(TEXT("Actual minimap image is missing"));

@@ -33,11 +33,18 @@ private:
 };
 }
 
+const TSoftClassPtr<UICPrologueWidget>& UICPrologueWidget::GetWidgetClass()
+{
+    static const TSoftClassPtr<UICPrologueWidget> Class(
+        FSoftObjectPath(TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_Prologue.WBP_IC_Prologue_C")));
+    return Class;
+}
+
 UICPrologueWidget* UICPrologueWidget::Show(AICPlayerController* PC,bool RevealWorld)
 {
     if(!PC||!PC->GetLocalPlayer()||!GetDefault<UICGameFlowSettings>()->bUseScenarioPrologue)return nullptr;
     auto* UI=PC->GetLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>();
-    auto* Type=LoadClass<UICPrologueWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_Prologue.WBP_IC_Prologue_C"));
+    auto* Type=GetWidgetClass().LoadSynchronous();
     if(!Type)return nullptr;
     auto* Widget=CreateWidget<UICPrologueWidget>(PC,Type);if(!Widget)return nullptr;
     Widget->State=RevealWorld?EState::Revealing:EState::FadeIn;
@@ -179,9 +186,10 @@ void UICPrologueWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
         if(Elapsed>=Fade)
         {
             State=EState::Traveling;
-            GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>()->CompleteNewGame();
+            auto* PC = Cast<AICPlayerController>(GetOwningPlayer());
             GetOwningLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>()->CloseScreen(this);
-            if(auto* PC=Cast<AICPlayerController>(GetOwningPlayer()))PC->SetMenu(TEXT(""));
+            if (PC)
+                PC->GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>()->CompleteWorldReveal(PC);
         }
     }
 }

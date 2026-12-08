@@ -15,7 +15,6 @@ public:
 private:
     UPROPERTY(Transient) TObjectPtr<class UUserWidget> MovieWidget;
     bool bArmed = false;
-    void BeforeMap(const FString& MapName);
     void AfterMap(UWorld* World);
     void TravelFailed(UWorld* World, ETravelFailure::Type Failure, const FString& Reason);
 };

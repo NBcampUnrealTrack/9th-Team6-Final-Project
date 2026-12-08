@@ -27,6 +27,7 @@ public:
     virtual TStatId GetStatId() const override;
     UFUNCTION(BlueprintCallable, Category = "IC|UI")
     bool OpenScreen(UUserWidget* Widget, bool PauseWorld, int32 ZOrder = 10);
+    void SetScreenPreparingWorld(UUserWidget* Widget, bool bPreparing);
     UFUNCTION(BlueprintCallable, Category = "IC|UI") void CloseScreen(UUserWidget* Widget);
     UFUNCTION(BlueprintCallable, Category = "IC|UI")
     void SetMenuContext(APlayerController* Controller, UUserWidget* Focus, bool MenuOpen);
@@ -50,6 +51,7 @@ private:
     TWeakObjectPtr<APlayerController> MenuController;
     TWeakObjectPtr<UUserWidget> MenuFocus;
     TWeakObjectPtr<UWidget> PendingFocus;
+    TWeakObjectPtr<UUserWidget> PreparingWorldScreen;
     bool bMenuOpen = false;
     bool bUserHUDVisible = true;
     bool bKeyboardNavigationRegistered = false;

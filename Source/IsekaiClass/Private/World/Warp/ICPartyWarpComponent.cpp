@@ -195,12 +195,31 @@ bool UICPartyWarpComponent::WarpParty(FName DestinationWarpID, int32 CostGold, F
     return WarpPartyInternal(DestinationWarpID, CostGold, OutReason, false);
 }
 
-bool UICPartyWarpComponent::RecoverToHome(FString& OutReason)
+bool UICPartyWarpComponent::GetHomeRecoveryLocation(FVector& Location) const
 {
-    return WarpPartyInternal(TEXT("WRP_OW_01_HOME"), 0, OutReason, true);
+    auto* Player = GetPlayerCharacter();
+    FICWarpRow Home;
+    FTransform Arrival;
+    FString Reason;
+    if (!Player || !ResolveWarp(TEXT("WRP_OW_01_HOME"), Home, Reason)) return false;
+    if (ResolveArrival(*Player, Home, Arrival, false))
+    {
+        Location = Arrival.GetLocation();
+        return true;
+    }
+    // The atlas stone stays available when the village's local actors are streamed out.
+    const auto* Stone = FindAtlasStone(*Player->GetWorld(), TEXT("WRP_ATLAS_R01"));
+    if (!Stone || !Stone->ArrivalPoint) return false;
+    Location = Stone->ArrivalPoint->GetComponentLocation();
+    return true;
 }
 
-bool UICPartyWarpComponent::WarpPartyInternal(FName DestinationWarpID, int32 CostGold, FString& OutReason, bool bRecoveringHome)
+bool UICPartyWarpComponent::RecoverToHome(FString& OutReason, bool bDestinationReady)
+{
+    return WarpPartyInternal(TEXT("WRP_OW_01_HOME"), 0, OutReason, true, bDestinationReady);
+}
+
+bool UICPartyWarpComponent::WarpPartyInternal(FName DestinationWarpID, int32 CostGold, FString& OutReason, bool bRecoveringHome, bool bDestinationReady)
 {
     if (!CanWarp(DestinationWarpID, CostGold, OutReason)) return false;
 
@@ -212,8 +231,9 @@ bool UICPartyWarpComponent::WarpPartyInternal(FName DestinationWarpID, int32 Cos
     UICSpawnSubsystem* Spawns = Player ? Player->GetWorld()->GetSubsystem<UICSpawnSubsystem>() : nullptr;
     FTransform ArrivalTransform;
     if (!Player || !ResolveArrival(*Player, Destination, ArrivalTransform, !GetWorld()->IsPartitionedWorld())) return false;
-    FICDestinationStreaming DestinationCells(GetWorld(), ArrivalTransform.GetLocation());
-    if (!DestinationCells.Load())
+    TOptional<FICDestinationStreaming> DestinationCells;
+    if (!bDestinationReady) DestinationCells.Emplace(GetWorld(), ArrivalTransform.GetLocation());
+    if (DestinationCells && !DestinationCells->Load())
     {
         OutReason = TEXT("워프 도착 지점이 현재 맵에 준비되지 않았습니다.");
         return false;

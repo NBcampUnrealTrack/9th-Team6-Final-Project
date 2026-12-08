@@ -59,6 +59,7 @@ bool FICGatheringCheck::RunTest(const FString&)
     if(!TestNotNull(TEXT("Real gathering resource DT"),Resource)){GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);return false;}
     auto* Plant=World->SpawnActor<AICLifeActor>(Resource->ResourceActorClass.LoadSynchronous(),Pawn->GetActorLocation()+FVector(180,0,0),FRotator::ZeroRotator);
     Plant->PointID=TEXT("TEST_GATHER_PROGRESS");
+    const FText AvailablePrompt = Plant->GetInteractionText();
     auto* Inventory=NewObject<UICInventoryComponent>();Inventory->BeginStaging(D,0);
     auto Count=[&](){Inventory->ApplySnapshot(State->GetInventorySnapshot());return Inventory->CountItem(Resource->Yields[0].ItemID);};
     auto Step=[&](double Seconds){Time->AdvanceClock(Seconds,false);Gather->Tick(Seconds);};
@@ -94,7 +95,12 @@ bool FICGatheringCheck::RunTest(const FString&)
         TestEqual(TEXT("Gathering does not show monster essence"),Toast->GetWidgetFromName(TEXT("TXT_Essence"))->GetVisibility(),ESlateVisibility::Collapsed);
     }
     TestTrue(TEXT("Completion starts the saved resource cooldown"),State->ExportState().ResourceReadyAtGameMinute.Contains(Plant->PointID));
+    TestTrue(TEXT("The depleted resource prompt omits the regeneration countdown"), Plant->GetInteractionText().EqualTo(AvailablePrompt));
     TestFalse(TEXT("Depleted resource cannot start another gather"),Plant->TryInteract(PC));
+    const FString ExistingNotice = TEXT("Existing notice");
+    PC->Show(ExistingNotice);
+    PC->HandleInputCommand(EICInputCommand::Interact);
+    TestEqual(TEXT("A rejected interaction leaves the HUD notice alone"), PC->Notice, ExistingNotice);
     Step(1);TestEqual(TEXT("Further ticks cannot duplicate rewards"),Count(),Resource->Yields[0].Count);
     TestEqual(TEXT("Further ticks cannot duplicate HUD notices"),NoticeCount(),1);
 

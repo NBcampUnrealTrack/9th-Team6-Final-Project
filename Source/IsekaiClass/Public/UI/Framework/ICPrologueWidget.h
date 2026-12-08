@@ -13,6 +13,7 @@ class ISEKAICLASS_API UICPrologueWidget : public UICScreenWidget
 {
     GENERATED_BODY()
 public:
+    static const TSoftClassPtr<UICPrologueWidget>& GetWidgetClass();
     static UICPrologueWidget* Show(AICPlayerController* PC,bool RevealWorld=false);
     UFUNCTION(BlueprintPure) int32 GetLineIndex() const { return LineIndex; }
     UFUNCTION(BlueprintPure) bool IsLineComplete() const { return State==EState::Reading&&Script.IsValidIndex(LineIndex)&&Characters>=Script[LineIndex].Text.ToString().Len(); }

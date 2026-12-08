@@ -34,7 +34,8 @@ bool UICProductionSubsystem::StartEnhancement(FGuid WeaponID,FName OreID,FName W
     const auto* Step=Rule->Steps.FindByPredicate([&](const auto& S){return S.TargetLevel==Level;});
     if(!Step||Step->StationTier>Bench->StationTier||!Step->AllowedOreIDs.Contains(OreID)||Step->OreCount<=0||!FMath::IsFinite(Step->WorkSeconds)||Step->WorkSeconds<=0||!FMath::IsFinite(Step->SPCost)||Step->SPCost<0)return Fail(TEXT("AtlasEnhanceOreTier"));
     auto* Player=Next.Characters.Find(UICWorldStateSubsystem::PlayerId());
-    if(!Player||Player->SP<Step->SPCost)return Fail(TEXT("AtlasLifeNeedSP"));
+    if(!Player)return Fail(TEXT("AtlasEnhanceUnavailable"));
+    if(Player->SP<Step->SPCost){PC->ShowHungerBubble();return Fail(TEXT("AtlasLifeNeedSP"));}
     auto* Staging=NewObject<UICInventoryComponent>();Staging->BeginStaging(Definitions,Next.Job);
     if(!Staging->ApplySnapshot(Next.Inventory)||!Staging->Consume(OreID,Step->OreCount))return Fail(TEXT("AtlasEnhanceOreTier"));
     FICProductionJobState Job;Job.JobID=FGuid::NewGuid();Job.OwnerCharacterID=Player->CharacterId;Job.WorkAnchorID=WorkAnchorID;
