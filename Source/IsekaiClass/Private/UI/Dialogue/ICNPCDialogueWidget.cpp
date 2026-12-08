@@ -180,23 +180,23 @@ void UICNPCDialogueWidget::ShowInitialDialogue()
     bShowingInteractionOptions = false;
     DialogueEventID = FGuid::NewGuid();
     ClearEntries();
-    SetSpokenLine(ICText::Get(TEXT("NPC_ShortGreeting")), NPC->GetNPCDefinition().ID);
+    SetSpokenLine(ICText::Get(TEXT("NPC_ShortGreeting")), Definition.ID, EICDialogueExpression::Smile, .28f);
     AddEntry(DialogueOptionsEntry, NextText);
 }
 
 void UICNPCDialogueWidget::StopSpeaking()
 {
-    if (IsValid(NPC) && NPC->FacialAnimation)
+    FTSTicker::RemoveTicker(DialogueFaceTicker);
+    DialogueFaceTicker.Reset();
+    for (const auto& FaceRef : DialogueFaces)
     {
-        NPC->FacialAnimation->StopDialogue();
-        NPC->FacialAnimation->ClearDialogueExpression();
+        if (auto* Face = FaceRef.Get())
+        {
+            Face->StopDialogue();
+            Face->ClearDialogueExpression();
+        }
     }
-    if (auto* Face = DialoguePlayerFace.Get())
-    {
-        Face->StopDialogue();
-        Face->ClearDialogueExpression();
-    }
-    DialoguePlayerFace.Reset();
+    DialogueFaces.Reset();
     if (auto* Controller = Cast<AICPlayerController>(GetOwningPlayer()))
         Controller->FocusDialogueCameraOnPlayer(false);
 }
@@ -205,29 +205,48 @@ void UICNPCDialogueWidget::SetSpokenLine(const FText& Line, FName SpeakerID, EIC
 {
     DialogueText->SetText(Line);
     const bool bPlayerLine = SpeakerID == UICWorldStateSubsystem::PlayerId();
-    if (IsValid(NPC) && NPC->FacialAnimation)
-    {
-        NPC->FacialAnimation->PlayDialogueLine(Line, SpeakerID);
-        const bool bNPCLine = SpeakerID == NPC->GetNPCDefinition().ID;
-        NPC->FacialAnimation->SetDialogueExpression(bNPCLine ? Expression : EICDialogueExpression::Neutral, Strength);
-    }
+    AICCharacterBase* Speaker = nullptr;
     if (bPlayerLine)
     {
-        if (auto* Player = Cast<AICCharacterBase>(GetOwningPlayerPawn()))
+        Speaker = Cast<AICCharacterBase>(GetOwningPlayerPawn());
+    }
+    else if (IsValid(NPC) && SpeakerID == NPC->GetNPCDefinition().ID)
+    {
+        Speaker = NPC;
+    }
+    else if (!SpeakerID.IsNone() && GetWorld())
+    {
+        if (auto* Spawns = GetWorld()->GetSubsystem<UICSpawnSubsystem>())
+            Speaker = Spawns->FindCharacter(SpeakerID);
+    }
+
+    auto* SpeakerFace = IsValid(Speaker) ? Speaker->FacialAnimation.Get() : nullptr;
+    for (const auto& FaceRef : DialogueFaces)
+    {
+        if (auto* Face = FaceRef.Get(); Face && Face != SpeakerFace)
         {
-            if (auto* Previous = DialoguePlayerFace.Get(); Previous && Previous != Player->FacialAnimation.Get())
-            {
-                Previous->StopDialogue();
-                Previous->ClearDialogueExpression();
-            }
-            DialoguePlayerFace = Player->FacialAnimation.Get();
+            Face->StopDialogue();
+            Face->SetDialogueExpression(EICDialogueExpression::Neutral, 0.f);
         }
     }
-    if (auto* Face = DialoguePlayerFace.Get())
+    if (SpeakerFace)
     {
-        if (bPlayerLine) Face->PlayDialogueLine(Line, SpeakerID);
-        else Face->StopDialogue();
-        Face->SetDialogueExpression(bPlayerLine ? Expression : EICDialogueExpression::Neutral, Strength);
+        DialogueFaces.AddUnique(TWeakObjectPtr<UICFacialAnimationComponent>(SpeakerFace));
+        SpeakerFace->PlayDialogueLine(Line, SpeakerID);
+        SpeakerFace->SetDialogueExpression(Expression, Strength);
+        if (!DialogueFaceTicker.IsValid())
+        {
+            // Streamed characters can miss component ticks during dialogue.
+            DialogueFaceTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float DeltaSeconds)
+            {
+                if (const auto* World = GetWorld(); World && !World->IsPaused())
+                {
+                    for (const auto& FaceRef : DialogueFaces)
+                        if (auto* Face = FaceRef.Get()) Face->AdvanceDialogueFace(DeltaSeconds, true);
+                }
+                return true;
+            }));
+        }
     }
     if (auto* Controller = Cast<AICPlayerController>(GetOwningPlayer()))
         Controller->FocusDialogueCameraOnPlayer(bPlayerLine);

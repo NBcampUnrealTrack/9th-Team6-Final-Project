@@ -56,6 +56,8 @@ private:
     void UpdateFade(float DeltaSeconds);
     void SetVisualOpacity(float Opacity);
     FVector SampleRoute(float Distance) const;
+    bool IsRouteBehindPawn(const FVector& PawnLocation) const;
+    bool FindGround(const FVector& Point, double ProbeUp, double ProbeDown, FVector& GroundPoint) const;
     void ConformPathToGround(float MaxDistance);
 
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> TrailMaterial;
