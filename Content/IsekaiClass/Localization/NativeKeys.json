@@ -66,11 +66,6 @@
   },
   {
     "namespace": "ICCodex",
-    "key": "NPCRecruitDetail",
-    "source": "{0}\n\n{1}\n{2}\n고유 스킬: {3}"
-  },
-  {
-    "namespace": "ICCodex",
     "key": "NPCResidentDetail",
     "source": "{0}\n\n{1}\n마을 주민"
   },
@@ -635,6 +630,11 @@
     "source": "이 플랫폼에서는 모니터 주사율을 변경할 수 없습니다."
   },
   {
+    "namespace": "ICCreation",
+    "key": "Controls",
+    "source": "방향키 / WASD / 패드 이동    G · F / 확인 버튼 선택    LB 한·영    RB Shift"
+  },
+  {
     "namespace": "ICAchievements",
     "key": "Claimed",
     "source": "수령 완료"
@@ -648,11 +648,6 @@
     "namespace": "ICCodex",
     "key": "PetDetailProgress",
     "source": "{0}\n\n정수 {1}/100\n{2}"
-  },
-  {
-    "namespace": "ICAchievements",
-    "key": "Detail",
-    "source": "진행 {0}/{1} · 보상 {2} G"
   },
   {
     "namespace": "ICAchievements",
@@ -688,11 +683,6 @@
     "namespace": "ICShop",
     "key": "DialogueEntry",
     "source": "상점 · 구매 / 판매"
-  },
-  {
-    "namespace": "ICDialogue",
-    "key": "Greeting",
-    "source": "안녕하세요. 무슨 일로 오셨나요?"
   },
   {
     "namespace": "ICGift",
@@ -748,11 +738,6 @@
     "namespace": "ICDeath",
     "key": "Quit",
     "source": "그만하기"
-  },
-  {
-    "namespace": "ICCreation",
-    "key": "Controls",
-    "source": "방향키 / WASD / 패드 이동    G · F / 확인 버튼 선택    LB 한·영    RB Shift"
   },
   {
     "namespace": "ICInputHints",
@@ -906,11 +891,6 @@
   },
   {
     "namespace": "ICGuide",
-    "key": "Quick",
-    "source": "화면 아래 퀵슬롯에 소비 아이템을 등록해 두세요. 1·2·3·4키로 사용할 수 있습니다. 인벤토리에서는 아이템을 선택해 사용하거나 퀵슬롯에 등록할 수 있어요."
-  },
-  {
-    "namespace": "ICGuide",
     "key": "PartyTitle",
     "source": "동료와 함께하는 모험"
   },
@@ -933,11 +913,6 @@
     "namespace": "ICGuide",
     "key": "GamepadMove",
     "source": "LS로 이동하고 RS로 주변을 둘러보세요. {0}로 점프하고, {1}는 평상시 달리기·전투 중 회피로 사용합니다."
-  },
-  {
-    "namespace": "ICGuide",
-    "key": "GamepadQuick",
-    "source": "화면 아래 퀵슬롯에 소비 아이템을 등록해 두세요. 방향키 ↑·→·↓·←로 사용할 수 있습니다. 인벤토리에서는 아이템을 선택해 사용하거나 퀵슬롯에 등록할 수 있어요."
   },
   {
     "namespace": "ICGuide",
@@ -1371,11 +1346,6 @@
   },
   {
     "namespace": "ICCraft",
-    "key": "Retry",
-    "source": "완료 아이템 다시 받기"
-  },
-  {
-    "namespace": "ICCraft",
     "key": "QueueBack",
     "source": "제작 목록으로"
   },
@@ -1418,11 +1388,6 @@
     "namespace": "ICCraft",
     "key": "CraftRecipes",
     "source": "제작대 · 만들 수 있는 레시피"
-  },
-  {
-    "namespace": "ICCraft",
-    "key": "ExperimentItems",
-    "source": "재료 {0}/5   {1}"
   },
   {
     "namespace": "ICCraft",
@@ -1716,16 +1681,6 @@
   },
   {
     "namespace": "ICMap",
-    "key": "VillageTitle",
-    "source": "마을 지도"
-  },
-  {
-    "namespace": "ICMap",
-    "key": "VillageDragHelp",
-    "source": "휠: 확대·축소 · 좌클릭 드래그: 이동 · N / Esc: 닫기 · M: 워프  |  {0}배"
-  },
-  {
-    "namespace": "ICMap",
     "key": "WarpListTitle",
     "source": "워프 · 목적지 선택"
   },
@@ -1748,16 +1703,6 @@
     "namespace": "ICMap",
     "key": "LockedVisit",
     "source": "잠김 · 워프돌에서 활성화"
-  },
-  {
-    "namespace": "ICMap",
-    "key": "BuildingMarker",
-    "source": "건물"
-  },
-  {
-    "namespace": "ICMap",
-    "key": "MonsterMarker",
-    "source": "몬스터"
   },
   {
     "namespace": "ICMap",

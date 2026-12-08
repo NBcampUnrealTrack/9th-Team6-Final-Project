@@ -53,7 +53,8 @@ bool UICFinalTrialSubsystem::OpenStory(AICPlayerController* PC, bool Warning)
 {
     if (!PC) return false;
     CloseStory();
-    Story = CreateWidget<UICStoryTextWidget>(PC);
+    auto* StoryClass=LoadClass<UICStoryTextWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_StoryText.WBP_IC_StoryText_C"));
+    Story = StoryClass?CreateWidget<UICStoryTextWidget>(PC,StoryClass):nullptr;
     if (!Story) return false;
     StoryController = PC; bWarning = Warning; Page = 0;
     Story->OnAdvance.AddUniqueDynamic(this, &ThisClass::Advance);

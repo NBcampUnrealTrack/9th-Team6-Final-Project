@@ -7,6 +7,7 @@
 #include "PlayInEditorDataTypes.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Slate/SceneViewport.h"
 #include "SceneView.h"
 #include "Framework/Application/SlateApplication.h"
@@ -14,6 +15,7 @@
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Button.h"
 #include "Components/ScrollBox.h"
+#include "Components/HorizontalBox.h"
 #include "Components/TextBlock.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Save/ICSaveSubsystem.h"
@@ -120,9 +122,17 @@ public:
         }
         if(Stage==3)
         {
-            FSceneViewProjectionData Projection;PC->GetLocalPlayer()->GetProjectionData(Viewport,Projection);
-            const auto Rect=ICDisplayPolicy::ContentRect(Viewport->GetSizeXY());const auto VG=Viewport->GetCachedGeometry();const auto UI=View->GetCachedGeometry();
+            FSceneViewProjectionData Projection;
+            if(!Test->TestTrue(TEXT("Gameplay projection is available"),PC->GetLocalPlayer()->GetProjectionData(Viewport,Projection)))
+            {Cleanup();return true;}
+            const auto ActualSize=Viewport->GetSizeXY();
+            const auto Rect=ICDisplayPolicy::ContentRect(ActualSize);const auto VG=Viewport->GetCachedGeometry();const auto UI=View->GetCachedGeometry();
             const auto GameRect=Projection.GetConstrainedViewRect();
+            const auto* Camera=PC->PlayerCameraManager.Get();
+            const auto CameraView=Camera?Camera->GetCameraCacheView():FMinimalViewInfo();
+            Test->AddInfo(FString::Printf(TEXT("Save projection size-index=%d requested=%dx%d actual=%dx%d expected=%s actual-projection=%s target=%s camera=%s aspect=%.6f constrained=%d"),
+                SizeIndex,Sizes[SizeIndex].X,Sizes[SizeIndex].Y,ActualSize.X,ActualSize.Y,*Rect.ToString(),*GameRect.ToString(),
+                *GetNameSafe(PC->GetViewTarget()),*GetNameSafe(Camera),CameraView.AspectRatio,CameraView.bConstrainAspectRatio));
             Test->TestTrue(TEXT("Gameplay projection shares the common UI content rect"),FVector2D(GameRect.Min).Equals(FVector2D(Rect.Min),1)&&FVector2D(GameRect.Max).Equals(FVector2D(Rect.Max),1));
             const FVector2D Scale=FVector2D(Viewport->GetSizeXY())/FVector2D(VG.GetLocalSize());
             const auto Min=FVector2D(VG.AbsoluteToLocal(UI.GetAbsolutePosition()))*Scale;
@@ -134,20 +144,34 @@ public:
             Test->TestEqual(TEXT("Mouse click selects the visible save row"),PC->SelectedSaveSlot,2);
             PC->SelectSessionSlot(1);
             const int32 Before=PC->SelectedSaveSlot;
-            Press(EKeys::D);Press(EKeys::Right);Press(EKeys::A);Press(EKeys::Left);
-            Test->TestEqual(TEXT("Horizontal keys never change the selected save"),PC->SelectedSaveSlot,Before);
+            Press(EKeys::Right);
+            Test->TestEqual(TEXT("Right selects the next save card"),PC->SelectedSaveSlot,2);
+            Press(EKeys::Left);
+            Test->TestEqual(TEXT("Left returns to the previous save card"),PC->SelectedSaveSlot,Before);
             Press(EKeys::S);Press(EKeys::W);
             Test->TestEqual(TEXT("W returns to the previous row"),PC->SelectedSaveSlot,Before);
             FSlateApplication::Get().ProcessAnalogInputEvent(FAnalogInputEvent(EKeys::Gamepad_LeftY,FModifierKeysState(),0,false,0,0,-1.f));
             FSlateApplication::Get().ProcessAnalogInputEvent(FAnalogInputEvent(EKeys::Gamepad_LeftY,FModifierKeysState(),0,false,0,0,0.f));
             Test->TestEqual(TEXT("Gamepad stick selects the next row"),PC->SelectedSaveSlot,2);
             FSlateApplication::Get().ProcessAnalogInputEvent(FAnalogInputEvent(EKeys::Gamepad_LeftX,FModifierKeysState(),0,false,0,0,1.f));
-            Test->TestEqual(TEXT("Horizontal stick movement never changes rows"),PC->SelectedSaveSlot,2);
+            Test->TestEqual(TEXT("Horizontal stick selects the next save card"),PC->SelectedSaveSlot,3);
             Next(4);return false;
         }
         if(Stage==4)
         {
-            Test->TestEqual(TEXT("Down selects the next manual row after resize"),PC->SelectedSaveSlot,2);
+            Test->TestEqual(TEXT("Selected save card persists after resize"),PC->SelectedSaveSlot,3);
+            auto* Carousel=Cast<UHorizontalBox>(View->GetWidgetFromName(TEXT("IC_SaveLoad_Carousel")));
+            if(Test->TestNotNull(TEXT("Save carousel exists"),Carousel))
+            {
+                Test->TestEqual(TEXT("Three cards are visible"),Carousel->GetChildrenCount(),3);
+                auto* Center=Cast<UICSaveSlotWidget>(Carousel->GetChildAt(1));
+                if(Test->TestNotNull(TEXT("Center card exists"),Center))
+                {
+                    Test->TestEqual(TEXT("Selected card is centered"),Center->GetSlotIndex(),3);
+                    if(auto* Side=Carousel->GetChildAt(0))
+                        Test->TestTrue(TEXT("Selected card is larger than side card"),Center->GetCachedGeometry().GetLocalSize().Y>Side->GetCachedGeometry().GetLocalSize().Y);
+                }
+            }
             Capture(Client,FString::Printf(TEXT("Save_%d"),SizeIndex));
             if(++SizeIndex<UE_ARRAY_COUNT(Sizes)){Stage=2;return false;}
             PC->SelectSessionSlot(1);Next(5);return false;
@@ -163,7 +187,9 @@ public:
                 auto* Label=CastChecked<UTextBlock>(Row->GetWidgetFromName(TEXT("IC_SaveSlot_Label")));
                 Test->TestTrue(TEXT("The complete save summary stays on one line"),!Label->GetAutoWrapText()&&!Label->GetText().ToString().Contains(TEXT("\n")));
                 Test->TestNotNull(TEXT("Single-line rows retain the player portrait"),Row->GetWidgetFromName(TEXT("IC_SaveSlot_Party0")));
-                Test->TestNull(TEXT("The list has no separate details pane"),View->GetWidgetFromName(TEXT("IC_SaveLoad_Detail")));
+                auto* Detail=Cast<UTextBlock>(View->GetWidgetFromName(TEXT("IC_SaveLoad_Detail")));
+                Test->TestNotNull(TEXT("Selected save has an accessible details pane"),Detail);
+                if(Detail)Test->TestTrue(TEXT("Selected save details show saved player data"),!Detail->GetText().IsEmpty());
             }
             Test->TestTrue(TEXT("Menu keeps game paused during save UI"),World->IsPaused());Capture(Client,TEXT("Saved"));
             Press(EKeys::F);Next(7);return false;

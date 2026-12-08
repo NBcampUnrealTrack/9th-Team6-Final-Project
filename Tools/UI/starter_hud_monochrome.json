@@ -1,0 +1,14 @@
+{
+  "region": "R01",
+  "category": "hud_monochrome",
+  "status": "rejected_non_ai_do_not_import",
+  "items": [
+    {
+      "item_id": "ITM_CONS_001",
+      "name": "체력 포션",
+      "source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/HUD_Starter_HealthPotion.png",
+      "vector_source_path": "K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/HUD_Starter_HealthPotion.svg",
+      "texture_name": "T_IC_HUD_StarterHealthPotion"
+    }
+  ]
+}

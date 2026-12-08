@@ -25,6 +25,7 @@
 #include "Components/Button.h"
 #include "Components/ComboBoxString.h"
 #include "Components/EditableTextBox.h"
+#include "Components/Image.h"
 #include "Components/Border.h"
 #include "Components/TextBlock.h"
 #include "Codex/ICPetFence.h"
@@ -208,7 +209,8 @@ bool FICPetRosterAssetsCheck::RunTest(const FString&)
     TestNotNull(TEXT("Saved synthesis WBP"),LoadClass<UICPetActivitiesWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_PetSynthesizer.WBP_IC_PetSynthesizer_C")));
     auto* D=F.GI->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;
     const auto* Recipe=D->Find<FICRecipeRow>(TEXT("RCP_ATLAS_H_ATLAS_PET_COMBINER"),R);
-    TestTrue(TEXT("Recipe makes installable housing part"),Recipe&&Recipe->bUnlockedByDefault&&Recipe->HousingVariant==TEXT("ATLAS_PET_COMBINER")&&Recipe->HousingCount==1);
+    TestTrue(TEXT("Discoverable recipe makes installable housing part"),
+        Recipe&&Recipe->bRequiresRecipeDiscovery&&Recipe->HousingVariant==TEXT("ATLAS_PET_COMBINER")&&Recipe->HousingCount==1);
     auto* Styles=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Life/DT_IC_HouseStyle.DT_IC_HouseStyle"));
     const auto* Style=Styles?Styles->FindRow<FICHouseStyleRow>(TEXT("ATLAS_PET_COMBINER"),TEXT("Pet tests")):nullptr;
     TestTrue(TEXT("Construction functional class"),Style&&Style->PlacementClass.LoadSynchronous()==Type);
@@ -251,6 +253,12 @@ bool FICPetRosterAssetsCheck::RunTest(const FString&)
     auto* Fence=F.World->SpawnActor<AICPetFence>(FVector(150,0,0),FRotator::ZeroRotator);Fence->PieceID=F.Fence;
     auto* Breeding=UICPetActivitiesWidget::Create(PC,EICPetPanel::Breeding);Breeding->SetFence(F.Fence);
     TestTrue(TEXT("Parent selectors visible"),Breeding->GetWidgetFromName(TEXT("PetSecond"))->GetVisibility()==ESlateVisibility::Visible);
+    for(int32 Index=0;Index<2;++Index)
+    {
+        auto* ParentImage=Cast<UImage>(Breeding->GetWidgetFromName(FName(*FString::Printf(TEXT("BreedParentImage%d"),Index))));
+        auto* ParentName=Cast<UTextBlock>(Breeding->GetWidgetFromName(FName(*FString::Printf(TEXT("BreedParentName%d"),Index))));
+        TestTrue(TEXT("Both parents show a portrait and name"),ParentImage&&ParentImage->GetBrush().GetResourceObject()&&ParentName&&!ParentName->GetText().IsEmpty());
+    }
     TestTrue(TEXT("Capture parent selection"),ICPetChecks::Capture(Breeding,TEXT("04-parent-selection.png")));
     CastChecked<UButton>(Breeding->GetWidgetFromName(TEXT("PetPrimary")))->OnClicked.Broadcast();
     TestTrue(TEXT("UI starts two-parent job"),F.State->GetCodexState().Breeding.Contains(F.Fence));

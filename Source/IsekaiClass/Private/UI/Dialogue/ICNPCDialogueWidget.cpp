@@ -69,6 +69,8 @@ void UICNPCDialogueWidget::OpenForNPC(AICNPCBase* InNPC)
     if (!NPC || !GetGameInstance()) return;
 
     const FICNPCRow& Definition = NPC->GetNPCDefinition();
+    if (auto* State = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>())
+        State->RecordNPCConversation(Definition.ID);
     const FICTextLookupResult Name = UICTextLibrary::ResolveText(NPCStringTable, Definition.NameKey);
     SpeakerText->SetText(Name.bSuccess ? Name.Text : FText::FromName(Definition.ID));
     RefreshAffinity();
@@ -158,6 +160,7 @@ void UICNPCDialogueWidget::ShowInitialDialogue()
     TArray<FICDialogueRow> Candidates;
     for (FName DialogueID : Definition.DialogueIDs)
     {
+        if(DialogueID.ToString().StartsWith(TEXT("DLG_PERSONAL_")))continue;
         FICDialogueRow Dialogue;
         if (!Definitions || !Definitions->GetDialogue(DialogueID, Dialogue).bSuccess
             || Dialogue.NPCID != Definition.ID) continue;
@@ -177,7 +180,7 @@ void UICNPCDialogueWidget::ShowInitialDialogue()
     bShowingInteractionOptions = false;
     DialogueEventID = FGuid::NewGuid();
     ClearEntries();
-    SetSpokenLine(NSLOCTEXT("ICDialogue","Greeting","안녕하세요. 무슨 일로 오셨나요?"), NPC->GetNPCDefinition().ID);
+    SetSpokenLine(ICText::Get(TEXT("NPC_ShortGreeting")), NPC->GetNPCDefinition().ID);
     AddEntry(DialogueOptionsEntry, NextText);
 }
 
@@ -407,7 +410,7 @@ void UICNPCDialogueWidget::AddQuestEntries()
             if (!IsOfferable && !IsReady) continue;
             const FText& Status = IsReady ? ReadyStatusText : IsActive ? ActiveStatusText
                 : OfferStatusText;
-            const FICTextLookupResult Name = UICTextLibrary::ResolveText(QuestStringTable, Quest.NameKey);
+            const FICTextLookupResult Name = UICTextLibrary::ResolveQuestText(Quest.NameKey,QuestStringTable);
             AddEntry(QuestID, FText::Format(QuestEntryFormatText, Status,
                 Name.bSuccess ? Name.Text : FText::FromName(QuestID)));
         }
@@ -450,7 +453,7 @@ void UICNPCDialogueWidget::ShowQuest(FName QuestID)
     {
         ResetDialogue();
         ClearEntries();
-        const FICTextLookupResult Description = UICTextLibrary::ResolveText(QuestStringTable, Quest.DescriptionKey);
+        const FICTextLookupResult Description = UICTextLibrary::ResolveQuestText(Quest.DescriptionKey,QuestStringTable);
         DialogueText->SetText(Description.bSuccess ? Description.Text : FText::FromName(QuestID));
         if (IsActive)
         {
@@ -576,7 +579,8 @@ bool UICNPCDialogueWidget::TryShowNode(FName DialogueID, FName NodeID)
     {
         if (!StoryTextScreen)
         {
-            StoryTextScreen=CreateWidget<UICStoryTextWidget>(GetOwningPlayer(),UICStoryTextWidget::StaticClass());
+            auto* StoryClass=LoadClass<UICStoryTextWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_StoryText.WBP_IC_StoryText_C"));
+            StoryTextScreen=StoryClass?CreateWidget<UICStoryTextWidget>(GetOwningPlayer(),StoryClass):nullptr;
             if (!StoryTextScreen) return false;
             StoryTextScreen->OnAdvance.AddUniqueDynamic(this,&ThisClass::AdvanceTextStory);
             StoryTextScreen->OnAbort.AddUniqueDynamic(this,&ThisClass::AbortTextStory);
@@ -788,6 +792,7 @@ FReply UICNPCDialogueWidget::NativeOnKeyUp(const FGeometry& Geometry,const FKeyE
 
 void UICNPCDialogueWidget::StopCinematic()
 {
+    const bool bHadCinematic=CinematicPlayer||CinematicActor||bCinematicPending;
     if (CinematicPlayer)
     {
         CinematicPlayer->OnFinished.RemoveDynamic(this, &ThisClass::CinematicFinished);
@@ -799,7 +804,8 @@ void UICNPCDialogueWidget::StopCinematic()
     bCinematicPending = false;
     PendingCinematicDialogueID = NAME_None;
     SetRenderOpacity(1.f);
-    if (auto* Controller = Cast<AICPlayerController>(GetOwningPlayer())) Controller->SetDialogueCinematicActive(false);
+    if (bHadCinematic)
+        if (auto* Controller = Cast<AICPlayerController>(GetOwningPlayer())) Controller->SetDialogueCinematicActive(false);
 }
 
 void UICNPCDialogueWidget::StopTextStory()

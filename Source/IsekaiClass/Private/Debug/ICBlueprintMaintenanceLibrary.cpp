@@ -5,6 +5,7 @@
 #include "Enemy/Character/ICEnemyBase.h"
 #include "Components/CapsuleComponent.h"
 #include "UI/Framework/ICFrontendLayout.h"
+#include "Materials/MaterialInterface.h"
 #include "UI/Framework/ICUITheme.h"
 #include "UI/Gameplay/ICGameplayLayout.h"
 #include "UI/Life/ICPlayerHouseWidget.h"
@@ -34,11 +35,15 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/FontFace.h"
 #include "Misc/Paths.h"
+#include "Misc/PackageName.h"
+#include "UObject/SavePackage.h"
+#include "UObject/Package.h"
 #include "WidgetBlueprint.h"
 #include "Blueprint/WidgetTree.h"
 #include "Blueprint/UserWidget.h"
 #include "UI/Framework/ICUIRootWidget.h"
 #include "UI/Settings/ICSettingsWidget.h"
+#include "UI/CharacterCreate/ICCharacterCreateWidget.h"
 #include "Editor.h"
 #include "UI/Framework/ICDisplayPolicy.h"
 #include "Widgets/Layout/SBorder.h"
@@ -50,6 +55,9 @@
 #include "Components/Button.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Components/SizeBox.h"
 #include "UI/Dialogue/ICAffinityHeartsWidget.h"
 #include "UI/Gameplay/ICCombatFeedbackWidget.h"
 #include "UI/Gameplay/ICMovementCooldownWidget.h"
@@ -336,6 +344,128 @@ UFont* UICBlueprintMaintenanceLibrary::CreateFrontendFont(const FString& Regular
 #endif
 }
 
+UFont* UICBlueprintMaintenanceLibrary::CreateStoryFont(const FString& RegularFile,const FString& BoldFile)
+{
+#if WITH_EDITOR
+    const TCHAR* PackageName=TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_StoryPlex");
+    if(auto* Existing=LoadObject<UFont>(nullptr,TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_StoryPlex.FONT_IC_StoryPlex")))return Existing;
+    TArray<uint8> Regular, Bold;
+    if(!FFileHelper::LoadFileToArray(Regular,*RegularFile)||!FFileHelper::LoadFileToArray(Bold,*BoldFile))return nullptr;
+    auto* Existing=LoadObject<UFont>(nullptr,TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_UI.FONT_IC_UI"));
+    if(!Existing)return nullptr;
+    auto* Package=CreatePackage(PackageName);
+    auto* Font=NewObject<UFont>(Package,TEXT("FONT_IC_StoryPlex"),RF_Public|RF_Standalone);
+    Font->FontCacheType=EFontCacheType::Runtime;
+    auto& Composite=Font->GetMutableInternalCompositeFont();
+    for(int32 Index=0;Index<2;++Index)
+    {
+        const FName FaceName=Index==0?TEXT("Regular"):TEXT("Bold");
+        const auto& Bytes=Index==0?Regular:Bold;const FString& File=Index==0?RegularFile:BoldFile;
+        auto* Face=NewObject<UFontFace>(Font,FaceName);
+        Face->InitializeFromBulkData(File,EFontHinting::Default,Bytes.GetData(),Bytes.Num());Face->LoadingPolicy=EFontLoadingPolicy::Inline;
+        auto& Entry=Composite.DefaultTypeface.Fonts.AddDefaulted_GetRef();Entry.Name=FaceName;Entry.Font=FFontData(Face);
+    }
+    // Each font owns its inline fallback face: another font's private
+    // subobject cannot be serialized as an external package reference.
+    const FString FallbackFile=FPaths::EngineContentDir()/TEXT("Slate/Fonts/DroidSansFallback.ttf");
+    TArray<uint8> FallbackBytes;
+    if(!FFileHelper::LoadFileToArray(FallbackBytes,*FallbackFile))return nullptr;
+    auto* Fallback=NewObject<UFontFace>(Font,TEXT("IC_CJK_Fallback"));
+    Fallback->InitializeFromBulkData(FallbackFile,EFontHinting::Default,FallbackBytes.GetData(),FallbackBytes.Num());
+    Fallback->LoadingPolicy=EFontLoadingPolicy::Inline;
+    const auto AddFallback=[Fallback](FTypeface& Typeface)
+    {
+        for(const FName Name:{FName(TEXT("Regular")),FName(TEXT("Bold"))})
+        {auto& Entry=Typeface.Fonts.AddDefaulted_GetRef();Entry.Name=Name;Entry.Font=FFontData(Fallback);}
+    };
+    AddFallback(Composite.FallbackTypeface.Typeface);
+    auto& Japanese=Composite.SubTypefaces.AddDefaulted_GetRef();
+    Japanese.EditorName=TEXT("Japanese");Japanese.Cultures=TEXT("ja");
+    Japanese.CharacterRanges.Add(FInt32Range::Inclusive(0x3000,0x30FF));
+    Japanese.CharacterRanges.Add(FInt32Range::Inclusive(0x3400,0x9FFF));
+    Japanese.CharacterRanges.Add(FInt32Range::Inclusive(0xFF00,0xFFEF));AddFallback(Japanese.Typeface);
+    Composite.MakeDirty();Package->MarkPackageDirty();return Font;
+#else
+    return nullptr;
+#endif
+}
+
+int32 UICBlueprintMaintenanceLibrary::ApplyStoryFont(UBlueprint* Blueprint)
+{
+#if WITH_EDITOR
+    auto* Widget=Cast<UWidgetBlueprint>(Blueprint);
+    auto* Font=LoadObject<UFont>(nullptr,TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_StoryPlex.FONT_IC_StoryPlex"));
+    if(!Widget||!Widget->WidgetTree||!Font)return -1;
+    int32 Count=0;
+    Widget->WidgetTree->ForEachWidget([&](UWidget* Child)
+    {
+        auto* Text=Cast<UTextBlock>(Child);if(!Text)return;
+        const FString Name=Text->GetName();
+        if(!Name.Contains(TEXT("Title"))&&!Name.Contains(TEXT("Heading"))&&!Name.Contains(TEXT("Speaker"))&&
+           Name!=TEXT("DialogueText")&&Name!=TEXT("StoryBody"))return;
+        auto Style=Text->GetFont();Style.FontObject=Font;
+        Style.TypefaceFontName=Style.Size>=24?TEXT("Bold"):TEXT("Regular");
+        Text->SetFont(Style);++Count;
+    });
+    if(Count)FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Widget);
+    return Count;
+#else
+    return -1;
+#endif
+}
+
+bool UICBlueprintMaintenanceLibrary::SetTitleLogo(UBlueprint* Blueprint,UTexture2D* Logo)
+{
+#if WITH_EDITOR
+    auto* BP=Cast<UWidgetBlueprint>(Blueprint);if(!BP||!BP->WidgetTree||!Logo)return false;
+    auto* Title=BP->WidgetTree->FindWidget(TEXT("TXT_Title"));
+    auto* Parent=Title?Cast<UVerticalBox>(Title->GetParent()):nullptr;
+    if(!Parent)return false;
+    if(auto* ExistingImage=BP->WidgetTree->FindWidget(TEXT("IMG_TitleLogo")))
+    {
+        ExistingImage->bIsVariable=true;
+        BP->WidgetVariableNameToGuidMap.FindOrAdd(ExistingImage->GetFName(),FGuid::NewGuid());
+        if(auto* ExistingSize=BP->WidgetTree->FindWidget(TEXT("LogoSize")))
+        {ExistingSize->bIsVariable=true;BP->WidgetVariableNameToGuidMap.FindOrAdd(ExistingSize->GetFName(),FGuid::NewGuid());}
+        FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);return true;
+    }
+    const int32 Index=Parent->GetChildIndex(Title);if(Index==INDEX_NONE)return false;
+    auto* Size=BP->WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("LogoSize"));
+    Size->SetWidthOverride(480);Size->SetHeightOverride(145);
+    auto* Image=BP->WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_TitleLogo"));
+    FSlateBrush Brush;Brush.SetResourceObject(Logo);Brush.DrawAs=ESlateBrushDrawType::Image;
+    // The supplied logo is a full screenshot; display only its logo region.
+    Brush.SetUVRegion(FBox2D(FVector2D(.35,.34),FVector2D(.65,.50)));Image->SetBrush(Brush);
+    Size->SetContent(Image);Image->bIsVariable=true;Size->bIsVariable=true;
+    BP->WidgetVariableNameToGuidMap.FindOrAdd(Image->GetFName(),FGuid::NewGuid());
+    BP->WidgetVariableNameToGuidMap.FindOrAdd(Size->GetFName(),FGuid::NewGuid());
+    if(auto* Slot=Cast<UVerticalBoxSlot>(Parent->InsertChildAt(Index,Size)))
+    {Slot->SetHorizontalAlignment(HAlign_Center);Slot->SetPadding(FMargin(0,0,0,24));}
+    else return false;
+    Title->SetVisibility(ESlateVisibility::Collapsed);
+    FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);return true;
+#else
+    return false;
+#endif
+}
+
+bool UICBlueprintMaintenanceLibrary::SetTitleLogoMaterial(UBlueprint* Blueprint, UMaterialInterface* Material)
+{
+#if WITH_EDITOR
+    auto* BP=Cast<UWidgetBlueprint>(Blueprint);
+    auto* Logo=BP&&BP->WidgetTree?Cast<UImage>(BP->WidgetTree->FindWidget(TEXT("IMG_TitleLogo"))):nullptr;
+    if(!Logo||!Material)return false;
+    FSlateBrush Brush=Logo->GetBrush();
+    Brush.SetResourceObject(Material);
+    Logo->Modify();
+    Logo->SetBrush(Brush);
+    FBlueprintEditorUtils::MarkBlueprintAsModified(BP);
+    return true;
+#else
+    return false;
+#endif
+}
+
 bool UICBlueprintMaintenanceLibrary::EnsureFrontendFontFallback()
 {
 #if WITH_EDITOR
@@ -438,16 +568,20 @@ bool UICBlueprintMaintenanceLibrary::RenderFrontendPreview(UBlueprint* Blueprint
     if(!bSettings)Preview->WidgetTree=DuplicateObject<UWidgetTree>(BP->WidgetTree,Preview);Preview->SetIsEnabled(true);
     if(!bSettings&&Question>=0&&Question<5)
     {
+        if(BP->GetFName()==TEXT("WBP_CharacterCreate"))
+            UICCharacterCreateWidget::ApplyStepVisuals(Preview->WidgetTree,Question,Question==0?1:INDEX_NONE);
         auto SetText=[Preview](const TCHAR* Name,FText Text){if(auto* Widget=Cast<UTextBlock>(Preview->WidgetTree->FindWidget(Name)))Widget->SetText(Text);};
         SetText(TEXT("TXT_Question"),ICFrontendLayout::Text(*FString::Printf(TEXT("Question%d"),Question+1)));
-        if(auto* Name=Preview->WidgetTree->FindWidget(TEXT("EDIT_Name")))Name->SetVisibility(Question==0?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+        if(auto* Name=Cast<UEditableTextBox>(Preview->WidgetTree->FindWidget(TEXT("EDIT_Name"))))
+        {Name->SetVisibility(Question==0?ESlateVisibility::Visible:ESlateVisibility::Collapsed);if(Question==0)Name->SetText(FText::FromString(TEXT("민서")));}
         if(auto* Next=Preview->WidgetTree->FindWidget(TEXT("BTN_Next")))Next->SetVisibility(Question==0?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
-        if(auto* Keyboard=Preview->WidgetTree->FindWidget(TEXT("NameKeyboard")))Keyboard->SetVisibility(Question==0?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+        if(auto* Keyboard=Preview->WidgetTree->FindWidget(TEXT("NameKeyboard")))Keyboard->SetVisibility(ESlateVisibility::Collapsed);
+        if(auto* Help=Preview->WidgetTree->FindWidget(TEXT("TXT_CreationHelp")))Help->SetVisibility(ESlateVisibility::Collapsed);
         auto* Table=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Settings/DT_IC_CreationOptions.DT_IC_CreationOptions"));
         for(int32 I=0;I<4;++I)
         {
             auto* Button=Cast<UButton>(Preview->WidgetTree->FindWidget(FName(*FString::Printf(TEXT("BTN_Choice%d"),I))));
-            if(!Button)continue;Button->SetVisibility(Question>0&&Question<5&&(Question!=1||I<2)?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+            if(!Button)continue;Button->SetVisibility((Question==0&&I<2)||(Question>=2&&Question<5)?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
             FText Value=ICFrontendLayout::Text(I==0?TEXT("Male"):TEXT("Female"));
             if(Table&&Question>1&&Question<5)if(auto* Row=Table->FindRow<FICCreationOptionRow>(FName(*FString::Printf(TEXT("Q%d_%d"),Question+1,I+1)),TEXT("Preview")))Value=Row->Label;
             if(auto* Text=Cast<UTextBlock>(Button->GetContent()))Text->SetText(Value);
@@ -604,6 +738,11 @@ bool UICBlueprintMaintenanceLibrary::AddAdventureHUD(UBlueprint* Blueprint)
         TEXT("HUD_ControlGuide"),TEXT("TXT_GuideTitle"),TEXT("TXT_GuideBody"),TEXT("TXT_GuideNext"),TEXT("GuideFocus"),TEXT("TXT_HouseBuildHint")})
         if(auto* Widget=BP->WidgetTree->FindWidget(Name))
         {Widget->bIsVariable=true;BP->WidgetVariableNameToGuidMap.FindOrAdd(Widget->GetFName(),FGuid::NewGuid());}
+    // EnsureAdventureHUD can add both named decoration widgets and unnamed
+    // containers. The compiler tracks every source widget, not only variables.
+    // Preserve existing GUIDs and variable flags while registering missing names.
+    BP->WidgetTree->ForEachWidget([BP](UWidget* Widget)
+    {BP->WidgetVariableNameToGuidMap.FindOrAdd(Widget->GetFName(),FGuid::NewGuid());});
     FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);return true;
 #else
     return false;
@@ -724,5 +863,32 @@ void UICBlueprintMaintenanceLibrary::FinishAtlasCaptureAssets()
     FAssetCompilingManager::Get().FinishAllCompilation();
     if(GShaderCompilingManager)GShaderCompilingManager->FinishAllCompilation();
     FlushRenderingCommands();
+#endif
+}
+
+bool UICBlueprintMaintenanceLibrary::SaveExternalWorldActors(const TArray<AActor*>& Actors)
+{
+#if WITH_EDITOR
+    if(Actors.IsEmpty())return false;
+    TMap<UPackage*,FString> Paths;
+    for(const auto* Actor:Actors)
+    {
+        auto* Package=IsValid(Actor)?Actor->GetExternalPackage():nullptr;
+        FString Filename;
+        if(!Package||!Package->GetName().StartsWith(TEXT("/Game/__ExternalActors__/"))||
+            !FPackageName::TryConvertLongPackageNameToFilename(Package->GetName(),Filename,FPackageName::GetAssetPackageExtension()))
+            return false;
+        Paths.Add(Package,MoveTemp(Filename));
+    }
+    FSavePackageArgs Args;
+    Args.TopLevelFlags=RF_Standalone;
+    for(const auto& Pair:Paths)
+    {
+        Pair.Key->MarkPackageDirty();
+        if(!UPackage::SavePackage(Pair.Key,nullptr,*Pair.Value,Args))return false;
+    }
+    return true;
+#else
+    return false;
 #endif
 }

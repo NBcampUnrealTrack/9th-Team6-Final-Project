@@ -2,15 +2,162 @@
 #include "UI/Framework/ICFrontendLayout.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Components/Button.h"
+#include "Components/ButtonSlot.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/EditableTextBox.h"
+#include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
+#include "Components/ScaleBox.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Components/UniformGridPanel.h"
+#include "Components/UniformGridSlot.h"
 #include "Blueprint/WidgetTree.h"
 #include "CommonInputSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/Texture2D.h"
 #include "UI/CharacterCreate/ICNameKeyButton.h"
 #include "UI/Framework/ICPrologueWidget.h"
 #include "Settings/ICGameUserSettings.h"
+
+namespace
+{
+UCanvasPanelSlot* CreationPlace(UCanvasPanel* Canvas,UWidget* Widget,FVector2D Pos,FVector2D Size)
+{auto* Slot=Canvas->AddChildToCanvas(Widget);Slot->SetPosition(Pos);Slot->SetSize(Size);return Slot;}
+UTextBlock* CreationText(UWidgetTree* Tree,FName Name,FText Value,int32 Size,FLinearColor Color)
+{
+    auto* Text=Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),Name);Text->SetText(Value);
+    Text->SetFont(ICFrontendLayout::StoryFont(Size,true));Text->SetColorAndOpacity(Color);
+    Text->SetVisibility(ESlateVisibility::HitTestInvisible);Text->SetAutoWrapText(true);return Text;
+}
+UImage* CreationImage(UWidgetTree* Tree,FName Name,const TCHAR* Asset)
+{
+    auto* Image=Tree->ConstructWidget<UImage>(UImage::StaticClass(),Name);
+    Image->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,Asset));Image->SetVisibility(ESlateVisibility::HitTestInvisible);return Image;
+}
+void CreationButtonBrush(UButton* Button,UTexture2D* Texture)
+{
+    if(!Button||!Texture)return;auto Style=Button->GetStyle();FSlateBrush Brush;Brush.SetResourceObject(Texture);Brush.DrawAs=ESlateBrushDrawType::Image;
+    if(Texture->GetFName()==TEXT("T_IC_CreateOption"))Brush.SetUVRegion(FBox2D(FVector2D(0.f,.17f),FVector2D(1.f,.83f)));
+    Style.Normal=Style.Hovered=Style.Pressed=Style.Disabled=Brush;
+    Style.Hovered.TintColor=FLinearColor(1.f,.95f,.82f);Style.Pressed.TintColor=FLinearColor(.88f,.84f,.94f);
+    Style.Disabled.TintColor=FLinearColor(.65f,.65f,.70f,.6f);Style.NormalPadding=Style.PressedPadding=FMargin(0);Button->SetStyle(Style);
+}
+}
+
+bool UICCharacterCreateWidget::BuildLayout(UWidgetTree* Tree)
+{
+    if(!Tree)return false;
+    auto* Scale=Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(),TEXT("CreationScale"));
+    Scale->SetStretch(EStretch::ScaleToFit);Scale->SetStretchDirection(EStretchDirection::Both);Tree->RootWidget=Scale;
+    auto* Design=Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("CreationDesign"));Design->SetWidthOverride(1920);Design->SetHeightOverride(1080);Scale->SetContent(Design);
+    auto* Canvas=Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(),TEXT("CreationCanvas"));Canvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);Design->SetContent(Canvas);
+    auto* CreateBackground=CreationImage(Tree,TEXT("IMG_CreateBackground"),TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateBackground.T_IC_CreateBackground"));
+    CreateBackground->SetColorAndOpacity(FLinearColor(.78f,.82f,.94f));CreationPlace(Canvas,CreateBackground,{0,0},{1920,1080});
+    auto* QuestionBackground=CreationImage(Tree,TEXT("IMG_QuestionBackground"),TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateQuestionsBackground.T_IC_CreateQuestionsBackground"));
+    QuestionBackground->SetColorAndOpacity(FLinearColor(.78f,.82f,.94f));QuestionBackground->SetVisibility(ESlateVisibility::Collapsed);CreationPlace(Canvas,QuestionBackground,{0,0},{1920,1080});
+    const FLinearColor Ink(.025f,.04f,.11f),Ivory(.98f,.95f,.88f);
+    auto* Heading=CreationText(Tree,TEXT("TXT_CreationTitle"),ICFrontendLayout::Text(TEXT("Creation_Title")),48,Ivory);
+    Heading->SetShadowColorAndOpacity(FLinearColor(.03f,.05f,.13f,.8f));Heading->SetShadowOffset({1,2});CreationPlace(Canvas,Heading,{425,126},{750,68});
+    auto* Step=CreationText(Tree,TEXT("TXT_Step"),ICFrontendLayout::Text(TEXT("Creation_SexName")),25,Ivory);
+    Step->SetShadowColorAndOpacity(FLinearColor(.03f,.05f,.13f,.8f));Step->SetShadowOffset({1,1});CreationPlace(Canvas,Step,{435,211},{700,42});
+    auto* Prompt=CreationText(Tree,TEXT("TXT_ProblemPrompt"),ICFrontendLayout::Text(TEXT("Creation_QuestionPrompt")),32,Ink);
+    Prompt->SetVisibility(ESlateVisibility::Collapsed);CreationPlace(Canvas,Prompt,{340,340},{1240,72});
+    auto* QuestionFrame=CreationImage(Tree,TEXT("IMG_QuestionFrame"),TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateQuestionFrame.T_IC_CreateQuestionFrame"));
+    QuestionFrame->SetVisibility(ESlateVisibility::Collapsed);CreationPlace(Canvas,QuestionFrame,{310,394},{1300,200});
+    auto* Question=CreationText(Tree,TEXT("TXT_Question"),FText::GetEmpty(),32,Ink);Question->SetJustification(ETextJustify::Center);
+    // The selected IBM Plex typeface includes U+2212 (mathematical minus),
+    // superscripts and prime; the UI font and CJK fallback lack U+2212.
+    Question->SetFont(ICFrontendLayout::StoryFont(32,true));Question->SetWrapTextAt(1100.f);
+    auto* QuestionArea=Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(),TEXT("QuestionTextArea"));
+    QuestionArea->SetVisibility(ESlateVisibility::SelfHitTestInvisible);CreationPlace(Canvas,QuestionArea,{370,421},{1180,160});
+    auto* QuestionSlot=QuestionArea->AddChildToOverlay(Question);QuestionSlot->SetHorizontalAlignment(HAlign_Fill);QuestionSlot->SetVerticalAlignment(VAlign_Center);
+    Question->SetVisibility(ESlateVisibility::Collapsed);
+    auto* NamePlate=CreationImage(Tree,TEXT("IMG_NamePlate"),TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorButton.T_IC_WatercolorButton"));CreationPlace(Canvas,NamePlate,{500,744},{200,80});
+    auto* NameLabel=CreationText(Tree,TEXT("TXT_NameLabel"),ICFrontendLayout::Text(TEXT("Creation_Name")),26,Ink);NameLabel->SetJustification(ETextJustify::Center);
+    CreationPlace(Canvas,NameLabel,{530,752},{135,60});
+    auto* Name=Tree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(),TEXT("EDIT_Name"));
+    Name->SetHintText(ICFrontendLayout::Text(TEXT("NameHint")));auto NameStyle=Name->GetWidgetStyle();NameStyle.SetFont(ICFrontendLayout::StoryFont(28,true));
+    NameStyle.SetForegroundColor(FSlateColor(Ink));NameStyle.SetFocusedForegroundColor(FSlateColor(Ink));Name->SetWidgetStyle(NameStyle);
+    CreationPlace(Canvas,Name,{710,752},{665,72});
+
+    for(int32 I=0;I<4;++I)
+    {
+        auto* Button=Tree->ConstructWidget<UButton>(UButton::StaticClass(),FName(*FString::Printf(TEXT("BTN_Choice%d"),I)));
+        auto* Caption=CreationText(Tree,FName(*FString::Printf(TEXT("TXT_Choice%d"),I)),FText::GetEmpty(),27,Ink);Caption->SetAutoWrapText(false);
+        auto* CaptionSlot=CastChecked<UButtonSlot>(Button->SetContent(Caption));CaptionSlot->SetHorizontalAlignment(HAlign_Fill);CaptionSlot->SetVerticalAlignment(VAlign_Bottom);CaptionSlot->SetPadding(FMargin(20,0,20,55));
+        CreationPlace(Canvas,Button,{580.f+I*380.f,300.f},{315,410})->SetZOrder(2);
+    }
+    auto* Selection=CreationImage(Tree,TEXT("IMG_GenderSelection"),TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateSelected.T_IC_CreateSelected"));
+    Selection->SetVisibility(ESlateVisibility::Collapsed);CreationPlace(Canvas,Selection,{580,300},{315,410})->SetZOrder(1);
+    auto* BadgeTexture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_TitleBadge.T_IC_TitleBadge"));
+    for(int32 I=0;I<4;++I)
+    {
+        const FVector2D Position(406.f+(I%2)*590.f,604.f+(I/2)*103.f);
+        auto* Badge=Tree->ConstructWidget<UImage>(UImage::StaticClass(),FName(*FString::Printf(TEXT("IMG_ChoiceBadge%d"),I)));Badge->SetBrushFromTexture(BadgeTexture);Badge->SetVisibility(ESlateVisibility::Collapsed);CreationPlace(Canvas,Badge,Position+FVector2D(12,9),{54,54});
+        auto* Number=CreationText(Tree,FName(*FString::Printf(TEXT("TXT_ChoiceNumber%d"),I)),FText::AsNumber(I+1),24,Ivory);Number->SetJustification(ETextJustify::Center);Number->SetVisibility(ESlateVisibility::Collapsed);CreationPlace(Canvas,Number,Position+FVector2D(12,16),{54,40});
+    }
+    auto* Keyboard=Tree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(),TEXT("NameKeyboard"));Keyboard->SetMinDesiredSlotWidth(90);Keyboard->SetMinDesiredSlotHeight(48);Keyboard->SetSlotPadding(FMargin(2));
+    const FString Jamo=TEXT("ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔㅁㄴㅇㄹㅎㅗㅓㅏㅣㅋㅌㅊㅍㅠㅜㅡ");
+    for(int32 I=0;I<40;++I)
+    {
+        auto* Key=Tree->ConstructWidget<UICNameKeyButton>(UICNameKeyButton::StaticClass(),FName(*FString::Printf(TEXT("NameKey%d"),I)));Key->KeyIndex=I;
+        const FString Caption=I<26?FString::Chr(Jamo[I]):I<36?FString::FromInt(I-26):I==36?TEXT("한/EN"):I==37?TEXT("Shift"):I==38?TEXT("지우기"):TEXT("공백");
+        auto* Text=CreationText(Tree,NAME_None,FText::FromString(Caption),19,Ink);Text->SetJustification(ETextJustify::Center);Key->SetContent(Text);
+        auto* Slot=Keyboard->AddChildToUniformGrid(Key,I/10,I%10);Slot->SetHorizontalAlignment(HAlign_Fill);Slot->SetVerticalAlignment(VAlign_Fill);
+    }
+    Keyboard->SetVisibility(ESlateVisibility::Collapsed);CreationPlace(Canvas,Keyboard,{465,500},{990,220});
+    auto* Help=CreationText(Tree,TEXT("TXT_CreationHelp"),NSLOCTEXT("ICCreation","Controls","방향키 / WASD / 패드 이동    G · F / 확인 버튼 선택    LB 한·영    RB Shift"),15,Ink);
+    Help->SetVisibility(ESlateVisibility::Collapsed);CreationPlace(Canvas,Help,{470,723},{990,24});
+    auto* Error=CreationText(Tree,TEXT("TXT_Error"),FText::GetEmpty(),17,FLinearColor(.6f,.08f,.12f));Error->SetVisibility(ESlateVisibility::Collapsed);CreationPlace(Canvas,Error,{520,825},{880,35});
+    auto* Next=Tree->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("BTN_Next"));
+    auto* NextCaption=CreationText(Tree,TEXT("BTN_Next_Text"),ICFrontendLayout::Text(TEXT("Next")),27,Ink);NextCaption->SetJustification(ETextJustify::Center);
+    auto* NextSlot=CastChecked<UButtonSlot>(Next->SetContent(NextCaption));NextSlot->SetHorizontalAlignment(HAlign_Fill);NextSlot->SetVerticalAlignment(VAlign_Center);
+    CreationButtonBrush(Next,LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorButton.T_IC_WatercolorButton")));
+    CreationPlace(Canvas,Next,{805,862},{310,88});
+    ApplyStepVisuals(Tree,0,INDEX_NONE);return true;
+}
+
+void UICCharacterCreateWidget::ApplyStepVisuals(UWidgetTree* Tree,int32 InStep,int32 Gender)
+{
+    if(!Tree)return;const bool bGender=InStep==0;
+    const auto SetVisible=[Tree](FName Name,bool Visible){if(auto* Widget=Tree->FindWidget(Name))Widget->SetVisibility(Visible?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);};
+    SetVisible(TEXT("IMG_CreateBackground"),bGender);SetVisible(TEXT("IMG_QuestionBackground"),!bGender);SetVisible(TEXT("IMG_NamePlate"),bGender);SetVisible(TEXT("TXT_NameLabel"),bGender);
+    SetVisible(TEXT("IMG_QuestionFrame"),!bGender);SetVisible(TEXT("TXT_ProblemPrompt"),!bGender);SetVisible(TEXT("TXT_Question"),!bGender);
+    if(auto* StepText=Cast<UTextBlock>(Tree->FindWidget(TEXT("TXT_Step"))))
+    {
+        StepText->SetText(bGender?ICFrontendLayout::Text(TEXT("Creation_SexName")):FText::Format(ICFrontendLayout::Text(TEXT("Creation_QuestionStep")),FText::AsNumber(InStep-1)));
+        if(auto* Slot=Cast<UCanvasPanelSlot>(StepText->Slot))Slot->SetPosition(bGender?FVector2D(435,211):FVector2D(315,235));
+    }
+    if(auto* Title=Tree->FindWidget(TEXT("TXT_CreationTitle")))
+        if(auto* Slot=Cast<UCanvasPanelSlot>(Title->Slot))Slot->SetPosition(bGender?FVector2D(425,126):FVector2D(310,154));
+    const TCHAR* GenderImages[]={TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateMale.T_IC_CreateMale"),TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateFemale.T_IC_CreateFemale")};
+    auto* Ribbon=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateOption.T_IC_CreateOption"));
+    for(int32 I=0;I<4;++I)
+    {
+        auto* Button=Cast<UButton>(Tree->FindWidget(FName(*FString::Printf(TEXT("BTN_Choice%d"),I))));if(!Button)continue;
+        if(auto* Slot=Cast<UCanvasPanelSlot>(Button->Slot))
+        {Slot->SetPosition(bGender?FVector2D(600.f+I*380.f,295.f):FVector2D(406.f+(I%2)*590.f,604.f+(I/2)*103.f));Slot->SetSize(bGender?FVector2D(315,410):FVector2D(510,82));}
+        CreationButtonBrush(Button,bGender&&I<2?LoadObject<UTexture2D>(nullptr,GenderImages[I]):Ribbon);
+        if(auto* Caption=Cast<UTextBlock>(Button->GetContent()))
+        {
+            Caption->SetJustification(bGender?ETextJustify::Center:ETextJustify::Left);
+            if(auto* Slot=Cast<UButtonSlot>(Caption->Slot)){Slot->SetVerticalAlignment(bGender?VAlign_Bottom:VAlign_Center);Slot->SetPadding(bGender?FMargin(20,0,20,55):FMargin(48,4,20,4));}
+        }
+        // Option labels already contain their localized number. Keeping those
+        // FText values intact avoids a second number and preserves culture changes.
+        SetVisible(FName(*FString::Printf(TEXT("IMG_ChoiceBadge%d"),I)),false);
+        SetVisible(FName(*FString::Printf(TEXT("TXT_ChoiceNumber%d"),I)),false);
+    }
+    if(auto* Selection=Tree->FindWidget(TEXT("IMG_GenderSelection")))
+    {
+        Selection->SetVisibility(bGender&&Gender>=0&&Gender<2?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
+        if(auto* Slot=Cast<UCanvasPanelSlot>(Selection->Slot))Slot->SetPosition(FVector2D(600.f+Gender*380.f,295.f));
+    }
+}
 void UICCharacterCreateWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
@@ -85,7 +232,7 @@ void UICCharacterCreateWidget::RefreshNameKeyboardVisibility()
     const bool bVisibilityChanged = Keyboard->IsVisible() != bShowKeyboard;
     Keyboard->SetVisibility(bShowKeyboard ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     if (auto* Help = GetWidgetFromName(TEXT("TXT_CreationHelp")))
-        Help->SetVisibility(Step != 0 || bShowKeyboard ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+        Help->SetVisibility(bShowKeyboard ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     if (Step == 0 && IsActivated() && bVisibilityChanged)
         RequestRefreshFocus();
 }
@@ -97,10 +244,11 @@ void UICCharacterCreateWidget::RefreshState()
             Text->SetText(Value);
     };
     // Hide obsolete controls as well if an older preview Blueprint is loaded.
-    for (const auto* Name : {TEXT("TXT_Step"), TEXT("TXT_Detail"), TEXT("BTN_Back")})
+    for (const auto* Name : {TEXT("TXT_Detail"), TEXT("BTN_Back")})
         if (auto* Widget = GetWidgetFromName(Name))
             Widget->SetVisibility(ESlateVisibility::Collapsed);
     SetText(TEXT("TXT_Question"), ICFrontendLayout::Text(*FString::Printf(TEXT("Question%d"), Step + 1)));
+    ApplyStepVisuals(WidgetTree,Step,Flow->Answers.Gender);
     if (NameInput)
     {
         NameInput->SetVisibility(Step == 0 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -112,20 +260,22 @@ void UICCharacterCreateWidget::RefreshState()
         auto* Button = ChoiceButtons[I].Get();
         if (!Button)
             continue;
-        const bool Visible = Step > 0 && Step < 5 && (Step != 1 || I < 2);
+        const bool Visible = Step == 0 ? I < 2 : Step >= 2 && Step < 5;
         Button->SetVisibility(Visible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
         Button->SetIsEnabled(!bStartingNewGame);
+        Button->SetBackgroundColor(FLinearColor::White);
         if (Visible)
             if (auto* Text = Cast<UTextBlock>(Button->GetContent()))
-                Text->SetText(Step == 1 ? ICFrontendLayout::Text(I == 0 ? TEXT("Male") : TEXT("Female"))
+                Text->SetText(Step == 0 ? ICFrontendLayout::Text(I == 0 ? TEXT("Male") : TEXT("Female"))
                                         : Flow->GetOption(Step, I).Label);
     }
     if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_Next"))))
     {
         Button->SetVisibility(Step == 0 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-        Button->SetIsEnabled(Step != 0 || FICCreationAnswers::IsNameValid(Flow->Answers.Name));
+        Button->SetIsEnabled(!bStartingNewGame && FICCreationAnswers::IsNameValid(Flow->Answers.Name)
+            && Flow->Answers.Gender >= 0 && Flow->Answers.Gender < 2);
         if (auto* Text = Cast<UTextBlock>(Button->GetContent()))
-            Text->SetText(ICFrontendLayout::Text(TEXT("SetName")));
+            Text->SetText(ICFrontendLayout::Text(TEXT("Next")));
     }
     SetText(TEXT("TXT_Error"), FText::FromString(Flow->LastError));
     if (auto* Error = GetWidgetFromName(TEXT("TXT_Error")))
@@ -143,15 +293,16 @@ void UICCharacterCreateWidget::NameChanged(const FText& Value)
     Flow->SetAnswers(Draft);
     RefreshKeyboard();
     if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_Next"))))
-        Button->SetIsEnabled(FICCreationAnswers::IsNameValid(Draft.Name));
+        Button->SetIsEnabled(!bStartingNewGame && FICCreationAnswers::IsNameValid(Draft.Name)
+            && Draft.Gender >= 0 && Draft.Gender < 2);
 }
 void UICCharacterCreateWidget::SelectAnswer(int32 Index)
 {
-    if (bStartingNewGame || Step < 1 || Step > 4 || Index < 0 || Index >= (Step == 1 ? 2 : 4))
+    if (bStartingNewGame || Step == 1 || Step < 0 || Step > 4 || Index < 0 || Index >= (Step == 0 ? 2 : 4))
         return;
     auto* Flow = GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>();
     auto Draft = Flow->Answers;
-    if (Step == 1)
+    if (Step == 0)
         Draft.Gender = Index;
     else if (Step == 2)
         Draft.Story = Index;
@@ -160,6 +311,11 @@ void UICCharacterCreateWidget::SelectAnswer(int32 Index)
     else
         Draft.Happiness = Index;
     Flow->SetAnswers(Draft);
+    if (Step == 0)
+    {
+        RefreshState();
+        return;
+    }
     if (Step == 4)
     {
         StartGame();
@@ -197,9 +353,10 @@ void UICCharacterCreateWidget::Next()
 {
     StoreName();
     auto* Flow = GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>();
-    if (Step == 0 && FICCreationAnswers::IsNameValid(Flow->Answers.Name))
+    if (Step == 0 && FICCreationAnswers::IsNameValid(Flow->Answers.Name)
+        && Flow->Answers.Gender >= 0 && Flow->Answers.Gender < 2)
     {
-        Step = 1;
+        Step = 2;
         RefreshState();
         RequestRefreshFocus();
     }
@@ -212,8 +369,17 @@ void UICCharacterCreateWidget::StartGame()
     bStartingNewGame = true;
     RefreshState();
     auto* Controller = Cast<AICPlayerController>(GetOwningPlayer());
-    const bool Started = GetDefault<UICGameFlowSettings>()->bUseScenarioPrologue
-        ? UICPrologueWidget::Show(Controller) != nullptr : Flow->BeginNewGame(Controller);
+    const bool Started = Controller && (GetDefault<UICGameFlowSettings>()->bUseScenarioPrologue
+        ? true : Flow->BeginNewGame(Controller));
+    if (Started && GetDefault<UICGameFlowSettings>()->bUseScenarioPrologue)
+    {
+        // Give Slate time to show the requested loading screen before the existing story begins.
+        Flow->ShowLoadingThen(Controller, FSimpleDelegate::CreateWeakLambda(Controller, [Flow, Controller]
+        {
+            if (!UICPrologueWidget::Show(Controller))
+                Flow->Fail(*ICFrontendLayout::Text(TEXT("Retry")).ToString());
+        }), 1.2f);
+    }
     if (!Started)
     {
         bStartingNewGame = false;
@@ -264,6 +430,10 @@ FReply UICCharacterCreateWidget::NativeOnPreviewKeyDown(const FGeometry& Geometr
 {
     if(bStartingNewGame)return FReply::Handled();
     if(Step!=0)return Super::NativeOnPreviewKeyDown(Geometry,Event);
+    // Gender buttons use normal CommonUI focus/activation, including for gamepads.
+    for (const auto& Choice : ChoiceButtons)
+        if (Choice && (Choice->HasKeyboardFocus() || Choice->HasUserFocus(GetOwningPlayer())))
+            return Super::NativeOnPreviewKeyDown(Geometry, Event);
     if (!Event.GetKey().IsGamepadKey())
     {
         if(Event.GetKey()==EKeys::Enter){if(!Event.IsRepeat())Next();return FReply::Handled();}
@@ -278,6 +448,11 @@ FReply UICCharacterCreateWidget::NativeOnPreviewKeyDown(const FGeometry& Geometr
     if(Key==EKeys::Up||Key==EKeys::W||Key==EKeys::Down||Key==EKeys::S||Key==EKeys::Left||Key==EKeys::A||Key==EKeys::Right||Key==EKeys::D)
     {
         const int32 Delta=Key==EKeys::Up||Key==EKeys::W?-10:Key==EKeys::Down||Key==EKeys::S?10:Key==EKeys::Left||Key==EKeys::A?-1:1;
+        if (KeyboardIndex == 40 && Delta > 0 && ChoiceButtons.IsValidIndex(0) && ChoiceButtons[0])
+        {
+            ChoiceButtons[0]->SetUserFocus(GetOwningPlayer());
+            return FReply::Handled();
+        }
         if(KeyboardIndex==40)KeyboardIndex=Delta<0?39:0;
         else if(Delta==10&&KeyboardIndex>=30)KeyboardIndex=40;
         else KeyboardIndex=(KeyboardIndex+Delta+40)%40;

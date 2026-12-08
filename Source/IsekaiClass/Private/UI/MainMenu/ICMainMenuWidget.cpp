@@ -7,6 +7,7 @@
 #include "Components/TextBlock.h"
 #include "Blueprint/WidgetTree.h"
 #include "Engine/GameInstance.h"
+#include "Engine/Texture2D.h"
 #include "Kismet/KismetSystemLibrary.h"
 void UICMainMenuWidget::NativeOnInitialized()
 {
@@ -31,6 +32,28 @@ void UICMainMenuWidget::FocusStartButton()
 {
     if (StartButton)
         StartButton->SetUserFocus(GetOwningPlayer());
+}
+void UICMainMenuWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
+{
+    Super::NativeTick(Geometry,DeltaSeconds);
+    const TCHAR* Names[]={TEXT("BTN_Continue"),TEXT("BTN_Start"),TEXT("BTN_SaveList")};
+    int32 Focused=INDEX_NONE,Hovered=INDEX_NONE;
+    for(int32 Index=0;Index<UE_ARRAY_COUNT(Names);++Index)
+        if(const auto* B=Cast<UButton>(GetWidgetFromName(Names[Index]));B&&B->GetIsEnabled())
+        {if(B->HasUserFocus(GetOwningPlayer()))Focused=Index;if(B->IsHovered())Hovered=Index;}
+    const int32 Active=Hovered!=INDEX_NONE?Hovered:Focused!=INDEX_NONE?Focused:0;
+    if(VisualSelection==Active)return;
+    VisualSelection=Active;
+    auto* Ribbon=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_TitleRibbon.T_IC_TitleRibbon"));
+    for(int32 Index=0;Index<UE_ARRAY_COUNT(Names);++Index)
+        if(auto* B=Cast<UButton>(GetWidgetFromName(Names[Index])))
+        {
+            auto Style=B->GetStyle();
+            Style.Normal.SetResourceObject(Index==Active?Ribbon:nullptr);
+            Style.Normal.DrawAs=Index==Active&&Ribbon?ESlateBrushDrawType::Image:ESlateBrushDrawType::NoDrawType;
+            Style.Normal.TintColor=FLinearColor::White;B->SetStyle(Style);
+            if(auto* Caption=Cast<UTextBlock>(B->GetContent()))Caption->SetColorAndOpacity(Index==Active?FLinearColor(.025f,.04f,.11f):FLinearColor(.98f,.96f,.91f));
+        }
 }
 UWidget* UICMainMenuWidget::NativeGetDesiredFocusTarget() const
 {

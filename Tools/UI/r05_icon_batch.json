@@ -1,0 +1,12 @@
+{
+  "region": "R05",
+  "category": "gather_output",
+  "status": "generated_not_imported",
+  "items": [
+    {"item_id":"ITM_NEW_CROP_R05_03","name":"유리온실 금빛 멜론","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R05_ITM_NEW_CROP_R05_03.png","texture_name":"T_IC_R05_GoldenMelon"},
+    {"item_id":"ITM_NEW_CROP_R05_04","name":"왕실 한라봉나무","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R05_ITM_NEW_CROP_R05_04.png","texture_name":"T_IC_R05_RoyalHallabong"},
+    {"item_id":"ITM_NEW_CROP_R05_05","name":"유리방 민트","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R05_ITM_NEW_CROP_R05_05.png","texture_name":"T_IC_R05_GlassMint"},
+    {"item_id":"ITM_NEW_R05_G02","name":"담장 금잔화","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R05_ITM_NEW_R05_G02_white.png","texture_name":"T_IC_R05_WallMarigold"},
+    {"item_id":"ITM_NEW_R05_G04","name":"외벽 향초꽃","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R05_ITM_NEW_R05_G04.png","texture_name":"T_IC_R05_WallScentFlower"}
+  ]
+}

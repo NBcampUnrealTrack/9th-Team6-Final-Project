@@ -10,6 +10,17 @@
 #include "Time/ICTimeSubsystem.h"
 #include "Engine/GameInstance.h"
 
+double UICItemUseService::FoodGradePotency(int32 Grade)
+{
+    constexpr double Potency[]={1,1.1,1.2,1.35,1.5};
+    return Potency[FMath::Clamp(Grade,0,4)];
+}
+
+FName UICItemUseService::FoodStatusForGrade(FName Status,int32 Grade)
+{
+    return FName(*(Status.ToString()+FString::Printf(TEXT("_G%d"),FMath::Clamp(Grade,0,4))));
+}
+
 FICItemUseResult UICItemUseService::Prepare(UICInventoryComponent* Inventory,UICDefinitionSubsystem* Definitions,FName ItemID,const FICCharacterState& Target,
     bool bPartyUse)
 {
@@ -62,12 +73,11 @@ FICItemUseResult UICItemUseService::PrepareInternal(UICInventoryComponent* Inven
         const auto* After=Items.Bag.Slots.FindByPredicate([&](const auto& I){return I.InstanceID==Before.InstanceID;});
         if(!After||After->Count<Before.Count){Grade=FMath::Clamp(Before.Grade,0,4);break;}
     }
-    constexpr double Potency[]={1,1.1,1.2,1.35,1.5};
     FICLifeSkillBonuses FoodBonus;
     if(D->bAtlasFood)if(auto* GI=Definitions->GetGameInstance())
         if(auto* State=GI->GetSubsystem<UICWorldStateSubsystem>())
             if(auto* Time=GI->GetSubsystem<UICTimeSubsystem>())FoodBonus=FICLifeSkillBonuses::Resolve(State->ExportState(),Definitions,Time->GetClock().PlaySecond);
-    const double Scale=D->bAtlasFood?Potency[Grade]*FoodBonus.FoodPotency:1;
+    const double Scale=D->bAtlasFood?FoodGradePotency(Grade)*FoodBonus.FoodPotency:1;
     const double RatioScale=D->bAtlasFood?FoodBonus.FoodPotency:1;
     FICCharacterState C=Target;if(Player)C.Equipment.Reset();
     if(D->bAtlasFood)C.Combat.Effects.RemoveAll([](const auto& E){return E.EffectID.ToString().StartsWith(TEXT("STE_ATLAS_MEAL_"));});
@@ -124,7 +134,7 @@ FICItemUseResult UICItemUseService::PrepareInternal(UICInventoryComponent* Inven
     }
     for(FName ID:D->StatusEffectIDs)
     {
-        if(D->bAtlasFood)ID=FName(*(ID.ToString()+FString::Printf(TEXT("_G%d"),Grade)));
+        if(D->bAtlasFood)ID=FoodStatusForGrade(ID,Grade);
         FString Reason;if(!ICCombatSimulation::PrepareItemStatus(C,ID,Definitions,Reason)){R.Field=TEXT("StatusEffectIDs");R.Reason=Reason;return R;}
         if(D->bAtlasFood)if(auto* Effect=C.Combat.Effects.FindByPredicate([ID](const auto& E){return E.EffectID==ID;}))
         {

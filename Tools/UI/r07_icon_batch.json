@@ -1,0 +1,13 @@
+{
+  "region": "R07",
+  "category": "gather_output",
+  "status": "generated_not_imported",
+  "items": [
+    {"item_id":"ITM_NEW_CROP_R07_01","name":"그늘 양배추","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R07_ITM_NEW_CROP_R07_01.png","texture_name":"T_IC_R07_ShadeCabbage"},
+    {"item_id":"ITM_NEW_CROP_R07_02","name":"도토리 외투 밤나무","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R07_ITM_NEW_CROP_R07_02.png","texture_name":"T_IC_R07_Chestnut"},
+    {"item_id":"ITM_NEW_CROP_R07_03","name":"빗물 키위 덩굴","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R07_ITM_NEW_CROP_R07_03.png","texture_name":"T_IC_R07_RainKiwi"},
+    {"item_id":"ITM_NEW_CROP_R07_04","name":"뒤집는 곰취","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R07_ITM_NEW_CROP_R07_04.png","texture_name":"T_IC_R07_Gomchwi"},
+    {"item_id":"ITM_NEW_CROP_R07_05","name":"고목 향우엉","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R07_ITM_NEW_CROP_R07_05.png","texture_name":"T_IC_R07_Burdock"},
+    {"item_id":"ITM_NEW_R07_G03","name":"숲속 산호버섯","source_path":"K:/CLASS/WBP_수채화별빛_전체시안_20261208/UI_텍스처_제작원본/아이콘/R07_ITM_NEW_R07_G03.png","texture_name":"T_IC_R07_CoralFungus"}
+  ]
+}
