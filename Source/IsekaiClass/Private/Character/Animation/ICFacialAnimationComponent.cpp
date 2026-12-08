@@ -262,6 +262,20 @@ void UICFacialAnimationComponent::UpdateSpeech(float DeltaSeconds)
 void UICFacialAnimationComponent::TickComponent(float DeltaSeconds, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
     Super::TickComponent(DeltaSeconds, TickType, ThisTickFunction);
+    if (ThisTickFunction) AdvanceDialogueFace(DeltaSeconds);
+    else UpdateFace(DeltaSeconds);
+}
+
+void UICFacialAnimationComponent::AdvanceDialogueFace(float DeltaSeconds, bool bRefreshMorphTargets)
+{
+    if (LastFaceUpdateFrame == GFrameCounter) return;
+    LastFaceUpdateFrame = GFrameCounter;
+    UpdateFace(DeltaSeconds);
+    if (bRefreshMorphTargets) RefreshRenderedFace();
+}
+
+void UICFacialAnimationComponent::UpdateFace(float DeltaSeconds)
+{
     if (!FaceMesh) return;
     if (BoundMesh.Get() != FaceMesh->GetSkeletalMeshAsset()) { InitializeFace(FaceMesh); return; }
     UpdateVroidFaceLightDirection(*FaceMesh);

@@ -21,7 +21,6 @@ namespace
     constexpr double MaxRoadApproach = 3000.;
     constexpr double MaxGoalBranch = 4500.;
     constexpr double MaxBranchHeight = 450.;
-    constexpr double LocalGuideDistance = 400.;
     constexpr double OffRoadCost = 4.;
     constexpr int32 MaxAttachmentQueries = 8;
     constexpr int32 MaxRouteAttempts = 4;
@@ -225,7 +224,7 @@ namespace
     }
 bool BuildRoadRoute(const TArray<FRoadPoint>& Road, const APawn& Pawn, UNavigationSystemV1* Navigation,
     const ARecastNavMesh* Mesh, const FVector& Start, const FVector& Goal,
-    double DirectLength, double VisibleDistance, TArray<FVector>& Points)
+    double VisibleDistance, TArray<FVector>& Points)
 {
     if (Road.IsEmpty()) return false;
     const TMap<int32, FConnector> Exits = FindConnectors(Pawn, Navigation, Mesh, Road, Goal, MaxGoalBranch, true);
@@ -258,9 +257,7 @@ bool BuildRoadRoute(const TArray<FRoadPoint>& Road, const APawn& Pawn, UNavigati
             }
             const FConnector& Approach = Entrances[Entry];
             const FConnector& Branch = Exits[Exit];
-            const double OffRoadLength = Branch.Length + Approach.Length;
-            if (RoadLength < RoadSampleSpacing || (DirectLength > 0. &&
-                (DirectLength <= OffRoadLength || OffRoadLength + RoadLength > DirectLength * 2.5 + RoadSampleSpacing))) continue;
+            if (RoadLength < RoadSampleSpacing) continue;
 
             TArray<FVector> Route;
             const auto AppendPoint = [&Route](const FVector& Point)
@@ -313,13 +310,12 @@ bool BuildRoadRoute(const TArray<FRoadPoint>& Road, const APawn& Pawn, UNavigati
 }
 
 bool BuildPath(const APawn& Pawn, UNavigationSystemV1* Navigation, const ARecastNavMesh* Mesh,
-    const FVector& Start, const FVector& Goal, double DirectLength, double VisibleDistance, TArray<FVector>& Points)
+    const FVector& Start, const FVector& Goal, double VisibleDistance, TArray<FVector>& Points)
 {
-    if ((DirectLength > 0. && DirectLength <= LocalGuideDistance)
-        || (UGameplayStatics::GetCurrentLevelName(&Pawn) != PlayMap
-            && UGameplayStatics::GetCurrentLevelName(&Pawn) != TEXT("L_NewOpenWorld_WP"))) return false;
+    const FString MapName = UGameplayStatics::GetCurrentLevelName(&Pawn);
+    if (MapName != PlayMap && MapName != TEXT("L_NewOpenWorld_WP")) return false;
     static const TArray<FRoadPoint> Road = ReadRoads();
-    return BuildRoadRoute(Road, Pawn, Navigation, Mesh, Start, Goal, DirectLength, VisibleDistance, Points);
+    return BuildRoadRoute(Road, Pawn, Navigation, Mesh, Start, Goal, VisibleDistance, Points);
 }
 }
 
@@ -348,14 +344,14 @@ bool FICQuestGuideRoadCenterCheck::RunTest(const FString&)
     const TArray<FRoadPoint> Road = {{Start, {1}}, {Corner, {0, 2}}, {Goal, {1}}};
     TArray<FVector> Route;
     TestTrue(TEXT("A surveyed road can guide across collision outside NavMesh bounds"),
-        BuildRoadRoute(Road, *Pawn, nullptr, nullptr, Start, Goal, FVector::Distance(Start, Goal), 5000, Route));
+        BuildRoadRoute(Road, *Pawn, nullptr, nullptr, Start, Goal, 5000, Route));
     TestTrue(TEXT("The pulse follows the road bend instead of the diagonal shortcut"),
         !Route.IsEmpty() && Route.Last().Equals(Goal, 1.) && Route.ContainsByPredicate(
             [&](const FVector& Point) { return Point.Equals(Corner, 1.); }));
     Surface->SetBoxExtent(FVector(600, 600, 25));
     Route.Reset();
     TestFalse(TEXT("Without walkable floor the marked road cannot produce a pulse"),
-        BuildRoadRoute(Road, *Pawn, nullptr, nullptr, Start, Goal, 0, 5000, Route));
+        BuildRoadRoute(Road, *Pawn, nullptr, nullptr, Start, Goal, 5000, Route));
     World->DestroyWorld(false);
     return !HasAnyErrors();
 }

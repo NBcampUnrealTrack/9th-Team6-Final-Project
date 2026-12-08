@@ -24,6 +24,7 @@ public:
     UFUNCTION(BlueprintPure, Category="IC|Face") bool IsFaceReady() const { return bFaceReady; }
     UFUNCTION(BlueprintPure, Category="IC|Face") bool CanAnimateSpeech() const { return bSpeechReady; }
     void ResetFace();
+    void AdvanceDialogueFace(float DeltaSeconds, bool bRefreshMorphTargets = false);
     virtual void TickComponent(float DeltaSeconds, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
@@ -51,6 +52,8 @@ private:
     int32 SpeechIndex = 0;
     float BlinkWait = 0.f, BlinkSeconds = -1.f;
     bool bFaceReady = false, bSpeechReady = false;
+    uint64 LastFaceUpdateFrame = MAX_uint64;
+    void UpdateFace(float DeltaSeconds);
     void SetBlink(float Weight);
     void UpdateBlink(float DeltaSeconds);
     void UpdateSpeech(float DeltaSeconds);

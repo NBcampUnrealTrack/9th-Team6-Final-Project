@@ -1,6 +1,6 @@
 # 대화 표정과 입 모양 설정
 
-2026-11-05 기준. 플레이어 남녀와 NPC 1~11의 기존 얼굴 모프를 사용한다. 다음 대사에 표정을 넣을 때는 `DT_IC_Dialogue`의 대사 노드에서 화자, 표정, 강도를 설정하면 된다.
+플레이어와 NPC의 얼굴 모프를 사용한다. 일반 인사와 퀘스트 대사는 같은 대화창에서 입 모양과 표정을 재생한다. 대사에 감정 표정을 넣을 때는 `DT_IC_Dialogue`의 노드에서 화자, 표정, 강도를 설정한다.
 
 ## 에디터에서 대사 한 줄에 표정 넣기
 
@@ -21,35 +21,33 @@
 
 ## 적용된 예시
 
-첫 메인 퀘스트 **이세계에 온 친구**에서 친구1(NPC 09)을 다시 만나는 장면이다. 행은 `DLG_SCN_R01_001_READY`다.
-
-| 노드 | 화자 | 대사 | 표정 · 강도 |
+| 대화 | 노드 | 화자 | 표정 · 강도 |
 |---|---|---|---|
-| `N001` | `NPC_R01_009` | 야! 여기야! 진짜 너 맞네! | 기쁨 · `0.65` |
-| `N002` | `CHR_PLAYER` | 목소리만 듣고도 알겠더라. 다친 데는 없어? | 가벼운 걱정에 슬픔 사용 · `0.28` |
-| `N003` | `NPC_R01_009` | 없어. 숲에서 좀 헤매긴 했는데, 여관에서 재워 줬어. | 미소 · `0.40` |
+| `DLG_MAIN_005` | `L01` | 친구1 `NPC_R01_009` | 미소 · `0.38` |
+| `DLG_SCN_R01_009_OBJECTIVE` | `N002` | `CHR_PLAYER` | 텍스트에 맞춰 입 모양 재생 |
+| `DLG_SIDE_EPILOGUE_05` | `L02` | 소율 `NPC_R05_223` | 미소 · `0.40` |
 
-`N004`부터는 감정 표정이 기본값이다. [첫 세 줄의 실제 게임 GIF](../../Saved/FirstDialogueExpressions_20261105/FirstDialogue_PlayerSpeech.gif)는 로컬 `Saved`에 있다.
+별도 대사가 없는 NPC는 공통 인사를 하면서 가볍게 미소 짓는다. 기본 표정으로 설정한 줄도 화자가 지정되어 있으면 입 모양이 움직인다.
 
 ## 게임에서 처리하는 흐름
 
 - [ICDialogueRow.h](../../Source/IsekaiClass/Public/Data/Rows/NPC/ICDialogueRow.h)의 `FICDialogueNode`가 `Expression`과 `ExpressionStrength`를 저장한다.
-- [ICNPCDialogueWidget.cpp](../../Source/IsekaiClass/Private/UI/Dialogue/ICNPCDialogueWidget.cpp)의 `TryShowNode`가 대사와 표정 값을 읽어 `SetSpokenLine`으로 넘긴다. 지정된 화자의 입 모양과 표정을 시작하고, 직전 화자의 입 모양을 정리한다.
+- [ICNPCDialogueWidget.cpp](../../Source/IsekaiClass/Private/UI/Dialogue/ICNPCDialogueWidget.cpp)의 `TryShowNode`가 대사와 표정 값을 읽어 `SetSpokenLine`으로 넘긴다. 현재 월드에 로드된 지정 화자의 입 모양과 표정을 시작하고, 직전 화자의 입 모양을 정리한다. 전체 화면 텍스트 연출은 기존 화면 구성으로 표시한다.
 - [ICFacialAnimationComponent.cpp](../../Source/IsekaiClass/Private/Character/Animation/ICFacialAnimationComponent.cpp)는 `Fcl_BRW_*`, `Fcl_EYE_*`, `Fcl_MTH_*`를 부드럽게 섞는다. 대사 글자에서 모음을 읽어 `Fcl_MTH_A/I/U/E/O`를 재생한다. 말할 때는 표정의 입 가중치를 낮추고, 눈을 깜빡일 때는 표정의 눈 가중치를 낮춘다. 대사가 끝나도 현재 줄의 감정은 다음 줄을 누를 때까지 남는다.
 - [ICPlayerControllerDialogueCamera.cpp](../../Source/IsekaiClass/Private/Core/Controller/ICPlayerControllerDialogueCamera.cpp)는 근접 카메라가 켜져 있을 때 `CHR_PLAYER` 줄에서 플레이어를 비추고, NPC 대사로 넘어가면 NPC를 다시 비춘다. 근접 카메라 사용 여부와 거리는 `DT_IC_DialoguePresentation`에서 관리한다. 대화를 닫으면 얼굴 상태와 플레이 카메라가 복구된다.
 
 ## 여러 대사를 한 번에 작업할 때
 
-2026-11-05에 게임이 읽는 에셋을 집계한 결과는 **177개 대화, 540줄**이다. [저장소 CSV](../../Data/NPC/DT_IC_Dialogue.csv)는 당시 **210개 대화, 573줄**로 범위가 달랐다. 일괄 작업은 최신 게임 에셋을 먼저 내보내고 `대화 행 ID + NodeID`로 대상을 찾아 필요한 필드만 병합한다. 전체 CSV를 재임포트하기 전에는 행과 노드 수, `TextKey`, 다음 노드 연결이 맞는지 대조한다.
+2026-12-08 기준 게임 에셋과 [저장소 CSV](../../Data/NPC/DT_IC_Dialogue.csv)는 **997개 대화, 1,359개 노드**다. 일괄 작업은 최신 게임 에셋을 먼저 내보내고 `대화 행 ID + NodeID`로 대상을 찾아 필요한 필드만 병합한다. 전체 CSV를 재임포트하기 전에는 행과 노드 수, `TextKey`, 다음 노드 연결이 맞는지 대조한다.
 
 CSV에서 표정 값은 `Nodes` 안의 구조체에 `Expression=Smile,ExpressionStrength=0.40`처럼 기록한다. 화자 전환까지 의도한 줄에만 `SpeakerNPCID`를 바꾼다. 변경한 데이터와 실제 에셋을 함께 맞춘다.
 
 ## 확인 순서
 
-- 새 게임의 첫 메인 퀘스트에서 친구1과 대화한다. 1줄은 NPC의 기쁨, 2줄은 플레이어의 걱정과 말하는 입 모양, 3줄은 NPC의 미소를 확인한다. 첫 퀘스트를 완료한 세이브는 진행 상황에 따라 다른 대사를 열 수 있으므로 미완료 세이브나 새 게임으로 확인한다.
+- 일반 상호작용에서 공통 인사의 입 모양과 미소를 확인한다. 퀘스트 진행 중에는 위 예시에서 NPC의 미소와 플레이어 대사 차례의 입 모양을 확인한다. 세이브의 퀘스트 상태에 따라 표시되는 대사가 달라진다.
 - 대사를 빠르게 넘기고, 플레이어 대사 도중 `Esc`로 닫아 입 모양이나 표정이 남지 않는지 확인한다. 플레이어를 비추는 줄은 남녀 프리셋으로 한 번씩 확인한다.
 - 표정이 움직이지 않으면 먼저 노드의 화자 ID, `Expression`, `ExpressionStrength`를 확인한다. 모델을 교체했다면 Skeletal Mesh의 Morph Target Previewer에서 해당 눈썹·눈·입 모프가 실제로 움직이는지 확인한다.
-- 얼굴 처리나 카메라 코드를 바꿨다면 에디터 빌드 후 Output Log에서 아래 검사를 실행한다. 첫 퀘스트의 세 줄과 대화 종료는 `IC.Characters.Face.FirstQuestExpressions`가 확인한다.
+- 얼굴 처리나 카메라 코드를 바꿨다면 에디터 빌드 후 Output Log에서 아래 검사를 실행한다. `IC.Characters.Face.FirstQuestExpressions`는 메인 퀘스트의 표정과 목표 대사의 화자 전환을 확인한다.
 
 ```text
 Automation RunTests IC.Characters.Face+IC.UI.DialogueFaceCamera+IC.Runtime.QuestObjectiveDialogue
