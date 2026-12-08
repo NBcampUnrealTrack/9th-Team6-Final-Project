@@ -1,5 +1,6 @@
 #include "UI/Framework/ICLoadingWidget.h"
 #include "UI/Framework/ICFrontendLayout.h"
+#include "Data/Text/ICLocalization.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Blueprint/WidgetTree.h"
@@ -10,7 +11,6 @@
 #include "ContentStreaming.h"
 #include "Camera/PlayerCameraManager.h"
 #include "UObject/UObjectGlobals.h"
-#include "Components/Border.h"
 #include "UI/Framework/ICPrologueWidget.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Player/Character/ICPlayerAppearance.h"
@@ -84,11 +84,12 @@ void UICLoadingWidget::Refresh()
 {
     auto* Flow = GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>();
     const bool Failed = Flow->Phase == EICGameFlowPhase::Failed;
-    if(auto* Background=Cast<UBorder>(GetWidgetFromName(TEXT("Background"))))Background->SetBrushColor(FLinearColor::Black);
-    if(auto* Card=GetWidgetFromName(TEXT("Card")))Card->SetVisibility(ESlateVisibility::Visible);
     if (auto* Text = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Status"))))
-        Text->SetText(Failed ? FText::FromString(Flow->LastError) : ICFrontendLayout::Text(Flow->Phase==EICGameFlowPhase::Loading?TEXT("Loading"):TEXT("Preparing")));
-    if (auto* Spinner = GetWidgetFromName(TEXT("LoadingSpinner")))
+    {
+        Text->SetWrapTextAt(Failed ? 680.f : 0.f);
+        Text->SetText(Failed ? FText::FromString(Flow->LastError) : ICLocalization::Localize(ICFrontendLayout::Text(TEXT("LoadingPleaseWait"))));
+    }
+    if (auto* Spinner = GetWidgetFromName(TEXT("LoadingRingSize")))
         Spinner->SetVisibility(Failed ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
     for (const auto* Name : {TEXT("BTN_Retry"), TEXT("BTN_Title")})
         if (auto* Button = GetWidgetFromName(Name))

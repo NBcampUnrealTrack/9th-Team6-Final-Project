@@ -25,7 +25,7 @@ assert u.MaterialEditingLibrary.connect_material_expressions(subtract, '', multi
 assert u.MaterialEditingLibrary.connect_material_property(multiply, '', u.MaterialProperty.MP_OPACITY)
 u.MaterialEditingLibrary.recompile_material(material)
 assert u.EditorAssetLibrary.save_loaded_asset(material, False)
-for name in ['WBP_MainMenu', 'WBP_Loading', 'WBP_IC_LoadingMovie']:
+for name in ['WBP_MainMenu']:
     bp = u.load_asset('/Game/IsekaiClass/UI/Widget/' + name)
     assert bp and u.ICBlueprintMaintenanceLibrary.set_title_logo_material(bp, material), name
     u.BlueprintEditorLibrary.compile_blueprint(bp)

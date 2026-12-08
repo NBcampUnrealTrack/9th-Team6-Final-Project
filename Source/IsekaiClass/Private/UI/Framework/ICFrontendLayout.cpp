@@ -34,7 +34,6 @@
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/Throbber.h"
-#include "Components/CircularThrobber.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
@@ -107,29 +106,6 @@ static UButton* Button(UWidgetTree* Tree, FName Name, const TCHAR* Key,bool With
     if(WithCaption)Widget->AddChild(Label(Tree, FName(*(Name.ToString() + TEXT("_Text"))), Text(Key)));
     return Widget;
 }
-static UVerticalBox* Card(UWidgetTree* Tree, float Width = 680.f)
-{
-    auto* Background = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Background"));
-    Background->SetBrushColor(FLinearColor(.018f, .026f, .045f, 1.f));
-    Background->SetPadding(FMargin(24));
-    Tree->RootWidget = Background;
-    auto* Safe = Tree->ConstructWidget<USafeZone>(USafeZone::StaticClass(), TEXT("SafeZone"));
-    Background->SetContent(Safe);
-    auto* Scale = Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("FormScale"));
-    Scale->SetStretch(EStretch::ScaleToFit);
-    Scale->SetStretchDirection(EStretchDirection::DownOnly);
-    Safe->SetContent(Scale);
-    auto* Size = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("FormWidth"));
-    Size->SetWidthOverride(Width);
-    Scale->SetContent(Size);
-    auto* Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Card"));
-    Panel->SetBrushColor(FLinearColor(.035f, .048f, .075f));
-    Panel->SetPadding(FMargin(40, 32));
-    Size->SetContent(Panel);
-    auto* Box = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Form"));
-    Panel->SetContent(Box);
-    return Box;
-}
 static void Fill(UOverlay* Parent, UWidget* Child)
 {
     if (Child->IsA<UCanvasPanel>() || Child->IsA<UOverlay>())
@@ -138,6 +114,77 @@ static void Fill(UOverlay* Parent, UWidget* Child)
     Slot->SetHorizontalAlignment(HAlign_Fill);
     Slot->SetVerticalAlignment(VAlign_Fill);
 }
+
+static void BuildLoading(UWidgetTree* Tree, bool bMovie)
+{
+    auto* Background = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Background"));
+    Background->SetBrushColor(FLinearColor::Black);
+    Background->SetPadding(FMargin(0));
+    Tree->RootWidget = Background;
+
+    auto* Scale = Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("LoadingScale"));
+    Scale->SetStretch(EStretch::ScaleToFit);
+    Background->SetContent(Scale);
+    Background->SetHorizontalAlignment(HAlign_Fill);
+    Background->SetVerticalAlignment(VAlign_Fill);
+    auto* Design = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("LoadingDesign"));
+    Design->SetWidthOverride(ICDisplayPolicy::DesignWidth);
+    Design->SetHeightOverride(ICDisplayPolicy::DesignHeight);
+    Scale->SetContent(Design);
+    auto* Canvas = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("LoadingCanvas"));
+    Design->SetContent(Canvas);
+    auto* Art = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("IMG_LoadingArtwork"));
+    Art->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_LoadingWatercolor.T_IC_LoadingWatercolor")));
+    Art->SetVisibility(ESlateVisibility::HitTestInvisible);
+    auto* ArtSlot = Canvas->AddChildToCanvas(Art);
+    ArtSlot->SetAnchors(FAnchors(0, 0, 1, 1));
+    ArtSlot->SetOffsets(FMargin(0));
+
+    auto* Content = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Card"));
+    auto* ContentSlot = Canvas->AddChildToCanvas(Content);
+    ContentSlot->SetAnchors(FAnchors(.503f, .528f));
+    ContentSlot->SetAlignment({.5f, .5f});
+    ContentSlot->SetAutoSize(true);
+
+    auto* Spinner = Tree->ConstructWidget<UICRadialCooldownBar>(UICRadialCooldownBar::StaticClass(), TEXT("LoadingSpinner"));
+    Spinner->Progress = 1.f;
+    Spinner->Thickness = 5.f;
+    Spinner->SweepAngleDegrees = 104.f;
+    Spinner->RotationPeriod = 1.15f;
+    Spinner->TrackColor = FLinearColor(.32f, .26f, .17f);
+    Spinner->FillColor = FLinearColor(1.f, .85f, .61f);
+    auto* SpinnerSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("LoadingRingSize"));
+    SpinnerSize->SetWidthOverride(46);
+    SpinnerSize->SetHeightOverride(46);
+    SpinnerSize->SetContent(Spinner);
+    auto* SpinnerSlot = Content->AddChildToHorizontalBox(SpinnerSize);
+    SpinnerSlot->SetVerticalAlignment(VAlign_Center);
+    SpinnerSlot->SetPadding(FMargin(0, 0, 17, 0));
+
+    auto* Status = Label(Tree, bMovie ? TEXT("TXT_Loading") : TEXT("TXT_Status"), Text(TEXT("LoadingPleaseWait")), 23);
+    Status->SetFont(StoryFont(23));
+    Status->SetColorAndOpacity(FLinearColor(.98f, .91f, .79f));
+    Status->SetJustification(ETextJustify::Center);
+    Status->SetAutoWrapText(false);
+    Status->SetWrapTextAt(0);
+    Content->AddChildToHorizontalBox(Status)->SetVerticalAlignment(VAlign_Center);
+
+    if (!bMovie)
+    {
+        auto* Actions = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("LoadingActions"));
+        auto* ActionSlot = Canvas->AddChildToCanvas(Actions);
+        ActionSlot->SetAnchors(FAnchors(.5f, .63f));
+        ActionSlot->SetAlignment({.5f, 0.f});
+        ActionSlot->SetAutoSize(true);
+        auto* Retry = Button(Tree, TEXT("BTN_Retry"), TEXT("Retry"));
+        Retry->SetVisibility(ESlateVisibility::Collapsed);
+        Row(Actions, Retry);
+        auto* Back = Button(Tree, TEXT("BTN_Title"), TEXT("ToTitle"));
+        Back->SetVisibility(ESlateVisibility::Collapsed);
+        Row(Actions, Back, 0);
+    }
+}
+
 static void Portraits(UWidgetTree* Tree,UVerticalBox* Box,const TCHAR* Prefix,float Width,float Height,float Gap=14)
 {
     auto* Line=Tree->ConstructWidget<UHorizontalBox>();
@@ -304,15 +351,10 @@ void Build(UWidgetTree* Tree, FName Kind)
         for(int32 I=0;I<3;++I){auto* Marker=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),Names[I]);Marker->SetBrushColor(Colors[I]);auto* S=Canvas->AddChildToCanvas(Marker);S->SetAlignment({.5,.5});S->SetSize({22,22});}
         auto* Text=Label(Tree,TEXT("TXT_Label"),FText::GetEmpty(),20);auto* S=Canvas->AddChildToCanvas(Text);S->SetPosition({17,-14});S->SetSize({200,30});return;
     }
-    if(Kind==TEXT("LoadingMovie"))
+    if (Kind == TEXT("LoadingMovie") || Kind == TEXT("Loading"))
     {
-        auto* Black=Tree->ConstructWidget<UBorder>();Black->SetBrushColor(FLinearColor::Black);Tree->RootWidget=Black;
-        auto* Body=Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("MovieBody"));Black->SetContent(Body);Black->SetHorizontalAlignment(HAlign_Center);Black->SetVerticalAlignment(VAlign_Center);
-        Row(Body,Label(Tree,TEXT("TXT_Title"),Text(TEXT("Title")),36),28);
-        auto* Spinner=Tree->ConstructWidget<UCircularThrobber>(UCircularThrobber::StaticClass(),TEXT("LoadingSpinner"));
-        Body->AddChildToVerticalBox(Spinner)->SetHorizontalAlignment(HAlign_Center);
-        auto* Status=Label(Tree,TEXT("TXT_Loading"),Text(TEXT("Loading")),20);Status->SetJustification(ETextJustify::Center);
-        Row(Body,Status,0);return;
+        BuildLoading(Tree, Kind == TEXT("LoadingMovie"));
+        return;
     }
     if(Kind==TEXT("ActionRow"))
     {
@@ -441,22 +483,6 @@ void Build(UWidgetTree* Tree, FName Kind)
                                                                         TEXT("Layer_Modal")));
         Fill(Root, Tree->ConstructWidget<UCommonActivatableWidgetStack>(UCommonActivatableWidgetStack::StaticClass(),
                                                                         TEXT("Layer_Loading")));
-        auto* InputLayer = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("IC_InputHintLayer"));
-        Fill(Root, InputLayer);
-        InputLayer->SetVisibility(ESlateVisibility::Collapsed);
-        auto* Frame = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InputNavigationFrame"));
-        Frame->SetBrushColor(FLinearColor(.025f, .065f, .045f, .94f));
-        Frame->SetPadding(FMargin(16, 8));
-        auto* HintSlot = InputLayer->AddChildToCanvas(Frame);
-        HintSlot->SetAnchors(FAnchors(.5f, 1));
-        HintSlot->SetAlignment({.5f, 1});
-        HintSlot->SetPosition({0, -12});
-        HintSlot->SetSize({1450, 42});
-        auto* Hint = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TXT_InputNavigation"));
-        Hint->SetFont(Font(16));
-        Hint->SetColorAndOpacity(FLinearColor(.88f, .89f, .79f));
-        Hint->SetJustification(ETextJustify::Center);
-        Frame->SetContent(Hint);
         return;
     }
     if (Kind == TEXT("Mainmenu"))
@@ -547,22 +573,5 @@ void Build(UWidgetTree* Tree, FName Kind)
         return;
     }
     if(Kind==TEXT("Questions")) { UICCharacterCreateWidget::BuildLayout(Tree); return; }
-    auto* Box = Card(Tree, 680.f);
-    if (Kind == TEXT("Loading"))
-    {
-        if(auto* Background=Cast<UBorder>(Tree->FindWidget(TEXT("Background"))))Background->SetBrushColor(FLinearColor::Black);
-        if(auto* Panel=Cast<UBorder>(Tree->FindWidget(TEXT("Card"))))Panel->SetBrushColor(FLinearColor::Black);
-        Row(Box, Label(Tree, TEXT("TXT_Title"), Text(TEXT("Title")), 36), 28);
-        auto* Spinner=Tree->ConstructWidget<UCircularThrobber>(UCircularThrobber::StaticClass(), TEXT("LoadingSpinner"));
-        Box->AddChildToVerticalBox(Spinner)->SetHorizontalAlignment(HAlign_Center);
-        auto* Status=Label(Tree, TEXT("TXT_Status"), Text(TEXT("Loading")), 22);
-        Status->SetJustification(ETextJustify::Center);Row(Box, Status, 20);
-        auto* Retry = Button(Tree, TEXT("BTN_Retry"), TEXT("Retry"));
-        Retry->SetVisibility(ESlateVisibility::Collapsed);
-        Row(Box, Retry);
-        auto* Back = Button(Tree, TEXT("BTN_Title"), TEXT("ToTitle"));
-        Back->SetVisibility(ESlateVisibility::Collapsed);
-        Row(Box, Back, 0);
-    }
 }
 }

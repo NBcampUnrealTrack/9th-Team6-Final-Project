@@ -21,7 +21,6 @@
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Rendering/DrawElementTypes.h"
-#include "UI/Gameplay/ICGameplayLayout.h"
 #include "Time/ICTimeSubsystem.h"
 
 AICPlayerController* UICGameplayWidget::GetICPlayerController() const
@@ -33,7 +32,6 @@ AICPlayerController* UICGameplayWidget::GetICPlayerController() const
 void UICGameplayWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
-    ICGameplayLayout::EnsureAdventureHUD(WidgetTree);
     RefreshSkillCooldown();
     SetIsFocusable(true);
     if (auto* Menu = Cast<UICGameMenuWidget>(GetWidgetFromName(TEXT("GameMenu"))))

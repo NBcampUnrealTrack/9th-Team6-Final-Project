@@ -46,6 +46,7 @@ private:
     UFUNCTION() void ChooseKey(int32 Index);
     UPROPERTY(Transient) TObjectPtr<UEditableTextBox> NameInput;
     UPROPERTY(Transient) TArray<TObjectPtr<UButton>> ChoiceButtons;
+    UPROPERTY(Transient) TArray<TObjectPtr<UButton>> GenderButtons;
     void StoreName();
     void StartGame();
     UFUNCTION() void Choice0();

@@ -78,6 +78,8 @@ bool FICCreationRewardCheck::RunTest(const FString& Parameters)
 #if WITH_EDITOR
 #include "Editor.h"
 #include "FileHelpers.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Tests/AutomationEditorCommon.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "UI/MainMenu/ICMainMenuWidget.h"
@@ -97,6 +99,7 @@ bool FICCreationRewardCheck::RunTest(const FString& Parameters)
 #include "Components/CheckBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
+#include "Components/WidgetSwitcher.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Settings/ICSettingsWidget.h"
 #include "UI/Save/ICSaveLoadWidget.h"
@@ -282,6 +285,7 @@ public:
                     GI = PC->GetGameInstance();
                     auto* Continue = Cast<UButton>(Menu->GetWidgetFromName(TEXT("BTN_Continue")));
                     Test->TestTrue(TEXT("Continue stays clickable with no save"), Continue && Continue->GetIsEnabled());
+                    Capture(Client, TEXT("00_Title"));
                     if (!Click(Client, Continue)) return false;
                     Test->TestEqual(TEXT("Continue covers the title before checking files"), PC->Menu, FString(TEXT("Loading")));
                     bRequestedEmptyContinue = true;
@@ -309,7 +313,7 @@ public:
             }
             const TCHAR* Actions[] = {TEXT("BTN_Continue"), TEXT("BTN_Start"), TEXT("BTN_SaveList"),
                                       TEXT("BTN_Settings"), TEXT("BTN_Quit")};
-            const TCHAR* Labels[] = {TEXT("이어하기"), TEXT("게임시작"), TEXT("저장목록"),
+            const TCHAR* Labels[] = {TEXT("이어하기"), TEXT("게임시작"), TEXT("불러오기"),
                                      TEXT("설정"), TEXT("그만하기")};
             float PreviousY = -1.f;
             for (int32 I = 0; I < UE_ARRAY_COUNT(Actions); ++I)
@@ -388,7 +392,20 @@ public:
             if (!Wizard) return false;
             auto* Next = CastChecked<UButton>(Wizard->GetWidgetFromName(TEXT("BTN_Next")));
             Test->TestFalse(TEXT("A name alone cannot advance without choosing a gender"), Next->GetIsEnabled());
-            Wizard->SelectAnswer(1);
+            auto* MaleButton = Cast<UButton>(Wizard->GetWidgetFromName(TEXT("BTN_Gender0")));
+            auto* FemaleButton = Cast<UButton>(Wizard->GetWidgetFromName(TEXT("BTN_Gender1")));
+            if (!Test->TestNotNull(TEXT("Male portrait button"), MaleButton) ||
+                !Test->TestNotNull(TEXT("Female portrait button"), FemaleButton))
+            { Cleanup(); return true; }
+            if (!Click(Client, MaleButton)) return false;
+            auto* Male = Wizard->GetWidgetFromName(TEXT("GenderSelected0"));
+            auto* Female = Wizard->GetWidgetFromName(TEXT("GenderSelected1"));
+            if (!Test->TestNotNull(TEXT("Male selection highlight"), Male) ||
+                !Test->TestNotNull(TEXT("Female selection highlight"), Female))
+            { Cleanup(); return true; }
+            Test->TestTrue(TEXT("Selecting male highlights the male portrait"), Male->IsVisible() && !Female->IsVisible());
+            if (!Click(Client, FemaleButton)) return false;
+            Test->TestTrue(TEXT("Selecting female moves the highlight"), Female->IsVisible() && !Male->IsVisible());
             Test->TestEqual(TEXT("Choosing gender stays on the combined screen"), Wizard->GetStep(), 0);
             Test->TestTrue(TEXT("Name and gender allow starting questions"), Next->GetIsEnabled());
             Capture(Client, TEXT("01_Name"));
@@ -476,6 +493,10 @@ public:
             }
             else
             {
+                auto* Pages = Cast<UWidgetSwitcher>(Wizard->GetWidgetFromName(TEXT("CreationPages")));
+                if (!Test->TestNotNull(TEXT("Character creation has separate pages"), Pages))
+                { Cleanup(); return true; }
+                Test->TestEqual(TEXT("Only the math page is active while answering"), Pages->GetActiveWidgetIndex(), 1);
                 const int32 Answers[] = {0, 1, 1, 3, 0};
                 const int32 Choice = Answers[Question];
                 for (int32 I = 0; I < (Question == 1 ? 2 : 4); ++I)
@@ -744,7 +765,10 @@ private:
     {
         TArray<FColor> Pixels; FIntVector Size;
         if (!FSlateApplication::Get().TakeScreenshot(Client->GetWindow().ToSharedRef(), Pixels, Size)) return;
-        const FString Folder = FPaths::ProjectSavedDir() / TEXT("CreationMenuReview"); IFileManager::Get().MakeDirectory(*Folder, true);
+        FString Folder;
+        if (!FParse::Value(FCommandLine::Get(), TEXT("-ICFrontendCaptureDir="), Folder))
+            Folder = FPaths::ProjectSavedDir() / TEXT("CreationMenuReview");
+        IFileManager::Get().MakeDirectory(*Folder, true);
         for (auto& Pixel : Pixels) Pixel.A = 255;
         TArray64<uint8> PNG; FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Pixels, PNG);
         FFileHelper::SaveArrayToFile(PNG, *(Folder / Name + TEXT(".png")));
