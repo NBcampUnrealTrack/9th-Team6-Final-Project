@@ -10,6 +10,8 @@
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
 #include "Components/ProgressBar.h"
+#include "Components/ScaleBox.h"
+#include "Components/ScaleBoxSlot.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/WidgetSwitcher.h"
@@ -106,10 +108,19 @@ bool Status(UWidgetTree* Tree, bool Player, bool Alternate)
     auto* PortraitBox=Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("PortraitBox"));
     PortraitBox->SetWidthOverride(PortraitWidth);PortraitBox->SetHeightOverride(PortraitHeight);PortraitBox->SetContent(Portrait);
     At(Root,PortraitBox,{0,0},{PortraitWidth,PortraitHeight});
-    auto* Name=Text(Tree,TEXT("TXT_Name"),Player?16:13);
-    Name->SetText(FText::GetEmpty());Name->SetJustification(ETextJustify::Center);
-    Name->SetVisibility(ESlateVisibility::Collapsed);
-    At(Root,Name,{0,Player?170.f:78.f},{PortraitWidth,22});
+    auto* Name = Text(Tree, TEXT("TXT_Name"), Player ? 24 : 20);
+    auto NameFont = Name->GetFont();
+    NameFont.OutlineSettings.OutlineSize = 1;
+    NameFont.OutlineSettings.OutlineColor = FLinearColor(.025f, .035f, .075f);
+    Name->SetFont(NameFont);
+    auto* NameFit = Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("NameFit"));
+    NameFit->SetStretch(EStretch::ScaleToFit);
+    NameFit->SetStretchDirection(EStretchDirection::DownOnly);
+    NameFit->SetVisibility(ESlateVisibility::HitTestInvisible);
+    auto* NameAlignment = CastChecked<UScaleBoxSlot>(NameFit->SetContent(Name));
+    NameAlignment->SetHorizontalAlignment(HAlign_Left);
+    NameAlignment->SetVerticalAlignment(VAlign_Center);
+    At(Root, NameFit, {RailX, Player ? 26.f : 1.f}, {RailWidth, Player ? 30.f : 27.f});
     const FSlateBrush Fill = WatercolorBrush(TEXT("VitalFill"), FBox2D({.023f, .414f}, {.977f, .585f}));
     const FSlateRoundedBoxBrush Track(FLinearColor(.10f, .12f, .22f, .80f), 6,
         FLinearColor(.69f, .70f, .78f, .78f), 1);
@@ -124,7 +135,7 @@ bool Status(UWidgetTree* Tree, bool Player, bool Alternate)
         Value->SetFillColorAndOpacity(Color);Value->SetBorderPadding({2,2});Value->SetPercent(0.f);
         At(Root,Value,Pos,Extent);return Value;
     };
-    const float BarY=Player?100.f:52.f;
+    const float BarY=Player?100.f:63.f;
     CreateBar(TEXT("BAR_HP"),{RailX,BarY},{RailWidth,15},{.90f,.36f,.43f});
     const float SegmentWidth=(RailWidth-4.f)/3.f;
     for(int32 Index=0;Index<3;++Index)
@@ -139,7 +150,7 @@ bool Status(UWidgetTree* Tree, bool Player, bool Alternate)
     EffectsPanel->SetBrushColor(FLinearColor::Transparent);EffectsPanel->SetPadding(FMargin(0));
     auto* Effects=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("StatusEffects"));
     EffectsPanel->SetContent(Effects);
-    auto* EffectsSlot=At(Root,EffectsPanel,{RailX,Player?60.f:14.f},{Player?140.f:108.f,32});EffectsSlot->SetZOrder(20);
+    auto* EffectsSlot=At(Root,EffectsPanel,{RailX,Player?60.f:30.f},{Player?140.f:108.f,32});EffectsSlot->SetZOrder(20);
     auto* Overflow=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("StatusOverflow"));
     Overflow->SetBrush(FSlateRoundedBoxBrush(FLinearColor(.14f,.17f,.31f,.94f), 7.f));Overflow->SetPadding(FMargin(2));Overflow->SetVisibility(ESlateVisibility::Collapsed);
     auto* OverflowText=Text(Tree,TEXT("TXT_StatusOverflow"),11);OverflowText->SetText(FText::FromString(TEXT("+0")));

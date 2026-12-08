@@ -22867,3 +22867,4 @@ Don’t be forced when the big wings come down; avoid and remember the place of 
 힘센 사람도 쉴 때 보상,Reward for the hard man.,厳しい人への報酬。,ST_IC_Definitions
 힘센 사람이 더 먹는 관행 대신 일한 몫과 필요한 몫을 구분하려 한다.,Strong people try to differentiate the part they have worked and the part they need instead of eating more.,強い人々は、彼らが働いた部分と、より多く食べる代わりに必要な部分を区別しようとします。,ST_IC_Dialogue
 힘으로 문제를 끝내려던 버릇을 고치고 함께 해결하는 법을 배우려 한다.,They learn to fix the problem with strength and to solve the problem together.,彼らは力で問題を解決し、問題を一緒に解決することを学びます。,ST_IC_Dialogue
+탈진 · 포만도가 0이라 이동 속도가 감소합니다.,Exhausted · Movement is slower because fullness is 0.,疲労困憊 · 満腹度が0のため、移動速度が低下します。,ST_IC_UI

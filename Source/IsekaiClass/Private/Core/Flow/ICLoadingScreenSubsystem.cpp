@@ -8,22 +8,12 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "MoviePlayer.h"
-#include "Widgets/Layout/SBorder.h"
-#include "Widgets/Layout/SScaleBox.h"
-#include "Widgets/Layout/SBox.h"
-#include "Widgets/SBoxPanel.h"
-#include "Widgets/Text/STextBlock.h"
-#include "Widgets/Images/SThrobber.h"
-#include "Styling/CoreStyle.h"
 #include "Framework/Application/SlateApplication.h"
 #include "UI/Framework/ICFrontendLayout.h"
-#include "UI/Framework/ICDisplayPolicy.h"
-#include "Engine/Font.h"
 
 void UICLoadingScreenSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    FCoreUObjectDelegates::PreLoadMap.AddUObject(this, &ThisClass::BeforeMap);
     FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &ThisClass::AfterMap);
     if (GEngine)
         GEngine->OnTravelFailure().AddUObject(this, &ThisClass::TravelFailed);
@@ -31,7 +21,6 @@ void UICLoadingScreenSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void UICLoadingScreenSubsystem::Deinitialize()
 {
-    FCoreUObjectDelegates::PreLoadMap.RemoveAll(this);
     FCoreUObjectDelegates::PostLoadMapWithWorld.RemoveAll(this);
     if (GEngine)
         GEngine->OnTravelFailure().RemoveAll(this);
@@ -41,24 +30,26 @@ void UICLoadingScreenSubsystem::Deinitialize()
 void UICLoadingScreenSubsystem::Arm()
 {
     bArmed = true;
-}
-
-void UICLoadingScreenSubsystem::BeforeMap(const FString& MapName)
-{
-    if (!bArmed || IsRunningDedicatedServer() || IsRunningCommandlet())
+    if (IsRunningDedicatedServer() || IsRunningCommandlet())
         return;
     if (!FSlateApplication::IsInitialized() || !IsMoviePlayerEnabled() ||
         (GetWorld() && GetWorld()->WorldType == EWorldType::PIE))
         return;
-    FLoadingScreenAttributes Screen;
-    auto* Type=LoadClass<UUserWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_LoadingMovie.WBP_IC_LoadingMovie_C"));
-    if(!ensureMsgf(Type,TEXT("WBP_IC_LoadingMovie is required")))return;
-    // The GameInstance owns the saved WBP throughout map travel.
-    MovieWidget=CreateWidget<UUserWidget>(GetGameInstance(),Type);if(!MovieWidget)return;
+    // Configure this before OpenLevel so the MoviePlayer's PreLoadMap handler can start its Slate thread.
+    auto* Type = LoadClass<UUserWidget>(nullptr, TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_LoadingMovie.WBP_IC_LoadingMovie_C"));
+    if (!ensureMsgf(Type, TEXT("WBP_IC_LoadingMovie is required")))
+        return;
+    MovieWidget = CreateWidget<UUserWidget>(GetGameInstance(), Type);
+    if (!MovieWidget)
+        return;
     if (auto* Status = Cast<UTextBlock>(MovieWidget->GetWidgetFromName(TEXT("TXT_Loading"))))
         Status->SetText(ICLocalization::Localize(ICFrontendLayout::Text(TEXT("LoadingPleaseWait"))));
-    Screen.bAutoCompleteWhenLoadingCompletes=true;Screen.bMoviesAreSkippable=false;Screen.MinimumLoadingScreenDisplayTime=.8f;
-    Screen.WidgetLoadingScreen=MovieWidget->TakeWidget();
+
+    FLoadingScreenAttributes Screen;
+    Screen.bAutoCompleteWhenLoadingCompletes = true;
+    Screen.bMoviesAreSkippable = false;
+    Screen.MinimumLoadingScreenDisplayTime = .8f;
+    Screen.WidgetLoadingScreen = MovieWidget->TakeWidget();
     GetMoviePlayer()->SetupLoadingScreen(Screen);
 }
 

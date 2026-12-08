@@ -1,5 +1,8 @@
 #include "Core/Flow/ICGameFlowSubsystem.h"
+#include "Audio/ICBGMSubsystem.h"
 #include "UI/Framework/ICText.h"
+#include "UI/Framework/ICFrontendLayout.h"
+#include "UI/Framework/ICPrologueWidget.h"
 #include "Quest/ICFinalTrial.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Core/Flow/ICLoadingScreenSubsystem.h"
@@ -8,6 +11,7 @@
 #include "Save/ICSaveSubsystem.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "Engine/AssetManager.h"
 #include "Engine/LocalPlayer.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
@@ -21,6 +25,8 @@ void UICGameFlowSubsystem::CancelPendingTravel()
 void UICGameFlowSubsystem::Deinitialize()
 {
     CancelPendingTravel();
+    PrologueDataLoad.Reset();
+    PrologueWidgetLoad.Reset();
     Super::Deinitialize();
 }
 
@@ -102,6 +108,8 @@ void UICGameFlowSubsystem::BeginQuestions()
     LastError.Empty();
     bPendingNewGame = false;
     Phase = EICGameFlowPhase::Questions;
+    if (GetDefault<UICGameFlowSettings>()->bUseScenarioPrologue)
+        PreparePrologue();
     OnChanged.Broadcast();
 }
 
@@ -158,22 +166,71 @@ bool UICGameFlowSubsystem::BeginNewGame(AICPlayerController* Controller)
 
 void UICGameFlowSubsystem::ShowLoadingThen(AICPlayerController* Controller, FSimpleDelegate Work, float Delay)
 {
+    ShowLoadingThen(Controller, MoveTemp(Work), Delay, {});
+}
+
+void UICGameFlowSubsystem::ShowPrologueAfterLoading(AICPlayerController* Controller)
+{
+    ShowLoadingThen(Controller, FSimpleDelegate::CreateWeakLambda(Controller, [this, Controller]
+    {
+        if (!UICPrologueWidget::Show(Controller))
+            Fail(ICFrontendLayout::Text(TEXT("Retry")).ToString());
+    }), 1.2f, [this] { return PreparePrologue(); });
+}
+
+bool UICGameFlowSubsystem::PreparePrologue()
+{
+    FStreamableManager& Assets = UAssetManager::GetStreamableManager();
+    const auto& WidgetClass = UICPrologueWidget::GetWidgetClass();
+    if (!PrologueWidgetLoad)
+    {
+        PrologueWidgetLoad = Assets.RequestAsyncLoad(TArray<FSoftObjectPath>{
+            WidgetClass.ToSoftObjectPath(),
+            FSoftObjectPath(TEXT("/Game/IsekaiClass/UI/Widget/WBP_Loading.WBP_Loading_C")),
+            FSoftObjectPath(TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_LoadingMovie.WBP_IC_LoadingMovie_C"))});
+    }
+    if (PrologueWidgetLoad && !PrologueWidgetLoad->HasLoadCompleted())
+        return false;
+
+    if (!PrologueDataLoad && WidgetClass.Get())
+    {
+        const auto* Defaults = GetDefault<UICPrologueWidget>(WidgetClass.Get());
+        TArray<FSoftObjectPath> Data;
+        if (!Defaults->ScriptTable.IsNull())
+            Data.Add(Defaults->ScriptTable.ToSoftObjectPath());
+        if (!Defaults->PresentationTable.IsNull())
+            Data.AddUnique(Defaults->PresentationTable.ToSoftObjectPath());
+        if (!Data.IsEmpty())
+            PrologueDataLoad = Assets.RequestAsyncLoad(MoveTemp(Data));
+    }
+    return !PrologueDataLoad || PrologueDataLoad->HasLoadCompleted();
+}
+
+void UICGameFlowSubsystem::ShowLoadingThen(AICPlayerController* Controller, FSimpleDelegate Work, float Delay,
+                                          TFunction<bool()> IsReady)
+{
     CancelPendingTravel();
     LastError.Empty();
     Phase = EICGameFlowPhase::Loading;
     OnChanged.Broadcast();
     Controller->SetMenu(TEXT("Loading"));
 
-    // A synchronous save read or map load must start after Slate can paint the cover.
+    // Give Slate time to paint the cover before doing work or handing off to the next screen.
     const uint64 ShownFrame = GFrameCounter;
+    const double StartAfter = FPlatformTime::Seconds() + Delay;
     PendingTravel = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,
-        [this, Work = MoveTemp(Work), ShownFrame](float)
+        [this, Work = MoveTemp(Work), IsReady = MoveTemp(IsReady), ShownFrame, StartAfter](float)
         {
-            if (GFrameCounter - ShownFrame < 2) return true;
+            if (Phase == EICGameFlowPhase::Loading)
+            {
+                const bool bReady = !IsReady || IsReady();
+                if (!bReady || GFrameCounter - ShownFrame < 2 || FPlatformTime::Seconds() < StartAfter)
+                    return true;
+            }
             PendingTravel.Reset();
             if (Phase == EICGameFlowPhase::Loading) Work.ExecuteIfBound();
             return false;
-        }), Delay);
+        }));
 }
 
 void UICGameFlowSubsystem::BeginInitialization(bool bRetry)
@@ -191,6 +248,14 @@ void UICGameFlowSubsystem::CompleteNewGame()
     Phase = EICGameFlowPhase::Playing;
     LastError.Empty();
     OnChanged.Broadcast();
+}
+
+void UICGameFlowSubsystem::CompleteWorldReveal(AICPlayerController* Controller)
+{
+    Controller->SetMenu(TEXT(""));
+    CompleteNewGame();
+    if (auto* Music = Controller->GetWorld()->GetSubsystem<UICBGMSubsystem>())
+        Music->OnWorldRevealed();
 }
 
 void UICGameFlowSubsystem::Fail(const FString& Reason)

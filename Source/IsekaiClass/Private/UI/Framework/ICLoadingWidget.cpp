@@ -55,8 +55,7 @@ void UICLoadingWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
     if(GFrameCounter-FirstPoseFrame<2||Warmup<.5||
         (Warmup<3.0&&(IsAsyncLoading()||IStreamingManager::Get().GetNumWantingResources()>0)))return;
     if(Flow->bPendingNewGame&&UICPrologueWidget::Show(PC,true))return;
-    Flow->CompleteNewGame();
-    PC->SetMenu(TEXT(""));
+    Flow->CompleteWorldReveal(PC);
 }
 void UICLoadingWidget::NativeOnInitialized()
 {

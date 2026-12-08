@@ -6,8 +6,8 @@
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/PanelWidget.h"
+#include "HAL/PlatformTime.h"
 #include "Rendering/DrawElementTypes.h"
-#include "Types/PaintArgs.h"
 #include "Widgets/SLeafWidget.h"
 
 class SICRadialCooldown : public SLeafWidget
@@ -21,7 +21,7 @@ public:
     FLinearColor Track = FLinearColor::Transparent;
     float RotationPeriod = 0.f;
     virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(UICRadialCooldownBar::Diameter); }
-    virtual int32 OnPaint(const FPaintArgs& Paint, const FGeometry& Geometry, const FSlateRect&,
+    virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
         FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle& Style, bool) const override
     {
         const FVector2D Size=Geometry.GetLocalSize();
@@ -39,8 +39,9 @@ public:
         };
         const bool bDrawTrack = Track.A > 0.f;
         if (bDrawTrack) DrawArc(0.f, 360.f, Track, Layer);
+        // MoviePlayer paints this from its loading thread while the game clock is stopped.
         const float Angle = RotationPeriod > 0.f
-            ? StartAngle + 360.f * float(FMath::Fmod(Paint.GetCurrentTime(), double(RotationPeriod)) / RotationPeriod)
+            ? StartAngle + 360.f * float(FMath::Fmod(FPlatformTime::Seconds(), double(RotationPeriod)) / RotationPeriod)
             : StartAngle;
         const int32 ArcLayer = Layer + int32(bDrawTrack);
         DrawArc(Angle, SweepAngle * Progress, Fill, ArcLayer);

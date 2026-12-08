@@ -3,6 +3,7 @@
 #include "UI/Framework/ICScreenWidget.h"
 #include "ICMainMenuWidget.generated.h"
 class UButton;
+class UMaterialInstanceDynamic;
 UCLASS(Blueprintable)
 class ISEKAICLASS_API UICMainMenuWidget : public UICScreenWidget
 {
@@ -20,8 +21,11 @@ protected:
 
 private:
     UPROPERTY(Transient) TObjectPtr<UButton> StartButton;
+    UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SelectionBrush;
+    UPROPERTY(Transient) TObjectPtr<UWidget> SelectionArrow;
     int32 Selected=0;
     int32 VisualSelection=INDEX_NONE;
+    float BrushElapsed = 0.f;
     UFUNCTION() void Start();
     UFUNCTION() void Continue();
     UFUNCTION() void RefreshContinueAvailability();
@@ -29,6 +33,8 @@ private:
     UFUNCTION() void SaveList();
     UFUNCTION() void Settings();
     UFUNCTION() void Quit();
+    UFUNCTION() void HighlightSettings();
+    UFUNCTION() void RestoreSettings();
     UFUNCTION() void HighlightQuitCorner();
     UFUNCTION() void RestoreQuitCorner();
 };

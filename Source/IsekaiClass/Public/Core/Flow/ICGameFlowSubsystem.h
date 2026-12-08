@@ -7,6 +7,7 @@
 #include "ICGameFlowSubsystem.generated.h"
 
 class AICPlayerController;
+struct FStreamableHandle;
 
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "IsekaiClass Game Flow"))
 class ISEKAICLASS_API UICGameFlowSettings : public UDeveloperSettings
@@ -108,14 +109,20 @@ public:
     UFUNCTION(BlueprintPure) int32 GetStartingJob() const;
     const FICCreationResultRow* FindStartingResult() const;
     void ShowLoadingThen(AICPlayerController* Controller, FSimpleDelegate Work, float Delay = .15f);
+    void ShowPrologueAfterLoading(AICPlayerController* Controller);
     void BeginInitialization(bool bRetry = false);
     void CompleteNewGame();
+    void CompleteWorldReveal(AICPlayerController* Controller);
     void Fail(const FString& Reason);
 
 private:
     UPROPERTY(Transient) TObjectPtr<UDataTable> Options;
     UPROPERTY(Transient) TObjectPtr<UDataTable> Results;
     FTSTicker::FDelegateHandle PendingTravel;
+    TSharedPtr<FStreamableHandle> PrologueWidgetLoad;
+    TSharedPtr<FStreamableHandle> PrologueDataLoad;
     void CancelPendingTravel();
+    bool PreparePrologue();
+    void ShowLoadingThen(AICPlayerController* Controller, FSimpleDelegate Work, float Delay, TFunction<bool()> IsReady);
     UDataTable* GetOptions() const;
 };

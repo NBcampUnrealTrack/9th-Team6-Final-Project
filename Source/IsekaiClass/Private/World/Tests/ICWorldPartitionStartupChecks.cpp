@@ -8,12 +8,14 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Button.h"
-#include "Components/EditableTextBox.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"
 #include "UI/MainMenu/ICMainMenuWidget.h"
 #include "UI/CharacterCreate/ICCharacterCreateWidget.h"
 #include "UI/Framework/ICPrologueWidget.h"
+#include "UI/Gameplay/ICGameplayWidget.h"
+#include "InputMappingContext.h"
+#include "InputKeyEventArgs.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Save/ICSaveSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
@@ -29,12 +31,22 @@
 #include "Engine/GameViewportClient.h"
 #include "UnrealClient.h"
 #include "Misc/FileHelper.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "HAL/FileManager.h"
 #include "ImageUtils.h"
 
 namespace ICWPCheck
 {
-const FString Output=TEXT("K:/CLASS/ProjectWorkBackups/StoryResidentsSkills_20261207/WorldPartition_20261207/Startup");
+FString CaptureDirectory()
+{
+    FString Directory;
+    if (FParse::Value(FCommandLine::Get(), TEXT("-ICWPStartupOutput="), Directory))
+        return Directory;
+    return TEXT("K:/CLASS/ProjectWorkBackups/StoryResidentsSkills_20261207/WorldPartition_20261207/Startup");
+}
+
+const FString Output = CaptureDirectory();
 bool CaptureGameWindow(UWorld* World,const TCHAR* Filename)
 {
     auto* Viewport=World?World->GetGameViewport():nullptr;
@@ -83,8 +95,14 @@ public:
             const int32 Step=Wizard->GetStep();
             if(Step==0)
             {
-                auto* Input=Cast<UEditableTextBox>(Wizard->GetWidgetFromName(TEXT("EDIT_Name")));
-                if(!Input)return false;Input->SetText(FText::FromString(TEXT("월드검증")));Wizard->SelectAnswer(0);Wizard->Next();
+                auto Identity = Flow->Answers;
+                Identity.Name = TEXT("월드검증");
+                Identity.Gender = 0;
+                Flow->SetAnswers(Identity);
+                Wizard->RefreshState();
+                Wizard->Next();
+                if (!Test->TestEqual(TEXT("Initial identity advances to the questions"), Wizard->GetStep(), 2))
+                    return Finish();
             }
             else {const int32 Answers[]={0,0,1,3,0};Wizard->SelectAnswer(Answers[FMath::Clamp(Step,1,4)]);}
             StageAt=Now;
@@ -126,6 +144,31 @@ public:
                 if(It->bPlayerCanSleep && It->OwnerNPCID.IsNone())++HouseBeds;
             Test->TestTrue(TEXT("Player house regenerates its runtime bed"),HouseBeds>0);
             Test->TestTrue(TEXT("Village navigation is available"),NavigationReady);
+            const auto InitialState = PC->GetWorldState()->ExportState();
+            Test->TestTrue(TEXT("New game discovers the village before interacting with the warp stone"),
+                           InitialState.DiscoveredRegionIDs.Contains(TEXT("R01")));
+            Test->TestTrue(TEXT("New game unlocks the village warp"),
+                           InitialState.UnlockedWarps.Contains(TEXT("WRP_ATLAS_R01")));
+            const auto* Keyboard = PC->GetKeyboardInputMapping();
+            const auto HasBinding = [Keyboard, PC](FKey Key, EICInputCommand Command)
+            {
+                if (Keyboard)
+                    for (const auto& Mapping : Keyboard->GetMappings())
+                        if (Mapping.Key == Key && PC->CommandActions.ContainsByPredicate([&](const FICInputCommandBinding& Binding) {
+                            return Binding.Action == Mapping.Action && Binding.Command == Command;
+                        }))
+                            return true;
+                return false;
+            };
+            Test->TestTrue(TEXT("Esc is mapped to the gameplay menu"), HasBinding(EKeys::Escape, EICInputCommand::Menu));
+            Test->TestTrue(TEXT("F10 is mapped to game settings"), HasBinding(EKeys::F10, EICInputCommand::Settings));
+            Test->TestFalse(TEXT("Esc does not map to game settings"), HasBinding(EKeys::Escape, EICInputCommand::Settings));
+            if (PC->Screen)
+                for (int32 Page = 0; Page < 12 && PC->Screen->IsControlGuideVisible(); ++Page)
+                    PC->Screen->AdvanceControlGuide();
+            PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), EKeys::Escape, IE_Pressed, 1.f));
+            Test->TestEqual(TEXT("Gameplay controller routes Esc to the menu"), PC->Menu, FString(TEXT("Pause")));
+            PC->CloseSessionMenu();
             Start=P;Test->TestTrue(TEXT("Capture actual R01 play window"),CaptureGameWindow(World,TEXT("02_R01_Play.png")));Next(4);return false;
         }
         if(Stage==4)
@@ -142,8 +185,11 @@ public:
             for(TActorIterator<AICWarpStone> It(World);It;++It)if(It->AtlasRegionID==Regions[WarpIndex]){Target=*It;break;}
             if(!Test->TestNotNull(TEXT("Distant portal metadata remains available"),Target))return Finish();
             const FName ID=Target->GetEffectiveWarpID();
-            auto Snapshot=PC->GetWorldState()->ExportState();Snapshot.UnlockedWarps.Add(ID);Snapshot.DiscoveredRegionIDs.Add(Regions[WarpIndex]);
-            Test->TestTrue(TEXT("Unlock portal in isolated test state"),PC->GetWorldState()->ApplyWorldProgress(Snapshot));
+            if (Regions[WarpIndex] != TEXT("R01"))
+            {
+                auto Snapshot=PC->GetWorldState()->ExportState();Snapshot.UnlockedWarps.Add(ID);Snapshot.DiscoveredRegionIDs.Add(Regions[WarpIndex]);
+                Test->TestTrue(TEXT("Unlock portal in isolated test state"),PC->GetWorldState()->ApplyWorldProgress(Snapshot));
+            }
             FString Reason;
             const bool Moved=Player->PartyWarp->WarpParty(ID,0,Reason);
             Test->TestTrue(*FString::Printf(TEXT("Destination cells load before warp %s: %s"),*Regions[WarpIndex].ToString(),*Reason),Moved);

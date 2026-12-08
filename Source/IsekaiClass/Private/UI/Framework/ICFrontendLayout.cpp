@@ -15,6 +15,7 @@
 #include "UI/Map/ICAtlasMapView.h"
 #include "UI/Map/ICMapPlayerMarkerShape.h"
 #include "Blueprint/WidgetTree.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
@@ -535,9 +536,11 @@ void Build(UWidgetTree* Tree, FName Kind)
         Notice->SetAutoWrapText(true);
         Place(Notice, {112, 801}, {520, 80});
 
+        constexpr float MenuX = 35.f;
+        constexpr float FirstRowY = 419.f;
         auto* Selection = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("TitleSelection"));
         Selection->SetVisibility(ESlateVisibility::Collapsed);
-        Place(Selection, {83, 559}, {545, 123});
+        Place(Selection, {MenuX, FirstRowY - 61.5f}, {545, 123});
         const auto AddSelectionArt = [Tree, Selection](FName Name, UTexture2D* Art, FVector2D Position, FVector2D Size)
         {
             auto* Layer = Tree->ConstructWidget<UImage>(UImage::StaticClass(), Name);
@@ -546,8 +549,12 @@ void Build(UWidgetTree* Tree, FName Kind)
             auto* Placement = Selection->AddChildToCanvas(Layer);
             Placement->SetPosition(Position);
             Placement->SetSize(Size);
+            return Layer;
         };
-        AddSelectionArt(TEXT("IMG_TitleSelection"), Texture(TEXT("Brush")), {0, 0}, {545, 123});
+        auto* Brush = AddSelectionArt(TEXT("IMG_TitleSelection"), Texture(TEXT("Brush")), {0, 0}, {545, 123});
+        if (auto* Reveal = LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/IsekaiClass/UI/Materials/M_IC_TitleBrushReveal.M_IC_TitleBrushReveal")))
+            Brush->SetBrushFromMaterial(Reveal);
         AddSelectionArt(TEXT("IMG_TitleSelectionArrow"), Texture(TEXT("Arrow")), {31, 43}, {53, 36});
         const auto Action = [Tree, &Place](FName Name, const TCHAR* Key, FVector2D Position, FVector2D Size,
                                            UTexture2D* Face = nullptr)
@@ -564,6 +571,7 @@ void Build(UWidgetTree* Tree, FName Kind)
             Style.NormalPadding = Style.PressedPadding = FMargin(0);
             Control->SetStyle(Style);
             Place(Control, Position, Size);
+            return Control;
         };
         const auto PlaceLabel = [&Image, &Texture](FName Name, const TCHAR* Asset, float X, float CenterY)
         {
@@ -578,21 +586,27 @@ void Build(UWidgetTree* Tree, FName Kind)
         const TCHAR* Assets[] = {TEXT("Continue"), TEXT("NewGame"), TEXT("Load")};
         for (int32 Index = 0; Index < UE_ARRAY_COUNT(Buttons); ++Index)
         {
-            const float Y = 511.f + Index * 108.f;
+            const float Y = FirstRowY + Index * 108.f;
             const FString Name(Buttons[Index]);
             if (Index != 1)
             {
                 auto* Rule = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), FName(*(Name + TEXT("_Rule"))));
                 Rule->SetBrushColor(FLinearColor(.96f, .89f, .81f, .52f));
                 Rule->SetVisibility(ESlateVisibility::HitTestInvisible);
-                Place(Rule, {115,Y+44}, {462, 1});
+                Place(Rule, {MenuX + 32.f, Y + 44.f}, {462, 1});
             }
-            Action(Buttons[Index], Keys[Index], {83,Y-48}, {545,96});
+            Action(Buttons[Index], Keys[Index], {MenuX, Y - 48.f}, {545, 96});
             const FString Caption = FString(Assets[Index]) + TEXT("Label");
-            PlaceLabel(FName(*(Name + TEXT("_Label"))), *Caption, 196.f, Y);
+            PlaceLabel(FName(*(Name + TEXT("_Label"))), *Caption, MenuX + 113.f, Y);
         }
 
-        Action(TEXT("BTN_Settings"), TEXT("Settings"), {1779,38}, {96,96}, Texture(TEXT("SettingsBadge")));
+        auto* Settings = Action(TEXT("BTN_Settings"), TEXT("Settings"), {1779,38}, {96,96}, Texture(TEXT("SettingsBadge")));
+        FButtonStyle SettingsStyle = Settings->GetStyle();
+        FSlateRoundedBoxBrush SettingsHover(NAME_None, FLinearColor::White, 48.f,
+            FLinearColor::FromSRGBColor(FColor(255, 155, 54)), 4.6f);
+        SettingsHover.SetResourceObject(SettingsStyle.Normal.GetResourceObject());
+        SettingsStyle.Hovered = SettingsHover;
+        Settings->SetStyle(SettingsStyle);
         Image(TEXT("BTN_Settings_Icon"), Texture(TEXT("SettingsIcon")), {1796,55}, {62,62});
 
         Image(TEXT("IMG_TitleExitCorner"), Texture(TEXT("ExitCorner")), {1574,803}, {346,276});

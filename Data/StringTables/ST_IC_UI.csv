@@ -121,6 +121,7 @@ FishingReeling,낚싯줄 회수
 FishingRodPreparing,낚싯대를 꺼내는 중
 FishingRodReady,[J] 찌 던지기 · [H] 낚싯대 넣기
 GameSettings,게임 설정
+StatusExhaustion,탈진 · 포만도가 0이라 이동 속도가 감소합니다.
 GrowthDesk_Applied,적용 완료 · {0} {1} → {2}
 GrowthDesk_Apply,성장의 서 적용
 GrowthDesk_BookCount,"{0}

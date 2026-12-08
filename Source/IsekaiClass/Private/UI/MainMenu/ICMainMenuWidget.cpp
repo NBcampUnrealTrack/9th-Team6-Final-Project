@@ -8,11 +8,24 @@
 #include "Components/TextBlock.h"
 #include "Engine/GameInstance.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+namespace
+{
+const FName BrushProgressParameter(TEXT("RevealProgress"));
+constexpr float BrushRevealDuration = .36f;
+constexpr float BrushRevealStart = -.05f;
+constexpr float BrushRevealEnd = 1.1f;
+}
+
 void UICMainMenuWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
 
     SetIsFocusable(true);
+    if (auto* Brush = Cast<UImage>(GetWidgetFromName(TEXT("IMG_TitleSelection"))))
+        SelectionBrush = Brush->GetDynamicMaterial();
+    SelectionArrow = GetWidgetFromName(TEXT("IMG_TitleSelectionArrow"));
     StartButton = Cast<UButton>(GetWidgetFromName(TEXT("BTN_Start")));
     if (StartButton)
         StartButton->OnClicked.AddUniqueDynamic(this, &ThisClass::Start);
@@ -26,7 +39,11 @@ void UICMainMenuWidget::NativeOnInitialized()
     if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_SaveList"))))
         Button->OnClicked.AddUniqueDynamic(this, &ThisClass::SaveList);
     if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_Settings"))))
+    {
         Button->OnClicked.AddUniqueDynamic(this, &ThisClass::Settings);
+        Button->OnHovered.AddUniqueDynamic(this, &ThisClass::HighlightSettings);
+        Button->OnUnhovered.AddUniqueDynamic(this, &ThisClass::RestoreSettings);
+    }
     if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_Quit"))))
     {
         Button->OnClicked.AddUniqueDynamic(this, &ThisClass::Quit);
@@ -66,30 +83,49 @@ void UICMainMenuWidget::FocusDefaultAction()
 void UICMainMenuWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
 {
     Super::NativeTick(Geometry,DeltaSeconds);
-    const TCHAR* Names[]={TEXT("BTN_Continue"),TEXT("BTN_Start"),TEXT("BTN_SaveList")};
-    int32 Focused=INDEX_NONE,Hovered=INDEX_NONE;
-    for(int32 Index=0;Index<UE_ARRAY_COUNT(Names);++Index)
-        if(const auto* B=Cast<UButton>(GetWidgetFromName(Names[Index]));B&&B->GetIsEnabled())
-        {if(B->HasUserFocus(GetOwningPlayer()))Focused=Index;if(B->IsHovered())Hovered=Index;}
-    const auto* ContinueAction = GetWidgetFromName(TEXT("BTN_Continue"));
-    int32 Active = ContinueAction && ContinueAction->GetIsEnabled() ? 0 : 1;
-    if (Focused != INDEX_NONE) Active = Focused;
-    for (const TCHAR* Name : {TEXT("BTN_Settings"), TEXT("BTN_Quit")})
-        if (const auto* Corner = GetWidgetFromName(Name); Corner && (Corner->IsHovered() || Corner->HasUserFocus(GetOwningPlayer())))
-            Active = INDEX_NONE;
-    if (Hovered != INDEX_NONE) Active = Hovered;
-    if (VisualSelection == Active) return;
-    VisualSelection = Active;
-    if (auto* Selection = GetWidgetFromName(TEXT("TitleSelection")))
+    const TCHAR* Names[] = {TEXT("BTN_Continue"), TEXT("BTN_Start"), TEXT("BTN_SaveList")};
+    int32 Active = INDEX_NONE;
+    const UCanvasPanelSlot* ActiveSlot = nullptr;
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(Names); ++Index)
     {
-        Selection->SetVisibility(Active == INDEX_NONE ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-        if (Active != INDEX_NONE)
-            if (auto* Placement = Cast<UCanvasPanelSlot>(Selection->Slot))
-                Placement->SetPosition(FVector2D(83.f, 451.f + Active * 108.f));
+        const auto* Button = GetWidgetFromName(Names[Index]);
+        if (Button && Button->GetIsEnabled() && Button->IsHovered())
+        {
+            Active = Index;
+            ActiveSlot = Cast<UCanvasPanelSlot>(Button->Slot);
+            break;
+        }
     }
-    for(int32 Index=0;Index<UE_ARRAY_COUNT(Names);++Index)
-        if (auto* Rule = GetWidgetFromName(FName(*(FString(Names[Index]) + TEXT("_Rule")))))
-            Rule->SetVisibility(Index == Active ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+    if (VisualSelection != Active)
+    {
+        VisualSelection = Active;
+        BrushElapsed = 0.f;
+        if (SelectionBrush)
+        {
+            SelectionBrush->SetScalarParameterValue(BrushProgressParameter, BrushRevealStart);
+            if (SelectionArrow)
+                SelectionArrow->SetRenderOpacity(0.f);
+        }
+        if (auto* Selection = GetWidgetFromName(TEXT("TitleSelection")))
+        {
+            Selection->SetVisibility(Active == INDEX_NONE ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+            if (ActiveSlot)
+                if (auto* Placement = Cast<UCanvasPanelSlot>(Selection->Slot))
+                    Placement->SetPosition(ActiveSlot->GetPosition() + (ActiveSlot->GetSize() - Placement->GetSize()) * .5);
+        }
+        for (int32 Index = 0; Index < UE_ARRAY_COUNT(Names); ++Index)
+            if (auto* Rule = GetWidgetFromName(FName(*(FString(Names[Index]) + TEXT("_Rule")))))
+                Rule->SetVisibility(Index == Active ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+        return;
+    }
+    if (Active == INDEX_NONE || !SelectionBrush || BrushElapsed >= BrushRevealDuration)
+        return;
+
+    BrushElapsed = FMath::Min(BrushElapsed + DeltaSeconds, BrushRevealDuration);
+    const float Edge = FMath::InterpEaseOut(BrushRevealStart, BrushRevealEnd, BrushElapsed / BrushRevealDuration, 1.6f);
+    SelectionBrush->SetScalarParameterValue(BrushProgressParameter, Edge);
+    if (SelectionArrow)
+        SelectionArrow->SetRenderOpacity(FMath::GetMappedRangeValueClamped(FVector2f(.06f, .18f), FVector2f(0.f, 1.f), Edge));
 }
 UWidget* UICMainMenuWidget::NativeGetDesiredFocusTarget() const
 {
@@ -109,7 +145,7 @@ FReply UICMainMenuWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry,const
     if(Key==EKeys::W||Key==EKeys::Up||Key==EKeys::S||Key==EKeys::Down)
     {
         Selected=(Selected+(Key==EKeys::S||Key==EKeys::Down?1:-1)+Choices.Num())%Choices.Num();
-        Choices[Selected]->SetUserFocus(GetOwningPlayer());return FReply::Handled();
+        return FReply::Handled().SetUserFocus(Choices[Selected]->TakeWidget(), EFocusCause::Navigation);
     }
     if(Key==EKeys::Enter||Key==EKeys::SpaceBar)
     {if(!Event.IsRepeat())Choices[Selected]->OnClicked.Broadcast();return FReply::Handled();}
@@ -149,6 +185,18 @@ void UICMainMenuWidget::SaveList()
 void UICMainMenuWidget::Quit()
 {
     UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
+}
+
+void UICMainMenuWidget::HighlightSettings()
+{
+    if (auto* Icon = Cast<UImage>(GetWidgetFromName(TEXT("BTN_Settings_Icon"))))
+        Icon->SetColorAndOpacity(FLinearColor(1.f, .58f, .23f));
+}
+
+void UICMainMenuWidget::RestoreSettings()
+{
+    if (auto* Icon = Cast<UImage>(GetWidgetFromName(TEXT("BTN_Settings_Icon"))))
+        Icon->SetColorAndOpacity(FLinearColor::White);
 }
 
 void UICMainMenuWidget::HighlightQuitCorner()

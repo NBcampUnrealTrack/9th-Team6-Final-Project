@@ -9,6 +9,7 @@
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
+#include "World/ICAtlasCatalog.h"
 
 bool AICPlayerController::CanSubmitCreation() const
 {
@@ -120,6 +121,11 @@ void AICPlayerController::CreatePlayer()
             return;
         }
         Initial.bPlayerCreated = true;
+        if (const auto* Village = ICAtlas::Region(TEXT("R01")); Village && !Village->WarpID.IsNone())
+        {
+            Initial.UnlockedWarps.Add(Village->WarpID);
+            Initial.DiscoveredRegionIDs.Add(Village->RegionID);
+        }
         Initial.PlayerName = PlayerName.TrimStartAndEnd();
         Initial.Preset = Preset;
         Initial.Job = Job;

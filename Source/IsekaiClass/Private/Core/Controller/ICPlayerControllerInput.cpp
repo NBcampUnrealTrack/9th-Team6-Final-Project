@@ -299,7 +299,9 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
             }
         }
     }
-    C->GetCharacterMovement()->MaxWalkSpeed=ASC->Stat(EICStat::MoveSpeed)*(Survival.IsExhausted()?ExhaustedMoveSpeedMultiplier:1.f)*(C->IsSprinting()?C->SprintSpeedMultiplier:1.f);
+    const float ExhaustionSlow = ASC->HasMatchingGameplayTag(ICTags::Exhausted) ? ExhaustedMoveSpeedMultiplier : 1.f;
+    C->GetCharacterMovement()->MaxWalkSpeed = ASC->Stat(EICStat::MoveSpeed) * ExhaustionSlow *
+        (C->IsSprinting() ? C->SprintSpeedMultiplier : 1.f);
     if(!CanMoveAndLook()||!ASC->CanAcceptMovementInput())
     {
         C->ConsumeMovementInputVector();

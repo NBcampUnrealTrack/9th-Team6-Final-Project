@@ -2,6 +2,8 @@
 #include "UI/Framework/ICWidgetTemplates.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Framework/ICInputPresentation.h"
+#include "UI/Framework/ICText.h"
+#include "Combat/GAS/ICGameplayTags.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Image.h"
@@ -34,7 +36,14 @@ void UICCharacterStatusWidget::NativePreConstruct()
 void UICCharacterStatusWidget::RefreshPresentation()
 {
     if (auto* Name = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Name"))))
-    {Name->SetText(bDowned?FText::Format(NSLOCTEXT("ICStatus","Downed","{0} · 전투불능"),DisplayName):DisplayName);Name->SetColorAndOpacity(bDowned?FLinearColor(.5f,.5f,.5f):FLinearColor(.92f,.94f,.98f));}
+    {
+        const FText Label = bDowned && !DisplayName.IsEmpty()
+            ? FText::Format(ICLocalization::Localize(NSLOCTEXT("ICStatus", "Downed", "{0} · 전투불능")), DisplayName)
+            : DisplayName;
+        Name->SetText(Label);
+        Name->SetColorAndOpacity(bDowned ? FLinearColor(.67f, .69f, .75f) : FLinearColor(.98f, .96f, .9f));
+        Name->SetVisibility(Label.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+    }
     if (auto* Image = Cast<UImage>(GetWidgetFromName(TEXT("IMG_Portrait"))))
     {
         Image->SetBrushFromTexture(Portrait);
@@ -176,6 +185,10 @@ void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& Stat
     FICDefinitionResult Lookup;
     if(!bDowned)
     {
+        // Exhaustion follows SP on load and on recovery, so it never needs a saved timer.
+        if (State.Kind == EICCharacterKind::Player && State.SP <= 0.f)
+            Badges.Add({ICTags::Exhausted.GetTag().GetTagName(), ICText::Get(TEXT("StatusExhaustion")),
+                        ExhaustionIcon.LoadSynchronous(), true});
         for(const auto& Effect:State.Combat.Effects)
             if(Effect.bInfinite||Effect.ExpiresAtPlaySecond>Now)
                 if(const auto* Rule=Definitions->Find<FICStatusEffectRow>(Effect.EffectID,Lookup))
