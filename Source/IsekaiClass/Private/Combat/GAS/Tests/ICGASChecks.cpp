@@ -636,7 +636,10 @@ bool FICEmptyHandCycleCheck::RunTest(const FString&)
     TestTrue(TEXT("Single owned weapon can start put away"),Inventory->ApplySnapshot(OnlySword));
     TestEqual(TEXT("Put-away weapon is not an active family"),F.ASC->GetEquippedWeaponFamily(),EICWeaponFamily::None);
     TestTrue(TEXT("Empty hands have no Q skill"),F.ASC->GetCurrentWeaponSkill().IsNone());
-    TestFalse(TEXT("An owned but put-away weapon cannot attack"),F.ASC->RequestAction(TEXT("Attack"),NAME_None,F.Player).bSuccess);
+    const auto BlockedAttack = F.ASC->RequestAction(TEXT("Attack"), NAME_None, F.Player);
+    TestFalse(TEXT("An owned but put-away weapon cannot attack"), BlockedAttack.bSuccess);
+    TestFalse(TEXT("A missing required weapon does not show a HUD notice"), BlockedAttack.ShouldShowFailureNotice());
+    TestFalse(TEXT("The rejection reason remains available to combat callers"), BlockedAttack.Reason.IsEmpty());
     TestFalse(TEXT("An owned but put-away weapon cannot cast its weapon skill"),F.ASC->RequestAction(TEXT("Skill"),F.SkillID,F.Player).bSuccess);
     TestTrue(TEXT("Own an unequipped bow in the bag"),Inventory->AddItem(TEXT("ITM_INPUT_997"),1,false));
     for(int32 Index=1;Index<OnlySword.Bag.Slots.Num();++Index)

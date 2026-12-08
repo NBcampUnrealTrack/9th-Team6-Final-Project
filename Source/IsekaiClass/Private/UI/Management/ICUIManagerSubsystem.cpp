@@ -144,11 +144,28 @@ bool UICUIManagerSubsystem::OpenScreen(UUserWidget* Widget, bool PauseWorld, int
     RefreshContext();
     return true;
 }
+void UICUIManagerSubsystem::SetScreenPreparingWorld(UUserWidget* Widget, bool bPreparing)
+{
+    if (bPreparing)
+    {
+        if (PreparingWorldScreen.Get() == Widget ||
+            !Screens.ContainsByPredicate([Widget](const FScreen& Screen) { return Screen.Widget.Get() == Widget; }))
+            return;
+        PreparingWorldScreen = Widget;
+    }
+    else
+    {
+        if (PreparingWorldScreen.Get() != Widget) return;
+        PreparingWorldScreen.Reset();
+    }
+    RefreshContext();
+}
 void UICUIManagerSubsystem::CloseScreen(UUserWidget* Widget)
 {
     IC_TRACE_FUNCTION();
 
     Screens.RemoveAll([Widget](const FScreen& S) { return S.Widget == Widget; });
+    if (PreparingWorldScreen.Get() == Widget) PreparingWorldScreen.Reset();
     if (MenuFocus.Get() == Widget)
         MenuFocus.Reset();
     if (Widget)
@@ -180,10 +197,13 @@ void UICUIManagerSubsystem::RefreshContext()
                      : nullptr;
     if (Time)
     {
-        Time->SetPauseRequest(this, TEXT("Menu"), bMenuOpen);
+        const bool bPreparingWorld = PreparingWorldScreen.IsValid();
+        // Partition streaming needs world ticks. Keep the in-game clock stopped under the overlay.
+        Time->SetMenuPaused(bPreparingWorld);
+        Time->SetPauseRequest(this, TEXT("Menu"), bMenuOpen && !bPreparingWorld);
         for (const FScreen& S : Screens)
             if (S.Widget.IsValid())
-                Time->SetPauseRequest(S.Widget.Get(), TEXT("Screen"), S.Pause);
+                Time->SetPauseRequest(S.Widget.Get(), TEXT("Screen"), S.Pause && !bPreparingWorld);
     }
     auto* PC = MenuController.IsValid() ? MenuController.Get() : GetLocalPlayer()->GetPlayerController(GetWorld());
     if (!PC)
@@ -199,11 +219,12 @@ void UICUIManagerSubsystem::RefreshContext()
     const bool HasMenu=IsPointerUIActive();
     const auto* Player = Cast<AICPlayerController>(PC);
     const bool bBuilding = Player && Player->Menu == TEXT("PlayerHouse");
+    const bool bNPCDialogue = Player && Player->Menu == TEXT("Dialogue");
     if (Root)
     {
         // The game menu is part of the HUD widget tree, so expose the layer
         // while a menu is open and restore the player's preference on close.
-        Root->SetHUDVisible(!bBuilding && (bUserHUDVisible || HasMenu));
+        Root->SetHUDVisible(!bBuilding && !bNPCDialogue && (bUserHUDVisible || HasMenu));
     }
     if(auto* Router=GetLocalPlayer()->GetSubsystem<UCommonUIActionRouterBase>();Router&&PC->PlayerInput&&!PC->IsActorBeingDestroyed())
         Router->SetActiveUIInputConfig(FUIInputConfig(HasMenu?ECommonInputMode::All:ECommonInputMode::Game,
@@ -254,6 +275,7 @@ void UICUIManagerSubsystem::CloseAllScreens()
     IC_TRACE_FUNCTION();
     auto Copy = Screens;
     Screens.Reset();
+    PreparingWorldScreen.Reset();
     for (const FScreen& S : Copy)
         if (S.Widget.IsValid())
         {

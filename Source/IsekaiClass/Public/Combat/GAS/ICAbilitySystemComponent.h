@@ -20,6 +20,9 @@ struct FICCombatResult
     UPROPERTY(BlueprintReadOnly) bool bSuccess = false;
     UPROPERTY(BlueprintReadOnly) FString Reason;
     UPROPERTY(BlueprintReadOnly) FGuid ActionID;
+
+    bool bSuppressFailureNotice = false;
+    bool ShouldShowFailureNotice() const { return !bSuccess && !bSuppressFailureNotice; }
 };
 
 USTRUCT(BlueprintType)
@@ -144,7 +147,7 @@ private:
     double LastTickAt = 0;
     void AdvanceAction(double Now);
     void AdvanceSkillMovement(double Now);
-    bool ValidateAction(FString& Reason) const;
+    bool ValidateAction(FICCombatResult& Result) const;
     bool CommitFirstEffect();
     bool EmitHit(int32 Index,bool ContinueTrace=false);
     void AdvanceEffects(double Now);

@@ -7,22 +7,35 @@
 #include "Widgets/SWindow.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/Button.h"
+#include "Components/PanelWidget.h"
+#include "Components/TextBlock.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"
 #include "UI/MainMenu/ICMainMenuWidget.h"
 #include "UI/CharacterCreate/ICCharacterCreateWidget.h"
 #include "UI/Framework/ICPrologueWidget.h"
 #include "UI/Gameplay/ICGameplayWidget.h"
+#include "UI/Gameplay/ICGameMenuWidget.h"
+#include "UI/Gameplay/ICHungerBubble.h"
+#include "UI/Map/ICMapTextureImage.h"
+#include "UI/Map/ICMapWidget.h"
+#include "UI/Settings/ICSettingsWidget.h"
+#include "UI/Settings/ICUnstuckWidget.h"
 #include "InputMappingContext.h"
 #include "InputKeyEventArgs.h"
 #include "UI/Dialogue/ICDialogueEntryWidget.h"
 #include "UI/Dialogue/ICNPCDialogueWidget.h"
+#include "UI/Dialogue/ICNPCGiftWidget.h"
 #include "Character/Animation/ICFacialAnimationComponent.h"
 #include "Components/VerticalBox.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Player/Character/ICPlayerCharacter.h"
+#include "Combat/GAS/ICAbilitySystemComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Life/World/ICLifeActor.h"
 #include "Save/ICSaveSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "World/Warp/ICWarpStone.h"
@@ -53,27 +66,44 @@ FString CaptureDirectory()
 }
 
 const FString Output = CaptureDirectory();
-bool CaptureGameWindow(UWorld* World,const TCHAR* Filename)
+struct FGameFrame
+{
+    TArray<FColor> Pixels;
+    FIntVector Size;
+    double At = 0.0;
+    float Angle = 0.0f;
+};
+bool ReadGameWindow(UWorld* World, FGameFrame& Frame)
 {
     auto* Viewport=World?World->GetGameViewport():nullptr;
     const auto Window=Viewport?Viewport->GetWindow():TSharedPtr<SWindow>();
-    if(!Window.IsValid())return false;
-    TArray<FColor> Pixels;FIntVector Size;
-    if(!FSlateApplication::Get().TakeScreenshot(Window.ToSharedRef(),Pixels,Size))return false;
+    return Window.IsValid() && FSlateApplication::Get().TakeScreenshot(Window.ToSharedRef(), Frame.Pixels, Frame.Size);
+}
+bool WriteGameFrame(const FGameFrame& Frame, const FString& Filename)
+{
     TArray64<uint8> PNG;
-    FImageUtils::PNGCompressImageArray(Size.X,Size.Y,Pixels,PNG);
+    FImageUtils::PNGCompressImageArray(Frame.Size.X, Frame.Size.Y, Frame.Pixels, PNG);
     IFileManager::Get().MakeDirectory(*Output,true);
     return FFileHelper::SaveArrayToFile(PNG,*(Output/Filename));
+}
+bool CaptureGameWindow(UWorld* World,const TCHAR* Filename)
+{
+    FGameFrame Frame;
+    return ReadGameWindow(World, Frame) && WriteGameFrame(Frame, Filename);
 }
 class FRun final : public IAutomationLatentCommand
 {
 public:
     explicit FRun(FAutomationTestBase* InTest, bool bInFirstQuestOnly = false)
-        : Test(InTest), Started(FPlatformTime::Seconds()), bFirstQuestOnly(bInFirstQuestOnly) {}
+        : Test(InTest), Started(FPlatformTime::Seconds()), bFirstQuestOnly(bInFirstQuestOnly),
+          bSessionOnly(FParse::Param(FCommandLine::Get(), TEXT("ICWPSessionOnly"))),
+          bMinimapOnly(FParse::Param(FCommandLine::Get(), TEXT("ICWPMinimapOnly"))),
+          bHungerOnly(FParse::Param(FCommandLine::Get(), TEXT("ICWPHungerOnly"))),
+          bHungerFemale(FParse::Param(FCommandLine::Get(), TEXT("ICWPHungerFemale"))) {}
     bool Update() override
     {
         const double Now=FPlatformTime::Seconds();
-        const double Timeout = bFirstQuestOnly ? 180.0 : 1200.0;
+        const double Timeout = bFirstQuestOnly || bMinimapOnly || bHungerOnly ? 180.0 : 1200.0;
         if (Now - Started > Timeout)
         {
             Test->AddError(FString::Printf(TEXT("WP startup/streaming checks timed out at stage %d"), Stage));
@@ -92,15 +122,15 @@ public:
             {
                 auto* Menu=Cast<UICMainMenuWidget>(W);if(!Menu||!Menu->IsActivated())continue;
                 auto* Button=Cast<UButton>(Menu->GetWidgetFromName(TEXT("BTN_Start")));if(!Button)return false;
-                if(!bFirstQuestOnly&&!bCapturedTitle){Test->TestTrue(TEXT("Capture actual title window"),CaptureGameWindow(World,TEXT("01_Title.png")));bCapturedTitle=true;return false;}
+                if(!bFirstQuestOnly&&!bHungerOnly&&!bCapturedTitle){Test->TestTrue(TEXT("Capture actual title window"),CaptureGameWindow(World,TEXT("01_Title.png")));bCapturedTitle=true;return false;}
                 Test->TestNull(TEXT("L_Title starts with menu and no pawn"),PC->GetPawn());
                 Test->TestTrue(TEXT("Isolate test saves"),PC->GetSaves()->ConfigureServices(PC->GetWorldState(),PC->GetTime(),TEXT("IC_Test_WP_")+FGuid::NewGuid().ToString(EGuidFormats::Digits)));
-                if (bFirstQuestOnly)
+                if (bFirstQuestOnly || bHungerOnly)
                 {
                     Flow->BeginQuestions();
                     FICCreationAnswers Draft;
-                    Draft.Name = TEXT("QuestTest");
-                    Draft.Gender = 0;
+                    Draft.Name = bHungerOnly ? TEXT("이세계클래스") : TEXT("QuestTest");
+                    Draft.Gender = bHungerOnly && bHungerFemale ? 1 : 0;
                     Draft.Story = 1;
                     Draft.Music = 3;
                     Draft.Happiness = 0;
@@ -153,6 +183,27 @@ public:
         {
             if (bFirstQuestOnly)
                 return CheckFirstQuest(World, PC, Player, Partition, Now);
+            if (bHungerOnly)
+                return CheckHungerBubble(World, PC, Player, Now);
+            if (bMinimapOnly)
+            {
+                if (Now - StageAt < 2.0) return false;
+                auto* Map = PC->Screen ? Cast<UICMapWidget>(PC->Screen->GetWidgetFromName(TEXT("HUD_Minimap"))) : nullptr;
+                auto* Image = Map ? Cast<UICMapTextureImage>(Map->GetWidgetFromName(TEXT("IMG_Map"))) : nullptr;
+                if (!Test->TestNotNull(TEXT("Actual minimap renders in the village"), Image)) return Finish();
+                Test->TestEqual(TEXT("The minimap identifies the village"), Map->GetMinimapRegion(), FName(TEXT("R01")));
+                const auto& View = Image->GetMinimapView();
+                Test->TestTrue(TEXT("The village's placed portal supplies a direction on the live HUD"), View && View->PortalDirection);
+                Test->TestTrue(TEXT("Capture gameplay HUD in the village"), CaptureGameWindow(World, TEXT("02_R01_Play.png")));
+                return Finish();
+            }
+            if (bSessionOnly)
+            {
+                Test->TestEqual(TEXT("New game uses 300 base SP"), Player->GetICAbilitySystem()->Capture().MaxSP, 300.f);
+                WarpIndex = 3;
+                Next(5);
+                return false;
+            }
             if(Now-StageAt<10||!Partition||!Partition->IsAllStreamingCompleted())return false;
             FNavLocation Projected;auto* Nav=FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
             const bool NavigationReady=Nav&&Nav->ProjectPointToNavigation(Player->GetActorLocation(),Projected,FVector(500,500,500));
@@ -162,6 +213,7 @@ public:
             const FVector P=Player->GetActorLocation();
             Test->TestTrue(TEXT("Player spawns in R01 instead of origin"),FVector::Dist2D(P,FVector(-47033,624358,0))<2000);
             Test->TestFalse(TEXT("Player is alive"),PC->IsDead());
+            Test->TestEqual(TEXT("New game uses 300 base SP"), Player->GetICAbilitySystem()->Capture().MaxSP, 300.f);
             FHitResult Hit;FCollisionQueryParams Q;Q.AddIgnoredActor(Player);
             Test->TestTrue(TEXT("Ground collision is active beneath the player"),World->LineTraceSingleByChannel(Hit,P,P-FVector(0,0,450),ECC_Visibility,Q));
             Test->TestTrue(TEXT("Player is supported on ground"),Player->GetCharacterMovement()->IsMovingOnGround());
@@ -226,12 +278,15 @@ public:
         }
         if(Stage==6)
         {
-            if(Now-StageAt<5||!Partition||!Partition->IsAllStreamingCompleted())return false;
+            if(Now-StageAt<(bSessionOnly?2.0:5.0)||!Partition||!Partition->IsAllStreamingCompleted())return false;
             FHitResult Hit;FCollisionQueryParams Q;Q.AddIgnoredActor(Player);const FVector P=Player->GetActorLocation();
             FNavLocation Projected;auto* Nav=FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
             const bool NavigationReady=Nav&&Nav->ProjectPointToNavigation(P,Projected,FVector(500,500,500));
-            if(!NavigationReady&&Now-StageAt<60)return false;
-            Test->TestTrue(*FString::Printf(TEXT("Warp destination %d has streamed navigation"),WarpIndex),NavigationReady);
+            if(!bSessionOnly)
+            {
+                if(!NavigationReady&&Now-StageAt<60)return false;
+                Test->TestTrue(*FString::Printf(TEXT("Warp destination %d has streamed navigation"),WarpIndex),NavigationReady);
+            }
             Test->TestTrue(TEXT("Distant warp retains ground collision"),World->LineTraceSingleByChannel(Hit,P,P-FVector(0,0,450),ECC_Visibility,Q));
             Test->TestFalse(TEXT("Distant warp does not kill the player"),PC->IsDead());
             if(WarpIndex==0)
@@ -243,8 +298,31 @@ public:
             }
             if(++WarpIndex<4){Next(5);return false;}
             SavedPosition=P;
+            SavedGold=PC->GetWorldState()->ExportState().Gold;
             if(!Test->TestTrue(TEXT("Save at distant R16 destination"),PC->GetSaves()->SaveSlotSynchronously(1)))return Finish();
-            Flow->ReturnToTitle(PC);Next(7);return false;
+            PC->SetMenu(TEXT("MenuSettings"));
+            Next(12);
+            return false;
+        }
+        if (Stage == 12)
+        {
+            auto* Menu = PC->Screen ? Cast<UICGameMenuWidget>(PC->Screen->GetWidgetFromName(TEXT("GameMenu"))) : nullptr;
+            auto* Title = Menu ? Cast<UButton>(Menu->GetWidgetFromName(TEXT("BTN_ReturnToTitle"))) : nullptr;
+            auto* Quit = Menu ? Menu->GetWidgetFromName(TEXT("BTN_Quit")) : nullptr;
+            auto* Actions = Menu ? Cast<UPanelWidget>(Menu->GetWidgetFromName(TEXT("MenuActions"))) : nullptr;
+            if (!Test->TestNotNull(TEXT("The settings menu has the title-screen button"), Title) || !Actions || !Quit) return Finish();
+            Test->TestTrue(TEXT("The title-screen action is directly above quit"),
+                Actions->GetChildIndex(Title->GetParent()) + 1 == Actions->GetChildIndex(Quit->GetParent()));
+            auto* Caption = Cast<UTextBlock>(Title->GetContent());
+            Test->TestTrue(TEXT("The title-screen action has a localized caption"), Caption && !Caption->GetText().IsEmpty());
+            Test->TestTrue(TEXT("Capture the settings page with the title-screen action"), CaptureGameWindow(World, TEXT("04_Title_Button.png")));
+            Menu->SelectTab(TEXT("Settings"));
+            for (int32 Index = 0; Index < 4; ++Index) Menu->HandleMenuKey(EKeys::Gamepad_DPad_Down);
+            Test->TestEqual(TEXT("Gamepad navigation highlights the title-screen action"), Menu->SettingsActionIndex, 4);
+            Menu->HandleMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            if (!Test->TestEqual(TEXT("Using the settings action enters the title flow"), Flow->Phase, EICGameFlowPhase::Title)) return Finish();
+            Next(7);
+            return false;
         }
         if(Stage==8)
         {
@@ -259,6 +337,59 @@ public:
             if(Now-StageAt<5)return false;
             Test->TestFalse(TEXT("Restored player remains alive"),PC->IsDead());
             Test->TestTrue(TEXT("Capture actual continued play window"),CaptureGameWindow(World,TEXT("03_R16_Continue.png")));
+            PC->SetGold(SavedGold + 42);
+            PC->OpenLoadMenu();
+            PC->SelectSessionSlot(1);
+            PC->RequestLoadPlayer();
+            Test->TestEqual(TEXT("Reloading the active slot prompts for confirmation"), PC->Menu, FString(TEXT("Confirm")));
+            PC->ConfirmModal(true);
+            Test->TestEqual(TEXT("Refreshing the active slot shows the loading cover"), PC->Menu, FString(TEXT("Loading")));
+            Next(10);
+            return false;
+        }
+        if (Stage == 10)
+        {
+            if (Now - StageAt > 55.0)
+            {
+                Test->AddError(TEXT("Reloading the active slot did not return to gameplay"));
+                return Finish();
+            }
+            if (Flow->Phase != EICGameFlowPhase::Playing || !PC->Menu.IsEmpty()) return false;
+            Test->TestEqual(TEXT("Reloading the active slot restores saved gold"), PC->GetWorldState()->ExportState().Gold, SavedGold);
+            Test->TestTrue(TEXT("Reloading the active slot restores the far position"), FVector::Dist(Player->GetActorLocation(), SavedPosition) < 150);
+            PC->SetMenu(TEXT("Settings"));
+            auto* Settings = PC->SettingsScreen.Get();
+            auto* Button = Settings ? Cast<UButton>(Settings->GetWidgetFromName(TEXT("BTN_Unstuck"))) : nullptr;
+            if (!Test->TestNotNull(TEXT("Settings has a recovery button in the distant region"), Button)) return Finish();
+            Button->OnClicked.Broadcast();
+            Next(11);
+            return false;
+        }
+        if (Stage == 11)
+        {
+            if (Now - StageAt > 43.0)
+            {
+                Test->AddError(TEXT("The recovery countdown did not return to gameplay"));
+                return Finish();
+            }
+            if (!PC->Menu.IsEmpty())
+            {
+                TArray<UUserWidget*> Widgets;
+                UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UICUnstuckWidget::StaticClass(), false);
+                for (auto* Widget : Widgets)
+                    if (auto* Cover = Widget->GetWidgetFromName(TEXT("UnstuckLoading")); Widget->GetParent() && Cover && Cover->IsVisible())
+                    {
+                        if (UnstuckCoverAt <= 0.0) UnstuckCoverAt = Now;
+                        else if (!bCapturedUnstuckCover && Now - UnstuckCoverAt >= .1)
+                            bCapturedUnstuckCover = CaptureGameWindow(World, TEXT("05_Unstuck_Loading.png"));
+                    }
+                return false;
+            }
+            FVector Home;
+            Test->TestTrue(TEXT("The recovery loading cover was rendered before returning to gameplay"), bCapturedUnstuckCover);
+            Test->TestTrue(TEXT("Recovery arrives at the village home anchor"),
+                Player->PartyWarp->GetHomeRecoveryLocation(Home) && FVector::Dist2D(Player->GetActorLocation(), Home) < 100);
+            Test->TestEqual(TEXT("Recovery preserves the saved gold"), PC->GetWorldState()->ExportState().Gold, SavedGold);
             return Finish();
         }
         return false;
@@ -269,6 +400,7 @@ private:
     {
         const FName First(TEXT("QST_MAIN_001"));
         const FName Second(TEXT("QST_MAIN_002"));
+        if (bFinishedFirstDialogue) return CheckDialogueOptions(World, PC, Player, Now);
         if (!bOpenedFirstDialogue)
         {
             if (Now - StageAt < 3 || !Partition || !Partition->IsAllStreamingCompleted()) return false;
@@ -326,26 +458,190 @@ private:
         Test->TestTrue(TEXT("Helmon's mouth morph moves while the line is open"), bMouthMoved);
         Test->TestTrue(TEXT("The authored worried expression reaches the live mesh"), bExpressionMoved);
         const auto Open = PC->GetWorldState()->ExportState();
+        Test->TestTrue(TEXT("Capture the quest conversation"), CaptureGameWindow(World, TEXT("01_Quest_Dialogue.png")));
         Test->TestFalse(TEXT("An open dialogue does not complete the first quest"), Open.Quests.FindRef(First).bCompleted);
         Test->TestFalse(TEXT("An open dialogue does not accept the second quest"), Open.Quests.FindRef(Second).bAccepted);
         auto* Dialogue = PC->DialogueScreen.Get();
         auto* Entries = Dialogue ? Cast<UVerticalBox>(Dialogue->GetWidgetFromName(TEXT("Entries"))) : nullptr;
         auto* NextEntry = Entries && Entries->GetChildrenCount() == 1
             ? Cast<UICDialogueEntryWidget>(Entries->GetChildAt(0)) : nullptr;
-        if (!Test->TestNotNull(TEXT("The single-line objective has one advance button"), NextEntry)) return true;
-        Test->TestEqual(TEXT("The button advances to options instead of accepting a quest"),
-            NextEntry->GetEntryID(), FName(TEXT("IC.Dialogue.Options")));
+        const FName NextLine(TEXT("IC.Dialogue.Next"));
+        int32 IntermediatePages = 0;
+        while (NextEntry && NextEntry->GetEntryID() == NextLine && IntermediatePages < 20)
+        {
+            NextEntry->ActivateEntry();
+            ++IntermediatePages;
+            const auto DuringReunion = PC->GetWorldState()->ExportState();
+            Test->TestFalse(TEXT("An intermediate reunion line does not complete the objective"),
+                DuringReunion.Quests.FindRef(First).bCompleted);
+            NextEntry = Entries->GetChildrenCount() == 1 ? Cast<UICDialogueEntryWidget>(Entries->GetChildAt(0)) : nullptr;
+        }
+        Test->TestTrue(TEXT("The reunion contains multiple lines"), IntermediatePages > 0);
+        if (!Test->TestNotNull(TEXT("The final reunion line has one advance button"), NextEntry)) return true;
+        Test->TestEqual(TEXT("The final line advances to options"), NextEntry->GetEntryID(), FName(TEXT("IC.Dialogue.Options")));
         NextEntry->ActivateEntry();
         const auto Advanced = PC->GetWorldState()->ExportState();
-        Test->TestTrue(TEXT("Advancing the line completes the first quest"), Advanced.Quests.FindRef(First).bCompleted);
+        Test->TestTrue(TEXT("Finishing the reunion completes the first quest"), Advanced.Quests.FindRef(First).bCompleted);
         Test->TestTrue(TEXT("Completing the first quest auto-accepts the second"), Advanced.Quests.FindRef(Second).bAccepted);
+        bFinishedFirstDialogue = true;
+        StageAt = Now;
+        return false;
+    }
+    bool CheckDialogueOptions(UWorld* World, AICPlayerController* PC, AICPlayerCharacter* Player, double Now)
+    {
+        if (Now - StageAt < .4) return false;
+        auto* Dialogue = PC->DialogueScreen.Get();
+        auto* Entries = Dialogue ? Cast<UVerticalBox>(Dialogue->GetWidgetFromName(TEXT("Entries"))) : nullptr;
+        if (!Test->TestNotNull(TEXT("Dialogue actions are on screen"), Entries)) return true;
+        const int32 Count = Entries->GetChildrenCount();
+        auto* Gift = Cast<UICDialogueEntryWidget>(Entries->GetChildAt(Count - 2));
+        auto* Close = Cast<UICDialogueEntryWidget>(Entries->GetChildAt(Count - 1));
+        if (!Test->TestNotNull(TEXT("The gift action is visible"), Gift) || !Test->TestNotNull(TEXT("The close action is visible"), Close)) return true;
+        Test->TestEqual(TEXT("Gift is directly before close"), Gift->GetEntryID(), FName(TEXT("IC.Dialogue.Gift")));
+        Test->TestEqual(TEXT("Close is last"), Close->GetEntryID(), FName(TEXT("IC.Dialogue.Close")));
+        if (!bOpenedOrdinaryDialogue)
+        {
+            Test->TestTrue(TEXT("Capture options after the last quest line"), CaptureGameWindow(World, TEXT("02_Quest_Dialogue_Options.png")));
+            Close->ActivateEntry();
+            Test->TestTrue(TEXT("Close returns to gameplay"), PC->Menu.IsEmpty());
+            AICNPCBase* Resident = nullptr;
+            for (TActorIterator<AICNPCBase> It(World); It; ++It)
+                if (It->GetCharacterID() == TEXT("NPC_R01_002")) { Resident = *It; break; }
+            if (!Test->TestNotNull(TEXT("A resident without an actionable quest is available"), Resident)) return true;
+            const FVector Position = Resident->GetActorLocation() + FVector(150, 0, 0);
+            Player->SetActorLocation(Position, false, nullptr, ETeleportType::TeleportPhysics);
+            PC->SetControlRotation((Resident->GetActorLocation() - Position).Rotation());
+            FScriptDelegate OpenDialogue;
+            OpenDialogue.BindUFunction(PC, TEXT("HandleNPCInteractionStarted"));
+            Resident->OnInteractionStarted.AddUnique(OpenDialogue);
+            const bool bInteracted = Resident->TryInteract(PC);
+            Resident->OnInteractionStarted.Remove(OpenDialogue);
+            if (!Test->TestTrue(TEXT("Open a regular NPC conversation"), bInteracted)) return true;
+            bOpenedOrdinaryDialogue = true;
+            StageAt = Now;
+            return false;
+        }
+        Test->TestEqual(TEXT("The ordinary conversation shows exactly two actions without a continue step"), Count, 2);
+        Test->TestTrue(TEXT("Capture the ordinary conversation immediately"), CaptureGameWindow(World, TEXT("03_Ordinary_Dialogue.png")));
+        Gift->ActivateEntry();
+        TArray<UUserWidget*> Pickers;
+        UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Pickers, UICNPCGiftWidget::StaticClass(), false);
+        for (auto* Picker : Pickers)
+        {
+            auto* Back = Picker->GetParent() ? Cast<UButton>(Picker->GetWidgetFromName(TEXT("BTN_GiftBack"))) : nullptr;
+            if (!Back) continue;
+            Back->OnClicked.Broadcast();
+            Test->TestEqual(TEXT("Closing the gift picker returns to the two actions"), Entries->GetChildrenCount(), 2);
+            return true;
+        }
+        Test->AddError(TEXT("The gift action did not open the gift picker"));
         return true;
     }
+    bool CheckHungerBubble(UWorld* World, AICPlayerController* PC, AICPlayerCharacter* Player, double Now)
+    {
+        if (HungerStartedAt < 0.0)
+        {
+            if (Now - StageAt < 2.0 || !PC->Screen || !PC->Menu.IsEmpty() || PC->IsPaused()) return false;
+            for (int32 Page = 0; Page < 12 && PC->Screen->IsControlGuideVisible(); ++Page)
+                PC->Screen->AdvanceControlGuide();
+            Test->TestTrue(TEXT("Capture uses the actual R01 open world"), World->GetMapName().EndsWith(TEXT("L_NewOpenWorld_WP")));
+            auto* Ability = Player->GetICAbilitySystem();
+            const FVector Ground = Player->GetActorLocation() - FVector(0, 0, Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+            const FTransform PlantPosition(Ground + Player->GetActorForwardVector()*150 + Player->GetActorRightVector()*60);
+            auto* Plant = World->SpawnActorDeferred<AICLifeActor>(AICLifeActor::StaticClass(), PlantPosition, nullptr, nullptr,
+                ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+            if (!Test->TestNotNull(TEXT("Wild levee wheat supplies a real interaction"), Plant)) return Finish();
+            Plant->LifeType = EICDefinitionType::Resource;
+            Plant->DefinitionID = TEXT("RES_NEW_R01_CROP_01");
+            Plant->PointID = TEXT("IC_HUNGER_PREVIEW_WHEAT");
+            Plant->FinishSpawning(PlantPosition);
+            Ability->ChangeResource(TEXT("SP"), -Ability->Capture().SP);
+            Test->TestEqual(TEXT("The live player runs out of SP"), Ability->Capture().SP, 0.f);
+            Test->TestFalse(TEXT("Gathering is rejected with insufficient SP"), Plant->TryInteract(PC));
+            HungerStartLocation = Player->GetActorLocation();
+            HungerStartedAt = FPlatformTime::Seconds();
+            return false;
+        }
+
+        TArray<UUserWidget*> Widgets;
+        UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UICHungerBubble::StaticClass(), false);
+        UUserWidget* Bubble = nullptr;
+        for (auto* Widget : Widgets)
+            if (Widget->GetOwningPlayer() == PC && Widget->IsInViewport() && Widget->IsVisible()) Bubble = Widget;
+
+        const double SinceStart = Now - HungerStartedAt;
+        if (SinceStart < 2.06)
+        {
+            if (SinceStart >= .28 && SinceStart < 1.55)
+                Player->AddMovementInput(-FRotationMatrix(PC->GetControlRotation()).GetUnitAxis(EAxis::Y), .46f);
+            if (Bubble && (HungerFrames.IsEmpty() || SinceStart - HungerFrames.Last().At >= .08))
+            {
+                FGameFrame Frame;
+                Frame.At = SinceStart;
+                Frame.Angle = Bubble->GetRenderTransformAngle();
+                const FName HeadBone(TEXT("J_Bip_C_Head"));
+                FVector2D HeadPosition;
+                if (Player->GetMesh()->DoesSocketExist(HeadBone) && UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
+                    PC, Player->GetMesh()->GetSocketLocation(HeadBone), HeadPosition, true) && ReadGameWindow(World, Frame))
+                {
+                    const FGeometry PlayerLayer = UWidgetLayoutLibrary::GetPlayerScreenWidgetGeometry(PC);
+                    const FGeometry& BubbleGeometry = Bubble->GetCachedGeometry();
+                    const FVector2D BubbleBottom = PlayerLayer.AbsoluteToLocal(BubbleGeometry.LocalToAbsolute(
+                        FVector2D(BubbleGeometry.GetLocalSize().X * .5, BubbleGeometry.GetLocalSize().Y)));
+                    const FVector2D Offset = BubbleBottom - HeadPosition;
+                    if (Offset.X > 9.0 && Offset.X < 40.0 && Offset.Y < -3.0 && Offset.Y > -85.0 &&
+                        BubbleGeometry.GetLocalSize().Equals(FVector2D(99.0, 79.5), 1.0))
+                    {
+                        HungerFrames.Add(MoveTemp(Frame));
+                        if (FVector::Dist2D(HungerStartLocation, Player->GetActorLocation()) > 40.0 && Player->GetVelocity().Size2D() > 40.0)
+                            ++HungerMovingFrames;
+                    }
+                }
+            }
+            return false;
+        }
+        Test->TestNull(TEXT("The HUD icon disappears after two seconds"), Bubble);
+        Test->TestTrue(TEXT("The 1.5x HUD icon sits above and right of the player's head"), HungerFrames.Num() >= 7);
+        Test->TestTrue(TEXT("The icon follows the player while they move"), HungerMovingFrames >= 3);
+        if (HungerFrames.IsEmpty()) return Finish();
+        Test->TestTrue(TEXT("The icon swings in both directions"),
+            HungerFrames.ContainsByPredicate([](const FGameFrame& Frame) { return Frame.Angle < -10.f; }) &&
+            HungerFrames.ContainsByPredicate([](const FGameFrame& Frame) { return Frame.Angle > 10.f; }));
+        Test->TestTrue(TEXT("The icon stays within the requested 15 degrees"),
+            !HungerFrames.ContainsByPredicate([](const FGameFrame& Frame) { return FMath::Abs(Frame.Angle) > 15.01f; }));
+
+        const FGameFrame* Still = &HungerFrames[0];
+        FString Timing;
+        IFileManager::Get().MakeDirectory(*(Output/TEXT("Frames")), true);
+        for (int32 i = 0; i < HungerFrames.Num(); ++i)
+        {
+            const auto& Frame = HungerFrames[i];
+            Timing += FString::Printf(TEXT("%.4f,%.3f\n"), Frame.At, Frame.Angle);
+            Test->TestTrue(TEXT("Save a frame from the real gameplay window"), WriteGameFrame(Frame, FString::Printf(TEXT("Frames/Frame%03d.png"), i)));
+            if (FMath::Abs(Frame.Angle - 7.f) < FMath::Abs(Still->Angle - 7.f)) Still = &Frame;
+        }
+        Test->TestTrue(TEXT("Save captured frame timing"), FFileHelper::SaveStringToFile(Timing, *(Output/TEXT("Frames/Timing.csv"))));
+        Test->TestTrue(TEXT("Save actual gameplay screenshot"), WriteGameFrame(*Still, TEXT("배고픔_말풍선_게임화면.png")));
+        return Finish();
+    }
+
     void Next(int32 Value){Stage=Value;StageAt=FPlatformTime::Seconds();if(bFirstQuestOnly)return;IFileManager::Get().MakeDirectory(*Output,true);FFileHelper::SaveStringToFile(FString::Printf(TEXT("Stage=%d\nElapsed=%.1f\n"),Stage,StageAt-Started),*(Output/TEXT("Progress.txt")));}
     bool Finish(){if(!bFirstQuestOnly){IFileManager::Get().MakeDirectory(*Output,true);FFileHelper::SaveStringToFile(Test->HasAnyErrors()?TEXT("FAILED\n"):TEXT("PASSED\n"),*(Output/TEXT("Result.txt")));}return true;}
-    FAutomationTestBase* Test;int32 Stage=0,WarpIndex=0;double Started,StageAt=0;FVector Start,SavedPosition;bool bCapturedTitle=false;
+    FAutomationTestBase* Test;int32 Stage=0,WarpIndex=0,SavedGold=0;double Started,StageAt=0;FVector Start,SavedPosition;bool bCapturedTitle=false;
     bool bFirstQuestOnly = false;
+    bool bSessionOnly = false;
+    bool bMinimapOnly = false;
+    bool bHungerOnly = false;
+    bool bHungerFemale = false;
+    double HungerStartedAt = -1.0;
+    FVector HungerStartLocation = FVector::ZeroVector;
+    int32 HungerMovingFrames = 0;
+    TArray<FGameFrame> HungerFrames;
+    double UnstuckCoverAt = 0.0;
+    bool bCapturedUnstuckCover = false;
     bool bOpenedFirstDialogue = false;
+    bool bFinishedFirstDialogue = false;
+    bool bOpenedOrdinaryDialogue = false;
     bool bMouthMoved = false;
     bool bExpressionMoved = false;
     TWeakObjectPtr<AICNPCBase> FirstSpeaker;
@@ -359,7 +655,10 @@ bool FICWorldPartitionStartupCheck::RunTest(const FString&)
     auto Window=SNew(SWindow).ClientSize(FVector2D(1280,720)).UseOSWindowBorder(false).CreateTitleBar(false);
     FSlateApplication::Get().AddWindow(Window);
     FRequestPlaySessionParams Params;Params.CustomPIEWindow=Window;Params.bAllowOnlineSubsystem=false;
-    ADD_LATENT_AUTOMATION_COMMAND(FStartPIEForAutomationCommand(Params));
+    if (FParse::Param(FCommandLine::Get(), TEXT("ICWPMinimapOnly")))
+        GEditor->RequestPlaySession(Params);
+    else
+        ADD_LATENT_AUTOMATION_COMMAND(FStartPIEForAutomationCommand(Params));
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<ICWPCheck::FRun>(this));
     ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
     return true;

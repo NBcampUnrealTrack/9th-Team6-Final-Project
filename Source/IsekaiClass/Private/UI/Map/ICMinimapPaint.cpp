@@ -1,5 +1,6 @@
 #include "ICMinimapPaint.h"
 #include "UI/Map/ICMapTextureImage.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/DrawElementTypes.h"
@@ -243,19 +244,29 @@ int32 ICMinimapPaint::Draw(const FGeometry& Geometry, FSlateWindowElementList& E
     if (View.PlayerAngle) DrawPlayer(Symbols, Center, Unit, *View.PlayerAngle);
     Symbols.Submit(Elements, Layer + 2, White);
 
+    const double RimRadius = Width * .422;
+    const FVector2D NorthDirection = View.ProjectOffset(FVector2D(View.WidthCm, 0.));
+    const FVector2D North = Center + NorthDirection * RimRadius;
+    const FVector2D TabSize = FVector2D(30., 19.) * Unit;
+    static const FSlateRoundedBoxBrush NorthTab(FLinearColor::White);
+    FSlateDrawElement::MakeBox(Elements, Layer + 4,
+        Geometry.ToPaintGeometry(TabSize, FSlateLayoutTransform(North - TabSize * .5)),
+        &NorthTab, ESlateDrawEffect::None, FLinearColor::FromSRGBColor(FColor(26, 24, 22)) * Tint);
+
     const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), FMath::Max(8, FMath::RoundToInt(12. * Unit)));
-    const auto Text = [&](FVector2D Position, const FText& Label, FColor Color)
-    {
-        DrawCenteredText(Elements, Layer + 3, Geometry, Position, Label, Font, FLinearColor::FromSRGBColor(Color) * Tint);
-    };
-    static const FText Directions[] = {FText::AsCultureInvariant(TEXT("N")), FText::AsCultureInvariant(TEXT("E")),
-        FText::AsCultureInvariant(TEXT("S")), FText::AsCultureInvariant(TEXT("W"))};
-    const FVector2D Axes[] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
-    for (int32 Index = 0; Index < UE_ARRAY_COUNT(Directions); ++Index)
-    {
-        const FVector2D Offset = View.ProjectOffset(Axes[Index] * (View.WidthCm * .445));
-        Text(Center + Offset * Width, Directions[Index], Index == 0 ? FColor(255, 212, 131) : FColor(209, 224, 226));
-    }
-    if (QuestLabel) Text(*QuestLabel, FText::AsCultureInvariant(TEXT("?")), FColor(50, 32, 16));
-    return Layer + 3;
+    static const FText NorthLabel = FText::AsCultureInvariant(TEXT("N"));
+    DrawCenteredText(Elements, Layer + 5, Geometry, North, NorthLabel, Font, Tint);
+    if (QuestLabel)
+        DrawCenteredText(Elements, Layer + 3, Geometry, *QuestLabel, FText::AsCultureInvariant(TEXT("?")), Font,
+            FLinearColor::FromSRGBColor(FColor(50, 32, 16)) * Tint);
+    if (!View.PortalDirection) return Layer + 5;
+
+    const FVector2D Portal = Center + *View.PortalDirection * RimRadius;
+    FMinimapMesh Star{Transform, Tint};
+    Star.Polygon(Portal, Unit * 18., FColor(255, 253, 3), {
+        {0., 0.}, {.025, -1.}, {.16, -.16}, {.97, .025}, {.19, .18},
+        {-.025, 1.}, {-.17, .17}, {-1., -.015}, {-.16, -.19}, {.025, -1.}
+    });
+    Star.Submit(Elements, Layer + 6, White);
+    return Layer + 6;
 }

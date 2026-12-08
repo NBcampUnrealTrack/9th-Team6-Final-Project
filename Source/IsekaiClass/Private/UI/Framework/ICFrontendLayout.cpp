@@ -290,17 +290,112 @@ static void BuildSave(UWidgetTree* Tree,FName Kind)
         {TEXT("IC_SaveLoad_Delete"),TEXT("Delete")},{TEXT("IC_SaveLoad_Close"),TEXT("Close")}},TEXT("SaveActionBar"));
 
 }
+static void BuildNPCDialogue(UWidgetTree* Tree)
+{
+    auto* Canvas = Tree->ConstructWidget<UCanvasPanel>();
+    Canvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    Tree->RootWidget = Canvas;
+    const auto Place = [Canvas](UWidget* Widget, FAnchors Anchors)
+    {
+        auto* Slot = Canvas->AddChildToCanvas(Widget);
+        Slot->SetAnchors(Anchors);
+        Slot->SetOffsets(FMargin(0));
+        return Slot;
+    };
+    auto* Wash = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("DialogueWatercolor"));
+    FSlateBrush Paint;
+    Paint.DrawAs = ESlateBrushDrawType::Image;
+    Paint.SetResourceObject(LoadObject<UTexture2D>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_DialogueWatercolor.T_IC_DialogueWatercolor")));
+    Wash->SetBrush(Paint);
+    Wash->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Place(Wash, FAnchors(0, 0, 1, 1));
+
+    const auto AddLine = [&](FName Name, int32 Size, bool bBold, FAnchors Bounds)
+    {
+        auto* TextBlock = Label(Tree, Name, FText::GetEmpty(), Size);
+        TextBlock->SetFont(StoryFont(Size, bBold));
+        TextBlock->SetJustification(ETextJustify::Center);
+        TextBlock->SetWrapTextAt(0);
+        TextBlock->SetColorAndOpacity(FLinearColor(1.f, .96f, .91f));
+        TextBlock->SetShadowColorAndOpacity(FLinearColor(.08f, .05f, .17f, .95f));
+        TextBlock->SetShadowOffset(FVector2D(0, 2));
+        Place(TextBlock, Bounds);
+    };
+    AddLine(TEXT("SpeakerText"), 25, true, FAnchors(.20f, .747f, .80f, .796f));
+    AddLine(TEXT("DialogueText"), 24, false, FAnchors(.16f, .827f, .84f, .966f));
+
+    auto* Affinity = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("DialogueAffinity"));
+    if (auto* Hearts = LoadClass<UUserWidget>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_AffinityHearts.WBP_IC_AffinityHearts_C")))
+    {
+        auto* Widget = Tree->ConstructWidget<UUserWidget>(Hearts, TEXT("AffinityHearts"));
+        Affinity->AddChildToHorizontalBox(Widget);
+    }
+    auto* HeartsSlot = Place(Affinity, FAnchors(.952f, .088f));
+    HeartsSlot->SetAutoSize(true);
+    HeartsSlot->SetAlignment(FVector2D(1, .5));
+
+    auto* Choices = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("DialogueActions"));
+    Choices->SetWidthOverride(250);
+    auto* Entries = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Entries"));
+    Choices->SetContent(Entries);
+    auto* ChoicesSlot = Place(Choices, FAnchors(.972f, .36f));
+    ChoicesSlot->SetAutoSize(true);
+    ChoicesSlot->SetAlignment(FVector2D(1, 0));
+}
+
+static void BuildNPCDialogueEntry(UWidgetTree* Tree)
+{
+    auto* Size = Tree->ConstructWidget<USizeBox>();
+    Size->SetMinDesiredHeight(57);
+    Tree->RootWidget = Size;
+    auto* Entry = Tree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("EntryButton"));
+    Size->SetContent(Entry);
+    FSlateBrush Ribbon;
+    Ribbon.DrawAs = ESlateBrushDrawType::Image;
+    Ribbon.SetResourceObject(LoadObject<UTexture2D>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorButton.T_IC_WatercolorButton")));
+    Ribbon.SetUVRegion(FBox2D(FVector2D(0, .09), FVector2D(1, .89)));
+    FButtonStyle Style = Entry->GetStyle();
+    Style.SetNormal(Ribbon).SetHovered(Ribbon).SetPressed(Ribbon).SetDisabled(Ribbon);
+    Style.SetNormalPadding(FMargin(21, 3, 13, 3)).SetPressedPadding(FMargin(21, 4, 13, 2));
+    Entry->SetStyle(Style);
+
+    auto* TextBlock = Label(Tree, TEXT("EntryLabel"), FText::GetEmpty(), 22);
+    TextBlock->SetFont(StoryFont(22, true));
+    TextBlock->SetWrapTextAt(0);
+    TextBlock->SetJustification(ETextJustify::Center);
+    auto* ContentSlot = Cast<UButtonSlot>(Entry->SetContent(TextBlock));
+    ContentSlot->SetHorizontalAlignment(HAlign_Fill);
+    ContentSlot->SetVerticalAlignment(VAlign_Center);
+}
+
 void Build(UWidgetTree* Tree, FName Kind)
 {
+    if (Kind == TEXT("NPCDialogue")) { BuildNPCDialogue(Tree); return; }
+    if (Kind == TEXT("NPCDialogueEntry")) { BuildNPCDialogueEntry(Tree); return; }
     if(Kind==TEXT("Crosshair"))
     {
-        auto* Canvas=Tree->ConstructWidget<UCanvasPanel>();Tree->RootWidget=Canvas;
-        for(const FVector2D Axis:{FVector2D(1,0),FVector2D(-1,0),FVector2D(0,1),FVector2D(0,-1)})
-        for(int32 Layer=0;Layer<2;++Layer)
+        auto* Canvas = Tree->ConstructWidget<UCanvasPanel>();
+        Tree->RootWidget = Canvas;
+        const FLinearColor Shadow = FLinearColor::FromSRGBColor(FColor(75, 59, 102, 225));
+        const FLinearColor Lavender = FLinearColor::FromSRGBColor(FColor(241, 221, 255));
+        for (const FVector2D Axis : {FVector2D(1, 0), FVector2D(-1, 0), FVector2D(0, 1), FVector2D(0, -1)})
         {
-            auto* Bar=Tree->ConstructWidget<UBorder>();Bar->SetBrushColor(Layer?FLinearColor(1,1,1,.9f):FLinearColor(0,0,0,.85f));
-            auto* S=Canvas->AddChildToCanvas(Bar);S->SetAnchors(FAnchors(.5,.5));S->SetAlignment({.5,.5});S->SetPosition(Axis*6);
-            S->SetSize(Axis.X?FVector2D(6,Layer?1:3):FVector2D(Layer?1:3,6));
+            for (const bool bCore : {false, true})
+            {
+                auto* Bar = Tree->ConstructWidget<UBorder>();
+                Bar->SetBrush(FSlateRoundedBoxBrush(FLinearColor::White));
+                Bar->SetBrushColor(bCore ? Lavender : Shadow);
+                const double Length = bCore ? 7. : 9.;
+                const double Thickness = bCore ? 1.8 : 3.8;
+                auto* BarSlot = Canvas->AddChildToCanvas(Bar);
+                BarSlot->SetAnchors(FAnchors(.5f));
+                BarSlot->SetAlignment({.5, .5});
+                BarSlot->SetPosition(Axis * 8.);
+                BarSlot->SetSize(Axis.X != 0. ? FVector2D(Length, Thickness) : FVector2D(Thickness, Length));
+            }
         }
         return;
     }

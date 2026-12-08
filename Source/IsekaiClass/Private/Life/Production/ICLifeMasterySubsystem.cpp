@@ -96,4 +96,5 @@ void UICLifeMasterySubsystem::ConsumeActionBonus(FICWorldState& State,FName Trac
         Player->Combat.Effects.RemoveAt(Index);
         break;
     }
+    if (Track == TEXT("gather")) SPCost = FMath::RoundToDouble(SPCost);
 }

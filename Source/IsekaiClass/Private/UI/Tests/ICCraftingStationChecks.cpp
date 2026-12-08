@@ -5,6 +5,8 @@
 #include "Life/Production/ICProductionSubsystem.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "Inventory/Components/ICInventoryComponent.h"
+#include "Inventory/Use/ICItemUseService.h"
+#include "UI/Gameplay/ICHungerBubble.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
@@ -13,6 +15,7 @@
 #include "Components/ProgressBar.h"
 #include "Components/WidgetSwitcher.h"
 #include "Components/ScrollBox.h"
+#include "Components/TextBlock.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -37,29 +40,55 @@ bool FICCraftingStationCheck::RunTest(const FString&)
     auto* Player=World->SpawnActor<AICPlayerCharacter>();PC->Possess(Player);
     auto* D=GI->GetSubsystem<UICDefinitionSubsystem>();auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();auto* Time=GI->GetSubsystem<UICTimeSubsystem>();
     auto* Staging=NewObject<UICInventoryComponent>();Staging->BeginStaging(D,0);
-    for(const auto* ID:{TEXT("ITM_NEW_R01_M01"),TEXT("ITM_NEW_R01_G01"),TEXT("ITM_NEW_WOOD_02"),
-        TEXT("ITM_NEW_CROP_R01_01"),TEXT("ITM_NEW_R04_RANCH_01")})Staging->AddItem(ID,10,false);
+    for(const auto* ID:{TEXT("ITM_NEW_R01_M01"),TEXT("ITM_NEW_TREE_R01"),
+        TEXT("ITM_NEW_CROP_R01_01"),TEXT("ITM_NEW_CROP_R01_03"),TEXT("ITM_PLAN_PROLOGUE_APPLE_TEA_01")})Staging->AddItem(ID,10,false);
     FICWorldState Initial;Initial.bPlayerCreated=true;Initial.PlayerName=TEXT("제작 UI 검증");Initial.FirstSkill=TEXT("SKL_NPC_R01_002");Initial.Inventory=Staging->GetSnapshot();
+    for (const FName Recipe : {FName(TEXT("PLAN_WEAPON_SWORD_01")), FName(TEXT("PLAN_WEAPON_BOW_01")),
+        FName(TEXT("PLAN_PROLOGUE_APPLE_TEA_01")), FName(TEXT("PLAN_REGION_DISH_001"))})
+        Initial.UnlockedRecipeIDs.Add(Recipe);
     FICCharacterState P;P.CharacterId=UICWorldStateSubsystem::PlayerId();P.Kind=EICCharacterKind::Player;Initial.Characters.Add(P.CharacterId,P);
     TestTrue(TEXT("Crafting test state restores"),State->RestoreState(Initial));Player->InitializeState(P.CharacterId);Player->Inventory->BindWorldState(State);PC->bCreated=true;PC->Menu.Reset();Time->SetRunning(true);Time->SetMenuPaused(false);
-    for(const auto* Kind:{TEXT("Crafting"),TEXT("Cooking")})
+    FICCharacterState Hungry = PC->GetPlayerSnapshot();
+    Hungry.SP = 0.f;
+    const auto Tea = UICItemUseService::Prepare(PC->GetInventory(), D, TEXT("ITM_PLAN_PROLOGUE_APPLE_TEA_01"), Hungry);
+    TestTrue(TEXT("R01 apple tea restores 30 SP to a tired player"), Tea.bSuccess && Tea.Character.SP == 30.f);
+    for(const auto* Kind:{TEXT("Cooking"),TEXT("Crafting")})
     {
         const bool Cook=FString(Kind)==TEXT("Cooking");
         auto* Class=LoadClass<AICCraftingStation>(nullptr,Cook?
             TEXT("/Game/IsekaiClass/Life/Rebuild/Furniture/BP_NewHome_Kitchen1.BP_NewHome_Kitchen1_C"):
             TEXT("/Game/IsekaiClass/Life/Rebuild/Furniture/BP_NewHome_Workbench1.BP_NewHome_Workbench1_C"));
         auto* Station=Class?World->SpawnActor<AICCraftingStation>(Class):nullptr;if(!TestNotNull(TEXT("Station BP loads"),Station))continue;
-        Station->RecipeAnchorID=Cook?TEXT("ANC_LIFE_COOK_01"):TEXT("ANC_LIFE_CRAFT_01");
+        Station->RecipeAnchorID=Cook?TEXT("ANC_ATLAS_COOK_01"):TEXT("ANC_ATLAS_CRAFT_01");
         Station->WorkAnchorID=Cook?TEXT("HOUSE_WORK_KITCHEN_A"):TEXT("HOUSE_WORK_BENCH_A");
         auto* UI=CreateWidget<UICCraftingStationWidget>(PC,Station->StationWidgetClass);if(!TestNotNull(TEXT("Editable station WBP loads"),UI))continue;
         UI->OpenStation(Station);TestTrue(TEXT("Station UI opens"),UI->IsOpen());TestTrue(TEXT("Production clock runs while station UI is open"),Time->IsRunning());
         const auto First=UI->SelectedRecipe;UI->HandleStationKey(EKeys::S);TestTrue(TEXT("S selects a different recipe"),First!=UI->SelectedRecipe);UI->HandleStationKey(EKeys::W);TestEqual(TEXT("W returns to first recipe"),UI->SelectedRecipe,First);
         UI->HandleStationKey(EKeys::Enter);TestTrue(TEXT("Enter opens recipe details"),UI->bDetails);UI->HandleStationKey(EKeys::Escape);TestFalse(TEXT("Detail cancel returns to list"),UI->bDetails);TestTrue(TEXT("Detail cancel keeps UI open"),UI->IsOpen());
-        const FName RecipeID=Cook?TEXT("RCP_LIFE_STARCH"):TEXT("RCP_NEW_SWORD_01");FICDefinitionResult Result;const auto* Recipe=D->Find<FICRecipeRow>(RecipeID,Result);
+        const FName RecipeID=Cook?TEXT("PLAN_PROLOGUE_APPLE_TEA_01"):TEXT("PLAN_WEAPON_SWORD_01");FICDefinitionResult Result;const auto* Recipe=D->Find<FICRecipeRow>(RecipeID,Result);
         if(TestNotNull(TEXT("Requested actual DT recipe"),Recipe))
         {
             const auto Output=Recipe->Results[0];const int32 Before=PC->GetInventory()->CountItem(Output.ItemID);
-            UI->SelectRecipe(RecipeID);UI->MakeRecipe();const FGuid Job=UI->ActiveJob;TestTrue(TEXT("Make starts real production"),Job.IsValid());
+            UI->SelectRecipe(RecipeID);
+            if (Cook)
+            {
+                const auto VitalState = *State->GetStoredCharacter(UICWorldStateSubsystem::PlayerId());
+                auto Depleted = VitalState;
+                Depleted.SP = 0.f;
+                TestTrue(TEXT("The production transaction sees the player with zero SP"), State->SetCharacterState(Depleted));
+                UI->MakeRecipe();
+                TestFalse(TEXT("Cooking with insufficient SP cannot start a job"), UI->ActiveJob.IsValid());
+                TArray<UUserWidget*> Bubbles;
+                UWidgetBlueprintLibrary::GetAllWidgetsOfClass(PC, Bubbles, UICHungerBubble::StaticClass(), false);
+                TestTrue(TEXT("SP rejection creates a hunger bubble for the player"), Bubbles.ContainsByPredicate([PC](const UUserWidget* Bubble)
+                    { return Bubble->GetOwningPlayer() == PC; }));
+                State->SetCharacterState(VitalState);
+            }
+            UI->MakeRecipe();const FGuid Job=UI->ActiveJob;
+            const auto* ErrorText = Cast<UTextBlock>(UI->GetWidgetFromName(TEXT("TXT_Error")));
+            if (!TestTrue(FString::Printf(TEXT("Make starts real %s production (%s)"), Kind,
+                ErrorText ? *ErrorText->GetText().ToString() : TEXT("")), Job.IsValid()))
+            {UI->CloseStation();Station->Destroy();continue;}
             auto* Production=GI->GetSubsystem<UICProductionSubsystem>();
             auto* Second=World->SpawnActor<AICCraftingStation>(Class,FVector(500,0,0),FRotator::ZeroRotator);
             Second->RecipeAnchorID=Station->RecipeAnchorID;
@@ -67,14 +96,29 @@ bool FICCraftingStationCheck::RunTest(const FString&)
             FGuid OtherJob;FString Reason;
             TestFalse(TEXT("The first bench rejects an additional job"),Production->StartRecipe(RecipeID,Station->WorkAnchorID,PC->GetInventory(),OtherJob,Reason));
             TestTrue(TEXT("A second bench runs its own job"),Production->StartRecipe(RecipeID,Second->WorkAnchorID,PC->GetInventory(),OtherJob,Reason));
+            if (Cook)
+            {
+                auto Existing = State->ExportState();
+                auto& OldJob = Existing.ProductionJobs.FindChecked(Job);
+                OldJob.DurationPlaySeconds = 5600.0;
+                OldJob.CompletesAtPlaySecond = OldJob.StartedAtPlaySecond + OldJob.DurationPlaySeconds;
+                TestTrue(TEXT("An existing save can contain a long-running cooking job"), State->ApplyWorldProgress(Existing));
+                Time->AdvanceClock(.01, false);
+                TestEqual(TEXT("Existing cooking jobs take on the revised recipe duration"),
+                    State->ExportState().ProductionJobs.FindChecked(Job).DurationPlaySeconds, Recipe->WorkDurationPlaySeconds);
+            }
             const double Half=Recipe->WorkDurationPlaySeconds/2;
             Time->AdvanceClock(Half,false);UI->NativeTick(FGeometry(),.01f);
             auto* Bar=Cast<UProgressBar>(UI->GetWidgetFromName(TEXT("BAR_Work")));TestTrue(TEXT("The production gauge reaches halfway"),Bar&&FMath::IsNearlyEqual(Bar->GetPercent(),.5f,.02f));
             auto* Pages=Cast<UWidgetSwitcher>(UI->GetWidgetFromName(TEXT("StationPages")));
-            TestTrue(TEXT("The recipe list remains visible while work is in progress"),UI->GetWidgetFromName(TEXT("RecipeScroll"))&&UI->GetWidgetFromName(TEXT("RecipeScroll"))->IsVisible());
             TestTrue(TEXT("The work page is active before completion"),Pages&&Pages->GetActiveWidgetIndex()==2);
             TestFalse(TEXT("The collect button is hidden during production"),UI->GetWidgetFromName(TEXT("BTN_Collect"))&&UI->GetWidgetFromName(TEXT("BTN_Collect"))->IsVisible());
             TestEqual(TEXT("The result is not given before production completes"),PC->GetInventory()->CountItem(Output.ItemID),Before);
+            auto* Back = Cast<UButton>(UI->GetWidgetFromName(TEXT("BTN_ProgressBack")));
+            if (TestNotNull(TEXT("The progress page has a back-to-list button"), Back)) Back->OnClicked.Broadcast();
+            TestTrue(TEXT("Back opens the recipe list while the job is running"), Pages && Pages->GetActiveWidgetIndex()==0);
+            TestFalse(TEXT("The recipe list has no active details job selected"), UI->ActiveJob.IsValid());
+            TestTrue(TEXT("The background job is still present"), State->ExportState().ProductionJobs.Contains(Job));
             UI->CloseStation();TestTrue(TEXT("Background production continues after closing"),Time->IsRunning());
             UI->OpenStation(Station);UI->SelectQueuedJob(OtherJob);
             TestFalse(TEXT("A job can only be selected at its own bench"),UI->ActiveJob.IsValid());

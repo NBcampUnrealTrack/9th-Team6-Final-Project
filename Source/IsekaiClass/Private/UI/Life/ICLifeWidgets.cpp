@@ -121,6 +121,57 @@ void UICSleepSummaryWidget::NativeTick(const FGeometry& Geometry, float DeltaSec
     if (DismissAt > 0 && FPlatformTime::Seconds() >= DismissAt) RemoveFromParent();
 }
 
+UICSleepChoiceWidget* UICSleepChoiceWidget::Open(AICPlayerController& Player, TFunction<void(int32)> Callback)
+{
+    using namespace ICExpandedLifeUI;
+    auto* Widget = CreateWidget<UICSleepChoiceWidget>(&Player, StaticClass());
+    auto* UI = Widget ? LifeUI(Widget) : nullptr;
+    if (!UI) return nullptr;
+    Widget->SetIsFocusable(true);
+    auto* Column = LifePanel(Widget->WidgetTree, 430, 336);
+    LifeRow(Column, LifeLabel(Widget->WidgetTree, NAME_None, ICText::Get(TEXT("Sleep_ChooseHours")), 26), 16);
+    for (const int32 Hours : {4, 6, 8, 0})
+    {
+        auto* Button = ICWidgetTemplates::Create<UICLifeChoiceButton>(Widget, TEXT("WBP_IC_LifeChoice"));
+        if (!Button) return nullptr;
+        Button->Configure(Hours * 60, Hours > 0 ? ICText::FormatText(TEXT("Sleep_Hours"), Hours) :
+            ICText::Get(TEXT("Save_Cancel")));
+        Button->OnChoice.AddUniqueDynamic(Widget, &ThisClass::Choose);
+        LifeRow(Column, Button, Hours > 0 ? 8 : 0);
+    }
+    if (!UI->OpenScreen(Widget, true, 180)) return nullptr;
+    Widget->OnFinished = MoveTemp(Callback);
+    return Widget;
+}
+
+void UICSleepChoiceWidget::Close()
+{
+    Choose(0);
+}
+
+void UICSleepChoiceWidget::Choose(int32 Minutes)
+{
+    auto Finished = MoveTemp(OnFinished);
+    if (auto* UI = ICExpandedLifeUI::LifeUI(this)) UI->CloseScreen(this);
+    if (Finished) Finished(Minutes);
+}
+
+void UICSleepChoiceWidget::NativeDestruct()
+{
+    if (auto Finished = MoveTemp(OnFinished)) Finished(0);
+    Super::NativeDestruct();
+}
+
+FReply UICSleepChoiceWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
+{
+    if (!Event.IsRepeat() && (Event.GetKey() == EKeys::Escape || UICGameUserSettings::IsGamepadBackKey(Event.GetKey())))
+    {
+        Close();
+        return FReply::Handled();
+    }
+    return Super::NativeOnPreviewKeyDown(Geometry, Event);
+}
+
 bool UICSeedPickerWidget::BuildLayout(UWidgetTree* Tree)
 {
     using namespace ICExpandedLifeUI;auto* Body=LifePanel(Tree,700,570);

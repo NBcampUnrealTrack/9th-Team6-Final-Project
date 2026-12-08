@@ -59,6 +59,7 @@ private:
     FVector2D MinimapCenterUV=FVector2D(.5,.5);
     double MapMinimumZoom=1.,MapMaximumZoom=4.;
     TArray<TWeakObjectPtr<AICWarpStone>> Portals;
+    TMap<FName, FName> MinimapLegacyPortalRegions;
     TArray<TWeakObjectPtr<AActor>> Monsters;
     TArray<TWeakObjectPtr<AActor>> TreasureChests;
     bool bTraveling=false,bMoved=false,bRegistered=false,bConfirming=false,bConfirmSelected=true;
@@ -69,6 +70,8 @@ private:
     FName ActiveLevelMap;
     TSharedPtr<IInputProcessor> MinimapWheelInput;
     void RefreshMap();
+    void RefreshPortals();
+    TOptional<FVector2D> FindNearestPortalOffset(FVector2D From, FName RegionID) const;
     void RefreshMinimapMonsters();
     void RefreshMinimap();
     void RefreshVisuals(const FGeometry& Geometry);

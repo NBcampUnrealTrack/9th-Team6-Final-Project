@@ -28,6 +28,8 @@ protected:
     virtual FReply NativeOnKeyUp(const FGeometry& Geometry,const FKeyEvent& Event) override;
 
 private:
+    friend class FICHUDVisibilityKeyCheck;
+    UPROPERTY(Transient) TObjectPtr<UWidget> AimReticle;
     int32 ControlGuidePage=INDEX_NONE;
     bool bControlGuideFinished=false;
     FName HUDRegion;
@@ -37,5 +39,6 @@ private:
     UFUNCTION() void Load();
     UFUNCTION() void Settings();
     UFUNCTION() void GameSettings();
+    UFUNCTION() void ReturnToTitle();
     UFUNCTION() void Quit();
 };

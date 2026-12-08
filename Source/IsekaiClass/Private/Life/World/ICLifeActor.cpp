@@ -50,7 +50,8 @@ bool PayLifeAction(UGameInstance* GI,FICWorldState& Next,const FICProductionRow*
     if(!FMath::IsFinite(Cost)||Cost<0)return false;
     if(auto* Mastery=GI->GetSubsystem<UICLifeMasterySubsystem>())Mastery->ConsumeActionBonus(Next,Track,GI->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond,Cost,Duration);
     auto* Player=Next.Characters.Find(UICWorldStateSubsystem::PlayerId());
-    if(!Player||Player->HP<=0||Player->IsDowned()||Player->SP<Cost){Failure=ICText::Get(TEXT("AtlasLifeNeedSP"));return false;}
+    if(!Player||Player->HP<=0||Player->IsDowned())return false;
+    if(Player->SP<Cost){Failure=ICText::Get(TEXT("AtlasLifeNeedSP"));return false;}
     Player->SP-=Cost;return true;
 }
 }
@@ -153,13 +154,6 @@ void AICLifeActor::EnsureNaturalCrop()
 FText AICLifeActor::GetInteractionText() const
 {
     if(!GetGameInstance())return Super::GetInteractionText();
-    if(LifeType==EICDefinitionType::Resource&&!IsResourceAvailable())
-    {
-        const auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
-        const auto Clock=GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock();
-        if(const auto* Ready=State->GetResourceReadyAtGameMinute(PointKey()))
-            return ICText::FormatText(TEXT("Life_Regrowing"),InteractionText,FMath::CeilToInt(FMath::Max(0.,*Ready-Clock.GameMinute)));
-    }
     if(LifeType==EICDefinitionType::Crop)
     {
         if(!GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->HasCropAt(PointKey()))

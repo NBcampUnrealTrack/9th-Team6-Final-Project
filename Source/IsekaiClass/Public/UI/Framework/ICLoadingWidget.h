@@ -15,8 +15,11 @@ protected:
 
 private:
     uint64 FirstPoseFrame=MAX_uint64;
+    double InitializationStarted=0.0;
     double WorldWarmupStarted=0.0;
     TWeakObjectPtr<class UAnimInstance> PreparedAnimation;
+    TWeakObjectPtr<class UCharacterMovementComponent> HeldMovement;
+    void ReleaseMovement();
     UFUNCTION() void Refresh();
     UFUNCTION() void Retry();
     UFUNCTION() void Title();

@@ -42,6 +42,20 @@ protected:
 private:
     double DismissAt = 0;
 };
+UCLASS()
+class UICSleepChoiceWidget : public UUserWidget
+{
+    GENERATED_BODY()
+public:
+    static UICSleepChoiceWidget* Open(AICPlayerController& Player, TFunction<void(int32)> Callback);
+    void Close();
+protected:
+    virtual void NativeDestruct() override;
+    virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event) override;
+private:
+    TFunction<void(int32)> OnFinished;
+    UFUNCTION() void Choose(int32 Minutes);
+};
 UCLASS(Blueprintable)
 class ISEKAICLASS_API UICSeedPickerWidget : public UUserWidget
 {

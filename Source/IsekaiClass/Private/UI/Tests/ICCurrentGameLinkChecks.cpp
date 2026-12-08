@@ -11,6 +11,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Life/World/ICLifeActor.h"
+#include "Life/Production/ICLifeMasterySubsystem.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Inventory/Components/ICInventoryComponent.h"
@@ -126,13 +127,61 @@ bool FICCurrentGatherSeedsCheck::RunTest(const FString&)
             auto* Wild=F.World->SpawnActor<AICLifeActor>();Wild->LifeType=EICDefinitionType::Resource;Wild->DefinitionID=Resource->ID;
             Wild->PointID=FName(*FString::Printf(TEXT("TEST_SEED_DROP_%d"),Trial));
             const int32 Before=Player->Inventory->CountItem(Resource->RareYield.ItemID),Produce=Player->Inventory->CountItem(Resource->Yields[0].ItemID);
+            const float SPBefore = F.State->GetSnapshot(UICWorldStateSubsystem::PlayerId()).SP;
             FText Failure;TestTrue(TEXT("Real gathering completion succeeds"),Wild->CompletePlayerAction(PC,NAME_None,Failure));
+            TestEqual(TEXT("Gathering wild levee wheat charges exactly four SP"),
+                SPBefore - F.State->GetSnapshot(UICWorldStateSubsystem::PlayerId()).SP, 4.f);
             TestEqual(TEXT("Guaranteed and excluded seed branches pay correctly"),Player->Inventory->CountItem(Resource->RareYield.ItemID),Before+Trial);
             TestTrue(TEXT("Produce is retained in both branches"),Player->Inventory->CountItem(Resource->Yields[0].ItemID)>Produce);
             Wild->Destroy();
         }
         Resource->RareChance=OriginalChance;
     }
+    const TPair<FName, double> ExpectedResourceCosts[] = {
+        {TEXT("RES_NEW_R02_CROP_01"), 4.0},
+        {TEXT("RES_NEW_R17_CROP_03"), 10.0},
+        {TEXT("RES_R01_GATHER_07"), 0.0},
+        {TEXT("RES_NEW_R01_M01"), 6.0},
+        {TEXT("RES_NEW_TREE_R01"), 7.0},
+    };
+    for (const auto& [ResourceID, ExpectedSP] : ExpectedResourceCosts)
+    {
+        auto* Site = F.World->SpawnActor<AICLifeActor>();
+        Site->LifeType = EICDefinitionType::Resource;
+        Site->DefinitionID = ResourceID;
+        Site->PointID = FName(*FString::Printf(TEXT("TEST_COST_%s"), *ResourceID.ToString()));
+        const double SPBefore = F.State->GetSnapshot(UICWorldStateSubsystem::PlayerId()).SP;
+        FText Failure;
+        TestTrue(FString::Printf(TEXT("%s can be collected"), *ResourceID.ToString()),
+            Site->CompletePlayerAction(PC, NAME_None, Failure));
+        const double Spent = SPBefore - F.State->GetSnapshot(UICWorldStateSubsystem::PlayerId()).SP;
+        TestTrue(FString::Printf(TEXT("%s charges %.2f SP (actual %.4f)"), *ResourceID.ToString(), ExpectedSP, Spent),
+            FMath::IsNearlyEqual(Spent, ExpectedSP, 0.001));
+        Site->Destroy();
+    }
+    const auto* FarmCrop = F.Definitions->Find<FICCropRow>(TEXT("CRP_NEW_R01_01_C"), Lookup);
+    if (TestNotNull(TEXT("Cultivated levee wheat crop"), FarmCrop))
+    {
+        const auto* Harvest = F.Definitions->Find<FICProductionRow>(FarmCrop->HarvestProductionID, Lookup);
+        if (TestNotNull(TEXT("Cultivated wheat harvest production"), Harvest))
+            TestEqual(TEXT("Cultivated wheat has its original harvest cost"), Harvest->SPCost, 3.0);
+    }
+    auto Preview = F.State->ExportState();
+    auto& Effects = Preview.Characters.FindChecked(UICWorldStateSubsystem::PlayerId()).Combat.Effects;
+    auto* Mastery = F.GI->GetSubsystem<UICLifeMasterySubsystem>();
+    auto& GatherDiscount = Effects.AddDefaulted_GetRef();
+    GatherDiscount.EffectID = TEXT("STE_ATLAS_LIFE_BOOST_01");
+    GatherDiscount.ExpiresAtPlaySecond = 10.0;
+    double Cost = 4.0, Duration = 1.0;
+    Mastery->ConsumeActionBonus(Preview, TEXT("gather"), 0.0, Cost, Duration);
+    TestEqual(TEXT("A 20 percent discount rounds gathering's 3.2 SP charge to 3"), Cost, 3.0);
+
+    auto& MiningDiscount = Effects.AddDefaulted_GetRef();
+    MiningDiscount.EffectID = TEXT("STE_ATLAS_LIFE_BOOST_04");
+    MiningDiscount.ExpiresAtPlaySecond = 10.0;
+    Cost = 6.0;
+    Mastery->ConsumeActionBonus(Preview, TEXT("mine"), 0.0, Cost, Duration);
+    TestEqual(TEXT("A 25 percent discount keeps mining's 4.5 SP charge"), Cost, 4.5);
     Player->ReleaseForLoad();return !HasAnyErrors();
 }
 

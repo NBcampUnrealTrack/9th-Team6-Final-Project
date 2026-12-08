@@ -20,7 +20,7 @@ struct ISEKAICLASS_API FICNewGameRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite) double InitialSP = 70;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) double InitialMaxHP = 100;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) double InitialMaxMP = 100;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite) double InitialMaxSP = 100;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) double InitialMaxSP = 300;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FName> InitiallyUnlockedRecipeIDs;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1")) int32 MinimumNameLength = 1;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="1")) int32 MaximumNameLength = 12;
@@ -46,7 +46,7 @@ struct ISEKAICLASS_API FICStatSettingsRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) double HPPerCON = 8;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) double BaseMaxMP = 80;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) double MPPerINT = 3;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) double BaseMaxSP = 100;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) double BaseMaxSP = 300;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) double SPPerCON = 0.5;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) double BaseAttack = 10;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) double AttackPerMainStat = 2;
