@@ -56,14 +56,6 @@ class FICMinimapWheelInput final : public IInputProcessor
 public:
     explicit FICMinimapWheelInput(UICMapWidget* Widget):Owner(Widget){}
     virtual void Tick(const float,FSlateApplication&,TSharedRef<ICursor>) override {}
-    virtual bool HandleKeyDownEvent(FSlateApplication&,const FKeyEvent& Event) override
-    {
-        auto* Widget=Owner.Get();auto* World=Widget?Widget->GetWorld():nullptr;
-        auto* Client=World?World->GetGameViewport():nullptr;
-        if(!World||!World->IsGameWorld()||!Client||!Client->Viewport||
-            !Client->Viewport->HasFocus()||!Client->Viewport->HasMouseCapture())return false;
-        return Widget->HandleVillageMapShortcut(Event);
-    }
     virtual bool HandleMouseWheelOrGestureEvent(FSlateApplication&,const FPointerEvent& Event,const FPointerEvent*) override
     {
         auto* Widget=Owner.Get();
@@ -137,30 +129,6 @@ void BuildWarpListLayout(UWidgetTree* Tree)
 
 }
 
-UICMapWidget* UICMapWidget::CreateVillageMap(APlayerController* PC)
-{
-    auto* Map=CreateWidget<UICMapWidget>(PC,StaticClass());if(!Map)return nullptr;
-    Map->bVillageMap=true;Map->bMinimap=false;Map->VillageZoom=1.;
-    auto* Tree=Map->WidgetTree.Get();
-    auto* Root=Tree->ConstructWidget<UCanvasPanel>();Tree->RootWidget=Root;
-    const auto Fill=[&](UWidget* W,FAnchors A,FMargin Offsets)
-    {auto* Slot=Root->AddChildToCanvas(W);Slot->SetAnchors(A);Slot->SetOffsets(Offsets);return Slot;};
-    auto* Back=Tree->ConstructWidget<UBorder>();Back->SetBrushColor(FLinearColor(.018f,.026f,.045f,.98f));
-    Fill(Back,FAnchors(0,0,1,1),FMargin(0));
-    auto* Surface=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("MapSurface"));Surface->SetBrushColor(FLinearColor(.055f,.075f,.095f,1));
-    Fill(Surface,FAnchors(.035f,.17f,.965f,.91f),FMargin(0));
-    auto* Content=Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(),TEXT("MapContent"));Content->SetVisibility(ESlateVisibility::HitTestInvisible);
-    Fill(Content,FAnchors(0,0,1,1),FMargin(0));
-    Content->AddChildToCanvas(Tree->ConstructWidget<UICMapTextureImage>(UICMapTextureImage::StaticClass(),TEXT("IMG_Map")));
-    const auto Text=[&](const TCHAR* Name,int32 FontSize,float Y)
-    {auto* T=Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),Name);T->SetFont(ICFrontendLayout::Font(FontSize));Fill(T,FAnchors(.035f,0,.85f,0),FMargin(0,Y,0,42));return T;};
-    Text(TEXT("TXT_MapTitle"),32,30);Text(TEXT("TXT_MapHelp"),18,86);
-    auto* Close=Tree->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("BTN_MapClose"));WarpButtonStyle(Close,FLinearColor(.08f,.2f,.27f));
-    auto* Caption=Tree->ConstructWidget<UTextBlock>();Caption->SetFont(ICFrontendLayout::Font(22));Caption->SetText(NSLOCTEXT("ICMap","Close","닫기"));Close->SetContent(Caption);
-    Fill(Close,FAnchors(1,0),FMargin(-170,35,110,46));Close->OnClicked.AddUniqueDynamic(Map,&UICMapWidget::CloseMap);
-    Map->RefreshMap();Map->RefreshLabels();return Map;
-}
-
 void UICMapWidget::BuildLayout(UWidgetTree* Tree,bool Mini)
 {
     if(!Mini){BuildWarpListLayout(Tree);return;}
@@ -177,8 +145,7 @@ void UICMapWidget::NativeOnInitialized()
     if (auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_MapClose"))))
     {
         Button->OnClicked.AddUniqueDynamic(this,&ThisClass::CloseMap);
-        if (!bVillageMap)
-            if (auto* Label=Cast<UTextBlock>(Button->GetContent())) Label->SetText(FText::AsCultureInvariant(TEXT("×")));
+        if (auto* Label=Cast<UTextBlock>(Button->GetContent())) Label->SetText(FText::AsCultureInvariant(TEXT("×")));
     }
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpConfirm"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::ConfirmTravel);
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpCancel"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::CancelTravelConfirmation);
@@ -203,7 +170,6 @@ void UICMapWidget::NativeConstruct()
 }
 void UICMapWidget::NativeDestruct()
 {
-    EndVillageDrag();
     if(MinimapWheelInput&&FSlateApplication::IsInitialized())FSlateApplication::Get().UnregisterInputPreProcessor(MinimapWheelInput);
     MinimapWheelInput.Reset();
     if(bTraveling)if(auto* PC=Cast<AICPlayerController>(GetOwningPlayer()))PC->bInEvent=false;
@@ -212,13 +178,13 @@ void UICMapWidget::NativeDestruct()
 
 void UICMapWidget::MountAtlasView()
 {
-    if (bMinimap || bVillageMap || AtlasView || !GetOwningPlayer()) return;
+    if (bMinimap || AtlasView || !GetOwningPlayer()) return;
     const bool bAtlasSource = ICAtlas::RegionForWarp(SourcePortal) != nullptr;
     const FString WorldName = UGameplayStatics::GetCurrentLevelName(this, true);
     if (!bAtlasSource && (!SourcePortal.IsNone() || (WorldName != TEXT("L_NewOpenWorld") && WorldName != TEXT("L_NewOpenWorld_WP")))) return;
     auto* Root = Cast<UCanvasPanel>(GetRootWidget());
     if (!Root) return;
-    AtlasView = CreateWidget<UICAtlasMapView>(GetOwningPlayer(), UICAtlasMapView::StaticClass());
+    AtlasView = UICAtlasMapView::Create(GetOwningPlayer());
     if (!AtlasView) return;
 
     AtlasView->SetClipping(EWidgetClipping::ClipToBoundsAlways);
@@ -260,31 +226,13 @@ void UICMapWidget::RefreshMap()
         if(bMinimap)TerrainLayers=MapRow->Layers;
         MapMinimumZoom=FMath::Max(1.,MapRow->MinimumZoom);MapMaximumZoom=FMath::Max(MapMinimumZoom,MapRow->MaximumZoom);
     }
-    const bool bLegacyPortalList = !bMinimap && !bVillageMap && !SourcePortal.IsNone() && !ICAtlas::RegionForWarp(SourcePortal);
+    const bool bLegacyPortalList = !bMinimap && !SourcePortal.IsNone() && !ICAtlas::RegionForWarp(SourcePortal);
     Portals.Reset();if(auto* World=GetWorld())for(TActorIterator<AICWarpStone> It(World);It;++It)
         if(!It->GetEffectiveWarpID().IsNone()&&(!bLegacyPortalList||It->AtlasRegionID.IsNone()))Portals.Add(*It);
     Portals.Sort([](const auto& A,const auto& B){return A->GetEffectiveWarpID().LexicalLess(B->GetEffectiveWarpID());});
     SelectedPortal=FMath::Clamp(SelectedPortal,0,FMath::Max(0,Portals.Num()-1));
-    Buildings.Reset();NPCs.Reset();Monsters.Reset();
-    if(bVillageMap)if(auto* World=GetWorld())
-    {
-        for(TActorIterator<AActor> It(World);It;++It)if(It->ActorHasTag(TEXT("IC.Map.Building")))Buildings.Add(*It);
-        // L_OpenWorld's houses are modular kits rather than one tagged root actor.
-        // Detect only a kit's large/core mesh, not every wall, roof, door or window,
-        // so a house produces one useful marker instead of a cloud of markers.
-        for(TActorIterator<AStaticMeshActor> It(World);It;++It)
-        {
-            auto* Actor=*It;auto* Component=Actor?Actor->GetStaticMeshComponent():nullptr;UStaticMesh* Mesh=Component?Component->GetStaticMesh().Get():nullptr;
-            if(!Mesh||!IsAutomaticBuildingMeshPath(Mesh->GetPathName())||Buildings.Contains(Actor))continue;
-            // Modular houses contain several floor pieces. Keep one representative
-            // within a building-sized radius instead of drawing a marker per piece.
-            const bool bSameBuilding=Buildings.ContainsByPredicate([Actor](const TWeakObjectPtr<AActor>& Existing)
-            {return Existing.IsValid()&&FVector::DistSquaredXY(Existing->GetActorLocation(),Actor->GetActorLocation())<=FMath::Square(1500.f);});
-            if(!bSameBuilding)Buildings.Add(Actor);
-        }
-        for(TActorIterator<AICNPCBase> It(World);It;++It)NPCs.Add(*It);
-    }
-    if (bMinimap || bVillageMap) RefreshMinimapMonsters();
+    Monsters.Reset();
+    if (bMinimap) RefreshMinimapMonsters();
     if(!bRegistered&&Rules.bUnlockPlacedPortals)if(auto* PC=Cast<AICPlayerController>(GetOwningPlayer());PC&&PC->bCreated&&PC->GetWorldState())
     {
         auto Next=PC->GetWorldState()->ExportState();bool Changed=false;
@@ -303,18 +251,6 @@ void UICMapWidget::RefreshMinimapMonsters()
             if (ICAtlas::Chest(It->ChestID)) TreasureChests.Add(*It);
     }
 }
-bool UICMapWidget::IsAutomaticBuildingMeshPath(const FString& AssetPath)
-{
-    FString Path=AssetPath.ToLower();
-    if(!Path.Contains(TEXT("/meshes/building/"))&&!Path.Contains(TEXT("/meshes/buildings/")))return false;
-    const bool bCore=Path.Contains(TEXT("building_block"))||Path.Contains(TEXT("building_box"))||Path.Contains(TEXT("/sm_floor"))||
-        Path.Contains(TEXT("farmhouse"))||Path.Contains(TEXT("farm_house"))||Path.Contains(TEXT("windmill"))||
-        Path.Contains(TEXT("/sm_house_"))||Path.Contains(TEXT("/sm_building_"));
-    if(!bCore)return false;
-    for(const TCHAR* Detail:{TEXT("fence"),TEXT("roof"),TEXT("wall"),TEXT("door"),TEXT("window"),TEXT("stairs"),TEXT("decoration")})
-        if(Path.Contains(Detail))return false;
-    return true;
-}
 FText UICMapWidget::DestinationName(FName ID) const
 {
     if (const auto* Region = ICAtlas::RegionForWarp(ID)) return Region->GetDisplayName();
@@ -329,12 +265,6 @@ FText UICMapWidget::DestinationName(FName ID) const
 void UICMapWidget::RefreshLabels()
 {
     if(bMinimap)return;
-    if(bVillageMap)
-    {
-        if(auto* T=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MapTitle"))))T->SetText(NSLOCTEXT("ICMap","VillageTitle","마을 지도"));
-        if(auto* T=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MapHelp"))))T->SetText(FText::Format(NSLOCTEXT("ICMap","VillageDragHelp","휠: 확대·축소 · 좌클릭 드래그: 이동 · N / Esc: 닫기 · M: 워프  |  {0}배"),FText::AsNumber(VillageZoom)));
-        return;
-    }
     auto* PC=Cast<AICPlayerController>(GetOwningPlayer());
     const auto* Player=PC?Cast<AICPlayerCharacter>(PC->GetPawn()):nullptr;
     const int32 PlayerGold=PC&&PC->GetWorldState()?PC->GetWorldState()->ExportState().Gold:0;
@@ -391,28 +321,9 @@ namespace
 int32 CountValidActors(const TArray<TWeakObjectPtr<AActor>>& Actors)
 {int32 Count=0;for(const auto& Actor:Actors)if(Actor.IsValid())++Count;return Count;}
 }
-int32 UICMapWidget::GetTrackedBuildingCount() const{return CountValidActors(Buildings);}
-int32 UICMapWidget::GetTrackedNPCCount() const{return CountValidActors(NPCs);}
 int32 UICMapWidget::GetTrackedMonsterCount() const{return CountValidActors(Monsters);}
 FVector2D UICMapWidget::MinimapDisplayUV(FVector2D MapUV,FVector2D CenterUV,float Zoom)
 {return FVector2D(.5,.5)+(MapUV-CenterUV)*FMath::Max(1.f,Zoom);}
-FVector2D UICMapWidget::DisplayUV(FVector P) const
-{
-    const FVector2D MapUV=WorldToMapUV(P);
-    return bVillageMap?MinimapDisplayUV(MapUV,VillageCenterUV,VillageZoom):MapUV;
-}
-FSlateRect UICMapWidget::ImageRect(const FGeometry& G) const
-{
-    auto* Surface=GetWidgetFromName(TEXT("MapSurface"));if(!Surface)return FSlateRect();
-    // Paint-space geometries share a window origin; cached tick geometry includes the desktop offset.
-    const auto& SG=Surface->GetPaintSpaceGeometry();const auto& Root=GetPaintSpaceGeometry();
-    const FVector2D A=Root.AbsoluteToLocal(SG.LocalToAbsolute(FVector2D::ZeroVector)),B=Root.AbsoluteToLocal(SG.LocalToAbsolute(SG.GetLocalSize()));
-    FVector2D Size=B-A;const double Aspect=MapTexture?double(MapTexture->GetSizeX())/FMath::Max(1,MapTexture->GetSizeY()):2.;
-    const double W=FMath::Min(Size.X,Size.Y*Aspect),H=W/Aspect;const FVector2D Min=A+(Size-FVector2D(W,H))*.5;
-    return FSlateRect(Min.X,Min.Y,Min.X+W,Min.Y+H);
-}
-FVector2D UICMapWidget::MarkerPosition(const FSlateRect& R,FVector P) const
-{const auto UV=DisplayUV(P);return {R.Left+UV.X*(R.Right-R.Left),R.Top+UV.Y*(R.Bottom-R.Top)};}
 float UICMapWidget::MinimapOpacity(FVector2D UV)
 {
     const double X=FMath::Abs(UV.X*2-1),Y=FMath::Abs(UV.Y*2-1);
@@ -425,87 +336,8 @@ void UICMapWidget::RefreshVisuals(const FGeometry& G)
         RefreshMinimap();
         return;
     }
-    if(!bVillageMap)return;
-    auto* Canvas=Cast<UCanvasPanel>(GetWidgetFromName(TEXT("MapContent")));
-    auto* Image=Cast<UICMapTextureImage>(GetWidgetFromName(TEXT("IMG_Map")));if(!Canvas||!Image)return;
-    auto* PC=Cast<AICPlayerController>(GetOwningPlayer());auto* Player=PC?Cast<AICPlayerCharacter>(PC->GetPawn()):nullptr;
-    const auto Rect=ImageRect(G);const FVector2D Size(Rect.Right-Rect.Left,Rect.Bottom-Rect.Top);
-    if(Image->bFadeEdges){Image->bFadeEdges=false;Image->SynchronizeProperties();}
-    Image->SetTexture(MapTexture);
-    Image->SetVisibility(ESlateVisibility::HitTestInvisible);
-    const FVector2D HalfUV(.5/VillageZoom,.5/VillageZoom);
-    Image->SetUVRegion(VillageCenterUV-HalfUV,VillageCenterUV+HalfUV);
-    if(auto* S=Cast<UCanvasPanelSlot>(Image->Slot)){S->SetPosition({Rect.Left,Rect.Top});S->SetSize(Size);}
-    TSet<FName> Active;
-    for(int32 I=0;I<Portals.Num();++I)if(auto* Portal=Portals[I].Get())
-    {
-        const FName WarpID=Portal->GetEffectiveWarpID();
-        Active.Add(WarpID);auto* Marker=PortalMarkers.FindRef(WarpID).Get();
-        if(!Marker)
-        {
-            Marker=ICWidgetTemplates::Create(this,TEXT("WBP_IC_MapPortalMarker"));if(!Marker)continue;
-            PortalMarkers.Add(WarpID,Marker);auto* S=Canvas->AddChildToCanvas(Marker);S->SetAutoSize(true);S->SetAlignment({.5f,.5f});S->SetZOrder(1);
-            Marker->SetVisibility(ESlateVisibility::HitTestInvisible);
-        }
-        const auto UV=DisplayUV(Portal->GetActorLocation());
-        Marker->SetVisibility(UV.X>=0&&UV.X<=1&&UV.Y>=0&&UV.Y<=1?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
-        const bool Unlocked=Player&&Player->PartyWarp&&Player->PartyWarp->IsWarpUnlocked(WarpID);
-        for(const auto* Name:{TEXT("PortalUnlocked"),TEXT("PortalLocked"),TEXT("PortalSelected")})
-        {
-            const bool Show=FString(Name)==TEXT("PortalSelected")?false:FString(Name)==TEXT("PortalUnlocked")?Unlocked:!Unlocked;
-            if(auto* W=Marker->GetWidgetFromName(Name))W->SetVisibility(Show?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
-        }
-        if(auto* Label=Cast<UTextBlock>(Marker->GetWidgetFromName(TEXT("TXT_Label"))))
-        {Label->SetText(Local(Portal->InteractionText));Label->SetVisibility(ESlateVisibility::HitTestInvisible);}
-        Marker->SetRenderScale(FVector2D(1));Marker->SetRenderOpacity(1.f);
-        CastChecked<UCanvasPanelSlot>(Marker->Slot)->SetPosition(MarkerPosition(Rect,Portal->GetActorLocation()));
-    }
-    for(auto It=PortalMarkers.CreateIterator();It;++It)if(!Active.Contains(It.Key())){It.Value()->RemoveFromParent();It.RemoveCurrent();}
-    TSet<TObjectPtr<AActor>> ActiveWorldActors;
-    auto AddWorldMarkers=[&](const TArray<TWeakObjectPtr<AActor>>& Actors,const TCHAR* Glyph,FLinearColor Color,int32 ZOrder,const FText& Label)
-    {
-        for(const auto& WeakActor:Actors)if(auto* Actor=WeakActor.Get();IsValid(Actor))
-        {
-            ActiveWorldActors.Add(Actor);
-            auto* Marker=WorldActorMarkers.FindRef(Actor).Get();
-            if(!Marker)
-            {
-                Marker=WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-                Marker->SetFont(ICFrontendLayout::Font(15,true));Marker->SetText(FText::FromString(Glyph));Marker->SetJustification(ETextJustify::Center);
-                Marker->SetColorAndOpacity(Color);Marker->SetShadowColorAndOpacity(FLinearColor::Black);Marker->SetShadowOffset({1,1});Marker->SetToolTipText(Label);
-                auto* Slot=Canvas->AddChildToCanvas(Marker);Slot->SetAutoSize(true);Slot->SetAlignment({.5f,.5f});Slot->SetZOrder(ZOrder);WorldActorMarkers.Add(Actor,Marker);
-            }
-            const auto UV=DisplayUV(Actor->GetActorLocation());
-            Marker->SetVisibility(UV.X>=0&&UV.X<=1&&UV.Y>=0&&UV.Y<=1?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
-            CastChecked<UCanvasPanelSlot>(Marker->Slot)->SetPosition(MarkerPosition(Rect,Actor->GetActorLocation()));
-        }
-    };
-    AddWorldMarkers(Buildings,TEXT("■"),FLinearColor(1.f,.7f,.18f),1,NSLOCTEXT("ICMap","BuildingMarker","건물"));
-    AddWorldMarkers(NPCs,TEXT("●"),FLinearColor(.2f,.85f,1.f),2,NSLOCTEXT("ICMap","NPCMarker","NPC"));
-    AddWorldMarkers(Monsters,TEXT("◆"),FLinearColor(1.f,.2f,.18f),3,NSLOCTEXT("ICMap","MonsterMarker","몬스터"));
-    for(auto It=WorldActorMarkers.CreateIterator();It;++It)if(!IsValid(It.Key())||!ActiveWorldActors.Contains(It.Key())){It.Value()->RemoveFromParent();It.RemoveCurrent();}
-    if(!PlayerMarker)
-    {
-        PlayerMarker=WidgetTree->ConstructWidget<UICMapPlayerMarkerShape>(UICMapPlayerMarkerShape::StaticClass(),TEXT("PlayerDirectionMarker"));
-        if(PlayerMarker)
-        {
-            auto* S=Canvas->AddChildToCanvas(PlayerMarker);S->SetAutoSize(true);S->SetAlignment({.5f,.5f});S->SetZOrder(5);
-            PlayerMarker->SetRenderTransformPivot(FVector2D(.5f,.5f));
-        }
-    }
-    if(PlayerMarker)
-    {
-        const auto UV=Player?DisplayUV(Player->GetActorLocation()):FVector2D(-1);
-        PlayerMarker->SetVisibility(Player&&UV.X>=0&&UV.X<=1&&UV.Y>=0&&UV.Y<=1?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
-        if(Player)
-        {
-            const auto Forward=Player->GetActorForwardVector();const FVector2D Direction(Forward.X*Layer.WorldAxisU.X+Forward.Y*Layer.WorldAxisU.Y,Forward.X*Layer.WorldAxisV.X+Forward.Y*Layer.WorldAxisV.Y);
-            PlayerMarker->SetRenderTransformAngle(FMath::RadiansToDegrees(FMath::Atan2(Direction.X,-Direction.Y)));
-            PlayerMarker->SetRenderScale(FVector2D(1));PlayerMarker->SetRenderOpacity(1.f);
-            CastChecked<UCanvasPanelSlot>(PlayerMarker->Slot)->SetPosition(MarkerPosition(Rect,Player->GetActorLocation()));
-        }
-    }
 }
+
 int32 UICMapWidget::FindTerrainLayer(const TArray<FICMapLayerDefinition>& Layers, FVector2D Position, double ViewWidthCm)
 {
     int32 Best = INDEX_NONE;
@@ -594,7 +426,7 @@ void UICMapWidget::Portal3(){ChoosePortal(3);}
 bool UICMapWidget::RequestTravel(FName ID)
 {
     auto* PC=Cast<AICPlayerController>(GetOwningPlayer());auto* Player=PC?Cast<AICPlayerCharacter>(PC->GetPawn()):nullptr;
-    if(bMinimap||bVillageMap||bConfirming||bTraveling||(!GetParent()&&!IsInViewport())||!PC||!Player||!Player->PartyWarp||!PC->bCreated||PC->IsDead()||PC->bInCombat||PC->bInDialogue||PC->bInEvent||PC->Menu!=TEXT("Map")||(Player->LifeActions&&(Player->LifeActions->IsWorking()||Player->LifeActions->IsSleeping())))return false;
+    if(bMinimap||bConfirming||bTraveling||(!GetParent()&&!IsInViewport())||!PC||!Player||!Player->PartyWarp||!PC->bCreated||PC->IsDead()||PC->bInCombat||PC->bInDialogue||PC->bInEvent||PC->Menu!=TEXT("Map")||(Player->LifeActions&&(Player->LifeActions->IsWorking()||Player->LifeActions->IsSleeping())))return false;
     if (AtlasView && (SourcePortal.IsNone() || ID == SourcePortal || !ICAtlas::RegionForWarp(ID))) return false;
     const int32 Index=Portals.IndexOfByPredicate([ID](const auto& P){return P.IsValid()&&P->GetEffectiveWarpID()==ID;});
     if(Index==INDEX_NONE||!Player->PartyWarp->IsWarpUnlocked(ID))return false;
@@ -625,7 +457,7 @@ void UICMapWidget::ConfirmTravel()
 bool UICMapWidget::BeginTravel(FName ID)
 {
     auto* PC=Cast<AICPlayerController>(GetOwningPlayer());auto* Player=PC?Cast<AICPlayerCharacter>(PC->GetPawn()):nullptr;
-    if(bMinimap||bVillageMap||bTraveling||(!GetParent()&&!IsInViewport())||!PC||!Player||!Player->PartyWarp||!PC->bCreated||PC->IsDead()||PC->bInCombat||PC->bInDialogue||PC->bInEvent||PC->Menu!=TEXT("Map")||(Player->LifeActions&&(Player->LifeActions->IsWorking()||Player->LifeActions->IsSleeping())))return false;
+    if(bMinimap||bTraveling||(!GetParent()&&!IsInViewport())||!PC||!Player||!Player->PartyWarp||!PC->bCreated||PC->IsDead()||PC->bInCombat||PC->bInDialogue||PC->bInEvent||PC->Menu!=TEXT("Map")||(Player->LifeActions&&(Player->LifeActions->IsWorking()||Player->LifeActions->IsSleeping())))return false;
     if (AtlasView && (SourcePortal.IsNone() || ID == SourcePortal || !ICAtlas::RegionForWarp(ID))) return false;
     if(!Portals.ContainsByPredicate([ID](const auto& P){return P.IsValid()&&P->GetEffectiveWarpID()==ID;}))return false;
     FString Reason;if(!Player->PartyWarp->CanWarp(ID,Rules.TravelCostGold,Reason)){Status=Local(FText::FromString(Reason));RefreshLabels();return false;}
@@ -658,73 +490,11 @@ void UICMapWidget::NativeTick(const FGeometry& G,float Delta)
     if(bMoved&&TravelElapsed>=Duration)
     {bTraveling=false;PC->bInEvent=false;PC->SetMenu(TEXT(""));PC->AutoSavePlayer();}
 }
-void UICMapWidget::CloseMap(){if(bVillageMap){EndVillageDrag();if(auto* PC=GetOwningPlayer())if(auto* LocalPlayer=PC->GetLocalPlayer())LocalPlayer->GetSubsystem<UICUIManagerSubsystem>()->ToggleVillageMap();return;}if(bConfirming){CancelTravelConfirmation();return;}if(!bTraveling)if(auto* PC=Cast<AICPlayerController>(GetOwningPlayer()))PC->SetMenu(TEXT(""));}
-bool UICMapWidget::HandleVillageMapShortcut(const FKeyEvent& Event)
+void UICMapWidget::CloseMap()
 {
-    if(Event.GetKey()!=EKeys::N||Event.IsAltDown()||Event.IsControlDown()||Event.IsCommandDown()||!bMinimap||!IsVisible()||!GetIsEnabled())return false;
-    auto* PC=Cast<AICPlayerController>(GetOwningPlayer());
-    if(!PC||!PC->IsLocalController()||!PC->GetLocalPlayer()||!PC->Menu.IsEmpty()||!PC->bCreated||!PC->GetPawn()||PC->IsDead()||PC->bInEvent||PC->bInDialogue)return false;
-    if(Event.IsRepeat())return true;
-    return PC->GetLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>()->ToggleVillageMap();
+    if(bConfirming){CancelTravelConfirmation();return;}
+    if(!bTraveling)if(auto* PC=Cast<AICPlayerController>(GetOwningPlayer()))PC->SetMenu(TEXT(""));
 }
-void UICMapWidget::ClampVillageCenter()
-{
-    const double Half=.5/FMath::Max(1.,VillageZoom);
-    VillageCenterUV.X=FMath::Clamp(VillageCenterUV.X,Half,1.-Half);
-    VillageCenterUV.Y=FMath::Clamp(VillageCenterUV.Y,Half,1.-Half);
-}
-void UICMapWidget::EndVillageDrag()
-{
-    bDraggingVillageMap=false;
-    if(HasMouseCaptureByUser(VillageDragUser)&&FSlateApplication::IsInitialized())
-        FSlateApplication::Get().ReleaseAllPointerCapture(VillageDragUser);
-}
-FReply UICMapWidget::NativeOnMouseMove(const FGeometry& G,const FPointerEvent& Event)
-{
-    if(!bVillageMap||!bDraggingVillageMap)return Super::NativeOnMouseMove(G,Event);
-    if(!Event.IsMouseButtonDown(EKeys::LeftMouseButton))
-    {bDraggingVillageMap=false;return FReply::Handled().ReleaseMouseCapture();}
-    const auto Rect=ImageRect(G);const FVector2D Size(Rect.Right-Rect.Left,Rect.Bottom-Rect.Top);
-    const FVector2D Current=Event.GetScreenSpacePosition();
-    if(Size.X>0&&Size.Y>0)
-    {
-        // Convert screen motion through geometry for DPI scaling. The paper follows the hand.
-        const FVector2D Delta=G.AbsoluteToLocal(Current)-G.AbsoluteToLocal(VillageDragLastScreen);
-        VillageCenterUV-=Delta/(Size*VillageZoom);
-        ClampVillageCenter();RefreshVisuals(G);
-    }
-    VillageDragLastScreen=Current;
-    return FReply::Handled();
-}
-FReply UICMapWidget::NativeOnMouseButtonUp(const FGeometry& G,const FPointerEvent& Event)
-{
-    if(bVillageMap&&bDraggingVillageMap&&Event.GetEffectingButton()==EKeys::LeftMouseButton)
-    {bDraggingVillageMap=false;return FReply::Handled().ReleaseMouseCapture();}
-    return Super::NativeOnMouseButtonUp(G,Event);
-}
-void UICMapWidget::NativeOnMouseCaptureLost(const FCaptureLostEvent& Event)
-{
-    bDraggingVillageMap=false;
-    Super::NativeOnMouseCaptureLost(Event);
-}
-FReply UICMapWidget::NativeOnMouseWheel(const FGeometry& G,const FPointerEvent& Event)
-{
-    if(!bVillageMap)return Super::NativeOnMouseWheel(G,Event);
-    const float Delta=Event.GetWheelDelta();
-    const auto Rect=ImageRect(G);const FVector2D Size(Rect.Right-Rect.Left,Rect.Bottom-Rect.Top);
-    const FVector2D Mouse=G.AbsoluteToLocal(Event.GetScreenSpacePosition());
-    if(FMath::IsFinite(Delta)&&Size.X>0&&Size.Y>0&&Rect.ContainsPoint(Mouse))
-    {
-        const double Next=FMath::Clamp(VillageZoom*FMath::Pow(1.25,FMath::Clamp(double(Delta),-32.,32.)),1.,FMath::Max(1.,MapMaximumZoom));
-        const FVector2D LocalUV=(Mouse-FVector2D(Rect.Left,Rect.Top))/Size;
-        VillageCenterUV+=(LocalUV-FVector2D(.5,.5))*(1./VillageZoom-1./Next);
-        VillageZoom=Next;ClampVillageCenter();
-        if(VillageZoom<=1.)EndVillageDrag();
-        RefreshVisuals(G);RefreshLabels();
-    }
-    return FReply::Handled();
-}
-
 bool UICMapWidget::HandleMinimapWheel(const FPointerEvent& Event)
 {
     auto* PC=Cast<AICPlayerController>(GetOwningPlayer());
@@ -742,32 +512,12 @@ bool UICMapWidget::HandleMinimapWheel(const FPointerEvent& Event)
 FReply UICMapWidget::NativeOnMouseButtonDown(const FGeometry& G,const FPointerEvent& Event)
 {
     if(Event.GetEffectingButton()!=EKeys::LeftMouseButton)return Super::NativeOnMouseButtonDown(G,Event);
-    if(bVillageMap)
-    {
-        const auto Rect=ImageRect(G);
-        if(VillageZoom>1.&&Rect.Right>Rect.Left&&Rect.Bottom>Rect.Top&&Rect.ContainsPoint(G.AbsoluteToLocal(Event.GetScreenSpacePosition())))
-        {
-            bDraggingVillageMap=true;VillageDragUser=Event.GetUserIndex();VillageDragLastScreen=Event.GetScreenSpacePosition();
-            return FReply::Handled().CaptureMouse(TakeWidget()).SetUserFocus(TakeWidget(),EFocusCause::Mouse);
-        }
-        return FReply::Handled();
-    }
-
     if(bTraveling||bConfirming)return FReply::Handled();
     if(bMinimap){if(auto* PC=Cast<AICPlayerController>(GetOwningPlayer());PC&&PC->bCreated&&!PC->bInEvent)PC->SetMenu(TEXT("Map"));return FReply::Handled();}
     return Super::NativeOnMouseButtonDown(G,Event);
 }
 FReply UICMapWidget::NativeOnPreviewKeyDown(const FGeometry& G,const FKeyEvent& Event)
 {
-    if(bVillageMap)
-    {
-        if(Event.GetKey()==EKeys::N||Event.GetKey()==EKeys::Escape||Event.GetKey()==EKeys::M)
-        {
-            if(!Event.IsRepeat()){CloseMap();if(Event.GetKey()==EKeys::M)if(auto* PC=Cast<AICPlayerController>(GetOwningPlayer()))PC->SetMenu(TEXT("Map"));}
-            return FReply::Handled();
-        }
-        return Super::NativeOnPreviewKeyDown(G,Event);
-    }
     if(bMinimap)return Super::NativeOnPreviewKeyDown(G,Event);
     if(bTraveling)return FReply::Handled();
     const FKey Key=UICGameUserSettings::MenuKey(Event.GetKey());

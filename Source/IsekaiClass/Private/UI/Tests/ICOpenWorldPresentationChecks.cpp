@@ -15,6 +15,8 @@
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "UI/Gameplay/ICGameplayWidget.h"
+#include "UI/Gameplay/ICGameMenuWidget.h"
+#include "UI/Life/ICPlayerHouseWidget.h"
 #include "UI/Gameplay/ICControlGuide.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
@@ -25,6 +27,7 @@
 #include "Time/ICTimeSubsystem.h"
 #include "Settings/ICGameUserSettings.h"
 #include "UI/Map/ICMapWidget.h"
+#include "UI/Map/ICAtlasMapView.h"
 #include "UI/Map/ICMapTextureImage.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "UI/Settings/ICSettingsWidget.h"
@@ -41,6 +44,7 @@
 #include "Camera/CameraActor.h"
 #include "Data/Rows/Settings/ICCouponRow.h"
 #include "Components/CanvasPanel.h"
+#include "Components/VerticalBox.h"
 #include "Components/WidgetComponent.h"
 #include "UI/Gameplay/ICCombatFeedbackWidget.h"
 #include "Data/Rows/World/ICAnchorRow.h"
@@ -134,6 +138,41 @@ struct FOpenWorldUIFixture
         Player->ReleaseForLoad();GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);
     }
 };
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICHUDVisibilityKeyCheck, "IC.UI.HUD.VisibilityKey",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICHUDVisibilityKeyCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    auto* HUD = F.HUD();
+    auto* UI = F.PC->GetLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>();
+    if (!TestNotNull(TEXT("Gameplay HUD"), HUD) || !TestNotNull(TEXT("UI manager"), UI)) return false;
+    for (int32 I=0; I<20 && HUD->IsControlGuideVisible(); ++I) HUD->AdvanceControlGuide();
+    UI->SetHUD(HUD);
+    auto* Layer = HUD->GetParent();
+    if (!TestNotNull(TEXT("HUD is mounted in its layer"), Layer)) return false;
+    auto Key = [&F](EInputEvent Event) {
+        return F.PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), EKeys::Z, Event, 0));
+    };
+    TestTrue(TEXT("HUD starts visible"), UI->IsHUDVisible());
+    TestTrue(TEXT("Z hides HUD"), Key(IE_Pressed));
+    TestFalse(TEXT("Player preference becomes hidden"), UI->IsHUDVisible());
+    TestEqual(TEXT("HUD layer is collapsed"), Layer->GetVisibility(), ESlateVisibility::Collapsed);
+    Key(IE_Repeat);
+    TestFalse(TEXT("Holding Z does not toggle repeatedly"), UI->IsHUDVisible());
+    F.PC->Menu = TEXT("Pause");
+    UI->SetMenuContext(F.PC, HUD, true);
+    TestTrue(TEXT("Menu remains visible while HUD is hidden"), Layer->GetVisibility() != ESlateVisibility::Collapsed);
+    Key(IE_Pressed);
+    TestFalse(TEXT("Z does not toggle while a menu is open"), UI->IsHUDVisible());
+    F.PC->Menu.Empty();
+    UI->SetMenuContext(F.PC, nullptr, false);
+    TestEqual(TEXT("Hidden HUD stays hidden after closing menu"), Layer->GetVisibility(), ESlateVisibility::Collapsed);
+    TestTrue(TEXT("Z restores HUD"), Key(IE_Pressed));
+    TestTrue(TEXT("Player preference becomes visible"), UI->IsHUDVisible());
+    TestEqual(TEXT("HUD layer is restored"), Layer->GetVisibility(), ESlateVisibility::SelfHitTestInvisible);
+    return !HasAnyErrors();
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICPhotoCameraCheck, "IC.OpenWorld.PhotoCamera",
@@ -644,8 +683,11 @@ bool FICWarpRequestCheck::RunTest(const FString&)
     Map->RequestTravel(Home);Map->NativeOnPreviewKeyDown(FGeometry(),FKeyEvent(EKeys::Right,FModifierKeysState(),0,false,0,0));Map->NativeOnPreviewKeyDown(FGeometry(),FKeyEvent(EKeys::Enter,FModifierKeysState(),0,false,0,0));
     TestFalse(TEXT("Keyboard can choose Cancel"),Map->IsConfirmingTravel());TestFalse(TEXT("Keyboard cancel does not travel"),Map->IsTraveling());
     TestTrue(TEXT("Test player balance changes through the economy API"),F.State->SetPlayerGold(100));
-    TestTrue(TEXT("Even a player with too little gold can open the question"),Map->RequestTravel(Home));Confirm->OnClicked.Broadcast();
-    TestFalse(TEXT("Insufficient gold cannot start travel"),Map->IsTraveling());TestTrue(TEXT("Failed confirmation keeps the popup open"),Map->IsConfirmingTravel());
+    TestTrue(TEXT("The question opens before the player's state changes"),Map->RequestTravel(Home));
+    F.PC->bInCombat=true;
+    Confirm->OnClicked.Broadcast();
+    F.PC->bInCombat=false;
+    TestFalse(TEXT("Combat beginning during confirmation prevents travel"),Map->IsTraveling());TestTrue(TEXT("Failed confirmation keeps the popup open"),Map->IsConfirmingTravel());
     auto* Error=Cast<UTextBlock>(Map->GetWidgetFromName(TEXT("TXT_WarpConfirmError")));TestTrue(TEXT("The popup explains the failed request"),Error&&!Error->GetText().IsEmpty());
     TestEqual(TEXT("Failed confirmation does not charge"),F.State->ExportState().Gold,100);Cancel->OnClicked.Broadcast();
     TestTrue(TEXT("Test player can afford the confirmed trip"),F.State->SetPlayerGold(2000));
@@ -766,114 +808,6 @@ bool FICMinimapWheelCheck::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICVillageMapCheck,"IC.UI.Map.VillageMapScreen",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
-bool FICVillageMapCheck::RunTest(const FString&)
-{
-    FOpenWorldUIFixture F;
-    F.World->Rename(TEXT("L_OpenWorld"),CreatePackage(TEXT("/Temp/UIMapReview/Village/L_OpenWorld")),REN_DontCreateRedirectors|REN_NonTransactional);
-    auto* HUD=F.HUD();if(!TestNotNull(TEXT("HUD loads for N shortcut"),HUD))return false;
-    auto HUDSlate=HUD->TakeWidget();
-    auto* Mini=Cast<UICMapWidget>(HUD->GetWidgetFromName(TEXT("HUD_Minimap")));
-    if(!TestNotNull(TEXT("HUD minimap owns N shortcut"),Mini))return false;
-    auto* UI=F.PC->GetLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>();
-    const auto Key=[](FKey Value,bool Repeat=false){return FKeyEvent(Value,FModifierKeysState(),0,Repeat,0,0);};
-    TestFalse(TEXT("M is left to the existing warp binding"),Mini->HandleVillageMapShortcut(Key(EKeys::M)));
-    TestTrue(TEXT("N opens the village map"),Mini->HandleVillageMapShortcut(Key(EKeys::N)));
-    auto* Map=UI->VillageMapScreen.Get();
-    if(!TestNotNull(TEXT("Village map is mounted"),Map))return false;
-    TestEqual(TEXT("Village screen selects the actual level projection"),Map->ActiveLevelMap,FName(TEXT("L_OpenWorld")));
-    TestTrue(TEXT("Village screen uses the village-only capture"),Map->MapTexture&&Map->MapTexture->GetName()==TEXT("T_OpenWorld_Village_UI"));
-    FAssetCompilingManager::Get().FinishAllCompilation();
-    TestEqual(TEXT("Map has a distinct menu context"),F.PC->Menu,FString(TEXT("VillageMap")));
-    TestTrue(TEXT("Opening the map exposes the cursor"),F.PC->bShowMouseCursor);
-    TestNotNull(TEXT("Village image exists"),Map->GetWidgetFromName(TEXT("IMG_Map")));
-    TestNull(TEXT("Village map is separate from warp destinations"),Map->GetWidgetFromName(TEXT("WarpDestinations")));
-    TestEqual(TEXT("Village starts fully zoomed out"),Map->VillageZoom,1.);
-    TestFalse(TEXT("Map viewing cannot request a warp"),Map->RequestTravel(TEXT("WRP_OW_01_HOME")));
-    if(!GUsingNullRHI)
-    {
-        FWidgetRenderer Renderer(true,true);auto Slate=Map->TakeWidget();
-        auto* Target=Renderer.DrawWidget(Slate,FVector2D(1920,1080));
-        TestEqual(TEXT("Village zoom bound comes from level data"),Map->MapMaximumZoom,8.);Map->RefreshVisuals(Map->GetPaintSpaceGeometry());
-        Renderer.DrawWidget(Target,Slate,FVector2D(1920,1080),.1f);
-        const auto G=Map->GetPaintSpaceGeometry();const auto Rect=Map->ImageRect(G);
-        TestTrue(TEXT("Map has a laid-out visible area"),Rect.Right>Rect.Left&&Rect.Bottom>Rect.Top);
-        const FVector2D CursorUV(.6,.4);
-        const FVector2D Local=FVector2D(Rect.Left,Rect.Top)+CursorUV*FVector2D(Rect.Right-Rect.Left,Rect.Bottom-Rect.Top);
-        const auto Pos=G.LocalToAbsolute(Local);
-        const auto Wheel=[&](float Delta){return FPointerEvent(0,Pos,Pos,TSet<FKey>{},EKeys::Invalid,Delta,FModifierKeysState());};
-        TestTrue(TEXT("Ordinary wheel on map is consumed"),Map->NativeOnMouseWheel(G,Wheel(1)).IsEventHandled());
-        TestEqual(TEXT("Wheel up zooms without Alt"),Map->VillageZoom,1.25);
-        const auto UnderCursor=Map->VillageCenterUV+(CursorUV-FVector2D(.5,.5))/Map->VillageZoom;
-        TestTrue(TEXT("Cursor keeps pointing to the same map location"),UnderCursor.Equals(CursorUV,1.e-6));
-        Map->NativeOnMouseWheel(G,Wheel(100));TestEqual(TEXT("Map zoom has an upper bound"),Map->VillageZoom,8.);
-        const FVector2D MapSize(Rect.Right-Rect.Left,Rect.Bottom-Rect.Top);
-        const auto Pointer=[](FVector2D At,FVector2D Previous,bool Held,FKey Button=EKeys::Invalid)
-        {return FPointerEvent(0,At,Previous,Held?TSet<FKey>{EKeys::LeftMouseButton}:TSet<FKey>{},Button,0,FModifierKeysState());};
-        Map->VillageCenterUV=FVector2D(.5,.5);Map->RefreshVisuals(G);
-        const auto Down=Map->NativeOnMouseButtonDown(G,Pointer(Pos,Pos,true,EKeys::LeftMouseButton));
-        TestTrue(TEXT("Left drag captures mouse on enlarged map"),Down.IsEventHandled()&&Down.GetMouseCaptor().IsValid()&&Map->bDraggingVillageMap);
-        const FVector2D LocalDelta(40,-24);const auto Moved=G.LocalToAbsolute(Local+LocalDelta);
-        const FVector MarkerWorld(Map->Layer.WorldOriginCm.X,Map->Layer.WorldOriginCm.Y,0);
-        const FVector2D MarkerBefore=Map->DisplayUV(MarkerWorld);
-        Map->NativeOnMouseMove(G,Pointer(Moved,Pos,true));
-        TestTrue(TEXT("Map follows drag at the current zoom and DPI"),Map->VillageCenterUV.Equals(FVector2D(.5,.5)-LocalDelta/(MapSize*Map->VillageZoom),1.e-6));
-        TestTrue(TEXT("Marker moves with the image"),(Map->DisplayUV(MarkerWorld)-MarkerBefore).Equals(LocalDelta/MapSize,1.e-6));
-        auto* PannedImage=Cast<UICMapTextureImage>(Map->GetWidgetFromName(TEXT("IMG_Map")));
-        TestTrue(TEXT("Pan updates texture window immediately"),PannedImage&&((PannedImage->UVMin+PannedImage->UVMax)*.5).Equals(Map->VillageCenterUV,1.e-6));
-        const auto Far=G.LocalToAbsolute(Local+FVector2D(100000,-100000));
-        Map->NativeOnMouseMove(G,Pointer(Far,Moved,true));
-        const double Half=.5/Map->VillageZoom;
-        TestTrue(TEXT("Dragging outside the widget stops at map edges"),Map->VillageCenterUV.Equals({Half,1.-Half},1.e-6));
-        const auto FarOther=G.LocalToAbsolute(Local+FVector2D(-100000,100000));
-        Map->NativeOnMouseMove(G,Pointer(FarOther,Far,true));
-        TestTrue(TEXT("Opposite map edges are also bounded"),Map->VillageCenterUV.Equals({1.-Half,Half},1.e-6));
-        const auto Up=Map->NativeOnMouseButtonUp(G,Pointer(FarOther,FarOther,false,EKeys::LeftMouseButton));
-        TestTrue(TEXT("Release outside the image ends capture"),Up.ShouldReleaseMouse()&&!Map->bDraggingVillageMap);
-        const FVector2D AfterRelease=Map->VillageCenterUV;
-        Map->NativeOnMouseMove(G,Pointer(Pos,FarOther,false));
-        TestTrue(TEXT("Pointer movement after release does not pan"),Map->VillageCenterUV.Equals(AfterRelease));
-        Map->NativeOnMouseButtonDown(G,Pointer(Pos,Pos,true,EKeys::LeftMouseButton));
-        Map->NativeOnMouseCaptureLost(FCaptureLostEvent(0,0));
-        TestFalse(TEXT("Losing mouse capture cancels drag"),Map->bDraggingVillageMap);
-        Map->NativeOnMouseButtonDown(G,Pointer(Pos,Pos,true,EKeys::RightMouseButton));
-        TestFalse(TEXT("Right click does not start a pan"),Map->bDraggingVillageMap);
-        const auto Outside=G.LocalToAbsolute(FVector2D(20,20));
-        Map->NativeOnMouseButtonDown(G,Pointer(Outside,Outside,true,EKeys::LeftMouseButton));
-        TestFalse(TEXT("Header and margins do not start a pan"),Map->bDraggingVillageMap);
-        Map->NativeOnMouseButtonDown(G,Pointer(Pos,Pos,true,EKeys::LeftMouseButton));
-        Map->NativeOnMouseWheel(G,Wheel(-100));TestEqual(TEXT("Zooming out restores the overview"),Map->VillageZoom,1.);
-        TestFalse(TEXT("Returning to full view cancels dragging"),Map->bDraggingVillageMap);
-        const auto FullViewDown=Map->NativeOnMouseButtonDown(G,Pointer(Pos,Pos,true,EKeys::LeftMouseButton));
-        TestTrue(TEXT("Overview cannot be dragged into blank space"),!Map->bDraggingVillageMap&&!FullViewDown.GetMouseCaptor().IsValid());
-        TestTrue(TEXT("Overview restores its centre"),Map->VillageCenterUV.Equals({.5,.5},1.e-6));
-        Renderer.DrawWidget(Target,Slate,FVector2D(1920,1080),.1f);FlushRenderingCommands();
-        TArray<FColor> Pixels;FReadSurfaceDataFlags Flags;Flags.SetLinearToGamma(false);
-        if(Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels,Flags))
-        {
-            for(auto& Pixel:Pixels)Pixel.A=255;TArray64<uint8> PNG;FImageUtils::PNGCompressImageArray(1920,1080,Pixels,PNG);
-            const FString Folder=FPaths::ProjectSavedDir()/TEXT("OpenWorldMapReview");IFileManager::Get().MakeDirectory(*Folder,true);
-            FFileHelper::SaveArrayToFile(PNG,*(Folder/TEXT("VillageMapN.png")));
-        }
-    }
-    Map->NativeOnPreviewKeyDown(FGeometry(),Key(EKeys::N,true));TestNotNull(TEXT("Holding N does not close the map immediately"),UI->VillageMapScreen.Get());
-    Map->NativeOnPreviewKeyDown(FGeometry(),Key(EKeys::N));
-    TestFalse(TEXT("Closing the map clears drag state"),Map->bDraggingVillageMap);
-    TestNull(TEXT("N closes the map"),UI->VillageMapScreen.Get());TestTrue(TEXT("Closing restores gameplay context"),F.PC->Menu.IsEmpty());TestFalse(TEXT("Closing restores hidden gameplay cursor"),F.PC->bShowMouseCursor);
-    Mini->HandleVillageMapShortcut(Key(EKeys::N));Map=UI->VillageMapScreen.Get();
-    if(Map)Map->NativeOnPreviewKeyDown(FGeometry(),Key(EKeys::Escape));
-    TestNull(TEXT("Escape closes map"),UI->VillageMapScreen.Get());
-    Mini->HandleVillageMapShortcut(Key(EKeys::N));Map=UI->VillageMapScreen.Get();
-    if(Map)if(auto* Button=Cast<UButton>(Map->GetWidgetFromName(TEXT("BTN_MapClose"))))Button->OnClicked.Broadcast();
-    TestNull(TEXT("Close button closes map"),UI->VillageMapScreen.Get());
-    Mini->HandleVillageMapShortcut(Key(EKeys::N));Map=UI->VillageMapScreen.Get();
-    if(Map)Map->NativeOnPreviewKeyDown(FGeometry(),Key(EKeys::M));
-    TestNull(TEXT("M closes village view"),UI->VillageMapScreen.Get());TestEqual(TEXT("M opens existing warp menu"),F.PC->Menu,FString(TEXT("Map")));
-    TestFalse(TEXT("N does not open underneath another menu"),Mini->HandleVillageMapShortcut(Key(EKeys::N)));
-    F.PC->SetMenu(TEXT(""));Mini->HandleVillageMapShortcut(Key(EKeys::N));F.PC->SetMenu(TEXT("Loading"));UI->Tick(.01f);
-    TestNull(TEXT("Other screen transitions release village map"),UI->VillageMapScreen.Get());
-    F.PC->SetMenu(TEXT(""));UI->CloseAllScreens();return !HasAnyErrors();
-}
 namespace
 {
 void AddTradeFixtureTable(UICDefinitionCatalog& Catalog, EICDefinitionType Type, UDataTable* Rows)
@@ -1062,6 +996,86 @@ bool FICTradeDeliveryFitCheck::RunTest(const FString&)
     TestTrue(TEXT("A repeatable delivery can be started again"), QuestService->AcceptQuestFromNPC(Trade.ID, Trade.OfferNPCID));
     TestTrue(TEXT("Abandoning clears the cargo"), QuestService->AbandonQuest(Trade.ID));
     TestEqual(TEXT("Abandoning does not grant another reward"), F.State->ExportState().Gold, 2075);
+    return !HasAnyErrors();
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICEditableGameScreensCheck,"IC.UI.EditableGameScreens",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICEditableGameScreensCheck::RunTest(const FString&)
+{
+    FOpenWorldUIFixture F;
+    auto* Atlas=UICAtlasMapView::Create(F.PC);
+    if(TestNotNull(TEXT("Atlas runtime loads the WBP"),Atlas))
+    {
+        auto Snapshot=F.State->ExportState();
+        Snapshot.UnlockedWarps.Add(TEXT("WRP_ATLAS_R01"));
+        TestTrue(TEXT("Prepare a discovered region"),F.State->RestoreState(Snapshot));
+        Atlas->Configure();
+        auto* Back=Cast<UButton>(Atlas->GetWidgetFromName(TEXT("AtlasBackButton")));
+        const auto* Map=Cast<UICAtlasMapCanvas>(Atlas->GetWidgetFromName(TEXT("AtlasMapCanvas")));
+        TestTrue(TEXT("The authored atlas canvas has both map textures"),Map&&Map->Terrain&&Map->DiscoveryMask);
+        if(TestNotNull(TEXT("The WBP supplies the back button"),Back))
+        {
+            Atlas->HandleNavigation(EKeys::Right);
+            Atlas->HandleNavigation(EKeys::Enter);
+            TestEqual(TEXT("The atlas zooms into the discovered region"),Atlas->SelectedRegion(),FName(TEXT("R01")));
+            TestEqual(TEXT("The WBP back button appears when zoomed"),Back->GetVisibility(),ESlateVisibility::Visible);
+            Back->OnClicked.Broadcast();
+            TestEqual(TEXT("The WBP back button returns to the full map"),Atlas->SelectedRegion(),NAME_None);
+            TestEqual(TEXT("The back button hides on the full map"),Back->GetVisibility(),ESlateVisibility::Collapsed);
+        }
+        if(!GUsingNullRHI)
+        {
+            FWidgetRenderer Renderer(true,true);
+            const FVector2D Size(640,360);
+            const auto Slate=Atlas->TakeWidget();
+            auto* Target=Renderer.DrawWidget(Slate,Size);
+            if(TestNotNull(TEXT("Atlas renders into a target"),Target))
+            {
+                Renderer.DrawWidget(Target,Slate,Size,.1f);
+                FlushRenderingCommands();
+                TArray<FColor> Pixels;
+                TestTrue(TEXT("The authored canvas actually draws the map"),
+                    Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels)&&
+                    Pixels.ContainsByPredicate([](FColor Pixel){return Pixel.R>20&&Pixel.G>20;}));
+            }
+        }
+    }
+
+    auto* HouseClass=LoadClass<UICPlayerHouseWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_PlayerHouse.WBP_IC_PlayerHouse_C"));
+    auto* House=HouseClass?CreateWidget<UICPlayerHouseWidget>(F.PC,HouseClass):nullptr;
+    if(TestNotNull(TEXT("Construction opening uses its saved WBP"),House))
+    {
+        House->Configure(nullptr);
+        const auto* First=Cast<UTextBlock>(House->GetWidgetFromName(TEXT("HouseCatalogCaption0")));
+        const auto* Page=Cast<UTextBlock>(House->GetWidgetFromName(TEXT("HouseCatalogPageLabel")));
+        auto* Next=Cast<UButton>(House->GetWidgetFromName(TEXT("HouseCatalogNext")));
+        TestTrue(TEXT("Catalog cards display real construction entries"),First&&!First->GetText().IsEmpty());
+        if(TestTrue(TEXT("Catalog contains more than one page"),Page&&Next&&Next->GetIsEnabled()))
+        {
+            const FText Before=Page->GetText();
+            Next->OnClicked.Broadcast();
+            TestFalse(TEXT("Catalog paging is bound to the authored button"),Page->GetText().EqualTo(Before));
+        }
+        auto* Lights=Cast<UButton>(House->GetWidgetFromName(TEXT("HouseCategory2")));
+        const auto* LightMounts=House->GetWidgetFromName(TEXT("HouseLightMountRow"));
+        if(TestTrue(TEXT("Lighting category controls are present"),Lights&&LightMounts))
+        {
+            Lights->OnClicked.Broadcast();
+            TestEqual(TEXT("Lighting filters are shown by the authored category button"),
+                LightMounts->GetVisibility(),ESlateVisibility::Visible);
+        }
+    }
+
+    auto* HUD=F.HUD();
+    auto* Menu=HUD?Cast<UICGameMenuWidget>(HUD->GetWidgetFromName(TEXT("GameMenu"))):nullptr;
+    if(TestNotNull(TEXT("Game menu is available"),Menu))
+    {
+        TestTrue(TEXT("Mastery can be opened"),Menu->SelectTab(TEXT("Mastery")));
+        const auto* Rows=Cast<UVerticalBox>(Menu->GetWidgetFromName(TEXT("MasteryList")));
+        const auto* Row=Rows?Cast<UUserWidget>(Rows->GetChildAt(0)):nullptr;
+        TestTrue(TEXT("Mastery uses an authored row populated from the table"),
+            Row&&Row->GetClass()->GetName()==TEXT("WBP_IC_MasteryRow_C")&&Row->GetWidgetFromName(TEXT("MasteryProgress")));
+    }
     return !HasAnyErrors();
 }
 #endif

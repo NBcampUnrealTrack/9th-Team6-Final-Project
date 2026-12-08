@@ -7,12 +7,14 @@
 #include "UI/Gameplay/ICGameplayWidget.h"
 #include "UI/Life/ICPlayerHouseWidget.h"
 #include "UI/Framework/ICInputPresentation.h"
+#include "UI/Management/ICUIManagerSubsystem.h"
 #include "Life/Production/ICGatheringSubsystem.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 
 namespace
 {
@@ -65,6 +67,12 @@ bool AICPlayerController::InputKey(const FInputKeyEventArgs& Args)
         if (Gathering && Gathering->HandleFishingKey(Args.Key,Pressed)) return true;
         if (Pressed)
         {
+            if (Args.Key == EKeys::Z)
+            {
+                if (auto* Local = GetLocalPlayer())
+                    if (auto* UI = Local->GetSubsystem<UICUIManagerSubsystem>()) UI->ToggleHUDVisibility();
+                return true;
+            }
             if (Args.Key == EKeys::L) return TogglePhotoMode();
             if (Args.Key == EKeys::C) if (auto* House=GetAvailablePlayerHouse()) return OpenPlayerHouse(House);
             if (Args.Key == EKeys::H) { RequestFishingRod(); return true; }

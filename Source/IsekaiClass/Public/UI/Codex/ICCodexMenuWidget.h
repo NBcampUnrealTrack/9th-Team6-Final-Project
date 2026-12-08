@@ -19,7 +19,7 @@ public:
     UPROPERTY(BlueprintReadOnly) int32 CellIndex=0;
     UPROPERTY(BlueprintReadOnly) bool bUnknown=false;
     UPROPERTY(BlueprintAssignable) FICCodexCellPicked OnPicked;
-    void Present(int32 Index,FText Name,FText Progress,UTexture2D* Icon,bool Unknown,bool Selected,float Width=88,float Height=96);
+    void Present(int32 Index,FText Name,FText Progress,UTexture2D* Icon,bool Unknown,bool Selected,float Width=88,float Height=96,int32 RewardState=0,bool bAchievement=false);
     static bool BuildLayout(UWidgetTree* Tree);
 protected:
     virtual void NativeOnInitialized() override;
@@ -36,6 +36,7 @@ public:
     UPROPERTY(BlueprintAssignable) FICCodexAction OnPrimary;
     UPROPERTY(BlueprintAssignable) FICCodexAction OnBack;
     void Present(FText Title,FText Description,UTexture2D* Icon,FText Primary,FText Back,bool HasPrimary=true,bool HasBack=true,int32 DefaultChoice=0);
+    void PresentNPCSkill(FText Name,UTexture2D* Icon);
     bool HandleKey(FKey Key,bool Repeat=false);
     static bool BuildLayout(UWidgetTree* Tree);
 protected:
@@ -129,6 +130,12 @@ private:
     UFUNCTION() void Tab3();
     UFUNCTION() void Tab4();
     UFUNCTION() void Tab5();
+    UFUNCTION() void Tab6();
+    UFUNCTION() void Tab7();
+    UFUNCTION() void Tab8();
+    UFUNCTION() void Tab9();
+    UFUNCTION() void Tab10();
+    UFUNCTION() void Tab11();
     UFUNCTION() void OpenAtlasTreasure();
     UFUNCTION() void DetailAction();
     UFUNCTION() void MemberPicked(int32 Index);

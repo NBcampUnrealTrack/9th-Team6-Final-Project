@@ -308,6 +308,7 @@ void UICPlayerHouseWidget::BuildLayout(UWidgetTree& Tree)
     Add(Label(Tree, TEXT("HouseHint"), TEXT(""), 14, Body), 5);
     Add(Label(Tree, TEXT("AimLabel"), TEXT(""), 14, Accent), 4);
     Add(Label(Tree, TEXT("HouseStatus"), TEXT(""), 13, Body), 0);
+    BuildCatalogLayout(Tree);
 }
 
 void UICPlayerHouseWidget::NativeOnInitialized()
@@ -403,7 +404,7 @@ void UICPlayerHouseWidget::NativeOnInitialized()
             Button->Click.BindUObject(this, &ThisClass::SelectTool, static_cast<int32>(Actions[Index]));
             ActionButtons.Add(Button);
         }
-    BuildCatalog();
+    InitializeCatalog();
     UpdateHint();
 }
 
@@ -527,21 +528,18 @@ void UICPlayerHouseWidget::ChangeTheme(FString, ESelectInfo::Type)
     UpdateHint();
 }
 
-void UICPlayerHouseWidget::BuildCatalog()
+void UICPlayerHouseWidget::BuildCatalogLayout(UWidgetTree& Tree)
 {
-    auto* Root = Cast<UCanvasPanel>(WidgetTree->RootWidget);
-    auto* Tools = Cast<UVerticalBox>(GetWidgetFromName(TEXT("HouseTools")));
-    if (!Root || !Tools) return;
+    auto* Root = CastChecked<UCanvasPanel>(Tree.RootWidget);
     const FLinearColor Body(.91f,.90f,.84f);
     const FLinearColor Accent(.80f,.86f,.65f);
-    const auto MakeButton = [this, Body](FText Title, FName Name = NAME_None)
+    const auto MakeButton = [&Tree, Body](FText Title, FName Name)
     {
-        auto* Button = WidgetTree->ConstructWidget<UICHouseCatalogButton>(UICHouseCatalogButton::StaticClass(), Name);
+        auto* Button = Tree.ConstructWidget<UICHouseCatalogButton>(UICHouseCatalogButton::StaticClass(), Name);
         UsePointerFocus(*Button, TEXT("IsFocusable"));
-        Button->InitializeClick();
         if (!Title.IsEmpty())
         {
-            auto* Text = Label(*WidgetTree, nullptr, TEXT(""), 14, Body);
+            auto* Text = Label(Tree, nullptr, TEXT(""), 14, Body);
             Text->SetText(Title);
             Text->SetJustification(ETextJustify::Center);
             Button->SetContent(Text);
@@ -549,8 +547,7 @@ void UICPlayerHouseWidget::BuildCatalog()
         return Button;
     };
 
-    auto* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HouseCatalog"));
-    CatalogPanel = Panel;
+    auto* Panel = Tree.ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HouseCatalog"));
     Panel->SetBrushColor(FLinearColor(.055f,.083f,.066f,.96f));
     Panel->SetPadding(FMargin(12));
     Panel->SetCursor(EMouseCursor::Default);
@@ -559,103 +556,153 @@ void UICPlayerHouseWidget::BuildCatalog()
     PanelSlot->SetAlignment(FVector2D(1, 1));
     PanelSlot->SetPosition(FVector2D(-26, -28));
     PanelSlot->SetAutoSize(true);
-    auto* List = WidgetTree->ConstructWidget<UVerticalBox>();
+    auto* List = Tree.ConstructWidget<UVerticalBox>();
     Panel->SetContent(List);
-    auto* Header = Label(*WidgetTree, nullptr, TEXT(""), 21, Accent);
+    auto* Header = Label(Tree, TEXT("HouseCatalogTitle"), TEXT(""), 21, Accent);
+    Header->SetFont(ICFrontendLayout::StoryFont(21,true));
     Header->SetText(BuildHint(TEXT("HouseCatalogTitle")));
     List->AddChildToVerticalBox(Header)->SetPadding(FMargin(0,0,0,6));
-    auto* ThemeButton = MakeButton(FText::GetEmpty());
-    ThemeCycleLabel = Label(*WidgetTree, nullptr, TEXT(""), 14, Body);
+    auto* ThemeButton = MakeButton(FText::GetEmpty(), TEXT("HouseCatalogTheme"));
+    auto* ThemeCycleLabel = Label(Tree, TEXT("HouseCatalogThemeLabel"), TEXT(""), 14, Body);
     ThemeCycleLabel->SetText(FText::Format(BuildHint(TEXT("HouseThemeCycle")), BuildHint(TEXT("HouseThemeAll"))));
     ThemeButton->SetContent(ThemeCycleLabel);
-    ThemeButton->Click.BindUObject(this, &ThisClass::CycleTheme);
     List->AddChildToVerticalBox(ThemeButton)->SetPadding(FMargin(0,0,0,8));
-    auto* Categories = WidgetTree->ConstructWidget<UHorizontalBox>();
+    auto* Categories = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HouseCategoryRow"));
     List->AddChildToVerticalBox(Categories);
+    int32 CategoryIndex=0;
     for (const TCHAR* Key : {TEXT("HouseCatalogStructure"), TEXT("HouseCatalogFurniture"), TEXT("HouseCatalogLights"),
         TEXT("HouseCatalogGarden"), TEXT("HouseCatalogWorkshop")})
     {
-        auto* Button = MakeButton(BuildHint(Key));
-        Button->Click.BindUObject(this, &ThisClass::SelectCategory, CategoryButtons.Num());
-        CategoryButtons.Add(Button);
+        auto* Button = MakeButton(BuildHint(Key), *FString::Printf(TEXT("HouseCategory%d"),CategoryIndex++));
         auto* CardSlot = Categories->AddChildToHorizontalBox(Button);
         CardSlot->SetPadding(FMargin(2));
         CardSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     }
-    auto* Mounts = WidgetTree->ConstructWidget<UHorizontalBox>();
-    LightMountRow = Mounts;
+    auto* Mounts = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HouseLightMountRow"));
     List->AddChildToVerticalBox(Mounts);
+    int32 MountIndex=0;
     for (const TCHAR* Key : {TEXT("HouseCatalogFloorLamp"), TEXT("HouseCatalogWallLamp"), TEXT("HouseCatalogCeilingLamp")})
     {
-        auto* Button = MakeButton(BuildHint(Key));
-        Button->Click.BindUObject(this, &ThisClass::SelectLightMount, LightMountButtons.Num());
-        LightMountButtons.Add(Button);
+        auto* Button = MakeButton(BuildHint(Key), *FString::Printf(TEXT("HouseLightMount%d"),MountIndex++));
         auto* MountSlot = Mounts->AddChildToHorizontalBox(Button);
         MountSlot->SetPadding(FMargin(2));
         MountSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     }
-    auto* Structures = WidgetTree->ConstructWidget<UHorizontalBox>();
-    StructureRow = Structures;
+    auto* Structures = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HouseStructureRow"));
     List->AddChildToVerticalBox(Structures);
+    int32 StructureIndex=0;
     for (const TCHAR* Key : {TEXT("HouseCatalogAllStructure"), TEXT("HouseCatalogFoundation"),
         TEXT("HouseCatalogFlatFloor"), TEXT("HouseCatalogRoof")})
     {
-        auto* Button = MakeButton(BuildHint(Key));
-        Button->Click.BindUObject(this, &ThisClass::SelectStructureFilter, static_cast<EStructureFilter>(StructureButtons.Num()));
-        StructureButtons.Add(Button);
+        auto* Button = MakeButton(BuildHint(Key), *FString::Printf(TEXT("HouseStructure%d"),StructureIndex++));
         auto* GroupSlot = Structures->AddChildToHorizontalBox(Button);
         GroupSlot->SetPadding(FMargin(2));
         GroupSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     }
     for (int32 Row = 0; Row < 2; ++Row)
     {
-        auto* Cards = WidgetTree->ConstructWidget<UHorizontalBox>();
+        auto* Cards = Tree.ConstructWidget<UHorizontalBox>();
         List->AddChildToVerticalBox(Cards);
         for (int32 Column = 0; Column < CatalogPageSize / 2; ++Column)
         {
-            auto* Button = MakeButton(FText::GetEmpty(), FName(*FString::Printf(TEXT("HouseCatalogCard%d"), CatalogButtons.Num())));
-            Button->Click.BindUObject(this, &ThisClass::SelectCatalogEntry, CatalogButtons.Num());
-            CatalogButtons.Add(Button);
+            const int32 Index=Row*(CatalogPageSize/2)+Column;
+            auto* Button = MakeButton(FText::GetEmpty(), *FString::Printf(TEXT("HouseCatalogCard%d"),Index));
             auto* CardSlot = Cards->AddChildToHorizontalBox(Button);
             CardSlot->SetPadding(FMargin(3));
-            auto* Size = WidgetTree->ConstructWidget<USizeBox>();
+            auto* Size = Tree.ConstructWidget<USizeBox>();
             Size->SetWidthOverride(116);
             Size->SetHeightOverride(132);
             Button->SetContent(Size);
-            auto* Tile = WidgetTree->ConstructWidget<UVerticalBox>();
+            auto* Tile = Tree.ConstructWidget<UVerticalBox>();
             Size->SetContent(Tile);
-            auto* ImageSize = WidgetTree->ConstructWidget<USizeBox>();
+            auto* ImageSize = Tree.ConstructWidget<USizeBox>();
             ImageSize->SetHeightOverride(80);
             Tile->AddChildToVerticalBox(ImageSize);
-            Button->Icon = WidgetTree->ConstructWidget<UImage>();
-            Button->Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
-            ImageSize->SetContent(Button->Icon);
-            Button->Caption = Label(*WidgetTree, nullptr, TEXT(""), 12, Body);
-            Button->Caption->SetJustification(ETextJustify::Center);
-            Button->Caption->SetAutoWrapText(false);
-            Button->Caption->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
-            Tile->AddChildToVerticalBox(Button->Caption);
-            auto* Quantity = Label(*WidgetTree, nullptr, TEXT(""), 12, Accent);
+            auto* Icon = Tree.ConstructWidget<UImage>(UImage::StaticClass(), *FString::Printf(TEXT("HouseCatalogIcon%d"),Index));
+            Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
+            ImageSize->SetContent(Icon);
+            auto* Caption = Label(Tree, *FString::Printf(TEXT("HouseCatalogCaption%d"),Index), TEXT(""), 12, Body);
+            Caption->SetJustification(ETextJustify::Center);
+            Caption->SetAutoWrapText(false);
+            Caption->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+            Tile->AddChildToVerticalBox(Caption);
+            auto* Quantity = Label(Tree, *FString::Printf(TEXT("HouseCatalogQuantity%d"),Index), TEXT(""), 12, Accent);
             Quantity->SetJustification(ETextJustify::Right);
-            Button->Quantity = Quantity;
             Tile->AddChildToVerticalBox(Quantity);
         }
     }
-    CatalogSelection = Label(*WidgetTree, TEXT("HouseCatalogSelection"), TEXT(""), 14, Accent);
+    auto* CatalogSelection = Label(Tree, TEXT("HouseCatalogSelection"), TEXT(""), 14, Accent);
     List->AddChildToVerticalBox(CatalogSelection)->SetPadding(FMargin(4));
-    auto* PagingRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+    auto* PagingRow = Tree.ConstructWidget<UHorizontalBox>();
     List->AddChildToVerticalBox(PagingRow);
-    auto* Back = MakeButton(BuildHint(TEXT("HouseCatalogPrevious")));
-    PreviousPage = Back;
-    Back->Click.BindUObject(this, &ThisClass::ChangeCatalogPage, -1);
+    auto* Back = MakeButton(BuildHint(TEXT("HouseCatalogPrevious")), TEXT("HouseCatalogPrevious"));
     PagingRow->AddChildToHorizontalBox(Back);
-    PageLabel = Label(*WidgetTree, nullptr, TEXT(""), 14, Body);
+    auto* PageLabel = Label(Tree, TEXT("HouseCatalogPageLabel"), TEXT(""), 14, Body);
     PageLabel->SetJustification(ETextJustify::Center);
     PagingRow->AddChildToHorizontalBox(PageLabel)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    auto* Forward = MakeButton(BuildHint(TEXT("HouseCatalogNext")));
-    NextPage = Forward;
-    Forward->Click.BindUObject(this, &ThisClass::ChangeCatalogPage, 1);
+    auto* Forward = MakeButton(BuildHint(TEXT("HouseCatalogNext")), TEXT("HouseCatalogNext"));
     PagingRow->AddChildToHorizontalBox(Forward);
+}
+
+void UICPlayerHouseWidget::InitializeCatalog()
+{
+    CatalogPanel=GetWidgetFromName(TEXT("HouseCatalog"));
+    LightMountRow=GetWidgetFromName(TEXT("HouseLightMountRow"));
+    StructureRow=GetWidgetFromName(TEXT("HouseStructureRow"));
+    CatalogSelection=Cast<UTextBlock>(GetWidgetFromName(TEXT("HouseCatalogSelection")));
+    PageLabel=Cast<UTextBlock>(GetWidgetFromName(TEXT("HouseCatalogPageLabel")));
+    ThemeCycleLabel=Cast<UTextBlock>(GetWidgetFromName(TEXT("HouseCatalogThemeLabel")));
+    const auto BindButton=[this](FName Name)
+    {
+        auto* Button=Cast<UICHouseCatalogButton>(GetWidgetFromName(Name));
+        if(Button)Button->InitializeClick();
+        return Button;
+    };
+    if(auto* ThemeButton=BindButton(TEXT("HouseCatalogTheme")))ThemeButton->Click.BindUObject(this,&ThisClass::CycleTheme);
+    if(auto* Previous=BindButton(TEXT("HouseCatalogPrevious")))
+    {
+        PreviousPage=Previous;
+        Previous->Click.BindUObject(this,&ThisClass::ChangeCatalogPage,-1);
+    }
+    if(auto* Next=BindButton(TEXT("HouseCatalogNext")))
+    {
+        NextPage=Next;
+        Next->Click.BindUObject(this,&ThisClass::ChangeCatalogPage,1);
+    }
+    for(int32 Index=0;Index<5;++Index)
+        if(auto* Button=BindButton(*FString::Printf(TEXT("HouseCategory%d"),Index)))
+        {
+            Button->Click.BindUObject(this,&ThisClass::SelectCategory,Index);
+            CategoryButtons.Add(Button);
+        }
+    for(int32 Index=0;Index<UE_ARRAY_COUNT(LightKinds);++Index)
+        if(auto* Button=BindButton(*FString::Printf(TEXT("HouseLightMount%d"),Index)))
+        {
+            Button->Click.BindUObject(this,&ThisClass::SelectLightMount,Index);
+            LightMountButtons.Add(Button);
+        }
+    for(int32 Index=0;Index<4;++Index)
+        if(auto* Button=BindButton(*FString::Printf(TEXT("HouseStructure%d"),Index)))
+        {
+            Button->Click.BindUObject(this,&ThisClass::SelectStructureFilter,static_cast<EStructureFilter>(Index));
+            StructureButtons.Add(Button);
+        }
+    for(int32 Index=0;Index<CatalogPageSize;++Index)
+        if(auto* Button=BindButton(*FString::Printf(TEXT("HouseCatalogCard%d"),Index)))
+        {
+            Button->Icon=Cast<UImage>(GetWidgetFromName(*FString::Printf(TEXT("HouseCatalogIcon%d"),Index)));
+            Button->Caption=Cast<UTextBlock>(GetWidgetFromName(*FString::Printf(TEXT("HouseCatalogCaption%d"),Index)));
+            Button->Quantity=Cast<UTextBlock>(GetWidgetFromName(*FString::Printf(TEXT("HouseCatalogQuantity%d"),Index)));
+            if(!Button->Icon||!Button->Caption||!Button->Quantity)break;
+            Button->Click.BindUObject(this,&ThisClass::SelectCatalogEntry,Index);
+            CatalogButtons.Add(Button);
+        }
+    if(!CatalogSelection||!PageLabel||!PreviousPage||!NextPage||!LightMountRow||!StructureRow||CatalogButtons.Num()!=CatalogPageSize)
+    {
+        if(CatalogPanel)CatalogPanel->SetVisibility(ESlateVisibility::Collapsed);
+        CatalogPanel=nullptr;
+        return;
+    }
 
     const auto* Table = FICHouseStyleRow::GetTable();
     TArray<FName> Rows = Table ? Table->GetRowNames() : TArray<FName>();

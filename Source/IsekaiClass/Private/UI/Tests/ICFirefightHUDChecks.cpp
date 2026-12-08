@@ -22,6 +22,9 @@
 #include "Components/ProgressBar.h"
 #include "Components/HorizontalBox.h"
 #include "Components/Border.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Blueprint/WidgetTree.h"
+#include "WidgetBlueprint.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Serialization/ObjectAndNameAsStringProxyArchive.h"
 
@@ -113,18 +116,9 @@ bool FICFirefightPresentationCheck::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICMinimapWorldMarkerCheck,"IC.UI.Firefight.MinimapWorldMarkers",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICMinimapWorldMarkerCheck::RunTest(const FString&)
 {
-    TestTrue(TEXT("Medieval building core is auto detected"),UICMapWidget::IsAutomaticBuildingMeshPath(TEXT("/Game/IsekaiClass/World/SampleLevel/Medieval_Village/meshes/building/SM_building_block_05.SM_building_block_05")));
-    TestTrue(TEXT("Ruined village building core is auto detected"),UICMapWidget::IsAutomaticBuildingMeshPath(TEXT("/Game/IsekaiClass/World/SampleLevel/Ruined_Village/meshes/building/SM_building_box.SM_building_box")));
-    TestFalse(TEXT("Roof pieces do not create duplicate markers"),UICMapWidget::IsAutomaticBuildingMeshPath(TEXT("/Game/IsekaiClass/World/SampleLevel/Medieval_Village/meshes/building/SM_roof_07.SM_roof_07")));
-    TestTrue(TEXT("Modular house floors provide a representative marker"),UICMapWidget::IsAutomaticBuildingMeshPath(TEXT("/Game/IsekaiClass/World/SampleLevel/Medieval_House/meshes/building/SM_floor_01.SM_floor_01")));
     auto* GI=NewObject<UGameInstance>(GEngine);GI->InitializeStandalone();auto* World=GI->GetWorld();World->InitializeActorsForPlay(FURL(),false);
-    auto* Building=World->SpawnActor<AActor>();Building->Tags.Add(TEXT("IC.Map.Building"));
-    World->SpawnActor<AActor>(); // Ordinary props must not become building markers.
-    auto* NPC=World->SpawnActor<AICNPCBase>();
     auto* Monster=World->SpawnActorDeferred<AICEnemyBase>(AICEnemyBase::StaticClass(),FTransform::Identity);Monster->bInitializeWhenPlaced=false;Monster->FinishSpawning(FTransform::Identity);
     auto* Map=NewObject<UICMapWidget>(GI);Map->bMinimap=true;Map->RefreshMap();
-    TestEqual(TEXT("HUD minimap skips building discovery"),Map->GetTrackedBuildingCount(),0);
-    TestEqual(TEXT("HUD minimap skips NPC discovery"),Map->GetTrackedNPCCount(),0);
     TestEqual(TEXT("Monster actors are tracked automatically"),Map->GetTrackedMonsterCount(),1);
     TestTrue(TEXT("Spawned monster is the tracked monster"),Map->Monsters.Contains(Monster));
     auto* Chest=World->SpawnActor<AICTreasureChest>();Chest->ChestID=TEXT("CH_R01_001");
@@ -132,9 +126,6 @@ bool FICMinimapWorldMarkerCheck::RunTest(const FString&)
     TestTrue(TEXT("A user-placed chest ID is automatically tracked"),Map->TreasureChests.Contains(Chest));
     Chest->Destroy();Map->RefreshMinimapMonsters();
     TestEqual(TEXT("Removed or unloaded chests stop being tracked"),Map->TreasureChests.Num(),0);
-    Map->bMinimap=false;Map->bVillageMap=true;Map->RefreshMap();
-    TestTrue(TEXT("Tagged building is the tracked building"),Map->Buildings.Contains(Building));
-    TestTrue(TEXT("Spawned NPC is the tracked NPC"),Map->NPCs.Contains(NPC));
     GI->Shutdown();World->DestroyWorld(false);return !HasAnyErrors();
 }
 
@@ -183,5 +174,39 @@ bool FICFirefightTargetCheck::RunTest(const FString&)
         TestEqual(TEXT("Dead target hides panel"),Panel->GetVisibility(),ESlateVisibility::Collapsed);
     }
     for(auto* Enemy:Enemies)Enemy->Destroy();Pawn->ReleaseForLoad();GI->Shutdown();World->DestroyWorld(false);return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICCompactHUDPlacementCheck,"IC.UI.HUD.CompactPlacement",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICCompactHUDPlacementCheck::RunTest(const FString&)
+{
+    auto* HUD=LoadObject<UWidgetBlueprint>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_GameHUD.WBP_GameHUD"));
+    auto* Quick=LoadObject<UWidgetBlueprint>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_QuickSlots.WBP_IC_QuickSlots"));
+    if(!TestNotNull(TEXT("HUD blueprint"),HUD)||!TestNotNull(TEXT("Quick-slot blueprint"),Quick))return false;
+    auto* Menu=HUD->WidgetTree->FindWidget(TEXT("HUD_MenuHint"));
+    auto* Quest=HUD->WidgetTree->FindWidget(TEXT("HUD_QuestTracker"));
+    auto* Slots=HUD->WidgetTree->FindWidget(TEXT("HUD_QuickSlots"));
+    auto* MenuSlot=Menu?Cast<UCanvasPanelSlot>(Menu->Slot):nullptr;
+    auto* QuestSlot=Quest?Cast<UCanvasPanelSlot>(Quest->Slot):nullptr;
+    auto* SlotsSlot=Slots?Cast<UCanvasPanelSlot>(Slots->Slot):nullptr;
+    if(!TestNotNull(TEXT("Menu hint canvas slot"),MenuSlot)||!TestNotNull(TEXT("Quest canvas slot"),QuestSlot)||
+       !TestNotNull(TEXT("Quick-slot canvas slot"),SlotsSlot))return false;
+    for(auto* Slot:{MenuSlot,QuestSlot,SlotsSlot})
+        TestTrue(TEXT("Right-side widget is anchored to the upper-right"),Slot->GetAnchors().Minimum.Equals(FVector2D(1,0)));
+    TestTrue(TEXT("Quest is below menu"),QuestSlot->GetPosition().Y>=MenuSlot->GetPosition().Y+MenuSlot->GetSize().Y);
+    TestTrue(TEXT("Quick slots start below quest"),SlotsSlot->GetPosition().Y>=QuestSlot->GetPosition().Y+QuestSlot->GetSize().Y);
+    for(int32 Index=0;Index<4;++Index)
+    {
+        auto* Cell=Quick->WidgetTree->FindWidget(FName(*FString::Printf(TEXT("QuickSlot%d"),Index+1)));
+        auto* Slot=Cell?Cast<UCanvasPanelSlot>(Cell->Slot):nullptr;
+        if(TestNotNull(TEXT("Quick slot cell"),Slot))
+        {
+            TestEqual(TEXT("Cells share one column"),Slot->GetPosition().X,0.);
+            TestEqual(TEXT("Cells are ordered vertically with comfortable spacing"),Slot->GetPosition().Y,Index*65.);
+        }
+    }
+    TestNotNull(TEXT("Minimap retained"),HUD->WidgetTree->FindWidget(TEXT("HUD_Minimap")));
+    TestNotNull(TEXT("Player status retained"),HUD->WidgetTree->FindWidget(TEXT("HUD_PlayerStatus")));
+    TestNotNull(TEXT("Companion group retained"),HUD->WidgetTree->FindWidget(TEXT("HUD_Companions")));
+    return !HasAnyErrors();
 }
 #endif

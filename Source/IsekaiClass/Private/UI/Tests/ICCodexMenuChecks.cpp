@@ -99,7 +99,7 @@ bool FICCodexMenuCheck::RunTest(const FString&)
     auto& Context=*GEngine->GetWorldContextFromWorld(World);auto* Viewport=NewObject<UGameViewportClient>(GEngine);Context.GameViewport=Viewport;Viewport->Init(Context,GI,false);World->InitializeActorsForPlay(FURL(),false);
     auto* PC=World->SpawnActor<AICPlayerController>();FString Error;PC->SetPlayer(GI->CreateLocalPlayer(0,Error,false));auto* Player=World->SpawnActor<AICPlayerCharacter>();Player->EnableCombat(true,true);PC->Possess(Player);
     auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();auto* D=GI->GetSubsystem<UICDefinitionSubsystem>();auto* C=GI->GetSubsystem<UICCodexSubsystem>();
-    FICWorldState Data;Data.bPlayerCreated=true;Data.PlayerName=TEXT("도감검증");Data.FirstSkill=TEXT("SKL_NPC_R01_002");FICCharacterState P;P.CharacterId=UICWorldStateSubsystem::PlayerId();P.Kind=EICCharacterKind::Player;P.UnlockedSkillIDs.Add(Data.FirstSkill);P.EquippedWeaponSkills.Add(EICWeaponFamily::Sword,NAME_None);Data.Characters.Add(P.CharacterId,P);
+    FICWorldState Data;Data.bPlayerCreated=true;Data.PlayerName=TEXT("도감검증");Data.FirstSkill=TEXT("SKL_NPC_R01_005");FICCharacterState P;P.CharacterId=UICWorldStateSubsystem::PlayerId();P.Kind=EICCharacterKind::Player;P.UnlockedSkillIDs.Add(Data.FirstSkill);P.EquippedWeaponSkills.Add(EICWeaponFamily::Sword,NAME_None);Data.Characters.Add(P.CharacterId,P);
     TestTrue(TEXT("Initialize world"),State->RestoreState(Data));Player->InitializeState(P.CharacterId);Player->Inventory->BindWorldState(State);PC->bCreated=true;PC->Menu=TEXT("Pause");
     auto* Class=LoadClass<UICGameplayWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_GameHUD.WBP_GameHUD_C"));auto* HUD=Class?CreateWidget<UICGameplayWidget>(PC,Class):nullptr;auto* Menu=HUD?Cast<UICGameMenuWidget>(HUD->GetWidgetFromName(TEXT("GameMenu"))):nullptr;
     auto* UI=Menu?Cast<UICCodexMenuWidget>(Menu->GetWidgetFromName(TEXT("CodexContent"))):nullptr;
@@ -110,19 +110,30 @@ bool FICCodexMenuCheck::RunTest(const FString&)
         auto Press=[&](FKey K){Menu->HandleMenuKey(K);};auto Primary=[&](){CastChecked<UButton>(Detail->GetWidgetFromName(TEXT("BTN_Primary")))->OnClicked.Broadcast();};
         Press(EKeys::Enter);TestEqual(TEXT("Keyboard opens skills category"),UI->Category,0);TestEqual(TEXT("Skill cells match actual definitions"),UI->Cells.Num(),C->SkillCells().Num());
         const auto Skills=C->SkillCells();FICDefinitionResult R;for(FName ID:Skills){const auto* S=D->Find<FICSkillRow>(ID,R);TestTrue(TEXT("Every cell resolves a real player-acquirable skill"),S&&S->OwnerType!=EICSkillOwner::Monster);}
-        TestTrue(TEXT("Actual NPC skills appear in the codex"),Skills.Contains(TEXT("SKL_NPC_R01_002")));
-        const int32 SwordIndex=Skills.IndexOfByKey(TEXT("SKL_NPC_R01_002"));TestTrue(TEXT("Existing player skill has a cell"),SwordIndex>=0);
+        TestTrue(TEXT("Actual NPC skills appear in the codex"),Skills.Contains(TEXT("SKL_NPC_R01_005")));
+        const int32 SwordIndex=Skills.IndexOfByKey(TEXT("SKL_NPC_R01_005"));TestTrue(TEXT("Existing player skill has a cell"),SwordIndex>=0);
         UI->OpenCell(SwordIndex);Primary();TestTrue(TEXT("Missing weapon creates nested notice"),UI->bNoticeOpen);TestTrue(TEXT("Notice uses requested weapon message"),CastChecked<UTextBlock>(Notice->GetWidgetFromName(TEXT("TXT_Description")))->GetText().ToString().Contains(TEXT("해당 무기가 장착 안되어있습니다.")));
         TestFalse(TEXT("Modal blocks changing parent tab"),Menu->SelectTab(TEXT("Party")));Press(EKeys::Enter);TestFalse(TEXT("Confirm dismisses only notice"),UI->bNoticeOpen);TestEqual(TEXT("Skill detail remains open"),UI->Popup,1);Press(EKeys::Escape);
         auto* Inv=Player->Inventory.Get();Inv->AddItem(TEXT("EQP_WPN_SWORD_001"),1,false);const int32 WeaponIndex=Inv->GetSnapshot().Bag.Slots.IndexOfByPredicate([](const auto& Item){return Item.ItemID==TEXT("EQP_WPN_SWORD_001");});TestTrue(TEXT("Equip actual sword"),Inv->Equip(WeaponIndex));
-        FText SkillError;TestTrue(TEXT("Actual skill can be assigned with its weapon"),C->SetPlayerSkill(TEXT("SKL_NPC_R01_002"),SkillError));
-        TestEqual(TEXT("Selected skill is saved per weapon"),C->EquippedSkills()[0],FName(TEXT("SKL_NPC_R01_002")));
-        auto Acquired=State->GetSnapshot(P.CharacterId);Acquired.Equipment.Reset();Acquired.UnlockedSkillIDs.Add(TEXT("SKL_NPC_R01_005"));TestTrue(TEXT("Player acquires another NPC's actual skill"),State->SetCharacterState(Acquired));
-        TestTrue(TEXT("Acquired NPC unique skill can be equipped from codex"),C->SetPlayerSkill(TEXT("SKL_NPC_R01_005"),SkillError));
-        TestTrue(TEXT("Original acquired skill remains selectable"),C->SetPlayerSkill(TEXT("SKL_NPC_R01_002"),SkillError));
+        FText SkillError;TestTrue(TEXT("Actual skill can be assigned with its weapon"),C->SetPlayerSkill(TEXT("SKL_NPC_R01_005"),SkillError));
+        TestEqual(TEXT("Selected skill is saved per weapon"),C->EquippedSkills()[0],FName(TEXT("SKL_NPC_R01_005")));
+        auto Acquired=State->GetSnapshot(P.CharacterId);Acquired.Equipment.Reset();Acquired.UnlockedSkillIDs.Add(TEXT("SKL_NPC_R01_006"));TestTrue(TEXT("Player acquires another NPC's actual skill"),State->SetCharacterState(Acquired));
+        TestTrue(TEXT("Acquired NPC unique skill can be equipped from codex"),C->SetPlayerSkill(TEXT("SKL_NPC_R01_006"),SkillError));
+        TestTrue(TEXT("Original acquired skill remains selectable"),C->SetPlayerSkill(TEXT("SKL_NPC_R01_005"),SkillError));
         UI->OpenCell(1000);TestEqual(TEXT("Equipped skill offers removal"),CastChecked<UTextBlock>(Detail->GetWidgetFromName(TEXT("BTN_Primary_Text")))->GetText().ToString(),FString(TEXT("스킬 해제하기")));
         Primary();TestTrue(TEXT("Removal keeps a detail notice"),UI->bNoticeOpen);TestTrue(TEXT("Unequipped skill remains acquired"),C->IsSkillUnlocked(Data.FirstSkill));TestTrue(TEXT("Explicit empty assignment prevents fallback skill re-equipping"),C->EquippedSkills()[0].IsNone());Press(EKeys::Enter);UI->ClosePopup();
-        const int32 BowIndex=Skills.IndexOfByKey(TEXT("SKL_NPC_R01_004"));TestTrue(TEXT("Unacquired bow skill is a question mark"),CastChecked<UICCodexCellWidget>(CastChecked<UUniformGridPanel>(UI->GetWidgetFromName(TEXT("CellsGrid")))->GetChildAt(BowIndex))->bUnknown);TestFalse(TEXT("Unacquired skill opens no details"),UI->OpenCell(BowIndex));
+        // R01 004 is a non-recruitable resident; the current bow skill belongs to R01 007.
+        // Invalid or missing data should fail this test, not terminate the editor with CastChecked.
+        const FName LockedBowSkill(TEXT("SKL_NPC_R01_007"));
+        const int32 BowIndex=UI->Cells.IndexOfByKey(LockedBowSkill);
+        auto* SkillGrid=Cast<UUniformGridPanel>(UI->GetWidgetFromName(TEXT("CellsGrid")));
+        if(TestNotNull(TEXT("Skill grid exists"),SkillGrid) && TestTrue(TEXT("Current R01 bow skill has a cell"),BowIndex!=INDEX_NONE))
+        {
+            auto* BowCell=Cast<UICCodexCellWidget>(SkillGrid->GetChildAt(BowIndex));
+            if(TestNotNull(TEXT("Bow skill cell exists"),BowCell))
+                TestTrue(TEXT("Unacquired bow skill is a question mark"),BowCell->bUnknown);
+            TestFalse(TEXT("Unacquired skill opens no details"),UI->OpenCell(BowIndex));
+        }
         UI->SelectCategory(1);auto* Grid=CastChecked<UUniformGridPanel>(UI->GetWidgetFromName(TEXT("CellsGrid")));TestEqual(TEXT("Pet codex uses the actual monster definitions"),Grid->GetChildrenCount(),C->GetPetIDs().Num());
         TestTrue(TEXT("Locked pet is unknown"),CastChecked<UICCodexCellWidget>(Grid->GetChildAt(0))->bUnknown);TestFalse(TEXT("Locked pet opens no detail"),UI->OpenCell(0));
         TestFalse(TEXT("Nonexistent individual rejects essence"),C->AddPetEssence(1000,100));TestFalse(TEXT("Negative essence rejected"),C->AddPetEssence(0,-1));TestTrue(TEXT("Three essence recorded"),C->AddPetEssence(0,3));UI->RefreshCodex();

@@ -80,6 +80,7 @@ private:
     UFUNCTION() void RedeemCoupon();
     UFUNCTION() void Close();
     TArray<UWidget*> NavigationOptions() const;
+    void SelectControl(UWidget* Control);
     void RefreshNavigation();
     void AdjustSelected(int32 Direction);
 };

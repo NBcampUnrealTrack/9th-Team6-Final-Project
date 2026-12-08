@@ -7,11 +7,16 @@
 class UButton;
 class UEditableTextBox;
 class UICNameKeyButton;
+class UWidgetTree;
 UCLASS(Blueprintable)
 class ISEKAICLASS_API UICCharacterCreateWidget : public UICScreenWidget
 {
     GENERATED_BODY()
 public:
+    /** Builds the authored, editable gender/name and question screens. */
+    static bool BuildLayout(UWidgetTree* Tree);
+    /** Shared by runtime and the editor preview to keep each step's layout identical. */
+    static void ApplyStepVisuals(UWidgetTree* Tree,int32 InStep,int32 Gender);
     UFUNCTION(BlueprintCallable) void RefreshState();
     UFUNCTION(BlueprintCallable) void SelectAnswer(int32 Index);
     UFUNCTION(BlueprintCallable) void Next();
