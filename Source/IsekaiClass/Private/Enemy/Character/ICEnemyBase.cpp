@@ -28,6 +28,48 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Sound/SoundBase.h"
+#include "DrawDebugHelpers.h"
+#include "HAL/IConsoleManager.h"
+
+#if !(UE_BUILD_SHIPPING || UE_BUILD_TEST)
+namespace
+{
+    TAutoConsoleVariable<int32> CVarMonsterDebugRanges(
+        TEXT("ic.Monster.DebugRanges"),
+        0,
+        TEXT("Show monster aggro, pursuit and hit-distance rings. 0=off (default), 1=on."),
+        ECVF_Cheat);
+
+    /** Draw only range rings; text labels are intentionally omitted for clear gameplay view. */
+    void DrawMonsterDebugRanges(const AICEnemyBase* Enemy)
+    {
+        if (!CVarMonsterDebugRanges.GetValueOnGameThread() || !Enemy->HasInitializedEnemy()
+            || Enemy->IsHidden() || !Enemy->GetICAbilitySystem() || !Enemy->GetICAbilitySystem()->IsAlive()) return;
+
+        UWorld* World = Enemy->GetWorld();
+        const auto* Player = UGameplayStatics::GetPlayerPawn(World, 0);
+        if (!Player || FVector::DistSquared(Player->GetActorLocation(), Enemy->GetActorLocation()) > FMath::Square(6000.0)) return;
+
+        const FICMonsterRow& Definition = Enemy->GetMonsterDefinition();
+        const auto* AI = Cast<AICAIController>(Enemy->GetController());
+        const double AggroRange = AI ? AI->GetMonsterDetectionRangeCm() : Definition.GetNormalDetectionRangeCm();
+        const double DamageRange = Definition.GetMaximumHitDistanceCm();
+        const double PursuitRange = AI ? AI->GetMonsterPursuitRangeCm()
+            : FMath::Min(DamageRange, Definition.GetHitChaseDistanceCm() * Definition.HitAggroRangeMultiplier);
+
+        FVector Center = Enemy->GetActorLocation();
+        Center.Z -= Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+        Center.Z += 10.0;
+
+        DrawDebugCircle(World, Center, DamageRange, 96, FColor::Red, false, -1.f, SDPG_Foreground, 5.f,
+            FVector::ForwardVector, FVector::RightVector, false);
+        DrawDebugCircle(World, Center, AggroRange, 96, FColor::Green, false, -1.f, SDPG_Foreground, 2.f,
+            FVector::ForwardVector, FVector::RightVector, false);
+        DrawDebugCircle(World, Center + FVector(0, 0, 2), PursuitRange, 96, FColor::Cyan, false, -1.f, SDPG_Foreground, 1.5f,
+            FVector::ForwardVector, FVector::RightVector, false);
+    }
+}
+#endif
 AICEnemyBase::AICEnemyBase()
 {
     IC_TRACE_FUNCTION();AbilitySystem=CreateDefaultSubobject<UICAbilitySystemComponent>(TEXT("ICAbilitySystem"));AIControllerClass=AICAIController::StaticClass();AutoPossessAI=EAutoPossessAI::Disabled;Tags.Add(TEXT("IC.Enemy"));
@@ -141,6 +183,20 @@ bool AICEnemyBase::IsOutsideLeash(const FVector& WorldLocation) const
 {
     IC_TRACE_FUNCTION();const auto Local=OriginTransform.InverseTransformPosition(WorldLocation);return SlotDefinition.LeashShape==EICLeashShape::Radius?Local.SizeSquared()>FMath::Square(SlotDefinition.LeashRadiusCm):!SlotDefinition.OriginRelativeLeashBoundsCm.IsInsideOrOn(Local);
 }
+bool AICEnemyBase::ShouldBeginReturnAfterGrace(const bool bOutsideReturnBoundary, const bool bNoTargetReturn)
+{
+    // Keep boundary time separate from the no-target return timer; each condition can reset independently.
+    double& OutsideSince = bNoTargetReturn ? NoTargetReturnSince : OutsideReturnBoundarySince;
+    if (!bOutsideReturnBoundary)
+    {
+        OutsideSince = -1.0;
+        return false;
+    }
+
+    const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+    if (OutsideSince < 0.0) OutsideSince = Now;
+    return Now - OutsideSince >= FMath::Max(0.0f, ReturnGracePeriodSeconds);
+}
 void AICEnemyBase::BeginReturn()
 {
     IC_TRACE_FUNCTION();if(bReturning||!AbilitySystem->IsAlive())return;bReturning=true;AbilitySystem->CancelAction();AbilitySystem->SetGuarding(false);
@@ -149,7 +205,7 @@ void AICEnemyBase::BeginReturn()
     AbilitySystem->SetLooseGameplayTagCount(ICTags::Returning,1);AbilitySystem->SetVitals(C.MaxHP,C.MaxMP,0);
     HitAnimationUntil=0;
 }
-void AICEnemyBase::FinishReturn() { IC_TRACE_FUNCTION();if(WorldState()){auto Next=WorldState()->ExportState();if(auto* Slot=Next.SpawnSlots.Find(SpawnKey)){Slot->bAtlasEncounterTracked=false;Slot->EncounterCounters.Reset();WorldState()->ApplyWorldProgress(Next);}}bReturning=false;SetActorRotation(OriginTransform.Rotator());if(auto* AI=Cast<AICAIController>(GetController()))AI->SetControlRotation(OriginTransform.Rotator());AbilitySystem->SetLooseGameplayTagCount(ICTags::Returning,0);FlushToWorldState_Implementation(WorldState()); }
+void AICEnemyBase::FinishReturn() { IC_TRACE_FUNCTION();if(WorldState()){auto Next=WorldState()->ExportState();if(auto* Slot=Next.SpawnSlots.Find(SpawnKey)){Slot->bAtlasEncounterTracked=false;Slot->EncounterCounters.Reset();WorldState()->ApplyWorldProgress(Next);}}bReturning=false;OutsideReturnBoundarySince=NoTargetReturnSince=-1.0;SetActorRotation(OriginTransform.Rotator());if(auto* AI=Cast<AICAIController>(GetController()))AI->SetControlRotation(OriginTransform.Rotator());AbilitySystem->SetLooseGameplayTagCount(ICTags::Returning,0);FlushToWorldState_Implementation(WorldState()); }
 void AICEnemyBase::HandleZeroHP()
 {
     if (!bDefeatCommitted && GetGameInstance())
@@ -225,6 +281,9 @@ bool AICEnemyBase::ShouldShowHealthBar() const
 void AICEnemyBase::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+#if !(UE_BUILD_SHIPPING || UE_BUILD_TEST)
+    DrawMonsterDebugRanges(this);
+#endif
     if(HealthBar)
     {
         const bool Show=ShouldShowHealthBar();HealthBar->SetVisibility(Show);

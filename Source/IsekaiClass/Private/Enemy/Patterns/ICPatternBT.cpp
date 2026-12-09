@@ -28,24 +28,6 @@ namespace
     const FName LastKnownTargetLocationKey(TEXT("LastKnownTargetLocation"));
     const FName IsInvestigatingKey(TEXT("IsInvestigating"));
 
-    bool IsVisibleHostileTarget(const AICEnemyBase* Enemy, AICCharacterBase* Candidate,
-        AICAIController* Controller, const FICMonsterRow& Definition)
-    {
-        if (!Enemy || !Candidate || Candidate == Enemy || !Enemy->IsHostileTo(Candidate)) return false;
-        const UICAbilitySystemComponent* TargetASC = Candidate->GetICAbilitySystem();
-        if (!TargetASC || !TargetASC->IsAlive()) return false;
-
-        const FVector Delta = Candidate->GetActorLocation() - Enemy->GetActorLocation();
-        if (Delta.SizeSquared() > FMath::Square(Definition.DetectionRangeCm)) return false;
-        if (Definition.bRequiresLineOfSight && (!Controller || !Controller->LineOfSightTo(Candidate))) return false;
-        if (Definition.SightAngleDegrees < 360.0)
-        {
-            const double MinDot = FMath::Cos(FMath::DegreesToRadians(Definition.SightAngleDegrees * 0.5));
-            if (FVector::DotProduct(Enemy->GetActorForwardVector(), Delta.GetSafeNormal()) < MinDot) return false;
-        }
-        return true;
-    }
-
     void WriteObject(UBlackboardComponent* Blackboard, const FName Key, UObject* Value)
     {
         if (Blackboard && Blackboard->GetKeyID(Key) != FBlackboard::InvalidKey)
@@ -101,24 +83,20 @@ void UBTService_ICPatternState::TickNode(UBehaviorTreeComponent& OwnerComp, uint
     AICCharacterBase* Target = nullptr;
     if (!Enemy->IsReturning())
     {
-        if (IsVisibleHostileTarget(Enemy, PreviousTarget, Controller, Definition))
+        Target = Controller->SelectMonsterAggroTarget(PreviousTarget);
+        if (Target) Enemy->ShouldBeginReturnAfterGrace(false, true);
+        FVector HitSearchDestination;
+        if (Controller->ConsumeHitInvestigation(HitSearchDestination) && !Target)
         {
-            Target = PreviousTarget;
+            WriteVector(Blackboard, LastKnownTargetLocationKey, HitSearchDestination);
+            bInvestigating = true;
         }
-        else
+        if (!Target && Controller->HasMonsterAggroMemory())
         {
-            double BestDistanceSquared = FMath::Square(Definition.DetectionRangeCm);
-            for (TActorIterator<AICCharacterBase> It(Enemy->GetWorld()); It; ++It)
-            {
-                AICCharacterBase* Candidate = *It;
-                if (!IsVisibleHostileTarget(Enemy, Candidate, Controller, Definition)) continue;
-                const double DistanceSquared = FVector::DistSquared(Enemy->GetActorLocation(), Candidate->GetActorLocation());
-                if (DistanceSquared < BestDistanceSquared)
-                {
-                    BestDistanceSquared = DistanceSquared;
-                    Target = Candidate;
-                }
-            }
+            bInvestigating = true;
+            FVector KnownGoal;
+            if (Controller->GetMonsterInvestigationGoal(KnownGoal))
+                WriteVector(Blackboard, LastKnownTargetLocationKey, KnownGoal);
         }
 
         const double HomeDistanceSquared = FVector::DistSquared(Enemy->GetActorLocation(), Enemy->GetOrigin());
@@ -162,7 +140,9 @@ void UBTService_ICPatternState::TickNode(UBehaviorTreeComponent& OwnerComp, uint
             bInvestigating = true;
         }
 
-        if (LocalEnemy->IsOutsidePatternLeash(Enemy->GetActorLocation()) || bEnemyOutsideChaseLimit)
+        const bool bOutsideReturnBoundary = LocalEnemy->IsOutsidePatternLeash(Enemy->GetActorLocation())
+            || bEnemyOutsideChaseLimit;
+        if (Enemy->ShouldBeginReturnAfterGrace(bOutsideReturnBoundary))
         {
             Enemy->BeginReturn();
             Target = nullptr;
@@ -190,7 +170,9 @@ void UBTService_ICPatternState::TickNode(UBehaviorTreeComponent& OwnerComp, uint
             ? FVector::Distance(CurrentTarget->GetActorLocation(), Enemy->GetOrigin())
             : -1.0;
         UE_LOG(LogICCore, Log,
-            TEXT("[AI.StateChanged] Pawn=%s Target=%s->%s Returning=%s->%s Investigating=%s->%s EnemyHomeDistance=%.1f TargetHomeDistance=%.1f ChaseLimit=%.1f"),
+            TEXT("[AI.StateChanged] State=%s HitAggro=%s Pawn=%s Target=%s->%s Returning=%s->%s Investigating=%s->%s EnemyHomeDistance=%.1f TargetHomeDistance=%.1f ChaseLimit=%.1f"),
+            bReturning ? TEXT("Returning") : Target ? (bInAttackRange ? TEXT("Attack") : TEXT("Chase")) : bInvestigating ? TEXT("Investigate") : TEXT("Idle"),
+            Controller->HasMonsterAggroMemory() ? TEXT("true") : TEXT("false"),
             *GetNameSafe(Enemy), *GetNameSafe(PreviousTarget), *GetNameSafe(CurrentTarget),
             bWasReturning ? TEXT("true") : TEXT("false"), bReturning ? TEXT("true") : TEXT("false"),
             bWasInvestigating ? TEXT("true") : TEXT("false"), bInvestigating ? TEXT("true") : TEXT("false"),

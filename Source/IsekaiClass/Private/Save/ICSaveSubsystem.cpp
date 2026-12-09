@@ -1,4 +1,6 @@
 #include "Save/ICSaveSubsystem.h"
+#include "Debug/ICMonsterTestGameMode.h"
+#include "Engine/World.h"
 #include "UI/Framework/ICText.h"
 #include "Quest/ICFinalTrial.h"
 #include "Debug/ICLog.h"
@@ -255,6 +257,7 @@ bool UICSaveSubsystem::PrepareSave(int32 Slot, TArray<uint8>& Bytes, double& Cap
 bool UICSaveSubsystem::SaveSlot(int32 Slot)
 {
     IC_TRACE_FUNCTION();
+    if (GetWorld() && GetWorld()->GetAuthGameMode<AICMonsterTestGameMode>()) return false;
     TArray<uint8> Bytes; double Captured = 0; bool bRotate = false;
     if (!PrepareSave(Slot, Bytes, Captured, bRotate)){UE_LOG(LogICSave, Log, TEXT("[Save.Request.Rejected] Slot=%d Reason=%s"),Slot,*LastMessage);return false;}
     const uint64 Generation = AutoRequestGeneration;

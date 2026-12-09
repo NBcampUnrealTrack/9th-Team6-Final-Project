@@ -54,6 +54,14 @@ public:
     UFUNCTION(BlueprintPure,Category="IC|Party") AICCharacterBase* GetAttackTarget() const{return Target.Get();}
     UFUNCTION(BlueprintPure,Category="IC|Party") AICCharacterBase* GetQueuedAttackTarget() const{return OrderedTarget.Get();}
     void SetMonsterBehaviorTarget(class AICCharacterBase* NewTarget) { Target = NewTarget; }
+    void NotifyMonsterAttacked(AICCharacterBase* Attacker, bool bWithinDamageRange);
+    AICCharacterBase* SelectMonsterAggroTarget(AICCharacterBase* PreviousTarget);
+    bool HasMonsterAggroMemory() const;
+    bool ConsumeHitInvestigation(FVector& Destination);
+    bool GetMonsterInvestigationGoal(FVector& Destination) const;
+    double GetMonsterDetectionRangeCm() const;
+    double GetMonsterPursuitRangeCm() const;
+    FString GetMonsterAggroDebugText() const;
     double GetMonsterActionReadyAt() const { return NextMonsterActionAt; }
     void SetMonsterActionReadyAt(double PlaySecond) { NextMonsterActionAt = PlaySecond; }
 protected:
@@ -62,8 +70,20 @@ private:
     bool bExecutionReady=false,bUsesAuthoredTree=false,bInteractionHold=false;
     FAIRequestID DialogueMoveRequest;
     double NextDecisionAt=0,NextMonsterActionAt=0;
+    UPROPERTY(Transient) TObjectPtr<UBehaviorTree> RuntimeMonsterBehaviorTree;
     TWeakObjectPtr<class AICCharacterBase> Target;
     TWeakObjectPtr<AICCharacterBase> OrderedTarget;
+    TWeakObjectPtr<AICCharacterBase> HitAggroTarget;
+    TWeakObjectPtr<AICCharacterBase> AggroTrackedTarget;
+    TWeakObjectPtr<AICCharacterBase> CachedAggroPathTarget;
+    double HitAggroExpiresAt=-1.0;
+    double AggroLastSeenAt=-1.0;
+    double NextAggroPathCheckAt=-1.0;
+    FVector AggroLastSeenLocation=FVector::ZeroVector;
+    FVector HitInvestigationDestination=FVector::ZeroVector;
+    bool bPendingHitInvestigation=false,bHitInvestigationMemory=false;
+    bool bCachedAggroPathAvailable=false;
+    FString MonsterAggroDebugText;
     bool bRegrouping=false,bDirectFollowing=false;
     double LastFollowProgressAt=-1,LastFollowRequestAt=-1;
     FVector LastFollowProgressPosition=FVector::ZeroVector,LastFollowRequestGoal=FVector::ZeroVector;

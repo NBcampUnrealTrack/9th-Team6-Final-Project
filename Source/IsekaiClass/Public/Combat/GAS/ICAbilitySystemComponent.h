@@ -90,6 +90,7 @@ public:
     bool HandleMovementInput();
     bool CanAcceptJumpInput() const;
     bool HasRecentCombat() const;
+    double GetCombatMemoryEndPlaySecond() const;
     void MarkCombat();
     bool BeginRequestedAction(UICGameplayAbility* Ability);
     void EndCurrentAction(bool Cancelled);

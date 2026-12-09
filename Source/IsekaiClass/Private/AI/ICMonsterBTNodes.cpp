@@ -26,24 +26,6 @@ namespace
     const FName LastKnownTargetLocationKey(TEXT("LastKnownTargetLocation"));
     const FName IsInvestigatingKey(TEXT("IsInvestigating"));
 
-    bool IsVisibleHostileTarget(const AICEnemyBase* Enemy, AICCharacterBase* Candidate,
-        AICAIController* Controller, const FICMonsterRow& Definition)
-    {
-        if (!Enemy || !Candidate || Candidate == Enemy || !Enemy->IsHostileTo(Candidate)) return false;
-        const UICAbilitySystemComponent* TargetASC = Candidate->GetICAbilitySystem();
-        if (!TargetASC || !TargetASC->IsAlive()) return false;
-
-        const FVector Delta = Candidate->GetActorLocation() - Enemy->GetActorLocation();
-        if (Delta.SizeSquared() > FMath::Square(Definition.DetectionRangeCm)) return false;
-        if (Definition.bRequiresLineOfSight && (!Controller || !Controller->LineOfSightTo(Candidate))) return false;
-        if (Definition.SightAngleDegrees < 360.0)
-        {
-            const double MinDot = FMath::Cos(FMath::DegreesToRadians(Definition.SightAngleDegrees * 0.5));
-            if (FVector::DotProduct(Enemy->GetActorForwardVector(), Delta.GetSafeNormal()) < MinDot) return false;
-        }
-        return true;
-    }
-
     void WriteObject(UBlackboardComponent* Blackboard, const FName Key, UObject* Value)
     {
         if (Blackboard && Blackboard->GetKeyID(Key) != FBlackboard::InvalidKey)
@@ -119,7 +101,10 @@ EBTNodeResult::Type UBTTask_ICMonsterPickWanderLocation::ExecuteTask(
     }
 
     const FVector Center = Blackboard->GetValueAsVector(HomeLocationKey.SelectedKeyName);
-    const float Radius = FMath::Max(0.0f, WanderRadius);
+    const float RadiusVariation = FMath::Max(0.0f, WanderRadiusVariationCm);
+    const float MinRadius = FMath::Max(0.0f, WanderRadius - RadiusVariation);
+    const float MaxRadius = FMath::Max(MinRadius, WanderRadius + RadiusVariation);
+    const float Radius = FMath::FRandRange(MinRadius, MaxRadius);
     if (Radius <= 0.0f)
     {
         UE_LOG(LogICCore, Warning,
@@ -137,8 +122,16 @@ EBTNodeResult::Type UBTTask_ICMonsterPickWanderLocation::ExecuteTask(
         return EBTNodeResult::Failed;
     }
 
-    FNavLocation Candidate;
-    if (!Navigation->GetRandomReachablePointInRadius(Center, Radius, Candidate))
+    constexpr int32 CandidateCount = 8;
+    TArray<FNavLocation, TInlineAllocator<CandidateCount>> Candidates;
+    for (int32 Index = 0; Index < CandidateCount; ++Index)
+    {
+        FNavLocation Candidate;
+        if (Navigation->GetRandomReachablePointInRadius(Center, Radius, Candidate))
+            Candidates.Add(Candidate);
+    }
+
+    if (Candidates.IsEmpty())
     {
         UE_LOG(LogICCore, Warning,
             TEXT("[AI.Wander.Failed] Pawn=%s Reason=NoReachablePoint Center=%s Radius=%.1f"),
@@ -146,10 +139,53 @@ EBTNodeResult::Type UBTTask_ICMonsterPickWanderLocation::ExecuteTask(
         return EBTNodeResult::Failed;
     }
 
-    Blackboard->SetValueAsVector(WanderLocationKey.SelectedKeyName, Candidate.Location);
+    int32 BestIndex = INDEX_NONE;
+    double TotalWeight = 0.0;
+    for (int32 Index = 0; Index < Candidates.Num(); ++Index)
+    {
+        FVector Offset = Candidates[Index].Location - Center;
+        Offset.Z = 0.0;
+        const double Distance = Offset.Size();
+        const double Weight = FMath::Max(0.0, 1.0 - Distance / FMath::Max(1.0, Radius));
+        TotalWeight += Weight;
+    }
+
+    FVector Destination = Candidates[0].Location;
+    if (TotalWeight > UE_SMALL_NUMBER)
+    {
+        double Roll = FMath::FRand() * TotalWeight;
+        for (int32 Index = 0; Index < Candidates.Num(); ++Index)
+        {
+            FVector Offset = Candidates[Index].Location - Center;
+            Offset.Z = 0.0;
+            Roll -= FMath::Max(0.0, 1.0 - Offset.Size() / FMath::Max(1.0, Radius));
+            if (Roll <= 0.0)
+            {
+                BestIndex = Index;
+                break;
+            }
+        }
+    }
+    else
+    {
+        double NearestDistanceSquared = TNumericLimits<double>::Max();
+        for (int32 Index = 0; Index < Candidates.Num(); ++Index)
+        {
+            FVector Offset = Candidates[Index].Location - Center;
+            Offset.Z = 0.0;
+            if (Offset.SizeSquared() < NearestDistanceSquared)
+            {
+                NearestDistanceSquared = Offset.SizeSquared();
+                BestIndex = Index;
+            }
+        }
+    }
+    if (BestIndex != INDEX_NONE) Destination = Candidates[BestIndex].Location;
+
+    Blackboard->SetValueAsVector(WanderLocationKey.SelectedKeyName, Destination);
     UE_LOG(LogICCore, Log,
-        TEXT("[AI.Wander.Selected] Pawn=%s Center=%s Radius=%.1f Destination=%s"),
-        *GetNameSafe(Pawn), *Center.ToCompactString(), Radius, *Candidate.Location.ToCompactString());
+        TEXT("[AI.Wander.Selected] Pawn=%s Center=%s Radius=%.1f Candidates=%d Destination=%s"),
+        *GetNameSafe(Pawn), *Center.ToCompactString(), Radius, Candidates.Num(), *Destination.ToCompactString());
     return EBTNodeResult::Succeeded;
 }
 
@@ -180,24 +216,20 @@ void UBTService_ICMonsterState::TickNode(UBehaviorTreeComponent& OwnerComp, uint
     AICCharacterBase* Target = nullptr;
     if (!Enemy->IsReturning())
     {
-        if (IsVisibleHostileTarget(Enemy, PreviousTarget, Controller, Definition))
+        Target = Controller->SelectMonsterAggroTarget(PreviousTarget);
+        if (Target) Enemy->ShouldBeginReturnAfterGrace(false, true);
+        FVector HitSearchDestination;
+        if (Controller->ConsumeHitInvestigation(HitSearchDestination) && !Target)
         {
-            Target = PreviousTarget;
+            WriteVector(Blackboard, LastKnownTargetLocationKey, HitSearchDestination);
+            bInvestigating = true;
         }
-        else
+        if (!Target && Controller->HasMonsterAggroMemory())
         {
-            double BestDistanceSquared = FMath::Square(Definition.DetectionRangeCm);
-            for (TActorIterator<AICCharacterBase> It(Enemy->GetWorld()); It; ++It)
-            {
-                AICCharacterBase* Candidate = *It;
-                if (!IsVisibleHostileTarget(Enemy, Candidate, Controller, Definition)) continue;
-                const double DistanceSquared = FVector::DistSquared(Enemy->GetActorLocation(), Candidate->GetActorLocation());
-                if (DistanceSquared < BestDistanceSquared)
-                {
-                    BestDistanceSquared = DistanceSquared;
-                    Target = Candidate;
-                }
-            }
+            bInvestigating = true;
+            FVector KnownGoal;
+            if (Controller->GetMonsterInvestigationGoal(KnownGoal))
+                WriteVector(Blackboard, LastKnownTargetLocationKey, KnownGoal);
         }
 
         const double HomeDistanceSquared = FVector::DistSquared(Enemy->GetActorLocation(), Enemy->GetOrigin());
@@ -241,7 +273,8 @@ void UBTService_ICMonsterState::TickNode(UBehaviorTreeComponent& OwnerComp, uint
             bInvestigating = true;
         }
 
-        if (Enemy->OutsideLeash() || bEnemyOutsideChaseLimit)
+        const bool bOutsideReturnBoundary = Enemy->OutsideLeash() || bEnemyOutsideChaseLimit;
+        if (Enemy->ShouldBeginReturnAfterGrace(bOutsideReturnBoundary))
         {
             Enemy->BeginReturn();
             Target = nullptr;
@@ -269,7 +302,9 @@ void UBTService_ICMonsterState::TickNode(UBehaviorTreeComponent& OwnerComp, uint
             ? FVector::Distance(CurrentTarget->GetActorLocation(), Enemy->GetOrigin())
             : -1.0;
         UE_LOG(LogICCore, Log,
-            TEXT("[AI.StateChanged] Pawn=%s Target=%s->%s Returning=%s->%s Investigating=%s->%s EnemyHomeDistance=%.1f TargetHomeDistance=%.1f ChaseLimit=%.1f"),
+            TEXT("[AI.StateChanged] State=%s HitAggro=%s Pawn=%s Target=%s->%s Returning=%s->%s Investigating=%s->%s EnemyHomeDistance=%.1f TargetHomeDistance=%.1f ChaseLimit=%.1f"),
+            bReturning ? TEXT("Returning") : Target ? (bInAttackRange ? TEXT("Attack") : TEXT("Chase")) : bInvestigating ? TEXT("Investigate") : TEXT("Idle"),
+            Controller->HasMonsterAggroMemory() ? TEXT("true") : TEXT("false"),
             *GetNameSafe(Enemy), *GetNameSafe(PreviousTarget), *GetNameSafe(CurrentTarget),
             bWasReturning ? TEXT("true") : TEXT("false"), bReturning ? TEXT("true") : TEXT("false"),
             bWasInvestigating ? TEXT("true") : TEXT("false"), bInvestigating ? TEXT("true") : TEXT("false"),
@@ -319,6 +354,8 @@ EBTNodeResult::Type UBTTask_ICMonsterFinishReturn::ExecuteTask(UBehaviorTreeComp
 UBTTask_ICMonsterFinishInvestigation::UBTTask_ICMonsterFinishInvestigation()
 {
     NodeName = TEXT("Finish Investigation");
+    bNotifyTick = true;
+    bCreateNodeInstance = true;
 }
 
 EBTNodeResult::Type UBTTask_ICMonsterFinishInvestigation::ExecuteTask(
@@ -328,13 +365,24 @@ EBTNodeResult::Type UBTTask_ICMonsterFinishInvestigation::ExecuteTask(
     auto* Enemy = Controller ? Cast<AICEnemyBase>(Controller->GetPawn()) : nullptr;
     UBlackboardComponent* Blackboard = OwnerComp.GetBlackboardComponent();
     if (!Enemy || !Blackboard || Enemy->IsReturning()) return EBTNodeResult::Failed;
+    if (Controller->HasMonsterAggroMemory())
+    {
+        Controller->StopMovement();
+        return EBTNodeResult::InProgress;
+    }
+
+    const double AcceptanceRadius = FMath::Max(50.0, Enemy->GetMonsterDefinition().ReturnAcceptanceRadiusCm);
+    const bool bOutsideAcceptance = FVector::DistSquared(Enemy->GetActorLocation(), Enemy->GetOrigin())
+        > FMath::Square(AcceptanceRadius);
+    const bool bReturnGraceElapsed = Enemy->ShouldBeginReturnAfterGrace(bOutsideAcceptance, true);
+    if (bOutsideAcceptance && !bReturnGraceElapsed)
+        return EBTNodeResult::InProgress;
 
     WriteBool(Blackboard, IsInvestigatingKey, false);
     if (Blackboard->GetKeyID(LastKnownTargetLocationKey) != FBlackboard::InvalidKey)
         Blackboard->ClearValue(LastKnownTargetLocationKey);
 
-    const double AcceptanceRadius = FMath::Max(50.0, Enemy->GetMonsterDefinition().ReturnAcceptanceRadiusCm);
-    if (FVector::DistSquared(Enemy->GetActorLocation(), Enemy->GetOrigin()) > FMath::Square(AcceptanceRadius))
+    if (bOutsideAcceptance)
     {
         Enemy->BeginReturn();
         WriteBool(Blackboard, IsReturningKey, true);
@@ -343,6 +391,13 @@ EBTNodeResult::Type UBTTask_ICMonsterFinishInvestigation::ExecuteTask(
     WriteObject(Blackboard, TargetActorKey, nullptr);
     Controller->SetMonsterBehaviorTarget(nullptr);
     return EBTNodeResult::Succeeded;
+}
+
+void UBTTask_ICMonsterFinishInvestigation::TickTask(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, float DeltaSeconds)
+{
+    const EBTNodeResult::Type Result = ExecuteTask(OwnerComp, NodeMemory);
+    if (Result != EBTNodeResult::InProgress)
+        FinishLatentTask(OwnerComp, Result);
 }
 
 UBTTask_ICMonsterAttack::UBTTask_ICMonsterAttack()

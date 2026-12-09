@@ -16,11 +16,13 @@ public:
 #if WITH_EDITOR
     virtual void PostEditImport() override;
 #endif
-    bool InitializeEnemy(FName SpawnerID,const FICSpawnSlotDefinition& Slot,const FTransform& Origin,bool bRestoreSavedSlot=false);
+    virtual bool InitializeEnemy(FName SpawnerID,const FICSpawnSlotDefinition& Slot,const FTransform& Origin,bool bRestoreSavedSlot=false);
     bool HasInitializedEnemy() const { return bEnemyInitialized; }
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="IC|Monster") FName MonsterID;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="IC|Monster|Placement") bool bInitializeWhenPlaced=true;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="IC|Monster|Placement",meta=(ClampMin="50",Units="cm")) double PlacedLeashRadiusCm=1000.;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="IC|Monster|Placement|Return", meta=(ClampMin="0", Units="s"))
+    float ReturnGracePeriodSeconds = 2.0f;
     UPROPERTY(VisibleInstanceOnly,BlueprintReadOnly,NonPIEDuplicateTransient,Category="IC|Monster|Placement") FGuid PlacementGuid;
     virtual void HandleZeroHP() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -28,9 +30,12 @@ public:
     virtual bool FlushToWorldState_Implementation(UICWorldStateSubsystem* State) override;
     const FICMonsterRow& GetMonsterDefinition() const { return Definition; }
     virtual double GetAttackRangeCm() const { return Definition.AttackRangeCm; }
+    virtual double GetAIChaseLimitCm() const { return Definition.ChaseLimitCm; }
+    virtual bool IsOutsideAILeash(const FVector& Location) const { return IsOutsideLeash(Location); }
     FName GetSpawnKey() const { return SpawnKey; }
     bool OutsideLeash() const;
     bool IsOutsideLeash(const FVector& WorldLocation) const;
+    bool ShouldBeginReturnAfterGrace(bool bOutsideReturnBoundary, bool bNoTargetReturn = false);
     void BeginReturn();
     void FinishReturn();
     bool IsReturning() const { return bReturning; }
@@ -46,6 +51,8 @@ private:
     bool bReturning=false,bDefeatCommitted=false;
     bool bEnemyInitialized=false;
     bool bPreserveSavedSlot=false;
+    double OutsideReturnBoundarySince=-1.0;
+    double NoTargetReturnSince=-1.0;
     FGuid PresentedAction;
     double HitAnimationUntil=0;
     double HealthBarHitUntil=-1;
