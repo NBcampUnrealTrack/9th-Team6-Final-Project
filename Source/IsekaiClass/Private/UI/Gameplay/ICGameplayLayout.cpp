@@ -1,5 +1,7 @@
 #include "UI/Gameplay/ICGameplayLayout.h"
 #include "UI/Gameplay/ICFirefightHUDLayout.h"
+#include "UI/Gameplay/ICMonsterHUDLayout.h"
+#include "UI/Gameplay/ICInteractionPromptHUD.h"
 #include "UI/Gameplay/ICCharacterStatusWidget.h"
 #include "UI/Gameplay/ICGameMenuWidget.h"
 #include "UI/Gameplay/ICMovementCooldownWidget.h"
@@ -449,6 +451,7 @@ void HUD(UWidgetTree* Tree)
         auto* Placement=Canvas->AddChildToCanvas(Feedback);Placement->SetAnchors(FAnchors(0,0,1,1));Placement->SetOffsets(FMargin(0));Placement->SetZOrder(5);
     }
     Place(Canvas, Label(Tree, TEXT("TXT_Hint"), FText::GetEmpty(), 22), {.5f, .76f}, {.5f, .5f}, {0, 0}, {680, 50});
+    ICInteractionPromptHUD::AddToHUD(*Tree);
     Place(Canvas, Label(Tree, TEXT("TXT_HouseBuildHint"), FText::GetEmpty(), 22), {.5f, .69f}, {.5f, .5f}, {0, 0}, {680, 50});
     Place(Canvas, Label(Tree, TEXT("TXT_Notice"), FText::GetEmpty(), 18), {.5f, .9f}, {.5f, .5f}, {0, 0}, {700, 50});
     if (auto* Menu = Child(Tree, TEXT("WBP_IC_GameMenu"), TEXT("GameMenu")))
@@ -852,10 +855,11 @@ bool Build(UWidgetTree* Tree, FName Kind)
     }
     else if (Kind == TEXT("MonsterHealthBar"))
     {
-        auto* Bar=Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(),TEXT("BAR_MonsterHP"));
-        auto Style=Bar->GetWidgetStyle();Style.BackgroundImage.TintColor=FLinearColor(.015f,.015f,.025f,.9f);Bar->SetWidgetStyle(Style);
-        Bar->SetFillColorAndOpacity(FLinearColor(.8f,.13f,.12f));Bar->SetPercent(1);
-        Bar->SetBorderPadding({2,2});Tree->RootWidget=Size(Tree,Bar,180,14);
+        ICMonsterHUDLayout::BuildOverhead(*Tree);
+    }
+    else if (Kind == TEXT("MonsterStatusRow"))
+    {
+        ICMonsterHUDLayout::BuildStatusRow(*Tree);
     }
     else if (Kind == TEXT("RewardNotice"))
     {
@@ -1047,26 +1051,12 @@ bool EnsureAdventureHUD(UWidgetTree* Tree)
             MenuHint->SetVisibility(ESlateVisibility::HitTestInvisible);
         }
     }
-    if(!Tree->FindWidget(TEXT("HUD_BossBar")))
-    {
-        auto* Boss=Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(),TEXT("HUD_BossBar"));
-        auto* BossSlot=Place(Canvas,Boss,{.5f,0},{.5f,0},{0,26},{720,78});BossSlot->SetZOrder(6);
-        auto* Frame=Tree->ConstructWidget<UBorder>();Frame->SetBrushColor(FLinearColor(.2f,.12f,.08f,.95f));
-        Place(Boss,Frame,{0,0},{0,0},{0,29},{720,29});
-        auto* HP=Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(),TEXT("BAR_BossHP"));
-        HP->SetFillColorAndOpacity(FLinearColor(.82f,.09f,.12f));HP->SetPercent(1.f);
-        Place(Boss,HP,{0,0},{0,0},{3,32},{714,23});
-        auto* Name=Label(Tree,TEXT("TXT_BossName"),FText::GetEmpty(),23);Name->SetColorAndOpacity(FLinearColor(1,.8f,.47f));
-        Place(Boss,Name,{0,0},{0,0},{0,0},{520,30});
-        auto* Health=Label(Tree,TEXT("TXT_BossHP"),FText::GetEmpty(),16);Health->SetJustification(ETextJustify::Right);
-        Place(Boss,Health,{0,0},{0,0},{500,4},{220,25});Boss->SetVisibility(ESlateVisibility::Collapsed);
-    }
+    ICMonsterHUDLayout::BuildBoss(*Tree);
     if(!Tree->FindWidget(TEXT("TXT_HouseBuildHint")))
         Place(Canvas, Label(Tree, TEXT("TXT_HouseBuildHint"), FText::GetEmpty(), 22), {.5f, .69f}, {.5f, .5f}, {0, 0}, {680, 50});
     // Existing HUD instances are migrated in place; do not rebuild or remove
     // their runtime bindings when applying the selected legible typeface.
-    for(const auto* Name:{TEXT("TXT_GameClock"),TEXT("TXT_Hint"),TEXT("TXT_Notice"),TEXT("TXT_HouseBuildHint"),
-        TEXT("TXT_BossName"),TEXT("TXT_BossHP"),TEXT("TextBlock_49")})
+    for(const auto* Name:{TEXT("TXT_GameClock"),TEXT("TXT_Hint"),TEXT("TXT_Notice"),TEXT("TXT_HouseBuildHint"),TEXT("TextBlock_49")})
         if(auto* Text=Cast<UTextBlock>(Tree->FindWidget(Name)))
         {
             Text->SetFont(ICFrontendLayout::StoryFont(Text->GetFont().Size,true));

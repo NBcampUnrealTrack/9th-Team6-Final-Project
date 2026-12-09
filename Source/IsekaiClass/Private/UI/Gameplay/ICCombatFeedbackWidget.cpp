@@ -16,6 +16,8 @@
 #include "Core/Controller/ICPlayerController.h"
 #include "Character/Base/ICCharacterBase.h"
 #include "UI/Framework/ICFrontendLayout.h"
+#include "UI/Gameplay/ICCharacterStatusWidget.h"
+#include "UI/Gameplay/ICMonsterHUDLayout.h"
 
 void UICDamageNumberWidget::SetDamage(float Value)
 {
@@ -28,13 +30,25 @@ void UICDamageNumberWidget::SetDamage(float Value)
 void UICMonsterHealthWidget::SetEnemy(AICEnemyBase* Value){Enemy=Value;RefreshHealth();}
 void UICMonsterHealthWidget::RefreshHealth()
 {
-    auto* ASC=Enemy.IsValid()?Enemy->GetICAbilitySystem():nullptr;
-    if(auto* Bar=Cast<UProgressBar>(GetWidgetFromName(TEXT("BAR_MonsterHP"))))
+    const bool bVisible = Enemy.IsValid() && Enemy->ShouldShowHealthBar();
+    SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    auto* ASC = bVisible ? Enemy->GetICAbilitySystem() : nullptr;
+    if (!ASC) return;
+    const auto State = ASC->Capture();
+    if (auto* Bar = Cast<UProgressBar>(GetWidgetFromName(TEXT("BAR_MonsterHP"))))
+        Bar->SetPercent(State.MaxHP > 0 ? FMath::Clamp(State.HP / State.MaxHP, 0.f, 1.f) : 0.f);
+    if (auto* Name = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MonsterName"))))
     {
-        const auto Snapshot=ASC?ASC->Capture():FICCharacterState();
-        Bar->SetPercent(Snapshot.MaxHP>0?FMath::Clamp(Snapshot.HP/Snapshot.MaxHP,0.f,1.f):0);
+        const FText Label = ICMonsterHUDLayout::ResolveName(*Enemy.Get());
+        Name->SetText(Label);
+        Name->SetVisibility(Label.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+        if (auto* Paper = GetWidgetFromName(TEXT("IMG_MonsterHealthPaper"))) Paper->SetVisibility(Name->GetVisibility());
     }
-    SetVisibility(Enemy.IsValid()&&Enemy->ShouldShowHealthBar()?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
+    if (auto* Effects = Cast<UICCharacterStatusWidget>(GetWidgetFromName(TEXT("MonsterStatusEffects"))))
+    {
+        auto* GI = GetGameInstance();
+        Effects->UpdateEnemyStatusEffects(State, GI ? GI->GetSubsystem<UICDefinitionSubsystem>() : nullptr, ASC->PlaySecond());
+    }
 }
 void UICMonsterHealthWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
 {Super::NativeTick(Geometry,DeltaSeconds);RefreshHealth();}

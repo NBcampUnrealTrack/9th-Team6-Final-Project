@@ -124,6 +124,12 @@ void UICGameplayWidget::NativeOnInitialized()
 void UICGameplayWidget::NativeTick(const FGeometry& Geometry, float DeltaSeconds)
 {
     Super::NativeTick(Geometry, DeltaSeconds);
+    if (auto* Host = GetWidgetFromName(TEXT("HUD_InteractionPrompts")))
+    {
+        const auto* Player = GetICPlayerController();
+        Host->SetVisibility(Player && Player->CanHandleGameplayInput() && !Player->InteractionPrompts.IsEmpty()
+            ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    }
     PositionQuickSlotsBelowQuest(GetWidgetFromName(TEXT("HUD_QuestTracker")), GetWidgetFromName(TEXT("HUD_QuickSlots")));
     if (AimReticle)
     {
@@ -181,6 +187,7 @@ void UICGameplayWidget::RefreshCurrentScreen()
     auto* PC = GetICPlayerController();
     if (!PC)
         return;
+    RefreshInteractionPrompts(*PC);
     if (auto* Status = Cast<UICCharacterStatusWidget>(GetWidgetFromName(TEXT("HUD_PlayerStatus"))))
     {
         auto* State = PC->GetWorldState();

@@ -8,6 +8,7 @@
 #include "UI/Life/ICCraftingStationWidget.h"
 #include "UI/Life/ICEnhancementWidget.h"
 #include "UI/Life/ICLifeWidgets.h"
+#include "UI/Gameplay/ICInteractionPromptHUD.h"
 #include "UI/Life/ICStorageWidget.h"
 #include "UI/Codex/ICPetActivitiesWidget.h"
 #include "UI/Dialogue/ICStoryTextWidget.h"
@@ -522,6 +523,9 @@ void Build(UWidgetTree* Tree, FName Kind)
     if(Kind==TEXT("StorageTransferPopup")){UICStorageTransferPopup::BuildLayout(Tree);return;}
     if(Kind==TEXT("SeedPicker")){UICSeedPickerWidget::BuildLayout(Tree);return;}
     if(Kind==TEXT("SleepFade")){UICSleepFadeWidget::BuildLayout(Tree);return;}
+    if(Kind==TEXT("SleepChoice")){UICSleepChoiceWidget::BuildChoiceLayout(*Tree);return;}
+    if(Kind==TEXT("SleepConfirm")){UICSleepChoiceWidget::BuildConfirmLayout(*Tree);return;}
+    if(Kind==TEXT("InteractionPrompt")){ICInteractionPromptHUD::BuildRow(*Tree);return;}
     if(Kind==TEXT("Unstuck")){UICUnstuckWidget::BuildLayout(Tree);return;}
     if (!Tree || Tree->RootWidget)
         return;

@@ -11,6 +11,8 @@
 #include "UI/Framework/ICUITheme.h"
 #include "UI/Gameplay/ICGameplayLayout.h"
 #include "UI/Gameplay/ICFirefightHUDLayout.h"
+#include "UI/Gameplay/ICMonsterHUDLayout.h"
+#include "UI/Gameplay/ICInteractionPromptHUD.h"
 #include "UI/Life/ICPlayerHouseWidget.h"
 #include "UI/Life/ICGrowthDeskWidget.h"
 #include "NPC/LifeObject/ICLifeObjectActor.h"
@@ -720,9 +722,13 @@ bool UICBlueprintMaintenanceLibrary::BuildFrontendWidget(UBlueprint* Blueprint,F
 #if WITH_EDITOR
     auto* Widget=Cast<UWidgetBlueprint>(Blueprint);if(!Widget||!Widget->WidgetTree)return false;
     const bool bMoveHouseTitle = Kind == TEXT("PlayerHouseRightTitle");
-    const bool bExistingWidgetTree = Kind == TEXT("ExistingWidgetTree") || bMoveHouseTitle;
+    const bool bBuildBossBar = Kind == TEXT("SegmentedBossHUD");
+    const bool bAddPrompts = Kind == TEXT("InteractionPromptHUD");
+    const bool bExistingWidgetTree = Kind == TEXT("ExistingWidgetTree") || bMoveHouseTitle || bBuildBossBar || bAddPrompts;
     const bool bRefreshWidgetGuids = Kind == TEXT("RefreshWidgetGuids");
     if (bMoveHouseTitle && !UICPlayerHouseWidget::MoveTitleToCatalog(*Widget->WidgetTree)) return false;
+    if (bBuildBossBar && !ICMonsterHUDLayout::BuildBoss(*Widget->WidgetTree)) return false;
+    if (bAddPrompts && !ICInteractionPromptHUD::AddToHUD(*Widget->WidgetTree)) return false;
     if (!bExistingWidgetTree && !bRefreshWidgetGuids)
     {
         Widget->WidgetTree=NewObject<UWidgetTree>(Widget,NAME_None,RF_Transactional);

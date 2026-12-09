@@ -10,9 +10,9 @@
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Inventory/Actors/ICDroppedItem.h"
 #include "UI/Life/ICStorageWidget.h"
+#include "UI/Gameplay/ICInventoryMenuWidget.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Time/ICTimeSubsystem.h"
-#include "Life/Production/ICProductionSubsystem.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Components/UniformGridPanel.h"
@@ -68,11 +68,26 @@ bool FICStorageQuantityCheck::RunTest(const FString&)
     TestEqual(TEXT("Failed transfer leaves source intact"),F.Bag->CountItem(Potion),5);TestEqual(TEXT("Failed transfer leaves destination intact"),F.Bag->GetSnapshot().Storage[Home].Slots[39].Count,98);
     TestTrue(TEXT("Exactly one free stack unit can be used"),F.Bag->TransferAmount(Home,Source,1,true,Reason));
     Data=F.Bag->GetSnapshot();Data.Bag.Slots[Source].bLocked=true;F.Bag->ApplySnapshot(Data);TestFalse(TEXT("Locked item cannot move"),F.Bag->TransferAmount(Home,Source,1,true,Reason));
-    F.Bag->AddItem(TEXT("ITM_R01_ORE_01"),1,false);F.Bag->AddItem(TEXT("ITM_R01_ORE_02"),1,false);F.State->SetMainStat(UICWorldStateSubsystem::PlayerId(),EICMainStat::CON,10);
-    FGuid Job;FString Failure;auto* Production=F.GI->GetSubsystem<UICProductionSubsystem>();
-    TestTrue(TEXT("Crafting reserves the ore"),Production->StartRecipe(TEXT("RCP_PLAYER_STORAGE_01"),TEXT("ANC_FORGE_001"),F.Bag,Job,Failure));
-    TestEqual(TEXT("Production material is not transferable"),F.Bag->GetTransferableCount(TEXT("TEST_STORAGE_SECOND"),F.Slot(TEXT("ITM_R01_ORE_01")),true),0);
-    TestFalse(TEXT("Reserved ore cannot be stashed"),F.Bag->TransferAmount(TEXT("TEST_STORAGE_SECOND"),F.Slot(TEXT("ITM_R01_ORE_01")),1,true,Reason));Production->CancelJob(Job);
+    const FName Ore(TEXT("ITM_NEW_R01_M01"));
+    F.Bag->AddItem(Ore,1,false);
+    const int32 OreSlot = F.Slot(Ore);
+    if (!TestTrue(TEXT("An active ore item is present in the bag"), OreSlot != INDEX_NONE)) return false;
+    auto ReservedState = F.State->ExportState();
+    FICProductionJobState Job;
+    Job.JobID = FGuid::NewGuid();
+    Job.OwnerCharacterID = UICWorldStateSubsystem::PlayerId();
+    Job.ProductionID = TEXT("PRD_PLAYER_STORAGE");
+    Job.WorkAnchorID = TEXT("ANC_FORGE_001");
+    Job.CompletesAtPlaySecond = 120;
+    auto& Material = Job.Materials.AddDefaulted_GetRef();
+    Material.ItemInstanceID = ReservedState.Inventory.Bag.Slots[OreSlot].InstanceID;
+    Material.ItemID = Ore;
+    ReservedState.ProductionJobs.Add(Job.JobID, Job);
+    if (!TestTrue(TEXT("Restore a production job with a valid material reservation"), F.State->RestoreState(ReservedState))) return false;
+    const int32 ReservedSlot = F.Slot(Ore);
+    if (!TestTrue(TEXT("The reserved ore stays in the bag"), ReservedSlot != INDEX_NONE)) return false;
+    TestEqual(TEXT("Production material is not transferable"),F.Bag->GetTransferableCount(TEXT("TEST_STORAGE_SECOND"),ReservedSlot,true),0);
+    TestFalse(TEXT("Reserved ore cannot be stashed"),F.Bag->TransferAmount(TEXT("TEST_STORAGE_SECOND"),ReservedSlot,1,true,Reason));
     return !HasAnyErrors();
 }
 
@@ -85,7 +100,18 @@ bool FICStorageScreenCheck::RunTest(const FString&)
     TestEqual(TEXT("Left pane has exactly forty cells"),CastChecked<UUniformGridPanel>(UI->GetWidgetFromName(TEXT("ChestGrid")))->GetChildrenCount(),40);
     TestEqual(TEXT("Right pane is the actual bag"),CastChecked<UUniformGridPanel>(UI->GetWidgetFromName(TEXT("StorageBagGrid")))->GetChildrenCount(),F.Bag->GetSnapshot().Bag.Slots.Num());
     TestNull(TEXT("No gameplay menu tabs"),UI->GetWidgetFromName(TEXT("GameMenu")));TestNull(TEXT("No quick slots"),UI->GetWidgetFromName(TEXT("QuickSlot0")));
-    const int32 Index=F.Slot(TEXT("ITM_CONS_001"));TestTrue(TEXT("Bag item opens transfer information"),UI->OpenItem(false,Index));auto* Popup=CastChecked<UICStorageTransferPopup>(UI->GetWidgetFromName(TEXT("TransferPopup")));
+    const int32 Index=F.Slot(TEXT("ITM_CONS_001"));
+    auto* BagGrid=CastChecked<UUniformGridPanel>(UI->GetWidgetFromName(TEXT("StorageBagGrid")));
+    auto* Item=CastChecked<UICInventorySlotWidget>(BagGrid->GetChildAt(Index));
+    Item->OnPicked.Broadcast(Item->CellIndex);
+    TestFalse(TEXT("Clicking an item first selects it in the watercolor strip"),UI->bPopupOpen);
+    TestEqual(TEXT("Chest capacity displays occupied and total cells"),CastChecked<UTextBlock>(UI->GetWidgetFromName(TEXT("TXT_ChestCapacity")))->GetText().ToString(),FString(TEXT("0 / 40")));
+    auto* TransferAction=CastChecked<UButton>(UI->GetWidgetFromName(TEXT("BTN_OpenStorageQuantity")));
+    TestTrue(TEXT("The authored transfer action is enabled for an item"),TransferAction->GetIsEnabled());
+    TransferAction->OnClicked.Broadcast();
+    TestTrue(TEXT("The lower action opens the transfer information"),UI->bPopupOpen);
+    auto* Popup=CastChecked<UICStorageTransferPopup>(UI->GetWidgetFromName(TEXT("TransferPopup")));
+    TestTrue(TEXT("The quantity dialog uses its own authored Blueprint"),Popup->GetClass()->GetPathName().EndsWith(TEXT("WBP_IC_StorageTransferPopup_C")));
     for(const TCHAR* Name:{TEXT("BTN_Use"),TEXT("BTN_Equip"),TEXT("BTN_Quick"),TEXT("BTN_Trash")})TestNull(TEXT("Transfer popup contains no inventory actions"),Popup->GetWidgetFromName(Name));
     TestEqual(TEXT("Popup defaults to one item"),UI->Quantity,1);CastChecked<UButton>(Popup->GetWidgetFromName(TEXT("BTN_More")))->OnClicked.Broadcast();TestEqual(TEXT("Right arrow increases quantity"),UI->Quantity,2);
     UI->AdjustQuantity(100);TestEqual(TEXT("Quantity caps at actual stock"),UI->Quantity,20);UI->CloseItem();TestEqual(TEXT("Back never moves an item"),F.Bag->CountItem(TEXT("ITM_CONS_001")),20);
@@ -100,13 +126,17 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICStorageRecoveryCheck,"IC.Storage.LegacyOverf
 bool FICStorageRecoveryCheck::RunTest(const FString&)
 {
     ICStorageChecks::FSession F;auto Old=F.State->ExportState();auto& Slots=Old.Inventory.Storage[TEXT("PlayerHome")].Slots;Slots.SetNum(160);
+    const FName Tea(TEXT("ITM_PLAN_PROLOGUE_APPLE_TEA_01"));
     for(int32 I=0;I<40;++I){Slots[I].ItemID=TEXT("ITM_R01_SEED_01");Slots[I].Count=99;Slots[I].InstanceID=FGuid::NewGuid();}
-    Slots[130].ItemID=TEXT("ITM_ELIXIR_001");Slots[130].Count=1;Slots[130].InstanceID=FGuid::NewGuid();const auto ItemID=Slots[130].InstanceID;
+    Slots[130].ItemID=Tea;Slots[130].Count=1;Slots[130].InstanceID=FGuid::NewGuid();const auto ItemID=Slots[130].InstanceID;
     TestTrue(TEXT("Expanded save restores without losing its old overflow"),F.State->RestoreState(Old));auto Saved=F.State->ExportState();TestEqual(TEXT("Loaded storage is forty slots"),Saved.Inventory.Storage[TEXT("PlayerHome")].Slots.Num(),40);
     if(!TestTrue(TEXT("Overflow has a saved recovery drop"),Saved.Drops.Num()==1&&Saved.Drops[0].bStorageRecovery))return false;
     auto* Drop=F.World->SpawnActor<AICDroppedItem>(Saved.Drops[0].Position,FRotator::ZeroRotator);Drop->Initialize(Saved.Drops[0]);auto* Time=F.GI->GetSubsystem<UICTimeSubsystem>();Time->SetRunning(true);Time->SetMenuPaused(false);Time->AdvanceClock(1000,false);Drop->Tick(.25f);
-    TestEqual(TEXT("Storage migration items never expire on the ground"),F.State->ExportState().Drops.Num(),1);Drop->TryPickup(F.PC);TestEqual(TEXT("Recovered item returns to bag"),F.Bag->CountItem(TEXT("ITM_ELIXIR_001")),1);
-    TestEqual(TEXT("Recovery preserves item identity"),F.Bag->GetSnapshot().Bag.Slots[F.Slot(TEXT("ITM_ELIXIR_001"))].InstanceID,ItemID);TestEqual(TEXT("Pickup removes the completed recovery drop"),F.State->ExportState().Drops.Num(),0);return !HasAnyErrors();
+    TestEqual(TEXT("Storage migration items never expire on the ground"),F.State->ExportState().Drops.Num(),1);Drop->TryPickup(F.PC);TestEqual(TEXT("Recovered item returns to bag"),F.Bag->CountItem(Tea),1);
+    const int32 RecoveredSlot = F.Slot(Tea);
+    if (TestTrue(TEXT("The recovered item has a valid bag slot"), RecoveredSlot != INDEX_NONE))
+        TestEqual(TEXT("Recovery preserves item identity"),F.Bag->GetSnapshot().Bag.Slots[RecoveredSlot].InstanceID,ItemID);
+    TestEqual(TEXT("Pickup removes the completed recovery drop"),F.State->ExportState().Drops.Num(),0);return !HasAnyErrors();
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICChestAndFurnitureCheck,"IC.Polish.ChestAndFurniture",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICChestAndFurnitureCheck::RunTest(const FString&)

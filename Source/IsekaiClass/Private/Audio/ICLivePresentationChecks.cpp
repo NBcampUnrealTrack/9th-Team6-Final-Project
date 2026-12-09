@@ -26,6 +26,16 @@
 #include "Widgets/SOverlay.h"
 #include "UObject/UObjectIterator.h"
 
+namespace ICSleepPresentationChecks
+{
+UICSleepChoiceWidget* OpenPickerFor(const AICPlayerController& PC)
+{
+    for (TObjectIterator<UICSleepChoiceWidget> It; It; ++It)
+        if (It->GetOwningPlayer() == &PC && It->GetParent()) return *It;
+    return nullptr;
+}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICBGMContextCheck,"IC.Presentation.Music.ZonePriorityAndCombat",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICBGMContextCheck::RunTest(const FString&)
 {
@@ -72,9 +82,18 @@ bool FICNPCBedAccessCheck::RunTest(const FString&)
     State->EnsureCharacter(Bed->OwnerNPCID,EICCharacterKind::Recruitable);State->SetAffinity(Bed->OwnerNPCID,200);
     TestFalse(TEXT("Exactly 200 affinity is insufficient for NPC bed"),Bed->TryInteract(PC));
     State->SetAffinity(Bed->OwnerNPCID,201);
-    TestTrue(TEXT("An empty bed unlocks above 200"),Bed->TryInteract(PC));TestTrue(TEXT("Player sleep animation phase starts"),Pawn->LifeActions->IsSleeping());TestTrue(TEXT("Bed is reserved throughout sleep"),Bed->IsPlayerLocked());
+    TestTrue(TEXT("An empty bed unlocks above 200"),Bed->TryInteract(PC));
+    if (auto* Picker = ICSleepPresentationChecks::OpenPickerFor(*PC); TestNotNull(TEXT("NPC bed opens the picker"), Picker))
+    {
+        Picker->Choose(240);
+        Picker->Confirm();
+    }
+    TestTrue(TEXT("Confirmed sleep transition starts"),Pawn->LifeActions->IsSleeping());TestTrue(TEXT("Bed is reserved throughout sleep"),Bed->IsPlayerLocked());
     Pawn->LifeActions->EndWork();TestFalse(TEXT("Waking releases bed"),Bed->IsPlayerLocked());
-    auto* NPC=World->SpawnActor<AICNPCBase>();NPC->InitializeNPC(Bed->OwnerNPCID);NPC->SetActorLocation(Bed->GetActorLocation());
+    auto* NPC=World->SpawnActor<AICNPCBase>();
+    // This fixture drives the sleep occupancy directly without a level StateTree context.
+    NPC->AIControllerClass = nullptr;
+    NPC->InitializeNPC(Bed->OwnerNPCID);NPC->SetActorLocation(Bed->GetActorLocation());
     FICClockState Night;Night.GameMinute=60;Time->RestoreClock(Night);NPC->LifeObjectUser->RefreshRoutine(true);NPC->LifeObjectUser->SetFloorSleeping(true);
     TestTrue(TEXT("Actual sleeping NPC is detected"),NPC->IsSleepingForInteraction());TestEqual(TEXT("Sleeping NPC exposes only sleeping text"),NPC->GetInteractionText().ToString(),FString(TEXT("(자는 중)")));
     TestFalse(TEXT("Sleeping NPC cannot open dialogue"),NPC->TryInteract(PC));TestFalse(TEXT("Player cannot use an occupied bed"),Bed->TryInteract(PC));
@@ -121,8 +140,9 @@ bool FICSleepSummaryCheck::RunTest(const FString&)
     TestTrue(TEXT("Player stats are connected as the live state participant"), State->RegisterStateParticipant(Player.CharacterId, PC));
     auto* Time = GI->GetSubsystem<UICTimeSubsystem>();
     auto* Bed = World->SpawnActor<AICPlayerBed>();
-    TestTrue(TEXT("The actual player bed starts sleeping"), Bed->TryInteract(PC));
-    Pawn->LifeActions->EndWork();
+    TestTrue(TEXT("The actual player bed opens its picker"), Bed->TryInteract(PC));
+    if (auto* Picker = ICSleepPresentationChecks::OpenPickerFor(*PC); TestNotNull(TEXT("Player bed picker is mounted"), Picker))
+        Picker->Close();
     const auto FindSummary = [PC]() -> UICSleepSummaryWidget*
     {
         for (TObjectIterator<UICSleepSummaryWidget> It; It; ++It)
@@ -135,7 +155,12 @@ bool FICSleepSummaryCheck::RunTest(const FString&)
     Ability->SetVitals(Vitals.MaxHP - 45, Vitals.MaxMP, Vitals.MaxSP - 30);
     FICClockState Late; Late.GameMinute = 1350; Time->RestoreClock(Late);
     TestTrue(TEXT("Player can rest again after cancelling"), Bed->TryInteract(PC));
-    Pawn->LifeActions->TickComponent(1.7f, LEVELTICK_All, nullptr);
+    if (auto* Picker = ICSleepPresentationChecks::OpenPickerFor(*PC); TestNotNull(TEXT("Player can pick four hours"), Picker))
+    {
+        Picker->Choose(240);
+        Picker->Confirm();
+    }
+    Pawn->LifeActions->TickComponent(.6f, LEVELTICK_All, nullptr);
     TestNull(TEXT("Summary waits until the wake fade finishes"), FindSummary());
     Pawn->LifeActions->TickComponent(1.f, LEVELTICK_All, nullptr);
     if (auto* Summary = FindSummary(); TestNotNull(TEXT("Waking shows a mounted summary widget"), Summary))
@@ -145,7 +170,7 @@ bool FICSleepSummaryCheck::RunTest(const FString&)
             const auto* Label = Cast<UTextBlock>(Summary->GetWidgetFromName(Name));
             return Label ? Label->GetText().ToString() : FString();
         };
-        TestEqual(TEXT("Clock range wraps past midnight"), Read(TEXT("TXT_SleepTimeRange")), FString(TEXT("22:30 → 00:30")));
+        TestEqual(TEXT("Clock range wraps past midnight"), Read(TEXT("TXT_SleepTimeRange")), FString(TEXT("22:30 → 02:30")));
         const auto Recovery = Read(TEXT("TXT_SleepRecovery"));
         TestTrue(TEXT("The gained HP and SP are shown"), Recovery.Contains(TEXT("45")) && Recovery.Contains(TEXT("30")));
         Summary->RemoveFromParent();

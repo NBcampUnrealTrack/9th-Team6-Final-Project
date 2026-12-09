@@ -204,46 +204,35 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
         bInteractionPinned = false;
     }
     UpdateInteractionGlow(SelectedInteraction.Get());
+    InteractionPrompts.Reset();
+    InteractionPromptKey = ICInputPresentation::CommandLabel(this, EICInputCommand::Interact);
+    InteractionPromptSwitchHint = Choices.Num() > 1 ? ICText::Get(TEXT("Prompt_Switch")) : FText::GetEmpty();
     FString Hint;
     for (AActor* Choice : Choices)
     {
-        FString Label;
-        if (auto* Drop = Cast<AICDroppedItem>(Choice))
-            Label = NSLOCTEXT("ICInteraction","PickupChoice","줍기").ToString() + TEXT(" · ") + Drop->Label->Text.ToString();
-        else if (auto* NPC = Cast<AICNPCBase>(Choice))
-        {
-            const auto& Definition = NPC->GetNPCDefinition();
-            const FText Name = Definition.NameKey.IsEmpty()
-                ? FText::FromName(Definition.ID)
-                : ICLocalization::Localize(FText::FromStringTable(
-                    TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Definitions.ST_IC_Definitions"), Definition.NameKey));
-            Label = FText::Format(NSLOCTEXT("ICInteraction", "NPCNamedChoice", "{0} · {1}"),
-                Name, NSLOCTEXT("ICInteraction", "NPCTalkAction", "대화하기")).ToString();
-        }
-        else if (Cast<AICRanchAnimal>(Choice))
-            Label = NSLOCTEXT("ICInteraction","AnimalHarvestChoice","목축 수확").ToString();
-        else if (auto* Zone = Cast<AICLifeActor>(Choice); Zone && Zone->LifeType == EICDefinitionType::FishingPoint)
-            Label = ICText::Get(IsUsingGamepad()?TEXT("FishingControlsPad"):TEXT("FishingControlsKeys")).ToString();
-        else if (auto* Object = Cast<AICInteractionActor>(Choice))
-            Label = Object->GetInteractionText().ToString();
+        auto Prompt = ICInteractionPrompt::Describe(*Choice, *this);
+        if (Prompt.Label.IsEmpty()) continue;
+        Prompt.bSelected = Choice == SelectedInteraction.Get();
         if (!Hint.IsEmpty()) Hint += TEXT("\n");
-        if (SelectedInteraction.Get() == Choice)
-        {
-            if (const auto* Zone = Cast<AICLifeActor>(Choice); Zone && Zone->LifeType == EICDefinitionType::FishingPoint)
-                Hint += Choices.Num() > 1 ? TEXT("▶ ") : TEXT("");
-            else
-                Hint += Choices.Num() > 1 ? TEXT("▶ [F] ") : TEXT("[F] ");
-        }
-        Hint += Label;
+        if (Prompt.bSelected && Choices.Num() > 1) Hint += TEXT("▶ ");
+        if (Prompt.bSelected && Prompt.bAllowsInput)
+            Hint += FString::Printf(TEXT("[%s] "), *InteractionPromptKey.ToString());
+        Hint += Prompt.Label.ToString();
+        InteractionPrompts.Add(MoveTemp(Prompt));
     }
-    if (Choices.Num() > 1)
-        Hint += NSLOCTEXT("ICInteraction","WheelChoice","\n휠 ↑↓ 선택").ToString();
-    if(const auto* P=Cast<AICPlayerCharacter>(GetPawn());P && P->LifeActions && P->LifeActions->IsFishingRodEquipped() && !P->LifeActions->IsWorking())
+    if (!InteractionPromptSwitchHint.IsEmpty()) Hint += TEXT("\n") + InteractionPromptSwitchHint.ToString();
+    if(const auto* P=Cast<AICPlayerCharacter>(GetPawn()); CanHandleGameplayInput() && P && P->LifeActions &&
+        P->LifeActions->IsFishingRodEquipped() && !P->LifeActions->IsWorking())
     {
-        if(!Hint.IsEmpty())Hint+=TEXT("\n");
-        Hint+=ICText::Get(P->LifeActions->IsFishingRodReady()?(IsUsingGamepad()?TEXT("FishingControlsPad"):TEXT("FishingRodReady")):TEXT("FishingRodPreparing")).ToString();
+        const FText Fishing = ICText::Get(P->LifeActions->IsFishingRodReady() ?
+            (IsUsingGamepad() ? TEXT("FishingControlsPad") : TEXT("FishingRodReady")) : TEXT("FishingRodPreparing"));
+        if (!InteractionPrompts.ContainsByPredicate([&Fishing](const FICInteractionPrompt& Row) { return Row.Label.EqualTo(Fishing); }))
+        {
+            if (!Hint.IsEmpty()) Hint += TEXT("\n");
+            Hint += Fishing.ToString();
+            InteractionPrompts.Add({Fishing, false, false});
+        }
     }
-    Hint.ReplaceInline(TEXT("[F]"),*FString::Printf(TEXT("[%s]"),*ICInputPresentation::CommandLabel(this,EICInputCommand::Interact).ToString()));
     if (Hint!=InteractionHint) { InteractionHint=Hint; bDirty=true; }
     auto* C=Cast<AICPlayerCharacter>(GetPawn());
     auto* ASC=C?C->GetICAbilitySystem():nullptr;

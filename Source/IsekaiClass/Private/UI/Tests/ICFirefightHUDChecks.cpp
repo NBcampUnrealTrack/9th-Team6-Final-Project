@@ -24,6 +24,7 @@
 #include "Components/Border.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/SizeBox.h"
+#include "Components/WidgetComponent.h"
 #include "Blueprint/WidgetTree.h"
 #include "WidgetBlueprint.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
@@ -147,29 +148,43 @@ bool FICFirefightTargetCheck::RunTest(const FString&)
     auto* HUDClass=LoadClass<UICGameplayWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_GameHUD.WBP_GameHUD_C"));
     auto* HUD=CreateWidget<UICGameplayWidget>(PC,HUDClass);auto* Panel=HUD->GetWidgetFromName(TEXT("HUD_TargetInfo"));HUD->RefreshTargetInfo();
     TestEqual(TEXT("No target hides monster panel"),Panel->GetVisibility(),ESlateVisibility::Collapsed);
-    FICDefinitionResult Lookup;const auto* Spawner=D->Find<FICSpawnerRow>(TEXT("SPN_R01_001"),Lookup);
+    FICDefinitionResult Lookup;
+    const FName MonsterID(TEXT("MON_R01_001"));
+    const auto* Monster=D->Find<FICMonsterRow>(MonsterID,Lookup);
     TArray<AICEnemyBase*> Enemies;
-    if(TestNotNull(TEXT("Real monster spawner available"),Spawner))
+    if(TestNotNull(TEXT("Real ordinary monster definition is available"),Monster))
     {
         for(int32 I=0;I<2;++I)
         {
-            const auto& Slot=Spawner->Slots[I];const auto* Monster=D->Find<FICMonsterRow>(Slot.MonsterID,Lookup);
+            FICSpawnSlotDefinition Slot;
+            Slot.MonsterID=MonsterID;
+            Slot.SpawnSlotIndex=I;
             const FTransform Origin(FRotator::ZeroRotator,FVector(400,I*180,100));
             auto* Enemy=World->SpawnActor<AICEnemyBase>(Monster->PawnClass.LoadSynchronous(),Origin);Enemies.Add(Enemy);
-            TestTrue(TEXT("Enemy initializes real monster data"),Enemy->InitializeEnemy(Spawner->ID,Slot,Origin));
+            TestTrue(TEXT("Enemy initializes real monster data"),Enemy->InitializeEnemy(TEXT("FIREFIGHT_HUD_TEST"),Slot,Origin));
         }
         FICAttackCapture Attack;Attack.Magnitude=10;
         auto* EnemyASC=Enemies[0]->GetICAbilitySystem();
         TestTrue(TEXT("Player hit applies actual damage"),EnemyASC->ApplyDamage(Attack,Pawn->GetICAbilitySystem(),false,false,false,false));
         TestEqual(TEXT("Player hit chooses monster HUD"),PC->GetHUDCombatTarget(),static_cast<AICCharacterBase*>(Enemies[0]));HUD->RefreshTargetInfo();
-        TestEqual(TEXT("Hit shows the framed panel"),Panel->GetVisibility(),ESlateVisibility::HitTestInvisible);
+        TestEqual(TEXT("Ordinary enemies use the overhead display"),Panel->GetVisibility(),ESlateVisibility::Collapsed);
         const auto Snapshot=EnemyASC->Capture();
-        TestEqual(TEXT("Target bar follows actual HP"),CastChecked<UProgressBar>(HUD->GetWidgetFromName(TEXT("ProgressBar_13")))->GetPercent(),Snapshot.HP/Snapshot.MaxHP);
-        TestFalse(TEXT("Target name resolves monster DT"),CastChecked<UTextBlock>(HUD->GetWidgetFromName(TEXT("TextBlock_49")))->GetText().IsEmpty());
+        Enemies[0]->Tick(0);
+        auto* Overhead = Enemies[0]->HealthBar->GetUserWidgetObject();
+        if (TestNotNull(TEXT("Overhead WBP is created"), Overhead))
+        {
+            const auto* Health = Cast<UProgressBar>(Overhead->GetWidgetFromName(TEXT("BAR_MonsterHP")));
+            const auto* Name = Cast<UTextBlock>(Overhead->GetWidgetFromName(TEXT("TXT_MonsterName")));
+            if (TestNotNull(TEXT("Overhead WBP has a health bar"), Health))
+                TestEqual(TEXT("Target bar follows actual HP"), Health->GetPercent(), Snapshot.HP/Snapshot.MaxHP);
+            TestTrue(TEXT("Overhead name resolves monster DT"), Name && !Name->GetText().IsEmpty());
+        }
         Time->SetRunning(true);Time->SetMenuPaused(false);Time->AdvanceClock(8.1,false);
         TestNull(TEXT("Unselected hit target hides after delay"),PC->GetHUDCombatTarget());
         PC->HandleInputCommand(EICInputCommand::NextTarget);
         auto* First=PC->GetHUDCombatTarget();TestNotNull(TEXT("Tab selects an actual monster"),First);
+        if (auto* Selected = Cast<AICEnemyBase>(First))
+            TestTrue(TEXT("Selecting with Tab reveals the overhead bar"), Selected->ShouldShowHealthBar());
         PC->HandleInputCommand(EICInputCommand::NextTarget);
         TestTrue(TEXT("Tab switches monster data"),PC->GetHUDCombatTarget()!=First&&PC->GetHUDCombatTarget()!=nullptr);
         PC->HandleInputCommand(EICInputCommand::NextTarget);

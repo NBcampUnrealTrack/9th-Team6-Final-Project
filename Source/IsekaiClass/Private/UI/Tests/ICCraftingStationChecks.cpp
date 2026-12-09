@@ -175,12 +175,18 @@ bool FICCraftingStationReachCheck::RunTest(const FString&)
         const float ArmBefore = Player->CameraArm->TargetArmLength;
         Wheel(-1);
         PC->PlayerTick(.016f);
-        TestTrue(TEXT("Wheel down highlights the station"), PC->InteractionHint.Contains(TEXT("▶ [F] ") + Station->GetInteractionText().ToString()));
+        const auto StationAction = ICInteractionPrompt::Describe(*Station, *PC).Label.ToString();
+        auto SelectedPrompt = [PC]() {
+            return PC->InteractionPrompts.FindByPredicate([](const FICInteractionPrompt& Row) { return Row.bSelected; });
+        };
+        const auto* StationPrompt = SelectedPrompt();
+        TestTrue(TEXT("Wheel down highlights the station's action"), StationPrompt && StationPrompt->bAllowsInput && StationPrompt->Label.ToString() == StationAction);
         Player->UpdateCameraDistance(1);
         TestEqual(TEXT("Selecting a target does not zoom"), Player->CameraArm->TargetArmLength, ArmBefore);
         Wheel(1);
         PC->PlayerTick(.016f);
-        TestTrue(TEXT("Wheel up returns to pickup"), PC->InteractionHint.Contains(TEXT("▶ [F] 줍기")));
+        const auto* PickupPrompt = SelectedPrompt();
+        TestTrue(TEXT("Wheel up returns to pickup"), PickupPrompt && PickupPrompt->bAllowsInput && PickupPrompt->Label.ToString().StartsWith(TEXT("줍기")));
         Drop->Destroy();
         PC->HandleInputCommand(EICInputCommand::Interact,0);
         TestTrue(TEXT("Vanished selection cannot open the station instead"), PC->Menu.IsEmpty());

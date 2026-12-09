@@ -28,6 +28,7 @@ private:
     friend class FICHUDVisibilityKeyCheck;
     UPROPERTY(Transient) TObjectPtr<UWidget> AimReticle;
     FName HUDRegion;
+    void RefreshInteractionPrompts(const AICPlayerController& Player);
     UFUNCTION() void Back();
     UFUNCTION() void Resume();
     UFUNCTION() void Save();

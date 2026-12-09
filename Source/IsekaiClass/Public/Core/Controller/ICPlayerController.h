@@ -6,6 +6,7 @@
 #include "Life/Survival/ICPlayerSurvival.h"
 #include "World/State/ICStateParticipant.h"
 #include "Input/ICInputTypes.h"
+#include "Interaction/ICInteractionPrompt.h"
 #include "Data/Rows/NPC/ICDialoguePresentationRow.h"
 #include "ICPlayerController.generated.h"
 
@@ -147,6 +148,9 @@ public:
     UPROPERTY(BlueprintReadOnly,Category="IC|UI") FString ModalText;
     UPROPERTY(Transient,BlueprintReadOnly,Category="IC|UI") FText ModalDisplayText;
     UPROPERTY(BlueprintReadOnly,Category="IC|UI") FString InteractionHint;
+    TArray<FICInteractionPrompt> InteractionPrompts;
+    FText InteractionPromptKey;
+    FText InteractionPromptSwitchHint;
     UFUNCTION(BlueprintPure,Category="IC|Input") FString MenuCancelLabel() const;
     UPROPERTY(EditDefaultsOnly,BlueprintReadOnly,Category="IC|Items") TSubclassOf<AICDroppedItem> DroppedItemClass;
     bool IsQuitAfterSave() const { IC_TRACE_FUNCTION(); return bExitAfterSave; }
@@ -255,6 +259,7 @@ private:
     double HungerBubbleExpiresAt = 0.0;
     void UpdateHungerBubble();
     friend class UICGatheringSubsystem;
+    friend class UICGameplayWidget;
     TSoftObjectPtr<UWorld> SessionGameplayMap;
     UPROPERTY(Transient) TObjectPtr<UICSaveLoadWidget> SessionSaveLoadScreen;
     bool LoadSelectedSessionSlot(bool bContinue = false);

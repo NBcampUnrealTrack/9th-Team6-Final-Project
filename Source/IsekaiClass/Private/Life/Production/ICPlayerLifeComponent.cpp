@@ -22,8 +22,6 @@
 #include "Engine/World.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
-#include "Camera/CameraActor.h"
-#include "Camera/PlayerCameraManager.h"
 #include "Engine/DataTable.h"
 
 UICPlayerLifeComponent::UICPlayerLifeComponent()
@@ -225,22 +223,13 @@ void UICPlayerLifeComponent::EndWork(bool bKeepFishingRod)
     PendingSleepSummary.Reset();
     if(bSleeping&&Player)
     {
-        if(bSleepPoseActive)SetSleepPresentation(false);
         if(auto* PC=Cast<AICPlayerController>(Player->GetController()))PC->bInEvent=false;
-        Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+        if (auto* Movement = Player->GetCharacterMovement(); Movement->MovementMode == MOVE_None)
+            Movement->SetMovementMode(static_cast<EMovementMode>(PreSleepMovementMode), PreSleepCustomMovementMode);
         if(SleepingLifeBed.IsValid())if(auto* Life=UICLifeObjectSubsystem::Get(SleepingLifeBed.Get()))Life->UnlockForPlayer(*SleepingLifeBed);
     }
     SleepingLifeBed.Reset();
-    bSleeping=bSleepPoseActive=false;SetComponentTickEnabled(KeepRod);
-    if(SleepCamera)
-    {
-        if(Player)if(auto* PC=Cast<AICPlayerController>(Player->GetController()))
-        {
-            PC->SetViewTarget(SleepPreviousViewTarget.IsValid()?SleepPreviousViewTarget.Get():Player);
-            if(PC->PlayerCameraManager)PC->PlayerCameraManager->SetGameCameraCutThisFrame();
-        }
-        SleepCamera->Destroy();SleepCamera=nullptr;SleepPreviousViewTarget.Reset();
-    }
+    bSleeping=false;SetComponentTickEnabled(KeepRod);
     if(Player && !KeepRod)Player->RefreshWeaponAppearance();
 }
 bool UICPlayerLifeComponent::CanSleepAt(AActor* Bed) const
@@ -279,24 +268,16 @@ void UICPlayerLifeComponent::StartSleep(AActor* Bed, int32 Minutes)
     SleepSummaryWidget.Reset();
     if(auto* ASC=Player->GetICAbilitySystem())ASC->CancelAction();Player->CancelWeaponTransition();
     if(auto* Anim=Player->GetMesh()->GetAnimInstance())Anim->StopAllMontages(.1f);
-    WakeRotation=Player->GetActorRotation();
-    BedTransform=Bed->GetActorTransform();BedTransform.SetScale3D(FVector::OneVector);
-    WakePosition=BedTransform.TransformPosition(FVector(-160,0,0));
-    if(const auto* PlayerBed=Cast<AICPlayerBed>(Bed))BedTransform=PlayerBed->SleepPoseOffset*BedTransform;
-    if(auto* LifeBed=Cast<AICLifeObjectActor>(Bed))
-    {SleepingLifeBed=LifeBed;WakePosition=LifeBed->GetActorTransform().TransformPosition(LifeBed->PlayerWakeOffset);BedTransform=LifeBed->PlayerSleepPoseOffset*BedTransform;}
-    Player->GetCharacterMovement()->StopMovementImmediately();Player->GetCharacterMovement()->DisableMovement();
-    PC->bInEvent=true;bSleeping=true;bSleepPoseActive=false;SleepElapsed=0;bSleepCommitted=false;SetComponentTickEnabled(true);
+    SleepingLifeBed = Cast<AICLifeObjectActor>(Bed);
+    auto* Movement = Player->GetCharacterMovement();
+    PreSleepMovementMode = Movement->MovementMode;
+    PreSleepCustomMovementMode = Movement->CustomMovementMode;
+    Movement->StopMovementImmediately();
+    Movement->DisableMovement();
+    Player->MovementIntent = FVector::ZeroVector;
+    Player->bSprintHeld = false;
+    PC->bInEvent=true;bSleeping=true;SleepElapsed=0;bSleepCommitted=false;SetComponentTickEnabled(true);
     SleepRules=FICSleepPresentationRow();if(auto* Table=SleepPresentationTable.LoadSynchronous())if(const auto* Row=Table->FindRow<FICSleepPresentationRow>(TEXT("Default"),TEXT("Sleep"),false))SleepRules=*Row;
-    SleepPreviousViewTarget=PC->GetViewTarget();
-    const FVector Focus=BedTransform.TransformPosition(SleepRules.CameraFocusOffset),Position=BedTransform.TransformPosition(SleepRules.CameraOffset);
-    FActorSpawnParameters Params;Params.Owner=Player;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-    SleepCamera=GetWorld()->SpawnActor<ACameraActor>(Position,(Focus-Position).Rotation(),Params);
-    if(SleepCamera)
-    {
-        auto* Camera=SleepCamera->GetCameraComponent();Camera->SetFieldOfView(FMath::Clamp(SleepRules.FieldOfView,30.f,100.f));
-        Camera->PostProcessSettings.bOverride_MotionBlurAmount=true;Camera->PostProcessSettings.MotionBlurAmount=0;
-    }
     auto* Type=LoadClass<UICSleepFadeWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_SleepFade.WBP_IC_SleepFade_C"));
     Fade=CreateWidget<UUserWidget>(PC,Type);
     if(Fade){Fade->SetVisibility(ESlateVisibility::HitTestInvisible);Fade->SetRenderOpacity(0);Fade->AddToPlayerScreen(1000);}
@@ -410,25 +391,6 @@ void UICPlayerLifeComponent::FinishSeat(bool bUseExit)
     SetComponentTickEnabled(false);
 }
 
-FTransform UICPlayerLifeComponent::GetSleepAnchor() const
-{
-    return BedTransform;
-}
-void UICPlayerLifeComponent::SetSleepPresentation(bool bInBed)
-{
-    auto* Player=Cast<AICPlayerCharacter>(GetOwner());if(!Player)return;
-    auto* PC=Cast<AICPlayerController>(Player->GetController());
-    bSleepPoseActive=bInBed;
-    // Both pose and camera cuts occur under full black, never as a visible root-position blend.
-    Player->SetActorLocationAndRotation(bInBed?BedTransform.GetLocation():WakePosition,bInBed?BedTransform.Rotator():WakeRotation,false,nullptr,ETeleportType::TeleportPhysics);
-    Player->UpdatePresentationTransform(0.f,bInBed?&BedTransform:nullptr);
-    if(PC)
-    {
-        AActor* Target=bInBed&&SleepCamera?SleepCamera.Get():SleepPreviousViewTarget.IsValid()?SleepPreviousViewTarget.Get():Player;
-        PC->SetViewTarget(Target);
-        if(PC->PlayerCameraManager){PC->PlayerCameraManager->SetGameCameraCutThisFrame();PC->PlayerCameraManager->UpdateCamera(0);}
-    }
-}
 void UICPlayerLifeComponent::TickComponent(float Delta,ELevelTick TickType,FActorComponentTickFunction* Tick)
 {
     Super::TickComponent(Delta,TickType,Tick);auto* Player=Cast<AICPlayerCharacter>(GetOwner());if(!Player){EndWork();return;}
@@ -457,23 +419,13 @@ void UICPlayerLifeComponent::TickComponent(float Delta,ELevelTick TickType,FActo
     {
         auto* PC=Cast<AICPlayerController>(Player->GetController());if(!PC||PC->bDead){EndWork();return;}
         SleepElapsed+=FMath::Max(0.f,Delta);
-        const float Out=FMath::Max(.1f,SleepRules.FadeOutSeconds),In=FMath::Max(.1f,SleepRules.FadeInSeconds),Black=FMath::Max(0.f,SleepRules.BlackHoldSeconds);
-        const float BedAt=Out,RevealBedAt=BedAt+Black,RestAt=RevealBedAt+In;
-        const float FadeBedAt=RestAt+FMath::Max(.1f,SleepRules.EnterSeconds),WakeAt=FadeBedAt+Out,RevealAwakeAt=WakeAt+Black;
-        const float Opacity=SleepElapsed<BedAt?SleepElapsed/Out:SleepElapsed<RevealBedAt?1.f:SleepElapsed<RestAt?1.f-(SleepElapsed-RevealBedAt)/In:SleepElapsed<FadeBedAt?0.f:SleepElapsed<WakeAt?(SleepElapsed-FadeBedAt)/Out:SleepElapsed<RevealAwakeAt?1.f:1.f-(SleepElapsed-RevealAwakeAt)/In;
-        bool bPoseCut=false;
-        if(!bSleepPoseActive&&!bSleepCommitted&&SleepElapsed>=BedAt)
-        {
-            if(Fade)Fade->SetRenderOpacity(1.f);
-            SetSleepPresentation(true);
-            bPoseCut=true;
-        }
+        const float Out = FMath::Max(.1f, SleepRules.FadeOutSeconds);
+        const float In = FMath::Max(.1f, SleepRules.FadeInSeconds);
+        const float WakeAt = Out + FMath::Max(.8f, SleepRules.EnterSeconds + SleepRules.BlackHoldSeconds);
         if(!bSleepCommitted&&SleepElapsed>=WakeAt)
         {
             if(Fade)Fade->SetRenderOpacity(1.f);
             bSleepCommitted=true;
-            SetSleepPresentation(false);
-            bPoseCut=true;
             const auto* Time = PC->GetTime();
             const auto* Ability = Player->GetICAbilitySystem();
             const double BeforeMinute = Time ? Time->GetClock().GameMinute : 0.;
@@ -486,8 +438,9 @@ void UICPlayerLifeComponent::TickComponent(float Delta,ELevelTick TickType,FActo
                     FMath::Max(0.f, After.HP - Before.HP), FMath::Max(0.f, After.SP - Before.SP)};
             }
         }
-        if(Fade)Fade->SetRenderOpacity(bPoseCut?1.f:FMath::Clamp(Opacity,0.f,1.f));
-        if(SleepElapsed>=RevealAwakeAt+In)
+        const float Opacity = FMath::Min(SleepElapsed / Out, 1.f - (SleepElapsed - WakeAt) / In);
+        if (Fade) Fade->SetRenderOpacity(FMath::Clamp(Opacity, 0.f, 1.f));
+        if(SleepElapsed>=WakeAt+In)
         {
             const auto Summary = PendingSleepSummary;
             EndWork();
@@ -511,5 +464,5 @@ void UICPlayerLifeComponent::EndPlay(const EEndPlayReason::Type Reason)
     if (SleepingLifeBed.IsValid())
         if (auto* Life = UICLifeObjectSubsystem::Get(SleepingLifeBed.Get())) Life->UnlockForPlayer(*SleepingLifeBed);
     if (auto* Summary = SleepSummaryWidget.Get()) Summary->RemoveFromParent();
-    if(SleepCamera)SleepCamera->Destroy();SleepCamera=nullptr;if(FishingLine)FishingLine->Destroy();FishingLine=nullptr;if(Tool)Tool->Destroy();Tool=nullptr;if(Fade)Fade->RemoveFromParent();Fade=nullptr;bWorking=bSleeping=false;Super::EndPlay(Reason);
+    if(FishingLine)FishingLine->Destroy();FishingLine=nullptr;if(Tool)Tool->Destroy();Tool=nullptr;if(Fade)Fade->RemoveFromParent();Fade=nullptr;bWorking=bSleeping=false;Super::EndPlay(Reason);
 }

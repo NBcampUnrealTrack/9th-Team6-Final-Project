@@ -137,7 +137,7 @@ GrowthDesk_Close,닫기
 GrowthDesk_Cooldown,{0}초 후에 같은 성장의 서를 다시 사용할 수 있습니다.
 GrowthDesk_DEX,민첩
 GrowthDesk_INT,지력
-GrowthDesk_Interact,성장의 서 책상 사용
+GrowthDesk_Interact,성장의 서 사용
 GrowthDesk_InventoryFilter,분류: 성장의 서
 GrowthDesk_Keys,방향키 선택 · Enter 확인 / 적용 · Esc 뒤로 / 닫기
 GrowthDesk_LUK,운
@@ -827,6 +827,39 @@ Creation_FemaleShort,여
 Creation_QuestionPrompt,다음 문제를 풀어주세요.
 Sleep_ChooseHours,얼마나 잘까요?
 Sleep_Hours,{0}시간
+Sleep_CurrentTime,현재 시각 {0}
+Sleep_WakeTime,{0} 기상
+Sleep_ConfirmHours,{0}시간 주무시겠습니까?
+Sleep_ExpectedWake,예상 기상 시각 {0}
+Sleep_Loading,수면 상태..
+Prompt_Switch,휠 ↑↓ 선택
+Prompt_Sew,재봉하기
+Prompt_Carpentry,목공하기
+Prompt_Gemcraft,공예하기
+Prompt_Cook,요리하기
+Prompt_Smoke,훈제하기
+Prompt_Ferment,발효하기
+Prompt_Dry,건조하기
+Prompt_Craft,제작하기
+Prompt_Harvest,수확하기
+Prompt_Plant,씨앗 심기
+Prompt_Gather,채집하기
+Prompt_Mine,채광하기
+Prompt_Log,벌목하기
+Prompt_ResourceWaiting,채집할 수 없음
+Prompt_Pickup,줍기
+Prompt_RanchHarvest,가축 수확하기
+Prompt_Stand,일어나기
+Prompt_Sit,앉기
+Prompt_Sleep,잠자기
+Prompt_SearchFurniture,가구 조사하기
+Prompt_OpenContainer,보관함 열기
+Prompt_WarpMap,워프 지도 열기
+Prompt_WarpActivate,워프돌 활성화
+Prompt_ChangeFish,물고기 바꾸기
+Prompt_OpenStorage,창고 열기
+Prompt_Synthesis,정수 조합하기
+Prompt_Collect,획득하기
 UnstuckPreparing,집 앞을 불러오는 중…
 WorldLoadTimedOut,월드를 불러오는 데 시간이 초과됐습니다. 타이틀로 돌아가 다시 불러와 주세요.
 PartyFormationLabel,편성
@@ -894,6 +927,29 @@ BagKeyHint,방향키 선택    PgUp / PgDn 페이지    ESC 닫기
 BagPadHint,방향키 선택    {Accept} 확인    {Back} 닫기
 BagQuickKeyHint,1–4 슬롯 선택    Enter 확인    ESC 취소
 BagQuickPadHint,← / → 슬롯 선택    {Accept} 확인    {Back} 취소
+StorageTitle,보관함
+StorageChestTitle,창고
+StorageSwitchHint,창고와 가방 전환
+StorageDeposit,보관함에 넣기
+StorageWithdraw,인벤토리로 꺼내기
+StorageDepositArrow,←  보관함에 넣기
+StorageWithdrawArrow,인벤토리로 꺼내기  →
+StorageDepositAmount,보관할 수량
+StorageWithdrawAmount,꺼낼 수량
+StorageFromBag,가방에 {0}개
+StorageFromChest,창고에 {0}개
+StorageItemSource,{0} · {1}
+StorageTransferLimit,최대 {0}개 이동 가능
+StorageUnit,개
+StorageBack,뒤로
+StorageFood,음식
+StorageMaterial,재료
+StorageEquipment,장비
+StorageQuestItem,퀘스트 아이템
+StorageConsumable,소모품
+StorageEffectHP,HP +{0}
+StorageEffectMP,MP +{0}
+StorageEffectSP,SP +{0}
 GardenDecorTitle,정원 꾸미기
 GardenQuit,그만두기
 GardenInstall,설치

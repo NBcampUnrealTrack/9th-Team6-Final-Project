@@ -43,12 +43,20 @@
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/WidgetComponent.h"
+#include "AI/ICAIController.h"
+#include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Enemy/Character/ICEnemyBase.h"
 #include "Life/World/ICLifeActor.h"
 #include "Life/Crafting/ICGrowthDesk.h"
 #include "Life/World/ICPlayerHomeActors.h"
 #include "Codex/ICPetFence.h"
 #include "Life/World/ICPlayerHouse.h"
 #include "UI/Life/ICPlayerHouseWidget.h"
+#include "UI/Life/ICStorageWidget.h"
+#include "UI/Life/ICLifeWidgets.h"
+#include "Life/Production/ICPlayerLifeComponent.h"
+#include "Time/ICTimeSubsystem.h"
 #include "Save/ICSaveSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "World/Warp/ICWarpStone.h"
@@ -103,6 +111,67 @@ bool CaptureGameWindow(UWorld* World,const TCHAR* Filename)
 {
     FGameFrame Frame;
     return ReadGameWindow(World, Frame) && WriteGameFrame(Frame, Filename);
+}
+AICEnemyBase* StageMonsterHUDPreview(FAutomationTestBase& Test, UWorld& World, AICPlayerController& PC, AICPlayerCharacter& Player)
+{
+    auto* Definitions = Player.GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
+    FVector Eye;
+    FRotator Rotation;
+    PC.GetPlayerViewPoint(Eye, Rotation);
+    const auto Facing = FRotator(0, Rotation.Yaw, 0);
+    const FVector Forward = Facing.Vector();
+    const FVector Right = FRotationMatrix(Facing).GetUnitAxis(EAxis::Y);
+    auto Spawn = [&](FName ID, FName SpawnID, double ForwardOffset, double RightOffset) -> AICEnemyBase*
+    {
+        FICDefinitionResult Lookup;
+        const auto* Definition = Definitions->Find<FICMonsterRow>(ID, Lookup);
+        if (!Definition) return nullptr;
+        FVector Position = Player.GetActorLocation() + Forward * ForwardOffset + Right * RightOffset;
+        FHitResult Ground;
+        FCollisionQueryParams Trace(SCENE_QUERY_STAT(MonsterHUDPreviewGround), false, &Player);
+        if (World.LineTraceSingleByChannel(Ground, Position + FVector(0,0,900), Position - FVector(0,0,900), ECC_Visibility, Trace))
+            Position.Z = Ground.ImpactPoint.Z + Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+        FActorSpawnParameters SpawnParams;
+        SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        const FTransform Origin((Facing + FRotator(0,160,0)).Quaternion(), Position);
+        auto* Enemy = World.SpawnActor<AICEnemyBase>(Definition->PawnClass.LoadSynchronous(), Origin, SpawnParams);
+        FICSpawnSlotDefinition Slot;
+        Slot.MonsterID = ID;
+        if (!Enemy || !Enemy->InitializeEnemy(SpawnID, Slot, Origin)) return nullptr;
+        if (auto* AI = Cast<AICAIController>(Enemy->GetController()))
+        {
+            AI->StopExecution();
+            if (Definition->Kind == EICMonsterKind::Normal) AI->SetMonsterBehaviorTarget(&Player);
+        }
+        return Enemy;
+    };
+    auto* Normal = Spawn(TEXT("MON_R01_001"), TEXT("MONSTER_HUD_DEMO_NORMAL"), 235, 130);
+    auto* Boss = Spawn(TEXT("MON_R01_BOSS_001"), TEXT("MONSTER_HUD_DEMO_BOSS"), 1050, 785);
+    if (!Test.TestNotNull(TEXT("Real ordinary monster spawns for HUD capture"), Normal) ||
+        !Test.TestNotNull(TEXT("Real regional boss spawns for HUD capture"), Boss) ||
+        !Test.TestNotNull(TEXT("Player uses the live HUD Blueprint"), PC.Screen.Get())) return nullptr;
+    const auto SetHealth = [](UICAbilitySystemComponent& ASC, float Ratio)
+    {
+        const auto Vitals = ASC.Capture();
+        ASC.SetVitals(Vitals.MaxHP * Ratio, Vitals.MP, Vitals.SP);
+    };
+    auto* NormalASC = Normal->GetICAbilitySystem();
+    auto* BossASC = Boss->GetICAbilitySystem();
+    SetHealth(*NormalASC, .68f);
+    SetHealth(*BossASC, .654f);
+    Test.TestTrue(TEXT("Ordinary monster gains a shield"), NormalASC->ApplyStatus(TEXT("STE_ATLAS_36"), NormalASC));
+    Test.TestTrue(TEXT("Ordinary monster is slowed"), NormalASC->ApplyStatus(TEXT("STE_ATLAS_30"), Player.GetICAbilitySystem()));
+    Test.TestTrue(TEXT("Boss gains a shield"), BossASC->ApplyStatus(TEXT("STE_ATLAS_36"), BossASC));
+    Test.TestTrue(TEXT("Boss is slowed"), BossASC->ApplyStatus(TEXT("STE_ATLAS_30"), Player.GetICAbilitySystem()));
+    Test.TestTrue(TEXT("Boss starts burning"), BossASC->ApplyStatus(TEXT("STE_ATLAS_29"), Player.GetICAbilitySystem()));
+    PC.NotifyPlayerHitEnemy(Boss);
+    PC.Screen->RefreshTargetInfo();
+    Normal->Tick(0);
+    Test.TestTrue(TEXT("Ordinary bar appears over the monster"), Normal->HealthBar->IsVisible());
+    Test.TestFalse(TEXT("Boss has no duplicate overhead bar"), Boss->HealthBar->IsVisible());
+    if (const auto* BossBar = PC.Screen->GetWidgetFromName(TEXT("HUD_BossBar")); Test.TestNotNull(TEXT("Live HUD contains the boss panel"), BossBar))
+        Test.TestEqual(TEXT("Boss bar is visible on the live HUD"), BossBar->GetVisibility(), ESlateVisibility::HitTestInvisible);
+    return Normal;
 }
 class FRun final : public IAutomationLatentCommand
 {
@@ -196,6 +265,101 @@ public:
         auto* Partition=World->GetSubsystem<UWorldPartitionSubsystem>();
         if(Stage==3)
         {
+            if (FParse::Param(FCommandLine::Get(), TEXT("ICWPSleepPreview")))
+            {
+                if (Now - StageAt < 7 || !Partition || !Partition->IsAllStreamingCompleted()) return false;
+                TActorIterator<AICPlayerHouse> Sign(World);
+                if (!Test->TestTrue(TEXT("The player's cottage is loaded"), bool(Sign))) return Finish();
+                for (TActorIterator<AICLifeObjectActor> It(World); It; ++It)
+                    if (It->GetOwner() == *Sign && It->ObjectType == EICLifeObjectType::Bed)
+                    {
+                        SleepPreviewBed = *It;
+                        break;
+                    }
+                auto* Bed = SleepPreviewBed.Get();
+                if (!Test->TestNotNull(TEXT("The installed player bed is available"), Bed)) return Finish();
+                const auto Plot = Sign->GetPlotTransform();
+                const FVector BedLocation = Bed->GetActorLocation();
+                const FVector Interior = Plot.TransformPosition(FVector(6540, -1400, 0));
+                const FVector Direction = (Interior - BedLocation).GetSafeNormal2D();
+                FVector At = BedLocation + Direction * 155.;
+                At.Z = Sign->GetCottageFloorZ() + Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+                Player->GetCharacterMovement()->StopMovementImmediately();
+                Player->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+                const FRotator Facing(-12., (-Direction).Rotation().Yaw, 0.);
+                Player->SetActorRotation(Facing.Yaw == 0. ? FRotator::ZeroRotator : FRotator(0., Facing.Yaw, 0.));
+                PC->SetControlRotation(Facing);
+                auto Clock = PC->GetTime()->GetClock();
+                Clock.GameMinute = 1350.;
+                PC->GetTime()->RestoreClock(Clock);
+                Next(49);
+                return false;
+            }
+            if (FParse::Param(FCommandLine::Get(), TEXT("ICWPMonsterHUDPreview")))
+            {
+                if (Now - StageAt < 7 || !Partition || !Partition->IsAllStreamingCompleted()) return false;
+                MonsterHUDPreviewEnemy = StageMonsterHUDPreview(*Test, *World, *PC, *Player);
+                if (!MonsterHUDPreviewEnemy.IsValid()) return Finish();
+                Next(48);
+                return false;
+            }
+            if (FParse::Param(FCommandLine::Get(), TEXT("ICWPStoragePreview")))
+            {
+                if (Now - StageAt < 7 || !Partition || !Partition->IsAllStreamingCompleted()) return false;
+                TActorIterator<AICPlayerHouse> Sign(World);
+                auto* Inventory = PC->GetInventory();
+                if (!Sign || !Inventory) return Finish();
+                const FName Home(TEXT("PlayerHome"));
+                Inventory->EnsureStorage(Home);
+                auto Snapshot = Inventory->GetSnapshot();
+                Snapshot.Bag.Slots.Init(FPlayerItemInstance{}, 40);
+                for (auto& Binding : Snapshot.QuickSlots) Binding = NAME_None;
+                auto& Chest = Snapshot.Storage.FindChecked(Home).Slots;
+                Chest.Init(FPlayerItemInstance{}, 40);
+                const TPair<const TCHAR*, int32> BagItems[] = {
+                    {TEXT("ITM_PLAN_PROLOGUE_APPLE_TEA_01"),5}, {TEXT("ITM_NEW_CROP_R01_02"),5},
+                    {TEXT("ITM_FSH_NEW_R01_01"),8}, {TEXT("ITM_NEW_R01_RANCH_01"),3}, {TEXT("ITM_NEW_CROP_R01_03"),11},
+                    {TEXT("ITM_NEW_CROP_R01_04"),6}, {TEXT("ITM_FSH_NEW_R01_02"),1}, {TEXT("ITM_FSH_NEW_R01_03"),8},
+                    {TEXT("ITM_NEW_R01_RANCH_02"),3}, {TEXT("ITM_NEW_R01_RANCH_03"),10}, {TEXT("ITM_NEW_R01_RANCH_04"),5},
+                    {TEXT("ITM_NEW_R03_G06"),3}, {TEXT("ITM_NEW_R03_G05"),8}, {TEXT("ITM_NEW_R03_G01"),4}
+                };
+                const TPair<const TCHAR*, int32> ChestItems[] = {
+                    {TEXT("ITM_NEW_TREE_R01"),6}, {TEXT("ITM_NEW_R01_M01"),4}, {TEXT("ITM_NEW_R01_M02"),5},
+                    {TEXT("ITM_NEW_R01_M05"),9}, {TEXT("ITM_NEW_R01_M03"),7}, {TEXT("ITM_NEW_R02_M01"),11},
+                    {TEXT("ITM_NEW_R01_M04"),2}, {TEXT("ITM_NEW_R02_M02"),6}, {TEXT("ITM_NEW_CROP_R01_01"),12},
+                    {TEXT("ITM_NEW_CROP_R01_05"),7}, {TEXT("ITM_NEW_R03_G01"),4}, {TEXT("ITM_NEW_R01_RANCH_05"),12},
+                    {TEXT("ITM_NEW_R03_G02"),1}, {TEXT("ITM_NEW_R02_G04"),4}
+                };
+                const auto Seed = [Inventory](TArray<FPlayerItemInstance>& Slots, TConstArrayView<TPair<const TCHAR*,int32>> Items)
+                {
+                    int32 Index = 0;
+                    for (const auto& Item : Items)
+                        if (Inventory->Find(FName(Item.Key)))
+                        {
+                            auto& Entry = Slots[Index++];
+                            Entry.ItemID = FName(Item.Key);
+                            Entry.Count = Item.Value;
+                            Entry.InstanceID = FGuid::NewGuid();
+                        }
+                };
+                Seed(Snapshot.Bag.Slots, BagItems);
+                Seed(Chest, ChestItems);
+                if (!Test->TestTrue(TEXT("Prepare live sample items for the storage screenshot"), Inventory->ApplySnapshot(Snapshot))) return Finish();
+                const auto Plot = Sign->GetPlotTransform();
+                const FVector FloorOffset(0,0,Sign->GetCottageFloorZ()-Plot.GetLocation().Z);
+                const FVector Eye = Plot.TransformPosition(FVector(6150,-1680,150)) + FloorOffset;
+                const FVector Target = Plot.TransformPosition(FVector(6850,-1340,120)) + FloorOffset;
+                auto* Camera = World->SpawnActor<ACameraActor>(Eye,(Target-Eye).Rotation());
+                if (!Test->TestNotNull(TEXT("Create the storage capture camera inside the cottage"), Camera)) return Finish();
+                Camera->GetCameraComponent()->SetFieldOfView(91.f);
+                PC->SetViewTarget(Camera);
+                PC->PlayerCameraManager->UpdateCamera(0.f);
+                PC->OpenContainer(Home, false, true);
+                if (!Test->TestNotNull(TEXT("Open the actual storage Widget Blueprint"), PC->StorageScreen.Get())) return Finish();
+                if (PC->Screen) PC->Screen->SetVisibility(ESlateVisibility::Collapsed);
+                Next(46);
+                return false;
+            }
             if (bFirstQuestOnly)
                 return CheckFirstQuest(World, PC, Player, Partition, Now);
             if (bHungerOnly)
@@ -566,6 +730,98 @@ public:
             }
             PC->CloseSessionMenu();
             Start=P;Test->TestTrue(TEXT("Capture actual R01 play window"),CaptureGameWindow(World,TEXT("02_R01_Play.png")));Next(4);return false;
+        }
+        if (Stage >= 49 && Stage <= 53)
+        {
+            if (Stage == 49)
+            {
+                if (Now - StageAt < .65) return false;
+                Test->TestTrue(TEXT("Actual bed interaction shows the common F prompt"), PC->InteractionHint.Contains(TEXT("[F] 잠자기")));
+                Test->TestTrue(TEXT("Capture the actual WBP prompt"), CaptureGameWindow(World, TEXT("01_SleepPrompt.png")));
+                SleepEntryTransform = Player->GetActorTransform();
+                SleepEntryRotation = PC->GetControlRotation();
+                SleepEntryView = PC->GetViewTarget();
+                SleepEntryMinute = PC->GetTime()->GetClock().GameMinute;
+                PC->HandleInputCommand(EICInputCommand::Interact);
+                TArray<UUserWidget*> Pickers;
+                UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Pickers, UICSleepChoiceWidget::StaticClass(), false);
+                for (auto* Widget : Pickers)
+                    if (Widget->GetParent()) { SleepPreviewPicker = Cast<UICSleepChoiceWidget>(Widget); break; }
+                if (!Test->TestTrue(TEXT("F opens the actual sleep time picker"), SleepPreviewPicker.IsValid())) return Finish();
+                Next(50);
+                return false;
+            }
+            if (Stage == 50 || Stage == 51)
+            {
+                if (Now - StageAt < .24) return false;
+                auto* Picker = SleepPreviewPicker.Get();
+                if (!Test->TestNotNull(TEXT("Sleep flow remains mounted"), Picker)) return Finish();
+                if (Stage == 50)
+                {
+                    Test->TestTrue(TEXT("Capture the duration WBP"), CaptureGameWindow(World, TEXT("02_SleepChoice.png")));
+                    auto* Hours = Cast<UButton>(Picker->GetWidgetFromName(TEXT("BTN_Sleep8")));
+                    if (!Test->TestNotNull(TEXT("The 8-hour choice is available"), Hours)) return Finish();
+                    Hours->OnClicked.Broadcast();
+                    Next(51);
+                    return false;
+                }
+                Test->TestFalse(TEXT("The confirmation screen has not started sleeping"), Player->LifeActions->IsSleeping());
+                Test->TestTrue(TEXT("Capture the confirmation WBP"), CaptureGameWindow(World, TEXT("03_SleepConfirm.png")));
+                auto* Confirm = Cast<UUserWidget>(Picker->GetWidgetFromName(TEXT("SleepConfirmation")));
+                auto* ConfirmButton = Confirm ? Cast<UButton>(Confirm->GetWidgetFromName(TEXT("BTN_SleepConfirm"))) : nullptr;
+                if (!Test->TestNotNull(TEXT("Confirm button is in the confirmation WBP"), ConfirmButton)) return Finish();
+                ConfirmButton->OnClicked.Broadcast();
+                Next(52);
+                return false;
+            }
+            if (Stage == 52)
+            {
+                if (Now - StageAt < .42) return false;
+                Test->TestTrue(TEXT("Confirmed sleep is still displaying its loading cover"), Player->LifeActions->IsSleeping());
+                Test->TestTrue(TEXT("Capture the sleep loading WBP"), CaptureGameWindow(World, TEXT("04_SleepLoading.png")));
+                Next(53);
+                return false;
+            }
+            if (Player->LifeActions->IsSleeping()) return false;
+            Test->TestTrue(TEXT("Sleep has advanced eight game hours"), PC->GetTime()->GetClock().GameMinute >= SleepEntryMinute + 480.);
+            Test->TestTrue(TEXT("Player wakes at the exact interaction position"), Player->GetActorTransform().Equals(SleepEntryTransform, .5));
+            Test->TestEqual(TEXT("Camera never switches to the bed"), PC->GetViewTarget(), SleepEntryView.Get());
+            Test->TestEqual(TEXT("Camera direction remains unchanged"), PC->GetControlRotation(), SleepEntryRotation);
+            Test->TestTrue(TEXT("Capture the original view after waking"), CaptureGameWindow(World, TEXT("05_SleepWake.png")));
+            return Finish();
+        }
+        if (Stage == 48)
+        {
+            if (Now - StageAt < .75) return false;
+            auto* Enemy = MonsterHUDPreviewEnemy.Get();
+            auto* Bar = Enemy ? Enemy->HealthBar->GetUserWidgetObject() : nullptr;
+            if (Test->TestNotNull(TEXT("World-projected enemy WBP exists during capture"), Bar))
+            {
+                Test->TestTrue(TEXT("World-projected enemy WBP is visible"), Bar->IsVisible());
+                Test->TestTrue(TEXT("World-projected enemy WBP was laid out by Slate"), Bar->GetCachedGeometry().GetLocalSize().X > 1);
+            }
+            Test->TestTrue(TEXT("Capture both actual enemy health widgets in play"), CaptureGameWindow(World, TEXT("MonsterHUD_InGame.png")));
+            return Finish();
+        }
+        if (Stage == 46 || Stage == 47)
+        {
+            if (Now - StageAt < 1.5) return false;
+            auto* Storage = PC->StorageScreen.Get();
+            if (!Test->TestNotNull(TEXT("Storage remains open for capture"), Storage)) return Finish();
+            if (Stage == 46)
+            {
+                Test->TestTrue(TEXT("Capture the storage WBP in game"), CaptureGameWindow(World, TEXT("03_Storage_InGame.png")));
+                auto* Open = Cast<UButton>(Storage->GetWidgetFromName(TEXT("BTN_OpenStorageQuantity")));
+                if (!Test->TestNotNull(TEXT("The transfer strip has an authored action"), Open)) return Finish();
+                Open->OnClicked.Broadcast();
+                if (!Test->TestTrue(TEXT("Transfer action opens the amount WBP"), Storage->bPopupOpen)) return Finish();
+                Storage->AdjustQuantity(1);
+                Next(47);
+                return false;
+            }
+            Test->TestTrue(TEXT("Capture the quantity WBP in game"), CaptureGameWindow(World, TEXT("04_StorageQuantity_InGame.png")));
+            Storage->CloseStorage();
+            return Finish();
         }
         if (Stage == 45)
         {
@@ -1043,6 +1299,13 @@ private:
     bool bMouthMoved = false;
     bool bExpressionMoved = false;
     TWeakObjectPtr<AICNPCBase> FirstSpeaker;
+    TWeakObjectPtr<AICEnemyBase> MonsterHUDPreviewEnemy;
+    TWeakObjectPtr<AICLifeObjectActor> SleepPreviewBed;
+    TWeakObjectPtr<UICSleepChoiceWidget> SleepPreviewPicker;
+    TWeakObjectPtr<AActor> SleepEntryView;
+    FTransform SleepEntryTransform;
+    FRotator SleepEntryRotation;
+    double SleepEntryMinute = 0.;
 };
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICWorldPartitionStartupCheck,"IC.WorldPartition.TitleToR01",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
@@ -1053,7 +1316,9 @@ bool FICWorldPartitionStartupCheck::RunTest(const FString&)
     auto Window=SNew(SWindow).ClientSize(FVector2D(1280,720)).UseOSWindowBorder(false).CreateTitleBar(false);
     FSlateApplication::Get().AddWindow(Window);
     FRequestPlaySessionParams Params;Params.CustomPIEWindow=Window;Params.bAllowOnlineSubsystem=false;
-    if (FParse::Param(FCommandLine::Get(), TEXT("ICWPMinimapOnly"))||FParse::Param(FCommandLine::Get(), TEXT("ICWPBagOnly")))
+    if (FParse::Param(FCommandLine::Get(), TEXT("ICWPMinimapOnly"))||FParse::Param(FCommandLine::Get(), TEXT("ICWPBagOnly"))||
+        FParse::Param(FCommandLine::Get(), TEXT("ICWPStoragePreview"))||FParse::Param(FCommandLine::Get(), TEXT("ICWPMonsterHUDPreview"))||
+        FParse::Param(FCommandLine::Get(), TEXT("ICWPSleepPreview")))
         GEditor->RequestPlaySession(Params);
     else
         ADD_LATENT_AUTOMATION_COMMAND(FStartPIEForAutomationCommand(Params));

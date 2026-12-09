@@ -10102,9 +10102,9 @@ The closed destination is open by interaction with the field's warfstone.","目�
 성장의 서 · 힘 +1,Growth Book · Strength +1,成長の書・筋力 +1,ST_IC_Definitions
 성장의 서 · 힘 +3,Growth Book · Strength +3,成長の書・筋力 +3,ST_IC_Definitions
 성장의 서 · 힘 +5,Growth Book · Strength +5,成長の書・筋力 +5,ST_IC_Definitions
+성장의 서 사용,Use Growth Book,成長の書を使う,ST_IC_UI
 성장의 서 상자,Growth book chest,成長の書の宝箱,ST_IC_UI
 성장의 서 적용,Apply growth book,成長の書を適用,ST_IC_UI
-성장의 서 책상 사용,Use growth-book desk,成長の書の机を使う,ST_IC_UI
 성장의 서는 책상에서 플레이어 또는 현재 동행 중인 동료를 선택해 사용하세요.,"Use a growth book at a desk, selecting the player or a currently accompanying companion.",成長の書は机でプレイヤーまたは現在同行中の仲間を選択して使用してください。,ST_IC_UI
 성장의 서를 선택하세요,Choose a growth book,成長の書を選択してください,ST_IC_UI
 성장의 서재 책상,Growth Table.,成長テーブル,ST_IC_Definitions
@@ -18311,3 +18311,29 @@ Cooking time: 5 seconds / SP: 5
 힘센 사람도 쉴 때 보상,Reward for the hard man.,厳しい人への報酬。,ST_IC_Definitions
 힘센 사람이 더 먹는 관행 대신 일한 몫과 필요한 몫을 구분하려 한다.,Strong people try to differentiate the part they have worked and the part they need instead of eating more.,強い人々は、彼らが働いた部分と、より多く食べる代わりに必要な部分を区別しようとします。,ST_IC_Dialogue
 힘으로 문제를 끝내려던 버릇을 고치고 함께 해결하는 법을 배우려 한다.,They learn to fix the problem with strength and to solve the problem together.,彼らは力で問題を解決し、問題を一緒に解決することを学びます。,ST_IC_Dialogue
+현재 시각 {0},Current time {0},現在時刻 {0},ST_IC_UI
+{0} 기상,Wake at {0},{0} に起床,ST_IC_UI
+{0}시간 주무시겠습니까?,Sleep for {0} hours?,{0}時間眠りますか？,ST_IC_UI
+예상 기상 시각 {0},Expected wake time {0},起床予定時刻 {0},ST_IC_UI
+수면 상태..,Sleeping..,睡眠中..,ST_IC_UI
+휠 ↑↓ 선택,Mouse wheel ↑↓ to select,ホイール ↑↓ で選択,ST_IC_UI
+재봉하기,Sew,裁縫する,ST_IC_UI
+목공하기,Do woodworking,木工する,ST_IC_UI
+공예하기,Make a craft,工芸品を作る,ST_IC_UI
+훈제하기,Smoke ingredients,燻製にする,ST_IC_UI
+발효하기,Ferment ingredients,発酵させる,ST_IC_UI
+건조하기,Dry ingredients,乾燥させる,ST_IC_UI
+수확하기,Harvest crops,収穫する,ST_IC_UI
+씨앗 심기,Plant seeds,種を植える,ST_IC_UI
+채집하기,Gather,採集する,ST_IC_UI
+채광하기,Mine,採掘する,ST_IC_UI
+벌목하기,Cut timber,伐採する,ST_IC_UI
+채집할 수 없음,Resource unavailable,採集できません,ST_IC_UI
+가축 수확하기,Collect livestock products,家畜の産物を集める,ST_IC_UI
+앉기,Sit down,座る,ST_IC_UI
+가구 조사하기,Search furniture,家具を調べる,ST_IC_UI
+워프 지도 열기,Open warp map,転移マップを開く,ST_IC_UI
+워프돌 활성화,Activate warp stone,転移石を起動する,ST_IC_UI
+물고기 바꾸기,Change aquarium fish,水槽の魚を替える,ST_IC_UI
+창고 열기,Open storage,倉庫を開く,ST_IC_UI
+정수 조합하기,Combine essence,精髄を合成する,ST_IC_UI
