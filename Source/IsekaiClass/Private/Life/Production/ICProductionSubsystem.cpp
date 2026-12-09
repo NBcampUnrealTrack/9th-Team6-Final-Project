@@ -90,7 +90,9 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
     if(!Recipe||!Production||!Anchor)return Fail(*ICText::Get(TEXT("Native_da3541bc00b0")).ToString());
     const bool Storage=Recipe->ResultKind==EICProductionResultKind::InstallStorage;
     const bool Housing=Recipe->ResultKind==EICProductionResultKind::HousingPart;
-    if((!Storage&&!Housing&&Recipe->ResultKind!=EICProductionResultKind::BagItems)||Production->ResultKind!=Recipe->ResultKind)
+    if (FICHouseBuildState::IsRetiredConstructionRecipe(*Recipe))
+        return Fail(*ICText::Get(TEXT("GardenUnavailableRecipe")).ToString());
+    if((!Housing&&Recipe->ResultKind!=EICProductionResultKind::BagItems)||Production->ResultKind!=Recipe->ResultKind)
         return Fail(*ICText::Get(TEXT("Native_ed13b90bdcba")).ToString());
     if(!Recipe->UnlockConditions.IsEmpty()||!Production->StartConditions.IsEmpty())
         return Fail(*ICText::Get(TEXT("Native_adde31bc12cb")).ToString());
@@ -104,7 +106,6 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
     if(!State->FlushParticipants())return Fail(*ICText::Get(TEXT("Native_ed7cb0d52fdb")).ToString());
     FICWorldState Next=State->ExportState();
     if(Housing&&!ICConstructionCapacity::CanAdd(Next,Recipe->HousingVariant,Recipe->HousingCount))return Fail(*ICText::Get(FICHouseBuildState::IsFarmVariant(Recipe->HousingVariant)?TEXT("AtlasFarmCapacity"):TEXT("AtlasHousingCapacity")).ToString());
-    if(Storage&&(Recipe->RequiredExtraStorage<0||Recipe->RequiredExtraStorage>=2||Next.ProgressionStages.FindRef(TEXT("PLAYER_STORAGE"))!=Recipe->RequiredExtraStorage||Recipe->InstalledContainerID.IsNone()||Next.Inventory.Storage.Contains(Recipe->InstalledContainerID)||Recipe->InstallationAnchorIDs.Num()!=1||Recipe->HomeID.IsNone()))return Fail(TEXT("현재 설치할 수 없는 창고입니다."));
     if(!Next.bPlayerCreated)return Fail(*ICText::Get(TEXT("Native_44dad2d7eb9d")).ToString());
     if(Recipe->bDeprecated)return false;
     if(Recipe->bAtlasProduction)

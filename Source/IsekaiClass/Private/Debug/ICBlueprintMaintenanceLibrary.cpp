@@ -1,6 +1,8 @@
 #include "Debug/ICBlueprintMaintenanceLibrary.h"
 #include "Components/WidgetComponent.h"
 #include "Engine/DataTable.h"
+#include "Data/Rows/Items/ICItemRows.h"
+#include "Data/Rows/Settings/ICSettingsRows.h"
 #include "Enemy/ICMonsterPresentation.h"
 #include "Enemy/Character/ICEnemyBase.h"
 #include "Components/CapsuleComponent.h"
@@ -40,6 +42,7 @@
 #include "UObject/SavePackage.h"
 #include "UObject/Package.h"
 #include "WidgetBlueprint.h"
+#include "Animation/WidgetAnimation.h"
 #include "Blueprint/WidgetTree.h"
 #include "Blueprint/UserWidget.h"
 #include "UI/Framework/ICUIRootWidget.h"
@@ -352,14 +355,16 @@ static UFont* CreateCompositeStoryFont(const TCHAR* FontName, const FString& Reg
     const FString ObjectPath = PackageName + TEXT(".") + FontName;
     if (auto* Existing = LoadObject<UFont>(nullptr, *ObjectPath)) return Existing;
     TArray<uint8> Regular, Bold;
-    if(!FFileHelper::LoadFileToArray(Regular,*RegularFile)||!FFileHelper::LoadFileToArray(Bold,*BoldFile))return nullptr;
+    if (!FFileHelper::LoadFileToArray(Regular, *RegularFile) ||
+        (!BoldFile.IsEmpty() && !FFileHelper::LoadFileToArray(Bold, *BoldFile))) return nullptr;
     auto* Existing=LoadObject<UFont>(nullptr,TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_UI.FONT_IC_UI"));
     if(!Existing)return nullptr;
     auto* Package = CreatePackage(*PackageName);
     auto* Font = NewObject<UFont>(Package, FontName, RF_Public | RF_Standalone);
     Font->FontCacheType=EFontCacheType::Runtime;
     auto& Composite=Font->GetMutableInternalCompositeFont();
-    for(int32 Index=0;Index<2;++Index)
+    const int32 FaceCount = BoldFile.IsEmpty() ? 1 : 2;
+    for (int32 Index = 0; Index < FaceCount; ++Index)
     {
         const FName FaceName=Index==0?TEXT("Regular"):TEXT("Bold");
         const auto& Bytes=Index==0?Regular:Bold;const FString& File=Index==0?RegularFile:BoldFile;
@@ -403,6 +408,15 @@ UFont* UICBlueprintMaintenanceLibrary::CreateDialogueFont(const FString& Regular
 {
 #if WITH_EDITOR
     return CreateCompositeStoryFont(TEXT("FONT_IC_DialogueMyeongjo"), RegularFile, BoldFile);
+#else
+    return nullptr;
+#endif
+}
+
+UFont* UICBlueprintMaintenanceLibrary::CreateQuestObjectiveFont(const FString& RegularFile, const FString& BoldFile)
+{
+#if WITH_EDITOR
+    return CreateCompositeStoryFont(TEXT("FONT_IC_QuestObjectiveJua"), RegularFile, BoldFile);
 #else
     return nullptr;
 #endif
@@ -573,7 +587,7 @@ FString UICBlueprintMaintenanceLibrary::InspectFrontendWidget(UBlueprint* Bluepr
     return Result;
 }
 
-bool UICBlueprintMaintenanceLibrary::RenderFrontendPreview(UBlueprint* Blueprint,const FString& File,int32 Width,int32 Height,int32 Question)
+bool UICBlueprintMaintenanceLibrary::RenderFrontendPreview(UBlueprint* Blueprint,const FString& File,int32 Width,int32 Height,int32 Question,bool bDesignerPreview)
 {
 #if WITH_EDITOR
     auto* BP=Cast<UWidgetBlueprint>(Blueprint);if(!BP||!BP->WidgetTree||Width<1||Height<1||!FSlateApplication::IsInitialized())return false;
@@ -583,7 +597,13 @@ bool UICBlueprintMaintenanceLibrary::RenderFrontendPreview(UBlueprint* Blueprint
     else Preview=NewObject<UICUIRootWidget>(GetTransientPackage());
     if(!Preview)return false;
     if(bSettings)Preview->Initialize();
-    if(!bSettings)Preview->WidgetTree=DuplicateObject<UWidgetTree>(BP->WidgetTree,Preview);Preview->SetIsEnabled(true);
+    if (!bSettings)
+    {
+        Preview->WidgetTree=DuplicateObject<UWidgetTree>(BP->WidgetTree,Preview);
+        if (bDesignerPreview)
+            Preview->SetDesignerFlags(EWidgetDesignFlags::Designing | EWidgetDesignFlags::Previewing);
+    }
+    Preview->SetIsEnabled(true);
     if (BP->GetFName() == TEXT("WBP_CharacterCreate") && Question >= 0 && Question <= 5)
     {
         const bool bIdentity = Question == 0 || Question == 5;
@@ -622,6 +642,23 @@ bool UICBlueprintMaintenanceLibrary::RenderFrontendPreview(UBlueprint* Blueprint
     FWidgetRenderer Renderer(BP->GetFName()!=TEXT("WBP_IC_Map"));
     FAssetCompilingManager::Get().FinishAllCompilation();
     TSharedRef<SWidget> Surface=Preview->TakeWidget();
+    if (bDesignerPreview)
+    {
+        if (auto* Cooldown = Preview->GetWidgetFromName(TEXT("HUD_MovementCooldown")))
+            Cooldown->SetVisibility(ESlateVisibility::Collapsed);
+        if (auto* Slots = Cast<UUserWidget>(Preview->GetWidgetFromName(TEXT("HUD_QuickSlots"))))
+        {
+            for (int32 Index = 0; Index < 4; ++Index)
+            {
+                auto* Slot = Cast<UUserWidget>(Slots->GetWidgetFromName(*FString::Printf(TEXT("QuickSlot%d"), Index + 1)));
+                if (!Slot) continue;
+                if (auto* Item = Slot->GetWidgetFromName(TEXT("IMG_ItemIcon")))
+                    Item->SetVisibility(ESlateVisibility::Collapsed);
+                if (auto* Keys = Cast<UWidgetSwitcher>(Slot->GetWidgetFromName(TEXT("QuickSlotKeyArt"))))
+                    Keys->SetActiveWidgetIndex(Index);
+            }
+        }
+    }
     if(auto* Settings=Cast<UICSettingsWidget>(Preview))Settings->SelectTab(FMath::Clamp(Question,0,4));
     if(BP->GetFName()==TEXT("WBP_GameHUD")||BP->GetFName()==TEXT("WBP_IC_GameMenu"))
         Surface=SNew(SBorder).Padding(0).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
@@ -682,17 +719,44 @@ bool UICBlueprintMaintenanceLibrary::BuildFrontendWidget(UBlueprint* Blueprint,F
 {
 #if WITH_EDITOR
     auto* Widget=Cast<UWidgetBlueprint>(Blueprint);if(!Widget||!Widget->WidgetTree)return false;
-    Widget->WidgetTree=NewObject<UWidgetTree>(Widget,NAME_None,RF_Transactional);
-    if (Kind == TEXT("PlayerHouse"))
-        UICPlayerHouseWidget::BuildLayout(*Widget->WidgetTree);
-    else if(Kind==TEXT("GrowthDesk"))
-        UICGrowthDeskWidget::BuildLayout(Widget->WidgetTree);
-    else if(Kind==TEXT("GrowthBookChoice"))
-        UICGrowthBookChoice::BuildLayout(Widget->WidgetTree);
-    else
-        ICFrontendLayout::Build(Widget->WidgetTree,Kind);
+    const bool bMoveHouseTitle = Kind == TEXT("PlayerHouseRightTitle");
+    const bool bExistingWidgetTree = Kind == TEXT("ExistingWidgetTree") || bMoveHouseTitle;
+    const bool bRefreshWidgetGuids = Kind == TEXT("RefreshWidgetGuids");
+    if (bMoveHouseTitle && !UICPlayerHouseWidget::MoveTitleToCatalog(*Widget->WidgetTree)) return false;
+    if (!bExistingWidgetTree && !bRefreshWidgetGuids)
+    {
+        Widget->WidgetTree=NewObject<UWidgetTree>(Widget,NAME_None,RF_Transactional);
+        if (Kind == TEXT("PlayerHouse") || Kind == TEXT("PlayerHousePastelDraft"))
+            UICPlayerHouseWidget::BuildLayout(*Widget->WidgetTree, true);
+        else if(Kind==TEXT("GrowthDesk"))
+            UICGrowthDeskWidget::BuildLayout(Widget->WidgetTree);
+        else if(Kind==TEXT("GrowthBookChoice"))
+            UICGrowthBookChoice::BuildLayout(Widget->WidgetTree);
+        else
+            ICFrontendLayout::Build(Widget->WidgetTree,Kind);
+    }
     TSet<FName> Names;
-    Widget->WidgetTree->ForEachWidget([&](UWidget* Child){Child->bIsVariable=true;Names.Add(Child->GetFName());Widget->WidgetVariableNameToGuidMap.FindOrAdd(Child->GetFName(),FGuid::NewGuid());});
+    auto RegisterName = [&](FName Name)
+    {
+        Names.Add(Name);
+        Widget->WidgetVariableNameToGuidMap.FindOrAdd(Name,FGuid::NewGuid());
+    };
+    Widget->WidgetTree->ForEachWidget([&](UWidget* Child)
+    {
+        if (!bRefreshWidgetGuids)
+        {
+            Child->bIsVariable=true;
+            Child->SetFlags(RF_Transactional);
+        }
+        if (bExistingWidgetTree)
+        {
+            const ESlateVisibility Visibility = Child->GetVisibility();
+            Child->bHiddenInDesigner = Visibility == ESlateVisibility::Collapsed || Visibility == ESlateVisibility::Hidden;
+        }
+        RegisterName(Child->GetFName());
+    });
+    for (const UWidgetAnimation* Animation : Widget->Animations)
+        if (Animation) RegisterName(Animation->GetFName());
     for(auto It=Widget->WidgetVariableNameToGuidMap.CreateIterator();It;++It)if(!Names.Contains(It.Key()))It.RemoveCurrent();
     FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Widget);
     return Widget->WidgetTree->RootWidget!=nullptr;
@@ -752,7 +816,7 @@ bool UICBlueprintMaintenanceLibrary::AddAdventureHUD(UBlueprint* Blueprint)
     BP->Modify();BP->WidgetTree->Modify();
     if(!ICGameplayLayout::EnsureAdventureHUD(BP->WidgetTree))return false;
     for(const auto* Name:{TEXT("HUD_BossBar"),TEXT("BAR_BossHP"),TEXT("TXT_BossName"),TEXT("TXT_BossHP"),
-        TEXT("HUD_ControlGuide"),TEXT("TXT_GuideTitle"),TEXT("TXT_GuideBody"),TEXT("TXT_GuideNext"),TEXT("GuideFocus"),TEXT("TXT_HouseBuildHint")})
+        TEXT("TXT_HouseBuildHint")})
         if(auto* Widget=BP->WidgetTree->FindWidget(Name))
         {Widget->bIsVariable=true;BP->WidgetVariableNameToGuidMap.FindOrAdd(Widget->GetFName(),FGuid::NewGuid());}
     // EnsureAdventureHUD can add both named decoration widgets and unnamed
@@ -790,6 +854,36 @@ bool UICBlueprintMaintenanceLibrary::ConfigureHUDMenuHint(UBlueprint* Blueprint)
     auto* BP = Cast<UWidgetBlueprint>(Blueprint);
     if (!BP || !ICFirefightHUDLayout::ConfigureMenuHint(BP->WidgetTree)) return false;
     FBlueprintEditorUtils::MarkBlueprintAsModified(BP);
+    return true;
+#else
+    return false;
+#endif
+}
+
+bool UICBlueprintMaintenanceLibrary::SetStarterItem(UDataTable* NewGame, UDataTable* Items,
+    FName ItemID, int32 Count, UTexture2D* Icon)
+{
+#if WITH_EDITOR
+    if (!NewGame || !Items || !Icon || Count <= 0) return false;
+    const FName SettingsID(TEXT("CFG_NEWGAME_001"));
+    auto* Rules = NewGame->FindRow<FICNewGameRow>(SettingsID, TEXT("SetStarterItem"));
+    auto* Item = Items->FindRow<FICItemRow>(ItemID, TEXT("SetStarterItem"));
+    if (!Rules || !Item || Item->Kind != EPlayerItemKind::Consumable) return false;
+
+    NewGame->Modify();
+    Items->Modify();
+    Rules->StartingItems.Reset(1);
+    auto& Grant = Rules->StartingItems.AddDefaulted_GetRef();
+    Grant.ItemID = ItemID;
+    Grant.Count = Count;
+    Rules->StartingQuickSlots.Init(NAME_None, 4);
+    Rules->StartingQuickSlots[0] = ItemID;
+    Item->Icon = Icon;
+    Item->HUDIcon.Reset();
+    NewGame->HandleDataTableChanged(SettingsID);
+    Items->HandleDataTableChanged(ItemID);
+    NewGame->MarkPackageDirty();
+    Items->MarkPackageDirty();
     return true;
 #else
     return false;

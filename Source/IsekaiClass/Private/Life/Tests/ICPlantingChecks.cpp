@@ -8,6 +8,7 @@
 #include "Engine/Level.h"
 #include "Widgets/SOverlay.h"
 #include "Components/StaticMeshComponent.h"
+#include "Codex/ICCodexSubsystem.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
@@ -31,6 +32,8 @@
 #include "UI/Life/ICGrowthDeskWidget.h"
 #include "UI/Life/ICStorageWidget.h"
 #include "UI/Life/ICEnhancementWidget.h"
+#include "UI/Life/ICLifeWidgets.h"
+#include "Blueprint/WidgetTree.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 
@@ -193,12 +196,10 @@ bool FICFreeFurnitureRuntimeCheck::RunTest(const FString&)
     ICPlantingChecks::FSession F;
     auto* House=F.World->SpawnActor<AICPlayerHouse>();
     auto Snapshot=F.State->ExportState();Snapshot.PlayerHouse.SetStarterLayout();
-    Snapshot.PlayerHouse.ConstructionStock.Add(TEXT("BASE_Desk_01"),2);
-    Snapshot.PlayerHouse.ConstructionStock.Add(TEXT("BASE_Decor_01"),2);
     F.State->RestoreState(Snapshot);
-    FICHousePiece Desk;Desk.ID=FGuid::NewGuid();Desk.Kind=EICHousePiece::Desk;Desk.Variant=TEXT("BASE_Desk_01");
+    FICHousePiece Desk;Desk.ID=FGuid::NewGuid();Desk.Kind=EICHousePiece::Workbench1;Desk.Variant=TEXT("ATLAS_STATION_CRAFT_01");
     Desk.Cell={30,-11};Desk.SetPlacementSize();Desk.bFreePlacement=true;Desk.PlacementOffset={13,-24,0};
-    TestTrue(TEXT("Actual placement accepts a desk between grid positions"),House->CanPlace(Desk));
+    TestTrue(TEXT("Actual placement accepts a workstation between grid positions"),House->CanPlace(Desk));
     Snapshot.PlayerHouse.Pieces.Add(Desk);F.State->RestoreState(Snapshot);
     auto* Actor=FICHouseRuntimeChecks::Spawn(*House,Desk);
     if(!TestNotNull(TEXT("Actual furniture actor is created"),Actor))return false;
@@ -207,7 +208,7 @@ bool FICFreeFurnitureRuntimeCheck::RunTest(const FString&)
     FICHousePiece Decor;Decor.ID=FGuid::NewGuid();Decor.Kind=EICHousePiece::Decor;Decor.Variant=TEXT("BASE_Decor_01");
     Decor.Cell=Desk.Cell;Decor.SetPlacementSize();Decor.bFreePlacement=true;Decor.SupportPieceID=Desk.ID;
     Decor.PlacementOffset={13,-24,Actor->GetComponentsBoundingBox(true).Max.Z-House->GetPlotTransform().GetLocation().Z};
-    TestTrue(TEXT("Actual placement permits a decoration on the supporting desk"),House->CanPlace(Decor));
+    TestFalse(TEXT("Old decorative items cannot be installed in the garden"),House->CanPlace(Decor));
     auto Outside=Desk;Outside.ID=FGuid::NewGuid();Outside.Cell={36,-11};
     TestFalse(TEXT("Furniture cannot cross the unlocked plot edge"),House->CanPlace(Outside));
     auto* Save=NewObject<UICSaveGame>();Save->WorldState=Snapshot;TArray<uint8> Bytes;
@@ -317,7 +318,43 @@ bool FICStarterInstalledUtilitiesCheck::RunTest(const FString&)
     auto* House=F.World->SpawnActor<AICPlayerHouse>();
     auto Snapshot=F.State->ExportState();
     if(!TestTrue(TEXT("Create furnished starter house"),Snapshot.PlayerHouse.SetStarterLayout()))return false;
+    const auto Starter = Snapshot.PlayerHouse;
+    const auto* Styles = FICHouseStyleRow::GetTable();
+    if (!TestNotNull(TEXT("Garden workstation definitions are available"), Styles)) return false;
+    int32 Column = Starter.GetBuildBounds().Min.X;
+    for (const auto& Stock : Starter.ConstructionStock)
+    {
+        const auto* Style = Styles->FindRow<FICHouseStyleRow>(Stock.Key, TEXT("Garden utility test"), false);
+        if (!Style || !Stock.Key.ToString().StartsWith(TEXT("ATLAS_STATION_"))) continue;
+        FICHousePiece& Piece = Snapshot.PlayerHouse.Pieces.AddDefaulted_GetRef();
+        Piece.ID = FGuid::NewGuid();
+        Piece.Kind = Style->Kind;
+        Piece.Variant = Stock.Key;
+        Piece.Cell = {Column++, Starter.GetBuildBounds().Min.Y};
+        Piece.bFreePlacement = true;
+        Piece.SetPlacementSize();
+    }
+    TestTrue(TEXT("Garden stations are consumed from their placement stock"), Snapshot.PlayerHouse.ApplyStockDelta(Starter));
+    const FName FarmRecipe(TEXT("RCP_ATLAS_H_ATLAS_FARM_PLOT"));
+    const FName RetiredFloorRecipe(TEXT("RCP_ATLAS_H_BASE_FLOOR_01"));
+    const TMap<FName,FName> LearnedRecipes = {
+        {TEXT("BUILD"), FarmRecipe},
+        {TEXT("CRAFT"), TEXT("PLAN_MIX_CRAFT_002")},
+        {TEXT("SEW"), TEXT("PLAN_MIX_CRAFT_001")},
+        {TEXT("WOOD"), TEXT("PLAN_MIX_CRAFT_003")},
+        {TEXT("COOK"), TEXT("PLAN_MIX_FOOD_001")},
+        {TEXT("SMOKE"), TEXT("PLAN_PROCESS_EXP_002")},
+        {TEXT("FERMENT"), TEXT("PLAN_PROCESS_EXP_003")},
+        {TEXT("DRY"), TEXT("PLAN_PROCESS_0")},
+    };
+    for (const auto& Recipe : LearnedRecipes) Snapshot.UnlockedRecipeIDs.Add(Recipe.Value);
     TestTrue(TEXT("Restore authored starter state"),F.State->RestoreState(Snapshot));
+    const auto CodexRecipes = F.GI->GetSubsystem<UICCodexSubsystem>()->Recipes(0);
+    const auto CraftingRecipes = F.PC->GetCrafting()->GetRecipes(EPlayerRecipeType::Craft);
+    TestTrue(TEXT("The field recipe is listed in the codex and at the workbench"),
+        CodexRecipes.Contains(FarmRecipe) && CraftingRecipes.Contains(FarmRecipe));
+    TestFalse(TEXT("The former floor blueprint is hidden in the codex and at the workbench"),
+        CodexRecipes.Contains(RetiredFloorRecipe) || CraftingRecipes.Contains(RetiredFloorRecipe));
     auto* Production=F.GI->GetSubsystem<UICProductionSubsystem>();
     TSet<FName> WorkIDs;int32 StationCount=0,BedCount=0,ChestCount=0,DeskCount=0;
     for(const auto& Piece:Snapshot.PlayerHouse.Pieces)
@@ -360,14 +397,8 @@ bool FICStarterInstalledUtilitiesCheck::RunTest(const FString&)
             }
             else
             {
-                const FICRecipeRow* Recipe=nullptr;FName RecipeID;
-                for(FName ID:F.PC->GetCrafting()->GetRecipes(Station->RecipeType))
-                {
-                    const auto* Row=F.PC->GetCrafting()->Find(ID);
-                    if(Row&&!Row->bDeprecated&&Row->bAtlasProduction&&Row->StationType==Station->StationType&&Row->StationTier==1&&
-                        Row->RequiredMasteryLevel<=1&&Row->bUnlockedByDefault&&Row->RequiredDiscoveredItem.IsNone()&&Row->IngredientGroups.IsEmpty())
-                    {Recipe=Row;RecipeID=ID;break;}
-                }
+                const FName RecipeID = LearnedRecipes.FindRef(Station->StationType);
+                const auto* Recipe = F.PC->GetCrafting()->Find(RecipeID);
                 if(!TestNotNull(*FString::Printf(TEXT("%s has an accessible current recipe"),*Station->StationType.ToString()),Recipe))return false;
                 for(const auto& Ingredient:Recipe->Ingredients)TestTrue(TEXT("Provide actual recipe material"),F.Bag->AddItem(Ingredient.ItemID,Ingredient.Count,false));
                 UI->SelectRecipe(RecipeID);
@@ -392,9 +423,20 @@ bool FICStarterInstalledUtilitiesCheck::RunTest(const FString&)
             TestTrue(TEXT("Installed bed has no affinity owner"),Bed->OwnerNPCID.IsNone());
             ASC->SetVitals(Vitals.MaxHP*.5f,Vitals.MaxMP*.5f,Vitals.MaxSP*.5f);
             const double Before=F.Time->GetClock().GameMinute;
-            if(!TestTrue(TEXT("Bed interaction starts sleep without assignment"),Bed->TryInteract(F.PC)))return false;
+            if(!TestTrue(TEXT("Bed interaction opens the sleep duration picker without assignment"),Bed->TryInteract(F.PC)))return false;
+            TArray<UUserWidget*> SleepScreens;
+            UWidgetBlueprintLibrary::GetAllWidgetsOfClass(F.World, SleepScreens, UICSleepChoiceWidget::StaticClass(), false);
+            UICLifeChoiceButton* SleepChoice = nullptr;
+            for (auto* Screen : SleepScreens)
+                Screen->WidgetTree->ForEachWidget([&SleepChoice](UWidget* Widget)
+                {
+                    if (auto* Button = Cast<UICLifeChoiceButton>(Widget); Button && Button->Choice == 480) SleepChoice = Button;
+                });
+            if (!TestNotNull(TEXT("Eight-hour sleep is available"), SleepChoice)) return false;
+            SleepChoice->Choose();
             TestTrue(TEXT("Player enters sleeping state"),F.Player->LifeActions->IsSleeping());
-            F.Player->LifeActions->TickComponent(60.f,LEVELTICK_All,nullptr);
+            for (int32 Tick = 0; Tick < 200 && F.Player->LifeActions->IsSleeping(); ++Tick)
+                F.Player->LifeActions->TickComponent(.1f,LEVELTICK_All,nullptr);
             TestFalse(TEXT("Player wakes after the sleep sequence"),F.Player->LifeActions->IsSleeping());
             TestTrue(TEXT("Sleep advances game time"),F.Time->GetClock().GameMinute>Before);
             const auto Recovered=ASC->Capture();
@@ -403,7 +445,7 @@ bool FICStarterInstalledUtilitiesCheck::RunTest(const FString&)
         }
         else if(auto* Chest=Cast<AICPlayerStorage>(Actor))
         {
-            ++ChestCount;TestFalse(TEXT("Construction chest is an independent storage"),Chest->bHome);
+            ++ChestCount;TestTrue(TEXT("The cottage chest uses shared home storage"),Chest->bHome);
             if(!TestTrue(TEXT("Placed chest interaction starts opening"),Chest->TryInteract(F.PC)))return false;
             Chest->ChestPresentation->TickComponent(1.f,LEVELTICK_All,nullptr);
             if(!TestNotNull(TEXT("Installed chest opens storage WBP"),F.PC->StorageScreen.Get()))return false;
@@ -419,6 +461,31 @@ bool FICStarterInstalledUtilitiesCheck::RunTest(const FString&)
             TestTrue(TEXT("Withdraw from the installed chest"),Slot!=INDEX_NONE&&F.Bag->TransferAmount(Chest->ContainerID,Slot,3,false,Reason));
             F.PC->StorageScreen->CloseStorage();Chest->ChestPresentation->TickComponent(1.f,LEVELTICK_All,nullptr);
             TestEqual(TEXT("Chest lid closes after use"),Chest->ChestPresentation->GetOpenAmount(),0.f);
+
+            const FName RemovedChest(TEXT("HouseStorage_LegacyGardenFixture"));
+            F.Bag->EnsureStorage(RemovedChest);
+            const int32 Deposit = F.Bag->GetSnapshot().Bag.Slots.IndexOfByPredicate([Item](const auto& I) { return I.ItemID == Item; });
+            if (!TestTrue(TEXT("Seed a removed chest with a recoverable item"), F.Bag->TransferAmount(RemovedChest,Deposit,3,true,Reason)))
+                return false;
+            if (!TestTrue(TEXT("A save with contents in a retired chest restores"), F.State->RestoreState(F.State->ExportState())))
+                return false;
+            if (!IsValid(Chest)) Chest = Cast<AICPlayerStorage>(FICHouseRuntimeChecks::Spawn(*House, Piece));
+            if (!TestNotNull(TEXT("The home chest is available after restore"), Chest)) return false;
+            TestTrue(TEXT("The home chest opens the recovered contents"), Chest->TryInteract(F.PC));
+            Chest->ChestPresentation->TickComponent(1.f, LEVELTICK_All, nullptr);
+            if (!TestNotNull(TEXT("The home chest opens the recovery page"), F.PC->StorageScreen.Get())) return false;
+            const FName RecoveryPage(TEXT("PlayerBagOverflow_HouseStorage_LegacyGardenFixture"));
+            TestEqual(TEXT("The original chest contents are reachable from the remaining chest"), F.PC->StorageScreen->ContainerID, RecoveryPage);
+            const auto RecoveredInventory = F.Bag->GetSnapshot();
+            if (const auto* Recovery = RecoveredInventory.Storage.Find(RecoveryPage))
+            {
+                const int32 RecoveredSlot = Recovery->Slots.IndexOfByPredicate([Item](const auto& I) { return I.ItemID == Item && I.Count == 3; });
+                TestTrue(TEXT("The same stack can be withdrawn after conversion"), RecoveredSlot != INDEX_NONE &&
+                    F.Bag->TransferAmount(RecoveryPage, RecoveredSlot, 3, false, Reason));
+            }
+            else AddError(TEXT("Retired chest contents were lost during conversion"));
+            F.PC->StorageScreen->CloseStorage();
+            Chest->ChestPresentation->TickComponent(1.f, LEVELTICK_All, nullptr);
         }
         else if(auto* Desk=Cast<AICGrowthDesk>(Actor))
         {
@@ -431,8 +498,8 @@ bool FICStarterInstalledUtilitiesCheck::RunTest(const FString&)
             for(auto* Screen:Screens)CastChecked<UICGrowthDeskWidget>(Screen)->CloseDesk();
         }
     }
-    TestEqual(TEXT("All nine tier one stations exercised"),StationCount,9);
-    TestEqual(TEXT("Upstairs bed exercised"),BedCount,1);TestEqual(TEXT("Upstairs chest exercised"),ChestCount,1);
+    TestEqual(TEXT("All nine installable tier-one stations exercised"),StationCount,9);
+    TestEqual(TEXT("Ground-floor bed exercised"),BedCount,1);TestEqual(TEXT("Ground-floor chest exercised"),ChestCount,1);
     TestEqual(TEXT("Growth desk exercised"),DeskCount,1);
     return !HasAnyErrors();
 }

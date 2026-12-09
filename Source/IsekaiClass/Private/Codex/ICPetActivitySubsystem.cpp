@@ -313,6 +313,21 @@ bool UICPetActivitySubsystem::StartAtlasBreeding(FGuid Fence,int32 Pet)
     LastFailure=ICText::Get(TEXT("PetRosterParents"));return false;
 }
 
+void UICPetActivitySubsystem::PromoteLegacyRanchJob(FICWorldState& World)
+{
+    const FGuid Ranch = AICPetFence::StarterRanchID();
+    FGuid Next;
+    for (auto It = World.PlayerHouse.LegacyRanchFences.CreateIterator(); It; ++It)
+    {
+        if (!World.Codex.Breeding.Contains(*It)) It.RemoveCurrent();
+        else if (!Next.IsValid() || *It < Next) Next = *It;
+    }
+    if (!Next.IsValid() || World.Codex.Breeding.Contains(Ranch)) return;
+    auto Job = World.Codex.Breeding.FindAndRemoveChecked(Next);
+    World.Codex.Breeding.Add(Ranch, MoveTemp(Job));
+    World.PlayerHouse.LegacyRanchFences.Remove(Next);
+}
+
 bool UICPetActivitySubsystem::BreedReady(const FICPetBreedJob& Job) const
 {
     if(Job.bAtlasJob)return Job.ReadyAtPlaySecond>0&&GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond>=Job.ReadyAtPlaySecond;
@@ -331,6 +346,7 @@ bool UICPetActivitySubsystem::ClaimHatch(FGuid Fence,const FString& Name)
     auto Child=Job->Pending;Child.Name=Safe;Child.bAtlasPermanent=true;Child.ExpiresAtMinute=0;
     const bool Cross=Job->ParentA>=1000&&Job->ParentB>=1000&&Parent(Job->ParentA,W).Region!=Parent(Job->ParentB,W).Region;
     W.Codex.Individuals.Add(W.Codex.NextIndividualID++,Child);W.Codex.Breeding.Remove(Fence);
+    PromoteLegacyRanchJob(W);
     GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>()->Award(W,TEXT("breed"),40);
     const FGuid Tx=FGuid::NewGuid();auto E=UICAtlasAchievementLibrary::Make(Tx,TEXT("egg_hatched"),Child.Monster,Child.Region,1,0,GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute);
     E.Values.Add(TEXT("variant"),Child.bRare?TEXT("rare"):TEXT("normal"));E.Values.Add(TEXT("crossRegion"),Cross?TEXT("true"):TEXT("false"));
@@ -347,6 +363,7 @@ bool UICPetActivitySubsystem::CancelBreeding(FGuid Fence)
     const auto* Job = World.Codex.Breeding.Find(Fence);
     if (!Job || BreedReady(*Job)) return false;
     World.Codex.Breeding.Remove(Fence);
+    PromoteLegacyRanchJob(World);
     if (!State->CommitGameplayTransaction(World, FGuid::NewGuid())) return false;
     AnnouncedHatches.Remove(Fence);
     return true;

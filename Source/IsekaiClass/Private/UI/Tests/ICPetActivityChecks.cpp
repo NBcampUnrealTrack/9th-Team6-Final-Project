@@ -56,7 +56,7 @@ struct FSession
 {
     UGameInstance* GI=NewObject<UGameInstance>(GEngine);
     UWorld* World=nullptr;UICWorldStateSubsystem* State=nullptr;UICCodexSubsystem* Codex=nullptr;
-    UICPetActivitySubsystem* Pets=nullptr;UICTimeSubsystem* Time=nullptr;FGuid Fence=FGuid::NewGuid();
+    UICPetActivitySubsystem* Pets=nullptr;UICTimeSubsystem* Time=nullptr;const FGuid Fence=AICPetFence::StarterRanchID();
     FSession()
     {
         GI->InitializeStandalone();World=GI->GetWorld();State=GI->GetSubsystem<UICWorldStateSubsystem>();
@@ -64,7 +64,7 @@ struct FSession
         FICWorldState W;W.bPlayerCreated=true;W.PlayerName=TEXT("Pet test");W.FirstSkill=TEXT("SKL_NPC_R01_002");
         FICCharacterState P;P.CharacterId=UICWorldStateSubsystem::PlayerId();P.Kind=EICCharacterKind::Player;W.Characters.Add(P.CharacterId,P);
         W.Codex.PetEssence.Add(0,2000);W.Codex.PetEssence.Add(1,100);W.Codex.PetEssence.Add(2,99);
-        FICHousePiece Piece;Piece.ID=Fence;Piece.Kind=EICHousePiece::PetFence;Piece.Cell={12,-2};W.PlayerHouse.Pieces.Add(Piece);
+        W.PlayerHouse.SetStarterLayout();
         State->RestoreState(W);
     }
     ~FSession(){GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);}
@@ -190,12 +190,27 @@ bool FICPetRosterMigrationCheck::RunTest(const FString&)
     ICPetChecks::FSession F;auto W=F.State->ExportState();W.Codex.PetRosterVersion=0;
     W.Codex.CharacterPets.Add(UICWorldStateSubsystem::PlayerId(),0);W.Codex.UnlockedPets.Add(0);
     W.AchievementProgressJSON.Add(TEXT("ACH_V3_BREED_35"),TEXT("{\"count\":2,\"completed\":false}"));
-    auto& J=W.Codex.Breeding.Add(F.Fence);J.bAtlasJob=true;J.ParentA=1;J.ReadyAtPlaySecond=21600;J.Pending.Monster=TEXT("MON_R01_002");J.Pending.Region=TEXT("R01");J.Pending.bAtlasPermanent=true;
+    W.PlayerHouse.LayoutVersion = 7;
+    W.PlayerHouse.PlotTier = 2;
+    FICHousePiece OldFence;
+    OldFence.ID = FGuid::NewGuid();
+    OldFence.Kind = EICHousePiece::PetFence;
+    OldFence.Cell = {20,-2};
+    OldFence.SetPlacementSize();
+    W.PlayerHouse.Pieces.Add(OldFence);
+    auto& J=W.Codex.Breeding.Add(OldFence.ID);J.bAtlasJob=true;J.ParentA=1;J.ReadyAtPlaySecond=21600;J.Pending.Monster=TEXT("MON_R01_002");J.Pending.Region=TEXT("R01");J.Pending.bAtlasPermanent=true;
     ICPetRosterMigration::Normalize(W,100);
+    TestTrue(TEXT("A legacy fence layout converts to the fixed ranch"), W.PlayerHouse.UpgradeLegacyCells());
+    UICPetActivitySubsystem::PromoteLegacyRanchJob(W);
+    TestFalse(TEXT("The previous pen is removed"), W.Codex.Breeding.Contains(OldFence.ID));
     TestEqual(TEXT("Equipped species converted to actual pet"),W.Codex.Individuals.Num(),1);
     TestEqual(TEXT("Existing essence not charged"),W.Codex.PetEssence.FindRef(0),2000);
-    TestTrue(TEXT("Paid egg preserved ready"),W.Codex.Breeding.FindChecked(F.Fence).bLegacyHatch);
-    TestFalse(TEXT("Old crop job removed"),W.Codex.Breeding.FindChecked(F.Fence).bAtlasJob);
+    const auto* Job = W.Codex.Breeding.Find(F.Fence);
+    if (TestNotNull(TEXT("The pending hatch is available at the fixed ranch"), Job))
+    {
+        TestTrue(TEXT("Paid egg preserved ready"),Job->bLegacyHatch);
+        TestFalse(TEXT("Old crop job removed"),Job->bAtlasJob);
+    }
     TestFalse(TEXT("Retired partial refund achievement cleared"),W.AchievementProgressJSON.Contains(TEXT("ACH_V3_BREED_35")));
     ICPetRosterMigration::Normalize(W,500);TestEqual(TEXT("Migration idempotent"),W.Codex.Individuals.Num(),1);
     TestTrue(TEXT("Migrated state validates"),UICWorldStateSubsystem::ValidateState(W));return !HasAnyErrors();

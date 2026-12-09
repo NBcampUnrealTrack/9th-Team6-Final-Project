@@ -325,15 +325,6 @@ bool AICPlayerController::OpenPlayerHouse(AICPlayerHouse* House)
     return false;
 }
 
-AICPlayerHouse* AICPlayerController::GetAvailablePlayerHouse() const
-{
-    if (!GetWorld() || !GetPawn() || GetViewTarget() != GetPawn() ||
-        !CanHandleGameplayInput() || bInCombat || bInEvent || bInDialogue) return nullptr;
-    for (TActorIterator<AICPlayerHouse> It(GetWorld()); It; ++It)
-        if (It->CanOpenFrom(GetPawn()->GetActorLocation())) return *It;
-    return nullptr;
-}
-
 bool AICPlayerController::IsAimingHouseBuild() const
 {
     return Menu == TEXT("PlayerHouse") && IsValid(HouseScreen) && IsValid(HouseCamera);

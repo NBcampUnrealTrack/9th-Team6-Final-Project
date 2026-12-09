@@ -1,5 +1,5 @@
 #include "UI/Framework/ICFrontendLayout.h"
-#include "UI/Save/ICSaveSlotWidget.h"
+#include "../Save/ICWatercolorSaveLayout.h"
 #include "UI/Gameplay/ICMovementCooldownWidget.h"
 #include "UI/Gameplay/ICGameplayLayout.h"
 #include "UI/Framework/ICDisplayPolicy.h"
@@ -187,23 +187,6 @@ static void BuildLoading(UWidgetTree* Tree, bool bMovie)
     }
 }
 
-static void Portraits(UWidgetTree* Tree,UVerticalBox* Box,const TCHAR* Prefix,float Width,float Height,float Gap=14)
-{
-    auto* Line=Tree->ConstructWidget<UHorizontalBox>();
-    for(int32 I=0;I<4;++I)
-    {
-        auto* Size=Tree->ConstructWidget<USizeBox>();Size->SetWidthOverride(Width);Size->SetHeightOverride(Height);
-        auto* Frame=Tree->ConstructWidget<UBorder>();Frame->SetBrushColor(FLinearColor(.08f,.10f,.14f));Frame->SetPadding(FMargin(0));Size->SetContent(Frame);
-        auto* Overlay=Tree->ConstructWidget<UOverlay>();Frame->SetContent(Overlay);
-        auto* Empty=Label(Tree,FName(*FString::Printf(TEXT("%s%d_Empty"),Prefix,I)),Text(TEXT("Save_EmptyPortrait")),20);
-        auto* EmptySlot=Overlay->AddChildToOverlay(Empty);EmptySlot->SetHorizontalAlignment(HAlign_Center);EmptySlot->SetVerticalAlignment(VAlign_Center);
-        auto* Image=Tree->ConstructWidget<UImage>(UImage::StaticClass(),FName(*FString::Printf(TEXT("%s%d"),Prefix,I)));
-        Image->SetVisibility(ESlateVisibility::Hidden);
-        auto* ImageSlot=Overlay->AddChildToOverlay(Image);ImageSlot->SetHorizontalAlignment(HAlign_Fill);ImageSlot->SetVerticalAlignment(VAlign_Fill);
-        Line->AddChildToHorizontalBox(Size)->SetPadding(FMargin(0,0,10,0));
-    }
-    Row(Box,Line,Gap);
-}
 static UVerticalBox* SavePanel(UWidgetTree* Tree,float Width,float Height,bool Modal)
 {
     auto* Root=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SaveBackground"));
@@ -241,55 +224,16 @@ static void SaveActions(UWidgetTree* Tree,UVerticalBox* Box,const TArray<TPair<F
     }
     Row(Box,Bar,0);
 }
-static void BuildSave(UWidgetTree* Tree,FName Kind)
+static void BuildSaveConfirm(UWidgetTree* Tree)
 {
-    if(Kind==TEXT("SaveSlot"))
-    {
-        auto* Size=Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("SlotSize"));Size->SetHeightOverride(220);Tree->RootWidget=Size;
-        auto* Pick=Button(Tree,TEXT("IC_SaveSlot_Button"),TEXT("Save_EmptySlot"),false,UICSaveRowButton::StaticClass());Size->SetContent(Pick);
-        auto* Line=Tree->ConstructWidget<UVerticalBox>();
-        auto* Content=Cast<UButtonSlot>(Pick->SetContent(Line));Content->SetHorizontalAlignment(HAlign_Fill);Content->SetVerticalAlignment(VAlign_Fill);Content->SetPadding(FMargin(10));
-        auto* Preview=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SaveSlotPreview"));
-        Preview->SetBrushColor(FLinearColor(.10f,.12f,.10f,1.f));
-        auto* PreviewSlot=Line->AddChildToVerticalBox(Preview);PreviewSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));PreviewSlot->SetPadding(FMargin(0,0,0,8));
-        auto* Summary=Label(Tree,TEXT("IC_SaveSlot_Label"),Text(TEXT("Save_EmptySlot")),18);
-        Summary->SetAutoWrapText(false);Summary->SetWrapTextAt(0);Summary->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
-        Line->AddChildToVerticalBox(Summary)->SetPadding(FMargin(0,0,0,6));
-        auto* Faces=Tree->ConstructWidget<UVerticalBox>();Line->AddChildToVerticalBox(Faces);
-        Portraits(Tree,Faces,TEXT("IC_SaveSlot_Party"),32,40,0);
-        return;
-    }
-    if(Kind==TEXT("SaveConfirm"))
-    {
-        auto* Box=SavePanel(Tree,1000,600,true);
-        Row(Box,Label(Tree,TEXT("SaveConfirmTitle"),Text(TEXT("Save_Confirm")),36),20);
-        auto* Scroll=Tree->ConstructWidget<UScrollBox>();
-        auto* Summary=Label(Tree,TEXT("IC_LoadConfirm_Summary"),FText::GetEmpty(),22);Summary->SetWrapTextAt(890);Scroll->AddChild(Summary);
-        auto* SummarySlot=Box->AddChildToVerticalBox(Scroll);SummarySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));SummarySlot->SetPadding(FMargin(0,0,20,0));
-        SaveActions(Tree,Box,{{TEXT("IC_LoadConfirm_Confirm"),TEXT("Save_Confirm")},{TEXT("IC_LoadConfirm_Cancel"),TEXT("Save_Cancel")}});
-        return;
-    }
-    auto* Box=SavePanel(Tree,1560,760,false);
-    Row(Box,Label(Tree,TEXT("IC_SaveLoad_Title"),Text(TEXT("Save")),36),14);
-    auto* Caption=Label(Tree,TEXT("SaveListCaption"),NSLOCTEXT("ICSaveUI","Columns","저장 위치 · 플레이어 · 지역 · 플레이 시간 · 저장 시각"),16);
-    Caption->SetColorAndOpacity(FLinearColor(.48f,.69f,.77f));Row(Box,Caption,20);
-    auto* Scroll=Tree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("IC_SaveLoad_Scroll"));
-    Scroll->SetScrollbarThickness(FVector2D(3,3));
-    auto* MainSlot=Box->AddChildToVerticalBox(Scroll);MainSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));MainSlot->SetPadding(FMargin(0,0,0,14));
-    auto* SlotList=Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("IC_SaveLoad_SlotList"));
-    Scroll->AddChild(SlotList);
-    auto* Carousel=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("IC_SaveLoad_Carousel"));
-    SlotList->AddChildToVerticalBox(Carousel)->SetHorizontalAlignment(HAlign_Fill);
-    // Existing save metadata, not a generated or inferred map preview.
-    auto* Detail=Label(Tree,TEXT("IC_SaveLoad_Detail"),FText::GetEmpty(),18);
-    Detail->SetWrapTextAt(1400);Row(Box,Detail,10);
-    auto* Notice=Label(Tree,TEXT("IC_SaveLoad_Notice"),FText::GetEmpty(),16);Notice->SetWrapTextAt(1450);Row(Box,Notice,12);
-    auto* Help=Label(Tree,TEXT("SaveHelp"),NSLOCTEXT("ICSaveUI","VerticalControls","W/S · ↑/↓  선택     F/G  확인     Delete  삭제     ESC  뒤로"),16);
-    Help->SetColorAndOpacity(FLinearColor(.48f,.76f,.84f));Row(Box,Help,0);
-    SaveActions(Tree,Box,{{TEXT("IC_SaveLoad_Save"),TEXT("Save")},{TEXT("IC_SaveLoad_Load"),TEXT("Load")},
-        {TEXT("IC_SaveLoad_Delete"),TEXT("Delete")},{TEXT("IC_SaveLoad_Close"),TEXT("Close")}},TEXT("SaveActionBar"));
-
+    auto* Box=SavePanel(Tree,1000,600,true);
+    Row(Box,Label(Tree,TEXT("SaveConfirmTitle"),Text(TEXT("Save_Confirm")),36),20);
+    auto* Scroll=Tree->ConstructWidget<UScrollBox>();
+    auto* Summary=Label(Tree,TEXT("IC_LoadConfirm_Summary"),FText::GetEmpty(),22);Summary->SetWrapTextAt(890);Scroll->AddChild(Summary);
+    auto* SummarySlot=Box->AddChildToVerticalBox(Scroll);SummarySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));SummarySlot->SetPadding(FMargin(0,0,20,0));
+    SaveActions(Tree,Box,{{TEXT("IC_LoadConfirm_Confirm"),TEXT("Save_Confirm")},{TEXT("IC_LoadConfirm_Cancel"),TEXT("Save_Cancel")}});
 }
+
 static void BuildNPCDialogue(UWidgetTree* Tree)
 {
     auto* Canvas = Tree->ConstructWidget<UCanvasPanel>();
@@ -583,10 +527,9 @@ void Build(UWidgetTree* Tree, FName Kind)
         return;
     if (ICGameplayLayout::Build(Tree, Kind))
         return;
-    if(Kind==TEXT("SaveLoad")||Kind==TEXT("SaveConfirm")||Kind==TEXT("SaveSlot"))
-    {
-        BuildSave(Tree,Kind);return;
-    }
+    if (Kind == TEXT("SaveLoad")) { ICWatercolorSaveLayout::BuildScreen(Tree); return; }
+    if (Kind == TEXT("SaveSlot")) { ICWatercolorSaveLayout::BuildCard(Tree); return; }
+    if (Kind == TEXT("SaveConfirm")) { BuildSaveConfirm(Tree); return; }
     if(Kind==TEXT("Settings"))
     {
         ICSettingsLayout::Build(Tree);

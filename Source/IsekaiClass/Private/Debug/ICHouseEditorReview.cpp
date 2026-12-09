@@ -99,6 +99,7 @@ bool UICBlueprintMaintenanceLibrary::RenderHouseEditorPreview(AICPlayerHouse* Ho
     }
     for (int32 Index : Widget->FilteredCatalog)
     {
+        if (!Widget->Catalog.IsValidIndex(Index)) continue;
         FICHousePiece Piece; Piece.Kind=Widget->Catalog[Index].Kind; Piece.Variant=Widget->Catalog[Index].Variant;
         House->GetPieceMesh(Piece);
     }

@@ -14,8 +14,8 @@ project = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 review = Path(r'K:\CLASS\WBP_수채화별빛_전체시안_20261208\UI_텍스처_제작원본')
 source = review / 'HUD_시안반영'
 backup = review / '이전_WBP_백업' / ('HUD_수채화_' + datetime.now().strftime('%Y%m%d_%H%M%S_%f'))
-parts = ('BlankSlot', 'VitalFill', 'QuestSwash', 'MapWash', 'RegionStrip', 'MenuGlyph', 'PetalBorder',
-         'SlotKey1', 'SlotKey2', 'SlotKey3', 'SlotKey4')
+parts = ('BlankSlot', 'VitalFill', 'QuestSwash', 'QuestObjectiveWash', 'MapWash', 'RegionStrip', 'MenuGlyph', 'PetalBorder',
+         'SlotKey1', 'SlotKey2', 'SlotKey3', 'SlotKey4', 'PlayerNameStarflower')
 assets = [
     ('WBP_IC_StatusEffect', 'StatusEffect'),
     ('WBP_IC_PlayerStatus', 'PlayerStatus'),
@@ -61,27 +61,9 @@ for task in tasks:
         compression_no_alpha=False, srgb=True,
         mip_gen_settings=u.TextureMipGenSettings.TMGS_NO_MIPMAPS,
         address_x=u.TextureAddress.TA_CLAMP, address_y=u.TextureAddress.TA_CLAMP))
+    if task.destination_name == 'T_IC_HUD_QuestObjectiveWash':
+        texture.set_editor_properties(dict(adjust_saturation=0.0, adjust_brightness_curve=0.19))
     assert u.EditorAssetLibrary.save_loaded_asset(texture, False), task.destination_name
-
-material_name = 'M_IC_HUDItemSilhouette'
-material_folder = '/Game/IsekaiClass/UI/Materials'
-material_path = material_folder + '/' + material_name
-if u.EditorAssetLibrary.does_asset_exist(material_path):
-    silhouette = u.load_asset(material_path)
-else:
-    silhouette = u.AssetToolsHelpers.get_asset_tools().create_asset(
-        material_name, material_folder, u.Material, u.MaterialFactoryNew())
-    assert silhouette
-    silhouette.set_editor_properties(dict(material_domain=u.MaterialDomain.MD_UI, blend_mode=u.BlendMode.BLEND_TRANSLUCENT))
-    graph = u.MaterialEditingLibrary
-    sample = graph.create_material_expression(silhouette, u.MaterialExpressionTextureSampleParameter2D, -480, 90)
-    sample.set_editor_properties(dict(parameter_name='ItemIcon', texture=u.load_asset(texture_folder + '/T_IC_HUD_BlankSlot')))
-    white = graph.create_material_expression(silhouette, u.MaterialExpressionConstant3Vector, -340, -100)
-    white.set_editor_property('constant', u.LinearColor(1, 1, 1, 1))
-    assert graph.connect_material_property(white, '', u.MaterialProperty.MP_EMISSIVE_COLOR)
-    assert graph.connect_material_property(sample, 'A', u.MaterialProperty.MP_OPACITY)
-    graph.recompile_material(silhouette)
-    assert u.EditorAssetLibrary.save_loaded_asset(silhouette, False)
 
 # Map-region identifiers belong to the regional projections, independent of zoom.
 map_table = u.load_asset('/Game/IsekaiClass/UI/Map/DT_IC_MinimapLevelMap')
@@ -117,7 +99,8 @@ expected = {
                   'QuickSlotKeyArt', 'IMG_SlotKey1', 'IMG_SlotKey2', 'IMG_SlotKey3', 'IMG_SlotKey4'},
     'QuickSlots': {'QuickSlot1', 'QuickSlot2', 'QuickSlot3', 'QuickSlot4'},
     'CompanionGroup': {'Companion1', 'Companion2', 'Companion3'},
-    'QuestTracker': {'QuestHeading', 'QuestText', 'QuestTrackerCard'},
+    'QuestTracker': {'QuestHeading', 'QuestText', 'QuestTrackerCard', 'QuestTitlePlate', 'QuestObjectiveWash',
+                     'QuestAdditionalText', 'QuestAdditionalWash'},
     None: {'HUD_Minimap', 'HUD_PlayerStatus', 'HUD_Companions', 'HUD_MenuHint',
            'HUD_QuestTracker', 'HUD_QuickSlots', 'HUD_MapWatercolorFrame', 'HUD_WatercolorBorder', 'TXT_GameClock', 'TXT_HUDRegion'},
 }

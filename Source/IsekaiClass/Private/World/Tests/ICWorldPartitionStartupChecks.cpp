@@ -11,6 +11,11 @@
 #include "Components/Button.h"
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
+#include "Components/PointLightComponent.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Engine/PointLight.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"
 #include "UI/MainMenu/ICMainMenuWidget.h"
@@ -39,8 +44,11 @@
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Life/World/ICLifeActor.h"
+#include "Life/Crafting/ICGrowthDesk.h"
+#include "Life/World/ICPlayerHomeActors.h"
 #include "Codex/ICPetFence.h"
 #include "Life/World/ICPlayerHouse.h"
+#include "UI/Life/ICPlayerHouseWidget.h"
 #include "Save/ICSaveSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "World/Warp/ICWarpStone.h"
@@ -245,10 +253,254 @@ public:
                     Test->TestTrue(TEXT("Ranch has terrain beneath its roaming area"), World->LineTraceSingleByObjectType(RanchGround,
                         Spot+FVector(0,0,100), Spot-FVector(0,0,260), FCollisionObjectQueryParams(ECC_WorldStatic), GroundQuery));
                 }
+                const FRotator OriginalView = PC->GetControlRotation();
+                for (const FVector Side : {FVector(-100,0,90), FVector(1300,0,90), FVector(600,-500,90), FVector(600,500,90)})
+                {
+                    const FVector Approach = It->GetActorTransform().TransformPosition(Side);
+                    const FVector Target = It->GetInteractionPoint(Approach);
+                    Player->SetActorLocation(Approach, false, nullptr, ETeleportType::TeleportPhysics);
+                    PC->SetControlRotation((Target - Approach).Rotation());
+                    Test->TestTrue(TEXT("The ranch is usable from every side"), It->CanUse(PC));
+                    Test->TestTrue(TEXT("The ranch target follows its nearest side"), FVector::Dist2D(Approach, Target) < 110.);
+                    TArray<AActor*> Candidates;
+                    PC->FindInteractionTarget(&Candidates);
+                    Test->TestTrue(TEXT("The standard F interaction can target each side of the ranch"), Candidates.Contains(*It));
+                }
+                Player->SetActorLocation(P, false, nullptr, ETeleportType::TeleportPhysics);
+                PC->SetControlRotation(OriginalView);
             }
             Test->TestEqual(TEXT("New game starts with one fixed ranch"), StarterRanches, 1);
             Test->TestTrue(TEXT("Village navigation is available"),NavigationReady);
             const auto InitialState = PC->GetWorldState()->ExportState();
+            Test->TestFalse(TEXT("The cottage has one storey and no stairs"), InitialState.PlayerHouse.Pieces.ContainsByPredicate([](const auto& Piece)
+                { return Piece.Storey != 0 || Piece.Kind == EICHousePiece::Stairs; }));
+            Test->TestFalse(TEXT("The cottage has no raised foundations"), InitialState.PlayerHouse.Pieces.ContainsByPredicate([](const auto& Piece)
+                { return Piece.Kind == EICHousePiece::Foundation; }));
+            if (bBagOnly)
+            {
+                AICPlayerHouse* Sign = nullptr;
+                for (TActorIterator<AICPlayerHouse> It(World); It; ++It) { Sign = *It; break; }
+                if (!Test->TestNotNull(TEXT("The garden sign is loaded in R01"), Sign)) return Finish();
+                int32 Beds = 0;
+                for (TActorIterator<AICLifeObjectActor> It(World); It; ++It)
+                    if (It->GetOwner() == Sign && It->ObjectType == EICLifeObjectType::Bed)
+                    {
+                        ++Beds;
+                        Test->TestEqual(TEXT("Player bed uses the NPC bed class"), It->GetClass(), Sign->BedClass.Get());
+                    }
+                Test->TestEqual(TEXT("One bed is spawned inside the player cottage"), Beds, 1);
+                int32 Chests = 0;
+                for (TActorIterator<AICPlayerStorage> It(World); It; ++It)
+                    if (It->GetOwner() == Sign)
+                    {
+                        ++Chests;
+                        Test->TestEqual(TEXT("The cottage storage opens the shared home chest"), It->ContainerID, FName(TEXT("PlayerHome")));
+                    }
+                Test->TestEqual(TEXT("Exactly one cottage chest is spawned"), Chests, 1);
+                const auto Plot = Sign->GetPlotTransform();
+                const auto Cottage = FICHouseBuildState::CottageBounds();
+                const double FloorZ = Sign->GetCottageFloorZ();
+                UE_LOG(LogTemp, Display, TEXT("[CottageFloor] Original Z=%.1f Grounded Z=%.1f"), Plot.GetLocation().Z, FloorZ);
+                Test->TestTrue(TEXT("The cottage was lowered onto the terrain"), FloorZ < Plot.GetLocation().Z - 5.);
+                const FVector Entrance = Plot.TransformPosition(FVector(6200,-1890,0));
+                FHitResult EntranceGround;
+                if (Test->TestTrue(TEXT("Natural ground reaches the doorstep"), World->LineTraceSingleByObjectType(EntranceGround,
+                    Entrance + FVector(0,0,70), Entrance - FVector(0,0,220), FCollisionObjectQueryParams(ECC_WorldStatic))))
+                    Test->TestTrue(TEXT("The ground-floor doorway can be stepped through without a platform"),
+                        FMath::Abs(FloorZ - EntranceGround.ImpactPoint.Z) <= Player->GetCharacterMovement()->MaxStepHeight);
+                const auto IsIndoors = [&Plot, &Cottage](const AActor& Actor)
+                {
+                    const FVector Local = Plot.InverseTransformPosition(Actor.GetActorLocation()) / FICHouseBuildState::CellSize;
+                    return Cottage.Contains(FIntPoint(FMath::FloorToInt(Local.X), FMath::FloorToInt(Local.Y)));
+                };
+                int32 GrowthDesks = 0;
+                for (TActorIterator<AICGrowthDesk> It(World); It; ++It)
+                    if (It->GetOwner() == Sign)
+                    {
+                        ++GrowthDesks;
+                        Test->TestTrue(TEXT("The player's growth desk is indoors"), IsIndoors(**It));
+                    }
+                Test->TestEqual(TEXT("Exactly one player growth desk is spawned"), GrowthDesks, 1);
+                int32 WhiteLights = 0;
+                for (TActorIterator<APointLight> It(World); It; ++It)
+                    if (It->GetActorLabel().StartsWith(TEXT("R01_PlayerCottage_WhiteLight_")))
+                    {
+                        ++WhiteLights;
+                        Test->TestTrue(TEXT("The white light is inside the cottage"), IsIndoors(**It));
+                        if (auto* Light = It->FindComponentByClass<UPointLightComponent>())
+                        {
+                            Test->TestTrue(TEXT("The cottage light is neutral white"),
+                                !Light->bUseTemperature && Light->GetLightColor().Equals(FLinearColor::White));
+                            Test->TestTrue(TEXT("The fill light reaches nearby floor and walls"), Light->Intensity > 0.f && Light->AttenuationRadius >= 650.f);
+                        }
+                        else Test->AddError(TEXT("The cottage light has no point-light component"));
+                    }
+                Test->TestEqual(TEXT("Four white fills light the cottage evenly"), WhiteLights, 4);
+                const FRotator OldRotation = PC->GetControlRotation();
+                const FVector Approach = Sign->GetActorLocation() - Sign->GetActorForwardVector() * 110 + FVector(0,0,75);
+                Player->SetActorLocation(Approach, false, nullptr, ETeleportType::TeleportPhysics);
+                PC->SetControlRotation((Sign->GetActorLocation() - Approach).Rotation());
+                PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), EKeys::C, IE_Pressed, 1.f));
+                Test->TestTrue(TEXT("C does not open the garden"), PC->Menu.IsEmpty());
+                PC->HandleInputCommand(EICInputCommand::Interact);
+                TArray<UUserWidget*> GardenWidgets;
+                UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, GardenWidgets, UICPlayerHouseWidget::StaticClass(), false);
+                Test->TestTrue(TEXT("The sign interaction opens the garden widget"), GardenWidgets.Num() == 1);
+                if (GardenWidgets.Num() == 1)
+                {
+                    auto* Title = Cast<UTextBlock>(GardenWidgets[0]->GetWidgetFromName(TEXT("HouseTitle")));
+                    if (Test->TestNotNull(TEXT("Garden widget has a title"), Title))
+                    {
+                        Test->TestEqual(TEXT("Garden title is localized"), Title->GetText().ToString(), FString(TEXT("정원 꾸미기")));
+                        const auto* Header = Title->GetParent();
+                        Test->TestTrue(TEXT("The live title fits on one line in the inventory header"),
+                            Header && Header->GetFName() == TEXT("HouseTitleRow") && !Title->GetAutoWrapText());
+                    }
+                    auto* Garden = CastChecked<UICPlayerHouseWidget>(GardenWidgets[0]);
+                    Test->TestNotNull(TEXT("The editable WBP contains the indoor furniture tab"), Garden->GetWidgetFromName(TEXT("HouseCategory3")));
+                    Test->TestTrue(TEXT("The indoor furniture category can be selected"), Garden->HandleBuildKey(EKeys::Four));
+                    if (auto* Selection = Cast<UTextBlock>(Garden->GetWidgetFromName(TEXT("HouseCatalogSelection"))))
+                        Test->TestEqual(TEXT("The indoor furniture catalogue opens with the bed"), Selection->GetText().ToString(), FString(TEXT("침대")));
+                    if (auto* BedCard = Cast<UICHouseCatalogButton>(Garden->GetWidgetFromName(TEXT("HouseCatalogCard0"))))
+                    {
+                        BedCard->Click.ExecuteIfBound();
+                        const auto* Hint = Cast<UTextBlock>(Garden->GetWidgetFromName(TEXT("HouseHint")));
+                        Test->TestTrue(TEXT("Selecting the already placed bed starts moving it without new stock"),
+                            Hint && Hint->GetText().ToString() == TEXT("이미 설치한 물건을 옮길 위치를 클릭하세요."));
+                    }
+                    if (auto* Camera = Cast<ACameraActor>(PC->GetViewTarget()))
+                    {
+                        const auto PreviousCamera = Camera->GetActorTransform();
+                        const FVector Eye = Plot.TransformPosition(FVector(6040,-2280,2150));
+                        const FVector LookAt = Plot.TransformPosition(FVector(6600,-1400,0));
+                        Camera->SetActorLocationAndRotation(Eye,(LookAt-Eye).Rotation());
+                        PC->PlayerCameraManager->UpdateCamera(0.f);
+                        const auto* OriginalBed = InitialState.PlayerHouse.Pieces.FindByPredicate([](const FICHousePiece& Piece)
+                            { return Piece.Kind == EICHousePiece::Bed; });
+                        FVector2D Pointer;
+                        FVector Aiming = Plot.TransformPosition(FVector(7010,-1450,0));
+                        Aiming.Z = FloorZ;
+                        FICHousePiece AimedBed;
+                        const bool bAtFloor = PC->ProjectWorldLocationToScreen(Aiming,Pointer) &&
+                            Sign->AimPiece(*PC,Pointer,EICHousePiece::Bed,0,AimedBed);
+                        if (Test->TestTrue(TEXT("A real cursor ray finds the empty indoor floor in the last grid column"), bAtFloor) && OriginalBed)
+                        {
+                            Test->TestFalse(TEXT("A second bed requires placement stock"), Sign->CanPlace(AimedBed));
+                            Test->TestTrue(TEXT("The existing bed can move into the empty space beside the wall"),
+                                Sign->Place(AimedBed,*PC,OriginalBed->ID));
+                        }
+                        Camera->SetActorTransform(PreviousCamera);
+                        PC->PlayerCameraManager->UpdateCamera(0.f);
+                    }
+                    else Test->AddError(TEXT("The garden camera was unavailable for the pointer test"));
+                    const auto Place = [PC, Sign](EICHousePiece Kind, FName Variant, bool bFreePlacement)
+                    {
+                        FICHousePiece Piece;
+                        Piece.Kind = Kind;
+                        Piece.Variant = Variant;
+                        Piece.bFreePlacement = bFreePlacement;
+                        const FIntRect Bounds = Sign->GetBuildBounds();
+                        for (int32 Y = Bounds.Min.Y; Y < Bounds.Max.Y; ++Y)
+                            for (int32 X = Bounds.Min.X; X < Bounds.Max.X; ++X)
+                            {
+                                Piece.Cell = FIntPoint(X, Y);
+                                if (Sign->Place(Piece, *PC)) return true;
+                            }
+                        return false;
+                    };
+                    Test->TestTrue(TEXT("A field can be added to the garden"), Place(EICHousePiece::FarmPlot, TEXT("ATLAS_FARM_PLOT"), false));
+                    Test->TestTrue(TEXT("A production station can be installed in the garden"),
+                        Place(EICHousePiece::Workbench1, TEXT("ATLAS_STATION_CRAFT_01"), true));
+                    Test->TestTrue(TEXT("A tree can be planted in the garden"), Place(EICHousePiece::GardenTree, TEXT("GARDEN_Tree_R01"), false));
+                    const auto PutInside = [PC, Sign, &Cottage](FICHousePiece Piece, FGuid Moving = {})
+                    {
+                        const auto* Layout = Sign->GetHouseState();
+                        const auto* Original = Layout->Find(Moving);
+                        const FIntPoint OldCell = Original ? Original->Cell : FIntPoint(INDEX_NONE);
+                        Piece.bFreePlacement = true;
+                        Piece.PlacementOffset = FVector::ZeroVector;
+                        for (int32 Y = Cottage.Min.Y; Y < Cottage.Max.Y; ++Y)
+                            for (int32 X = Cottage.Min.X; X < Cottage.Max.X; ++X)
+                            {
+                                Piece.Cell = FIntPoint(X,Y);
+                                if (Piece.Cell == OldCell) continue;
+                                const auto* Floor = Layout->Pieces.FindByPredicate([&Piece](const FICHousePiece& Part)
+                                    { return Part.Kind == EICHousePiece::Floor && Part.Footprint().Contains(Piece.Cell); });
+                                if (!Floor) continue;
+                                Piece.SupportPieceID = Floor->ID;
+                                if (Sign->Place(Piece, *PC, Moving)) return true;
+                            }
+                        return false;
+                    };
+                    FICHousePiece Bench;
+                    Bench.Kind = EICHousePiece::Workbench1;
+                    Bench.Variant = TEXT("ATLAS_STATION_BUILD_01");
+                    Test->TestTrue(TEXT("A production bench can be installed on an indoor floor"), PutInside(Bench));
+                    for (const FICHousePiece& Furniture : InitialState.PlayerHouse.Pieces)
+                    {
+                        if (!Furniture.IsCottageFurnishing()) continue;
+                        const FName Name = Furniture.Variant.IsNone() ? StaticEnum<EICHousePiece>()->GetNameByValue(int64(Furniture.Kind)) : Furniture.Variant;
+                        Test->TestTrue(*FString::Printf(TEXT("Indoor furniture can move while retaining its identity: %s"), *Name.ToString()),
+                            PutInside(Furniture, Furniture.ID) && Sign->GetHouseState()->Find(Furniture.ID));
+                        if (Test->TestTrue(*FString::Printf(TEXT("Indoor furniture can be put away: %s"), *Name.ToString()),
+                            Sign->Demolish(Furniture.ID, *PC)))
+                            Test->TestTrue(*FString::Printf(TEXT("Stored indoor furniture can be installed again: %s"), *Name.ToString()), PutInside(Furniture));
+                    }
+                    FICHousePiece Wall;
+                    Wall.Kind = EICHousePiece::Wall;
+                    Wall.Cell = FICHouseBuildState::CottageBounds().Min;
+                    Test->TestFalse(TEXT("The fixed cottage walls cannot be built by the player"), Sign->CanPlace(Wall));
+                }
+                PC->CloseSessionMenu();
+                const auto OriginalBounds = Sign->GetBuildBounds();
+                const auto OriginalPieces = PC->GetWorldState()->GetPlayerHouse().Pieces;
+                if (Test->TestTrue(TEXT("The first garden expansion goes through"), Sign->AdvancePlotTier()))
+                {
+                    const auto& Expanded = PC->GetWorldState()->GetPlayerHouse();
+                    const auto NewBounds = Sign->GetBuildBounds();
+                    Test->TestTrue(TEXT("The first expansion increases the garden area"),
+                        NewBounds.Width() > OriginalBounds.Width() && NewBounds.Height() > OriginalBounds.Height());
+                    Test->TestTrue(TEXT("The first expansion leaves all cottage and garden pieces in place"),
+                        Expanded.Pieces.Num() == OriginalPieces.Num() &&
+                        !OriginalPieces.ContainsByPredicate([&Expanded](const FICHousePiece& Original)
+                        {
+                            const auto* Current = Expanded.Find(Original.ID);
+                            return !Current || !FICHousePiece::StaticStruct()->CompareScriptStruct(&Original, Current, 0);
+                        }));
+                }
+                if (!Test->TestTrue(TEXT("Restore the original cottage and garden after the placement check"),
+                    PC->GetWorldState()->RestoreState(InitialState))) return Finish();
+                Player->SetActorLocation(P, false, nullptr, ETeleportType::TeleportPhysics);
+                PC->SetControlRotation(OldRotation);
+                if (FParse::Param(FCommandLine::Get(), TEXT("ICWPBuildDraft")))
+                {
+                    Player->SetActorLocation(Approach, false, nullptr, ETeleportType::TeleportPhysics);
+                    PC->SetControlRotation((Sign->GetActorLocation() - Approach).Rotation());
+                    PC->HandleInputCommand(EICInputCommand::Interact);
+                    if (!Test->TestTrue(TEXT("The garden opens again for the visual check"), PC->Menu == TEXT("PlayerHouse"))) return Finish();
+                    const FVector Eye = Plot.TransformPosition(FVector(5300,-2010,1730));
+                    const FVector Target = Plot.TransformPosition(FVector(6590,-1170,0));
+                    auto* Camera = World->SpawnActor<ACameraActor>(Eye, (Target-Eye).Rotation());
+                    if (!Test->TestNotNull(TEXT("The garden preview camera spawns"), Camera)) return Finish();
+                    Camera->GetCameraComponent()->SetFieldOfView(69.f);
+                    PC->SetViewTarget(Camera);
+                    Next(45);
+                    return false;
+                }
+                if (FParse::Param(FCommandLine::Get(), TEXT("ICWPCottagePreview")))
+                {
+                    const FVector FloorOffset(0,0,Sign->GetCottageFloorZ()-Plot.GetLocation().Z);
+                    const FVector Eye = Plot.TransformPosition(FVector(6150,-1680,150)) + FloorOffset;
+                    const FVector Target = Plot.TransformPosition(FVector(6850,-1340,120)) + FloorOffset;
+                    auto* Camera = World->SpawnActor<ACameraActor>(Eye, (Target-Eye).Rotation());
+                    if (!Test->TestNotNull(TEXT("The interior preview camera spawns"), Camera)) return Finish();
+                    Camera->GetCameraComponent()->SetFieldOfView(91.f);
+                    PC->SetViewTarget(Camera);
+                    if (PC->Screen) PC->Screen->SetVisibility(ESlateVisibility::Collapsed);
+                    Next(41);
+                    return false;
+                }
+            }
             Test->TestTrue(TEXT("New game discovers the village before interacting with the warp stone"),
                            InitialState.DiscoveredRegionIDs.Contains(TEXT("R01")));
             Test->TestTrue(TEXT("New game unlocks the village warp"),
@@ -265,11 +517,13 @@ public:
                 return false;
             };
             Test->TestTrue(TEXT("Esc is mapped to the gameplay menu"), HasBinding(EKeys::Escape, EICInputCommand::Menu));
+            Test->TestTrue(TEXT("F is mapped to normal interaction"), HasBinding(EKeys::F, EICInputCommand::Interact));
             Test->TestTrue(TEXT("F10 is mapped to game settings"), HasBinding(EKeys::F10, EICInputCommand::Settings));
             Test->TestFalse(TEXT("Esc does not map to game settings"), HasBinding(EKeys::Escape, EICInputCommand::Settings));
-            if (PC->Screen)
-                for (int32 Page = 0; Page < 12 && PC->Screen->IsControlGuideVisible(); ++Page)
-                    PC->Screen->AdvanceControlGuide();
+            Test->TestFalse(TEXT("A new game does not queue the retired control guide"),
+                InitialState.Flags.Contains(TEXT("TUT_CONTROLS_PENDING")));
+            if (Test->TestNotNull(TEXT("The gameplay HUD is mounted"), PC->Screen.Get()))
+                Test->TestNull(TEXT("Gameplay starts without the control guide"), PC->Screen->GetWidgetFromName(TEXT("HUD_ControlGuide")));
             PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), EKeys::Escape, IE_Pressed, 1.f));
             Test->TestEqual(TEXT("Gameplay controller routes Esc to the menu"), PC->Menu, FString(TEXT("Pause")));
             if (bBagOnly)
@@ -312,6 +566,44 @@ public:
             }
             PC->CloseSessionMenu();
             Start=P;Test->TestTrue(TEXT("Capture actual R01 play window"),CaptureGameWindow(World,TEXT("02_R01_Play.png")));Next(4);return false;
+        }
+        if (Stage == 45)
+        {
+            if (Now - StageAt < 2.5) return false;
+            TArray<UUserWidget*> GardenWidgets;
+            UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, GardenWidgets, UICPlayerHouseWidget::StaticClass(), false);
+            GardenWidgets.RemoveAll([](const UUserWidget* Widget)
+                { return !CastChecked<UICPlayerHouseWidget>(Widget)->IsActivated(); });
+            if (Test->TestEqual(TEXT("The real garden WBP is open"), GardenWidgets.Num(), 1))
+            {
+                auto* Garden = GardenWidgets[0];
+                for (const TCHAR* Name : {TEXT("CloseButton"), TEXT("InstallToolButton"), TEXT("MoveToolButton"), TEXT("RemoveToolButton"),
+                    TEXT("HouseCatalogCard9"), TEXT("HouseDraftDetail"), TEXT("HouseTitle"), TEXT("HouseDetailDescription")})
+                    Test->TestNotNull(Name, Garden->GetWidgetFromName(Name));
+                const auto* FirstCard = Cast<UTextBlock>(Garden->GetWidgetFromName(TEXT("HouseCatalogCaption0")));
+                Test->TestTrue(TEXT("The first page opens with the basic workbench"), FirstCard && FirstCard->GetText().ToString() == TEXT("제작대"));
+            }
+            Test->TestTrue(TEXT("Capture the real garden Blueprint in play"), CaptureGameWindow(World, TEXT("07_Build_UI_Reference.png")));
+            return Finish();
+        }
+        if (Stage >= 41 && Stage <= 44)
+        {
+            if (Now - StageAt < 2.) return false;
+            const TCHAR* Views[] = {TEXT("02_Cottage_Interior.png"), TEXT("03_Cottage_Front.png"), TEXT("04_Cottage_Back.png"), TEXT("05_Cottage_BuildView.png")};
+            Test->TestTrue(TEXT("Capture the cottage in game"), CaptureGameWindow(World, Views[Stage-41]));
+            if (Stage == 44) return Finish();
+            TActorIterator<AICPlayerHouse> Sign(World);
+            auto* Camera = Cast<ACameraActor>(PC->GetViewTarget());
+            if (!Sign || !Test->TestNotNull(TEXT("The cottage preview camera remains active"), Camera)) return Finish();
+            const auto Plot = Sign->GetPlotTransform();
+            const FVector Eye = Plot.TransformPosition(Stage == 41 ? FVector(5400,-2350,500) :
+                Stage == 42 ? FVector(7800,-420,510) : FVector(5560,-2520,1750));
+            const FVector Target = Plot.TransformPosition(Stage == 43 ? FVector(6800,-1540,0) : FVector(6600,-1400,185));
+            if (Stage == 43) Sign->SetBuildCutaway(0);
+            Camera->SetActorLocationAndRotation(Eye,(Target-Eye).Rotation());
+            Camera->GetCameraComponent()->SetFieldOfView(Stage == 43 ? 69.f : 63.f);
+            Next(Stage+1);
+            return false;
         }
         if (Stage >= 35 && Stage <= 38)
         {
@@ -648,8 +940,6 @@ private:
         if (HungerStartedAt < 0.0)
         {
             if (Now - StageAt < 2.0 || !PC->Screen || !PC->Menu.IsEmpty() || PC->IsPaused()) return false;
-            for (int32 Page = 0; Page < 12 && PC->Screen->IsControlGuideVisible(); ++Page)
-                PC->Screen->AdvanceControlGuide();
             Test->TestTrue(TEXT("Capture uses the actual R01 open world"), World->GetMapName().EndsWith(TEXT("L_NewOpenWorld_WP")));
             auto* Ability = Player->GetICAbilitySystem();
             const FVector Ground = Player->GetActorLocation() - FVector(0, 0, Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());

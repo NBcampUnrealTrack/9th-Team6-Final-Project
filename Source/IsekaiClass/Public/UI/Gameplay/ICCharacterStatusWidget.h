@@ -5,6 +5,7 @@
 #include "ICCharacterStatusWidget.generated.h"
 
 class UTexture2D;
+class UMaterialInterface;
 class UBorder;
 class UICDefinitionSubsystem;
 struct FICWorldState;
@@ -30,6 +31,16 @@ public:
     FLinearColor BuffFrameTint = FLinearColor(.31f,.42f,.59f,.94f);
     UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Status|Style")
     FLinearColor DebuffFrameTint = FLinearColor(.66f,.25f,.37f,.94f);
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Status|Style")
+    TObjectPtr<UTexture2D> StatusEffectBuffWash;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Status|Style")
+    TObjectPtr<UTexture2D> StatusEffectDebuffWash;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Status|Style")
+    TObjectPtr<UMaterialInterface> StatusEffectInkMaterial;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Status|Style")
+    FLinearColor BuffIconInk = FLinearColor::White;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Status|Style")
+    FLinearColor DebuffIconInk = FLinearColor::White;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Status", meta=(ClampMin="0", ClampMax="1")) float HPPercent = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Status", meta=(ClampMin="0", ClampMax="1")) float MPPercent = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Status", meta=(ClampMin="0", ClampMax="1")) float SPPercent = 1.f;

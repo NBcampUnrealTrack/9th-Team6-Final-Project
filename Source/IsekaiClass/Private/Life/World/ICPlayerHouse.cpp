@@ -1,4 +1,5 @@
 #include "Life/World/ICPlayerHouse.h"
+#include "LandscapeProxy.h"
 #include "Life/Crafting/ICPetEssenceCombiner.h"
 #include "Engine/StaticMeshActor.h"
 #include "Life/World/ICHouseStyleRow.h"
@@ -60,11 +61,6 @@ FName FarmPointID(FGuid ID)
     return FName(*FString::Printf(TEXT("HOUSE_FIELD_%s"), *ID.ToString(EGuidFormats::Digits)));
 }
 
-FName HouseStorageID(FGuid ID)
-{
-    return FName(*(TEXT("HouseStorage_") + ID.ToString(EGuidFormats::Digits)));
-}
-
 UClass* HouseStorageClass()
 {
     return LoadClass<AICPlayerStorage>(nullptr,
@@ -116,7 +112,6 @@ AICPlayerHouse::AICPlayerHouse()
     PrimaryActorTick.bCanEverTick = true;
     PrimaryActorTick.bStartWithTickEnabled = false;
     Action = TEXT("PlayerHouse");
-    InteractionText = NSLOCTEXT("ICHouse", "Open", "플레이어 집 · 건축");
     Label->SetVisibility(false);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Sign(
         TEXT("/Game/IsekaiClass/World/SampleLevel/DreamscapeSeries/DreamscapeFarm/Meshes/Props/ExteriorProps/SM_Farm_Sign_01.SM_Farm_Sign_01"));
@@ -215,6 +210,11 @@ void AICPlayerHouse::EndPlay(const EEndPlayReason::Type Reason)
 bool AICPlayerHouse::TryInteract_Implementation(AICPlayerController* Controller)
 {
     return Controller && Controller->OpenPlayerHouse(this);
+}
+
+FText AICPlayerHouse::GetInteractionText() const
+{
+    return ICText::Get(TEXT("GardenDecorTitle"));
 }
 
 const FICHouseBuildState* AICPlayerHouse::GetHouseState() const
@@ -357,13 +357,41 @@ FVector AICPlayerHouse::GridOrigin() const
 FVector AICPlayerHouse::PieceCenter(const FICHousePiece& Piece) const
 {
     const FIntPoint Size = Piece.FootprintSize();
+    const bool bCottage = (!Piece.bFreePlacement || Piece.SupportPieceID.IsValid()) &&
+        FICHouseBuildState::CottageBounds().Contains(Piece.Cell);
     return GetPlotTransform().TransformPosition(FVector((Piece.Cell.X + Size.X * .5) * Cell,
-        (Piece.Cell.Y + Size.Y * .5) * Cell,Piece.Storey*StoreyHeight) + Piece.PlacementOffset);
+        (Piece.Cell.Y + Size.Y * .5) * Cell, Piece.Storey*StoreyHeight + (bCottage ? CottageFloorOffset : 0.)) + Piece.PlacementOffset);
 }
 
 FTransform AICPlayerHouse::GetPlotTransform() const
 {
     return FTransform(FRotator(0, GetActorRotation().Yaw, 0), GridOrigin());
+}
+
+double AICPlayerHouse::MeasureCottageFloorOffset(const FTransform& Plot) const
+{
+    if (!GetWorld() || !GetWorld()->IsGameWorld() ||
+        UGameplayStatics::GetCurrentLevelName(this) != TEXT("L_NewOpenWorld_WP")) return 0.;
+    FCollisionQueryParams GroundQuery(SCENE_QUERY_STAT(CottageFloor), false, this);
+    if (HousePoint) GroundQuery.AddIgnoredActor(HousePoint);
+    for (const auto& Pair : Placed)
+        if (IsValid(Pair.Value)) GroundQuery.AddIgnoredActor(Pair.Value);
+
+    const auto Cottage = FICHouseBuildState::CottageBounds();
+    const FCollisionObjectQueryParams GroundObjects(ECC_WorldStatic);
+    double HighestGround = -MAX_dbl;
+    for (int32 X = Cottage.Min.X; X < Cottage.Max.X; ++X)
+        for (int32 Y = Cottage.Min.Y; Y < Cottage.Max.Y; ++Y)
+        {
+            const FVector Center = Plot.TransformPosition(FVector((X+.5)*Cell, (Y+.5)*Cell, 0.));
+            FHitResult Ground;
+            if (GetWorld()->LineTraceSingleByObjectType(Ground, Center + FVector(0,0,90), Center - FVector(0,0,220),
+                GroundObjects, GroundQuery) && Ground.ImpactNormal.Z > .6)
+                HighestGround = FMath::Max(HighestGround, Ground.ImpactPoint.Z);
+        }
+    if (HighestGround == -MAX_dbl) return CottageFloorOffset;
+    // Seat the ordinary floor tiles just above the highest part of the natural ground.
+    return FMath::Clamp(HighestGround + 5. - Plot.GetLocation().Z, -140., 0.);
 }
 
 void AICPlayerHouse::UpdatePlotDisplay(const FBox2D& Bounds)
@@ -419,8 +447,7 @@ bool AICPlayerHouse::IsInPlot(const FVector& Position, double Margin) const
 
 bool AICPlayerHouse::CanOpenFrom(const FVector& Position) const
 {
-    const FVector Local = GetPlotTransform().InverseTransformPosition(Position);
-    return FICHouseBuildState::ContainsBuildPositionForTier(GetPlotTier(), Local);
+    return FVector::DistSquared(Position, GetActorLocation()) <= FMath::Square(250.);
 }
 
 bool AICPlayerHouse::BeginEditing(AICPlayerController& Controller)
@@ -521,13 +548,29 @@ bool AICPlayerHouse::AimPiece(AICPlayerController& Controller, const FVector2D& 
         if (!bSurface || (Kind != EICHousePiece::CeilingLamp && Kind != EICHousePiece::Curtain && Surface.ImpactNormal.Z < .6)) return false;
         if (Support && Kind == EICHousePiece::FarmPlot) return false;
         FVector LocalCm = Plot.InverseTransformPosition(Surface.ImpactPoint);
+        Out.Cell = FIntPoint(FMath::FloorToInt32(LocalCm.X/Cell), FMath::FloorToInt32(LocalCm.Y/Cell));
+        if (!Out.OccupiesGround() && FICHouseBuildState::CottageBounds().Contains(Out.Cell))
+        {
+            const AActor* SurfaceActor = Surface.GetActor();
+            const bool bFloorHit = Support && Support->Kind == EICHousePiece::Floor;
+            const bool bGroundAtFloor = !Support && SurfaceActor && SurfaceActor->IsA<ALandscapeProxy>() &&
+                FMath::Abs(Surface.ImpactPoint.Z - GetCottageFloorZ()) <= 25.;
+            const auto* Layout = GetHouseState();
+            if ((!bFloorHit && !bGroundAtFloor) || !Layout) return false;
+            Support = Layout->Pieces.FindByPredicate([&Out](const FICHousePiece& Piece)
+            {
+                return Piece.Kind == EICHousePiece::Floor && Piece.Footprint().Contains(Out.Cell);
+            });
+            if (!Support) return false;
+            // Parts need a single floor height even when a ray hits a seam or a patch of ground through it.
+            LocalCm.Z = 0.;
+        }
         if (Kind == EICHousePiece::CeilingLamp)
         {
             if (!Support || (Support->Kind != EICHousePiece::Roof && !(Support->IsFloorSurface() && Support->Storey > 0))) return false;
             Out.Storey = Support->Kind == EICHousePiece::Roof ? Support->Storey : Support->Storey-1;
             LocalCm.Z = (Out.Storey+1)*StoreyHeight - 20;
         }
-        Out.Cell = FIntPoint(FMath::FloorToInt32(LocalCm.X/Cell), FMath::FloorToInt32(LocalCm.Y/Cell));
         const auto Size = Out.FootprintSize();
         Out.PlacementOffset = LocalCm - FVector((Out.Cell.X+Size.X*.5)*Cell,(Out.Cell.Y+Size.Y*.5)*Cell,Out.Storey*StoreyHeight);
         if (Support) Out.SupportPieceID = Support->ID;
@@ -592,19 +635,9 @@ FGuid AICPlayerHouse::AimExisting(AICPlayerController& Controller, const FVector
     for (const auto& Pair : Placed)
         if (Pair.Value == Target || Pair.Value == Parent)
         {
-            const auto* Layout = bPreferFoundation ? GetHouseState() : nullptr;
+            const auto* Layout = GetHouseState();
             const auto* HitPart = Layout ? Layout->Find(Pair.Key) : nullptr;
-            if (HitPart && HitPart->Kind == EICHousePiece::Floor && HitPart->Storey == 0)
-            {
-                const FVector Local = GetPlotTransform().InverseTransformPosition(Hit.ImpactPoint) / Cell;
-                const FIntPoint CellAtHit(FMath::FloorToInt(Local.X), FMath::FloorToInt(Local.Y));
-                const auto* Foundation = Layout->Pieces.FindByPredicate([CellAtHit](const FICHousePiece& Part)
-                {
-                    return Part.Kind == EICHousePiece::Foundation && Part.Footprint().Contains(CellAtHit);
-                });
-                return Foundation ? Foundation->ID : FGuid();
-            }
-            return Pair.Key;
+            return HitPart && HitPart->IsPlayerPlacement() ? Pair.Key : FGuid();
         }
     return {};
 }
@@ -613,11 +646,18 @@ FTransform AICPlayerHouse::PieceTransform(const FICHousePiece& Piece) const
 {
     double Yaw = GetActorRotation().Yaw + Piece.Rotation * 90.0;
     FVector Pos = PieceCenter(Piece);
-    if (Piece.bFreePlacement) return FTransform(FRotator(0,Yaw,0),Pos);
+    if (Piece.bFreePlacement)
+    {
+        if (!Piece.SupportPieceID.IsValid() && FMath::IsNearlyZero(Piece.PlacementOffset.Z))
+            GroundSupports(Piece, &Pos.Z);
+        if (Piece.Kind != EICHousePiece::Bed) return FTransform(FRotator(0,Yaw,0),Pos);
+    }
     if (Piece.Kind == EICHousePiece::CornerPost)
     {
         const FIntPoint Vertex = Piece.Corner();
-        Pos = GetPlotTransform().TransformPosition(FVector(Vertex.X*Cell, Vertex.Y*Cell, Piece.Storey*StoreyHeight));
+        const FVector Corner = GetPlotTransform().TransformPosition(FVector(Vertex.X*Cell, Vertex.Y*Cell, 0.));
+        Pos.X = Corner.X;
+        Pos.Y = Corner.Y;
     }
     if (Piece.Kind == EICHousePiece::GardenTree || Piece.Kind == EICHousePiece::FarmPlot)
         GroundSupports(Piece, &Pos.Z);
@@ -867,13 +907,29 @@ bool AICPlayerHouse::CanPlace(const FICHousePiece& Candidate, FGuid Moving) cons
 {
     FICHousePiece Piece = Candidate;
     Piece.SetPlacementSize();
+    if (!Piece.IsPlayerPlacement() || Piece.Storey != 0) return false;
+    const auto Area = Piece.Footprint();
+    const auto Cottage = FICHouseBuildState::CottageBounds();
+    const bool bTouchesCottage = Area.Min.X < Cottage.Max.X && Area.Max.X > Cottage.Min.X &&
+        Area.Min.Y < Cottage.Max.Y && Area.Max.Y > Cottage.Min.Y;
+    const bool bIndoors = Piece.bFreePlacement ? Cottage.Contains(Piece.Cell) :
+        Cottage.Contains(Area.Min) && Cottage.Contains(Area.Max - FIntPoint(1, 1));
+    const bool bCottageFurnishing = Piece.IsCottageFurnishing();
+    if ((!Piece.bFreePlacement && bTouchesCottage && !bIndoors) || (bIndoors && Piece.OccupiesGround()) ||
+        (!bIndoors && (bCottageFurnishing || Piece.SupportPieceID.IsValid()))) return false;
     const FICHouseBuildState* Saved = GetHouseState();
     const auto* Style = FICHouseStyleRow::Find(Piece);
     if (!Saved || (!Piece.Variant.IsNone() && !Style) || !GetPieceMesh(Piece) ||
         (!Moving.IsValid() && Style && Style->bRetiredFromConstruction))
         return false;
-    const FName StockID=Piece.Variant.IsNone()?FName(*StaticEnum<EICHousePiece>()->GetNameStringByValue(int64(Piece.Kind))):Piece.Variant;
-    if(!Moving.IsValid()&&Saved->ConstructionStock.FindRef(StockID)<=0)return false;
+    if (bIndoors && Piece.bFreePlacement)
+    {
+        const auto* Floor = Saved->Find(Piece.SupportPieceID);
+        if (!Floor || Floor->Kind != EICHousePiece::Floor) return false;
+    }
+    if (!Moving.IsValid() && Saved->ConstructionStock.FindRef(Piece.GetStockID()) <= 0) return false;
+    if (bCottageFurnishing && Saved->Pieces.ContainsByPredicate([&Piece, Moving](const FICHousePiece& Existing)
+        { return Existing.ID != Moving && Existing.Kind == Piece.Kind && Existing.Variant == Piece.Variant; })) return false;
     if (Moving.IsValid())
     {
         Piece.ID = Moving;
@@ -881,7 +937,7 @@ bool AICPlayerHouse::CanPlace(const FICHousePiece& Candidate, FGuid Moving) cons
         if (Piece.SupportPieceID == Moving || Saved->Pieces.ContainsByPredicate([Moving](const FICHousePiece& P)
             { return P.SupportPieceID == Moving; })) return false;
         const FICHousePiece* Old = Saved->Find(Moving);
-        if (!Old || !Old->AllowsFreePlacement() || Old->Kind != Piece.Kind || Old->Variant != Piece.Variant)
+        if (!Old || !Old->IsPlayerPlacement() || Old->Kind != Piece.Kind || Old->Variant != Piece.Variant)
             return false;
     }
     if (!Saved->CanPlace(Piece, Moving))
@@ -893,22 +949,27 @@ bool AICPlayerHouse::CanPlace(const FICHousePiece& Candidate, FGuid Moving) cons
         FBox Box = Mesh->GetBoundingBox().TransformBy(MeshTransform(Piece,*Mesh));
         const FVector Extent = (Box.GetExtent()-FVector(3)).ComponentMax(FVector(1));
         Box = FBox::BuildAABB(Box.GetCenter(),Extent);
-        const FVector Local = GetPlotTransform().InverseTransformPosition(Box.GetCenter());
-        const auto Bounds = GetPlotSizeCm(GetPlotTier());
+        const FBox2D CottageArea(FVector2D(Cottage.Min) * Cell, FVector2D(Cottage.Max) * Cell);
+        const auto Bounds = bIndoors ? CottageArea : GetPlotSizeCm(GetPlotTier());
+        FBox2D PlacementBounds(ForceInit);
         // The rendered object, not just its pivot, must stay inside the purchased plot.
         for (int32 I=0;I<8;++I)
         {
             const FVector Corner((I&1)?Box.Max.X:Box.Min.X,(I&2)?Box.Max.Y:Box.Min.Y,(I&4)?Box.Max.Z:Box.Min.Z);
-            if (!Bounds.ExpandBy(2).IsInsideOrOn(FVector2D(GetPlotTransform().InverseTransformPosition(Corner)))) return false;
+            PlacementBounds += FVector2D(GetPlotTransform().InverseTransformPosition(Corner));
         }
+        if (!Bounds.ExpandBy(2.).IsInsideOrOn(PlacementBounds.Min) || !Bounds.ExpandBy(2.).IsInsideOrOn(PlacementBounds.Max) ||
+            (!bIndoors && CottageArea.Intersect(PlacementBounds))) return false;
         if (IsPawnInWay(*GetWorld(),Box.GetCenter(),FQuat::Identity,Extent)) return false;
         for (const auto& Pair : Placed)
         {
             if (!Pair.Value || Pair.Key==Moving || Pair.Key==Piece.SupportPieceID) continue;
             const auto* Other=Saved->Find(Pair.Key);
             if (!Other || Other->IsFloorSurface() || Other->Kind==EICHousePiece::Roof) continue;
-            const FBox OtherBox=Pair.Value->GetComponentsBoundingBox(true);
-            if (Box.Intersect(OtherBox)) return false;
+            TInlineComponentArray<UPrimitiveComponent*> Colliders;
+            Pair.Value->GetComponents(Colliders);
+            for (const auto* Component : Colliders)
+                if (Component->IsCollisionEnabled() && Box.Intersect(Component->Bounds.GetBox())) return false;
         }
         return true;
     }
@@ -965,7 +1026,7 @@ bool AICPlayerHouse::CanDemolish(FGuid ID) const
 {
     const FICHouseBuildState* Saved = GetHouseState();
     const FICHousePiece* Piece = Saved ? Saved->Find(ID) : nullptr;
-    if (!Piece) return false;
+    if (!Piece || !Piece->IsPlayerPlacement()) return false;
     auto Remaining = *Saved;
     Remaining.Remove(ID);
     if (!Remaining.IsValid()) return false;
@@ -977,7 +1038,7 @@ bool AICPlayerHouse::CanDemolish(FGuid ID) const
         if (Removed.Kind == EICHousePiece::StorageChest)
         {
             const auto Inventory = WorldState()->GetInventorySnapshot();
-            if (const auto* Storage = Inventory.Storage.Find(HouseStorageID(Removed.ID)))
+            if (const auto* Storage = Inventory.Storage.Find(TEXT("PlayerHome")))
                 if (Storage->Slots.ContainsByPredicate([](const auto& Item) { return !Item.IsEmpty(); })) return false;
         }
         if (Removed.IsWorkshopPiece())
@@ -1149,8 +1210,8 @@ AActor* AICPlayerHouse::SpawnPiece(const FICHousePiece& Piece)
         auto* Chest = GetWorld()->SpawnActorDeferred<AICPlayerStorage>(Type, Transform, this, nullptr,
             ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
         if (!Chest) return nullptr;
-        Chest->ContainerID = HouseStorageID(Piece.ID);
-        Chest->bHome = false;
+        Chest->ContainerID = TEXT("PlayerHome");
+        Chest->bHome = true;
         Chest->RequiredExtraStorage = 0;
         Chest->FinishSpawning(Transform);
         return Chest;
@@ -1356,7 +1417,7 @@ AActor* AICPlayerHouse::SpawnPiece(const FICHousePiece& Piece)
     }
     if (bAutomaticDoor)
     {
-        if (bFullPanel && Piece.Storey == 0)
+        if (bFullPanel && Piece.Storey == 0 && Piece.Variant != TEXT("STARTER_CottageDoor"))
         {
             constexpr double Run = 180.;
             constexpr double Width = 170.;
@@ -1447,7 +1508,9 @@ void AICPlayerHouse::Rebuild()
     const auto* Layout = GetHouseState();
     if (!Layout) return;
     const FTransform Plot = GetPlotTransform();
-    const bool bSamePlot = RenderedPlot.Equals(Plot, .01);
+    const double NewFloorOffset = MeasureCottageFloorOffset(Plot);
+    const bool bSamePlot = RenderedPlot.Equals(Plot, .01) && FMath::IsNearlyEqual(CottageFloorOffset, NewFloorOffset, .01);
+    CottageFloorOffset = NewFloorOffset;
     TMap<FGuid, const FICHousePiece*> Desired;
     Desired.Reserve(Layout->Pieces.Num());
     for (const auto& Piece : Layout->Pieces) Desired.Add(Piece.ID, &Piece);

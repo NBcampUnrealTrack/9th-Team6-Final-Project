@@ -19,6 +19,7 @@ public:
     virtual bool TryInteract_Implementation(AICPlayerController* Controller) override;
     void SetFenceMesh(UStaticMesh* Mesh);
     void SetStarterRanchMesh(UStaticMesh* Mesh);
+    FVector GetInteractionPoint(const FVector& PlayerLocation) const;
     bool CanUse(const AICPlayerController* Controller) const;
     static FGuid StarterRanchID();
     static bool IsBreedingFence(const FICHouseBuildState& House, FGuid ID);

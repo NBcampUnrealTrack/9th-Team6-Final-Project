@@ -10,7 +10,7 @@ SystemTrackFish,"낚시"
 SystemTrackCook,"요리"
 SystemTrackCraft,"제작"
 SystemTrackWeapon,"무기"
-SystemTrackBuild,"건축"
+SystemTrackBuild,정원 꾸미기
 SystemTrackRanch,"목축"
 SystemTrackBreed,"사육"
 SystemTrackCombat,"전투"
@@ -76,7 +76,7 @@ AtlasHatchCost,해당 종 정수 20개 + {0} 2개 · SP 20 · 플레이 시간 6
 AtlasHatchNeedPet,정수 100개로 영구 해금한 펫을 선택하세요.
 AtlasHatchRemaining,{0} · 완료까지 {1}분
 AtlasHatchStart,부화 시작
-AtlasHousingCapacity,이 건축 부품은 설치된 수량을 포함해 최대 999개까지 보유할 수 있습니다.
+AtlasHousingCapacity,이 정원 설치물은 배치된 수량을 포함해 최대 999개까지 보유할 수 있습니다.
 AtlasHousingStock,{0} · 보관 {1}개
 AtlasLifeNeedSP,SP가 부족합니다.
 PlayerHungerBubble,배고프다
@@ -171,7 +171,7 @@ HouseCatalogChangeFinish,벽·지붕 외형
 HouseCatalogChangeHint,외형을 고른 뒤 바꿀 벽이나 지붕을 클릭하세요.
 HouseCatalogCornerPost,모서리 기둥
 HouseCatalogCutaway,선택한 층 내부 보기
-HouseCatalogEmpty,이 테마에 해당하는 부품이 없어요.
+HouseCatalogEmpty,이 항목에는 배치할 수 있는 물건이 없어요.
 HouseCatalogFinishBlocked,같은 크기와 형태의 부품을 선택하세요.
 HouseCatalogFinishChanged,외형을 변경했습니다.
 HouseCatalogFlatFloor,평평한 바닥
@@ -240,7 +240,7 @@ MasteryMenuMax,최고 숙련도에 도달했습니다.
 MasteryMenuNext,다음 단계까지 {0} XP · 다음 누적 기준 {1} XP
 MasteryMenuRow,{0}  ·  Lv.{1}  ·  누적 {2} XP
 MasteryTrack_breed,사육
-MasteryTrack_build,건축
+MasteryTrack_build,정원 꾸미기
 MasteryTrack_carpentry,목공
 MasteryTrack_cook,요리·가공
 MasteryTrack_craft,제작
@@ -651,6 +651,11 @@ RanchHarvestProgress,가축 수확 중 · 5초
 Resume,계속하기
 Retry,다시 시도
 Save,저장
+SaveCard_Back,뒤로
+SaveCard_Date,{0}월 {1}일 {2}
+SaveCard_PlayerDate,{0} · {1}
+SaveCard_Title,저장 슬롯 선택
+SaveCard_Unavailable,불러올 수 없는 슬롯
 SaveList,저장목록
 Save_AutoDebuff,디버프가 있어 자동 저장을 연기합니다.
 Save_AutoDeleted,자동 저장과 복구 파일을 삭제했습니다. 이후 자동 저장 조건을 만족하면 새로 생성됩니다.
@@ -737,20 +742,20 @@ VillageLoanInsufficient,"대출금을 갚으려면 1,000골드가 필요합니�
 VillageLoanPaid,마을 대출금을 모두 갚았습니다.
 VillageLoanRemaining,대출금을 갚았습니다. 남은 금액은 {0}골드입니다.
 VillageLoanStoryBlocked,대출금을 다 갚아야 이후 진행이 가능합니다.
-VillagePlotFarmEntry,집 증축 · 펫 농장 · {0}골드
-VillagePlotFarmUnlocked,집이 넓어졌습니다. 펫에게 농장 수확을 맡길 수 있습니다.
-VillagePlotFenceEntry,집 증축 · 펫 울타리 · {0}골드
-VillagePlotFenceUnlocked,집이 넓어졌습니다. 펫 울타리를 설치할 수 있습니다.
-VillagePlotInsufficient,"집을 증축하려면 100,000골드가 필요합니다."
+VillagePlotFarmEntry,2차 정원 부지 확장 · {0}골드
+VillagePlotFarmUnlocked,정원 부지가 넓어졌습니다. 펫에게 농장 수확을 맡길 수 있습니다.
+VillagePlotFenceEntry,1차 정원 부지 확장 · {0}골드
+VillagePlotFenceUnlocked,정원 부지가 넓어졌습니다.
+VillagePlotInsufficient,"정원 부지를 확장하려면 100,000골드가 필요합니다."
 VillagePaymentAmount,{0}원
 VillagePaymentBalance,대출금 : {0}원
-VillagePaymentBuild,증축 진행
+VillagePaymentBuild,부지 확장
 VillagePaymentInsufficient,{0}원이 필요합니다.
 VillagePaymentLoan,대출 갚기
-VillagePaymentPlotFirst,1차 집 증축
-VillagePaymentPlotSecond,2차 집 증축
-VillagePlotFirstEntry,집 중축1
-VillagePlotSecondEntry,집중축2
+VillagePaymentPlotFirst,1차 정원 부지 확장
+VillagePaymentPlotSecond,2차 정원 부지 확장
+VillagePlotFirstEntry,1차 정원 부지 확장
+VillagePlotSecondEntry,2차 정원 부지 확장
 VillagePaymentSubmit,대출금 제출
 VillagePaymentUnavailable,지금은 진행할 수 없습니다. 다시 확인해 주세요.
 WeaponSlot_Active,사용 중
@@ -889,3 +894,35 @@ BagKeyHint,방향키 선택    PgUp / PgDn 페이지    ESC 닫기
 BagPadHint,방향키 선택    {Accept} 확인    {Back} 닫기
 BagQuickKeyHint,1–4 슬롯 선택    Enter 확인    ESC 취소
 BagQuickPadHint,← / → 슬롯 선택    {Accept} 확인    {Back} 취소
+GardenDecorTitle,정원 꾸미기
+GardenQuit,그만두기
+GardenInstall,설치
+GardenRemove,철거
+GardenTierLabel,{0}단계 정원
+GardenClickToPlace,좌클릭 배치
+GardenRotateShortcut,R 회전
+GardenStationKind,제작 시설
+GardenSewingName,재봉틀
+GardenCarpentryName,목공대
+GardenCookingName,조리대
+GardenGemName,공예대
+GardenStationDescription,재료를 가공하고 물건을 만들 수 있는 작업대예요.
+GardenFieldDescription,씨앗을 심고 작물을 기를 수 있는 밭이에요.
+GardenTreeDescription,정원에 심어 기를 수 있는 나무예요.
+GardenInteriorDescription,집 안에 설치하거나 옮길 수 있는 가구예요.
+GardenAvailableCount,설치 가능 {0}개
+GardenCatalogTitle,정원 목록
+GardenFields,밭
+GardenWorkstations,제작대
+GardenPlantTree,나무 심기
+GardenInterior,실내 가구
+GardenBed,침대
+GardenHomeChest,집 창고
+GardenInteriorPlaceHint,집 안 바닥을 클릭해 놓으세요. 이미 놓인 가구는 이동으로 옮길 수 있어요.
+GardenPlantHint,정원 땅을 좌클릭해 나무를 심으세요.
+GardenSelectPlacedHint,옮기거나 회수할 물건을 선택하세요.
+GardenNoPlacementStock,새로 놓을 수량이 없어요. 이미 설치한 물건은 카드를 눌러 옮길 수 있어요.
+GardenMovingPlacedHint,이미 설치한 물건을 옮길 위치를 클릭하세요.
+GardenActualPlotHint,현재 정원 부지로 돌아와 배치하세요.
+GardenPlotSize,정원 {0}단계 · {1} × {2} m
+GardenUnavailableRecipe,정원에서 사용할 수 없는 제작법이에요.

@@ -27,6 +27,35 @@
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Time/ICTimeSubsystem.h"
 
+namespace
+{
+void PositionQuickSlotsBelowQuest(UWidget* Quest, UWidget* QuickSlots)
+{
+    if (!Quest || !QuickSlots || !Quest->IsVisible() || Quest->GetParent() != QuickSlots->GetParent()) return;
+    const auto* QuestSlot = Cast<UCanvasPanelSlot>(Quest->Slot);
+    auto* QuickSlot = Cast<UCanvasPanelSlot>(QuickSlots->Slot);
+    if (!QuestSlot || !QuickSlot) return;
+
+    const auto TopAligned = [](const UCanvasPanelSlot& Slot)
+    {
+        const FAnchors Anchors = Slot.GetAnchors();
+        return Anchors.Minimum.Y == 0.f && Anchors.Maximum.Y == 0.f && Slot.GetAlignment().Y == 0.f;
+    };
+    const double Height = Quest->GetDesiredSize().Y;
+    if (Height <= 0. || !TopAligned(*QuestSlot) || !TopAligned(*QuickSlot)) return;
+
+    // The quest wash can extend a few units past the stack's desired height.
+    constexpr double Gap = 12.;
+    auto Position = QuickSlot->GetPosition();
+    const double Top = QuestSlot->GetPosition().Y + Height + Gap;
+    if (!FMath::IsNearlyEqual(Position.Y, Top))
+    {
+        Position.Y = Top;
+        QuickSlot->SetPosition(Position);
+    }
+}
+}
+
 AICPlayerController* UICGameplayWidget::GetICPlayerController() const
 {
     IC_TRACE_FUNCTION();
@@ -36,6 +65,7 @@ AICPlayerController* UICGameplayWidget::GetICPlayerController() const
 void UICGameplayWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
+    if (auto* Hint = GetWidgetFromName(TEXT("TXT_HouseBuildHint"))) Hint->SetVisibility(ESlateVisibility::Collapsed);
     RefreshSkillCooldown();
     SetIsFocusable(true);
     auto* Minimap = GetWidgetFromName(TEXT("HUD_Minimap"));
@@ -94,6 +124,7 @@ void UICGameplayWidget::NativeOnInitialized()
 void UICGameplayWidget::NativeTick(const FGeometry& Geometry, float DeltaSeconds)
 {
     Super::NativeTick(Geometry, DeltaSeconds);
+    PositionQuickSlotsBelowQuest(GetWidgetFromName(TEXT("HUD_QuestTracker")), GetWidgetFromName(TEXT("HUD_QuickSlots")));
     if (AimReticle)
     {
         const auto* PC = GetICPlayerController();
@@ -122,14 +153,6 @@ void UICGameplayWidget::NativeTick(const FGeometry& Geometry, float DeltaSeconds
     }
     RefreshSkillCooldown();
     RefreshTargetInfo();
-    RefreshControlGuide();
-    if (auto* Hint=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_HouseBuildHint"))))
-    {
-        const auto* PC=GetICPlayerController();
-        const bool Available=PC && PC->GetAvailablePlayerHouse();
-        Hint->SetVisibility(Available?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
-        if (Available) Hint->SetText(ICText::Get(TEXT("HouseAreaShortcut")));
-    }
 }
 FText UICGameplayWidget::FormatGameClock(double GameMinute)
 {

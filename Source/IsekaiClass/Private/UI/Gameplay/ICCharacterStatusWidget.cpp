@@ -22,6 +22,7 @@
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/PanelWidget.h"
 #include "Data/Rows/Combat/ICStatusEffectRow.h"
+#include "Data/Rows/Combat/ICSkillRows.h"
 #include "Data/Rows/Combat/ICSynergyRow.h"
 #include "Data/Text/ICLocalization.h"
 #include "Time/ICTimeSubsystem.h"
@@ -35,6 +36,19 @@ const TCHAR* const VitalKeys[] = {TEXT("HP"), TEXT("MP"), TEXT("SP")};
 FName VitalWidgetName(const TCHAR* Prefix, const TCHAR* Key)
 {
     return FName(*(FString(Prefix) + Key));
+}
+
+UTexture2D* ResolveStatusSymbol(const FICStatusEffectRow& Row, UICDefinitionSubsystem& Definitions)
+{
+    if (auto* Icon = Row.Presentation.Icon.LoadSynchronous()) return Icon;
+    for (const auto& Source : Row.SourceDefinitions)
+    {
+        if (Source.Type != EICDefinitionType::Skill) continue;
+        FICDefinitionResult Lookup;
+        if (const auto* Skill = Definitions.Find<FICSkillRow>(Source.ID, Lookup))
+            if (auto* Icon = Skill->Presentation.Icon.LoadSynchronous()) return Icon;
+    }
+    return nullptr;
 }
 
 FText WrapStatusName(const FText& Name, int32 CharactersPerLine)
@@ -68,6 +82,8 @@ void UICCharacterStatusWidget::NativePreConstruct()
     if (IsDesignTime()) return;
     if (auto* Prototype = GetWidgetFromName(TEXT("StatusEffectPrototype")))
         Prototype->SetVisibility(ESlateVisibility::Collapsed);
+    if (auto* Sample = GetWidgetFromName(TEXT("DesignerStatusPreview")))
+        Sample->SetVisibility(ESlateVisibility::Collapsed);
     RefreshPresentation();
 }
 
@@ -231,7 +247,7 @@ void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& Stat
         for(const auto& Effect:State.Combat.Effects)
             if(Effect.bInfinite||Effect.ExpiresAtPlaySecond>Now)
                 if(const auto* Rule=Definitions->Find<FICStatusEffectRow>(Effect.EffectID,Lookup))
-                    Badges.Add({FName(*Effect.InstanceID.ToString()),Name(*Rule),Rule->Presentation.Icon.LoadSynchronous(),Effect.bHarmful,Effect.Stacks,Effect.bInfinite?-1.:Effect.ExpiresAtPlaySecond-Now});
+                    Badges.Add({FName(*Effect.InstanceID.ToString()),Name(*Rule),ResolveStatusSymbol(*Rule,*Definitions),Effect.bHarmful,Effect.Stacks,Effect.bInfinite?-1.:Effect.ExpiresAtPlaySecond-Now});
         for(const auto* Rule:ICPartyStatus::ActiveSynergies(World,Definitions))
             Badges.Add({Rule->ID,Name(*Rule)});
         if(const auto* Pet=World.Codex.CharacterPets.Find(State.CharacterId);Pet&&(World.Codex.Individuals.Contains(*Pet)))
@@ -264,12 +280,33 @@ void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& Stat
             auto* Icon=CastChecked<UImage>(Cell->GetWidgetFromName(TEXT("IMG_Icon")));
             Icon->SetBrush(Prototype->GetBrush());
             if(Badge.Icon)Icon->SetBrushFromTexture(Badge.Icon);
+            if (StatusEffectInkMaterial)
+            {
+                auto* Symbol = Cast<UTexture2D>(Icon->GetBrush().GetResourceObject());
+                if (Symbol)
+                {
+                    Icon->SetBrushFromMaterial(StatusEffectInkMaterial);
+                    if (auto* Ink = Icon->GetDynamicMaterial())
+                    {
+                        Ink->SetTextureParameterValue(TEXT("StatusSymbol"), Symbol);
+                        Ink->SetVectorParameterValue(TEXT("StatusInk"), Badge.Harmful ? DebuffIconInk : BuffIconInk);
+                    }
+                }
+            }
             EffectWidgets.Add(Badge.ID,Cell);
         }
         Cell->RemoveFromParent();
         AddBadge(Cell);
-        CastChecked<UBorder>(Cell->GetWidgetFromName(TEXT("Frame")))->SetBrushColor(
-            Badge.Harmful ? DebuffFrameTint : BuffFrameTint);
+        auto* Frame = CastChecked<UBorder>(Cell->GetWidgetFromName(TEXT("Frame")));
+        auto* Wash = Badge.Harmful ? StatusEffectDebuffWash.Get() : StatusEffectBuffWash.Get();
+        if (Wash && Frame->Background.GetResourceObject() != Wash)
+        {
+            FSlateBrush Paint;
+            Paint.SetResourceObject(Wash);
+            Paint.DrawAs = ESlateBrushDrawType::Image;
+            Frame->SetBrush(Paint);
+        }
+        Frame->SetBrushColor(Badge.Harmful ? DebuffFrameTint : BuffFrameTint);
         CastChecked<UTextBlock>(Cell->GetWidgetFromName(TEXT("TXT_Count")))->SetText(Badge.Stacks>1?FText::AsNumber(Badge.Stacks):FText::GetEmpty());
         Cell->SetToolTipText(Badge.Remaining>=0?FText::Format(NSLOCTEXT("ICStatus","EffectTime","{0} · {1}초"),Badge.Name,FText::AsNumber(FMath::CeilToInt(Badge.Remaining))):Badge.Name);
     }

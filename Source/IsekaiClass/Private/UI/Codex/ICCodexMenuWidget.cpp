@@ -604,7 +604,8 @@ void UICCodexMenuWidget::RefreshDetail()
                 for(const auto& Item:Reward->Items)
                     Entries.Add(FText::Format(FText::FromString(TEXT("       {0} × {1}")),
                         C->ItemName(Item.ItemID),FText::AsNumber(Item.Count)));
-                for(FName RecipeID:Reward->UnlockRecipeIDs)if(const auto* Recipe=D->Find<FICRecipeRow>(RecipeID,R))
+                for(FName RecipeID:Reward->UnlockRecipeIDs)if(const auto* Recipe=D->Find<FICRecipeRow>(RecipeID,R);
+                    Recipe&&!FICHouseBuildState::IsRetiredConstructionRecipe(*Recipe))
                     Entries.Add(FText::Format(FText::FromString(TEXT("       {0}")),
                         ICText::FormatText(TEXT("AtlasCodexTreasureRecipe"),C->DefinitionText(Recipe->NameKey,RecipeID))));
             }

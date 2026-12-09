@@ -25,6 +25,9 @@ namespace ICFirefightHUDLayout
 {
 namespace
 {
+constexpr float PlayerStatusScale = 1.5f;
+constexpr float PlayerEffectsWidth = 392.f;
+
 UWidgetTree* Source()
 {
     auto* Class = LoadClass<UUserWidget>(nullptr, TEXT("/Game/IsekaiClass/UI/SampleUI/FirefightUI/Blueprints/UserInterface/BP_Firefight_HUD.BP_Firefight_HUD_C"));
@@ -127,7 +130,8 @@ bool Status(UWidgetTree* Tree, bool Player, bool Alternate)
     auto* PortraitBox = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PortraitBox"));
     PortraitBox->SetContent(Portrait);
     At(Root, PortraitBox, Player ? FVector2D(18,1) : FVector2D(19,0), PortraitSize)->SetZOrder(1);
-    Art(TEXT("NameWash"), TEXT("StatusName"), Player ? FVector2D(0,126) : FVector2D(0,78),
+    Art(TEXT("NameWash"), Player ? TEXT("PlayerNameStarflower") : TEXT("StatusName"),
+        Player ? FVector2D(0,126) : FVector2D(0,78),
         Player ? FVector2D(219,94) : FVector2D(185,72), 3);
     auto* Name = Text(Tree, TEXT("TXT_Name"), Player ? 24 : 22);
     Name->SetJustification(ETextJustify::Center);
@@ -198,7 +202,17 @@ bool Status(UWidgetTree* Tree, bool Player, bool Alternate)
     auto* Effects = Tree->ConstructWidget<UWrapBox>(UWrapBox::StaticClass(), TEXT("StatusEffects"));
     Effects->SetInnerSlotPadding({3,2});
     EffectsPanel->SetContent(Effects);
-    At(Root, EffectsPanel, {RailX, Player ? 26.f : 0.f}, {CardSize.X-RailX-18,59})->SetZOrder(6);
+    if (Player)
+    {
+        Effects->SetOrientation(Orient_Horizontal);
+        Effects->SetExplicitWrapSize(true);
+        Effects->SetWrapSize(PlayerEffectsWidth);
+        At(Rail, EffectsPanel, {0,-32}, {PlayerEffectsWidth,28})->SetZOrder(6);
+    }
+    else
+    {
+        At(Root, EffectsPanel, {RailX,0}, {CardSize.X-RailX-18,59})->SetZOrder(6);
+    }
     auto* Overflow = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("StatusOverflow"));
     Overflow->SetBrush(FSlateRoundedBoxBrush(FLinearColor(.14f,.17f,.31f,.94f), 7.f));
     Overflow->SetPadding(FMargin(5,2));
@@ -234,7 +248,9 @@ bool PlaceStatusCards(UWidgetTree* Tree)
     }
     PlayerSlot->SetPosition({32,-24});
     PlayerSlot->SetSize(PlayerStatusSize);
-    CompanionSlot->SetPosition({32,-24-PlayerStatusSize.Y-12});
+    Player->SetRenderTransformPivot({0,1});
+    Player->SetRenderScale({PlayerStatusScale,PlayerStatusScale});
+    CompanionSlot->SetPosition({32,-24-PlayerStatusSize.Y*PlayerStatusScale+12});
     CompanionSlot->SetSize(CompanionStatusSize);
     return true;
 }
@@ -244,7 +260,8 @@ bool ConfigureMenuHint(UWidgetTree* Tree)
     auto* Hint = Tree ? Cast<UBorder>(Tree->FindWidget(TEXT("HUD_MenuHint"))) : nullptr;
     auto* Slot = Hint ? Cast<UCanvasPanelSlot>(Hint->Slot) : nullptr;
     if (!Slot) return false;
-    const auto Brush = WatercolorBrush(TEXT("MenuHintRounded"));
+    auto Brush = WatercolorBrush(TEXT("MenuHintWatercolor"));
+    if (!Brush.GetResourceObject()) Brush = WatercolorBrush(TEXT("MenuHintRounded"));
     if (!Brush.GetResourceObject()) return false;
 
     Hint->Modify();
@@ -272,8 +289,6 @@ bool QuickSlot(UWidgetTree* Tree)
     Frame->SetColorAndOpacity(FLinearColor(.73f,.76f,.89f,.92f));
     Frame->SetVisibility(ESlateVisibility::HitTestInvisible);At(Root,Frame,{0,0},{60,60});
     auto* Icon=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_ItemIcon"));
-    Icon->SetBrushFromMaterial(LoadObject<UMaterialInterface>(nullptr,
-        TEXT("/Game/IsekaiClass/UI/Materials/M_IC_HUDItemSilhouette.M_IC_HUDItemSilhouette")));
     Icon->SetVisibility(ESlateVisibility::Collapsed);auto* IconSlot=At(Root,Icon,{7,7},{46,46});IconSlot->SetZOrder(1);
     auto* Overlay=Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(),TEXT("BAR_ItemCooldown"));
     FProgressBarStyle Style;Style.BackgroundImage.DrawAs=ESlateBrushDrawType::NoDrawType;

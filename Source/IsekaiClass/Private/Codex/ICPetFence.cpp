@@ -46,7 +46,7 @@ FGuid AICPetFence::StarterRanchID()
 
 bool AICPetFence::IsBreedingFence(const FICHouseBuildState& House, FGuid ID)
 {
-    if (ID == StarterRanchID()) return true;
+    if (ID == StarterRanchID() || House.LegacyRanchFences.Contains(ID)) return true;
     const auto* Piece = House.Find(ID);
     return Piece && Piece->Kind == EICHousePiece::PetFence;
 }
@@ -323,11 +323,32 @@ void AICPetFence::SetFenceMesh(UStaticMesh* Mesh)
     }
 }
 
+FVector AICPetFence::GetInteractionPoint(const FVector& PlayerLocation) const
+{
+    if (PieceID != StarterRanchID()) return GetActorLocation();
+    const FTransform Transform = GetActorTransform();
+    const FVector Local = Transform.InverseTransformPosition(PlayerLocation);
+    const FVector Sides[] =
+    {
+        {0, FMath::Clamp(Local.Y, -RanchHalfWidth, RanchHalfWidth), 0},
+        {RanchDepth, FMath::Clamp(Local.Y, -RanchHalfWidth, RanchHalfWidth), 0},
+        {FMath::Clamp(Local.X, 0., RanchDepth), -RanchHalfWidth, 0},
+        {FMath::Clamp(Local.X, 0., RanchDepth), RanchHalfWidth, 0},
+    };
+    FVector Closest = Sides[0];
+    for (const FVector& Side : Sides)
+        if (FVector::DistSquared2D(Local, Side) < FVector::DistSquared2D(Local, Closest)) Closest = Side;
+    FVector Point = Transform.TransformPosition(Closest);
+    Point.Z = GroundHeight(Closest) + 70.;
+    return Point;
+}
+
 bool AICPetFence::CanUse(const AICPlayerController* Controller) const
 {
     return Controller && Controller->bCreated && Controller->Menu.IsEmpty() && PieceID.IsValid() &&
         !Controller->bInCombat && !Controller->bInDialogue && !Controller->bInEvent && Controller->GetPawn() &&
-        FVector::DistSquared(Controller->GetPawn()->GetActorLocation(), GetActorLocation()) <= FMath::Square(350.);
+        FVector::DistSquared(Controller->GetPawn()->GetActorLocation(),
+            GetInteractionPoint(Controller->GetPawn()->GetActorLocation())) <= FMath::Square(350.);
 }
 
 bool AICPetFence::TryInteract_Implementation(AICPlayerController* Controller)

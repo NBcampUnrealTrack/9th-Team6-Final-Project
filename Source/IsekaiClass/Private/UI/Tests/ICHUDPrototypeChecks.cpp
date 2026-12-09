@@ -374,7 +374,8 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
             TestEqual(TEXT("Slot count matches usable inventory quantity"), Card(Index)->Count, Count);
             TestEqual(TEXT("Slot shows its DT icon"), Card(Index)->Icon.Get(), Icons[Index]);
             auto* Image = CastChecked<UImage>(Card(Index)->GetWidgetFromName(TEXT("IMG_ItemIcon")));
-            TestTrue(TEXT("HUD converts inventory artwork to a white alpha silhouette"), Image->GetDynamicMaterial()!=nullptr);
+            TestEqual(TEXT("HUD shows the original item texture in color"), Image->GetBrush().GetResourceObject(),
+                static_cast<UObject*>(Icons[Index]));
             TestEqual(TEXT("Visible count follows inventory"), CastChecked<UTextBlock>(Card(Index)->GetWidgetFromName(TEXT("TXT_Count")))->GetText().ToString(), FText::AsNumber(Count).ToString());
             TestEqual(TEXT("Occupied slot is visible"), Card(Index)->GetVisibility(), ESlateVisibility::HitTestInvisible);
             const auto* KeyArt = Cast<UWidgetSwitcher>(Card(Index)->GetWidgetFromName(TEXT("QuickSlotKeyArt")));

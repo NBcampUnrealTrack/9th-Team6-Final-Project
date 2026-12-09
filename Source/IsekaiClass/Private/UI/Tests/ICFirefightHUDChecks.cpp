@@ -23,6 +23,7 @@
 #include "Components/HorizontalBox.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/SizeBox.h"
 #include "Blueprint/WidgetTree.h"
 #include "WidgetBlueprint.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
@@ -189,6 +190,10 @@ bool FICCompactHUDPlacementCheck::RunTest(const FString&)
     auto* Quest=HUD->WidgetTree->FindWidget(TEXT("HUD_QuestTracker"));
     auto* Slots=HUD->WidgetTree->FindWidget(TEXT("HUD_QuickSlots"));
     auto* MenuSlot=Menu?Cast<UCanvasPanelSlot>(Menu->Slot):nullptr;
+    const auto* MenuPaint = Cast<UBorder>(Menu);
+    TestEqual(TEXT("ESC uses the watercolor wash and key glyph"),
+        MenuPaint ? GetNameSafe(MenuPaint->Background.GetResourceObject()) : FString(),
+        FString(TEXT("T_IC_HUD_MenuHintWatercolor")));
     auto* QuestSlot=Quest?Cast<UCanvasPanelSlot>(Quest->Slot):nullptr;
     auto* SlotsSlot=Slots?Cast<UCanvasPanelSlot>(Slots->Slot):nullptr;
     if(!TestNotNull(TEXT("Menu hint canvas slot"),MenuSlot)||!TestNotNull(TEXT("Quest canvas slot"),QuestSlot)||
@@ -196,7 +201,31 @@ bool FICCompactHUDPlacementCheck::RunTest(const FString&)
     for(auto* Slot:{MenuSlot,QuestSlot,SlotsSlot})
         TestTrue(TEXT("Right-side widget is anchored to the upper-right"),Slot->GetAnchors().Minimum.Equals(FVector2D(1,0)));
     TestTrue(TEXT("Quest is below menu"),QuestSlot->GetPosition().Y>=MenuSlot->GetPosition().Y+MenuSlot->GetSize().Y);
-    TestTrue(TEXT("Quick slots start below quest"),SlotsSlot->GetPosition().Y>=QuestSlot->GetPosition().Y+QuestSlot->GetSize().Y);
+    TestTrue(TEXT("The initial quick-slot position clears the quest tracker"),
+        SlotsSlot->GetPosition().Y >= QuestSlot->GetPosition().Y + QuestSlot->GetSize().Y);
+    const auto* QuestBlueprint = Cast<UWidgetBlueprint>(Quest->GetClass()->ClassGeneratedBy);
+    if (TestNotNull(TEXT("Quest tracker blueprint"), QuestBlueprint))
+    {
+        const auto* Title = Cast<UBorder>(QuestBlueprint->WidgetTree->FindWidget(TEXT("QuestTitlePlate")));
+        const auto* TitleBox = Title ? Cast<USizeBox>(Title->GetContent()) : nullptr;
+        if (TestNotNull(TEXT("Quest title size box"), TitleBox))
+        {
+            const FMargin Padding = Title->GetPadding();
+            const float TitleHeight = TitleBox->GetHeightOverride() + Padding.Top + Padding.Bottom;
+            TestEqual(TEXT("Title keeps the original height"), TitleHeight, 132.f);
+            TestTrue(TEXT("Quick slots start below the title"),
+                SlotsSlot->GetPosition().Y >= QuestSlot->GetPosition().Y + TitleHeight);
+        }
+        for (const FName Name : {FName(TEXT("QuestText")), FName(TEXT("QuestAdditionalText"))})
+        {
+            const auto* Objective = Cast<UTextBlock>(QuestBlueprint->WidgetTree->FindWidget(Name));
+            if (TestNotNull(TEXT("Quest objective text"), Objective))
+            {
+                TestEqual(TEXT("Objectives use the rounded font"),
+                    GetNameSafe(Objective->GetFont().FontObject.Get()), FString(TEXT("FONT_IC_QuestObjectiveJua")));
+            }
+        }
+    }
     for(int32 Index=0;Index<4;++Index)
     {
         auto* Cell=Quick->WidgetTree->FindWidget(FName(*FString::Printf(TEXT("QuickSlot%d"),Index+1)));

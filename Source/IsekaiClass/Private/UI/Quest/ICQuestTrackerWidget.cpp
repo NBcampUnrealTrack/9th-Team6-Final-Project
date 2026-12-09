@@ -1,6 +1,7 @@
 #include "UI/Quest/ICQuestTrackerWidget.h"
 #include "UI/Framework/ICText.h"
 
+#include "Components/Border.h"
 #include "Components/TextBlock.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Data/Text/ICTextLibrary.h"
@@ -85,6 +86,20 @@ void UICQuestTrackerWidget::RefreshQuests()
         Lines.Add(FText::Format(NSLOCTEXT("ICQuest", "HUDMoreLines", "… 외 {0}개 항목"), FText::AsNumber(Hidden)));
     }
 
-    QuestText->SetText(FText::Join(FText::FromString(TEXT("\n")), Lines));
+    if (QuestAdditionalWash && QuestAdditionalText)
+    {
+        const bool bHasAdditionalLine = Lines.IsValidIndex(1);
+        QuestText->SetText(Lines.IsEmpty() ? FText::GetEmpty() : Lines[0]);
+        QuestAdditionalText->SetText(bHasAdditionalLine ? Lines[1] : FText::GetEmpty());
+        QuestAdditionalWash->SetVisibility(bHasAdditionalLine ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+    }
+    else
+    {
+        QuestText->SetText(FText::Join(FText::FromString(TEXT("\n")), Lines));
+    }
+    if (QuestTitlePlate)
+        QuestTitlePlate->SetVisibility(Title.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+    if (QuestObjectiveWash)
+        QuestObjectiveWash->SetVisibility(Lines.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
     SetVisibility(Title.IsEmpty() && Lines.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 }

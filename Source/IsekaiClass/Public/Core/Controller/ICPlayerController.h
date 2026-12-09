@@ -53,14 +53,10 @@ class ISEKAICLASS_API AICPlayerController : public APlayerController, public IIC
 {
     GENERATED_BODY()
 public:
-    class AICPlayerHouse* GetAvailablePlayerHouse() const;
     friend class UICPlayerLifeComponent;
     TWeakObjectPtr<UICChestPresentationComponent> ActiveChestPresentation;
     void CloseChestPresentation();
     friend class FICNPCInteractionCameraCheck;
-#if WITH_DEV_AUTOMATION_TESTS
-    friend struct FICHouseCameraTestAccess;
-#endif
     AICPlayerController();
     UPROPERTY(EditDefaultsOnly,BlueprintReadOnly,Category="IC|UI") TSubclassOf<UICSaveLoadWidget> SaveLoadWidgetClass;
     UPROPERTY(BlueprintAssignable,Category="IC|Session") FICSaveSessionChanged OnSaveSessionChanged;

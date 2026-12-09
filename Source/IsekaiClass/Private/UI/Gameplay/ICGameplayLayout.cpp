@@ -1,6 +1,5 @@
 #include "UI/Gameplay/ICGameplayLayout.h"
 #include "UI/Gameplay/ICFirefightHUDLayout.h"
-#include "UI/Gameplay/ICControlGuide.h"
 #include "UI/Gameplay/ICCharacterStatusWidget.h"
 #include "UI/Gameplay/ICGameMenuWidget.h"
 #include "UI/Gameplay/ICMovementCooldownWidget.h"
@@ -27,6 +26,7 @@
 #include "Components/OverlaySlot.h"
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
+#include "Components/SizeBoxSlot.h"
 #include "Components/ScaleBox.h"
 #include "Components/ScrollBox.h"
 #include "Components/GridPanel.h"
@@ -47,6 +47,11 @@ namespace
 {
 const FLinearColor Ink(.018f, .027f, .044f, .96f);
 const FLinearColor Paper(.9f, .92f, .95f);
+constexpr float QuestTitleHeight = 132.f;
+constexpr float QuestTrackerHeight = 204.f;
+constexpr float QuickSlotsWidth = 90.f;
+constexpr float QuestTrackerTop = 110.f;
+constexpr float QuickSlotsTop = QuestTrackerTop + QuestTrackerHeight + 12.f;
 
 UTextBlock* Label(UWidgetTree* Tree, FName Name, const FText& Text, int32 FontSize = 18)
 {
@@ -180,7 +185,7 @@ void CompanionGroup(UWidgetTree* Tree)
             auto* Wrapper = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),
                 FName(*FString::Printf(TEXT("CompanionSlot%d"), Slot)));
             Wrapper->SetContent(Widget);
-            Row(Stack, Wrapper, 6);
+            Row(Stack, Wrapper, Slot > 1 ? -19.f : 6.f);
         }
 }
 
@@ -433,8 +438,8 @@ void HUD(UWidgetTree* Tree)
     Add(TEXT("WBP_IC_CompanionGroup"), TEXT("HUD_Companions"), {0, 1}, {0, 1}, {32, -230}, {330, 300});
     if (auto* Companions = Tree->FindWidget(TEXT("HUD_Companions")))
         if (auto* Slot = Cast<UCanvasPanelSlot>(Companions->Slot)) Slot->SetAutoSize(true);
-    Add(TEXT("WBP_IC_QuestTracker"), TEXT("HUD_QuestTracker"), {1, 0}, {1, 0}, {-24, 110}, {490, 132});
-    Add(TEXT("WBP_IC_QuickSlots"), TEXT("HUD_QuickSlots"), {1, 0}, {1, 0}, {-24, 246}, {90, 260});
+    Add(TEXT("WBP_IC_QuestTracker"), TEXT("HUD_QuestTracker"), {1, 0}, {1, 0}, {-24, QuestTrackerTop}, {490, QuestTrackerHeight});
+    Add(TEXT("WBP_IC_QuickSlots"), TEXT("HUD_QuickSlots"), {1, 0}, {1, 0}, {-24, QuickSlotsTop}, {QuickSlotsWidth, 260});
     ICFirefightHUDLayout::Target(Tree, Canvas);
     Add(TEXT("WBP_IC_MovementCooldown"), TEXT("HUD_MovementCooldown"), {0, 0}, {.5f, .5f}, {0, 0},
         FVector2D(UICRadialCooldownBar::Diameter));
@@ -867,33 +872,78 @@ bool Build(UWidgetTree* Tree, FName Kind)
     }
     else if (Kind == TEXT("QuestTracker"))
     {
-        auto* Card = Frame(Tree, TEXT("QuestTrackerCard"), FMargin(62,25,50,15));
-        Card->SetBrush(ICFirefightHUDLayout::WatercolorBrush(TEXT("QuestSwash"), FBox2D({.021f,.174f},{.979f,.835f})));
-        Card->SetBrushColor(FLinearColor::White);
+        auto* Card = Frame(Tree, TEXT("QuestTrackerCard"), FMargin(0));
+        Card->SetBrush(FSlateNoResource());
         Tree->RootWidget = Card;
         auto* Content = Tree->ConstructWidget<UVerticalBox>();
         Card->SetContent(Content);
+        const auto* ObjectiveFont = LoadObject<UFont>(nullptr,
+            TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_QuestObjectiveJua.FONT_IC_QuestObjectiveJua"));
         const auto TextLine = [&](FName Name, int32 FontSize, bool bTitle)
         {
             auto* Line = Tree->ConstructWidget<UHorizontalBox>();
-            auto* Diamond = Label(Tree, NAME_None, FText::AsCultureInvariant(TEXT("◇")), FontSize);
-            Diamond->SetFont(ICFrontendLayout::StoryFont(FontSize, true));
-            Diamond->SetColorAndOpacity(FLinearColor(.98f,.85f,.60f));
-            Line->AddChildToHorizontalBox(Diamond)->SetPadding(FMargin(bTitle?0.f:11.f,0,11,0));
+            const int32 DiamondSize = bTitle ? FontSize : 19;
+            auto* Diamond = Label(Tree, NAME_None, FText::AsCultureInvariant(TEXT("◇")), DiamondSize);
+            Diamond->SetFont(ICFrontendLayout::StoryFont(DiamondSize, true));
+            Diamond->SetColorAndOpacity(bTitle ? FLinearColor(.98f,.85f,.60f) : FLinearColor::Black);
+            Line->AddChildToHorizontalBox(Diamond)->SetPadding(FMargin(0,0,11,0));
             auto* Text = Label(Tree, Name, FText::GetEmpty(), FontSize);
-            Text->SetFont(ICFrontendLayout::StoryFont(FontSize,bTitle));
-            Text->SetColorAndOpacity(FLinearColor(1,.97f,.91f));
-            Text->SetShadowColorAndOpacity(FLinearColor(.02f,.03f,.11f,.86f));
-            Text->SetShadowOffset({1,1});
+            auto Font = bTitle ? ICFrontendLayout::StoryFont(FontSize, true) : ICFrontendLayout::Font(FontSize, true);
+            if (!bTitle && ObjectiveFont)
+            {
+                Font.FontObject = ObjectiveFont;
+                Font.TypefaceFontName = TEXT("Regular");
+            }
+            Text->SetFont(Font);
+            Text->SetColorAndOpacity(bTitle ? FLinearColor(1,.97f,.91f) : FLinearColor::Black);
+            Text->SetShadowColorAndOpacity(bTitle ? FLinearColor(.02f,.03f,.11f,.86f) : FLinearColor::Transparent);
+            Text->SetShadowOffset(bTitle ? FVector2D(1,1) : FVector2D::ZeroVector);
             Text->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
-            Line->AddChildToHorizontalBox(Text)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-            Row(Content,Line,bTitle?5:0);
+            auto* TextSlot = Line->AddChildToHorizontalBox(Text);
+            TextSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+            return Line;
         };
-        TextLine(TEXT("QuestHeading"), 22, true);
-        auto* Rule = Frame(Tree, TEXT("QuestTrackerRule"), FMargin(0));
-        Rule->SetBrushColor(FLinearColor(.88f,.77f,.57f,.50f));
-        Row(Content, Size(Tree,Rule,1,1), 3);
-        TextLine(TEXT("QuestText"), 18, false);
+        const FMargin TitlePadding(62,25,50,15);
+        auto* Title = Frame(Tree, TEXT("QuestTitlePlate"), TitlePadding);
+        Title->SetBrush(ICFirefightHUDLayout::WatercolorBrush(TEXT("QuestSwash"), FBox2D({.021f,.174f},{.979f,.835f})));
+        Title->SetBrushColor(FLinearColor::White);
+        auto* HeadingBox = Tree->ConstructWidget<USizeBox>();
+        HeadingBox->SetHeightOverride(QuestTitleHeight - TitlePadding.Top - TitlePadding.Bottom);
+        auto* HeadingSlot = CastChecked<USizeBoxSlot>(HeadingBox->SetContent(TextLine(TEXT("QuestHeading"), 22, true)));
+        HeadingSlot->SetVerticalAlignment(VAlign_Top);
+        Title->SetContent(HeadingBox);
+        // Let the first objective sit over the feathered lower edge of the original title brush.
+        Row(Content, Title, -24);
+
+        const auto AddObjective = [&](FName RowName, FName LayersName, FName PaintName, FName TextName)
+        {
+            auto* Objective = Frame(Tree, RowName, FMargin(0));
+            Objective->SetBrush(FSlateNoResource());
+            auto* Layers = Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), LayersName);
+            Objective->SetContent(Layers);
+
+            auto* Paint = Tree->ConstructWidget<UImage>(UImage::StaticClass(), PaintName);
+            Paint->SetBrush(ICFirefightHUDLayout::WatercolorBrush(TEXT("QuestObjectiveWash"), FBox2D({0.f,.305f},{1.f,.695f})));
+            Paint->SetVisibility(ESlateVisibility::HitTestInvisible);
+            auto* PaintSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), FName(*(PaintName.ToString() + TEXT("Size"))));
+            PaintSize->SetWidthOverride(346.f);
+            PaintSize->SetHeightOverride(29.f);
+            PaintSize->SetContent(Paint);
+            auto* PaintSlot = Layers->AddChildToOverlay(PaintSize);
+            PaintSlot->SetPadding(FMargin(52,0,0,0));
+            PaintSlot->SetHorizontalAlignment(HAlign_Left);
+            PaintSlot->SetVerticalAlignment(VAlign_Center);
+
+            auto* TextSlot = Layers->AddChildToOverlay(TextLine(TextName, 16, false));
+            TextSlot->SetPadding(FMargin(8,3,6,3));
+            TextSlot->SetHorizontalAlignment(HAlign_Fill);
+            TextSlot->SetVerticalAlignment(VAlign_Center);
+            auto* Slot = Content->AddChildToVerticalBox(Objective);
+            Slot->SetPadding(FMargin(0,0,12,-4));
+            Slot->SetHorizontalAlignment(HAlign_Fill);
+        };
+        AddObjective(TEXT("QuestObjectiveWash"), TEXT("QuestObjectiveLayers"), TEXT("QuestObjectivePaint"), TEXT("QuestText"));
+        AddObjective(TEXT("QuestAdditionalWash"), TEXT("QuestAdditionalLayers"), TEXT("QuestAdditionalPaint"), TEXT("QuestAdditionalText"));
     }
     else if (Kind == TEXT("NPCDirectory")) return UICNPCDirectoryWidget::BuildLayout(Tree);
     else if (Kind == TEXT("GameMenu")) GameMenu(Tree);
@@ -904,6 +954,7 @@ bool Build(UWidgetTree* Tree, FName Kind)
 bool EnsureAdventureHUD(UWidgetTree* Tree)
 {
     auto* Canvas=Tree?Cast<UCanvasPanel>(Tree->FindWidget(TEXT("HUDCanvas"))):nullptr;if(!Canvas)return false;
+    if (auto* Guide = Tree->FindWidget(TEXT("HUD_ControlGuide"))) Tree->RemoveWidget(Guide);
     if(!Tree->FindWidget(TEXT("HUD_WatercolorBorder")))
     {
         auto* Border=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("HUD_WatercolorBorder"));
@@ -974,8 +1025,8 @@ bool EnsureAdventureHUD(UWidgetTree* Tree)
                 Slot->SetAutoSize(false);
             }
     };
-    PositionRight(TEXT("HUD_QuestTracker"), {-24, 110}, {490, 132});
-    PositionRight(TEXT("HUD_QuickSlots"), {-24, 246}, {90, 260});
+    PositionRight(TEXT("HUD_QuestTracker"), {-24, QuestTrackerTop}, {490, QuestTrackerHeight});
+    PositionRight(TEXT("HUD_QuickSlots"), {-24, QuickSlotsTop}, {QuickSlotsWidth, 260});
     ICFirefightHUDLayout::PlaceStatusCards(Tree);
     if (!Tree->FindWidget(TEXT("HUD_MenuHint")))
     {
@@ -1012,11 +1063,10 @@ bool EnsureAdventureHUD(UWidgetTree* Tree)
     }
     if(!Tree->FindWidget(TEXT("TXT_HouseBuildHint")))
         Place(Canvas, Label(Tree, TEXT("TXT_HouseBuildHint"), FText::GetEmpty(), 22), {.5f, .69f}, {.5f, .5f}, {0, 0}, {680, 50});
-    if(!Tree->FindWidget(TEXT("HUD_ControlGuide")))ICControlGuide::Build(Tree,Canvas);
     // Existing HUD instances are migrated in place; do not rebuild or remove
     // their runtime bindings when applying the selected legible typeface.
     for(const auto* Name:{TEXT("TXT_GameClock"),TEXT("TXT_Hint"),TEXT("TXT_Notice"),TEXT("TXT_HouseBuildHint"),
-        TEXT("TXT_BossName"),TEXT("TXT_BossHP"),TEXT("TXT_GuideTitle"),TEXT("TXT_GuideBody"),TEXT("TXT_GuideNext"),TEXT("TextBlock_49")})
+        TEXT("TXT_BossName"),TEXT("TXT_BossHP"),TEXT("TextBlock_49")})
         if(auto* Text=Cast<UTextBlock>(Tree->FindWidget(Name)))
         {
             Text->SetFont(ICFrontendLayout::StoryFont(Text->GetFont().Size,true));
