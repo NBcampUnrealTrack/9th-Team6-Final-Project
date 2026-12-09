@@ -269,6 +269,8 @@ private:
     TWeakObjectPtr<class AICCharacterBase> CombatTarget;
     TWeakObjectPtr<class AICCharacterBase> LastAttackedHUDTarget;
     double AttackedHUDTargetUntil = 0;
+    /** 보스전 중 HP 바를 계속 띄울 보스. 죽거나 귀환하거나 멀어질 때까지 유지한다. */
+    mutable TWeakObjectPtr<class AICEnemyBase> StickyHUDBoss;
     double TargetOccludedAt=-1;
     UFUNCTION() void CombatCacheChanged();
     void InitializeMainMenu();

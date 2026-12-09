@@ -28480,3 +28480,19 @@ SKL_MON_R01_BOSS_CHARGE.NAME,들판 돌진
 SKL_MON_R01_BOSS_CHARGE.DESCRIPTION,잠시 힘을 모은 뒤 바라보던 방향으로 곧게 돌진합니다.
 SKL_MON_R01_BOSS_SWEEP.NAME,초록 휩쓸기
 SKL_MON_R01_BOSS_SWEEP.DESCRIPTION,주변을 두 번 크게 휩쓸어 범위 피해를 줍니다.
+SKL_MON_R03_BOSS_BITE.NAME,포식 물기
+SKL_MON_R03_BOSS_BITE.DESCRIPTION,짧게 노려본 뒤 앞쪽을 크게 물어뜯습니다.
+SKL_MON_R03_BOSS_LUNGE.NAME,둑 넘기 돌진
+SKL_MON_R03_BOSS_LUNGE.DESCRIPTION,몸을 낮췄다가 곧게 달려든 뒤 이어서 물어뜯습니다.
+SKL_MON_R03_BOSS_TAIL.NAME,꼬리 휩쓸기
+SKL_MON_R03_BOSS_TAIL.DESCRIPTION,몸을 돌려 주변을 꼬리로 크게 후려칩니다.
+SKL_MON_R03_BOSS_QUAKE.NAME,둑 무너뜨리기
+SKL_MON_R03_BOSS_QUAKE.DESCRIPTION,체력이 절반 아래로 내려가면 땅을 세 번 내리쳐 넓은 범위에 충격을 줍니다.
+SKL_MON_R02_BOSS_VOLLEY.NAME,비명 탄막
+SKL_MON_R02_BOSS_VOLLEY.DESCRIPTION,비명과 함께 푸른 구체를 세 번 연달아 쏘아 보냅니다.
+SKL_MON_R02_BOSS_BREATH.NAME,푸른 숨결
+SKL_MON_R02_BOSS_BREATH.DESCRIPTION,숨을 크게 들이쉰 뒤 앞쪽 먼 거리까지 푸른 숨결을 뿜습니다.
+SKL_MON_R02_BOSS_SCREAM.NAME,찢어지는 비명
+SKL_MON_R02_BOSS_SCREAM.DESCRIPTION,가까이 다가온 상대를 향해 두 번 비명을 질러 주변을 밀어냅니다.
+SKL_MON_R02_BOSS_STORM.NAME,폐허의 비명 폭풍
+SKL_MON_R02_BOSS_STORM.DESCRIPTION,체력이 줄어들면 오래 숨을 모았다가 아주 넓은 범위를 휩쓰는 비명을 터뜨립니다.

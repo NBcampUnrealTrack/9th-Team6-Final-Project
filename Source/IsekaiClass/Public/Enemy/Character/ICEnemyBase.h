@@ -41,6 +41,8 @@ public:
     bool IsReturning() const { return bReturning; }
     FVector GetOrigin() const { return OriginTransform.GetLocation(); }
     void PlayHitReaction();
+    /** 피격 모션(보스는 큰 휘청임) 재생 중인지. 이 동안 보스 패턴은 멈춘다. */
+    bool IsHitStaggered() const;
     UFUNCTION(BlueprintPure,Category="IC|UI") virtual bool ShouldShowHealthBar() const;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="IC|UI") TObjectPtr<class UWidgetComponent> HealthBar;
 private:
@@ -56,6 +58,12 @@ private:
     FGuid PresentedAction;
     double HitAnimationUntil=0;
     double HealthBarHitUntil=-1;
+    double LastHitSoundAt=-1000.;
+    /** 지역 보스 HP 구간 이벤트(80% 그로기, 60% 광폭화, 30% 그로기) 중 다음 차례. */
+    int32 BossHPEventIndex=0;
+    /** 돌진 중 달리기 모션을 띄웠는지(이동이 끝나면 대기 모션으로 되돌린다). */
+    bool bSkillDashPresented=false;
+    void PlayBossHPEvent();
     UPROPERTY(Transient) TObjectPtr<class UAnimSequence> PresentedAnimation;
     void PresentAnimation(class UAnimSequence* Animation, bool Loop, float Rate=1);
 };

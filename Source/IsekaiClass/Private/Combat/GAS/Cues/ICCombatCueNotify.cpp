@@ -10,6 +10,29 @@
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
 
+namespace
+{
+    /** 피격음은 0.6초, 시전음은 0.18초 안에 같은 대상에게 같은 종류(시전/피격)의 소리가 겹쳐 울리지 않게 한다. 연타·다단히트 스킬의 소리 폭주 방지. */
+    bool ICAllowCombatSound(const AActor* Target,bool bImpact,double Now)
+    {
+        static TMap<TPair<uint32,bool>,double> LastPlayed;
+        if (LastPlayed.Num()>512) LastPlayed.Reset();
+        const TPair<uint32,bool> Key(Target->GetUniqueID(),bImpact);
+        if (const double* At=LastPlayed.Find(Key); At && Now>=*At && Now-*At<(bImpact?.6:.18)) return false;
+        LastPlayed.Add(Key,Now);
+        return true;
+    }
+    /** 광역기가 파티 여러 명을 동시에 때릴 때 같은 소리가 인원수만큼 겹쳐 울리지 않게, 같은 소리는 전체에서 짧게 한 번만. */
+    bool ICAllowSoundAsset(const USoundBase* Sound,bool bImpact,double Now)
+    {
+        static TMap<uint32,double> LastPlayed;
+        if (LastPlayed.Num()>256) LastPlayed.Reset();
+        if (const double* At=LastPlayed.Find(Sound->GetUniqueID()); At && Now>=*At && Now-*At<(bImpact?.6:.12)) return false;
+        LastPlayed.Add(Sound->GetUniqueID(),Now);
+        return true;
+    }
+}
+
 bool UICCombatCueNotify::OnExecute_Implementation(AActor* MyTarget, const FGameplayCueParameters& Parameters) const
 {
     const auto* Payload = Cast<UICCombatCuePayload>(Parameters.SourceObject.Get());
@@ -73,6 +96,7 @@ bool UICCombatCueNotify::OnExecute_Implementation(AActor* MyTarget, const FGamep
             }),Payload->Presentation.MaxVFXLifetimeSeconds,false);
         }
     }
-    if (auto* Audio = Sound.LoadSynchronous()) UGameplayStatics::PlaySoundAtLocation(MyTarget, Audio, Location);
+    if (auto* Audio = Sound.LoadSynchronous(); Audio && ICAllowCombatSound(MyTarget,Payload->bImpact,CueWorld->GetTimeSeconds()) && ICAllowSoundAsset(Audio,Payload->bImpact,CueWorld->GetTimeSeconds()))
+        UGameplayStatics::PlaySoundAtLocation(MyTarget, Audio, Location);
     return true;
 }

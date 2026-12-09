@@ -1,5 +1,6 @@
 #include "UI/Framework/ICUIRootWidget.h"
 #include "Components/Overlay.h"
+#include "Components/PanelWidget.h"
 #include "Components/OverlaySlot.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -22,8 +23,49 @@ void UICUIRootWidget::NativeOnInitialized()
 
 void UICUIRootWidget::SetHUDVisible(bool bVisible)
 {
-    if (HUDLayer)
-        HUDLayer->SetVisibility(bVisible ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+    if (!HUDLayer)
+        return;
+    // HUD를 숨겨도(Z 키) 보스 HP 바(HUD_BossBar)는 남긴다.
+    // 레이어는 켜 둔 채 보스 바가 없는 부분만 접고, 다시 켤 때 원래 표시 상태로 되돌린다.
+    // 보스 바 자체의 표시 여부는 전투 상태(ICGameplayTargetInfo)가 계속 정한다.
+    auto Hide = [this](UWidget* Part)
+    {
+        if (!Part || HiddenHUDParts.Contains(Part)) return;
+        HiddenHUDParts.Add(Part, Part->GetVisibility());
+        Part->SetVisibility(ESlateVisibility::Collapsed);
+        // 퀘스트 알림처럼 자기 표시 상태를 스스로 다시 켜는 위젯도 보이지 않게 투명도까지 0으로 둔다.
+        Part->SetRenderOpacity(0.f);
+    };
+    if (bVisible)
+    {
+        for (const auto& Entry : HiddenHUDParts)
+            if (UWidget* Part = Entry.Key.Get())
+            {
+                Part->SetRenderOpacity(1.f);
+                if (Part->GetVisibility() == ESlateVisibility::Collapsed)
+                    Part->SetVisibility(Entry.Value);
+            }
+        HiddenHUDParts.Reset();
+        HUDLayer->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+        return;
+    }
+    bool bHasBossBar = false;
+    for (UWidget* Child : HUDLayer->GetAllChildren())
+    {
+        auto* HUD = Cast<UUserWidget>(Child);
+        UWidget* BossBar = HUD ? HUD->GetWidgetFromName(TEXT("HUD_BossBar")) : nullptr;
+        auto* Root = HUD ? Cast<UPanelWidget>(HUD->GetRootWidget()) : nullptr;
+        if (!BossBar || !Root) { Hide(Child); continue; }
+        bHasBossBar = true;
+        for (UWidget* Part : Root->GetAllChildren())
+        {
+            bool bHoldsBossBar = false;
+            for (const UWidget* Walk = BossBar; Walk; Walk = Walk->GetParent())
+                if (Walk == Part) { bHoldsBossBar = true; break; }
+            if (!bHoldsBossBar) Hide(Part);
+        }
+    }
+    HUDLayer->SetVisibility(bHasBossBar ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 }
 
 void UICUIRootWidget::Mount(UUserWidget* Widget, int32 ZOrder)
