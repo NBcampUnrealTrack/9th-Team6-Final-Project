@@ -344,17 +344,18 @@ UFont* UICBlueprintMaintenanceLibrary::CreateFrontendFont(const FString& Regular
 #endif
 }
 
-UFont* UICBlueprintMaintenanceLibrary::CreateStoryFont(const FString& RegularFile,const FString& BoldFile)
-{
 #if WITH_EDITOR
-    const TCHAR* PackageName=TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_StoryPlex");
-    if(auto* Existing=LoadObject<UFont>(nullptr,TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_StoryPlex.FONT_IC_StoryPlex")))return Existing;
+static UFont* CreateCompositeStoryFont(const TCHAR* FontName, const FString& RegularFile, const FString& BoldFile)
+{
+    const FString PackageName = FString::Printf(TEXT("/Game/IsekaiClass/UI/Fonts/%s"), FontName);
+    const FString ObjectPath = PackageName + TEXT(".") + FontName;
+    if (auto* Existing = LoadObject<UFont>(nullptr, *ObjectPath)) return Existing;
     TArray<uint8> Regular, Bold;
     if(!FFileHelper::LoadFileToArray(Regular,*RegularFile)||!FFileHelper::LoadFileToArray(Bold,*BoldFile))return nullptr;
     auto* Existing=LoadObject<UFont>(nullptr,TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_UI.FONT_IC_UI"));
     if(!Existing)return nullptr;
-    auto* Package=CreatePackage(PackageName);
-    auto* Font=NewObject<UFont>(Package,TEXT("FONT_IC_StoryPlex"),RF_Public|RF_Standalone);
+    auto* Package = CreatePackage(*PackageName);
+    auto* Font = NewObject<UFont>(Package, FontName, RF_Public | RF_Standalone);
     Font->FontCacheType=EFontCacheType::Runtime;
     auto& Composite=Font->GetMutableInternalCompositeFont();
     for(int32 Index=0;Index<2;++Index)
@@ -385,6 +386,22 @@ UFont* UICBlueprintMaintenanceLibrary::CreateStoryFont(const FString& RegularFil
     Japanese.CharacterRanges.Add(FInt32Range::Inclusive(0x3400,0x9FFF));
     Japanese.CharacterRanges.Add(FInt32Range::Inclusive(0xFF00,0xFFEF));AddFallback(Japanese.Typeface);
     Composite.MakeDirty();Package->MarkPackageDirty();return Font;
+}
+#endif
+
+UFont* UICBlueprintMaintenanceLibrary::CreateStoryFont(const FString& RegularFile,const FString& BoldFile)
+{
+#if WITH_EDITOR
+    return CreateCompositeStoryFont(TEXT("FONT_IC_StoryPlex"), RegularFile, BoldFile);
+#else
+    return nullptr;
+#endif
+}
+
+UFont* UICBlueprintMaintenanceLibrary::CreateDialogueFont(const FString& RegularFile, const FString& BoldFile)
+{
+#if WITH_EDITOR
+    return CreateCompositeStoryFont(TEXT("FONT_IC_DialogueMyeongjo"), RegularFile, BoldFile);
 #else
     return nullptr;
 #endif

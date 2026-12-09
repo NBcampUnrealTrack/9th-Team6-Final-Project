@@ -44,6 +44,7 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool SaveExternalWorldActors(const TArray<AActor*>& Actors);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UFont* CreateFrontendFont(const FString& RegularFile,const FString& BoldFile);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UFont* CreateStoryFont(const FString& RegularFile,const FString& BoldFile);
+    UFUNCTION(BlueprintCallable, Category="IC|Editor") static UFont* CreateDialogueFont(const FString& RegularFile, const FString& BoldFile);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static int32 ApplyStoryFont(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool SetTitleLogo(UBlueprint* Blueprint,UTexture2D* Logo);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool SetTitleLogoMaterial(UBlueprint* Blueprint,UMaterialInterface* Material);

@@ -302,6 +302,24 @@ static void BuildNPCDialogue(UWidgetTree* Tree)
         Slot->SetOffsets(FMargin(0));
         return Slot;
     };
+    auto* Bloom = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("DialogueBloom"));
+    Bloom->SetBrushFromMaterial(LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/M_IC_DialogueEdgeBleed.M_IC_DialogueEdgeBleed")));
+    Bloom->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Bloom->SetRenderOpacity(.04f);
+    Place(Bloom, FAnchors(0, 0, 1, 1));
+
+    auto* NamePaint = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("DialogueNamePaint"));
+    FSlateBrush NamePaintArt;
+    NamePaintArt.DrawAs = ESlateBrushDrawType::Image;
+    NamePaintArt.SetResourceObject(LoadObject<UTexture2D>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_DialogueNamePaint.T_IC_DialogueNamePaint")));
+    NamePaintArt.SetUVRegion(FBox2D(FVector2D(0, .135), FVector2D(1, .885)));
+    NamePaint->SetBrush(NamePaintArt);
+    NamePaint->SetVisibility(ESlateVisibility::HitTestInvisible);
+    NamePaint->SetRenderOpacity(.89f);
+    Place(NamePaint, FAnchors(.244f, .665f, .756f, .884f));
+
     auto* Wash = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("DialogueWatercolor"));
     FSlateBrush Paint;
     Paint.DrawAs = ESlateBrushDrawType::Image;
@@ -311,10 +329,10 @@ static void BuildNPCDialogue(UWidgetTree* Tree)
     Wash->SetVisibility(ESlateVisibility::HitTestInvisible);
     Place(Wash, FAnchors(0, 0, 1, 1));
 
-    const auto AddLine = [&](FName Name, int32 Size, bool bBold, FAnchors Bounds)
+    const auto AddLine = [&](FName Name, const FSlateFontInfo& Typeface, FAnchors Bounds)
     {
-        auto* TextBlock = Label(Tree, Name, FText::GetEmpty(), Size);
-        TextBlock->SetFont(StoryFont(Size, bBold));
+        auto* TextBlock = Label(Tree, Name, FText::GetEmpty());
+        TextBlock->SetFont(Typeface);
         TextBlock->SetJustification(ETextJustify::Center);
         TextBlock->SetWrapTextAt(0);
         TextBlock->SetColorAndOpacity(FLinearColor(1.f, .96f, .91f));
@@ -322,25 +340,69 @@ static void BuildNPCDialogue(UWidgetTree* Tree)
         TextBlock->SetShadowOffset(FVector2D(0, 2));
         Place(TextBlock, Bounds);
     };
-    AddLine(TEXT("SpeakerText"), 25, true, FAnchors(.20f, .747f, .80f, .796f));
-    AddLine(TEXT("DialogueText"), 24, false, FAnchors(.16f, .827f, .84f, .966f));
+    auto* NameTypeface = LoadObject<UFont>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_DialogueMyeongjo.FONT_IC_DialogueMyeongjo"));
+    const FSlateFontInfo NameFont = NameTypeface ? FSlateFontInfo(NameTypeface, 35, TEXT("Bold")) : StoryFont(35, true);
+    AddLine(TEXT("SpeakerText"), NameFont, FAnchors(.20f, .736f, .80f, .796f));
+    AddLine(TEXT("DialogueText"), StoryFont(24), FAnchors(.16f, .827f, .84f, .966f));
 
-    auto* Affinity = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("DialogueAffinity"));
-    if (auto* Hearts = LoadClass<UUserWidget>(nullptr,
-        TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_AffinityHearts.WBP_IC_AffinityHearts_C")))
-    {
-        auto* Widget = Tree->ConstructWidget<UUserWidget>(Hearts, TEXT("AffinityHearts"));
-        Affinity->AddChildToHorizontalBox(Widget);
-    }
-    auto* HeartsSlot = Place(Affinity, FAnchors(.952f, .088f));
-    HeartsSlot->SetAutoSize(true);
-    HeartsSlot->SetAlignment(FVector2D(1, .5));
+    auto* AffinitySize = Tree->ConstructWidget<USizeBox>();
+    AffinitySize->SetWidthOverride(475);
+    AffinitySize->SetHeightOverride(103);
+    AffinitySize->SetVisibility(ESlateVisibility::HitTestInvisible);
+    auto* AffinitySlot = Place(AffinitySize, FAnchors(.965f, .119f));
+    AffinitySlot->SetAutoSize(true);
+    AffinitySlot->SetAlignment(FVector2D(1, .5));
+
+    auto* Affinity = Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("DialogueAffinity"));
+    AffinitySize->SetContent(Affinity);
+    auto* Ribbon = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("DialogueAffinityRibbon"));
+    FSlateBrush RibbonArt;
+    RibbonArt.DrawAs = ESlateBrushDrawType::Image;
+    RibbonArt.SetResourceObject(LoadObject<UTexture2D>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_DialogueAffinity.T_IC_DialogueAffinity")));
+    RibbonArt.SetUVRegion(FBox2D(FVector2D(.006, .105), FVector2D(.991, .82)));
+    Ribbon->SetBrush(RibbonArt);
+    Fill(Affinity, Ribbon);
+
+    auto* Meter = Tree->ConstructWidget<UHorizontalBox>();
+    auto* MeterSlot = Affinity->AddChildToOverlay(Meter);
+    MeterSlot->SetHorizontalAlignment(HAlign_Fill);
+    MeterSlot->SetVerticalAlignment(VAlign_Center);
+    MeterSlot->SetPadding(FMargin(134, 4, 47, 0));
+    auto* Caption = Label(Tree, TEXT("DialogueAffinityLabel"), Text(TEXT("NPC_Affinity")), 25);
+    Caption->SetFont(StoryFont(25, true));
+    Caption->SetAutoWrapText(false);
+    Caption->SetWrapTextAt(0);
+    Caption->SetColorAndOpacity(FLinearColor(1.f, .94f, .8f));
+    Caption->SetShadowColorAndOpacity(FLinearColor(.08f, .05f, .17f, .9f));
+    Caption->SetShadowOffset(FVector2D(0, 1));
+    auto* CaptionSlot = Meter->AddChildToHorizontalBox(Caption);
+    CaptionSlot->SetVerticalAlignment(VAlign_Center);
+    CaptionSlot->SetPadding(FMargin(0, 0, 16, 0));
+
+    auto* GaugeSize = Tree->ConstructWidget<USizeBox>();
+    GaugeSize->SetHeightOverride(17);
+    auto* GaugeSlot = Meter->AddChildToHorizontalBox(GaugeSize);
+    GaugeSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    GaugeSlot->SetVerticalAlignment(VAlign_Center);
+    auto* Gauge = Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("AffinityBar"));
+    FProgressBarStyle GaugeStyle;
+    const auto Track = FSlateRoundedBoxBrush(FLinearColor(.10f, .095f, .22f, .84f),
+        FLinearColor(.97f, .85f, .63f, .93f), 1.3f);
+    GaugeStyle.SetBackgroundImage(Track);
+    GaugeStyle.SetFillImage(FSlateRoundedBoxBrush(FLinearColor::FromSRGBColor(FColor(234, 161, 191))));
+    Gauge->SetWidgetStyle(GaugeStyle);
+    Gauge->SetBorderPadding(FVector2D(2, 2));
+    Gauge->SetBarFillType(EProgressBarFillType::LeftToRight);
+    Gauge->SetBarFillStyle(EProgressBarFillStyle::Mask);
+    GaugeSize->SetContent(Gauge);
 
     auto* Choices = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("DialogueActions"));
-    Choices->SetWidthOverride(250);
+    Choices->SetWidthOverride(404);
     auto* Entries = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Entries"));
     Choices->SetContent(Entries);
-    auto* ChoicesSlot = Place(Choices, FAnchors(.972f, .36f));
+    auto* ChoicesSlot = Place(Choices, FAnchors(.963f, .184f));
     ChoicesSlot->SetAutoSize(true);
     ChoicesSlot->SetAlignment(FVector2D(1, 0));
 }

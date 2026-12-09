@@ -1,6 +1,7 @@
 ﻿Key,SourceString
 AM,오전
 NPC_ShortGreeting,안녕하세요.
+NPC_Affinity,호감도
 SystemTrackGather,"채집"
 SystemTrackMine,"채광"
 SystemTrackLog,"벌목"
@@ -255,7 +256,7 @@ Menu_Confirm,확인
 Menu_Dead,쓰러졌습니다
 Menu_Exit,게임 종료
 Menu_Pause,일시 정지
-NPC_EndTalk,대화종료
+NPC_EndTalk,대화 종료
 NPC_AdvanceDialogue,계속
 NPC_Gift,선물하기
 NPC_Talk,대화하기

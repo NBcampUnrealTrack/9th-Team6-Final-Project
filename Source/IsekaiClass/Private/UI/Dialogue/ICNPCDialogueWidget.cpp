@@ -8,7 +8,6 @@
 #include "UI/Life/ICLifeWidgets.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "Engine/LocalPlayer.h"
-#include "UI/Dialogue/ICAffinityHeartsWidget.h"
 #include "NPC/Character/ICNPCBase.h"
 #include "Life/Gacha/ICGachaMachine.h"
 #include "Life/World/ICPlayerHouse.h"
@@ -19,12 +18,16 @@
 #include "Quest/ICQuestSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/Image.h"
+#include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Engine/GameInstance.h"
 #include "EngineUtils.h"
 #include "InputCoreTypes.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "LevelSequence.h"
 #include "LevelSequenceActor.h"
 #include "LevelSequencePlayer.h"
@@ -54,6 +57,14 @@ void UICNPCDialogueWidget::NativeConstruct()
 {
     Super::NativeConstruct();
     SetIsFocusable(true);
+    BloomElapsed = 0.f;
+    DialogueBloomMaterial = DialogueBloom ? DialogueBloom->GetDynamicMaterial() : nullptr;
+    if (DialogueBloom)
+    {
+        DialogueBloom->SetRenderOpacity(DialogueBloomMaterial ? .04f : 0.f);
+        if (DialogueBloomMaterial)
+            DialogueBloomMaterial->SetScalarParameterValue(TEXT("Spread"), .70f);
+    }
     BoundState = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>() : nullptr;
     if (BoundState)
     {
@@ -283,7 +294,8 @@ void UICNPCDialogueWidget::RefreshAffinity()
 {
     auto* State = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>() : nullptr;
     const auto* Character = State && IsValid(NPC) ? State->GetStoredCharacter(NPC->GetNPCDefinition().ID) : nullptr;
-    if (AffinityHearts) AffinityHearts->SetAffinity(Character ? Character->Affinity : 0);
+    if (AffinityBar)
+        AffinityBar->SetPercent(FMath::Clamp((Character ? Character->Affinity : 0) / 500.f, 0.f, 1.f));
     if (bShowingInteractionOptions && !bUpdatingOptions && IsValid(NPC)
         && (bRecruitEntryShown != NPC->CanRecruit() || bDismissEntryShown != NPC->CanDismiss()))
         ShowInteractionOptions();
@@ -294,10 +306,12 @@ void UICNPCDialogueWidget::AddEntry(FName EntryID, const FText& Label, bool IsEn
     if (!EntryWidgetClass) return;
     UICDialogueEntryWidget* Entry = CreateWidget<UICDialogueEntryWidget>(GetOwningPlayer(), EntryWidgetClass);
     if (!Entry) return;
-    Entry->SetEntry(EntryID, Label, IsEnabled);
+    Entry->SetEntry(EntryID, Label, IsEnabled, bShowingInteractionOptions);
     Entry->OnEntryPressed.AddUniqueDynamic(this, &ThisClass::HandleEntry);
     Entry->OnEntryFocused.AddUniqueDynamic(this, &ThisClass::HandleEntryFocused);
-    Entries->AddChildToVerticalBox(Entry);
+    auto* EntrySlot = Entries->AddChildToVerticalBox(Entry);
+    if (bShowingInteractionOptions && EntryID == DialogueGiftEntry)
+        EntrySlot->SetPadding(FMargin(0, 0, 0, -18));
     if(!SelectedEntry.IsValid()&&Entry->CanSelectEntry())SelectEntry(Entry);
 }
 
@@ -306,6 +320,13 @@ void UICNPCDialogueWidget::PositionEntries(bool bBottomAction)
     auto* Actions = Cast<USizeBox>(GetWidgetFromName(TEXT("DialogueActions")));
     auto* Placement = Actions ? Cast<UCanvasPanelSlot>(Actions->Slot) : nullptr;
     if (!Placement) return;
+    if (bShowingInteractionOptions)
+    {
+        Actions->SetWidthOverride(404);
+        Placement->SetAnchors(FAnchors(.963f, .184f));
+        Placement->SetAlignment(FVector2D(1, 0));
+        return;
+    }
     Actions->SetWidthOverride(bBottomAction ? 148 : 250);
     Placement->SetAnchors(FAnchors(.972f, bBottomAction ? .967f : .36f));
     Placement->SetAlignment(FVector2D(1, bBottomAction ? 1 : 0));
@@ -353,12 +374,12 @@ void UICNPCDialogueWidget::ClearEntries()
     }
 }
 
-void UICNPCDialogueWidget::SelectEntry(UICDialogueEntryWidget* Entry,bool RequestFocus)
+void UICNPCDialogueWidget::SelectEntry(UICDialogueEntryWidget* Entry, bool RequestFocus, bool bUserNavigated)
 {
     if(!Entry||Entry->GetParent()!=Entries||!Entry->CanSelectEntry())return;
     SelectedEntry=Entry;
     for(auto* Child:Entries->GetAllChildren())
-        if(auto* Option=Cast<UICDialogueEntryWidget>(Child))Option->SetSelected(Option==Entry);
+        if(auto* Option=Cast<UICDialogueEntryWidget>(Child))Option->SetSelected(Option==Entry, bUserNavigated);
     bEntryFocusPending=RequestFocus;
 }
 
@@ -377,12 +398,24 @@ void UICNPCDialogueWidget::MoveSelection(int32 Direction)
     if(Options.IsEmpty())return;
     const int32 Current=Options.IndexOfByKey(SelectedEntry.Get());
     const int32 Next=Current==INDEX_NONE?0:(Current+Direction+Options.Num())%Options.Num();
-    SelectEntry(Options[Next]);
+    SelectEntry(Options[Next], /*RequestFocus=*/true, /*bUserNavigated=*/true);
 }
 
 void UICNPCDialogueWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
 {
     Super::NativeTick(Geometry,DeltaSeconds);
+    if (DialogueBloomMaterial && !bCinematicPending)
+    {
+        constexpr float SpreadInSeconds = 1.2f;
+        constexpr float DriftPeriodSeconds = 6.5f;
+        BloomElapsed += DeltaSeconds;
+        const float Progress = FMath::Clamp(BloomElapsed / SpreadInSeconds, 0.f, 1.f);
+        const float Spread = FMath::InterpEaseOut(.70f, 1.f, Progress, 2.f);
+        const float DriftTime = FMath::Max(0.f, BloomElapsed - SpreadInSeconds);
+        const float Drift = .045f * FMath::Sin(DriftTime * UE_TWO_PI / DriftPeriodSeconds);
+        DialogueBloomMaterial->SetScalarParameterValue(TEXT("Spread"), Spread + Drift);
+        DialogueBloom->SetRenderOpacity(FMath::Lerp(.04f, .20f, Progress));
+    }
     if(GiftPicker||StoryTextScreen)return;
     // New choices join Slate after they are built. Focus them once their path exists.
     if(bEntryFocusPending&&SelectedEntry.IsValid())

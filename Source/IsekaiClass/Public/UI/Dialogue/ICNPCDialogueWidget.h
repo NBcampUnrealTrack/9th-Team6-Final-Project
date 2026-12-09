@@ -11,7 +11,9 @@ class UICDialogueEntryWidget;
 class UStringTable;
 class UTextBlock;
 class UVerticalBox;
-class UICAffinityHeartsWidget;
+class UImage;
+class UProgressBar;
+class UMaterialInstanceDynamic;
 class UICWorldStateSubsystem;
 class UICNPCGiftWidget;
 class UICFacialAnimationComponent;
@@ -42,7 +44,13 @@ private:
     TObjectPtr<UTextBlock> SpeakerText;
 
     UPROPERTY(meta=(BindWidgetOptional))
-    TObjectPtr<UICAffinityHeartsWidget> AffinityHearts;
+    TObjectPtr<UProgressBar> AffinityBar;
+
+    UPROPERTY(meta=(BindWidgetOptional))
+    TObjectPtr<UImage> DialogueBloom;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> DialogueBloomMaterial;
 
     UPROPERTY(Transient)
     TObjectPtr<UICWorldStateSubsystem> BoundState;
@@ -89,6 +97,7 @@ private:
     bool bDismissEntryShown = false;
     bool bUpdatingOptions = false;
     bool bEntryFocusPending = false;
+    float BloomElapsed = 0.f;
     TWeakObjectPtr<UICDialogueEntryWidget> SelectedEntry;
     TArray<TWeakObjectPtr<UICFacialAnimationComponent>> DialogueFaces;
     FTSTicker::FDelegateHandle DialogueFaceTicker;
@@ -121,7 +130,7 @@ private:
     void AddEntry(FName EntryID, const FText& Label, bool IsEnabled = true);
     void PositionEntries(bool bBottomAction);
     void ClearEntries();
-    void SelectEntry(UICDialogueEntryWidget* Entry, bool RequestFocus = true);
+    void SelectEntry(UICDialogueEntryWidget* Entry, bool RequestFocus = true, bool bUserNavigated = false);
     void MoveSelection(int32 Direction);
     void CloseDialogue();
     void CompleteDialogue(bool IsTerminalChoice = false);

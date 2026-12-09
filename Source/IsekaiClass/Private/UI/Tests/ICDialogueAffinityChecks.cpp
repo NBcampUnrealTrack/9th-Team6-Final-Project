@@ -1,6 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
-#include "UI/Dialogue/ICAffinityHeartsWidget.h"
 #include "UI/Dialogue/ICNPCDialogueWidget.h"
 #include "UI/Dialogue/ICDialogueEntryWidget.h"
 #include "UI/Gameplay/ICCompanionGroupWidget.h"
@@ -10,8 +9,9 @@
 #include "NPC/Character/ICNPCBase.h"
 #include "AI/ICAIController.h"
 #include "World/State/ICWorldStateSubsystem.h"
-#include "Components/HorizontalBox.h"
 #include "Components/ProgressBar.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/VerticalBox.h"
@@ -26,6 +26,7 @@
 #include "Engine/World.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Slate/WidgetRenderer.h"
+#include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Styling/CoreStyle.h"
 #include "RenderingThread.h"
@@ -56,35 +57,22 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
     FString Error;
     PC->SetPlayer(GI->CreateLocalPlayer(0, Error, false));
     auto* Dialogue = CreateWidget<UICNPCDialogueWidget>(PC, Class);
-    auto* Hearts = Dialogue ? Cast<UICAffinityHeartsWidget>(Dialogue->GetWidgetFromName(TEXT("AffinityHearts"))) : nullptr;
+    auto* Bar = Dialogue ? Cast<UProgressBar>(Dialogue->GetWidgetFromName(TEXT("AffinityBar"))) : nullptr;
     auto* State = GI->GetSubsystem<UICWorldStateSubsystem>();
     auto* Definitions = GI->GetSubsystem<UICDefinitionSubsystem>();
     auto* OriginalCatalog = GetDefault<UICDefinitionSettings>()->Catalog.LoadSynchronous();
     AICNPCBase* Actors[3] = {nullptr, nullptr, nullptr};
-    if (TestNotNull(TEXT("Dialogue embeds the reusable hearts WBP"), Hearts))
+    if (TestNotNull(TEXT("Dialogue embeds the horizontal affinity gauge"), Bar))
     {
-        auto* Affinity = Cast<UHorizontalBox>(Dialogue->GetWidgetFromName(TEXT("DialogueAffinity")));
-        TestTrue(TEXT("Hearts sit in the dialogue's affinity group"), Affinity && Affinity->GetChildAt(0) == Hearts);
-        auto* Outline = LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/SampleUI/MorpheusGUI/textures/Icons/512/t_HeartOutline_512.t_HeartOutline_512"));
-        auto* Filled = LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/SampleUI/MorpheusGUI/textures/Icons/512/t_Heart_512.t_Heart_512"));
-        TestNotNull(TEXT("Requested outline texture exists"), Outline);
-        TestNotNull(TEXT("Requested filled texture exists"), Filled);
-        UProgressBar* Bars[5];
-        for (int32 Index = 0; Index < 5; ++Index)
-        {
-            Bars[Index] = CastChecked<UProgressBar>(Hearts->GetWidgetFromName(FName(*FString::Printf(TEXT("AffinityHeart%d"), Index + 1))));
-            TestEqual(TEXT("Every heart has the requested outline"), Bars[Index]->GetWidgetStyle().BackgroundImage.GetResourceObject(), static_cast<UObject*>(Outline));
-            TestEqual(TEXT("Every heart fills with the requested solid texture"), Bars[Index]->GetWidgetStyle().FillImage.GetResourceObject(), static_cast<UObject*>(Filled));
-            TestEqual(TEXT("Partial filling clips the icon without stretching it"), Bars[Index]->GetBarFillStyle(), EProgressBarFillStyle::Mask);
-        }
+        TestNotNull(TEXT("The gauge has an original-style watercolor ribbon"), Dialogue->GetWidgetFromName(TEXT("DialogueAffinityRibbon")));
+        TestEqual(TEXT("The fill advances from the left"), Bar->GetBarFillType(), EProgressBarFillType::LeftToRight);
+        TestEqual(TEXT("Partial filling clips the ribbon gauge without stretching it"), Bar->GetBarFillStyle(), EProgressBarFillStyle::Mask);
         auto Check = [&](int32 Value)
         {
-            TestEqual(TEXT("Hearts reflect the selected NPC affinity"), Hearts->Affinity, Value);
-            for (int32 Index = 0; Index < 5; ++Index)
-                TestEqual(TEXT("Each heart fills for its own 100-point range"), Bars[Index]->GetPercent(), FMath::Clamp(Value / 100.f - Index, 0.f, 1.f));
+            TestEqual(TEXT("Affinity bar reflects the selected NPC's 0–500 range"),
+                Bar->GetPercent(), FMath::Clamp(Value / 500.f, 0.f, 1.f));
         };
-        Hearts->SetAffinity(-10); Check(0);
-        Hearts->SetAffinity(900); Check(500);
+        Check(0);
         // Minimal transient NPC definitions avoid loading character meshes or changing the project's DT.
         FString NameKeys[2];
         FICNPCRow RecruitDefinition;
@@ -118,7 +106,7 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
         Definitions->ConfigureCatalog(Catalog);
         FActorSpawnParameters Spawn;
         Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-        auto* InteractionPawn=World->SpawnActor<ACharacter>(FVector(0,0,96),FRotator::ZeroRotator,Spawn);
+        auto* InteractionPawn=World->SpawnActor<ACharacter>(FVector(-150,0,96),FRotator::ZeroRotator,Spawn);
         PC->SetPawn(InteractionPawn); // F interaction requires an actual nearby player pawn.
         for (int32 Index = 0; Index < 2; ++Index)
         {
@@ -135,7 +123,7 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
         auto Capture = [&](int32 Value)
         {
             if (!FParse::Param(FCommandLine::Get(), TEXT("ICCaptureDialogueAffinity"))) return;
-            const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("NPCDialogueHearts"));
+            const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("NPCDialogueAffinity"));
             IFileManager::Get().MakeDirectory(*Folder, true);
             const auto Surface = SNew(SBorder).Padding(0).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
                 .BorderBackgroundColor(FLinearColor(.055f, .075f, .1f))[Slate];
@@ -157,17 +145,17 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
         };
         TestTrue(TEXT("Set actual NPC affinity to 300"), State->SetAffinity(IDs[0], 300));
         TestTrue(TEXT("NPC supports the F interaction path"), Actors[0]->TryInteract(PC));
+        const FVector TowardPlayer = (InteractionPawn->GetActorLocation() - Actors[0]->GetActorLocation()).GetSafeNormal2D();
+        TestTrue(TEXT("A resident facing away turns toward the player before the dialogue shot"),
+            FVector::DotProduct(Actors[0]->GetActorForwardVector(), TowardPlayer) > .99);
         Dialogue->OpenForNPC(Actors[0]);
         Check(300);
         Capture(300);
-        TestEqual(TEXT("300 fills exactly three hearts"), Bars[2]->GetPercent(), 1.f);
-        TestEqual(TEXT("Fourth heart stays empty at 300"), Bars[3]->GetPercent(), 0.f);
         const auto FirstName = CastChecked<UTextBlock>(Dialogue->GetWidgetFromName(TEXT("SpeakerText")))->GetText().ToString();
         TestFalse(TEXT("NPC name remains visible"), FirstName.IsEmpty());
         TestTrue(TEXT("Changing affinity during conversation succeeds"), State->SetAffinity(IDs[0], 350));
         Check(350);
         Capture(350);
-        TestEqual(TEXT("350 fills half of the fourth heart"), Bars[3]->GetPercent(), .5f);
         TestTrue(TEXT("A different NPC changes affinity"), State->SetAffinity(IDs[1], 500));
         Check(350);
         Dialogue->OpenForNPC(Actors[1]);
@@ -206,8 +194,48 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
         TestFalse(TEXT("Low affinity is rejected by the recruitment API"), Actors[2]->TryRecruit(PC));
         TestTrue(TEXT("Affinity reaches the recruitment threshold"), State->SetAffinity(Recruit.CharacterId, 300));
         TestTrue(TEXT("Recruit appears first immediately at 300"), IsRecruitFirst());
-        TestEqual(TEXT("Gift follows the available recruit action"),CastChecked<UICDialogueEntryWidget>(Entries->GetChildAt(1))->GetEntryText().ToString(),FString(TEXT("선물하기")));
-        TestEqual(TEXT("End dialogue is last"),CastChecked<UICDialogueEntryWidget>(Entries->GetChildAt(2))->GetEntryText().ToString(),FString(TEXT("대화종료")));
+        auto* GiftEntry = CastChecked<UICDialogueEntryWidget>(Entries->GetChildAt(1));
+        TestEqual(TEXT("Gift follows the available recruit action"), GiftEntry->GetEntryText().ToString(), FString(TEXT("선물하기")));
+        auto* EndEntry = CastChecked<UICDialogueEntryWidget>(Entries->GetChildAt(2));
+        TestEqual(TEXT("End dialogue is last"), EndEntry->GetEntryText().ToString(), FString(TEXT("대화 종료")));
+        const FPointerEvent StillMouse(0, FVector2D::ZeroVector, FVector2D::ZeroVector, TSet<FKey>{},
+            EKeys::Invalid, 0, FModifierKeysState());
+        const FPointerEvent MovingMouse(0, FVector2D(5, 0), FVector2D::ZeroVector, TSet<FKey>{},
+            EKeys::Invalid, 0, FModifierKeysState());
+        for (auto* Entry : {GiftEntry, EndEntry})
+        {
+            auto* Button = CastChecked<UButton>(Entry->GetWidgetFromName(TEXT("EntryButton")));
+            auto* Label = CastChecked<UTextBlock>(Entry->GetWidgetFromName(TEXT("EntryLabel")));
+            const FButtonStyle& Style = Button->GetStyle();
+            TestTrue(TEXT("The ribbon caption is larger and sits closer to its pictogram"),
+                Label->GetFont().Size >= 27.f && Style.NormalPadding.Left - Style.NormalPadding.Right < 88.f);
+            const FLinearColor NormalTint = Button->GetBackgroundColor();
+            const FLinearColor NormalText = Label->GetColorAndOpacity().GetSpecifiedColor();
+            const auto SlateEntry = Entry->TakeWidget();
+            const auto SlateButton = StaticCastSharedRef<SButton>(Button->TakeWidget());
+            Entry->SetSelected(true);
+            SlateButton->OnMouseEnter(FGeometry(), StillMouse);
+            SlateEntry->OnMouseMove(FGeometry(), StillMouse);
+            TestTrue(TEXT("Initial focus and a stationary cursor keep the normal ribbon colors"),
+                Button->GetBackgroundColor() == NormalTint
+                && Label->GetColorAndOpacity().GetSpecifiedColor() == NormalText);
+            Entry->SetSelected(false);
+            SlateEntry->OnMouseMove(FGeometry(), MovingMouse);
+            TestTrue(TEXT("Moving the mouse over the ribbon darkens the art and turns the label white"),
+                Button->GetBackgroundColor().GetLuminance() < NormalTint.GetLuminance()
+                && Label->GetColorAndOpacity().GetSpecifiedColor() == FLinearColor::White);
+            TestFalse(TEXT("Mouse hover leaves the keyboard selection alone"), Entry->bSelected);
+            SlateButton->OnMouseLeave(MovingMouse);
+            TestTrue(TEXT("Leaving the ribbon restores its original background and label colors"),
+                Button->GetBackgroundColor() == NormalTint
+                && Label->GetColorAndOpacity().GetSpecifiedColor() == NormalText);
+        }
+        auto* Actions = Cast<USizeBox>(Dialogue->GetWidgetFromName(TEXT("DialogueActions")));
+        auto* ActionsSlot = Actions ? Cast<UCanvasPanelSlot>(Actions->Slot) : nullptr;
+        auto* EndSize = Cast<USizeBox>(EndEntry->GetRootWidget());
+        TestTrue(TEXT("Interaction ribbons sit below the top-right affinity bar"),
+            ActionsSlot && FMath::IsWithin<double>(ActionsSlot->GetAnchors().Minimum.Y, .16, .23));
+        TestTrue(TEXT("End dialogue uses the taller watercolor ribbon"), EndSize && EndSize->GetMinDesiredHeight() >= 110.f);
         auto EntryAt=[&](int32 Index){return CastChecked<UICDialogueEntryWidget>(Entries->GetChildAt(Index));};
         TestTrue(TEXT("New NPC choices automatically select the first entry"),EntryAt(0)->bSelected);
         const auto BeforeRepeat=CastChecked<UTextBlock>(Dialogue->GetWidgetFromName(TEXT("DialogueText")))->GetText();
