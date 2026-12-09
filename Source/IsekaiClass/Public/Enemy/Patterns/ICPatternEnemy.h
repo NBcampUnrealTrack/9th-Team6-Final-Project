@@ -58,6 +58,8 @@ public:
     AICCharacterBase* GetCommittedTarget() const { return CommittedTarget.Get(); }
     bool IsOutsidePatternLeash(const FVector& Location) const;
     double GetPatternChaseLimit() const;
+    virtual double GetAIChaseLimitCm() const override { return GetPatternChaseLimit(); }
+    virtual bool IsOutsideAILeash(const FVector& Location) const override { return IsOutsidePatternLeash(Location); }
 private:
     UPROPERTY(Transient) TObjectPtr<class UBehaviorTree> LocalBehavior;
     bool bProfileLoaded = false;

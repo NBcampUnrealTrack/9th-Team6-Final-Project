@@ -10,7 +10,9 @@
 #include "Combat/GAS/Effects/ICGameplayEffects.h"
 #include "Combat/GAS/ICGameplayTags.h"
 #include "Character/Base/ICCharacterBase.h"
+#include "AI/ICAIController.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Data/Rows/Combat/ICMonsterRows.h"
 #include "Debug/ICLog.h"
 #include "Enemy/Character/ICEnemyBase.h"
 #include "Core/Controller/ICPlayerController.h"
@@ -35,6 +37,23 @@ bool UICAbilitySystemComponent::ApplyDamage(const FICAttackCapture& Attack, UICA
         if(auto* Enemy=Cast<AICEnemyBase>(Source->GetAvatarActor()))UICAtlasAchievementLibrary::BeginEncounter(this,Enemy->GetSpawnKey());
     }
     IC_TRACE_FUNCTION(); if(!IsAlive()||HasMatchingGameplayTag(ICTags::Invulnerable)||HasMatchingGameplayTag(ICTags::Returning))return false;
+    if (auto* Enemy = Cast<AICEnemyBase>(GetAvatarActor()); Enemy && Source && Source->GetAvatarActor())
+    {
+        if (auto* Attacker = Cast<AICCharacterBase>(Source->GetAvatarActor()); Attacker && Enemy->IsHostileTo(Attacker))
+        {
+            const FICMonsterRow& Definition = Enemy->GetMonsterDefinition();
+            const double Distance = FVector::Distance(Enemy->GetActorLocation(), Attacker->GetActorLocation());
+            if (Distance > Definition.GetMaximumHitDistanceCm())
+            {
+                if (auto* AI = Cast<AICAIController>(Enemy->GetController()))
+                    AI->NotifyMonsterAttacked(Attacker, false);
+                UE_LOG(LogICCore, Log,
+                    TEXT("[Combat.OutOfRangeHit] Monster=%s Attacker=%s DistanceCm=%.1f MaximumCm=%.1f AppliedDamage=0"),
+                    *GetNameSafe(Enemy), *GetNameSafe(Attacker), Distance, Definition.GetMaximumHitDistanceCm());
+                return false;
+            }
+        }
+    }
     if(AutoDodge&&FMath::FRand()<Stat(EICStat::AutoDodgeChance))return false;
     FICDefinitionResult R;FICCombatSettingsRow Defaults;const auto* Rules=Definitions()?Definitions()->Find<FICCombatSettingsRow>(TEXT("CFG_COMBAT_001"),R):nullptr;if(!Rules)Rules=&Defaults;
     double Guard=1;
@@ -65,7 +84,13 @@ bool UICAbilitySystemComponent::ApplyDamage(const FICAttackCapture& Attack, UICA
             if(auto* SourcePawn=Cast<APawn>(Source->GetAvatarActor()))
                 if(auto* PC=Cast<AICPlayerController>(SourcePawn->GetController()))
                     PC->NotifyPlayerHitEnemy(Cast<AICCharacterBase>(GetAvatarActor()));
-        if(auto* Enemy=Cast<AICEnemyBase>(GetAvatarActor()))Enemy->PlayHitReaction();
+        if(auto* Enemy=Cast<AICEnemyBase>(GetAvatarActor()))
+        {
+            Enemy->PlayHitReaction();
+            if (auto* Attacker = Source ? Cast<AICCharacterBase>(Source->GetAvatarActor()) : nullptr)
+                if (auto* AI = Cast<AICAIController>(Enemy->GetController()))
+                    AI->NotifyMonsterAttacked(Attacker, true);
+        }
         if(auto* GI=GetWorld()?GetWorld()->GetGameInstance():nullptr)
             if(auto* State=GI->GetSubsystem<UICWorldStateSubsystem>())State->OnCombatDamageReceived.Broadcast(GetAvatarActor(),AppliedDamage);
     }
