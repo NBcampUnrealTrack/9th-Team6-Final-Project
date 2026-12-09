@@ -2,6 +2,7 @@
 #include "AI/NavigationSystemBase.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavigationSystem.h"
 #include "World/Warp/ICWarpStone.h"
 
@@ -9,12 +10,41 @@ bool UICWorldPartitionNavigationBuilder::PreRun(UWorld* World,FPackageSourceCont
 {
     bPortalsOnly = HasParam(TEXT("PortalsOnly"));
     PortalCells.Empty();
+    FString BoundsTag;
+    const bool bTaggedBounds = GetParamValue(TEXT("NavBoundsTag="), BoundsTag);
+    if (bTaggedBounds && (BoundsTag.IsEmpty() || bPortalsOnly || HasParam(TEXT("CleanPackages"))))
+    {
+        UE_LOG(LogTemp,Error,TEXT("NavBoundsTag requires a volume tag and cannot be combined with PortalsOnly or CleanPackages."));
+        return false;
+    }
     if (bPortalsOnly && HasParam(TEXT("CleanPackages")))
     {
         UE_LOG(LogTemp,Error,TEXT("PortalsOnly is a navigation rebuild, and cannot be combined with CleanPackages."));
         return false;
     }
     if(!World || !World->IsPartitionedWorld() || !Super::PreRun(World,PackageHelper))return false;
+    if (bTaggedBounds)
+    {
+        const FName Tag(*BoundsTag);
+        FBox TaggedBounds(ForceInit);
+        int32 VolumeCount = 0;
+        for (TActorIterator<ANavMeshBoundsVolume> It(World); It; ++It)
+        {
+            if (It->ActorHasTag(Tag))
+            {
+                TaggedBounds += It->GetComponentsBoundingBox(true);
+                ++VolumeCount;
+            }
+        }
+        if (VolumeCount != 1 || !TaggedBounds.IsValid)
+        {
+            UE_LOG(LogTemp,Error,TEXT("NavBoundsTag %s requires exactly one loaded navigation volume with valid bounds, found %d."),*BoundsTag,VolumeCount);
+            return false;
+        }
+        IterativeWorldBounds = TaggedBounds.ExpandBy(IterativeCellOverlapSize);
+        UE_LOG(LogTemp,Display,TEXT("IC navigation bounds for %s: %s"),*BoundsTag,*IterativeWorldBounds.ToString());
+        return true;
+    }
     const auto* Navigation=World->GetNavigationSystem();
     const FBox Bounds=Navigation?Navigation->GetNavigableWorldBounds():FBox(ForceInit);
     if(!Bounds.IsValid)

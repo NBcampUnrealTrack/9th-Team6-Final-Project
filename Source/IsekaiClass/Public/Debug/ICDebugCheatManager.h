@@ -30,7 +30,7 @@ public:
     UFUNCTION(Exec) void ICTeleport(float X, float Y, float Z);
     /** 세바로그 보스 검증 맵(L_OpenWorld_BossValidation)을 열거나, 그 맵 안에서는 보스룸 입구 앞으로 이동한다. */
     UFUNCTION(Exec) void ICBossEntrance();
-    /** 보스 맵에서 ICBossEntrance를 쓰기 직전의 맵·위치로 돌아간다(위치를 모르면 메인 맵 PlayerStart). */
+    /** ICBossEntrance를 쓰기 직전 위치로 돌아간다. 같은 맵이면 순간이동, 보스 검증 맵이면 원래 맵으로 이동(위치를 모르면 메인 맵 PlayerStart). */
     UFUNCTION(Exec) void ICBossReturn();
     UFUNCTION(Exec) void ICCompleteActiveQuests();
     UFUNCTION(Exec) void ICInteractNearestNPC();
