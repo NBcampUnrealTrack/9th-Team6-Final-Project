@@ -419,6 +419,53 @@ namespace ICBossEntranceCheat
             }
         }),.5f,true);
     }
+
+    /**
+     * 메인 맵 보스룸 입구 표식. 게임 시작 위치와 섞이지 않도록 PlayerStart가 아닌 Target Point 같은 일반 액터에 태그를 단다.
+     * 멀리서도 찾을 수 있게 그 액터의 Is Spatially Loaded는 꺼 둔다.
+     */
+    AActor* FindWorldEntrance(UWorld* World)
+    {
+        if(!World) return nullptr;
+        for(TActorIterator<AActor> It(World);It;++It)
+            if(!It->IsA<APlayerStart>() && It->ActorHasTag(TEXT("Team6.BossEntrance"))) return *It;
+        return nullptr;
+    }
+
+    void SaveReturnPoint(APlayerController* PC)
+    {
+        APawn* Pawn=PC?PC->GetPawn():nullptr;
+        if(!Pawn) return;
+        ReturnMap=UWorld::RemovePIEPrefix(PC->GetWorld()->GetOutermost()->GetName());
+        ReturnLocation=Pawn->GetActorLocation();
+        ReturnRotation=PC->GetControlRotation();
+        bHasReturnPoint=true;
+        UE_LOG(LogICCore,Display,TEXT("[Cheat.BossEntrance] Return point saved: %s %s"),*ReturnMap,*ReturnLocation.ToString());
+    }
+
+    /** 같은 맵 안 순간이동. 월드 파티션 셀이 올라와 바닥이 잡힐 때까지 제자리에 붙잡아 둔다. */
+    void TeleportHeld(APlayerController* PC,const FVector& Location,const FRotator& Rotation,const FString& LogTag)
+    {
+        APawn* Pawn=PC?PC->GetPawn():nullptr;
+        UWorld* World=PC?PC->GetWorld():nullptr;
+        if(!Pawn || !World) return;
+        Pawn->TeleportTo(Location,Rotation,false,true);
+        PC->SetControlRotation(Rotation);
+        SetHeld(Pawn,true);
+        TSharedRef<FTimerHandle> Handle=MakeShared<FTimerHandle>();
+        TSharedRef<int32> Checks=MakeShared<int32>(0);
+        TWeakObjectPtr<APawn> WeakPawn=Pawn;
+        World->GetTimerManager().SetTimer(*Handle,FTimerDelegate::CreateWeakLambda(World,[World,Handle,Checks,WeakPawn,LogTag]()
+        {
+            APawn* Held=WeakPawn.Get();
+            if(!Held){World->GetTimerManager().ClearTimer(*Handle);return;}
+            const bool bFloor=HasFloor(World,Held->GetActorLocation(),Held);
+            if(!bFloor && ++(*Checks)<80) return;
+            SetHeld(Held,false);
+            World->GetTimerManager().ClearTimer(*Handle);
+            UE_LOG(LogICCore,Display,TEXT("%s In-map arrival %s (floor=%d)"),*LogTag,*Held->GetActorLocation().ToString(),bFloor?1:0);
+        }),.25f,true);
+    }
 }
 #endif
 
@@ -427,6 +474,15 @@ void UICDebugCheatManager::ICBossEntrance()
 #if !UE_BUILD_SHIPPING
     auto* PC=Cast<AICPlayerController>(GetOuterAPlayerController());
     if(!PC || !PC->GetWorld()) return;
+    // 메인 맵에 보스룸 입구(Team6.BossEntrance)가 배치돼 있으면 맵 이동 없이 그 자리로 간다.
+    if(!ICBossEntranceCheat::IsBossMap(PC->GetWorld()))
+        if(AActor* Entrance=ICBossEntranceCheat::FindWorldEntrance(PC->GetWorld()))
+        {
+            ICBossEntranceCheat::SaveReturnPoint(PC);
+            ICBossEntranceCheat::TeleportHeld(PC,Entrance->GetActorLocation(),Entrance->GetActorRotation(),TEXT("[Cheat.BossEntrance]"));
+            PC->Show(TEXT("보스룸 입구로 이동"));
+            return;
+        }
     if(ICBossEntranceCheat::IsBossMap(PC->GetWorld()))
     {
         if(!ICBossEntranceCheat::MoveToEntrance(PC,ICBossEntranceCheat::FindEntrance(PC->GetWorld())))
@@ -438,14 +494,7 @@ void UICDebugCheatManager::ICBossEntrance()
     {
         UE_LOG(LogICCore,Warning,TEXT("[Cheat.BossEntrance] Missing map %s; current world preserved."),*Map);return;
     }
-    if(APawn* Pawn=PC->GetPawn())
-    {
-        ICBossEntranceCheat::ReturnMap=UWorld::RemovePIEPrefix(PC->GetWorld()->GetOutermost()->GetName());
-        ICBossEntranceCheat::ReturnLocation=Pawn->GetActorLocation();
-        ICBossEntranceCheat::ReturnRotation=PC->GetControlRotation();
-        ICBossEntranceCheat::bHasReturnPoint=true;
-        UE_LOG(LogICCore,Display,TEXT("[Cheat.BossEntrance] Return point saved: %s %s"),*ICBossEntranceCheat::ReturnMap,*ICBossEntranceCheat::ReturnLocation.ToString());
-    }
+    ICBossEntranceCheat::SaveReturnPoint(PC);
     if(auto* State=PC->GetWorldState()) State->FlushParticipants();
     if(auto* Saves=PC->GetSaves()) Saves->SetAutoSaveSuspended(true);
     if(auto* Time=PC->GetTime()) Time->PrepareForTravel();
@@ -459,9 +508,18 @@ void UICDebugCheatManager::ICBossReturn()
 #if !UE_BUILD_SHIPPING
     auto* PC=Cast<AICPlayerController>(GetOuterAPlayerController());
     if(!PC || !PC->GetWorld()) return;
+    // 같은 맵 안에서 보스룸으로 갔던 경우: 떠나기 전 위치로 순간이동만 한다.
+    const FString CurrentMap=UWorld::RemovePIEPrefix(PC->GetWorld()->GetOutermost()->GetName());
+    if(ICBossEntranceCheat::bHasReturnPoint && ICBossEntranceCheat::ReturnMap==CurrentMap && !ICBossEntranceCheat::IsBossMap(PC->GetWorld()))
+    {
+        ICBossEntranceCheat::TeleportHeld(PC,ICBossEntranceCheat::ReturnLocation,ICBossEntranceCheat::ReturnRotation,TEXT("[Cheat.BossReturn]"));
+        ICBossEntranceCheat::bHasReturnPoint=false;
+        PC->Show(TEXT("원래 위치로 복귀"));
+        return;
+    }
     if(!ICBossEntranceCheat::IsBossMap(PC->GetWorld()))
     {
-        PC->Show(TEXT("보스 맵에서만 쓸 수 있습니다. 보스 맵으로 가려면 ICBossEntrance"));return;
+        PC->Show(TEXT("돌아갈 위치가 없습니다. 먼저 ICBossEntrance로 보스룸에 가세요"));return;
     }
     const FString Map=ICBossEntranceCheat::bHasReturnPoint&&!ICBossEntranceCheat::ReturnMap.IsEmpty()
         ? ICBossEntranceCheat::ReturnMap : FString(ICBossEntranceCheat::DefaultReturnMap);
