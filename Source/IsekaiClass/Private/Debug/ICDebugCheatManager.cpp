@@ -14,6 +14,7 @@
 #include "NPC/LifeObject/ICLifeObjectSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Data/Rows/Combat/ICSkillRows.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameFramework/Character.h"
@@ -164,6 +165,17 @@ void UICDebugCheatManager::ICCombatReady(int32 MainStat)
         const bool bPlayer=State.Kind==EICCharacterKind::Player;
         const bool bCompanion=State.Mode==EICCharacterMode::Companion&&State.PartySlot>=0;
         if((!bPlayer&&!bCompanion)||State.IsDowned())continue;
+        // 새로 만든 캐릭터는 시작 스킬 하나뿐이라, 지급 무기 계열에 맞는 스킬이 없으면 스킬 키가 막힌다.
+        // 촬영용으로 동료 고유 스킬(무기 계열별 스킬)을 전부 해금해 둔다.
+        if(bPlayer&&ASC->Definitions())
+        {
+            TArray<FName> SkillIDs;ASC->Definitions()->GetDefinitionIDs(EICDefinitionType::Skill,SkillIDs);
+            FICCharacterState Unlocked=ASC->Capture();const int32 Before=Unlocked.UnlockedSkillIDs.Num();FICDefinitionResult Lookup;
+            for(FName SkillID:SkillIDs)
+                if(const auto* Skill=ASC->Definitions()->Find<FICSkillRow>(SkillID,Lookup);Skill&&!Skill->bDeprecated&&Skill->OwnerType==EICSkillOwner::RecruitUnique)
+                    Unlocked.UnlockedSkillIDs.Add(SkillID);
+            if(Unlocked.UnlockedSkillIDs.Num()!=Before){ASC->Restore(Unlocked);UE_LOG(LogTemp,Display,TEXT("[Cheat.CombatReady] Unlocked %d skills (weapon skill now %s)"),Unlocked.UnlockedSkillIDs.Num()-Before,*ASC->GetCurrentWeaponSkill().ToString());}
+        }
         ASC->SetBaseStats(Stats);
         ASC->SetVitals(ASC->Stat(EICStat::MaxHP),ASC->Stat(EICStat::MaxMP),ASC->Stat(EICStat::MaxSP));
         UE_LOG(LogTemp,Display,TEXT("[Cheat.CombatReady] %s HP %.0f ATK %.0f/%.0f DEF %.0f"),*It->GetName(),
@@ -500,6 +512,39 @@ void UICDebugCheatManager::ICBossEntrance()
     if(auto* Time=PC->GetTime()) Time->PrepareForTravel();
     ICBossEntranceCheat::ScheduleArrival(PC->GetGameInstance());
     UGameplayStatics::OpenLevel(PC,FName(*Map),true,TEXT("game=/Game/IsekaiClass/Core/GameFramework/BP_ICGameMode.BP_ICGameMode_C"));
+#endif
+}
+
+void UICDebugCheatManager::ICSemiRoom(const FString& Region)
+{
+#if !UE_BUILD_SHIPPING
+    auto* PC=Cast<AICPlayerController>(GetOuterAPlayerController());
+    if(!PC || !PC->GetWorld()) return;
+    // 보스 테스트 맵의 세미보스 방 입구(Team6.SemiRoom.R01 등 태그가 달린 Target Point)로 순간이동한다.
+    const FName Tag(*FString::Printf(TEXT("Team6.SemiRoom.%s"),*Region.ToUpper()));
+    for(TActorIterator<AActor> It(PC->GetWorld());It;++It)
+        if(It->ActorHasTag(Tag))
+        {
+            ICBossEntranceCheat::TeleportHeld(PC,It->GetActorLocation(),It->GetActorRotation(),TEXT("[Cheat.SemiRoom]"));
+            PC->Show(FString::Printf(TEXT("%s 세미보스 방으로 이동"),*Region.ToUpper()));
+            return;
+        }
+    // 메인 오픈월드: 배치된 세미보스 15m 앞으로 간다(보스 배회 중심 좌표 기준).
+    struct FSemiSpot{const TCHAR* Id;FVector Boss;};
+    static const FSemiSpot Spots[]={
+        {TEXT("R01"),FVector(-70213.81,584105.10,-5696.73)},
+        {TEXT("R02"),FVector(-18380.55,487869.92,-4458.14)},
+        {TEXT("R03"),FVector(-38003.73,399107.20,1775.54)}};
+    if(UWorld::RemovePIEPrefix(PC->GetWorld()->GetOutermost()->GetName()).EndsWith(TEXT("L_NewOpenWorld_WP")))
+        for(const FSemiSpot& Spot:Spots)
+            if(Region.Equals(Spot.Id,ESearchCase::IgnoreCase))
+            {
+                const FVector At=Spot.Boss+FVector(1500,0,700);
+                ICBossEntranceCheat::TeleportHeld(PC,At,FRotator(0,180,0),TEXT("[Cheat.SemiRoom]"));
+                PC->Show(FString::Printf(TEXT("%s 세미보스 앞으로 이동"),*Region.ToUpper()));
+                return;
+            }
+    PC->Show(TEXT("ICSemiRoom R01 / R02 / R03 (메인 오픈월드 또는 보스 테스트 맵)"));
 #endif
 }
 

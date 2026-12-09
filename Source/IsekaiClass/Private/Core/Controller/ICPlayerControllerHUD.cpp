@@ -1,5 +1,6 @@
 #include "Core/Controller/ICPlayerController.h"
 #include "Enemy/Character/ICEnemyBase.h"
+#include "AI/ICAIController.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Time/ICTimeSubsystem.h"
 #include "EngineUtils.h"
@@ -91,10 +92,21 @@ AICEnemyBase* AICPlayerController::GetHUDBossTarget() const
         return IsValid(Enemy)&&!Enemy->IsReturning()&&Enemy->GetMonsterDefinition().Kind!=EICMonsterKind::Normal
             &&Enemy->GetICAbilitySystem()&&Enemy->GetICAbilitySystem()->IsAlive()&&GetPawn()->GetDistanceTo(Enemy)<6000.f;
     };
-    if(auto* Target=Cast<AICEnemyBase>(GetHUDCombatTarget());Eligible(Target))return Target;
+    // 보스가 플레이어 쪽(플레이어·동료)을 대상으로 잡는 순간부터 띄운다. 첫 피격을 기다리지 않는다.
+    auto IsEngaged=[](AICEnemyBase* Enemy)
+    {
+        const auto* AI=Cast<AICAIController>(Enemy->GetController());
+        const AICCharacterBase* Target=AI?AI->GetAttackTarget():nullptr;
+        return Target&&!Target->IsA<AICEnemyBase>();
+    };
+    // 한 번 전투가 붙은 보스는 잠깐 공격이 끊겨도(원거리 패턴·시전 대기 등) HP 바를 계속 띄운다.
+    if(auto* Target=Cast<AICEnemyBase>(GetHUDCombatTarget());Eligible(Target)){StickyHUDBoss=Target;return Target;}
+    if(auto* Sticky=StickyHUDBoss.Get();Eligible(Sticky))return Sticky;
+    StickyHUDBoss.Reset();
     AICEnemyBase* Best=nullptr;float Distance=MAX_flt;
     for(TActorIterator<AICEnemyBase> It(GetWorld());It;++It)
-        if(Eligible(*It)&&It->GetICAbilitySystem()->HasRecentCombat())
+        if(Eligible(*It)&&(It->GetICAbilitySystem()->HasRecentCombat()||IsEngaged(*It)))
         {const float Candidate=GetPawn()->GetDistanceTo(*It);if(Candidate<Distance){Distance=Candidate;Best=*It;}}
+    StickyHUDBoss=Best;
     return Best;
 }
