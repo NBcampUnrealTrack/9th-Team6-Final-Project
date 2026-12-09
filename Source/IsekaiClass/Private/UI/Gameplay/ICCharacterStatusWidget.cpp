@@ -19,17 +19,71 @@
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
-#include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/PanelWidget.h"
 #include "Data/Rows/Combat/ICStatusEffectRow.h"
+#include "Data/Rows/Combat/ICSkillRows.h"
 #include "Data/Rows/Combat/ICSynergyRow.h"
 #include "Data/Text/ICLocalization.h"
 #include "Time/ICTimeSubsystem.h"
 #include "World/State/Types/ICCharacterStateTypes.h"
+#include "Internationalization/BreakIterator.h"
+
+namespace
+{
+const TCHAR* const VitalKeys[] = {TEXT("HP"), TEXT("MP"), TEXT("SP")};
+
+FName VitalWidgetName(const TCHAR* Prefix, const TCHAR* Key)
+{
+    return FName(*(FString(Prefix) + Key));
+}
+
+UTexture2D* ResolveStatusSymbol(const FICStatusEffectRow& Row, UICDefinitionSubsystem& Definitions)
+{
+    if (auto* Icon = Row.Presentation.Icon.LoadSynchronous()) return Icon;
+    for (const auto& Source : Row.SourceDefinitions)
+    {
+        if (Source.Type != EICDefinitionType::Skill) continue;
+        FICDefinitionResult Lookup;
+        if (const auto* Skill = Definitions.Find<FICSkillRow>(Source.ID, Lookup))
+            if (auto* Icon = Skill->Presentation.Icon.LoadSynchronous()) return Icon;
+    }
+    return nullptr;
+}
+
+FText WrapStatusName(const FText& Name, int32 CharactersPerLine)
+{
+    if (CharactersPerLine <= 0 || Name.IsEmpty()) return Name;
+    const FString Source = Name.ToString();
+    if (Source.Len() <= CharactersPerLine) return Name;
+    auto Iterator = FBreakIterator::CreateCharacterBoundaryIterator();
+    Iterator->SetStringRef(Source);
+    int32 Start = Iterator->ResetToBeginning();
+    int32 LineLength = 0;
+    FString Wrapped;
+    for (int32 End = Iterator->MoveToNext(); End != INDEX_NONE; End = Iterator->MoveToNext())
+    {
+        if (LineLength == CharactersPerLine)
+        {
+            Wrapped.AppendChar(TEXT('\n'));
+            LineLength = 0;
+        }
+        Wrapped.AppendChars(*Source + Start, End - Start);
+        ++LineLength;
+        Start = End;
+    }
+    return FText::AsCultureInvariant(Wrapped);
+}
+}
 
 void UICCharacterStatusWidget::NativePreConstruct()
 {
     Super::NativePreConstruct();
+    if (IsDesignTime()) return;
+    if (auto* Prototype = GetWidgetFromName(TEXT("StatusEffectPrototype")))
+        Prototype->SetVisibility(ESlateVisibility::Collapsed);
+    if (auto* Sample = GetWidgetFromName(TEXT("DesignerStatusPreview")))
+        Sample->SetVisibility(ESlateVisibility::Collapsed);
     RefreshPresentation();
 }
 
@@ -39,9 +93,8 @@ void UICCharacterStatusWidget::RefreshPresentation()
     {
         const FText Label = bDowned && !DisplayName.IsEmpty()
             ? FText::Format(ICLocalization::Localize(NSLOCTEXT("ICStatus", "Downed", "{0} · 전투불능")), DisplayName)
-            : DisplayName;
+            : WrapStatusName(DisplayName, NameCharactersPerLine);
         Name->SetText(Label);
-        Name->SetColorAndOpacity(bDowned ? FLinearColor(.67f, .69f, .75f) : FLinearColor(.98f, .96f, .9f));
         Name->SetVisibility(Label.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
     }
     if (auto* Image = Cast<UImage>(GetWidgetFromName(TEXT("IMG_Portrait"))))
@@ -49,14 +102,12 @@ void UICCharacterStatusWidget::RefreshPresentation()
         Image->SetBrushFromTexture(Portrait);
         if(bDowned&&Portrait)if(auto* Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/IsekaiClass/UI/Materials/M_UI_DownedPortrait.M_UI_DownedPortrait")))
         {Image->SetBrushFromMaterial(Material);if(auto* Dynamic=Image->GetDynamicMaterial())Dynamic->SetTextureParameterValue(TEXT("Portrait"),Portrait);}
-        Image->SetColorAndOpacity(bDowned?FLinearColor(.6f,.6f,.6f,1):FLinearColor::White);
         Image->SetVisibility(Portrait ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
     }
-    const TCHAR* Names[] = {TEXT("BAR_HP"), TEXT("BAR_MP"), TEXT("BAR_SP")};
     const float Values[] = {HPPercent, MPPercent, SPPercent};
-    for (int32 Index = 0; Index < UE_ARRAY_COUNT(Names); ++Index)
-        if (auto* Bar = Cast<UProgressBar>(GetWidgetFromName(Names[Index])))
-        {Bar->SetPercent(bDowned?0.f:FMath::IsFinite(Values[Index]) ? FMath::Clamp(Values[Index], 0.f, 1.f) : 0.f);const FLinearColor Colors[]={FLinearColor(.9f,.34f,.43f),FLinearColor(.28f,.59f,.91f),FLinearColor(1.f,.77f,.29f)};Bar->SetFillColorAndOpacity(bDowned?FLinearColor(.28f,.28f,.28f):Colors[Index]);Bar->SetRenderOpacity(bDowned?.5f:1.f);}
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(VitalKeys); ++Index)
+        if (auto* Bar = Cast<UProgressBar>(GetWidgetFromName(VitalWidgetName(TEXT("BAR_"), VitalKeys[Index]))))
+            Bar->SetPercent(!bDowned && FMath::IsFinite(Values[Index]) ? FMath::Clamp(Values[Index], 0.f, 1.f) : 0.f);
     for (int32 Index=0; Index<3; ++Index)
         if (auto* Segment=Cast<UProgressBar>(GetWidgetFromName(FName(*FString::Printf(TEXT("BAR_MP%d"),Index+1)))))
         {
@@ -118,7 +169,6 @@ void UICCharacterStatusWidget::UpdateSkillCooldown(bool bHasSkill, float Progres
 
     if (auto* Image = Cast<UImage>(GetWidgetFromName(TEXT("IMG_Portrait"))))
     {
-        Image->SetColorAndOpacity(FLinearColor(Brightness, Brightness, Brightness, 1.f));
         Image->SetRenderOpacity(Brightness);
     }
     if (auto* Remaining = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_SkillCooldown"))))
@@ -146,6 +196,11 @@ void UICCharacterStatusWidget::UpdateVitals(const FICCharacterState& State)
         const float Max = FMath::IsFinite(Maximum[Index]) ? FMath::Max(0.f, Maximum[Index]) : 0.f;
         const float Value = FMath::IsFinite(Current[Index]) ? FMath::Clamp(Current[Index], 0.f, Max) : 0.f;
         *Percent[Index] = Max > 0 ? Value / Max : 0.f;
+        if (auto* Text = Cast<UTextBlock>(GetWidgetFromName(VitalWidgetName(TEXT("VALUE_"), VitalKeys[Index]))))
+        {
+            Text->SetText(ICText::FormatText(TEXT("HUDResourceValue"), FText::AsCultureInvariant(VitalKeys[Index]),
+                FText::AsNumber(FMath::CeilToInt(bDowned ? 0.f : Value)), FText::AsNumber(FMath::CeilToInt(Max))));
+        }
     }
     RefreshPresentation();
 }
@@ -175,7 +230,7 @@ void UICCharacterStatusWidget::NativeTick(const FGeometry& Geometry,float DeltaS
 
 void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& State,const FICWorldState& World,UICDefinitionSubsystem* Definitions,double Now)
 {
-    auto* Row=Cast<UHorizontalBox>(GetWidgetFromName(TEXT("StatusEffects")));
+    auto* Row=Cast<UPanelWidget>(GetWidgetFromName(TEXT("StatusEffects")));
     auto* Prototype=Cast<UImage>(GetWidgetFromName(TEXT("StatusEffectPrototype")));
     if(!Row||!Prototype||!Definitions)return;
     Row->SetFlowDirectionPreference(EFlowDirectionPreference::LeftToRight);
@@ -192,7 +247,7 @@ void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& Stat
         for(const auto& Effect:State.Combat.Effects)
             if(Effect.bInfinite||Effect.ExpiresAtPlaySecond>Now)
                 if(const auto* Rule=Definitions->Find<FICStatusEffectRow>(Effect.EffectID,Lookup))
-                    Badges.Add({FName(*Effect.InstanceID.ToString()),Name(*Rule),Rule->Presentation.Icon.LoadSynchronous(),Effect.bHarmful,Effect.Stacks,Effect.bInfinite?-1.:Effect.ExpiresAtPlaySecond-Now});
+                    Badges.Add({FName(*Effect.InstanceID.ToString()),Name(*Rule),ResolveStatusSymbol(*Rule,*Definitions),Effect.bHarmful,Effect.Stacks,Effect.bInfinite?-1.:Effect.ExpiresAtPlaySecond-Now});
         for(const auto* Rule:ICPartyStatus::ActiveSynergies(World,Definitions))
             Badges.Add({Rule->ID,Name(*Rule)});
         if(const auto* Pet=World.Codex.CharacterPets.Find(State.CharacterId);Pet&&(World.Codex.Individuals.Contains(*Pet)))
@@ -201,7 +256,11 @@ void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& Stat
     // A compact HUD card cannot grow forever. Show dangerous effects first,
     // keep a fixed number of cells, and summarize the rest with a +N badge.
     Badges.StableSort([](const FBadge& A,const FBadge& B){return A.Harmful&&!B.Harmful;});
-    const int32 Capacity=GetWidgetFromName(TEXT("BAR_SP"))?4:3;
+    const int32 Capacity=StatusIconCapacity>0 ? StatusIconCapacity : GetWidgetFromName(TEXT("BAR_SP"))?4:3;
+    const auto AddBadge = [Row](UWidget* Badge)
+    {
+        if (auto* Slot=Cast<UHorizontalBoxSlot>(Row->AddChild(Badge))) Slot->SetPadding(FMargin(2,0,0,0));
+    };
     const int32 VisibleCount=Badges.Num()>Capacity?Capacity-1:Badges.Num();
     const int32 HiddenCount=Badges.Num()-VisibleCount;
     auto* Overflow=Cast<UBorder>(GetWidgetFromName(TEXT("StatusOverflow")));
@@ -221,12 +280,33 @@ void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& Stat
             auto* Icon=CastChecked<UImage>(Cell->GetWidgetFromName(TEXT("IMG_Icon")));
             Icon->SetBrush(Prototype->GetBrush());
             if(Badge.Icon)Icon->SetBrushFromTexture(Badge.Icon);
+            if (StatusEffectInkMaterial)
+            {
+                auto* Symbol = Cast<UTexture2D>(Icon->GetBrush().GetResourceObject());
+                if (Symbol)
+                {
+                    Icon->SetBrushFromMaterial(StatusEffectInkMaterial);
+                    if (auto* Ink = Icon->GetDynamicMaterial())
+                    {
+                        Ink->SetTextureParameterValue(TEXT("StatusSymbol"), Symbol);
+                        Ink->SetVectorParameterValue(TEXT("StatusInk"), Badge.Harmful ? DebuffIconInk : BuffIconInk);
+                    }
+                }
+            }
             EffectWidgets.Add(Badge.ID,Cell);
         }
         Cell->RemoveFromParent();
-        Row->AddChildToHorizontalBox(Cell)->SetPadding(FMargin(2,0,0,0));
-        CastChecked<UBorder>(Cell->GetWidgetFromName(TEXT("Frame")))->SetBrushColor(
-            Badge.Harmful ? FLinearColor(.66f,.25f,.37f,.94f) : FLinearColor(.31f,.42f,.59f,.94f));
+        AddBadge(Cell);
+        auto* Frame = CastChecked<UBorder>(Cell->GetWidgetFromName(TEXT("Frame")));
+        auto* Wash = Badge.Harmful ? StatusEffectDebuffWash.Get() : StatusEffectBuffWash.Get();
+        if (Wash && Frame->Background.GetResourceObject() != Wash)
+        {
+            FSlateBrush Paint;
+            Paint.SetResourceObject(Wash);
+            Paint.DrawAs = ESlateBrushDrawType::Image;
+            Frame->SetBrush(Paint);
+        }
+        Frame->SetBrushColor(Badge.Harmful ? DebuffFrameTint : BuffFrameTint);
         CastChecked<UTextBlock>(Cell->GetWidgetFromName(TEXT("TXT_Count")))->SetText(Badge.Stacks>1?FText::AsNumber(Badge.Stacks):FText::GetEmpty());
         Cell->SetToolTipText(Badge.Remaining>=0?FText::Format(NSLOCTEXT("ICStatus","EffectTime","{0} · {1}초"),Badge.Name,FText::AsNumber(FMath::CeilToInt(Badge.Remaining))):Badge.Name);
     }
@@ -235,11 +315,11 @@ void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& Stat
         OverflowText->SetText(FText::Format(NSLOCTEXT("ICStatus","MoreEffects","+{0}"),FText::AsNumber(HiddenCount)));
         Overflow->SetToolTipText(FText::Format(NSLOCTEXT("ICStatus","HiddenEffects","숨겨진 상태 효과 {0}개"),FText::AsNumber(HiddenCount)));
         Overflow->SetVisibility(ESlateVisibility::HitTestInvisible);
-        Row->AddChildToHorizontalBox(Overflow)->SetPadding(FMargin(2,0,0,0));
+        AddBadge(Overflow);
     }
     else if(Overflow)
     {
         Overflow->SetVisibility(ESlateVisibility::Collapsed);
-        Row->AddChildToHorizontalBox(Overflow)->SetPadding(FMargin(2,0,0,0));
+        AddBadge(Overflow);
     }
 }

@@ -42,7 +42,8 @@ class ISEKAICLASS_API UICPlayerHouseWidget : public UICScreenWidget
 
 public:
     UICPlayerHouseWidget();
-    static void BuildLayout(UWidgetTree& Tree);
+    static void BuildLayout(UWidgetTree& Tree, bool bPastelDraft = false);
+    static bool MoveTitleToCatalog(UWidgetTree& Tree);
     void Configure(AICPlayerHouse* InHouse);
     bool HandleBuildKey(const FKey& Key);
 
@@ -62,7 +63,6 @@ protected:
 private:
     friend class UICBlueprintMaintenanceLibrary;
     enum class ETool : uint8 { Place, Remove, Move };
-    enum class EStructureFilter : uint8 { All, Foundation, Floor, Roof };
 
     void ApplyAtAim(const FVector2D& PointerPosition);
     bool IsOverTools(const FVector2D& ScreenPoint);
@@ -72,13 +72,11 @@ private:
     UFUNCTION() void ChangeTheme(FString Value, ESelectInfo::Type SelectInfo);
     void SelectTool(int32 Index);
     void CycleTheme();
-    static void BuildCatalogLayout(UWidgetTree& Tree);
+    static void BuildCatalogLayout(UWidgetTree& Tree, bool bPastelDraft);
     void InitializeCatalog();
     void RefreshCatalog();
     void SelectCatalogEntry(int32 Slot);
     void SelectCategory(int32 Category);
-    void SelectLightMount(int32 Mount);
-    void SelectStructureFilter(EStructureFilter Filter);
     void ChangeCatalogPage(int32 Delta);
     void RenderCatalogIcon();
     void UpdateCutaway();
@@ -115,10 +113,6 @@ private:
     TArray<int32> FilteredCatalog;
     UPROPERTY() TArray<TObjectPtr<UICHouseCatalogButton>> CatalogButtons;
     UPROPERTY() TArray<TObjectPtr<UICHouseCatalogButton>> CategoryButtons;
-    UPROPERTY() TArray<TObjectPtr<UICHouseCatalogButton>> LightMountButtons;
-    UPROPERTY() TObjectPtr<UWidget> LightMountRow;
-    UPROPERTY() TArray<TObjectPtr<UICHouseCatalogButton>> StructureButtons;
-    UPROPERTY() TObjectPtr<UWidget> StructureRow;
     UPROPERTY() TObjectPtr<UWidget> CatalogPanel;
     UPROPERTY() TObjectPtr<UTextBlock> CatalogSelection;
     UPROPERTY() TObjectPtr<UTextBlock> PageLabel;
@@ -132,14 +126,12 @@ private:
     UPROPERTY() TMap<FName, TObjectPtr<UTextureRenderTarget2D>> IconCache;
     float PreviewElapsed = 0;
     int32 CatalogCategory = 0;
-    int32 LightMount = 0;
-    EStructureFilter StructureFilter = EStructureFilter::All;
     int32 CatalogPage = 0;
     int32 NextIcon = 0;
     bool bCutaway = false;
     FGuid Moving;
     ETool Tool = ETool::Place;
-    EICHousePiece Kind = EICHousePiece::Floor;
+    EICHousePiece Kind = EICHousePiece::FarmPlot;
     uint8 Rotation = 0;
     uint8 Storey = 0;
     FName Variant;

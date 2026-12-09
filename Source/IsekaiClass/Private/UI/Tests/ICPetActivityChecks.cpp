@@ -26,6 +26,7 @@
 #include "Components/ComboBoxString.h"
 #include "Components/EditableTextBox.h"
 #include "Components/Image.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/Border.h"
 #include "Components/TextBlock.h"
 #include "Codex/ICPetFence.h"
@@ -55,7 +56,7 @@ struct FSession
 {
     UGameInstance* GI=NewObject<UGameInstance>(GEngine);
     UWorld* World=nullptr;UICWorldStateSubsystem* State=nullptr;UICCodexSubsystem* Codex=nullptr;
-    UICPetActivitySubsystem* Pets=nullptr;UICTimeSubsystem* Time=nullptr;FGuid Fence=FGuid::NewGuid();
+    UICPetActivitySubsystem* Pets=nullptr;UICTimeSubsystem* Time=nullptr;const FGuid Fence=AICPetFence::StarterRanchID();
     FSession()
     {
         GI->InitializeStandalone();World=GI->GetWorld();State=GI->GetSubsystem<UICWorldStateSubsystem>();
@@ -63,7 +64,7 @@ struct FSession
         FICWorldState W;W.bPlayerCreated=true;W.PlayerName=TEXT("Pet test");W.FirstSkill=TEXT("SKL_NPC_R01_002");
         FICCharacterState P;P.CharacterId=UICWorldStateSubsystem::PlayerId();P.Kind=EICCharacterKind::Player;W.Characters.Add(P.CharacterId,P);
         W.Codex.PetEssence.Add(0,2000);W.Codex.PetEssence.Add(1,100);W.Codex.PetEssence.Add(2,99);
-        FICHousePiece Piece;Piece.ID=Fence;Piece.Kind=EICHousePiece::PetFence;Piece.Cell={12,-2};W.PlayerHouse.Pieces.Add(Piece);
+        W.PlayerHouse.SetStarterLayout();
         State->RestoreState(W);
     }
     ~FSession(){GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);}
@@ -189,12 +190,27 @@ bool FICPetRosterMigrationCheck::RunTest(const FString&)
     ICPetChecks::FSession F;auto W=F.State->ExportState();W.Codex.PetRosterVersion=0;
     W.Codex.CharacterPets.Add(UICWorldStateSubsystem::PlayerId(),0);W.Codex.UnlockedPets.Add(0);
     W.AchievementProgressJSON.Add(TEXT("ACH_V3_BREED_35"),TEXT("{\"count\":2,\"completed\":false}"));
-    auto& J=W.Codex.Breeding.Add(F.Fence);J.bAtlasJob=true;J.ParentA=1;J.ReadyAtPlaySecond=21600;J.Pending.Monster=TEXT("MON_R01_002");J.Pending.Region=TEXT("R01");J.Pending.bAtlasPermanent=true;
+    W.PlayerHouse.LayoutVersion = 7;
+    W.PlayerHouse.PlotTier = 2;
+    FICHousePiece OldFence;
+    OldFence.ID = FGuid::NewGuid();
+    OldFence.Kind = EICHousePiece::PetFence;
+    OldFence.Cell = {20,-2};
+    OldFence.SetPlacementSize();
+    W.PlayerHouse.Pieces.Add(OldFence);
+    auto& J=W.Codex.Breeding.Add(OldFence.ID);J.bAtlasJob=true;J.ParentA=1;J.ReadyAtPlaySecond=21600;J.Pending.Monster=TEXT("MON_R01_002");J.Pending.Region=TEXT("R01");J.Pending.bAtlasPermanent=true;
     ICPetRosterMigration::Normalize(W,100);
+    TestTrue(TEXT("A legacy fence layout converts to the fixed ranch"), W.PlayerHouse.UpgradeLegacyCells());
+    UICPetActivitySubsystem::PromoteLegacyRanchJob(W);
+    TestFalse(TEXT("The previous pen is removed"), W.Codex.Breeding.Contains(OldFence.ID));
     TestEqual(TEXT("Equipped species converted to actual pet"),W.Codex.Individuals.Num(),1);
     TestEqual(TEXT("Existing essence not charged"),W.Codex.PetEssence.FindRef(0),2000);
-    TestTrue(TEXT("Paid egg preserved ready"),W.Codex.Breeding.FindChecked(F.Fence).bLegacyHatch);
-    TestFalse(TEXT("Old crop job removed"),W.Codex.Breeding.FindChecked(F.Fence).bAtlasJob);
+    const auto* Job = W.Codex.Breeding.Find(F.Fence);
+    if (TestNotNull(TEXT("The pending hatch is available at the fixed ranch"), Job))
+    {
+        TestTrue(TEXT("Paid egg preserved ready"),Job->bLegacyHatch);
+        TestFalse(TEXT("Old crop job removed"),Job->bAtlasJob);
+    }
     TestFalse(TEXT("Retired partial refund achievement cleared"),W.AchievementProgressJSON.Contains(TEXT("ACH_V3_BREED_35")));
     ICPetRosterMigration::Normalize(W,500);TestEqual(TEXT("Migration idempotent"),W.Codex.Individuals.Num(),1);
     TestTrue(TEXT("Migrated state validates"),UICWorldStateSubsystem::ValidateState(W));return !HasAnyErrors();
@@ -250,8 +266,21 @@ bool FICPetRosterAssetsCheck::RunTest(const FString&)
     TestEqual(TEXT("Release asks confirmation first"),F.Pets->OwnedPets().Num(),10);
     CastChecked<UButton>(Manager->GetWidgetFromName(TEXT("PetConfirmRelease")))->OnClicked.Broadcast();
     TestEqual(TEXT("Release confirmation removes exactly one"),F.Pets->OwnedPets().Num(),9);
-    auto* Fence=F.World->SpawnActor<AICPetFence>(FVector(150,0,0),FRotator::ZeroRotator);Fence->PieceID=F.Fence;
-    auto* Breeding=UICPetActivitiesWidget::Create(PC,EICPetPanel::Breeding);Breeding->SetFence(F.Fence);
+    auto* Fence=F.World->SpawnActor<AICPetFence>(FVector(150,0,0),FRotator::ZeroRotator);
+    const auto RanchID = AICPetFence::StarterRanchID();
+    Fence->SetStarterRanchMesh(F.Pets->Rules(TEXT("R01"))->FenceMesh.LoadSynchronous());
+    TestEqual(TEXT("Fixed ranch can be used without a built house piece"), Fence->PieceID, RanchID);
+    TestTrue(TEXT("Ranch interaction opens the owned-pets screen"), Fence->TryInteract_Implementation(PC));
+    Screens.Reset(); UWidgetBlueprintLibrary::GetAllWidgetsOfClass(F.World,Screens,UICPetActivitiesWidget::StaticClass(),false);
+    auto* Breeding = Screens.IsEmpty() ? nullptr : Cast<UICPetActivitiesWidget>(Screens.Last());
+    if (!TestNotNull(TEXT("Ranch screen is attached"), Breeding)) return false;
+    const auto Caption = [Breeding](const TCHAR* Name){ return CastChecked<UTextBlock>(Breeding->GetWidgetFromName(Name))->GetText().ToString(); };
+    const auto Click = [Breeding](const TCHAR* Name){ CastChecked<UButton>(Breeding->GetWidgetFromName(Name))->OnClicked.Broadcast(); };
+    TestEqual(TEXT("First screen is owned pets"), Caption(TEXT("PetHeading")), FString(TEXT("보유 펫 보기")));
+    Click(TEXT("PetFarm"));
+    TestEqual(TEXT("Scout action opens the existing tracking system"), Caption(TEXT("PetHeading")), FString(TEXT("드래곤 정찰")));
+    Click(TEXT("PetClose"));
+    Click(TEXT("PetCare"));
     TestTrue(TEXT("Parent selectors visible"),Breeding->GetWidgetFromName(TEXT("PetSecond"))->GetVisibility()==ESlateVisibility::Visible);
     for(int32 Index=0;Index<2;++Index)
     {
@@ -261,16 +290,44 @@ bool FICPetRosterAssetsCheck::RunTest(const FString&)
     }
     TestTrue(TEXT("Capture parent selection"),ICPetChecks::Capture(Breeding,TEXT("04-parent-selection.png")));
     CastChecked<UButton>(Breeding->GetWidgetFromName(TEXT("PetPrimary")))->OnClicked.Broadcast();
-    TestTrue(TEXT("UI starts two-parent job"),F.State->GetCodexState().Breeding.Contains(F.Fence));
-    if(F.State->GetCodexState().Breeding.Contains(F.Fence))
+    TestTrue(TEXT("UI starts two-parent job in the ranch"),F.State->GetCodexState().Breeding.Contains(RanchID));
+    if(F.State->GetCodexState().Breeding.Contains(RanchID))
     {
-        auto Clock=F.Time->GetClock();Clock.GameMinute=F.State->GetCodexState().Breeding[F.Fence].ReadyAtMinute;F.Time->RestoreClock(Clock);Breeding->RefreshChoices();
+        auto Clock=F.Time->GetClock();Clock.GameMinute=F.State->GetCodexState().Breeding[RanchID].ReadyAtMinute;F.Time->RestoreClock(Clock);Breeding->RefreshChoices();
         CastChecked<UEditableTextBox>(Breeding->GetWidgetFromName(TEXT("PetName")))->SetText(FText::FromString(TEXT("달빛")));
         TestTrue(TEXT("Capture ready naming UI"),ICPetChecks::Capture(Breeding,TEXT("05-name-offspring.png")));
         CastChecked<UButton>(Breeding->GetWidgetFromName(TEXT("PetPrimary")))->OnClicked.Broadcast();
         TestEqual(TEXT("UI claims named child"),F.Pets->OwnedPets().Num(),10);
         TestEqual(TEXT("UI name is stored"),F.Codex->PetName(1010).ToString(),FString(TEXT("달빛")));
     }
+    UI->CloseScreen(Breeding);
+    if (!Fence->HasActorBegunPlay()) Fence->DispatchBeginPlay();
+    TInlineComponentArray<USkeletalMeshComponent*> Models;
+    Fence->GetComponents(Models);
+    TestEqual(TEXT("All ten owned pets have live ranch meshes"), Models.Num(), 10);
+    TArray<FVector> Before;
+    for (const auto* Model : Models) Before.Add(Model->GetRelativeLocation());
+    for (int32 Frame = 0; Frame < 120; ++Frame) Fence->Tick(1.f / 60.f);
+    bool bMoved = false;
+    for (int32 Index = 0; Index < Models.Num(); ++Index)
+    {
+        const FVector Position = Models[Index]->GetRelativeLocation();
+        bMoved |= FVector::DistSquared2D(Before[Index], Position) > 25.;
+        TestTrue(TEXT("Pet remains within enclosure"), Position.X > 0 && Position.X < 1200 && FMath::Abs(Position.Y) < 400);
+    }
+    TestTrue(TEXT("Ranch pets roam while the world runs"), bMoved);
+    auto ScoutState = F.State->ExportState();
+    ScoutState.UnlockedWarps.Add(TEXT("WRP_ATLAS_R01"));
+    TestTrue(TEXT("R01 is unlocked for scouting"), F.State->RestoreState(ScoutState));
+    TestTrue(TEXT("Ranch can be reopened for scouting"), Fence->TryInteract_Implementation(PC));
+    Screens.Reset(); UWidgetBlueprintLibrary::GetAllWidgetsOfClass(F.World,Screens,UICPetActivitiesWidget::StaticClass(),false);
+    auto* Scout = Screens.IsEmpty() ? nullptr : Cast<UICPetActivitiesWidget>(Screens.Last());
+    if (!TestNotNull(TEXT("Scout starts from an attached ranch screen"), Scout)) return false;
+    CastChecked<UButton>(Scout->GetWidgetFromName(TEXT("PetFarm")))->OnClicked.Broadcast();
+    CastChecked<UButton>(Scout->GetWidgetFromName(TEXT("PetPrimary")))->OnClicked.Broadcast();
+    TestTrue(TEXT("Ranch scout button starts a saved R01 tracking job"), F.State->GetCodexState().Tracking.ID.IsValid());
+    TestEqual(TEXT("Scout uses the selected real region"), F.State->GetCodexState().Tracking.Region, FName(TEXT("R01")));
+    UI->CloseScreen(Scout);
     Machine->SetActorLocation(FVector(10000,0,0));TestFalse(TEXT("Remote access blocked"),Machine->CanAccess(PC));
     TestTrue(TEXT("Imported seven-day rule"),F.Pets->Rules(TEXT("R01"))->BreedMinutes==10080);
     return !HasAnyErrors();

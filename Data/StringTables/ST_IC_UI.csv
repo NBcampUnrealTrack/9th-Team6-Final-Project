@@ -1,6 +1,7 @@
 ﻿Key,SourceString
 AM,오전
 NPC_ShortGreeting,안녕하세요.
+NPC_Affinity,호감도
 SystemTrackGather,"채집"
 SystemTrackMine,"채광"
 SystemTrackLog,"벌목"
@@ -9,7 +10,7 @@ SystemTrackFish,"낚시"
 SystemTrackCook,"요리"
 SystemTrackCraft,"제작"
 SystemTrackWeapon,"무기"
-SystemTrackBuild,"건축"
+SystemTrackBuild,정원 꾸미기
 SystemTrackRanch,"목축"
 SystemTrackBreed,"사육"
 SystemTrackCombat,"전투"
@@ -75,7 +76,7 @@ AtlasHatchCost,해당 종 정수 20개 + {0} 2개 · SP 20 · 플레이 시간 6
 AtlasHatchNeedPet,정수 100개로 영구 해금한 펫을 선택하세요.
 AtlasHatchRemaining,{0} · 완료까지 {1}분
 AtlasHatchStart,부화 시작
-AtlasHousingCapacity,이 건축 부품은 설치된 수량을 포함해 최대 999개까지 보유할 수 있습니다.
+AtlasHousingCapacity,이 정원 설치물은 배치된 수량을 포함해 최대 999개까지 보유할 수 있습니다.
 AtlasHousingStock,{0} · 보관 {1}개
 AtlasLifeNeedSP,SP가 부족합니다.
 PlayerHungerBubble,배고프다
@@ -122,6 +123,7 @@ FishingReeling,낚싯줄 회수
 FishingRodPreparing,낚싯대를 꺼내는 중
 FishingRodReady,[J] 찌 던지기 · [H] 낚싯대 넣기
 GameSettings,게임 설정
+HUDResourceValue,{0} {1}/{2}
 StatusExhaustion,탈진 · 포만도가 0이라 이동 속도가 감소합니다.
 GrowthDesk_Applied,적용 완료 · {0} {1} → {2}
 GrowthDesk_Apply,성장의 서 적용
@@ -169,7 +171,7 @@ HouseCatalogChangeFinish,벽·지붕 외형
 HouseCatalogChangeHint,외형을 고른 뒤 바꿀 벽이나 지붕을 클릭하세요.
 HouseCatalogCornerPost,모서리 기둥
 HouseCatalogCutaway,선택한 층 내부 보기
-HouseCatalogEmpty,이 테마에 해당하는 부품이 없어요.
+HouseCatalogEmpty,이 항목에는 배치할 수 있는 물건이 없어요.
 HouseCatalogFinishBlocked,같은 크기와 형태의 부품을 선택하세요.
 HouseCatalogFinishChanged,외형을 변경했습니다.
 HouseCatalogFlatFloor,평평한 바닥
@@ -238,7 +240,7 @@ MasteryMenuMax,최고 숙련도에 도달했습니다.
 MasteryMenuNext,다음 단계까지 {0} XP · 다음 누적 기준 {1} XP
 MasteryMenuRow,{0}  ·  Lv.{1}  ·  누적 {2} XP
 MasteryTrack_breed,사육
-MasteryTrack_build,건축
+MasteryTrack_build,정원 꾸미기
 MasteryTrack_carpentry,목공
 MasteryTrack_cook,요리·가공
 MasteryTrack_craft,제작
@@ -255,12 +257,28 @@ Menu_Confirm,확인
 Menu_Dead,쓰러졌습니다
 Menu_Exit,게임 종료
 Menu_Pause,일시 정지
-NPC_EndTalk,대화종료
+NPC_EndTalk,대화 종료
 NPC_AdvanceDialogue,계속
 NPC_Gift,선물하기
+NPC_GiftPickerTitle,선물 고르기
+NPC_GiftPickerCount,{0}개
+NPC_GiftPickerPrevious,이전 페이지
+NPC_GiftPickerNext,다음 페이지
+NPC_GiftPickerClose,선물 고르기 닫기
+NPC_GiftPickerEmpty,선물할 수 있는 아이템이 없습니다.
+NPC_GiftPickerConfirm,{0}을 {1}에게 선물하시겠습니까?
+NPC_GiftConfirmTitle,선물하시겠습니까?
+NPC_GiftConfirmSummary,{1}에게 · {0} × 1
+NPC_GiftReceiptTitle,선물 완료
+NPC_GiftReceiptDetails,{0} × 1\n호감도 {1}
+NPC_GiftPickerReturn,돌아가기
+NPC_GiftPickerAccept,확인
 NPC_Talk,대화하기
 NPC_TalkHint,F: 대화하기
 NPC_Trade,거래하기
+NPC_Dismiss,동료해제
+NPC_Recruit,동료영입
+NPC_ShopUse,상점 이용
 NameHint,이름을 1~12자로 입력해 주세요.
 Native_0011e9fbfb8b,저장 데이터가 없는 슬롯입니다.
 Native_01be2dd95314,가방에 공간이 부족합니다.
@@ -633,6 +651,11 @@ RanchHarvestProgress,가축 수확 중 · 5초
 Resume,계속하기
 Retry,다시 시도
 Save,저장
+SaveCard_Back,뒤로
+SaveCard_Date,{0}월 {1}일 {2}
+SaveCard_PlayerDate,{0} · {1}
+SaveCard_Title,저장 슬롯 선택
+SaveCard_Unavailable,불러올 수 없는 슬롯
 SaveList,저장목록
 Save_AutoDebuff,디버프가 있어 자동 저장을 연기합니다.
 Save_AutoDeleted,자동 저장과 복구 파일을 삭제했습니다. 이후 자동 저장 조건을 만족하면 새로 생성됩니다.
@@ -712,18 +735,29 @@ UnstuckDestination,시골마을 · 내 집으로 이동
 UnstuckFailed,집 앞에 안전하게 도착할 수 없어 이동을 취소했습니다.
 UnstuckHelp,10초 후 시골마을 내 집 앞으로 이동합니다.
 UnstuckSeconds,{0}초
-VillageGachaEntry,도박 · {0}골드
+VillageGachaEntry,도박 하기
 VillageHeadName,마을 이장
 VillageLoanEntry,대출금 상환 · {0}골드 · 잔액 {1}골드
 VillageLoanInsufficient,"대출금을 갚으려면 1,000골드가 필요합니다."
 VillageLoanPaid,마을 대출금을 모두 갚았습니다.
 VillageLoanRemaining,대출금을 갚았습니다. 남은 금액은 {0}골드입니다.
 VillageLoanStoryBlocked,대출금을 다 갚아야 이후 진행이 가능합니다.
-VillagePlotFarmEntry,집 증축 · 펫 농장 · {0}골드
-VillagePlotFarmUnlocked,집이 넓어졌습니다. 펫에게 농장 수확을 맡길 수 있습니다.
-VillagePlotFenceEntry,집 증축 · 펫 울타리 · {0}골드
-VillagePlotFenceUnlocked,집이 넓어졌습니다. 펫 울타리를 설치할 수 있습니다.
-VillagePlotInsufficient,"집을 증축하려면 100,000골드가 필요합니다."
+VillagePlotFarmEntry,2차 정원 부지 확장 · {0}골드
+VillagePlotFarmUnlocked,정원 부지가 넓어졌습니다. 펫에게 농장 수확을 맡길 수 있습니다.
+VillagePlotFenceEntry,1차 정원 부지 확장 · {0}골드
+VillagePlotFenceUnlocked,정원 부지가 넓어졌습니다.
+VillagePlotInsufficient,"정원 부지를 확장하려면 100,000골드가 필요합니다."
+VillagePaymentAmount,{0}원
+VillagePaymentBalance,대출금 : {0}원
+VillagePaymentBuild,부지 확장
+VillagePaymentInsufficient,{0}원이 필요합니다.
+VillagePaymentLoan,대출 갚기
+VillagePaymentPlotFirst,1차 정원 부지 확장
+VillagePaymentPlotSecond,2차 정원 부지 확장
+VillagePlotFirstEntry,1차 정원 부지 확장
+VillagePlotSecondEntry,2차 정원 부지 확장
+VillagePaymentSubmit,대출금 제출
+VillagePaymentUnavailable,지금은 진행할 수 없습니다. 다시 확인해 주세요.
 WeaponSlot_Active,사용 중
 WeaponSlot_Bow,활
 WeaponSlot_CycleHint,우클릭으로 장착된 무기를 차례로 꺼냅니다. 마지막 무기를 넣으면 빈손이 됩니다.
@@ -795,3 +829,100 @@ Sleep_ChooseHours,얼마나 잘까요?
 Sleep_Hours,{0}시간
 UnstuckPreparing,집 앞을 불러오는 중…
 WorldLoadTimedOut,월드를 불러오는 데 시간이 초과됐습니다. 타이틀로 돌아가 다시 불러와 주세요.
+PartyFormationLabel,편성
+PartySkillsLabel,스킬
+PartyStatsLabel,스탯
+PartyDerivedStats,파생 스탯
+PartyMenuBag,가방
+PartyMenuMenu,메뉴
+PartyEquippedPet,장착 펫
+PartyStatSTR,근력
+PartyStatDEX,민첩
+PartyStatINT,지능
+PartyStatCON,체력
+PartyStatLUK,행운
+PartyPhysicalAttack,물리 공격력
+PartyMagicAttack,마법 공격력
+PartyDefense,방어력
+PartyMoveSpeed,이동 속도
+PartyGridHint,A / D  파티원 전환    W  상단 탭    ESC  닫기
+PartyGridPadHint,← / →  파티원 전환    ↑  상단 탭    {Back}  닫기
+PartyPreviousMember,이전 파티원
+PartyNextMember,다음 파티원
+PetRanchOpen,사육장 열기
+PetRanchOwned,보유 펫 보기
+PetRanchBreed,사육
+PetRanchScout,드래곤 정찰
+PetRanchBack,뒤로
+PetRanchClose,닫기
+BagAll,전체
+BagUse,사용
+BagWeapons,무기 장착
+BagEquip,장착
+BagQuick,퀵슬롯
+BagQuickSet,퀵슬롯 설정
+BagQuickClear,퀵슬롯 해제
+BagQuickActive,사용중
+BagQuickSetDone,퀵슬롯에 등록했습니다.
+BagQuickCleared,퀵슬롯을 해제했습니다.
+BagQuickReplace,{0} 대신 선택한 아이템을 등록합니다.
+BagQuickNumber,슬롯 {0}
+BagSort,가방 정렬
+BagGold,{0} G
+BagFraction,{0} / {1}
+BagUnequip,장착해제
+BagUnequipAsk,{0}을(를) 장착해제할까요?
+BagTrash,버리기
+BagConfirm,확인
+BagCancel,취소
+BagLock,잠금
+BagSplit,묶음 분할
+BagEmpty,비어 있음
+BagPickItem,아이템을 선택하세요.
+BagCannotEquip,이 캐릭터는 선택한 무기를 장착할 수 없습니다.
+BagCannotUnequip,장착을 해제하려면 가방의 빈 칸을 확인하세요.
+BagChanged,아이템이 바뀌었습니다. 다시 선택하세요.
+BagSword,검
+BagBow,활
+BagStaff,마법봉
+BagWand,완드
+BagMaxHP,최대 HP
+BagMaxMP,최대 MP
+BagMaxSP,최대 SP
+BagSeconds,{0}초
+BagKeyHint,방향키 선택    PgUp / PgDn 페이지    ESC 닫기
+BagPadHint,방향키 선택    {Accept} 확인    {Back} 닫기
+BagQuickKeyHint,1–4 슬롯 선택    Enter 확인    ESC 취소
+BagQuickPadHint,← / → 슬롯 선택    {Accept} 확인    {Back} 취소
+GardenDecorTitle,정원 꾸미기
+GardenQuit,그만두기
+GardenInstall,설치
+GardenRemove,철거
+GardenTierLabel,{0}단계 정원
+GardenClickToPlace,좌클릭 배치
+GardenRotateShortcut,R 회전
+GardenStationKind,제작 시설
+GardenSewingName,재봉틀
+GardenCarpentryName,목공대
+GardenCookingName,조리대
+GardenGemName,공예대
+GardenStationDescription,재료를 가공하고 물건을 만들 수 있는 작업대예요.
+GardenFieldDescription,씨앗을 심고 작물을 기를 수 있는 밭이에요.
+GardenTreeDescription,정원에 심어 기를 수 있는 나무예요.
+GardenInteriorDescription,집 안에 설치하거나 옮길 수 있는 가구예요.
+GardenAvailableCount,설치 가능 {0}개
+GardenCatalogTitle,정원 목록
+GardenFields,밭
+GardenWorkstations,제작대
+GardenPlantTree,나무 심기
+GardenInterior,실내 가구
+GardenBed,침대
+GardenHomeChest,집 창고
+GardenInteriorPlaceHint,집 안 바닥을 클릭해 놓으세요. 이미 놓인 가구는 이동으로 옮길 수 있어요.
+GardenPlantHint,정원 땅을 좌클릭해 나무를 심으세요.
+GardenSelectPlacedHint,옮기거나 회수할 물건을 선택하세요.
+GardenNoPlacementStock,새로 놓을 수량이 없어요. 이미 설치한 물건은 카드를 눌러 옮길 수 있어요.
+GardenMovingPlacedHint,이미 설치한 물건을 옮길 위치를 클릭하세요.
+GardenActualPlotHint,현재 정원 부지로 돌아와 배치하세요.
+GardenPlotSize,정원 {0}단계 · {1} × {2} m
+GardenUnavailableRecipe,정원에서 사용할 수 없는 제작법이에요.

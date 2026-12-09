@@ -48,7 +48,8 @@ public:
     static FName GetTrackedQuestID(const FICWorldState& World);
     static int32 GetVillageLoanBalance(const FICWorldState& World);
     static bool IsVillageLoanBlockingStory(const FICWorldState& World);
-    bool PayVillageLoan(class AICPlayerController& Player);
+    static constexpr int32 VillageLoanInstallment = 1000;
+    bool PayVillageLoan(class AICPlayerController& Player, int32 Amount = VillageLoanInstallment);
 
     /** Dedicated dialogue for an unfinished Talk objective in a started quest, or None. */
     UFUNCTION(BlueprintPure, Category="IC|Quest")

@@ -1,4 +1,5 @@
 #include "World/State/ICWorldStateSubsystem.h"
+#include "Codex/ICPetFence.h"
 #include "Debug/ICLog.h"
 #include "Life/Survival/ICPlayerSurvival.h"
 
@@ -193,14 +194,14 @@ bool UICWorldStateSubsystem::ValidateAdditionalState(const FICWorldState& S, FSt
         Tracking.Count < 1 || !FMath::IsFinite(Tracking.ReadyAtSecond))) return Fail(TEXT("Codex.Tracking"));
     for (const auto& Pair : S.Codex.Breeding)
     {
-        const auto* Fence = S.PlayerHouse.Find(Pair.Key);
+        const bool bFence = AICPetFence::IsBreedingFence(S.PlayerHouse, Pair.Key);
         const auto& Job = Pair.Value;
         if(Job.bAtlasJob)
         {
-            if(!Fence||Fence->Kind!=EICHousePiece::PetFence||Job.ParentA<0||Job.ParentA>=1000||!FMath::IsFinite(Job.ReadyAtPlaySecond)||Job.ReadyAtPlaySecond<=0||Job.Pending.Monster.IsNone()||!Job.Pending.bAtlasPermanent)return Fail(TEXT("Codex.Breeding.Atlas"));
+            if(!bFence||Job.ParentA<0||Job.ParentA>=1000||!FMath::IsFinite(Job.ReadyAtPlaySecond)||Job.ReadyAtPlaySecond<=0||Job.Pending.Monster.IsNone()||!Job.Pending.bAtlasPermanent)return Fail(TEXT("Codex.Breeding.Atlas"));
             continue;
         }
-        if (!Fence || Fence->Kind != EICHousePiece::PetFence || (!Job.bLegacyHatch&&(Job.ParentA < 0 || Job.ParentB < 0 || Job.ParentA == Job.ParentB)) ||
+        if (!bFence || (!Job.bLegacyHatch&&(Job.ParentA < 0 || Job.ParentB < 0 || Job.ParentA == Job.ParentB)) ||
             !FMath::IsFinite(Job.ReadyAtMinute) || !FMath::IsFinite(Job.LifeMinutes) || (S.Codex.PetRosterVersion<2&&Job.LifeMinutes <= 0) || Job.ReadyAtMinute<=0 || Job.Pending.Monster.IsNone())
             return Fail(TEXT("Codex.Breeding"));
     }

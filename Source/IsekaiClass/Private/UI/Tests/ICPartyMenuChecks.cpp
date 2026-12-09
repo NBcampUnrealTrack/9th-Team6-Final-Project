@@ -4,8 +4,9 @@
 #include "UI/Gameplay/ICGameMenuWidget.h"
 #include "UI/Gameplay/ICGameplayWidget.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
-#include "Data/Rows/Character/ICCharacterProfileRow.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Data/Rows/Combat/ICSkillRows.h"
+#include "Codex/ICCodexSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Core/Controller/ICPlayerController.h"
@@ -13,6 +14,8 @@
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Components/Image.h"
 #include "Components/Button.h"
+#include "Components/GridPanel.h"
+#include "Components/GridSlot.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Engine/Engine.h"
@@ -38,7 +41,8 @@ bool FICPartyMenuCheck::RunTest(const FString& Parameters)
     auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();auto* D=GI->GetSubsystem<UICDefinitionSubsystem>();
     auto* Staging=NewObject<UICInventoryComponent>();Staging->BeginStaging(D,0);
     FICWorldState Data;Data.bPlayerCreated=true;Data.PlayerName=TEXT("실제 파티 플레이어");Data.Preset=1;Data.FirstSkill=TEXT("SKL_NPC_R01_002");Data.Inventory=Staging->GetSnapshot();
-    FICCharacterState P;P.CharacterId=UICWorldStateSubsystem::PlayerId();P.Kind=EICCharacterKind::Player;P.MainStats.STR=12;Data.Characters.Add(P.CharacterId,P);
+    FICCharacterState P;P.CharacterId=UICWorldStateSubsystem::PlayerId();P.Kind=EICCharacterKind::Player;P.MainStats.STR=12;
+    P.UnlockedSkillIDs.Add(Data.FirstSkill);P.EquippedWeaponSkills.Add(EICWeaponFamily::Wand,Data.FirstSkill);Data.Characters.Add(P.CharacterId,P);
     TestTrue(TEXT("Actual player data initializes"),State->RestoreState(Data));TestTrue(TEXT("Live player initializes"),Player->InitializeState(P.CharacterId));Player->Inventory->BindWorldState(State);
     PC->bCreated=true;PC->Menu=TEXT("Pause");
     auto* Class=LoadClass<UICGameplayWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_GameHUD.WBP_GameHUD_C"));
@@ -48,52 +52,97 @@ bool FICPartyMenuCheck::RunTest(const FString& Parameters)
     if(TestNotNull(TEXT("Separate party WBP is embedded in the Party tab"),Party))
     {
         const auto Slate=Menu->TakeWidget();Party->RefreshParty();
+        auto* Close = Menu->GetWidgetFromName(TEXT("PartyMenuClose"));
+        if (TestNotNull(TEXT("The shared WBP owns the menu close button"), Close))
+        {
+            const FVector2D PartyClose = Close->GetRenderTransform().Translation;
+            TestTrue(TEXT("The bag tab still opens"), Menu->SelectTab(TEXT("Inventory")));
+            const FVector2D BagClose = Close->GetRenderTransform().Translation;
+            TestTrue(TEXT("Only the party close button moves left and down from the standard position"),
+                PartyClose.X < BagClose.X && PartyClose.Y > BagClose.Y);
+            Menu->SelectTab(TEXT("Party"));
+        }
+        TestNull(TEXT("The menu has no navigation footer"), Menu->GetWidgetFromName(TEXT("TXT_Navigation")));
+        TestNotNull(TEXT("Portrait has an independent frame"), Party->GetWidgetFromName(TEXT("PartyPortraitFrame")));
+        TestNotNull(TEXT("Name has an independent plate"), Party->GetWidgetFromName(TEXT("PartyNamePlate")));
         for(const auto* Group:{TEXT("ResourcesGroup"),TEXT("AttributesGroup"),TEXT("CombatGroup")})TestNotNull(TEXT("Stats have three distinct groups"),Party->GetWidgetFromName(Group));
+        TestNull(TEXT("The large stats heading is removed"), Party->GetWidgetFromName(TEXT("StatsHeading")));
+        TestNull(TEXT("The skill panel has no heading"), Party->GetWidgetFromName(TEXT("SkillHeading")));
+        const auto* Primary = CastChecked<UGridPanel>(Party->GetWidgetFromName(TEXT("AttributesGroup")));
+        const auto* Derived = CastChecked<UGridPanel>(Party->GetWidgetFromName(TEXT("CombatGroup")));
+        TestEqual(TEXT("The primary grid displays the five active stats"), Primary->GetChildrenCount(), 5);
+        TestEqual(TEXT("The derived grid displays eight stats"), Derived->GetChildrenCount(), 8);
+        const auto* LastDerived = CastChecked<UGridSlot>(Derived->GetChildAt(7)->Slot);
+        TestTrue(TEXT("The derived grid has four rows in each column"), LastDerived->GetColumn() == 1 && LastDerived->GetRow() == 3);
         TestEqual(TEXT("CON is labelled stamina constitution in Korean"),CastChecked<UTextBlock>(Party->GetWidgetFromName(TEXT("LABEL_CON")))->GetText().ToString(),FString(TEXT("체력")));
-        auto Card=[&](int32 I){return CastChecked<UICPartyPortraitWidget>(Party->GetWidgetFromName(FName(*FString::Printf(TEXT("Member%d"),I))));};
         auto Label=[&](const TCHAR* Key){return CastChecked<UTextBlock>(Party->GetWidgetFromName(Key))->GetText().ToString();};
+        auto Picture=[&](const TCHAR* Key){return CastChecked<UImage>(Party->GetWidgetFromName(Key))->GetBrush().GetResourceObject();};
+        auto* Previous=CastChecked<UButton>(Party->GetWidgetFromName(TEXT("BTN_PartyPrev")));
+        auto* Next=CastChecked<UButton>(Party->GetWidgetFromName(TEXT("BTN_PartyNext")));
+        TestTrue(TEXT("The arrows move towards opposite outer edges"),
+            Previous->GetRenderTransform().Translation.X < -40.f && Next->GetRenderTransform().Translation.X > 40.f);
         TestEqual(TEXT("Without companions the roster contains only the player"),Party->Members.Num(),1);
-        TestEqual(TEXT("Right pane uses actual player name"),Label(TEXT("TXT_Name")),Data.PlayerName);
-        if (const auto* Profiles = Party->ProfileTable.LoadSynchronous())
-            if (const auto* Profile = Profiles->FindRow<FICCharacterProfileRow>(Party->SelectedCharacter, TEXT("Party profile")))
-            {
-                TestEqual(TEXT("Player main setting comes from the current DT"), Label(TEXT("TXT_MainSetting")), Profile->MainSetting.ToString());
-                TestEqual(TEXT("Player story comes from the current DT"), Label(TEXT("TXT_Story")), Profile->Story.ToString());
-            }
+        TestEqual(TEXT("Portrait caption uses actual player name"),Label(TEXT("TXT_PartyMember")),Data.PlayerName);
+        TestFalse(TEXT("No navigation for a single member"),Previous->IsVisible()||Next->IsVisible());
+        auto* Arrow=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/GiftPicker/T_IC_Gift_Arrow.T_IC_Gift_Arrow"));
+        TestNotNull(TEXT("The gift arrow texture exists"),Arrow);
+        TestEqual(TEXT("Party reuses the gift arrow art"),Next->GetStyle().Normal.GetResourceObject(),static_cast<UObject*>(Arrow));
+        TestNull(TEXT("Party subtab strip is removed"),Party->GetWidgetFromName(TEXT("PartyTabs")));
+        TestNull(TEXT("Story is absent from formation"), Party->GetWidgetFromName(TEXT("TXT_Story")));
+        TestNull(TEXT("Active effects are absent from formation"), Party->GetWidgetFromName(TEXT("TXT_CurrentStatuses")));
+        TestNull(TEXT("Tracking opens at a physical ranch only"), Party->GetWidgetFromName(TEXT("PartyTrackingHost")));
+        TestNull(TEXT("Owned-pet management is no longer part of formation"), Party->GetWidgetFromName(TEXT("PartyPetHost")));
         FICDefinitionResult R;const auto* Preset=D->Find<FICPlayerPresetRow>(TEXT("PRESET_PLAYER_F"),R);
-        TestEqual(TEXT("Actual selected preset portrait"),CastChecked<UImage>(Card(0)->GetWidgetFromName(TEXT("IMG_Portrait")))->GetBrush().GetResourceObject(),static_cast<UObject*>(Preset?Preset->Portrait.LoadSynchronous():nullptr));
+        TestEqual(TEXT("Actual selected preset portrait"),Picture(TEXT("IMG_PartyMember")),static_cast<UObject*>(Preset?Preset->Portrait.LoadSynchronous():nullptr));
         TestEqual(TEXT("Stats read live GAS including derived bonuses"),Label(TEXT("STAT_STR")),FString::FromInt(FMath::RoundToInt(Player->GetICAbilitySystem()->Stat(EICStat::STR))));
-        for(int32 I=1;I<4;++I)TestEqual(TEXT("Unfilled portrait cells collapse"),Card(I)->GetParent()->GetVisibility(),ESlateVisibility::Collapsed);
+        const auto* PlayerSkill=D->Find<FICSkillRow>(Data.FirstSkill,R);
+        TestEqual(TEXT("Wand displays the actual player skill icon"),Picture(TEXT("IMG_PartySkill3")),static_cast<UObject*>(PlayerSkill?PlayerSkill->Presentation.Icon.LoadSynchronous():nullptr));
+        auto* Codex=GI->GetSubsystem<UICCodexSubsystem>();
+        if (TestNotNull(TEXT("The equipped wand skill has a definition"), PlayerSkill))
+            TestEqual(TEXT("The player skill name matches the equipped skill"), Label(TEXT("TXT_PartySkill3")), Codex->DefinitionText(PlayerSkill->NameKey, PlayerSkill->ID).ToString());
+        TestNull(TEXT("An unassigned weapon has an empty skill slot"),Picture(TEXT("IMG_PartySkill0")));
+        TestTrue(TEXT("An unassigned weapon has no skill name"), Label(TEXT("TXT_PartySkill0")).IsEmpty());
+        TestFalse(TEXT("Player has no visible companion skill label"),Party->GetWidgetFromName(TEXT("PartyCompanionSkill"))->IsVisible());
         const FName IDs[]={TEXT("NPC_R01_002"),TEXT("NPC_R01_008"),TEXT("NPC_R01_011")};
         for(int32 I=0;I<3;++I)
         {FICCharacterState NPC;NPC.CharacterId=IDs[I];NPC.Affinity=300;State->SetCharacterState(NPC);}
         Party->RefreshParty();TestEqual(TEXT("Unrecruited NPCs stay out of the party"),Party->Members.Num(),1);
-        TestTrue(TEXT("Recruit into third slot"),State->SetPartySlot(IDs[2],2));TestTrue(TEXT("Recruit into first slot"),State->SetPartySlot(IDs[0],0));TestTrue(TEXT("Recruit into middle slot"),State->SetPartySlot(IDs[1],1));
+        TestTrue(TEXT("Recruit into first slot"),State->SetPartySlot(IDs[0],0));
+        Party->RefreshParty();
+        TestTrue(TEXT("With one companion the player only shows the right arrow"), !Previous->IsVisible() && Next->IsVisible());
+        Next->OnClicked.Broadcast();
+        TestTrue(TEXT("With one companion the companion only shows the left arrow"), Previous->IsVisible() && !Next->IsVisible());
+        Previous->OnClicked.Broadcast();
+        TestTrue(TEXT("Recruit into third slot"),State->SetPartySlot(IDs[2],2));TestTrue(TEXT("Recruit into middle slot"),State->SetPartySlot(IDs[1],1));
         Party->RefreshParty();TestEqual(TEXT("Player plus three companions"),Party->Members.Num(),4);
-        Menu->SelectTab(TEXT("Party"));Menu->HandleMenuKey(EKeys::S);
-        TestEqual(TEXT("S chooses the first companion immediately"),Party->SelectedCharacter,IDs[0]);
-        TestTrue(TEXT("Selected portrait grows"),CastChecked<USizeBox>(Card(1)->GetParent())->GetWidthOverride()>CastChecked<USizeBox>(Card(0)->GetParent())->GetWidthOverride());
-        Menu->HandleMenuKey(EKeys::S);Menu->HandleMenuKey(EKeys::S);TestEqual(TEXT("Keyboard traverses actual party order"),Party->SelectedCharacter,IDs[2]);
-        Menu->HandleMenuKey(EKeys::S);TestEqual(TEXT("S stops at the last real companion"),Party->SelectedCharacter,IDs[2]);
-        Menu->HandleMenuKey(EKeys::W);TestEqual(TEXT("W moves back up"),Party->SelectedCharacter,IDs[1]);
+        Menu->SelectTab(TEXT("Party"));Menu->HandleMenuKey(EKeys::D);
+        TestEqual(TEXT("D selects the next member"),Party->SelectedCharacter,IDs[0]);
+        const auto* Recruit=D->Find<FICNPCRow>(IDs[0],R);
+        const auto* Combat=Recruit?D->Find<FICRecruitCombatRow>(Recruit->RecruitCombatID,R):nullptr;
+        const auto* Unique=Combat?D->Find<FICSkillRow>(Combat->UniqueSkillID,R):nullptr;
+        if(TestNotNull(TEXT("This companion has a defined unique skill"),Unique))
+        {
+            TestEqual(TEXT("Companion skill shows its actual name"),Label(TEXT("TXT_CompanionSkill")),Codex->DefinitionText(Unique->NameKey,Unique->ID).ToString());
+            TestEqual(TEXT("Companion skill shows its matching icon"),Picture(TEXT("IMG_CompanionSkill")),static_cast<UObject*>(Unique->Presentation.Icon.LoadSynchronous()));
+        }
+        TestFalse(TEXT("Player skills are hidden on the companion"),Party->GetWidgetFromName(TEXT("PartyPlayerSkills"))->IsVisible());
+        Next->OnClicked.Broadcast();Next->OnClicked.Broadcast();
+        TestEqual(TEXT("Next moves through one member per click"),Party->SelectedCharacter,IDs[2]);
+        TestFalse(TEXT("Last member hides next"),Next->IsVisible());
+        Menu->HandleMenuKey(EKeys::A);TestEqual(TEXT("A goes back one member"),Party->SelectedCharacter,IDs[1]);
         auto* NPC=D->Find<FICNPCRow>(IDs[1],R);
-        TestEqual(TEXT("Companion uses its own actual portrait"),CastChecked<UImage>(Card(2)->GetWidgetFromName(TEXT("IMG_Portrait")))->GetBrush().GetResourceObject(),static_cast<UObject*>(NPC?NPC->Portrait.LoadSynchronous():nullptr));
-        auto* Profiles=DuplicateObject<UDataTable>(Party->ProfileTable.LoadSynchronous(),GI);Party->ProfileTable=Profiles;
-        auto* Profile=Profiles->FindRow<FICCharacterProfileRow>(IDs[1],TEXT("PartyTest"));
-        if(TestNotNull(TEXT("NPC profile has its own DT row"),Profile))
-        {Profile->MainSetting=FText::FromString(TEXT("테스트 주 설정"));Profile->Story=FText::FromString(TEXT("테스트 이야기"));Profile->PetPortrait=NPC->Portrait;Party->RefreshParty();
-         TestEqual(TEXT("NPC main setting uses its own row"),Label(TEXT("TXT_MainSetting")),FString(TEXT("테스트 주 설정")));
-         TestEqual(TEXT("Configured pet image appears"),CastChecked<UImage>(Party->GetWidgetFromName(TEXT("IMG_Pet")))->GetBrush().GetResourceObject(),static_cast<UObject*>(NPC->Portrait.LoadSynchronous()));}
-        Menu->HandleMenuKey(EKeys::D);TestEqual(TEXT("D enters story scrolling"),Menu->NavigationArea,2);
-        Menu->HandleMenuKey(EKeys::S);TestEqual(TEXT("Story navigation preserves selected character"),Party->SelectedCharacter,IDs[1]);
-        Menu->HandleMenuKey(EKeys::A);Menu->HandleMenuKey(EKeys::A);TestEqual(TEXT("A returns to top tabs"),Menu->NavigationArea,0);
+        TestEqual(TEXT("Companion uses its own actual portrait"),Picture(TEXT("IMG_PartyMember")),static_cast<UObject*>(NPC?NPC->Portrait.LoadSynchronous():nullptr));
+        Menu->HandleMenuKey(EKeys::W);TestEqual(TEXT("W returns to top tabs"),Menu->NavigationArea,0);
         Menu->HandleMenuKey(EKeys::A);TestEqual(TEXT("A moves to Settings without a mouse"),Menu->GetSelectedTab(),FName(TEXT("Settings")));
         Menu->HandleMenuKey(EKeys::S);Menu->HandleMenuKey(EKeys::S);TestEqual(TEXT("W/S selects Settings actions"),Menu->SettingsActionIndex,1);
         PC->Screen=nullptr;Menu->HandleMenuKey(EKeys::Enter);TestEqual(TEXT("Keyboard activates the actual Save button"),PC->Menu,FString(TEXT("Save")));PC->CloseSessionMenu();
         Menu->SelectTab(TEXT("Party"));Party->SelectMember(2);State->SetPartySlot(IDs[1],INDEX_NONE);Party->RefreshParty();
         TestEqual(TEXT("Dismissed member is removed immediately"),Party->Members.Num(),3);TestFalse(TEXT("Selection cannot retain a dismissed character"),Party->SelectedCharacter==IDs[1]);
         State->RestoreState(Data);Party->RefreshParty();TestEqual(TEXT("Loading a different party rebuilds the roster"),Party->Members.Num(),1);
-        TestEqual(TEXT("Missing pet image clears previous character's pet"),CastChecked<UImage>(Party->GetWidgetFromName(TEXT("IMG_Pet")))->GetVisibility(),ESlateVisibility::Hidden);
+        TestEqual(TEXT("No equipped pet clears the portrait"),CastChecked<UImage>(Party->GetWidgetFromName(TEXT("IMG_Pet")))->GetVisibility(),ESlateVisibility::Collapsed);
+        TestTrue(TEXT("The empty pet tile uses a dragon texture"),
+            Party->GetWidgetFromName(TEXT("EmptyPetBadge"))->IsVisible() && Picture(TEXT("IMG_EmptyPet")) != nullptr);
+        TestTrue(TEXT("An empty pet slot has no caption"), Label(TEXT("TXT_PetName")).IsEmpty());
         // Register the menu through the real UI manager, then verify shared WASD rules.
         PC->GetLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>()->SetHUD(Menu);
         const auto Config=FSlateApplication::Get().GetNavigationConfig();

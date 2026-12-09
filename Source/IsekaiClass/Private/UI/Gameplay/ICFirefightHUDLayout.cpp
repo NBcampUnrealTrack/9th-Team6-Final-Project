@@ -15,6 +15,8 @@
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/WidgetSwitcher.h"
+#include "Components/WrapBox.h"
+#include "UI/Framework/ICText.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInterface.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
@@ -23,6 +25,9 @@ namespace ICFirefightHUDLayout
 {
 namespace
 {
+constexpr float PlayerStatusScale = 1.5f;
+constexpr float PlayerEffectsWidth = 392.f;
+
 UWidgetTree* Source()
 {
     auto* Class = LoadClass<UUserWidget>(nullptr, TEXT("/Game/IsekaiClass/UI/SampleUI/FirefightUI/Blueprints/UserInterface/BP_Firefight_HUD.BP_Firefight_HUD_C"));
@@ -94,71 +99,183 @@ FSlateBrush WatercolorBrush(const TCHAR* Asset, FBox2D Region)
 
 bool Status(UWidgetTree* Tree, bool Player, bool Alternate)
 {
-    // Preserve the runtime widget names and data bindings while authoring a
-    // compact, transparent card with a full upper-body portrait.
     (void)Alternate;
-    auto* Root=Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("StatusCanvas"));
+    auto* Root = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("StatusCanvas"));
     Root->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-    Tree->RootWidget=Root;
-    const float Width=Player?445.f:330.f, Height=Player?194.f:100.f;
-    const float PortraitWidth=Player?161.f:96.f, PortraitHeight=Player?182.f:96.f;
-    const float RailX=Player?165.f:104.f, RailWidth=Player?260.f:220.f;
-    auto* Portrait=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Portrait"));
-    Portrait->SetVisibility(ESlateVisibility::Hidden);
-    auto* PortraitBox=Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("PortraitBox"));
-    PortraitBox->SetWidthOverride(PortraitWidth);PortraitBox->SetHeightOverride(PortraitHeight);PortraitBox->SetContent(Portrait);
-    At(Root,PortraitBox,{0,0},{PortraitWidth,PortraitHeight});
-    auto* Name = Text(Tree, TEXT("TXT_Name"), Player ? 24 : 20);
-    auto NameFont = Name->GetFont();
-    NameFont.OutlineSettings.OutlineSize = 1;
-    NameFont.OutlineSettings.OutlineColor = FLinearColor(.025f, .035f, .075f);
-    Name->SetFont(NameFont);
+    const FVector2D CardSize = Player ? PlayerStatusSize : CompanionStatusSize;
+    const float RailX = Player ? 228.f : 195.f;
+    const float RailWidth = Player ? 221.f : 208.f;
+    const FSoftObjectPath PortraitPath(Player
+        ? TEXT("/Game/IsekaiClass/Player/Portrait/Male.Male")
+        : TEXT("/Game/IsekaiClass/NPC/FinalVRoid/R01/NPC_R01_002/T_Portrait.T_Portrait"));
+
+    const auto Art = [Tree, Root](const TCHAR* Name, const TCHAR* Texture, FVector2D Pos, FVector2D Extent, int32 Z)
+    {
+        auto* Widget = Tree->ConstructWidget<UImage>(UImage::StaticClass(), Name);
+        Widget->SetBrush(WatercolorBrush(Texture));
+        Widget->SetVisibility(ESlateVisibility::HitTestInvisible);
+        At(Root, Widget, Pos, Extent)->SetZOrder(Z);
+    };
+    Art(TEXT("StatusWash"), TEXT("StatusRail"), Player ? FVector2D(107,92) : FVector2D(93,49),
+        Player ? FVector2D(430,126) : FVector2D(354,99), 0);
+
+    const FVector2D PortraitSize = Player ? FVector2D(192,160) : FVector2D(152,111);
+    auto* Portrait = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("IMG_Portrait"));
+    FSlateBrush PortraitBrush;
+    PortraitBrush.DrawAs = ESlateBrushDrawType::Image;
+    PortraitBrush.SetResourceObject(PortraitPath.TryLoad());
+    PortraitBrush.SetUVRegion(FBox2D({.09f,.035f},{.91f,.78f}));
+    Portrait->SetBrush(PortraitBrush);
+    Portrait->SetVisibility(ESlateVisibility::HitTestInvisible);
+    auto* PortraitBox = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PortraitBox"));
+    PortraitBox->SetContent(Portrait);
+    At(Root, PortraitBox, Player ? FVector2D(18,1) : FVector2D(19,0), PortraitSize)->SetZOrder(1);
+    Art(TEXT("NameWash"), Player ? TEXT("PlayerNameStarflower") : TEXT("StatusName"),
+        Player ? FVector2D(0,126) : FVector2D(0,78),
+        Player ? FVector2D(219,94) : FVector2D(185,72), 3);
+    auto* Name = Text(Tree, TEXT("TXT_Name"), Player ? 24 : 22);
+    Name->SetJustification(ETextJustify::Center);
+    Name->SetColorAndOpacity(FLinearColor::FromSRGBColor(FColor(255,249,233)));
+    Name->SetText(FText::AsCultureInvariant(Player ? TEXT("새벽의별지기\n은빛숲여행자") : TEXT("리세아")));
     auto* NameFit = Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("NameFit"));
     NameFit->SetStretch(EStretch::ScaleToFit);
     NameFit->SetStretchDirection(EStretchDirection::DownOnly);
     NameFit->SetVisibility(ESlateVisibility::HitTestInvisible);
-    auto* NameAlignment = CastChecked<UScaleBoxSlot>(NameFit->SetContent(Name));
-    NameAlignment->SetHorizontalAlignment(HAlign_Left);
-    NameAlignment->SetVerticalAlignment(VAlign_Center);
-    At(Root, NameFit, {RailX, Player ? 26.f : 1.f}, {RailWidth, Player ? 30.f : 27.f});
-    const FSlateBrush Fill = WatercolorBrush(TEXT("VitalFill"), FBox2D({.023f, .414f}, {.977f, .585f}));
-    const FSlateRoundedBoxBrush Track(FLinearColor(.10f, .12f, .22f, .80f), 6,
-        FLinearColor(.69f, .70f, .78f, .78f), 1);
-    auto CreateBar=[&](FName Name,FVector2D Pos,FVector2D Extent,FLinearColor Color)
+    auto* NameSlot = CastChecked<UScaleBoxSlot>(NameFit->SetContent(Name));
+    NameSlot->SetHorizontalAlignment(HAlign_Center);
+    NameSlot->SetVerticalAlignment(VAlign_Center);
+    At(Root, NameFit, Player ? FVector2D(17,145) : FVector2D(11,91),
+        Player ? FVector2D(173,62) : FVector2D(151,49))->SetZOrder(4);
+
+    auto* Rail = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("ResourceRail"));
+    Rail->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    At(Root, Rail, {RailX, Player ? 116.f : 66.f}, {RailWidth, Player ? 90.f : 66.f})->SetZOrder(2);
+    const FSlateRoundedBoxBrush Track(FLinearColor::FromSRGBColor(FColor(143,128,167,191)), 5);
+    const FSlateRoundedBoxBrush Fill(FLinearColor::White, 5);
+    const auto CreateBar = [&](FName Name, FVector2D Pos, FVector2D Extent, FColor Color)
     {
-        auto* Value=Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(),Name);
+        auto* Value = Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), Name);
         FProgressBarStyle Style;
         Style.BackgroundImage = Track;
         Style.FillImage = Fill;
-        Style.EnableFillAnimation=false;Value->SetWidgetStyle(Style);
+        Style.EnableFillAnimation = false;
+        Value->SetWidgetStyle(Style);
         Value->SetBarFillStyle(EProgressBarFillStyle::Scale);
-        Value->SetFillColorAndOpacity(Color);Value->SetBorderPadding({2,2});Value->SetPercent(0.f);
-        At(Root,Value,Pos,Extent);return Value;
+        Value->SetFillColorAndOpacity(FLinearColor::FromSRGBColor(Color));
+        Value->SetBorderPadding(FVector2D::ZeroVector);
+        At(Rail, Value, Pos, Extent);
+        return Value;
     };
-    const float BarY=Player?100.f:63.f;
-    CreateBar(TEXT("BAR_HP"),{RailX,BarY},{RailWidth,15},{.90f,.36f,.43f});
-    const float SegmentWidth=(RailWidth-4.f)/3.f;
-    for(int32 Index=0;Index<3;++Index)
-        CreateBar(FName(*FString::Printf(TEXT("BAR_MP%d"),Index+1)),
-            {RailX+Index*(SegmentWidth+2.f),BarY+18.f},{SegmentWidth,14},{.27f,.56f,.90f})->SetVisibility(ESlateVisibility::Collapsed);
-    CreateBar(TEXT("BAR_MP"),{RailX,BarY+18.f},{RailWidth,14},{.27f,.56f,.90f});
-    if(Player)CreateBar(TEXT("BAR_SP"),{RailX,BarY+36.f},{RailWidth,14},{1.f,.76f,.31f});
-    auto* Prototype=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("StatusEffectPrototype"));
-    Prototype->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/SampleUI/MorpheusGUI/textures/Icons/512/t_Star_512.t_Star_512")));
-    Prototype->SetVisibility(ESlateVisibility::Collapsed);At(Root,Prototype,{0,0},{24,24});
-    auto* EffectsPanel=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("StatusEffectsPanel"));
-    EffectsPanel->SetBrushColor(FLinearColor::Transparent);EffectsPanel->SetPadding(FMargin(0));
-    auto* Effects=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("StatusEffects"));
+    struct FVitalStyle { const TCHAR* Key; FColor Tint; int32 Current; int32 Max; };
+    const FVitalStyle Vitals[] = {
+        {TEXT("HP"), FColor(190,105,121), Player ? 200 : 142, Player ? 300 : 180},
+        {TEXT("MP"), FColor(99,136,189), Player ? 54 : 38, Player ? 80 : 60},
+        {TEXT("SP"), FColor(176,138,73), 196, 300}
+    };
+    for (int32 Index = 0; Index < (Player ? 3 : 2); ++Index)
+    {
+        const FVitalStyle& Vital = Vitals[Index];
+        const float Y = Index * 26.f;
+        auto* Bar = CreateBar(FName(*(FString(TEXT("BAR_")) + Vital.Key)), {0,Y+8.f}, {RailWidth,10}, Vital.Tint);
+        Bar->SetPercent(float(Vital.Current) / Vital.Max);
+        auto* Value = Text(Tree, FName(*(FString(TEXT("VALUE_")) + Vital.Key)), 17);
+        Value->SetText(ICText::FormatText(TEXT("HUDResourceValue"), FText::AsCultureInvariant(Vital.Key), Vital.Current, Vital.Max));
+        Value->SetColorAndOpacity(FLinearColor::Black);
+        Value->SetShadowOffset(FVector2D::ZeroVector);
+        Value->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+        At(Rail, Value, {9,Y+1.f}, {RailWidth-14,26})->SetZOrder(1);
+    }
+    const float SegmentWidth = (RailWidth-4.f)/3.f;
+    for (int32 Index = 0; Index < 3; ++Index)
+        CreateBar(FName(*FString::Printf(TEXT("BAR_MP%d"),Index+1)), {Index*(SegmentWidth+2.f),34.f}, {SegmentWidth,10}, Vitals[1].Tint)
+            ->SetVisibility(ESlateVisibility::Collapsed);
+
+    auto* Prototype = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("StatusEffectPrototype"));
+    Prototype->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Icons/CombatStatus/T_IC_Status_Shield.T_IC_Status_Shield")));
+    Prototype->SetVisibility(ESlateVisibility::HitTestInvisible);
+    At(Root, Prototype, {RailX, Player ? 26.f : 0.f}, {24,24})->SetZOrder(5);
+    auto* EffectsPanel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("StatusEffectsPanel"));
+    EffectsPanel->SetBrushColor(FLinearColor::Transparent);
+    EffectsPanel->SetPadding(FMargin(0));
+    EffectsPanel->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    auto* Effects = Tree->ConstructWidget<UWrapBox>(UWrapBox::StaticClass(), TEXT("StatusEffects"));
+    Effects->SetInnerSlotPadding({3,2});
     EffectsPanel->SetContent(Effects);
-    auto* EffectsSlot=At(Root,EffectsPanel,{RailX,Player?60.f:30.f},{Player?140.f:108.f,32});EffectsSlot->SetZOrder(20);
-    auto* Overflow=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("StatusOverflow"));
-    Overflow->SetBrush(FSlateRoundedBoxBrush(FLinearColor(.14f,.17f,.31f,.94f), 7.f));Overflow->SetPadding(FMargin(2));Overflow->SetVisibility(ESlateVisibility::Collapsed);
-    auto* OverflowText=Text(Tree,TEXT("TXT_StatusOverflow"),11);OverflowText->SetText(FText::FromString(TEXT("+0")));
-    OverflowText->SetJustification(ETextJustify::Center);Overflow->SetContent(OverflowText);
-    Effects->AddChildToHorizontalBox(Overflow)->SetPadding(FMargin(2,0,0,0));
-    auto* Size=Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("StatusSize"));
-    Size->SetWidthOverride(Width);Size->SetHeightOverride(Height);Size->SetContent(Root);Tree->RootWidget=Size;
+    if (Player)
+    {
+        Effects->SetOrientation(Orient_Horizontal);
+        Effects->SetExplicitWrapSize(true);
+        Effects->SetWrapSize(PlayerEffectsWidth);
+        At(Rail, EffectsPanel, {0,-32}, {PlayerEffectsWidth,28})->SetZOrder(6);
+    }
+    else
+    {
+        At(Root, EffectsPanel, {RailX,0}, {CardSize.X-RailX-18,59})->SetZOrder(6);
+    }
+    auto* Overflow = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("StatusOverflow"));
+    Overflow->SetBrush(FSlateRoundedBoxBrush(FLinearColor(.14f,.17f,.31f,.94f), 7.f));
+    Overflow->SetPadding(FMargin(5,2));
+    Overflow->SetVisibility(ESlateVisibility::Collapsed);
+    auto* OverflowText = Text(Tree, TEXT("TXT_StatusOverflow"), 11);
+    OverflowText->SetJustification(ETextJustify::Center);
+    Overflow->SetContent(OverflowText);
+    Effects->AddChildToWrapBox(Overflow);
+
+    auto* Size = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("StatusSize"));
+    Size->SetWidthOverride(CardSize.X);
+    Size->SetHeightOverride(CardSize.Y);
+    Size->SetContent(Root);
+    Tree->RootWidget = Size;
     UICCharacterStatusWidget::BuildSkillCooldownOverlay(Tree);
+    return true;
+}
+
+bool PlaceStatusCards(UWidgetTree* Tree)
+{
+    auto* Player = Tree ? Tree->FindWidget(TEXT("HUD_PlayerStatus")) : nullptr;
+    auto* Companions = Tree ? Tree->FindWidget(TEXT("HUD_Companions")) : nullptr;
+    auto* PlayerSlot = Player ? Cast<UCanvasPanelSlot>(Player->Slot) : nullptr;
+    auto* CompanionSlot = Companions ? Cast<UCanvasPanelSlot>(Companions->Slot) : nullptr;
+    if (!PlayerSlot || !CompanionSlot) return false;
+
+    for (auto* Slot : {PlayerSlot, CompanionSlot})
+    {
+        Slot->Modify();
+        Slot->SetAnchors(FAnchors(0,1));
+        Slot->SetAlignment({0,1});
+        Slot->SetAutoSize(true);
+    }
+    PlayerSlot->SetPosition({32,-24});
+    PlayerSlot->SetSize(PlayerStatusSize);
+    Player->SetRenderTransformPivot({0,1});
+    Player->SetRenderScale({PlayerStatusScale,PlayerStatusScale});
+    CompanionSlot->SetPosition({32,-24-PlayerStatusSize.Y*PlayerStatusScale+12});
+    CompanionSlot->SetSize(CompanionStatusSize);
+    return true;
+}
+
+bool ConfigureMenuHint(UWidgetTree* Tree)
+{
+    auto* Hint = Tree ? Cast<UBorder>(Tree->FindWidget(TEXT("HUD_MenuHint"))) : nullptr;
+    auto* Slot = Hint ? Cast<UCanvasPanelSlot>(Hint->Slot) : nullptr;
+    if (!Slot) return false;
+    auto Brush = WatercolorBrush(TEXT("MenuHintWatercolor"));
+    if (!Brush.GetResourceObject()) Brush = WatercolorBrush(TEXT("MenuHintRounded"));
+    if (!Brush.GetResourceObject()) return false;
+
+    Hint->Modify();
+    Hint->ClearChildren();
+    Hint->SetBrush(Brush);
+    Hint->SetBrushColor(FLinearColor::White);
+    Hint->SetPadding(FMargin(0));
+    Hint->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Slot->Modify();
+    Slot->SetAnchors(FAnchors(1,0));
+    Slot->SetAlignment({1,0});
+    Slot->SetPosition({-39,18});
+    Slot->SetSize({316,90});
+    Slot->SetAutoSize(false);
     return true;
 }
 
@@ -172,8 +289,6 @@ bool QuickSlot(UWidgetTree* Tree)
     Frame->SetColorAndOpacity(FLinearColor(.73f,.76f,.89f,.92f));
     Frame->SetVisibility(ESlateVisibility::HitTestInvisible);At(Root,Frame,{0,0},{60,60});
     auto* Icon=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_ItemIcon"));
-    Icon->SetBrushFromMaterial(LoadObject<UMaterialInterface>(nullptr,
-        TEXT("/Game/IsekaiClass/UI/Materials/M_IC_HUDItemSilhouette.M_IC_HUDItemSilhouette")));
     Icon->SetVisibility(ESlateVisibility::Collapsed);auto* IconSlot=At(Root,Icon,{7,7},{46,46});IconSlot->SetZOrder(1);
     auto* Overlay=Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(),TEXT("BAR_ItemCooldown"));
     FProgressBarStyle Style;Style.BackgroundImage.DrawAs=ESlateBrushDrawType::NoDrawType;

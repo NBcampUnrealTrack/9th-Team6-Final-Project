@@ -3,14 +3,18 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/ButtonSlot.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/ComboBoxString.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SizeBox.h"
@@ -25,6 +29,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "Framework/Application/IInputProcessor.h"
@@ -98,19 +103,36 @@ namespace
 const FLinearColor ReadyTint(.24f, 1.f, .56f);
 const FLinearColor DemolishTint(1.f, .06f, .055f);
 const FLinearColor BlockedTint(1.f, .47f, .12f);
-constexpr int32 CatalogPageSize = 6;
-constexpr EICHousePiece LightKinds[] = {EICHousePiece::Lamp, EICHousePiece::WallLamp, EICHousePiece::CeilingLamp};
-
-int32 HouseCategory(EICHousePiece Kind)
+constexpr int32 DefaultCatalogPageSize = 6;
+constexpr int32 PastelCatalogPageSize = 10;
+const FLinearColor PastelInk(FColor::FromHex(TEXT("39314E")));
+const FLinearColor PastelPaper(FColor::FromHex(TEXT("FFFBF7")));
+const FLinearColor PastelOutline(FColor::FromHex(TEXT("DDCFEA")));
+const FLinearColor PastelSelection(FColor::FromHex(TEXT("E0D3EF")));
+const TCHAR* GardenCategoryKeys[] = {TEXT("GardenFields"), TEXT("GardenWorkstations"), TEXT("GardenPlantTree"), TEXT("GardenInterior")};
+struct FGardenStationDisplay
 {
-    FICHousePiece Part;
-    Part.Kind = Kind;
-    if (Part.IsLight()) return 2;
-    if (Part.IsWorkshopPiece()) return 4;
-    if (Part.OccupiesGround() && !Part.IsFloorSurface()) return 3;
-    if (Part.IsWall() || Part.IsFloorSurface() || Kind == EICHousePiece::Roof ||
-        Kind == EICHousePiece::Stairs || Kind == EICHousePiece::Railing || Kind == EICHousePiece::CornerPost) return 0;
-    return 1;
+    const TCHAR* VariantPrefix;
+    const TCHAR* LabelKey;
+    const TCHAR* GlyphName;
+};
+const FGardenStationDisplay GardenStationDisplays[] = {
+    {TEXT("ATLAS_STATION_CRAFT_"), TEXT("GardenWorkstations"), TEXT("Craft")},
+    {TEXT("ATLAS_STATION_SEW_"), TEXT("GardenSewingName"), TEXT("Sew")},
+    {TEXT("ATLAS_STATION_WOOD_"), TEXT("GardenCarpentryName"), TEXT("Wood")},
+    {TEXT("ATLAS_STATION_COOK_"), TEXT("GardenCookingName"), TEXT("Cook")},
+    {TEXT("ATLAS_STATION_ENHANCE_"), TEXT("GardenGemName"), TEXT("Gem")},
+};
+
+bool IsPrimaryStation(FName Variant, const FGardenStationDisplay& Display)
+{
+    return Variant == FName(FString(Display.VariantPrefix) + TEXT("01"));
+}
+
+int32 HouseCategory(EICHousePiece Kind, FName Variant)
+{
+    if (FICHousePiece::IsCottageFurnishing(Kind, Variant)) return 3;
+    return Kind == EICHousePiece::FarmPlot ? 0 : Kind == EICHousePiece::GardenTree ? 2 : 1;
 }
 
 UTextBlock* Label(UWidgetTree& Tree, const TCHAR* Name, const TCHAR* Body, int32 Size, FLinearColor Color)
@@ -158,6 +180,56 @@ void UsePointerFocus(UWidget& Widget, const TCHAR* FocusProperty)
     }
 }
 
+void StylePastelButton(UButton& Button, const FLinearColor& Tint = PastelPaper, float Radius = 13.f)
+{
+    auto Style = Button.GetStyle();
+    Style.Normal = FSlateRoundedBoxBrush(Tint, Radius, PastelOutline, 1.f);
+    Style.Hovered = FSlateRoundedBoxBrush(PastelSelection, Radius, PastelOutline, 1.f);
+    Style.Pressed = FSlateRoundedBoxBrush(FLinearColor(FColor::FromHex(TEXT("D6C2EB"))), Radius, PastelOutline, 1.f);
+    Style.Disabled = Style.Normal;
+    Style.NormalPadding = Style.PressedPadding = FMargin(0);
+    Button.SetStyle(Style);
+}
+
+void SetPastelSelected(UButton& Button, bool bSelected, const FLinearColor& Tint, float Radius)
+{
+    auto Style = Button.GetStyle();
+    Style.Normal = FSlateRoundedBoxBrush(bSelected ? PastelSelection : Tint, Radius,
+        bSelected ? FLinearColor(FColor::FromHex(TEXT("BCA3D3"))) : PastelOutline, 1.f);
+    Button.SetStyle(Style);
+}
+
+UBorder* GardenShortcut(UWidgetTree& Tree, const TCHAR* Symbol, const FLinearColor& Background)
+{
+    auto* Badge = Tree.ConstructWidget<UBorder>();
+    Badge->SetBrush(FSlateRoundedBoxBrush(Background, 7.f));
+    Badge->SetPadding(FMargin(7,2));
+    Badge->SetContent(Label(Tree, nullptr, Symbol, 14, PastelInk));
+    return Badge;
+}
+
+void StyleGardenTitle(UTextBlock& Title)
+{
+    Title.SetAutoWrapText(false);
+    Title.SetWrapTextAt(0);
+    Title.SetColorAndOpacity(PastelInk);
+    Title.SetJustification(ETextJustify::Right);
+}
+
+void AddRightTitle(UWidgetTree& Tree, UVerticalBox& Column, UTextBlock& Title)
+{
+    auto* Backing = Tree.ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HouseTitleBackdrop"));
+    Backing->SetBrush(FSlateRoundedBoxBrush(FLinearColor(.94f,.88f,.97f), 9.f));
+    Backing->SetPadding(FMargin(14,6));
+    StyleGardenTitle(Title);
+    Backing->SetContent(&Title);
+    if (auto* Slot = Cast<UVerticalBoxSlot>(Column.InsertChildAt(0,Backing)))
+    {
+        Slot->SetHorizontalAlignment(HAlign_Right);
+        Slot->SetPadding(FMargin(0,0,2,8));
+    }
+}
+
 bool ToViewport(const AICPlayerController& PC, const FVector2D& Absolute, FVector2D& Screen)
 {
     const FGeometry Geometry = UWidgetLayoutLibrary::GetViewportWidgetGeometry(&PC);
@@ -189,10 +261,10 @@ void UICHouseCatalogButton::ForwardClick()
     Click.ExecuteIfBound();
 }
 
-void UICPlayerHouseWidget::BuildLayout(UWidgetTree& Tree)
+void UICPlayerHouseWidget::BuildLayout(UWidgetTree& Tree, bool bPastelDraft)
 {
-    const FLinearColor Body(.91f, .90f, .84f);
-    const FLinearColor Accent(.80f, .86f, .65f);
+    const FLinearColor Body = bPastelDraft ? PastelInk : FLinearColor(.91f, .90f, .84f);
+    const FLinearColor Accent = bPastelDraft ? FLinearColor(.15f,.1f,.24f) : FLinearColor(.80f, .86f, .65f);
     auto* Root = Tree.ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HouseRoot"));
     Tree.RootWidget = Root;
     Root->SetVisibility(ESlateVisibility::Visible);
@@ -204,26 +276,57 @@ void UICPlayerHouseWidget::BuildLayout(UWidgetTree& Tree)
     auto* Close = Tree.ConstructWidget<UButton>(UButton::StaticClass(), TEXT("CloseButton"));
     UsePointerFocus(*Close, TEXT("IsFocusable"));
     auto* BackLabel = Label(Tree, TEXT("CloseLabel"), TEXT("Esc  ‹  뒤로가기"), 20, Body);
+    if (bPastelDraft)
+    {
+        StylePastelButton(*Close, FLinearColor(FColor::FromHex(TEXT("F7EFF9"))), 17.f);
+        BackLabel->SetText(BuildHint(TEXT("GardenQuit")));
+        BackLabel->SetFont(ICFrontendLayout::Font(19, true));
+        Backplate->SetBrushColor(FLinearColor::Transparent);
+    }
     BackLabel->SetAutoWrapText(false);
     BackLabel->SetJustification(ETextJustify::Center);
-    Close->AddChild(BackLabel);
+    if (bPastelDraft)
+    {
+        auto* QuitRow = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HouseQuitContent"));
+        auto* Badge = GardenShortcut(Tree, TEXT("×"), PastelSelection);
+        auto* BadgeSlot = QuitRow->AddChildToHorizontalBox(Badge);
+        BadgeSlot->SetPadding(FMargin(0,0,10,0));
+        BadgeSlot->SetVerticalAlignment(VAlign_Center);
+        QuitRow->AddChildToHorizontalBox(BackLabel)->SetVerticalAlignment(VAlign_Center);
+        auto* QuitSlot = CastChecked<UButtonSlot>(Close->AddChild(QuitRow));
+        QuitSlot->SetHorizontalAlignment(HAlign_Center);
+        QuitSlot->SetVerticalAlignment(VAlign_Center);
+    }
+    else Close->AddChild(BackLabel);
     Backplate->SetContent(Close);
     auto* BackSlot = Root->AddChildToCanvas(Backplate);
     BackSlot->SetPosition({26, 24});
     BackSlot->SetSize({230, 52});
+    if (bPastelDraft)
+    {
+        BackSlot->SetAnchors(FAnchors(1,0));
+        BackSlot->SetAlignment({1,0});
+        BackSlot->SetPosition({-53,41});
+        BackSlot->SetSize({159,58});
+    }
 
     auto* Panel = Tree.ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HousePanel"));
-    Panel->SetBrushColor(FLinearColor(.055f, .083f, .066f, .96f));
-    Panel->SetPadding(FMargin(18));
+    if (bPastelDraft)
+    {
+        Panel->SetBrush(FSlateRoundedBoxBrush(FLinearColor::Transparent, 0.f));
+        Panel->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    }
+    else Panel->SetBrushColor(FLinearColor(.055f, .083f, .066f, .96f));
+    Panel->SetPadding(bPastelDraft ? FMargin(0) : FMargin(18));
     Panel->SetCursor(EMouseCursor::Default);
     auto* Area = Root->AddChildToCanvas(Panel);
-    Area->SetAnchors(FAnchors(0, 1));
-    Area->SetAlignment({0, 1});
-    Area->SetPosition({26, -28});
+    Area->SetAnchors(FAnchors(bPastelDraft ? 1 : 0, 1));
+    Area->SetAlignment({bPastelDraft ? 1. : 0., 1});
+    Area->SetPosition(bPastelDraft ? FVector2D(-75,-28) : FVector2D(26,-28));
     Area->SetAutoSize(true);
 
     auto* Width = Tree.ConstructWidget<USizeBox>();
-    Width->SetWidthOverride(244.f);
+    Width->SetWidthOverride(bPastelDraft ? 700.f : 244.f);
     Panel->SetContent(Width);
     auto* List = Tree.ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HouseTools"));
     Width->SetContent(List);
@@ -237,32 +340,14 @@ void UICPlayerHouseWidget::BuildLayout(UWidgetTree& Tree)
         UsePointerFocus(*Widget, TEXT("bIsFocusable"));
         return Widget;
     };
-    Add(Label(Tree, TEXT("HouseTitle"), TEXT("건축"), 26, Body), 9);
-    auto* PlotLabel = Label(Tree, TEXT("HousePlotLabel"), TEXT(""), 17, Accent);
-    const auto StarterBounds = FICHouseBuildState::GetBuildBoundsForTier(1);
-    PlotLabel->SetText(FText::Format(Notice(TEXT("{0}단계 · {1} × {2} m")), 1,
-        StarterBounds.Width()*2, StarterBounds.Height()*2));
-    Add(PlotLabel, 12);
-#if !UE_BUILD_SHIPPING
-    Add(Label(Tree, TEXT("PlotPreviewLabel"), TEXT("확장 미리보기"), 13, Accent), 4);
-    auto* PreviewRow = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PlotPreviewRow"));
-    const auto AddPreviewButton = [&Tree, PreviewRow, Body](const TCHAR* Name, const TCHAR* Caption)
+    if (!bPastelDraft)
     {
-        auto* Button = Tree.ConstructWidget<UButton>(UButton::StaticClass(), FName(Name));
-        UsePointerFocus(*Button, TEXT("IsFocusable"));
-        auto* Text = Label(Tree, *FString::Printf(TEXT("%sLabel"), Name), Caption, 15, Body);
-        Text->SetAutoWrapText(false);
-        Text->SetJustification(ETextJustify::Center);
-        Button->SetContent(Text);
-        auto* Slot = PreviewRow->AddChildToHorizontalBox(Button);
-        Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-        Slot->SetPadding(FMargin(0, 0, 4, 0));
-    };
-    AddPreviewButton(TEXT("PreviewTierTwoButton"), TEXT("2단계"));
-    AddPreviewButton(TEXT("PreviewTierThreeButton"), TEXT("3단계"));
-    AddPreviewButton(TEXT("ActualPlotButton"), TEXT("실제 부지"));
-    Add(PreviewRow, 12);
-#endif
+        auto* PlotLabel = Label(Tree, TEXT("HousePlotLabel"), TEXT(""), 17, Accent);
+        const auto StarterBounds = FICHouseBuildState::GetBuildBoundsForTier(1);
+        PlotLabel->SetText(FText::Format(BuildHint(TEXT("GardenPlotSize")), 1,
+            StarterBounds.Width()*2, StarterBounds.Height()*2));
+        Add(PlotLabel, 12);
+    }
     // Keep legacy bindings for saved widget blueprints; the player uses the compact buttons.
     for (const TCHAR* Name : {TEXT("ToolPicker"), TEXT("PiecePicker"), TEXT("VariantPicker"), TEXT("ThemePicker")})
     {
@@ -270,31 +355,52 @@ void UICPlayerHouseWidget::BuildLayout(UWidgetTree& Tree)
         Hidden->SetVisibility(ESlateVisibility::Collapsed);
         Add(Hidden, 0);
     }
-    auto* Automatic = Label(Tree, TEXT("AutomaticStoreyLabel"), TEXT(""), 13, Accent);
-    Automatic->SetText(BuildHint(TEXT("HouseAutomaticHeight")));
-    Add(Automatic, 8);
-    const TCHAR* Names[] = {TEXT("MoveToolButton"), TEXT("RemoveToolButton")};
-    const TCHAR* Keys[] = {TEXT("HouseActionMove"), TEXT("HouseActionRemove")};
-    for (int32 Row = 0; Row < 1; ++Row)
+    const TCHAR* Names[] = {TEXT("InstallToolButton"), TEXT("MoveToolButton"), TEXT("RemoveToolButton")};
+    const TCHAR* Keys[] = {TEXT("GardenInstall"), TEXT("HouseActionMove"), TEXT("GardenRemove")};
+    const FLinearColor ModeTints[] = {FLinearColor(FColor::FromHex(TEXT("E3D7F4"))),
+        FLinearColor(FColor::FromHex(TEXT("E5EFDF"))), FLinearColor(FColor::FromHex(TEXT("F5E0E5")))};
+    const TCHAR* ModeSymbols[] = {TEXT("+"), TEXT("↔"), TEXT("-")};
+    auto* Actions = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("GardenToolRow"));
+    if (bPastelDraft)
     {
-        auto* Actions = Tree.ConstructWidget<UHorizontalBox>();
-        Add(Actions, 6);
-        for (int32 Column = 0; Column < 2; ++Column)
+        auto* ActionSlot = Root->AddChildToCanvas(Actions);
+        ActionSlot->SetAnchors(FAnchors(1,1));
+        ActionSlot->SetAlignment({1,1});
+        ActionSlot->SetPosition({-73,-80});
+        ActionSlot->SetAutoSize(true);
+    }
+    else Add(Actions, 6);
+    for (int32 Index = bPastelDraft ? 0 : 1; Index < UE_ARRAY_COUNT(Names); ++Index)
+    {
+        auto* Button = Tree.ConstructWidget<UICHouseCatalogButton>(UICHouseCatalogButton::StaticClass(), Names[Index]);
+        UsePointerFocus(*Button, TEXT("IsFocusable"));
+        if (bPastelDraft) StylePastelButton(*Button, ModeTints[Index]);
+        auto* Size = Tree.ConstructWidget<USizeBox>();
+        Size->SetHeightOverride(bPastelDraft ? 54 : 38);
+        if (bPastelDraft) Size->SetWidthOverride(150);
+        auto* Text = Label(Tree, nullptr, TEXT(""), bPastelDraft ? 17 : 15, Body);
+        Text->SetText(BuildHint(!bPastelDraft && Index == 2 ? TEXT("HouseActionRemove") : Keys[Index]));
+        Text->SetJustification(ETextJustify::Center);
+        if (bPastelDraft)
         {
-            const int32 Index = Row * 2 + Column;
-            auto* Button = Tree.ConstructWidget<UICHouseCatalogButton>(UICHouseCatalogButton::StaticClass(), Names[Index]);
-            UsePointerFocus(*Button, TEXT("IsFocusable"));
-            auto* Size = Tree.ConstructWidget<USizeBox>();
-            Size->SetHeightOverride(38);
-            auto* Text = Label(Tree, nullptr, TEXT(""), 15, Body);
-            Text->SetText(BuildHint(Keys[Index]));
-            Text->SetJustification(ETextJustify::Center);
-            Size->SetContent(Text);
-            Button->SetContent(Size);
-            auto* Slot = Actions->AddChildToHorizontalBox(Button);
-            Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-            Slot->SetPadding(FMargin(0,0,Column == 0 ? 6 : 0,0));
+            Text->SetFont(ICFrontendLayout::Font(18, true));
+            auto* Content = Tree.ConstructWidget<UHorizontalBox>();
+            auto* LabelSlot = Content->AddChildToHorizontalBox(Text);
+            LabelSlot->SetPadding(FMargin(17,0,0,0));
+            LabelSlot->SetVerticalAlignment(VAlign_Center);
+            LabelSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+            Text->SetJustification(ETextJustify::Left);
+            auto* Badge = GardenShortcut(Tree, ModeSymbols[Index], FLinearColor(1.f,1.f,1.f,.66f));
+            auto* BadgeSlot = Content->AddChildToHorizontalBox(Badge);
+            BadgeSlot->SetPadding(FMargin(0,0,16,0));
+            BadgeSlot->SetVerticalAlignment(VAlign_Center);
+            Size->SetContent(Content);
         }
+        else Size->SetContent(Text);
+        Button->SetContent(Size);
+        auto* Slot = Actions->AddChildToHorizontalBox(Button);
+        Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        Slot->SetPadding(FMargin(0,0,Index == 2 ? 0 : 10,0));
     }
     auto* LegacyBedPicker = Picker(TEXT("BedPicker"));
     LegacyBedPicker->SetVisibility(ESlateVisibility::Collapsed);
@@ -302,13 +408,68 @@ void UICPlayerHouseWidget::BuildLayout(UWidgetTree& Tree)
 
     auto* RotateTool = Tree.ConstructWidget<UButton>(UButton::StaticClass(), TEXT("RotateButton"));
     UsePointerFocus(*RotateTool, TEXT("IsFocusable"));
-    RotateTool->AddChild(Label(Tree, TEXT("RotateLabel"), TEXT("회전 · R"), 15, Body));
-    Add(RotateTool, 10);
-    Add(Label(Tree, TEXT("BuildControls"), TEXT("WASD 시점 이동 · 우클릭 드래그로 회전\n휠 확대·축소 · X 철거"), 14, Body), 9);
-    Add(Label(Tree, TEXT("HouseHint"), TEXT(""), 14, Body), 5);
-    Add(Label(Tree, TEXT("AimLabel"), TEXT(""), 14, Accent), 4);
-    Add(Label(Tree, TEXT("HouseStatus"), TEXT(""), 13, Body), 0);
-    BuildCatalogLayout(Tree);
+    if (bPastelDraft)
+    {
+        auto* Footer = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HouseFooter"));
+        List->AddChildToVerticalBox(Footer)->SetHorizontalAlignment(HAlign_Right);
+        const auto White = FLinearColor(FColor::FromHex(TEXT("FFF8ED")));
+        auto* Placement = Label(Tree, TEXT("BuildControls"), TEXT(""), 14, White);
+        Placement->SetText(BuildHint(TEXT("GardenClickToPlace")));
+        Placement->SetShadowColorAndOpacity(FLinearColor(.03f,.02f,.04f,.9f));
+        Placement->SetShadowOffset({0,1});
+        Footer->AddChildToHorizontalBox(Placement)->SetVerticalAlignment(VAlign_Center);
+        StylePastelButton(*RotateTool, FLinearColor::Transparent, 5.f);
+        auto* Rotation = Label(Tree, TEXT("RotateLabel"), TEXT(""), 14, White);
+        Rotation->SetText(BuildHint(TEXT("GardenRotateShortcut")));
+        Rotation->SetShadowColorAndOpacity(FLinearColor(.03f,.02f,.04f,.9f));
+        Rotation->SetShadowOffset({0,1});
+        RotateTool->AddChild(Rotation);
+        auto* RotateSlot = Footer->AddChildToHorizontalBox(RotateTool);
+        RotateSlot->SetPadding(FMargin(15,0,0,0));
+        RotateSlot->SetVerticalAlignment(VAlign_Center);
+        auto* StatusPanel = Tree.ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HousePlacementFeedback"));
+        auto* StatusSlot = Root->AddChildToCanvas(StatusPanel);
+        StatusSlot->SetAnchors(FAnchors(0,1));
+        StatusSlot->SetAlignment({0,1});
+        StatusSlot->SetPosition({32,-31});
+        StatusSlot->SetAutoSize(true);
+        for (const auto* Name : {TEXT("HouseHint"), TEXT("AimLabel"), TEXT("HouseStatus")})
+        {
+            auto* LabelWidget = Label(Tree, Name, TEXT(""), 14, White);
+            LabelWidget->SetShadowColorAndOpacity(FLinearColor(.03f,.02f,.04f,.9f));
+            LabelWidget->SetShadowOffset({0,1});
+            LabelWidget->SetWrapTextAt(420.f);
+            StatusPanel->AddChildToVerticalBox(LabelWidget);
+        }
+    }
+    else
+    {
+        RotateTool->AddChild(Label(Tree, TEXT("RotateLabel"), TEXT("회전 · R"), 15, Body));
+        Add(RotateTool, 10);
+        Add(Label(Tree, TEXT("BuildControls"), TEXT("WASD 시점 이동 · 우클릭 드래그로 회전\n휠 확대·축소 · X 철거"), 14, Body), 9);
+        Add(Label(Tree, TEXT("HouseHint"), TEXT(""), 14, Body), 5);
+        Add(Label(Tree, TEXT("AimLabel"), TEXT(""), 14, Accent), 4);
+        Add(Label(Tree, TEXT("HouseStatus"), TEXT(""), 13, Body), 0);
+    }
+    BuildCatalogLayout(Tree, bPastelDraft);
+}
+
+bool UICPlayerHouseWidget::MoveTitleToCatalog(UWidgetTree& Tree)
+{
+    auto* Title = Cast<UTextBlock>(Tree.FindWidget(TEXT("HouseTitle")));
+    if (!Title) return false;
+    if (Title->GetParent() && Title->GetParent()->GetFName() == TEXT("HouseTitleBackdrop"))
+    {
+        StyleGardenTitle(*Title);
+        return true;
+    }
+    auto* CatalogBorder = Cast<UBorder>(Tree.FindWidget(TEXT("HouseCatalog")));
+    auto* Column = CatalogBorder ? Cast<UVerticalBox>(CatalogBorder->GetContent()) : nullptr;
+    if (!Column) return false;
+    Title->RemoveFromParent();
+    if (auto* OldHeader = Tree.FindWidget(TEXT("HouseCatalogTitle"))) OldHeader->RemoveFromParent();
+    AddRightTitle(Tree, *Column, *Title);
+    return true;
 }
 
 void UICPlayerHouseWidget::NativeOnInitialized()
@@ -316,7 +477,9 @@ void UICPlayerHouseWidget::NativeOnInitialized()
     Super::NativeOnInitialized();
     if (!ToolPicker || !PiecePicker || !BedPicker || !HouseStatus || !HouseHint || !RotateButton || !CloseButton)
         return;
-    if (WidgetTree)
+    const bool bPastelLayout = GetWidgetFromName(TEXT("HouseDraftDetail")) != nullptr;
+    if (bPastelLayout) CatalogCategory = 1;
+    if (WidgetTree && !bPastelLayout)
         WidgetTree->ForEachWidget([](UWidget* Widget)
         {
             if (auto* Label = Cast<UTextBlock>(Widget))
@@ -326,8 +489,23 @@ void UICPlayerHouseWidget::NativeOnInitialized()
             }
         });
     SetIsFocusable(true);
+    if (auto* Title = Cast<UTextBlock>(GetWidgetFromName(TEXT("HouseTitle"))))
+        Title->SetText(BuildHint(TEXT("GardenDecorTitle")));
+    if (auto* Title = Cast<UTextBlock>(GetWidgetFromName(TEXT("HouseCatalogTitle"))))
+        Title->SetText(BuildHint(TEXT("GardenCatalogTitle")));
+    for (const auto* Name : {TEXT("AutomaticStoreyLabel"), TEXT("PlotPreviewLabel"), TEXT("PlotPreviewRow"),
+        TEXT("HouseCatalogTheme"), TEXT("HouseLightMountRow"), TEXT("HouseStructureRow")})
+        if (auto* Control = GetWidgetFromName(Name)) Control->SetVisibility(ESlateVisibility::Collapsed);
     if (auto* Controls = Cast<UTextBlock>(GetWidgetFromName(TEXT("BuildControls"))))
-        Controls->SetText(ICLocalization::Localize(Notice(TEXT("WASD 시점 이동 · 우클릭 드래그로 회전\n휠 확대·축소 · X 철거"))));
+        Controls->SetText(bPastelLayout ? BuildHint(TEXT("GardenClickToPlace")) :
+            ICLocalization::Localize(Notice(TEXT("WASD 시점 이동 · 우클릭 드래그로 회전\n휠 확대·축소 · X 철거"))));
+    if (bPastelLayout)
+    {
+        if (auto* QuitLabel = Cast<UTextBlock>(GetWidgetFromName(TEXT("CloseLabel"))))
+            QuitLabel->SetText(BuildHint(TEXT("GardenQuit")));
+        if (auto* RotateText = Cast<UTextBlock>(GetWidgetFromName(TEXT("RotateLabel"))))
+            RotateText->SetText(BuildHint(TEXT("GardenRotateShortcut")));
+    }
     ToolPicker->ClearOptions();
     for (const TCHAR* Value : {TEXT("설치"), TEXT("철거"), TEXT("가구 이동")})
         ToolPicker->AddOption(ICLocalization::Localize(Notice(Value)).ToString());
@@ -395,14 +573,14 @@ void UICPlayerHouseWidget::NativeOnInitialized()
     for (const TCHAR* Name : {TEXT("FinishToolButton"), TEXT("BedToolButton"), TEXT("BedLabel")})
         if (auto* Legacy = GetWidgetFromName(Name)) Legacy->SetVisibility(ESlateVisibility::Collapsed);
     BedPicker->SetVisibility(ESlateVisibility::Collapsed);
-    const TCHAR* ActionNames[] = {TEXT("MoveToolButton"), TEXT("RemoveToolButton")};
-    const ETool Actions[] = {ETool::Move, ETool::Remove};
+    const TCHAR* ActionNames[] = {TEXT("InstallToolButton"), TEXT("RemoveToolButton"), TEXT("MoveToolButton")};
+    ActionButtons.SetNum(UE_ARRAY_COUNT(ActionNames));
     for (int32 Index = 0; Index < UE_ARRAY_COUNT(ActionNames); ++Index)
         if (auto* Button = Cast<UICHouseCatalogButton>(GetWidgetFromName(ActionNames[Index])))
         {
             Button->InitializeClick();
-            Button->Click.BindUObject(this, &ThisClass::SelectTool, static_cast<int32>(Actions[Index]));
-            ActionButtons.Add(Button);
+            Button->Click.BindUObject(this, &ThisClass::SelectTool, Index);
+            ActionButtons[Index] = Button;
         }
     InitializeCatalog();
     UpdateHint();
@@ -457,7 +635,7 @@ void UICPlayerHouseWidget::UpdatePlotLabel()
     {
         const auto Bounds = FICHouseBuildState::GetBuildBoundsForTier(ShownPlotTier);
         constexpr int32 CellMeters = int32(FICHouseBuildState::CellSize) / 100;
-        const FText Format = Notice(bPreviewing ? TEXT("{0}단계 미리보기 · {1} × {2} m") : TEXT("{0}단계 · {1} × {2} m"));
+        const FText Format = BuildHint(GetWidgetFromName(TEXT("HouseDraftDetail")) ? TEXT("GardenTierLabel") : TEXT("GardenPlotSize"));
         PlotLabel->SetText(FText::Format(Format, ShownPlotTier, Bounds.Width() * CellMeters, Bounds.Height() * CellMeters));
     }
     if (PreviewTierTwoButton) PreviewTierTwoButton->SetIsEnabled(ShownPlotTier != 2);
@@ -528,21 +706,27 @@ void UICPlayerHouseWidget::ChangeTheme(FString, ESelectInfo::Type)
     UpdateHint();
 }
 
-void UICPlayerHouseWidget::BuildCatalogLayout(UWidgetTree& Tree)
+void UICPlayerHouseWidget::BuildCatalogLayout(UWidgetTree& Tree, bool bPastelDraft)
 {
     auto* Root = CastChecked<UCanvasPanel>(Tree.RootWidget);
-    const FLinearColor Body(.91f,.90f,.84f);
-    const FLinearColor Accent(.80f,.86f,.65f);
-    const auto MakeButton = [&Tree, Body](FText Title, FName Name)
+    const FLinearColor Body = bPastelDraft ? PastelInk : FLinearColor(.91f,.90f,.84f);
+    const FLinearColor Accent = bPastelDraft ? FLinearColor(FColor::FromHex(TEXT("655676"))) : FLinearColor(.80f,.86f,.65f);
+    const FLinearColor SlotTint(FColor::FromHex(TEXT("FAF6F2")));
+    const auto MakeButton = [&Tree, Body, bPastelDraft](FText Title, FName Name)
     {
         auto* Button = Tree.ConstructWidget<UICHouseCatalogButton>(UICHouseCatalogButton::StaticClass(), Name);
         UsePointerFocus(*Button, TEXT("IsFocusable"));
+        if (bPastelDraft) StylePastelButton(*Button, PastelPaper, 18.f);
         if (!Title.IsEmpty())
         {
-            auto* Text = Label(Tree, nullptr, TEXT(""), 14, Body);
+            auto* Text = Label(Tree, nullptr, TEXT(""), bPastelDraft ? 16 : 14, Body);
             Text->SetText(Title);
             Text->SetJustification(ETextJustify::Center);
-            Button->SetContent(Text);
+            Text->SetAutoWrapText(false);
+            auto* TextSlot = CastChecked<UButtonSlot>(Button->AddChild(Text));
+            TextSlot->SetHorizontalAlignment(HAlign_Center);
+            TextSlot->SetVerticalAlignment(VAlign_Center);
+            if (bPastelDraft) TextSlot->SetPadding(FMargin(17,6));
         }
         return Button;
     };
@@ -550,74 +734,108 @@ void UICPlayerHouseWidget::BuildCatalogLayout(UWidgetTree& Tree)
     auto* Panel = Tree.ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HouseCatalog"));
     Panel->SetBrushColor(FLinearColor(.055f,.083f,.066f,.96f));
     Panel->SetPadding(FMargin(12));
+    if (bPastelDraft)
+    {
+        FSlateBrush Paper;
+        Paper.DrawAs = ESlateBrushDrawType::Image;
+        Paper.SetResourceObject(LoadObject<UTexture2D>(nullptr,
+            TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/Party/T_IC_PartyMenuSheet.T_IC_PartyMenuSheet")));
+        Panel->SetBrush(Paper);
+        Panel->SetBrushColor(FLinearColor::White);
+        Panel->SetPadding(FMargin(36,38,36,80));
+        Panel->SetRenderTransformPivot({1,1});
+        Panel->SetRenderScale({1.16,1.16});
+    }
     Panel->SetCursor(EMouseCursor::Default);
     auto* PanelSlot = Root->AddChildToCanvas(Panel);
     PanelSlot->SetAnchors(FAnchors(1, 1));
     PanelSlot->SetAlignment(FVector2D(1, 1));
-    PanelSlot->SetPosition(FVector2D(-26, -28));
+    PanelSlot->SetPosition(bPastelDraft ? FVector2D(-34,-156) : FVector2D(-26,-28));
     PanelSlot->SetAutoSize(true);
     auto* List = Tree.ConstructWidget<UVerticalBox>();
     Panel->SetContent(List);
-    auto* Header = Label(Tree, TEXT("HouseCatalogTitle"), TEXT(""), 21, Accent);
-    Header->SetFont(ICFrontendLayout::StoryFont(21,true));
-    Header->SetText(BuildHint(TEXT("HouseCatalogTitle")));
-    List->AddChildToVerticalBox(Header)->SetPadding(FMargin(0,0,0,6));
-    auto* ThemeButton = MakeButton(FText::GetEmpty(), TEXT("HouseCatalogTheme"));
-    auto* ThemeCycleLabel = Label(Tree, TEXT("HouseCatalogThemeLabel"), TEXT(""), 14, Body);
-    ThemeCycleLabel->SetText(FText::Format(BuildHint(TEXT("HouseThemeCycle")), BuildHint(TEXT("HouseThemeAll"))));
-    ThemeButton->SetContent(ThemeCycleLabel);
-    List->AddChildToVerticalBox(ThemeButton)->SetPadding(FMargin(0,0,0,8));
+    auto* Header = Label(Tree, TEXT("HouseTitle"), TEXT(""), bPastelDraft ? 29 : 21, PastelInk);
+    Header->SetText(BuildHint(TEXT("GardenDecorTitle")));
+    if (bPastelDraft)
+    {
+        auto* Head = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HouseTitleRow"));
+        List->AddChildToVerticalBox(Head)->SetPadding(FMargin(44,0,1,13));
+        Header->SetAutoWrapText(false);
+        Head->AddChildToHorizontalBox(Header)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        auto* Tier = Label(Tree, TEXT("HousePlotLabel"), TEXT(""), 16, Accent);
+        Tier->SetText(FText::Format(BuildHint(TEXT("GardenTierLabel")), 1));
+        Tier->SetAutoWrapText(false);
+        Tier->SetJustification(ETextJustify::Right);
+        Head->AddChildToHorizontalBox(Tier)->SetVerticalAlignment(VAlign_Center);
+    }
+    else AddRightTitle(Tree, *List, *Header);
     auto* Categories = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HouseCategoryRow"));
-    List->AddChildToVerticalBox(Categories);
+    auto* TabsSlot = List->AddChildToVerticalBox(Categories);
+    if (bPastelDraft) TabsSlot->SetHorizontalAlignment(HAlign_Left);
     int32 CategoryIndex=0;
-    for (const TCHAR* Key : {TEXT("HouseCatalogStructure"), TEXT("HouseCatalogFurniture"), TEXT("HouseCatalogLights"),
-        TEXT("HouseCatalogGarden"), TEXT("HouseCatalogWorkshop")})
+    for (const TCHAR* Key : GardenCategoryKeys)
     {
         auto* Button = MakeButton(BuildHint(Key), *FString::Printf(TEXT("HouseCategory%d"),CategoryIndex++));
         auto* CardSlot = Categories->AddChildToHorizontalBox(Button);
-        CardSlot->SetPadding(FMargin(2));
-        CardSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        CardSlot->SetPadding(bPastelDraft ? FMargin(0,0,8,0) : FMargin(2));
+        if (!bPastelDraft) CardSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     }
-    auto* Mounts = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HouseLightMountRow"));
-    List->AddChildToVerticalBox(Mounts);
-    int32 MountIndex=0;
-    for (const TCHAR* Key : {TEXT("HouseCatalogFloorLamp"), TEXT("HouseCatalogWallLamp"), TEXT("HouseCatalogCeilingLamp")})
+    auto* Details = List;
+    auto* Grid = List;
+    if (bPastelDraft)
     {
-        auto* Button = MakeButton(BuildHint(Key), *FString::Printf(TEXT("HouseLightMount%d"),MountIndex++));
-        auto* MountSlot = Mounts->AddChildToHorizontalBox(Button);
-        MountSlot->SetPadding(FMargin(2));
-        MountSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        auto* Columns = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HouseDraftColumns"));
+        List->AddChildToVerticalBox(Columns)->SetPadding(FMargin(0,12,0,0));
+        auto* DetailPanel = Tree.ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HouseDraftDetail"));
+        DetailPanel->SetBrush(FSlateRoundedBoxBrush(PastelPaper, 14.f));
+        DetailPanel->SetPadding(FMargin(14,12));
+        Columns->AddChildToHorizontalBox(DetailPanel)->SetPadding(FMargin(0,0,11,0));
+        auto* DetailSize = Tree.ConstructWidget<USizeBox>();
+        DetailSize->SetWidthOverride(147);
+        DetailPanel->SetContent(DetailSize);
+        Details = Tree.ConstructWidget<UVerticalBox>();
+        DetailSize->SetContent(Details);
+        auto* GridPanel = Tree.ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HouseDraftGrid"));
+        GridPanel->SetBrush(FSlateRoundedBoxBrush(PastelPaper, 14.f));
+        GridPanel->SetPadding(FMargin(9,8,9,6));
+        Columns->AddChildToHorizontalBox(GridPanel);
+        Grid = Tree.ConstructWidget<UVerticalBox>();
+        GridPanel->SetContent(Grid);
     }
-    auto* Structures = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HouseStructureRow"));
-    List->AddChildToVerticalBox(Structures);
-    int32 StructureIndex=0;
-    for (const TCHAR* Key : {TEXT("HouseCatalogAllStructure"), TEXT("HouseCatalogFoundation"),
-        TEXT("HouseCatalogFlatFloor"), TEXT("HouseCatalogRoof")})
-    {
-        auto* Button = MakeButton(BuildHint(Key), *FString::Printf(TEXT("HouseStructure%d"),StructureIndex++));
-        auto* GroupSlot = Structures->AddChildToHorizontalBox(Button);
-        GroupSlot->SetPadding(FMargin(2));
-        GroupSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    }
+    const int32 ColumnsPerRow = (bPastelDraft ? PastelCatalogPageSize : DefaultCatalogPageSize) / 2;
     for (int32 Row = 0; Row < 2; ++Row)
     {
         auto* Cards = Tree.ConstructWidget<UHorizontalBox>();
-        List->AddChildToVerticalBox(Cards);
-        for (int32 Column = 0; Column < CatalogPageSize / 2; ++Column)
+        Grid->AddChildToVerticalBox(Cards);
+        for (int32 Column = 0; Column < ColumnsPerRow; ++Column)
         {
-            const int32 Index=Row*(CatalogPageSize/2)+Column;
+            const int32 Index=Row*ColumnsPerRow+Column;
             auto* Button = MakeButton(FText::GetEmpty(), *FString::Printf(TEXT("HouseCatalogCard%d"),Index));
             auto* CardSlot = Cards->AddChildToHorizontalBox(Button);
-            CardSlot->SetPadding(FMargin(3));
+            CardSlot->SetPadding(bPastelDraft ? FMargin(2.5f,3) : FMargin(3));
+            if (bPastelDraft) StylePastelButton(*Button, SlotTint, 9.f);
             auto* Size = Tree.ConstructWidget<USizeBox>();
-            Size->SetWidthOverride(116);
-            Size->SetHeightOverride(132);
+            Size->SetWidthOverride(bPastelDraft ? 111 : 116);
+            Size->SetHeightOverride(bPastelDraft ? 111 : 132);
             Button->SetContent(Size);
             auto* Tile = Tree.ConstructWidget<UVerticalBox>();
-            Size->SetContent(Tile);
+            auto* TileOverlay = bPastelDraft ? Tree.ConstructWidget<UOverlay>() : nullptr;
+            Size->SetContent(TileOverlay ? static_cast<UWidget*>(TileOverlay) : Tile);
+            if (TileOverlay)
+            {
+                auto* TileSlot = TileOverlay->AddChildToOverlay(Tile);
+                TileSlot->SetHorizontalAlignment(HAlign_Fill);
+                TileSlot->SetVerticalAlignment(VAlign_Fill);
+            }
             auto* ImageSize = Tree.ConstructWidget<USizeBox>();
-            ImageSize->SetHeightOverride(80);
-            Tile->AddChildToVerticalBox(ImageSize);
+            ImageSize->SetHeightOverride(bPastelDraft ? 70 : 80);
+            if (bPastelDraft) ImageSize->SetWidthOverride(76);
+            auto* IconSlot = Tile->AddChildToVerticalBox(ImageSize);
+            if (bPastelDraft)
+            {
+                IconSlot->SetHorizontalAlignment(HAlign_Center);
+                IconSlot->SetPadding(FMargin(0,11,0,1));
+            }
             auto* Icon = Tree.ConstructWidget<UImage>(UImage::StaticClass(), *FString::Printf(TEXT("HouseCatalogIcon%d"),Index));
             Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
             ImageSize->SetContent(Icon);
@@ -628,37 +846,98 @@ void UICPlayerHouseWidget::BuildCatalogLayout(UWidgetTree& Tree)
             Tile->AddChildToVerticalBox(Caption);
             auto* Quantity = Label(Tree, *FString::Printf(TEXT("HouseCatalogQuantity%d"),Index), TEXT(""), 12, Accent);
             Quantity->SetJustification(ETextJustify::Right);
-            Tile->AddChildToVerticalBox(Quantity);
+            if (TileOverlay)
+            {
+                auto* QuantitySlot = TileOverlay->AddChildToOverlay(Quantity);
+                QuantitySlot->SetHorizontalAlignment(HAlign_Right);
+                QuantitySlot->SetVerticalAlignment(VAlign_Top);
+                QuantitySlot->SetPadding(FMargin(0,6,9,0));
+            }
+            else Tile->AddChildToVerticalBox(Quantity);
         }
     }
-    auto* CatalogSelection = Label(Tree, TEXT("HouseCatalogSelection"), TEXT(""), 14, Accent);
-    List->AddChildToVerticalBox(CatalogSelection)->SetPadding(FMargin(4));
+    auto* CatalogSelection = Label(Tree, TEXT("HouseCatalogSelection"), TEXT(""), bPastelDraft ? 22 : 14, bPastelDraft ? PastelInk : Accent);
+    Details->AddChildToVerticalBox(CatalogSelection)->SetPadding(bPastelDraft ? FMargin(0,0,0,4) : FMargin(4));
+    if (bPastelDraft)
+    {
+        CatalogSelection->SetFont(ICFrontendLayout::Font(22, true));
+        Details->AddChildToVerticalBox(Label(Tree, TEXT("HouseDetailCategory"), TEXT(""), 13, Accent));
+        auto* DetailIconSize = Tree.ConstructWidget<USizeBox>();
+        DetailIconSize->SetHeightOverride(111);
+        DetailIconSize->SetWidthOverride(122);
+        auto* DetailIcon = Tree.ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HouseDraftItemIcon"));
+        DetailIcon->SetColorAndOpacity(FLinearColor::Transparent);
+        DetailIconSize->SetContent(DetailIcon);
+        auto* DetailImageSlot = Details->AddChildToVerticalBox(DetailIconSize);
+        DetailImageSlot->SetPadding(FMargin(0,7,0,5));
+        DetailImageSlot->SetHorizontalAlignment(HAlign_Center);
+        auto* Description = Label(Tree, TEXT("HouseDetailDescription"), TEXT(""), 13, Accent);
+        Description->SetWrapTextAt(147.f);
+        Details->AddChildToVerticalBox(Description)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        auto* StockBadge = Tree.ConstructWidget<UBorder>();
+        StockBadge->SetBrush(FSlateRoundedBoxBrush(FLinearColor(FColor::FromHex(TEXT("EEE3F6"))), 8.f));
+        StockBadge->SetPadding(FMargin(6,9));
+        auto* StockText = Label(Tree, TEXT("HouseDraftStock"), TEXT(""), 14, PastelInk);
+        StockText->SetJustification(ETextJustify::Center);
+        StockBadge->SetContent(StockText);
+        Details->AddChildToVerticalBox(StockBadge)->SetPadding(FMargin(0,6,0,1));
+
+        auto* Palette = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HouseCatalogGlyphs"));
+        Palette->SetVisibility(ESlateVisibility::Collapsed);
+        List->AddChildToVerticalBox(Palette);
+        for (const auto& Display : GardenStationDisplays)
+        {
+            const FString Name = FString(TEXT("T_IC_Garden_")) + Display.GlyphName;
+            const FString Asset = FString(TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/Garden/")) + Name + TEXT(".") + Name;
+            auto* Glyph = Tree.ConstructWidget<UImage>(UImage::StaticClass(), *FString::Printf(TEXT("HouseGlyph%s"), Display.GlyphName));
+            Glyph->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr, *Asset));
+            Palette->AddChildToHorizontalBox(Glyph);
+        }
+    }
     auto* PagingRow = Tree.ConstructWidget<UHorizontalBox>();
-    List->AddChildToVerticalBox(PagingRow);
+    auto* PagingSlot = Grid->AddChildToVerticalBox(PagingRow);
+    if (bPastelDraft)
+    {
+        PagingSlot->SetHorizontalAlignment(HAlign_Center);
+        PagingSlot->SetPadding(FMargin(0,1,0,0));
+    }
     auto* Back = MakeButton(BuildHint(TEXT("HouseCatalogPrevious")), TEXT("HouseCatalogPrevious"));
     PagingRow->AddChildToHorizontalBox(Back);
     auto* PageLabel = Label(Tree, TEXT("HouseCatalogPageLabel"), TEXT(""), 14, Body);
     PageLabel->SetJustification(ETextJustify::Center);
-    PagingRow->AddChildToHorizontalBox(PageLabel)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    if (bPastelDraft)
+        PagingRow->AddChildToHorizontalBox(PageLabel)->SetPadding(FMargin(22,5));
+    else PagingRow->AddChildToHorizontalBox(PageLabel)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     auto* Forward = MakeButton(BuildHint(TEXT("HouseCatalogNext")), TEXT("HouseCatalogNext"));
     PagingRow->AddChildToHorizontalBox(Forward);
+    if (bPastelDraft)
+    {
+        for (auto* Arrow : {Back,Forward})
+        {
+            StylePastelButton(*Arrow, FLinearColor::Transparent);
+            auto Style = Arrow->GetStyle();
+            Style.Normal = Style.Disabled = FSlateBrush();
+            Style.Normal.DrawAs = Style.Disabled.DrawAs = ESlateBrushDrawType::NoDrawType;
+            Arrow->SetStyle(Style);
+            auto* Glyph = CastChecked<UTextBlock>(Arrow->GetContent());
+            Glyph->SetText(FText::AsCultureInvariant(Arrow == Back ? TEXT("❮") : TEXT("❯")));
+            Glyph->SetColorAndOpacity(FLinearColor(FColor::FromHex(TEXT("927AB3"))));
+            CastChecked<UButtonSlot>(Glyph->Slot)->SetPadding(FMargin(3,0));
+        }
+    }
 }
 
 void UICPlayerHouseWidget::InitializeCatalog()
 {
     CatalogPanel=GetWidgetFromName(TEXT("HouseCatalog"));
-    LightMountRow=GetWidgetFromName(TEXT("HouseLightMountRow"));
-    StructureRow=GetWidgetFromName(TEXT("HouseStructureRow"));
     CatalogSelection=Cast<UTextBlock>(GetWidgetFromName(TEXT("HouseCatalogSelection")));
     PageLabel=Cast<UTextBlock>(GetWidgetFromName(TEXT("HouseCatalogPageLabel")));
-    ThemeCycleLabel=Cast<UTextBlock>(GetWidgetFromName(TEXT("HouseCatalogThemeLabel")));
     const auto BindButton=[this](FName Name)
     {
         auto* Button=Cast<UICHouseCatalogButton>(GetWidgetFromName(Name));
         if(Button)Button->InitializeClick();
         return Button;
     };
-    if(auto* ThemeButton=BindButton(TEXT("HouseCatalogTheme")))ThemeButton->Click.BindUObject(this,&ThisClass::CycleTheme);
     if(auto* Previous=BindButton(TEXT("HouseCatalogPrevious")))
     {
         PreviousPage=Previous;
@@ -669,25 +948,20 @@ void UICPlayerHouseWidget::InitializeCatalog()
         NextPage=Next;
         Next->Click.BindUObject(this,&ThisClass::ChangeCatalogPage,1);
     }
-    for(int32 Index=0;Index<5;++Index)
-        if(auto* Button=BindButton(*FString::Printf(TEXT("HouseCategory%d"),Index)))
+    for (int32 Index = 0; Index < 5; ++Index)
+        if (auto* Button = BindButton(*FString::Printf(TEXT("HouseCategory%d"), Index)))
         {
-            Button->Click.BindUObject(this,&ThisClass::SelectCategory,Index);
+            if (Index >= UE_ARRAY_COUNT(GardenCategoryKeys))
+            {
+                Button->SetVisibility(ESlateVisibility::Collapsed);
+                continue;
+            }
+            if (auto* Caption = Cast<UTextBlock>(Button->GetContent()))
+                Caption->SetText(BuildHint(GardenCategoryKeys[Index]));
+            Button->Click.BindUObject(this, &ThisClass::SelectCategory, Index);
             CategoryButtons.Add(Button);
         }
-    for(int32 Index=0;Index<UE_ARRAY_COUNT(LightKinds);++Index)
-        if(auto* Button=BindButton(*FString::Printf(TEXT("HouseLightMount%d"),Index)))
-        {
-            Button->Click.BindUObject(this,&ThisClass::SelectLightMount,Index);
-            LightMountButtons.Add(Button);
-        }
-    for(int32 Index=0;Index<4;++Index)
-        if(auto* Button=BindButton(*FString::Printf(TEXT("HouseStructure%d"),Index)))
-        {
-            Button->Click.BindUObject(this,&ThisClass::SelectStructureFilter,static_cast<EStructureFilter>(Index));
-            StructureButtons.Add(Button);
-        }
-    for(int32 Index=0;Index<CatalogPageSize;++Index)
+    for(int32 Index=0;Index<PastelCatalogPageSize;++Index)
         if(auto* Button=BindButton(*FString::Printf(TEXT("HouseCatalogCard%d"),Index)))
         {
             Button->Icon=Cast<UImage>(GetWidgetFromName(*FString::Printf(TEXT("HouseCatalogIcon%d"),Index)));
@@ -697,7 +971,7 @@ void UICPlayerHouseWidget::InitializeCatalog()
             Button->Click.BindUObject(this,&ThisClass::SelectCatalogEntry,Index);
             CatalogButtons.Add(Button);
         }
-    if(!CatalogSelection||!PageLabel||!PreviousPage||!NextPage||!LightMountRow||!StructureRow||CatalogButtons.Num()!=CatalogPageSize)
+    if(!CatalogSelection||!PageLabel||!PreviousPage||!NextPage||CatalogButtons.IsEmpty())
     {
         if(CatalogPanel)CatalogPanel->SetVisibility(ESlateVisibility::Collapsed);
         CatalogPanel=nullptr;
@@ -710,16 +984,31 @@ void UICPlayerHouseWidget::InitializeCatalog()
     for (int32 Index = 0; Index <= static_cast<int32>(EICHousePiece::StorageChest); ++Index)
     {
         const auto PieceKind = static_cast<EICHousePiece>(Index);
-        if (PieceKind == EICHousePiece::Beam || PieceKind == EICHousePiece::Railing) continue;
+        const bool bStandardConstruction = FICHousePiece::IsGardenConstruction(PieceKind);
+        if (FICHousePiece::IsCottageFurnishing(PieceKind))
+        {
+            Catalog.Add({PieceKind, NAME_None, BuildHint(PieceKind == EICHousePiece::Bed ? TEXT("GardenBed") : TEXT("GardenHomeChest"))});
+            continue;
+        }
+        if (!bStandardConstruction && PieceKind != EICHousePiece::GardenTree && PieceKind != EICHousePiece::Desk) continue;
         const int32 Count = Catalog.Num();
         for (FName Row : Rows)
         {
             const auto* Style = Table->FindRow<FICHouseStyleRow>(Row, TEXT("House catalog"));
-            if (Style->bRetiredFromConstruction || Style->Kind != PieceKind || Style->Mesh.IsNull() || Row == TEXT("STARTER_CottageRoof") ||
-                Row == TEXT("BASE_Floor_06")) continue;
-            Catalog.Add({PieceKind, Row, ICLocalization::Localize(Style->DisplayName)});
+            if (Style->bRetiredFromConstruction || Style->Kind != PieceKind || Style->Mesh.IsNull()) continue;
+            if (!FICHousePiece::IsGardenConstruction(PieceKind, Row) && !FICHousePiece::IsCottageFurnishing(PieceKind, Row) &&
+                PieceKind != EICHousePiece::GardenTree) continue;
+            FText DisplayName = ICLocalization::Localize(Style->DisplayName);
+            if (GetWidgetFromName(TEXT("HouseDraftDetail")))
+                for (const auto& Display : GardenStationDisplays)
+                    if (IsPrimaryStation(Row, Display))
+                    {
+                        DisplayName = BuildHint(Display.LabelKey);
+                        break;
+                    }
+            Catalog.Add({PieceKind, Row, DisplayName});
         }
-        if (Catalog.Num() == Count)
+        if (Catalog.Num() == Count && bStandardConstruction)
             Catalog.Add({PieceKind, NAME_None, FText::FromString(PiecePicker->GetOptionAtIndex(Index))});
     }
 }
@@ -727,34 +1016,33 @@ void UICPlayerHouseWidget::InitializeCatalog()
 void UICPlayerHouseWidget::RefreshCatalog()
 {
     if (!CatalogPanel) return;
-    const bool bLightCategory = CatalogCategory == 2;
-    const bool bStructureCategory = CatalogCategory == 0;
+    const int32 CatalogPageSize = CatalogButtons.Num();
+    const bool bPastelDraft = GetWidgetFromName(TEXT("HouseDraftDetail")) != nullptr;
     CatalogPanel->SetVisibility(ESlateVisibility::Visible);
-    LightMountRow->SetVisibility(bLightCategory ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-    StructureRow->SetVisibility(bStructureCategory ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     FilteredCatalog.Reset();
     int32 Selected = INDEX_NONE;
     int32 DefaultForKind = INDEX_NONE;
     for (int32 Index = 0; Index < Catalog.Num(); ++Index)
     {
         const auto& Entry = Catalog[Index];
-        if (HouseCategory(Entry.Kind) != CatalogCategory) continue;
-        if (bLightCategory && Entry.Kind != LightKinds[LightMount]) continue;
-        if (bStructureCategory)
-        {
-            if (StructureFilter == EStructureFilter::Foundation && Entry.Kind != EICHousePiece::Foundation) continue;
-            if (StructureFilter == EStructureFilter::Roof && Entry.Kind != EICHousePiece::Roof) continue;
-            if (StructureFilter == EStructureFilter::Floor && (Entry.Kind != EICHousePiece::Floor ||
-                (Entry.Variant != TEXT("BASE_FloorFlat") && !Entry.Variant.ToString().EndsWith(TEXT("_Floor2"))))) continue;
-        }
-        FICHousePiece Part;
-        Part.Kind = Entry.Kind;
-        Part.Variant = Entry.Variant;
-        const auto* Style = FICHouseStyleRow::Find(Part);
-        if (!Theme.IsNone() && Style && Style->Theme != Theme) continue;
+        if (HouseCategory(Entry.Kind, Entry.Variant) != CatalogCategory) continue;
         if (Entry.Kind == Kind && DefaultForKind == INDEX_NONE) DefaultForKind = Index;
         if (Entry.Kind == Kind && Entry.Variant == Variant) Selected = Index;
         FilteredCatalog.Add(Index);
+    }
+    if (bPastelDraft && CatalogCategory == 1)
+    {
+        TArray<int32> Featured;
+        for (const auto& Display : GardenStationDisplays)
+            if (const auto* Primary = FilteredCatalog.FindByPredicate([&](int32 Index)
+                { return IsPrimaryStation(Catalog[Index].Variant, Display); }))
+                Featured.Add(*Primary);
+        if (!Featured.IsEmpty())
+        {
+            FilteredCatalog.RemoveAll([&](int32 Index) { return Featured.Contains(Index); });
+            while (Featured.Num() < CatalogPageSize && !FilteredCatalog.IsEmpty()) Featured.Add(INDEX_NONE);
+            FilteredCatalog.Insert(Featured, 0);
+        }
     }
     if (Selected == INDEX_NONE && !FilteredCatalog.IsEmpty())
     {
@@ -767,6 +1055,29 @@ void UICPlayerHouseWidget::RefreshCatalog()
         CatalogSelection->SetText(BuildHint(TEXT("HouseCatalogEmpty")));
     }
     else CatalogSelection->SetText(Catalog[Selected].Label);
+    if (auto* Category = Cast<UTextBlock>(GetWidgetFromName(TEXT("HouseDetailCategory"))))
+        Category->SetText(Selected == INDEX_NONE ? FText::GetEmpty() : BuildHint(CatalogCategory == 1 ?
+            TEXT("GardenStationKind") : GardenCategoryKeys[CatalogCategory]));
+    if (auto* Description = Cast<UTextBlock>(GetWidgetFromName(TEXT("HouseDetailDescription"))))
+    {
+        const TCHAR* Descriptions[] = {TEXT("GardenFieldDescription"), TEXT("GardenStationDescription"),
+            TEXT("GardenTreeDescription"), TEXT("GardenInteriorDescription")};
+        Description->SetText(Selected == INDEX_NONE ? FText::GetEmpty() : BuildHint(Descriptions[CatalogCategory]));
+    }
+    if (auto* DetailIcon = Cast<UImage>(GetWidgetFromName(TEXT("HouseDraftItemIcon"))))
+    {
+        DetailIcon->SetBrushResourceObject(nullptr);
+        DetailIcon->SetColorAndOpacity(FLinearColor::Transparent);
+    }
+    if (auto* Stock = Cast<UTextBlock>(GetWidgetFromName(TEXT("HouseDraftStock"))))
+    {
+        FICHousePiece SelectedPiece;
+        SelectedPiece.Kind = Kind;
+        SelectedPiece.Variant = Variant;
+        const auto* Layout = IsValid(House) ? House->GetHouseState() : nullptr;
+        Stock->SetText(Selected == INDEX_NONE ? FText::GetEmpty() :
+            FText::Format(BuildHint(TEXT("GardenAvailableCount")), Layout ? Layout->ConstructionStock.FindRef(SelectedPiece.GetStockID()) : 0));
+    }
     const int32 PageCount = FMath::Max(1, FMath::DivideAndRoundUp(FilteredCatalog.Num(), CatalogPageSize));
     CatalogPage = FMath::Clamp(CatalogPage, 0, PageCount-1);
     PageLabel->SetText(FText::Format(BuildHint(TEXT("HouseCatalogPage")), CatalogPage+1, PageCount));
@@ -775,15 +1086,8 @@ void UICPlayerHouseWidget::RefreshCatalog()
     for (int32 Index = 0; Index < CategoryButtons.Num(); ++Index)
     {
         CategoryButtons[Index]->SetIsEnabled(true);
-        CategoryButtons[Index]->SetBackgroundColor(Index == CatalogCategory ? FLinearColor(.8f,1.f,.7f) : FLinearColor::White);
-    }
-    for (int32 Index = 0; Index < LightMountButtons.Num(); ++Index)
-        LightMountButtons[Index]->SetIsEnabled(Index != LightMount);
-    for (int32 Index = 0; Index < StructureButtons.Num(); ++Index)
-    {
-        const auto Filter = static_cast<EStructureFilter>(Index);
-        StructureButtons[Index]->SetVisibility(ESlateVisibility::Visible);
-        StructureButtons[Index]->SetIsEnabled(Filter != StructureFilter);
+        if (bPastelDraft) SetPastelSelected(*CategoryButtons[Index], Index == CatalogCategory, PastelPaper, 18.f);
+        else CategoryButtons[Index]->SetBackgroundColor(Index == CatalogCategory ? FLinearColor(.8f,1.f,.7f) : FLinearColor::White);
     }
     for (int32 CardSlot = 0; CardSlot < CatalogButtons.Num(); ++CardSlot)
     {
@@ -791,39 +1095,64 @@ void UICPlayerHouseWidget::RefreshCatalog()
         const int32 Row = CatalogPage*CatalogPageSize + CardSlot;
         Button->Icon->SetBrushResourceObject(nullptr);
         Button->Icon->SetColorAndOpacity(FLinearColor::Transparent);
-        Button->SetVisibility(FilteredCatalog.IsValidIndex(Row) ? ESlateVisibility::Visible : ESlateVisibility::Hidden);
-        if (!FilteredCatalog.IsValidIndex(Row)) continue;
+        const bool bHasEntry = FilteredCatalog.IsValidIndex(Row) && Catalog.IsValidIndex(FilteredCatalog[Row]);
+        Button->SetIsEnabled(bHasEntry || bPastelDraft);
+        Button->SetVisibility(bHasEntry ? ESlateVisibility::Visible :
+            bPastelDraft ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+        if (!bHasEntry)
+        {
+            Button->Caption->SetText(FText::GetEmpty());
+            Button->Quantity->SetText(FText::GetEmpty());
+            Button->SetToolTipText(FText::GetEmpty());
+            if (bPastelDraft) SetPastelSelected(*Button, false, FLinearColor(FColor::FromHex(TEXT("FAF6F2"))), 9.f);
+            continue;
+        }
         const int32 Index = FilteredCatalog[Row];
         const auto* Layout=IsValid(House)?House->GetHouseState():nullptr;
         const auto& Entry=Catalog[Index];
-        const FName StockID=Entry.Variant.IsNone()?FName(*StaticEnum<EICHousePiece>()->GetNameStringByValue(int64(Entry.Kind))):Entry.Variant;
-        const int32 Stock=Layout?Layout->ConstructionStock.FindRef(StockID):0;
+        FICHousePiece Piece;
+        Piece.Kind = Entry.Kind;
+        Piece.Variant = Entry.Variant;
+        const int32 Stock = Layout ? Layout->ConstructionStock.FindRef(Piece.GetStockID()) : 0;
         Button->Caption->SetText(Entry.Label);
-        Button->Quantity->SetText(FText::Format(BuildHint(TEXT("HouseStockCount")), Stock));
-        Button->SetToolTipText(Catalog[Index].Label);
+        Button->Quantity->SetText(bPastelDraft ? FText::AsNumber(Stock) : FText::Format(BuildHint(TEXT("HouseStockCount")), Stock));
+        Button->SetToolTipText(Entry.Label);
         if(Layout && Entry.Kind==EICHousePiece::FarmPlot)
         {
-            Button->Quantity->SetText(FText::Format(BuildHint(TEXT("HouseFarmCount")),Stock,Layout->OwnedFarmCount(),FICHouseBuildState::MaxFarmPlots));
+            if (!bPastelDraft) Button->Quantity->SetText(FText::Format(BuildHint(TEXT("HouseFarmCount")),Stock,Layout->OwnedFarmCount(),FICHouseBuildState::MaxFarmPlots));
             Button->SetToolTipText(ICText::Get(TEXT("AtlasFarmBuildHelp")));
         }
-        Button->SetBackgroundColor(Index == Selected ? FLinearColor(.64f,.83f,.55f) : FLinearColor::White);
+        if (bPastelDraft) SetPastelSelected(*Button, Index == Selected, FLinearColor(FColor::FromHex(TEXT("FAF6F2"))), 9.f);
+        else Button->SetBackgroundColor(Index == Selected ? FLinearColor(.64f,.83f,.55f) : FLinearColor::White);
     }
     NextIcon = 0;
 }
 
 void UICPlayerHouseWidget::SelectCatalogEntry(int32 CardSlot)
 {
+    const int32 CatalogPageSize = CatalogButtons.Num();
     const int32 Row = CatalogPage*CatalogPageSize + CardSlot;
-    if (!FilteredCatalog.IsValidIndex(Row)) return;
+    if (!FilteredCatalog.IsValidIndex(Row) || !Catalog.IsValidIndex(FilteredCatalog[Row])) return;
     const FCatalogEntry Entry = Catalog[FilteredCatalog[Row]];
-    if (Tool != ETool::Place) ToolPicker->SetSelectedIndex(0);
-    Moving.Invalidate();
-    Kind = Entry.Kind;
-    Variant = Entry.Variant;
-    Rotation = 0;
-    CatalogSelection->SetText(Entry.Label);
-    for (int32 Index = 0; Index < CatalogButtons.Num(); ++Index)
-        CatalogButtons[Index]->SetBackgroundColor(Index == CardSlot ? FLinearColor(.64f,.83f,.55f) : FLinearColor::White);
+    const int32 Page = CatalogPage;
+    FICHousePiece Selected;
+    Selected.Kind = Entry.Kind;
+    Selected.Variant = Entry.Variant;
+    const auto* Layout = IsValid(House) ? House->GetHouseState() : nullptr;
+    const bool bOutOfStock = Layout && Layout->ConstructionStock.FindRef(Selected.GetStockID()) <= 0;
+    TArray<FICHousePiece> Placed;
+    if (bOutOfStock)
+        Placed = Layout->Pieces.FilterByPredicate([&Selected](const FICHousePiece& Piece)
+            { return Piece.Kind == Selected.Kind && Piece.Variant == Selected.Variant; });
+
+    ToolPicker->SetSelectedIndex(static_cast<int32>(Placed.IsEmpty() ? ETool::Place : ETool::Move));
+    CatalogPage = Page;
+    Kind = Selected.Kind;
+    Variant = Selected.Variant;
+    Moving = Placed.Num() == 1 ? Placed[0].ID : FGuid();
+    Rotation = Moving.IsValid() ? Placed[0].Rotation : 0;
+    HouseStatus->SetText(bOutOfStock && Placed.IsEmpty() ? BuildHint(TEXT("GardenNoPlacementStock")) : FText::GetEmpty());
+    RefreshCatalog();
     UpdateHint();
 }
 
@@ -831,22 +1160,6 @@ void UICPlayerHouseWidget::SelectCategory(int32 Category)
 {
     ToolPicker->SetSelectedIndex(0);
     CatalogCategory = Category;
-    CatalogPage = 0;
-    RefreshCatalog();
-    UpdateHint();
-}
-
-void UICPlayerHouseWidget::SelectLightMount(int32 Mount)
-{
-    LightMount = Mount;
-    CatalogPage = 0;
-    RefreshCatalog();
-    UpdateHint();
-}
-
-void UICPlayerHouseWidget::SelectStructureFilter(EStructureFilter Filter)
-{
-    StructureFilter = Filter;
     CatalogPage = 0;
     RefreshCatalog();
     UpdateHint();
@@ -861,22 +1174,46 @@ void UICPlayerHouseWidget::ChangeCatalogPage(int32 Delta)
 void UICPlayerHouseWidget::UpdateCutaway()
 {
     FICHousePiece Part; Part.Kind = Kind;
-    bCutaway = Tool == ETool::Move || (Tool == ETool::Place && Part.IsFurniture() && Kind != EICHousePiece::Stairs);
+    bCutaway = Tool != ETool::Place || Part.IsFurniture();
     if (IsValid(House)) House->SetBuildCutaway(bCutaway ? Storey : INDEX_NONE);
 }
 
 void UICPlayerHouseWidget::RenderCatalogIcon()
 {
+    const int32 CatalogPageSize = CatalogButtons.Num();
     if (!CatalogPanel || CatalogPanel->GetVisibility() != ESlateVisibility::Visible ||
         !CatalogButtons.IsValidIndex(NextIcon) || !FilteredCatalog.IsValidIndex(CatalogPage*CatalogPageSize + NextIcon)) return;
-    const FCatalogEntry& Entry = Catalog[FilteredCatalog[CatalogPage*CatalogPageSize + NextIcon]];
+    const int32 CatalogIndex = FilteredCatalog[CatalogPage*CatalogPageSize + NextIcon];
     auto* Button = CatalogButtons[NextIcon++].Get();
+    if (!Catalog.IsValidIndex(CatalogIndex)) return;
+    const FCatalogEntry& Entry = Catalog[CatalogIndex];
+    const auto ShowIcon = [this, &Entry, Button](UTexture* Texture)
+    {
+        Button->Icon->SetBrushResourceObject(Texture);
+        Button->Icon->SetColorAndOpacity(FLinearColor::White);
+        if (Entry.Kind == Kind && Entry.Variant == Variant)
+            if (auto* Detail = Cast<UImage>(GetWidgetFromName(TEXT("HouseDraftItemIcon"))))
+            {
+                Detail->SetBrushResourceObject(Texture);
+                Detail->SetColorAndOpacity(FLinearColor::White);
+            }
+    };
+    for (const auto& Display : GardenStationDisplays)
+        if (Entry.Variant.ToString().StartsWith(Display.VariantPrefix))
+        {
+            if (const auto* Glyph = Cast<UImage>(GetWidgetFromName(*FString::Printf(TEXT("HouseGlyph%s"),Display.GlyphName))))
+                if (auto* Texture = Cast<UTexture>(Glyph->GetBrush().GetResourceObject()))
+                {
+                    ShowIcon(Texture);
+                    return;
+                }
+            break;
+        }
     const FName CacheKey(*FString::Printf(TEXT("%d_%s"), int32(Entry.Kind), *Entry.Variant.ToString()));
     if (auto* Cached = IconCache.FindRef(CacheKey).Get())
     {
         Button->Thumbnail = Cached;
-        Button->Icon->SetBrushResourceObject(Cached);
-        Button->Icon->SetColorAndOpacity(FLinearColor::White);
+        ShowIcon(Cached);
         return;
     }
     FICHousePiece Part;
@@ -940,8 +1277,7 @@ void UICPlayerHouseWidget::RenderCatalogIcon()
     IconCapture->CaptureScene();
     if (IconCache.Num() >= 96) IconCache.Reset();
     IconCache.Add(CacheKey, Button->Thumbnail);
-    Button->Icon->SetBrushResourceObject(Button->Thumbnail);
-    Button->Icon->SetColorAndOpacity(FLinearColor::White);
+    ShowIcon(Button->Thumbnail);
 }
 
 void UICPlayerHouseWidget::UpdateHint()
@@ -949,9 +1285,20 @@ void UICPlayerHouseWidget::UpdateHint()
     UpdateCutaway();
     if (!HouseHint)
         return;
-    const ETool Actions[] = {ETool::Move, ETool::Remove};
+    const bool bPastel = GetWidgetFromName(TEXT("HouseDraftDetail")) != nullptr;
     for (int32 Index = 0; Index < ActionButtons.Num(); ++Index)
-        ActionButtons[Index]->SetBackgroundColor(Tool == Actions[Index] ? FLinearColor(.8f,1.f,.7f) : FLinearColor::White);
+        if (auto* Button = ActionButtons[Index].Get())
+        {
+            const bool bSelected = Index == static_cast<int32>(Tool);
+            if (bPastel)
+            {
+                auto Style = Button->GetStyle();
+                Style.Normal.OutlineSettings.Color = bSelected ? FSlateColor(FLinearColor(FColor::FromHex(TEXT("BCA3D3")))) : FSlateColor(PastelOutline);
+                Style.Normal.OutlineSettings.Width = bSelected ? 1.6f : 1.f;
+                Button->SetStyle(Style);
+            }
+            else Button->SetBackgroundColor(bSelected ? FLinearColor(.8f,1.f,.7f) : FLinearColor::White);
+        }
     FICHousePiece SelectedPiece;
     SelectedPiece.Kind = Kind;
     const bool bWallTool = SelectedPiece.UsesFloorEdge() || Kind == EICHousePiece::CornerPost;
@@ -965,6 +1312,10 @@ void UICPlayerHouseWidget::UpdateHint()
                 Hint = BuildHint(TEXT("HouseCatalogCeilingHint"));
             else if (bWallTool)
                 Hint = BuildHint(TEXT("HouseWallEdgeHint"));
+            else if (FICHousePiece::IsCottageFurnishing(Kind, Variant))
+                Hint = BuildHint(TEXT("GardenInteriorPlaceHint"));
+            else if (Kind == EICHousePiece::GardenTree)
+                Hint = BuildHint(TEXT("GardenPlantHint"));
             else if (SelectedPiece.AllowsFreePlacement())
                 Hint = BuildHint(TEXT("HouseFreePlacementHint"));
             else
@@ -974,7 +1325,7 @@ void UICPlayerHouseWidget::UpdateHint()
             Hint = BuildHint(Kind == EICHousePiece::Foundation ? TEXT("HouseCatalogFoundationRemoveHint") : TEXT("HouseCatalogRemoveHint"));
             break;
         case ETool::Move:
-            Hint = Moving.IsValid() ? Notice(TEXT("새 위치에 조준 후 좌클릭")) : Notice(TEXT("옮길 가구에 조준 후 좌클릭"));
+            Hint = BuildHint(Moving.IsValid() ? TEXT("GardenMovingPlacedHint") : TEXT("GardenSelectPlacedHint"));
             break;
     }
     HouseHint->SetText(Hint);
@@ -1029,7 +1380,9 @@ void UICPlayerHouseWidget::NativeTick(const FGeometry& Geometry, float DeltaTime
             });
             if (!bAlreadyBuilt) Preview = &Candidate;
             Tint = bAllowed ? ReadyTint : BlockedTint;
-            if (!House->GetBuildBounds().Contains(Candidate.Cell))
+            if (Tool == ETool::Place && Layout && Layout->ConstructionStock.FindRef(Candidate.GetStockID()) <= 0)
+                Status = BuildHint(TEXT("GardenNoPlacementStock"));
+            else if (!House->GetBuildBounds().Contains(Candidate.Cell))
                 Status = Notice(TEXT("아직 확장되지 않은 땅이에요."));
             else
                 Status = bAllowed ? Notice(TEXT("설치 가능")) : bAlreadyBuilt
@@ -1070,7 +1423,7 @@ void UICPlayerHouseWidget::ApplyAtAim(const FVector2D& PointerPosition)
         return;
     if (House->GetDisplayedPlotTier() != House->GetPlotTier())
     {
-        HouseStatus->SetText(Notice(TEXT("실제 부지로 돌아가면 건축할 수 있어요.")));
+        HouseStatus->SetText(BuildHint(TEXT("GardenActualPlotHint")));
         return;
     }
     FVector2D Screen;
@@ -1085,6 +1438,12 @@ void UICPlayerHouseWidget::ApplyAtAim(const FVector2D& PointerPosition)
         Piece.Storey = Storey;
         Piece.Variant = Variant;
         if (const auto* Source = Layout->Find(Moving)) Piece.Variant = Source->Variant;
+        Piece.Kind = Kind;
+        if (Tool == ETool::Place && Layout->ConstructionStock.FindRef(Piece.GetStockID()) <= 0)
+        {
+            HouseStatus->SetText(BuildHint(TEXT("GardenNoPlacementStock")));
+            return;
+        }
         const bool bAimed = House->AimPiece(*PC, Screen, Kind, Rotation, Piece);
         if (bAimed && House->Place(Piece, *PC, Moving))
         {
@@ -1104,7 +1463,7 @@ void UICPlayerHouseWidget::ApplyAtAim(const FVector2D& PointerPosition)
     const FICHousePiece* Piece = Layout->Find(Selected);
     if (!Piece)
     {
-        HouseStatus->SetText(Notice(TEXT("설치한 부품이나 가구를 조준하세요.")));
+        HouseStatus->SetText(BuildHint(TEXT("GardenSelectPlacedHint")));
         return;
     }
     if (Tool == ETool::Remove)
@@ -1124,7 +1483,7 @@ void UICPlayerHouseWidget::ApplyAtAim(const FVector2D& PointerPosition)
         UpdateHint();
     }
     else
-        HouseStatus->SetText(Notice(TEXT("옮길 가구를 선택하세요.")));
+        HouseStatus->SetText(BuildHint(TEXT("GardenSelectPlacedHint")));
 }
 
 void UICPlayerHouseWidget::Rotate()
@@ -1139,17 +1498,19 @@ void UICPlayerHouseWidget::Rotate()
 bool UICPlayerHouseWidget::IsOverTools(const FVector2D& ScreenPoint)
 {
     const auto* Panel = GetWidgetFromName(TEXT("HousePanel"));
+    const auto* Actions = GetWidgetFromName(TEXT("GardenToolRow"));
     return ToolPicker->IsOpen() || BedPicker->IsOpen() || (ThemePicker && ThemePicker->IsOpen()) ||
         (StoreyPicker && StoreyPicker->IsOpen()) ||
         (CatalogPanel && CatalogPanel->GetVisibility() == ESlateVisibility::Visible &&
             CatalogPanel->GetCachedGeometry().IsUnderLocation(ScreenPoint)) ||
         (Panel && Panel->GetCachedGeometry().IsUnderLocation(ScreenPoint)) ||
+        (Actions && Actions->GetCachedGeometry().IsUnderLocation(ScreenPoint)) ||
         (CloseButton && CloseButton->GetCachedGeometry().IsUnderLocation(ScreenPoint));
 }
 
 bool UICPlayerHouseWidget::HandleBuildKey(const FKey& Key)
 {
-    if (Key == EKeys::Escape || Key == EKeys::C || UICGameUserSettings::IsGamepadBackKey(Key)) GoBack();
+    if (Key == EKeys::Escape || UICGameUserSettings::IsGamepadBackKey(Key)) GoBack();
     else if (Key == EKeys::R) Rotate();
     else if (Key == EKeys::X)
         ToolPicker->SetSelectedIndex(Tool == ETool::Remove ? 0 : 1);
@@ -1157,24 +1518,9 @@ bool UICPlayerHouseWidget::HandleBuildKey(const FKey& Key)
     {
         if (!bDraggingCamera) ApplyAtAim(FSlateApplication::Get().GetCursorPos());
     }
-    else
-    {
-        const FKey Pieces[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven};
-        for (int32 Index = 0; Index < UE_ARRAY_COUNT(Pieces); ++Index)
-            if (Key == Pieces[Index])
-            {
-                ToolPicker->SetSelectedIndex(0);
-                Kind = static_cast<EICHousePiece>(Index);
-                Variant = NAME_None;
-                CatalogCategory = HouseCategory(Kind);
-                StructureFilter = EStructureFilter::All;
-                CatalogPage = 0;
-                RefreshCatalog();
-                UpdateHint();
-                return true;
-            }
-        return false;
-    }
+    else if (Key == EKeys::One || Key == EKeys::Two || Key == EKeys::Three || Key == EKeys::Four)
+        SelectCategory(Key == EKeys::One ? 0 : Key == EKeys::Two ? 1 : Key == EKeys::Three ? 2 : 3);
+    else return false;
     return true;
 }
 

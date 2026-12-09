@@ -62,6 +62,7 @@ public:
     void EndInteraction();
     void FaceDialoguePlayer(const AActor* Player);
     UFUNCTION(BlueprintCallable, Category="IC|NPC") bool TryGiveGift(AICPlayerController* Requester, FName ItemID);
+    bool TryGiveGiftWithResult(AICPlayerController* Requester, FName ItemID, int32& OutAffinityDelta);
     UFUNCTION(BlueprintPure, Category="IC|NPC") bool CanRecruit() const;
     UFUNCTION(BlueprintCallable, Category="IC|NPC") bool TryRecruit(AICPlayerController* Requester);
     UFUNCTION(BlueprintPure, Category="IC|NPC") bool CanDismiss() const;

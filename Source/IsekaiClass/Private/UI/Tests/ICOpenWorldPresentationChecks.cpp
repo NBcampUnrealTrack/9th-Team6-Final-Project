@@ -20,7 +20,6 @@
 #include "UI/Life/ICLifeWidgets.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Blueprint/WidgetTree.h"
-#include "UI/Gameplay/ICControlGuide.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Components/BoxComponent.h"
@@ -67,6 +66,8 @@
 #include "RenderingThread.h"
 #include "RHI.h"
 #include "Quest/ICQuestSubsystem.h"
+#include "Life/World/ICPlayerHouse.h"
+#include "UI/Dialogue/ICNPCVillagePaymentWidget.h"
 #include "Character/Animation/ICCharacterAnimationProfile.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/BlendSpace.h"
@@ -191,7 +192,6 @@ bool FICHUDVisibilityKeyCheck::RunTest(const FString&)
     TestEqual(TEXT("The bow is the active weapon"), F.Player->Inventory->GetEquippedWeaponFamily(), EICWeaponFamily::Bow);
     HUD->NativeTick(FGeometry(), 0.f);
     TestEqual(TEXT("Leaving combat hides the reticle even with an unsheathed bow"), Aim->GetVisibility(), ESlateVisibility::Collapsed);
-    for (int32 I=0; I<20 && HUD->IsControlGuideVisible(); ++I) HUD->AdvanceControlGuide();
     UI->SetHUD(HUD);
     auto* Layer = HUD->GetParent();
     if (!TestNotNull(TEXT("HUD is mounted in its layer"), Layer)) return false;
@@ -269,12 +269,58 @@ bool FICVillageLoanCheck::RunTest(const FString&)
     TestFalse(TEXT("House debt does not inject a retired campaign's story gate"),
         UICQuestSubsystem::IsVillageLoanBlockingStory(F.State->ExportState()));
     F.PC->SetGold(11000);
-    for (int32 Index = 0; Index < 10; ++Index)
+    TestFalse(TEXT("A repayment must contain whole installments"), Quests->PayVillageLoan(*F.PC, 1500));
+    TestFalse(TEXT("A repayment cannot exceed the outstanding balance"), Quests->PayVillageLoan(*F.PC, 11000));
+    auto* PaymentClass = LoadClass<UICNPCVillagePaymentWidget>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_NPCVillagePayment.WBP_IC_NPCVillagePayment_C"));
+    if (!TestNotNull(TEXT("The village payment WBP compiles"), PaymentClass)) return false;
+    const auto OpenPayment = [&](bool bLoan, int32 Tier)
+    {
+        auto* Widget = CreateWidget<UICNPCVillagePaymentWidget>(F.PC, PaymentClass);
+        Widget->Configure(bLoan, Tier);
+        return Widget;
+    };
+    const auto Click = [](UUserWidget* Widget, FName Name)
+    {
+        CastChecked<UButton>(Widget->GetWidgetFromName(Name))->OnClicked.Broadcast();
+    };
+    auto* Payment = OpenPayment(true, 1);
+    Click(Payment, TEXT("PaymentMore"));
+    Click(Payment, TEXT("PaymentCancel"));
+    Click(Payment, TEXT("PaymentSubmit"));
+    TestEqual(TEXT("Cancelling repayment preserves gold"), F.State->ExportState().Gold, 11000);
+    Payment = OpenPayment(true, 1);
+    Click(Payment, TEXT("PaymentMore"));
+    Click(Payment, TEXT("PaymentMore"));
+    Click(Payment, TEXT("PaymentMore"));
+    Click(Payment, TEXT("PaymentLess"));
+    Click(Payment, TEXT("PaymentSubmit"));
+    Click(Payment, TEXT("PaymentSubmit"));
+    TestEqual(TEXT("Three installments save seven thousand gold in debt"),
+        UICQuestSubsystem::GetVillageLoanBalance(F.State->ExportState()), 7000);
+    TestEqual(TEXT("Submitting a selected amount charges once"), F.State->ExportState().Gold, 8000);
+    for (int32 Index = 0; Index < 7; ++Index)
         if (!TestTrue(TEXT("An installment pays exactly one thousand gold"), Quests->PayVillageLoan(*F.PC))) return false;
     TestEqual(TEXT("The balance is zero after ten installments"),
         UICQuestSubsystem::GetVillageLoanBalance(F.State->ExportState()), 0);
     TestEqual(TEXT("Ten thousand gold was deducted"), F.State->ExportState().Gold, 1000);
     TestFalse(TEXT("An already paid loan cannot charge another installment"), Quests->PayVillageLoan(*F.PC));
+    if (!TestNotNull(TEXT("A village house is available"), F.World->SpawnActor<AICPlayerHouse>())) return false;
+    const int32 ExpansionGold = AICPlayerHouse::PlotExpansionGold;
+    F.PC->SetGold(2 * ExpansionGold);
+    Payment = OpenPayment(false, 1);
+    Click(Payment, TEXT("PaymentCancel"));
+    TestEqual(TEXT("Cancelling expansion leaves the current tier"), F.State->ExportState().PlayerHouse.PlotTier, 1);
+    auto* EarlierPayment = OpenPayment(false, 1);
+    Payment = OpenPayment(false, 1);
+    Click(Payment, TEXT("PaymentSubmit"));
+    TestEqual(TEXT("The first confirmation opens the second plot tier"), F.State->ExportState().PlayerHouse.PlotTier, 2);
+    Click(EarlierPayment, TEXT("PaymentSubmit"));
+    TestEqual(TEXT("An old confirmation cannot buy a different expansion"), F.State->ExportState().Gold, ExpansionGold);
+    Payment = OpenPayment(false, 2);
+    Click(Payment, TEXT("PaymentSubmit"));
+    TestEqual(TEXT("The second confirmation opens the final plot tier"), F.State->ExportState().PlayerHouse.PlotTier, 3);
+    TestEqual(TEXT("Each requested expansion uses the configured price"), F.State->ExportState().Gold, 0);
     return !HasAnyErrors();
 }
 
@@ -523,23 +569,18 @@ bool FICResidentAnchorRestoreCheck::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICOpenWorldGuideCheck,"IC.OpenWorld.GuideInputAndPersistence",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICOpenWorldGuideCheck,"IC.OpenWorld.StartupWithoutControlGuide",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICOpenWorldGuideCheck::RunTest(const FString&)
 {
-    FOpenWorldUIFixture F;auto* HUD=F.HUD();if(!TestNotNull(TEXT("Saved HUD class loads"),HUD))return false;
-    HUD->RefreshControlGuide();TestFalse(TEXT("Existing saves do not start a new-game guide"),HUD->IsControlGuideVisible());
-    auto Next=F.State->ExportState();Next.Flags.Add(TEXT("TUT_CONTROLS_PENDING"),true);F.State->ApplyWorldProgress(Next);HUD->RefreshControlGuide();
-    TestTrue(TEXT("Pending new-game guide appears on gameplay HUD"),HUD->IsControlGuideVisible());
-    TestTrue(TEXT("Guide HUD renders for visual review"),CaptureAdventureHUD(HUD,TEXT("ControlGuide.png")));
-    auto* Title=Cast<UTextBlock>(HUD->GetWidgetFromName(TEXT("TXT_GuideTitle")));if(!TestNotNull(TEXT("Guide title exists"),Title))return false;
-    const FText Before=Title->GetText();
-    F.PC->InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),EKeys::F,IE_Pressed,0));
-    TestNotEqual(TEXT("F advances one guide page through the player input route"),Title->GetText().ToString(),Before.ToString());
-    F.PC->Menu=TEXT("Inventory");TestFalse(TEXT("Guide is hidden while a menu is open"),HUD->IsControlGuideVisible());TestFalse(TEXT("Hidden guide cannot consume a page"),HUD->AdvanceControlGuide());F.PC->Menu=TEXT("");
-    for(int32 I=1;I<ICControlGuide::Pages(F.PC).Num();++I)HUD->AdvanceControlGuide();
-    TestFalse(TEXT("Last page closes the guide"),HUD->IsControlGuideVisible());
-    TestTrue(TEXT("Completion is persisted in world state"),F.State->ExportState().Flags.FindRef(TEXT("TUT_CONTROLS_DONE")));
-    auto* Reloaded=F.HUD();Reloaded->RefreshControlGuide();TestFalse(TEXT("Recreated HUD does not restart the completed guide"),Reloaded->IsControlGuideVisible());
+    FOpenWorldUIFixture F;
+    auto LegacyProgress = F.State->ExportState();
+    LegacyProgress.Flags.Add(TEXT("TUT_CONTROLS_PENDING"), true);
+    F.State->ApplyWorldProgress(LegacyProgress);
+    auto* HUD = F.HUD();
+    if (!TestNotNull(TEXT("The gameplay HUD loads with older world progress"), HUD)) return false;
+    TestNull(TEXT("An older pending flag cannot restore the guide"), HUD->GetWidgetFromName(TEXT("HUD_ControlGuide")));
+    F.PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), EKeys::Escape, IE_Pressed, 1.f));
+    TestEqual(TEXT("Existing saves can open the gameplay menu immediately"), F.PC->Menu, FString(TEXT("Pause")));
     return !HasAnyErrors();
 }
 
@@ -721,7 +762,6 @@ bool FICOpenWorldBossCheck::RunTest(const FString&)
 {
     FOpenWorldUIFixture F;auto* HUD=F.HUD();if(!TestNotNull(TEXT("HUD loads"),HUD))return false;
     TestNotNull(TEXT("Long boss health bar is authored"),HUD->GetWidgetFromName(TEXT("BAR_BossHP")));
-    TestNotNull(TEXT("Guide is embedded in the gameplay HUD"),HUD->GetWidgetFromName(TEXT("HUD_ControlGuide")));
     TArray<FName> Monsters;F.Definitions->GetDefinitionIDs(EICDefinitionType::Monster,Monsters);FName BossID;
     for(FName ID:Monsters){FICDefinitionResult R;const auto* Row=F.Definitions->Find<FICMonsterRow>(ID,R);if(Row&&Row->Kind==EICMonsterKind::RegionalBoss){BossID=ID;break;}}
     if(!TestFalse(TEXT("A regional boss exists in the authored DT"),BossID.IsNone()))return false;

@@ -98,6 +98,32 @@ bool UICInventoryComponent::GetFixedEquipmentModifiers(FName ItemID, int32 Upgra
     return true;
 }
 
+bool UICInventoryComponent::GetItemEquipmentModifiers(const FPlayerItemInstance& Item,TArray<FICStatModifier>& Out) const
+{
+    auto* Service=GetDefinitions();
+    if(!Service||!GetFixedEquipmentModifiers(Item.ItemID,Item.Upgrade,Out))return false;
+    FICDefinitionResult R;
+    const auto* Definition=Find(Item.ItemID);
+    const auto* Gear=Definition?Service->Find<FICEquipmentRow>(Definition->EquipmentID,R):nullptr;
+    if(Gear&&Gear->bAtlasBalance)
+    {
+        static constexpr double GradeScales[]={1.,1.12,1.25,1.45,1.7};
+        for(auto& Modifier:Out)if(Modifier.Stat==EICStat::PhysicalAttack||Modifier.Stat==EICStat::MagicAttack)
+            if(const auto* Base=Gear->BaseModifiers.FindByPredicate([&](const auto& M){return M.Stat==Modifier.Stat;}))
+                Modifier.Flat=FMath::RoundToDouble(FMath::CeilToDouble(Base->Flat*GradeScales[FMath::Clamp(Item.Grade,0,4)])*(1.+.05*Item.Upgrade));
+    }
+    if(const auto* Gem=Item.SocketedGemID.IsNone()?nullptr:Find(Item.SocketedGemID);Gem&&Gem->SocketStat!=EICStat::None&&Gem->SocketAmount>0)
+        Out.Add({Gem->SocketStat,Gem->SocketAmount,0});
+    for(const auto& Option:Item.Options)
+    {
+        const auto* Rule=Service->Find<FICOptionRow>(Option.Key,R);
+        if(!Rule)return false;
+        auto& Modifier=Out.AddDefaulted_GetRef();Modifier.Stat=Rule->Stat;
+        if(Rule->bPercentage)Modifier.Percent=Option.Value;else Modifier.Flat=Option.Value;
+    }
+    return true;
+}
+
 FPlayerEquipmentStats UICInventoryComponent::GetEquipmentStats() const
 {
     IC_TRACE_FUNCTION();
@@ -114,31 +140,14 @@ FPlayerEquipmentStats UICInventoryComponent::GetEquipmentStats() const
             default:break;
         }
     };
-    TMap<EICStat,double> Flat,Percent;FICDefinitionResult R;
+    TMap<EICStat,double> Flat,Percent;
     for(const auto& Item:GetSnapshot().Equipment)
     {
         if(Item.IsEmpty())continue;
         TArray<FICStatModifier> Fixed;
-        if(!GetFixedEquipmentModifiers(Item.ItemID,Item.Upgrade,Fixed))return FPlayerEquipmentStats();
-        const auto* Definition=Find(Item.ItemID);
-        const auto* Gear=Definition?Service->Find<FICEquipmentRow>(Definition->EquipmentID,R):nullptr;
-        if(Gear&&Gear->bAtlasBalance)
-        {
-            static constexpr double GradeScales[]={1.,1.12,1.25,1.45,1.7};
-            for(auto& Modifier:Fixed)if(Modifier.Stat==EICStat::PhysicalAttack||Modifier.Stat==EICStat::MagicAttack)
-                if(const auto* Base=Gear->BaseModifiers.FindByPredicate([&](const auto& M){return M.Stat==Modifier.Stat;}))
-                    Modifier.Flat=FMath::RoundToDouble(FMath::CeilToDouble(Base->Flat*GradeScales[FMath::Clamp(Item.Grade,0,4)])*(1.+.05*Item.Upgrade));
-        }
+        if(!GetItemEquipmentModifiers(Item,Fixed))return FPlayerEquipmentStats();
         for(const auto& M:Fixed)
         {Flat.FindOrAdd(M.Stat)+=M.Flat;Percent.FindOrAdd(M.Stat)+=M.Percent;}
-        if (const auto* Gem = Item.SocketedGemID.IsNone() ? nullptr : Find(Item.SocketedGemID);
-            Gem && Gem->SocketStat != EICStat::None && Gem->SocketAmount > 0)
-            Flat.FindOrAdd(Gem->SocketStat) += Gem->SocketAmount;
-        for(const auto& O:Item.Options)
-        {
-            const auto* Rule=Service->Find<FICOptionRow>(O.Key,R);if(!Rule)return FPlayerEquipmentStats();
-            (Rule->bPercentage?Percent:Flat).FindOrAdd(Rule->Stat)+=O.Value;
-        }
     }
     TSet<EICStat> Stats;
     for(const auto& Entry:Flat)Stats.Add(Entry.Key);

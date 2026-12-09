@@ -5,10 +5,17 @@ import traceback
 from pathlib import Path
 import unreal as u
 
-OUT=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir()))/'NPCGiftPicker'
+OUT=Path('K:/CLASS/ProjectWorkBackups/NPCGiftPicker_20261209/게임_검증')
 OUT.mkdir(parents=True,exist_ok=True)
 LEVELS=u.get_editor_subsystem(u.LevelEditorSubsystem)
 STATE={'phase':'starting','started':time.monotonic(),'checks':{}}
+VISUAL_ITEMS=(
+    ('ITM_NEW_CROP_R01_02',5),('ITM_FSH_NEW_R01_01',8),('ITM_NEW_R01_M01',4),('ITM_NEW_TREE_R01',6),
+    ('ITM_NEW_R01_RANCH_01',3),('ITM_NEW_CROP_R01_01',12),('ITM_NEW_CROP_R01_05',7),('ITM_NEW_R04_RANCH_01',2),
+    ('ITM_NEW_R03_G01',4),('ITM_NEW_R01_M02',5),('ITM_NEW_CROP_R01_03',11),('ITM_NEW_CROP_R01_04',6),
+    ('ITM_FSH_NEW_R01_02',1),('ITM_FSH_NEW_R01_03',8),('ITM_NEW_R01_RANCH_02',3),
+    ('ITM_NEW_R01_RANCH_03',10),('ITM_NEW_R01_RANCH_04',5),
+)
 
 def report():
     result={k:STATE[k] for k in ('phase','checks')}
@@ -16,7 +23,7 @@ def report():
     (OUT/'LiveReview.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
 def phase(name):STATE.update(phase=name,phase_started=time.monotonic());report()
 def finish():
-    u.unregister_slate_post_tick_callback(STATE['handle'])
+    STATE['finished']=True
     LEVELS.editor_request_end_play();u.SystemLibrary.quit_editor()
 def press(name):
     key=u.Key();key.set_editor_property('key_name',name)
@@ -50,6 +57,7 @@ def tick(delta):
             if not worlds:return
             pc=u.GameplayStatics.get_player_controller(worlds[0],0)
             if not pc or str(pc.get_editor_property('menu'))!='Create':return
+            u.ICCharacterSetupLibrary.set_ui_review_window_size(worlds[0],1600,900)
             assert u.ICCharacterSetupLibrary.prepare_live_character_review(worlds[0])
             STATE.update(world=worlds[0],pc=pc);phase('creating');return
         pc=STATE['pc'];world=STATE['world'];elapsed=time.monotonic()-STATE['phase_started']
@@ -62,11 +70,11 @@ def tick(delta):
             player.set_actor_location_and_rotation(npc.get_actor_location()+u.Vector(-190,0,0),u.Rotator(),False,True)
             player.get_component_by_class(u.CharacterMovementComponent).stop_movement_immediately();pc.set_control_rotation(u.Rotator())
             inventory=pc.get_inventory()
-            for id in ('ITM_R01_FOOD_15','ITM_R01_PLANT_01','ITM_R01_ORE_01'):assert inventory.add_item(id,2,False)
+            for id in ('ITM_NEW_R04_G05','ITM_R01_PLANT_01','ITM_NEW_R01_M05'):assert inventory.add_item(id,2,False)
             for index,item in enumerate(inventory.get_snapshot().bag.slots):
-                if str(item.item_id)=='ITM_R01_ORE_01':assert inventory.toggle_lock(index)
+                if str(item.item_id)=='ITM_NEW_R01_M05':assert inventory.toggle_lock(index)
             pc.get_world_state().set_affinity('NPC_R01_002',280)
-            STATE.update(npc=npc,inventory=inventory,plant_before=inventory.count_item('ITM_R01_PLANT_01'),preferred_before=inventory.count_item('ITM_R01_FOOD_15'))
+            STATE.update(npc=npc,inventory=inventory,plant_before=inventory.count_item('ITM_R01_PLANT_01'),preferred_before=inventory.count_item('ITM_NEW_R04_G05'))
             pc.set_menu('');phase('settle');return
         if STATE['phase']=='settle' and elapsed>1:
             pc.handle_input_command(u.ICInputCommand.INTERACT,0);phase('greeting');return
@@ -80,11 +88,11 @@ def tick(delta):
             if not seek_item('ITM_R01_PLANT_01'):return
             rows=[e for e in u.WidgetLibrary.get_all_widgets_of_class(world,u.ICInventorySlotWidget,False)
                   if e.get_parent() and e.get_parent().get_outer().get_outer()==picker()]
-            assert len(rows)>=20
+            assert len(rows)==10
             assert not any('광석1' in str(e.get_editor_property('tool_tip_text')) for e in rows)
             STATE['checks']['locked_items_hidden']=True
             STATE['checks']['separate_gift_wbp']=True
-            press('S');press('W');assert str(picker().get_selected_item_id())=='ITM_R01_PLANT_01'
+            press('S');assert str(picker().get_selected_item_id())=='ITM_R01_PLANT_01'
             if STATE['grid_index']%5==0:press('D');press('A')
             else:press('A');press('D')
             assert str(picker().get_selected_item_id())=='ITM_R01_PLANT_01'
@@ -103,13 +111,13 @@ def tick(delta):
         if STATE['phase']=='neutral_given' and elapsed>.3:
             assert picker() is None
             assert STATE['inventory'].count_item('ITM_R01_PLANT_01')==STATE['plant_before']-1
-            assert STATE['inventory'].count_item('ITM_R01_FOOD_15')==STATE['preferred_before']
+            assert STATE['inventory'].count_item('ITM_NEW_R04_G05')==STATE['preferred_before']
             assert pc.get_world_state().get_snapshot('NPC_R01_002').affinity==280
             assert selected()=='선물하기'
             STATE['checks']['enter_gives_exact_selected_item_once']=True
             capture('GiftPicker_NeutralResult');press('Enter');STATE['grid_index']=0;phase('choose_preferred');return
         if STATE['phase']=='choose_preferred' and elapsed>.3:
-            if not seek_item('ITM_R01_FOOD_15'):return
+            if not seek_item('ITM_NEW_R04_G05'):return
             capture('GiftPicker_SelectedPreferred');press('Enter');phase('confirm_preferred');return
         if STATE['phase']=='confirm_preferred' and elapsed>.3:
             assert picker().get_editor_property('confirming')
@@ -118,7 +126,7 @@ def tick(delta):
             phase('preferred_given');return
         if STATE['phase']=='preferred_given' and elapsed>.3:
             assert picker() is None
-            assert STATE['inventory'].count_item('ITM_R01_FOOD_15')==STATE['preferred_before']-1
+            assert STATE['inventory'].count_item('ITM_NEW_R04_G05')==STATE['preferred_before']-1
             assert pc.get_world_state().get_snapshot('NPC_R01_002').affinity==300
             assert any(str(e.get_entry_text())=='동료 영입하기' for e in dialogue_entries())
             STATE['checks']['preferred_affinity_and_recruit_threshold_update']=True
@@ -126,11 +134,33 @@ def tick(delta):
             press('Enter');phase('cancel');return
         if STATE['phase']=='cancel' and elapsed>.3:
             assert picker();press('Escape');assert picker() is None
-            assert STATE['inventory'].count_item('ITM_R01_FOOD_15')==STATE['preferred_before']-1
+            assert STATE['inventory'].count_item('ITM_NEW_R04_G05')==STATE['preferred_before']-1
             assert str(pc.get_editor_property('menu'))=='Dialogue' and selected()=='선물하기'
             STATE['checks']['escape_returns_to_npc_without_consuming_item']=True
             phase('after_cancel');return
         if STATE['phase']=='after_cancel' and elapsed>.3:
+            inventory=STATE['inventory']
+            for id in ('ITM_NEW_R04_G05','ITM_R01_PLANT_01'):
+                count=inventory.count_item(id)
+                if count:assert inventory.consume(id,count)
+            for id,count in VISUAL_ITEMS:assert inventory.add_item(id,count,False),id
+            press('Enter');phase('visual_page_one');return
+        if STATE['phase']=='visual_page_one' and elapsed>.35:
+            assert str(picker().get_selected_item_id())==VISUAL_ITEMS[0][0]
+            capture('GiftPicker_Watercolor_1')
+            press('PageDown');phase('visual_page_two');return
+        if STATE['phase']=='visual_page_two' and elapsed>.35:
+            assert str(picker().get_selected_item_id())==VISUAL_ITEMS[10][0]
+            rows=[e for e in u.WidgetLibrary.get_all_widgets_of_class(world,u.ICInventorySlotWidget,False)
+                  if e.get_parent() and e.get_parent().get_outer().get_outer()==picker()]
+            assert len(rows)==10
+            assert sum(1 for row in rows if row.get_visibility()==u.SlateVisibility.HIDDEN)==3
+            press('PageDown');assert str(picker().get_selected_item_id())==VISUAL_ITEMS[10][0]
+            capture('GiftPicker_Watercolor_2')
+            press('PageUp');assert str(picker().get_selected_item_id())==VISUAL_ITEMS[0][0]
+            STATE['checks']['second_page_has_three_transparent_slots_and_no_next_page']=True
+            press('Escape');phase('end_dialogue');return
+        if STATE['phase']=='end_dialogue' and elapsed>.3:
             press('S');assert selected()=='대화 끝내기';press('Enter');phase('closing');return
         if STATE['phase']=='closing' and elapsed>.5:
             assert not str(pc.get_editor_property('menu')) and not u.GameplayStatics.is_game_paused(world)
@@ -142,8 +172,14 @@ def tick(delta):
     except Exception:
         STATE['error']=traceback.format_exc();phase('error');u.log_error(STATE['error']);finish()
 
+def review_frame(delta):
+    tick(delta)
+    return not STATE.get('finished',False)
+
+
 assert not u.EditorLevelLibrary.get_pie_worlds(False)
 u.EditorLoadingAndSavingUtils.load_map('/Game/IsekaiClass/World/L_TestMap')
-STATE['handle']=u.register_slate_post_tick_callback(tick)
 assert u.ICCharacterSetupLibrary.begin_monster_test_review()
+STATE['handle']=u.register_ticker_callback(review_frame,0.03)
 report()
+u.EditorPythonScripting.set_keep_python_script_alive(True)

@@ -1,7 +1,6 @@
 #include "UI/Gameplay/ICGameMenuWidget.h"
 #include "Settings/ICGameUserSettings.h"
 #include "UI/Framework/ICFrontendLayout.h"
-#include "UI/Framework/ICInputPresentation.h"
 #include "UI/Framework/ICWidgetTemplates.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "UI/Framework/ICUITheme.h"
@@ -11,9 +10,11 @@
 #include "UI/Codex/ICCodexMenuWidget.h"
 #include "UI/Codex/ICNPCDirectoryWidget.h"
 #include "UI/Framework/ICText.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+#include "Brushes/SlateColorBrush.h"
 #include "Components/Border.h"
-#include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
+#include "Components/HorizontalBox.h"
 #include "Components/TextBlock.h"
 #include "Components/WidgetSwitcher.h"
 #include "Components/VerticalBox.h"
@@ -22,6 +23,18 @@
 #include "Components/ScrollBox.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"
 #include "Engine/GameInstance.h"
+
+namespace
+{
+UTextBlock* TabCaption(UWidget* Widget)
+{
+    if (auto* Text = Cast<UTextBlock>(Widget)) return Text;
+    if (auto* Panel = Cast<UPanelWidget>(Widget))
+        for (auto* Child : Panel->GetAllChildren())
+            if (auto* Text = TabCaption(Child)) return Text;
+    return nullptr;
+}
+}
 
 const TArray<FName>& UICGameMenuWidget::Tabs()
 {
@@ -34,9 +47,26 @@ void UICGameMenuWidget::NativeOnInitialized()
     Super::NativeOnInitialized();
 
     SetIsFocusable(true);
+    if (auto* Card = Cast<UBorder>(GetWidgetFromName(TEXT("MenuCard"))))
+    {
+        if (auto* CardSlot = Cast<UCanvasPanelSlot>(Card->Slot)) WatercolorCardLayout = CardSlot->GetLayout();
+        WatercolorCardPadding = Card->GetPadding();
+        WatercolorCardBrush = Card->Background;
+        WatercolorCardTint = Card->GetBrushColor();
+    }
+    if (auto* Dim = Cast<UBorder>(GetWidgetFromName(TEXT("MenuDim")))) WatercolorDimTint = Dim->GetBrushColor();
+    if (auto* Close = Cast<UButton>(GetWidgetFromName(TEXT("PartyMenuClose"))))
+    {
+        AuthoredCloseTranslation = Close->GetRenderTransform().Translation;
+        Close->OnClicked.AddUniqueDynamic(this, &ThisClass::Resume);
+    }
+    if (auto* NPCButton = GetWidgetFromName(TEXT("TAB_NPC")))
+        if (auto* Caption = TabCaption(NPCButton)) Caption->SetText(ICText::Get(TEXT("PartySkillsLabel")));
+    OriginalTabStyles.SetNum(Tabs().Num());
     for (int32 Index = 0; Index < Tabs().Num(); ++Index)
         if (auto* Button = Cast<UButton>(GetWidgetFromName(FName(*(TEXT("TAB_") + Tabs()[Index].ToString())))))
         {
+            OriginalTabStyles[Index] = Button->GetStyle();
             FScriptDelegate Click;
             Click.BindUFunction(this, Tabs()[Index]);
             Button->OnClicked.AddUnique(Click);
@@ -51,6 +81,70 @@ void UICGameMenuWidget::NativeOnInitialized()
     if(auto* Content=Cast<UICNPCDirectoryWidget>(GetWidgetFromName(TEXT("NPCContent"))))Content->OnNavigationChanged.AddUniqueDynamic(this,&ThisClass::NPCNavigationChanged);
     if(auto* Content=Cast<UICInventoryMenuWidget>(GetWidgetFromName(TEXT("InventoryContent"))))Content->OnNavigationChanged.AddUniqueDynamic(this,&ThisClass::InventoryNavigationChanged);
     SelectTab(SelectedTab);
+}
+
+void UICGameMenuWidget::ApplyPartyAppearance(bool bShow)
+{
+    auto* Card = Cast<UBorder>(GetWidgetFromName(TEXT("MenuCard")));
+    auto* Dim = Cast<UBorder>(GetWidgetFromName(TEXT("MenuDim")));
+    auto* CardSlot = Card ? Cast<UCanvasPanelSlot>(Card->Slot) : nullptr;
+    if (!Card || !Dim || !CardSlot) return;
+    bPartyAppearance = bShow;
+    if (auto* Blur = GetWidgetFromName(TEXT("PartyMenuBlur")))
+        Blur->SetVisibility(bShow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    if (auto* Close = GetWidgetFromName(TEXT("PartyMenuClose")))
+        Close->SetVisibility(bShow ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    if (auto* TabStrip = Cast<UBorder>(GetWidgetFromName(TEXT("MenuTabStrip"))))
+        TabStrip->SetBrushColor(bShow ? FLinearColor::White : FLinearColor::Transparent);
+    if (bShow)
+    {
+        Card->SetBrush(WatercolorCardBrush);
+        Card->SetBrushColor(WatercolorCardTint);
+        Card->SetPadding(WatercolorCardPadding);
+        CardSlot->SetLayout(WatercolorCardLayout);
+        Dim->SetBrushColor(WatercolorDimTint);
+    }
+    else
+    {
+        Card->SetBrush(FSlateColorBrush(FLinearColor::White));
+        Card->SetBrushColor(FLinearColor(.018f, .027f, .044f));
+        Card->SetPadding(FMargin(28));
+        CardSlot->SetAnchors(FAnchors(0, 0, 1, 1));
+        CardSlot->SetOffsets(FMargin(64, 40, 64, 40));
+        Dim->SetBrushColor(FLinearColor(0, 0, 0, .45f));
+    }
+    for (const auto* Name : {TEXT("TXT_MenuTitle"), TEXT("MenuHeaderRule")})
+        if (auto* Widget = GetWidgetFromName(Name)) Widget->SetVisibility(bShow ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+    for (int32 Index = 0; Index < Tabs().Num(); ++Index)
+        if (auto* Button = Cast<UButton>(GetWidgetFromName(FName(*(TEXT("TAB_") + Tabs()[Index].ToString())))))
+        {
+            const bool bSelected = Tabs()[Index] == SelectedTab;
+            if (bShow)
+            {
+                auto Style = Button->GetStyle();
+                const FLinearColor Fill = bSelected ? FLinearColor(.66f, .50f, .84f) : FLinearColor(.80f, .69f, .91f, .26f);
+                Style.Normal = FSlateRoundedBoxBrush(Fill);
+                Style.Hovered = FSlateRoundedBoxBrush(FLinearColor(.72f, .58f, .87f));
+                Style.Pressed = FSlateRoundedBoxBrush(FLinearColor(.61f, .46f, .80f));
+                Style.NormalPadding = FMargin(6, 7);
+                Style.PressedPadding = FMargin(6, 8, 6, 6);
+                Button->SetStyle(Style);
+            }
+            else if (OriginalTabStyles.IsValidIndex(Index))
+            {
+                Button->SetStyle(OriginalTabStyles[Index]);
+                ICUITheme::SetSelected(Button, bSelected);
+            }
+            if (auto* Contents = Cast<UHorizontalBox>(Button->GetContent()))
+                if (Contents->GetChildrenCount() > 1) Contents->GetChildAt(0)->SetVisibility(bShow ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+            if (auto* Label = TabCaption(Button))
+            {
+                if (Tabs()[Index] == TEXT("Inventory")) Label->SetText(bShow ? ICText::Get(TEXT("PartyMenuBag")) : ICFrontendLayout::Text(TEXT("Inventory")));
+                if (Tabs()[Index] == TEXT("Settings")) Label->SetText(bShow ? ICText::Get(TEXT("PartyMenuMenu")) : ICFrontendLayout::Text(TEXT("Settings")));
+                Label->SetFont(ICFrontendLayout::Font(bShow && bSelected ? 24 : 16, bShow && bSelected));
+                Label->SetColorAndOpacity(bShow ? FLinearColor(.048f,.038f,.11f) : FLinearColor(.91f,.93f,.97f));
+            }
+        }
 }
 
 bool UICGameMenuWidget::SelectTab(FName Tab)
@@ -69,6 +163,9 @@ bool UICGameMenuWidget::SelectTab(FName Tab)
     for (const FName Name : Tabs())
         if (auto* Button = Cast<UButton>(GetWidgetFromName(FName(*(TEXT("TAB_") + Name.ToString())))))
             ICUITheme::SetSelected(Button,Name==Tab);
+    ApplyPartyAppearance(Tab==TEXT("Party")||Tab==TEXT("Inventory"));
+    if (auto* Close = GetWidgetFromName(TEXT("PartyMenuClose")))
+        Close->SetRenderTranslation(AuthoredCloseTranslation + (Tab == TEXT("Party") ? PartyCloseOffset : FVector2D::ZeroVector));
     if(auto* Party=Cast<UICPartyMenuWidget>(GetWidgetFromName(TEXT("PartyContent"))))Party->RefreshParty();
     if(Tab==TEXT("Inventory"))if(auto* Inventory=Cast<UICInventoryMenuWidget>(GetWidgetFromName(TEXT("InventoryContent"))))Inventory->Activate();
     if(Tab==TEXT("Quest"))if(auto* Quests=Cast<UICQuestMenuWidget>(GetWidgetFromName(TEXT("QuestContent"))))Quests->Activate();
@@ -92,8 +189,9 @@ void UICGameMenuWidget::SetSessionPresentation(const FString& Menu, const FText&
     }
     const bool Confirm = Menu == TEXT("Confirm");
     const bool Exit = Menu == TEXT("Quit");
-    if (auto* TabsWidget = GetWidgetFromName(TEXT("MenuTabs")))
-        TabsWidget->SetVisibility(Confirm || Exit ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    for (const auto* Name : {TEXT("MenuTabs"), TEXT("MenuTabStrip")})
+        if (auto* TabsWidget = GetWidgetFromName(Name))
+            TabsWidget->SetVisibility(Confirm || Exit ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
     if (auto* Text = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_SessionMessage"))))
     {
         Text->SetText(Message);
@@ -123,29 +221,8 @@ void UICGameMenuWidget::RefreshNavigation()
         if(auto* Button=Cast<UButton>(GetWidgetFromName(Name));Button&&Button->IsVisible()&&Button->GetIsEnabled())Actions.Add(Button);
     SettingsActionIndex=FMath::Clamp(SettingsActionIndex,0,FMath::Max(0,Actions.Num()-1));
     for(int32 Index=0;Index<Actions.Num();++Index)ICUITheme::SetSelected(Actions[Index],SelectedTab==TEXT("Settings")&&NavigationArea==1&&Index==SettingsActionIndex);
-    FText Hint;
-    if(NavigationArea==0)Hint=NSLOCTEXT("ICParty","TabsHint","A / D  탭 이동     S / G  열기     ESC  닫기");
-    else if(SelectedTab==TEXT("Party")&&NavigationArea==2)Hint=NSLOCTEXT("ICParty","StoryHint","W / S  이야기 스크롤     A  인물 목록     D  상단 탭     ESC  닫기");
-    else if(SelectedTab==TEXT("Party"))Hint=NSLOCTEXT("ICParty","PartyHint","W / S  인물 선택     D  이야기 읽기     A  상단 탭     ESC  닫기");
-    else if(SelectedTab==TEXT("Settings"))Hint=NSLOCTEXT("ICParty","SettingsHint","W / S  버튼 이동     G / F  선택     A / D  상단 탭     ESC  닫기");
-    else if(Inventory)Hint=Inventory->NavigationHint();
-    else if(SelectedTab==TEXT("Quest")){if(auto* Quests=Cast<UICQuestMenuWidget>(GetWidgetFromName(TEXT("QuestContent"))))Hint=Quests->NavigationHint();}
-    else if(CodexContent)Hint=CodexContent->NavigationHint();
-    else if(NPCContent)Hint=FText::Format(FText::AsCultureInvariant(TEXT("Q / E · {0}    A / D · NPC    F · {1}")),ICText::Get(TEXT("SystemAllRegions")),ICText::Get(TEXT("Menu_Confirm")));
-    else Hint=NSLOCTEXT("ICParty","EmptyHint","A / D  상단 탭     ESC  닫기");
-    FText PadHint;
-    if(NavigationArea==0)PadHint=NSLOCTEXT("ICParty","PadTabsHint","← / → 또는 LB / RB 탭 이동   ·   ↓ / {Accept} 열기   ·   {Back} 닫기");
-    else if(SelectedTab==TEXT("Party")&&NavigationArea==2)PadHint=NSLOCTEXT("ICParty","PadStoryHint","↑ / ↓ 이야기 스크롤   ·   ← 인물 목록   ·   LB / RB 탭 이동   ·   {Back} 닫기");
-    else if(SelectedTab==TEXT("Party"))PadHint=NSLOCTEXT("ICParty","PadPartyHint","↑ / ↓ 인물 선택   ·   → 이야기 읽기   ·   LB / RB 탭 이동   ·   {Back} 닫기");
-    else if(SelectedTab==TEXT("Settings"))PadHint=NSLOCTEXT("ICParty","PadSettingsHint","↑ / ↓ 버튼 이동   ·   {Accept} 선택   ·   LB / RB 탭 이동   ·   {Back} 닫기");
-    else if(Inventory)PadHint=Inventory->NavigationHint(true);
-    else if(SelectedTab==TEXT("Quest")){if(auto* Quests=Cast<UICQuestMenuWidget>(GetWidgetFromName(TEXT("QuestContent"))))PadHint=Quests->NavigationHint(true);}
-    else if(CodexContent)PadHint=CodexContent->NavigationHint(true);
-    else if(NPCContent)PadHint=FText::Format(FText::AsCultureInvariant(TEXT("LT / RT · {0}    ← / → · NPC    {1} · {2}")),ICText::Get(TEXT("SystemAllRegions")),FText::AsCultureInvariant(TEXT("{Accept}")),ICText::Get(TEXT("Menu_Confirm")));
-    else PadHint=NSLOCTEXT("ICParty","PadEmptyHint","LB / RB 탭 이동   ·   {Back} 닫기");
-    ICInputPresentation::SetHint(Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Navigation"))),Cast<AICPlayerController>(GetOwningPlayer()),Hint,PadHint);
     if(auto* Body=Cast<UBorder>(GetWidgetFromName(TEXT("MenuContent"))))Body->SetBrushColor(
-        NavigationArea==2?FLinearColor(.055f,.067f,.085f):FLinearColor(.025f,.038f,.06f));
+        bPartyAppearance ? FLinearColor::Transparent : FLinearColor(.025f,.038f,.06f));
 }
 
 void UICGameMenuWidget::CodexNavigationChanged()
@@ -167,6 +244,7 @@ void UICGameMenuWidget::MoveTab(int32 Direction)
 
 bool UICGameMenuWidget::HandleMenuKey(FKey Key,bool bRepeat)
 {
+    auto* PartyContent = SelectedTab == TEXT("Party") ? Cast<UICPartyMenuWidget>(GetWidgetFromName(TEXT("PartyContent"))) : nullptr;
     if(SelectedTab==TEXT("NPC"))
         if(const auto* NPC=Cast<UICNPCDirectoryWidget>(GetWidgetFromName(TEXT("NPCContent")));NPC&&NPC->IsRegionChoiceOpen())return false;
     if(Key==EKeys::Gamepad_LeftShoulder||Key==EKeys::Gamepad_RightShoulder)
@@ -215,14 +293,10 @@ bool UICGameMenuWidget::HandleMenuKey(FKey Key,bool bRepeat)
         if(Left||Right){MoveTab(Right?1:-1);NavigationArea=0;}
         else if(Down||Accept)NavigationArea=1;
     }
-    else if(SelectedTab==TEXT("Party"))
+    else if(PartyContent)
     {
-        auto* Party=Cast<UICPartyMenuWidget>(GetWidgetFromName(TEXT("PartyContent")));
-        if(NavigationArea==2)
-        {if(Left)NavigationArea=1;else if(Right)NavigationArea=0;else if(Up||Down){if(Party)Party->ScrollStory(Down?72:-72);}}
-        else if(Left||(Up&&Party&&Party->SelectedIndex<=0))NavigationArea=0;
-        else if(Right)NavigationArea=2;
-        else if(Party&&(Up||Down))Party->MoveSelection(Down?1:-1);
+        if(Up)NavigationArea=0;
+        else if((Left||Right)&&!bRepeat)PartyContent->MoveSelection(Right?1:-1);
     }
     else if(SelectedTab==TEXT("Settings"))
     {

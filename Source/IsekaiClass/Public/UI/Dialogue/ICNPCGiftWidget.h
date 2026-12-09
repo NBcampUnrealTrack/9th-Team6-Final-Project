@@ -15,6 +15,8 @@ class ISEKAICLASS_API UICNPCGiftWidget : public UUserWidget
 {
     GENERATED_BODY()
 public:
+    static constexpr int32 GridColumns = 5;
+    static constexpr int32 SlotsPerPage = 10;
     void OpenForNPC(AICNPCBase* InNPC);
     UFUNCTION(BlueprintCallable, Category="IC|Dialogue") void ClosePicker();
     UFUNCTION(BlueprintPure, Category="IC|Dialogue") FName GetSelectedItemID() const { return SelectedID; }
@@ -30,19 +32,25 @@ private:
     UPROPERTY(Transient) TObjectPtr<AICNPCBase> NPC;
     UPROPERTY(Transient) TObjectPtr<UICWorldStateSubsystem> BoundState;
     UPROPERTY(Transient) TArray<TObjectPtr<UICInventorySlotWidget>> Cells;
-    UPROPERTY(Transient) TSubclassOf<UICInventorySlotWidget> CellClass;
     TArray<FName> ItemIDs;
     TMap<FName,int32> Counts;
     FName SelectedID;
     FName PendingID,PendingNPC;
     int32 SelectedIndex=0;
-    bool bBackSelected=false;
+    int32 PageIndex=0;
     bool bFocusPending=false,bSubmitting=false,bClosed=false;
-    void Select(int32 Index,bool Back=false);
+    bool bShowingReceipt=false;
+    int32 GetPageCount() const;
+    void ChangePage(int32 Direction);
+    void Select(int32 Index);
     void MoveSelection(int32 Horizontal,int32 Vertical);
     void RefreshPresentation();
     void Finish(const FText& Message);
     UFUNCTION() void RefreshItems();
     UFUNCTION() void ItemPicked(int32 Index);
+    UFUNCTION() void PreviousPage();
+    UFUNCTION() void NextPage();
+    UFUNCTION() void ConfirmSelection();
     UFUNCTION() void ResolveGift(bool Accept);
+    UFUNCTION() void AcknowledgeGiftReceipt(bool bAccepted);
 };

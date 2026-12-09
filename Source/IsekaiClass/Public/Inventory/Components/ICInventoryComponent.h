@@ -52,6 +52,7 @@ public:
     UFUNCTION(BlueprintCallable) bool UnequipForCharacter(FName CharacterID, EPlayerEquipSlot Slot);
     /** Permanently removes the selected stack. Quest and locked items are protected. */
     UFUNCTION(BlueprintCallable) bool TrashItem(int32 BagIndex);
+    bool TrashOneItem(int32 BagIndex);
     UFUNCTION(BlueprintCallable, Category="IC|Weapons") bool CycleWeapon();
     UFUNCTION(BlueprintPure, Category="IC|Weapons") EICWeaponFamily GetEquippedWeaponFamily() const;
     UFUNCTION(BlueprintPure, Category="IC|Weapons") EICWeaponFamily GetSelectedWeaponFamily() const;
@@ -70,10 +71,12 @@ public:
     /** Return value means the attempt committed; success is separate so failed rolls still consume the displayed costs. */
     UFUNCTION(BlueprintCallable,Category="Enhancement") bool TryEnhanceWeapon(FGuid InstanceID,FName OreID,bool& bSucceeded,FText& Message);
     bool GetFixedEquipmentModifiers(FName ItemID, int32 Upgrade, TArray<FICStatModifier>& Out) const;
+    bool GetItemEquipmentModifiers(const FPlayerItemInstance& Item, TArray<FICStatModifier>& Out) const;
     UFUNCTION(BlueprintPure) FPlayerEquipmentStats GetEquipmentStats() const;
     UFUNCTION(BlueprintCallable) void SortBag();
     UFUNCTION(BlueprintCallable) bool BindQuickSlot(int32 QuickIndex, int32 BagIndex);
     UFUNCTION(BlueprintCallable) bool ClearQuickSlot(int32 QuickIndex);
+    bool ClearQuickSlotsForItem(FName ItemID);
     UFUNCTION(BlueprintCallable) bool ExpandUsingTicket();
     UFUNCTION(BlueprintCallable) void EnsureStorage(FName ContainerID);
     /** Adds an item to a specific 40-slot storage in a caller-owned snapshot. No commit is made. */
@@ -93,6 +96,7 @@ private:
     FICInventoryState StagingState;
     bool bStaging=false;
     bool Commit(const FICInventoryState& Snapshot);
+    bool TrashAmount(int32 Index, int32 Amount);
     UFUNCTION() void WorldInventoryChanged();
     int32 Insert(FPlayerContainer& Container, FName ID, int32 Count, const FPlayerItemInstance* Original = nullptr) const;
     bool Remove(FPlayerContainer& Container, FName ID, int32 Count) const;

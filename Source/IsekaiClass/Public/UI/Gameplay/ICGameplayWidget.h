@@ -14,9 +14,6 @@ public:
     UFUNCTION(BlueprintCallable, Category = "IC|UI") void RefreshCurrentScreen();
     UFUNCTION(BlueprintCallable, Category = "IC|UI") void RefreshSkillCooldown();
     UFUNCTION(BlueprintCallable, Category = "IC|UI") void RefreshTargetInfo();
-    UFUNCTION(BlueprintPure,Category="IC|Guide") bool IsControlGuideVisible() const;
-    UFUNCTION(BlueprintCallable,Category="IC|Guide") bool AdvanceControlGuide();
-    UFUNCTION(BlueprintCallable,Category="IC|Guide") void RefreshControlGuide();
     UFUNCTION(BlueprintPure,Category="IC|Time") static FText FormatGameClock(double GameMinute);
     UFUNCTION(BlueprintImplementableEvent, Category = "IC|UI") void OnRefreshGameplayUI();
 
@@ -30,8 +27,6 @@ protected:
 private:
     friend class FICHUDVisibilityKeyCheck;
     UPROPERTY(Transient) TObjectPtr<UWidget> AimReticle;
-    int32 ControlGuidePage=INDEX_NONE;
-    bool bControlGuideFinished=false;
     FName HUDRegion;
     UFUNCTION() void Back();
     UFUNCTION() void Resume();

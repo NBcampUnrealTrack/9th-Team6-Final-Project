@@ -407,6 +407,35 @@ int32 UICMapWidget::FindTerrainLayer(const TArray<FICMapLayerDefinition>& Layers
     return Best == INDEX_NONE && !Layers.IsEmpty() ? 0 : Best;
 }
 
+const FICMapRow* UICMapWidget::GetTerrainLevel(FName LevelName)
+{
+    if (LevelName == TEXT("L_NewOpenWorld_WP")) LevelName = TEXT("L_NewOpenWorld");
+    const auto* Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/IsekaiClass/UI/Map/DT_IC_MinimapLevelMap.DT_IC_MinimapLevelMap"));
+    return Table ? Table->FindRow<FICMapRow>(LevelName, TEXT("Minimap terrain"), false) : nullptr;
+}
+
+FName UICMapWidget::GetTerrainRegion(FName LevelName, FVector2D Position)
+{
+    const auto* Map = GetTerrainLevel(LevelName);
+    if (!Map) return NAME_None;
+
+    FName Region = Map->RegionID;
+    double Closest = TNumericLimits<double>::Max();
+    // Regional captures overlap. The nearest capture center wins within the overlap.
+    for (const FICMapLayerDefinition& Layer : Map->Layers)
+    {
+        if (Layer.RegionID.IsNone() || Position.X < Layer.WorldBoundsMinCm.X || Position.X > Layer.WorldBoundsMaxCm.X
+            || Position.Y < Layer.WorldBoundsMinCm.Y || Position.Y > Layer.WorldBoundsMaxCm.Y) continue;
+        const double Distance = FVector2D::DistSquared(Position, Layer.WorldOriginCm);
+        if (Distance < Closest)
+        {
+            Closest = Distance;
+            Region = Layer.RegionID;
+        }
+    }
+    return Region;
+}
+
 FName UICMapWidget::GetMinimapRegion() const
 {
     const auto* PC = GetOwningPlayer();

@@ -7,6 +7,7 @@ class UButton;
 class UTextBlock;
 class UVerticalBox;
 class UHorizontalBox;
+class UCanvasPanel;
 class UWorld;
 class UICSaveSubsystem;
 class UICSaveSlotWidget;
@@ -44,10 +45,15 @@ protected:
     UPROPERTY(BlueprintReadOnly, meta=(BindWidgetOptional)) TObjectPtr<UImage> IC_SaveLoad_Party3;
     UPROPERTY(EditDefaultsOnly, Category="IC|Save UI") TSubclassOf<UICLoadConfirmWidget> ConfirmWidgetClass;
     UPROPERTY(EditDefaultsOnly, Category="IC|Portraits") TMap<FName, TObjectPtr<UTexture2D>> PortraitTextures;
+    UPROPERTY(EditDefaultsOnly, Category="IC|Save UI") TMap<FName, TObjectPtr<UTexture2D>> RegionThumbnails;
     UPROPERTY(EditDefaultsOnly, Category="IC|Save UI") TSubclassOf<UICSaveSlotWidget> SlotWidgetClass;
 private:
     UPROPERTY() TArray<TObjectPtr<UICSaveSlotWidget>> SlotRows;
     UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UHorizontalBox> IC_SaveLoad_Carousel;
+    UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UCanvasPanel> IC_SaveLoad_CardDeck;
+    UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UICSaveSlotWidget> SaveDeckLeft;
+    UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UICSaveSlotWidget> SaveDeckCenter;
+    UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UICSaveSlotWidget> SaveDeckRight;
     UPROPERTY() TArray<FICSaveSlotInfo> DisplaySlots;
     UPROPERTY() TObjectPtr<UICLoadConfirmWidget> ConfirmScreen;
     UFUNCTION() void HandleLoadConfirmed();
@@ -55,6 +61,7 @@ private:
     TSoftObjectPtr<UWorld> GameplayMap;
     bool bAllowSave = false;
     bool bClosing = false;
+    int32 DeckCenter = INDEX_NONE;
     double NextStickMove=0;
     UFUNCTION() void HandleDeleteClicked();
     UFUNCTION() void HandleMenuChanged(const FString& Menu);

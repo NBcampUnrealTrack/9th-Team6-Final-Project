@@ -154,7 +154,13 @@ bool FICSaveSessionAssetsCheck::RunTest(const FString& Parameters)
     TestNull(TEXT("Save list screenshot removed"),WidgetBP->WidgetTree->FindWidget(TEXT("IC_SaveLoad_Thumbnail")));
     TestNull(TEXT("Slot screenshot removed"),SlotBP->WidgetTree->FindWidget(TEXT("IC_SaveSlot_Thumbnail")));
     TestNull(TEXT("Confirmation screenshot removed"),ModalBP->WidgetTree->FindWidget(TEXT("IC_LoadConfirm_Thumbnail")));
-    for(int32 I=0;I<4;++I)TestNotNull(TEXT("Single-row save list keeps player and companion portraits"),SlotBP->WidgetTree->FindWidget(FName(*FString::Printf(TEXT("IC_SaveSlot_Party%d"),I))));
+    TestNotNull(TEXT("Save carousel accepts regional artwork"), SlotBP->WidgetTree->FindWidget(TEXT("SaveCardThumbnail")));
+    TestNotNull(TEXT("Back action uses a left-arrow image"), WidgetBP->WidgetTree->FindWidget(TEXT("IMG_SaveBackArrow")));
+    for (const TCHAR* Name : {TEXT("SaveDeckLeft"), TEXT("SaveDeckCenter"), TEXT("SaveDeckRight")})
+    {
+        const auto* Card = WidgetBP->WidgetTree->FindWidget(Name);
+        TestTrue(TEXT("Save screen owns an editable instance of the save-slot WBP"), Card && Card->GetClass() == SlotBP->GeneratedClass);
+    }
     TestNull(TEXT("Single-column save list omits the right-hand details pane"),WidgetBP->WidgetTree->FindWidget(TEXT("IC_SaveLoad_Detail")));
     if(auto* Label=Cast<UTextBlock>(SlotBP->WidgetTree->FindWidget(TEXT("IC_SaveSlot_Label"))))
         TestFalse(TEXT("Save row text never wraps"),Label->GetAutoWrapText());

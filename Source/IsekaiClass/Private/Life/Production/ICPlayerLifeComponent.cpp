@@ -294,12 +294,12 @@ void UICPlayerLifeComponent::StartSleep(AActor* Bed, int32 Minutes)
     SleepCamera=GetWorld()->SpawnActor<ACameraActor>(Position,(Focus-Position).Rotation(),Params);
     if(SleepCamera)
     {
-        auto* Camera=SleepCamera->GetCameraComponent();Camera->SetFieldOfView(FMath::Clamp(SleepRules.FieldOfView,30.f,100.f));Camera->bConstrainAspectRatio=false;
+        auto* Camera=SleepCamera->GetCameraComponent();Camera->SetFieldOfView(FMath::Clamp(SleepRules.FieldOfView,30.f,100.f));
         Camera->PostProcessSettings.bOverride_MotionBlurAmount=true;Camera->PostProcessSettings.MotionBlurAmount=0;
     }
     auto* Type=LoadClass<UICSleepFadeWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_SleepFade.WBP_IC_SleepFade_C"));
     Fade=CreateWidget<UUserWidget>(PC,Type);
-    if(Fade){Fade->SetVisibility(ESlateVisibility::HitTestInvisible);Fade->SetRenderOpacity(0);Fade->AddToViewport(1000);}
+    if(Fade){Fade->SetVisibility(ESlateVisibility::HitTestInvisible);Fade->SetRenderOpacity(0);Fade->AddToPlayerScreen(1000);}
 }
 
 bool UICPlayerLifeComponent::BeginSeat(AICLifeObjectActor& Seat)

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/CanvasPanelSlot.h"
 #include "ICGameMenuWidget.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FICMenuActionRequested);
@@ -14,7 +15,7 @@ public:
     UFUNCTION(BlueprintCallable, Category="Menu") bool SelectTab(FName Tab);
     UFUNCTION(BlueprintPure, Category="Menu") FName GetSelectedTab() const { return SelectedTab; }
     UFUNCTION(BlueprintCallable, Category="Menu") bool HandleMenuKey(FKey Key,bool bRepeat=false);
-    UPROPERTY(BlueprintReadOnly, Category="Menu") int32 NavigationArea = 1; // 0: tabs, 1: content, 2: story
+    UPROPERTY(BlueprintReadOnly, Category="Menu") int32 NavigationArea = 1; // 0: tabs, 1: content
     UPROPERTY(BlueprintReadOnly, Category="Menu") int32 SettingsActionIndex = 0;
     void SetSessionPresentation(const FString& Menu, const FText& Message);
     UPROPERTY(BlueprintAssignable, Category="Menu") FICMenuActionRequested OnResumeRequested;
@@ -32,6 +33,16 @@ protected:
 private:
     UPROPERTY(Transient) FName SelectedTab = TEXT("Party");
     FString LastSessionMenu;
+    FAnchorData WatercolorCardLayout;
+    FMargin WatercolorCardPadding;
+    UPROPERTY(Transient) FSlateBrush WatercolorCardBrush;
+    FLinearColor WatercolorCardTint = FLinearColor::White;
+    FLinearColor WatercolorDimTint = FLinearColor::Black;
+    UPROPERTY(Transient) TArray<FButtonStyle> OriginalTabStyles;
+    UPROPERTY(EditDefaultsOnly, Category="Menu Layout") FVector2D PartyCloseOffset = FVector2D(-16.f, 12.f);
+    FVector2D AuthoredCloseTranslation = FVector2D::ZeroVector;
+    bool bPartyAppearance = false;
+    void ApplyPartyAppearance(bool bShow);
     void RefreshNavigation();
     void MoveTab(int32 Direction);
     void RefreshMastery();

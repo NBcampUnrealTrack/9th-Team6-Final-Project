@@ -76,6 +76,26 @@ UICSaveSubsystem* AICPlayerController::GetSaves() const
 FICCharacterState AICPlayerController::GetPlayerSnapshot() const
 { IC_TRACE_FUNCTION(); return GetWorldState()?GetWorldState()->GetSnapshot(UICWorldStateSubsystem::PlayerId()):FICCharacterState(); }
 
+namespace
+{
+void ApplyViewTargetAspect(AActor* ViewTarget)
+{
+    if (!ViewTarget) return;
+    TInlineComponentArray<UCameraComponent*> Cameras(ViewTarget);
+    for (auto* Camera : Cameras)
+    {
+        Camera->SetAspectRatio(ICDisplayPolicy::AspectRatio);
+        Camera->SetConstraintAspectRatio(true);
+    }
+}
+}
+
+void AICPlayerController::SetViewTarget(AActor* NewViewTarget, FViewTargetTransitionParams TransitionParams)
+{
+    ApplyViewTargetAspect(NewViewTarget);
+    Super::SetViewTarget(NewViewTarget, TransitionParams);
+}
+
 void AICPlayerController::BeginPlay()
 {
     IC_TRACE_FUNCTION();
@@ -84,11 +104,7 @@ void AICPlayerController::BeginPlay()
     {
         PlayerCameraManager->DefaultAspectRatio=ICDisplayPolicy::AspectRatio;
         PlayerCameraManager->bDefaultConstrainAspectRatio=true;
-        if(auto* Target=GetViewTarget())if(auto* Camera=Target->FindComponentByClass<UCameraComponent>())
-        {
-            Camera->SetAspectRatio(ICDisplayPolicy::AspectRatio);
-            Camera->SetConstraintAspectRatio(true);
-        }
+        ApplyViewTargetAspect(GetViewTarget());
         // Initialize the native camera before the title menu pauses the world.
         PlayerCameraManager->UpdateCamera(0.f);
     }
@@ -307,15 +323,6 @@ bool AICPlayerController::OpenPlayerHouse(AICPlayerHouse* House)
     if (Menu == TEXT("PlayerHouse"))
         SetMenu(TEXT(""));
     return false;
-}
-
-AICPlayerHouse* AICPlayerController::GetAvailablePlayerHouse() const
-{
-    if (!GetWorld() || !GetPawn() || GetViewTarget() != GetPawn() ||
-        !CanHandleGameplayInput() || bInCombat || bInEvent || bInDialogue) return nullptr;
-    for (TActorIterator<AICPlayerHouse> It(GetWorld()); It; ++It)
-        if (It->CanOpenFrom(GetPawn()->GetActorLocation())) return *It;
-    return nullptr;
 }
 
 bool AICPlayerController::IsAimingHouseBuild() const

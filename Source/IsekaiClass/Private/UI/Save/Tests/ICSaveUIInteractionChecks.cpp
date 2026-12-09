@@ -14,8 +14,8 @@
 #include "Widgets/SWindow.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanel.h"
 #include "Components/ScrollBox.h"
-#include "Components/HorizontalBox.h"
 #include "Components/TextBlock.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Save/ICSaveSubsystem.h"
@@ -160,7 +160,7 @@ public:
         if(Stage==4)
         {
             Test->TestEqual(TEXT("Selected save card persists after resize"),PC->SelectedSaveSlot,3);
-            auto* Carousel=Cast<UHorizontalBox>(View->GetWidgetFromName(TEXT("IC_SaveLoad_Carousel")));
+            auto* Carousel=Cast<UCanvasPanel>(View->GetWidgetFromName(TEXT("IC_SaveLoad_CardDeck")));
             if(Test->TestNotNull(TEXT("Save carousel exists"),Carousel))
             {
                 Test->TestEqual(TEXT("Three cards are visible"),Carousel->GetChildrenCount(),3);
@@ -180,16 +180,13 @@ public:
         if(Stage==6)
         {
             if(Saves->bSaving||!Saves->GetSlotList()[1].bValid)return false;
-            Test->TestTrue(TEXT("Saved file contains no screenshot"),Saves->GetSlotList()[1].Preview.ThumbnailPNG.IsEmpty());
-            Test->TestNull(TEXT("Save screen has no screenshot widget"),View->GetWidgetFromName(TEXT("IC_SaveLoad_Thumbnail")));
+            Test->TestTrue(TEXT("Regional artwork does not add image bytes to the save file"),Saves->GetSlotList()[1].Preview.ThumbnailPNG.IsEmpty());
             if(auto* Row=FindRow(World,1))
             {
                 auto* Label=CastChecked<UTextBlock>(Row->GetWidgetFromName(TEXT("IC_SaveSlot_Label")));
-                Test->TestTrue(TEXT("The complete save summary stays on one line"),!Label->GetAutoWrapText()&&!Label->GetText().ToString().Contains(TEXT("\n")));
-                Test->TestNotNull(TEXT("Single-line rows retain the player portrait"),Row->GetWidgetFromName(TEXT("IC_SaveSlot_Party0")));
-                auto* Detail=Cast<UTextBlock>(View->GetWidgetFromName(TEXT("IC_SaveLoad_Detail")));
-                Test->TestNotNull(TEXT("Selected save has an accessible details pane"),Detail);
-                if(Detail)Test->TestTrue(TEXT("Selected save details show saved player data"),!Detail->GetText().IsEmpty());
+                Test->TestTrue(TEXT("The selected card footer stays on one line"),!Label->GetAutoWrapText()&&!Label->GetText().ToString().Contains(TEXT("\n")));
+                Test->TestNotNull(TEXT("Selected card has replaceable regional artwork"),Row->GetWidgetFromName(TEXT("SaveCardThumbnail")));
+                Test->TestTrue(TEXT("Selected card tooltip retains the complete save information"),!Row->GetToolTipText().IsEmpty());
             }
             Test->TestTrue(TEXT("Menu keeps game paused during save UI"),World->IsPaused());Capture(Client,TEXT("Saved"));
             Press(EKeys::F);Next(7);return false;

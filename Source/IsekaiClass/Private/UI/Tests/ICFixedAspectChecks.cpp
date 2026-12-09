@@ -14,7 +14,10 @@
 #include "Widgets/SWindow.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Button.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Core/Controller/ICPlayerController.h"
+#include "UI/Dialogue/ICStoryTextWidget.h"
 #include "UI/MainMenu/ICMainMenuWidget.h"
 #include "UI/Framework/ICDisplayPolicy.h"
 #include "CommonGameViewportClient.h"
@@ -47,6 +50,25 @@ public:
         {
             if(!Menu)return false;
             Test->TestTrue(TEXT("Standard CommonUI viewport loaded"),Client->GetClass()==UCommonGameViewportClient::StaticClass());
+            if (Index == 2)
+            {
+                auto* Camera = World->SpawnActor<ACameraActor>();
+                Camera->GetCameraComponent()->SetAspectRatio(1.f);
+                Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
+                PC->SetViewTarget(Camera);
+                PC->PlayerCameraManager->UpdateCamera(0.f);
+                const auto& View = PC->PlayerCameraManager->GetCameraCacheView();
+                Test->TestTrue(TEXT("A new view target uses the fixed display aspect"),
+                    View.bConstrainAspectRatio && FMath::IsNearlyEqual(View.AspectRatio, ICDisplayPolicy::AspectRatio));
+
+                auto* StoryClass = LoadClass<UICStoryTextWidget>(nullptr,
+                    TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_StoryText.WBP_IC_StoryText_C"));
+                auto* Overlay = StoryClass ? CreateWidget<UICStoryTextWidget>(PC, StoryClass) : nullptr;
+                if (!Test->TestNotNull(TEXT("Fullscreen story overlay"), Overlay)) return true;
+                Overlay->SetVisibility(ESlateVisibility::HitTestInvisible);
+                if (!Test->TestTrue(TEXT("Story mounts in the player viewport"), Overlay->AddToPlayerScreen(9000))) return true;
+                StoryOverlay = Overlay;
+            }
             auto Window=Client->GetWindow();
             const FVector2D Border=FVector2D(Window->GetClientSizeInScreen())-FVector2D(Viewport->GetSizeXY());
             Window->Resize(FVector2D(Sizes[Index])+Border);
@@ -78,6 +100,14 @@ public:
             const auto RootMax=FVector2D(ViewGeometry.AbsoluteToLocal(RootGeometry.LocalToAbsolute(RootGeometry.GetLocalSize())))*PixelScale;
             Test->AddInfo(FString::Printf(TEXT("UI min=%s max=%s"),*RootMin.ToString(),*RootMax.ToString()));
             Test->TestTrue(TEXT("WBP ScaleBox fits the 1920x1080 UI after resize"),RootMin.Equals(FVector2D(Rect.Min),2)&&RootMax.Equals(FVector2D(Rect.Max),2));
+            if (auto* Overlay = StoryOverlay.Get())
+            {
+                const auto StoryGeometry = Overlay->GetCachedGeometry();
+                const auto StoryMin = FVector2D(ViewGeometry.AbsoluteToLocal(StoryGeometry.GetAbsolutePosition())) * PixelScale;
+                const auto StoryMax = FVector2D(ViewGeometry.AbsoluteToLocal(StoryGeometry.LocalToAbsolute(StoryGeometry.GetLocalSize()))) * PixelScale;
+                Test->TestTrue(TEXT("Fullscreen story fits the same viewport as the game"),
+                    StoryMin.Equals(FVector2D(Rect.Min),2) && StoryMax.Equals(FVector2D(Rect.Max),2));
+            }
             const auto Geometry=Button->GetCachedGeometry();
             const auto Center=Geometry.LocalToAbsolute(Geometry.GetLocalSize()*.5f);
             const auto Local=FVector2D(ViewGeometry.AbsoluteToLocal(Center))*PixelScale;
@@ -85,10 +115,27 @@ public:
             TArray<FColor> Pixels;FIntVector ImageSize;
             if(FSlateApplication::Get().TakeScreenshot(Client->GetWindow().ToSharedRef(),Pixels,ImageSize))
             {
+                const auto WindowGeometry = Client->GetWindow()->GetWindowGeometryInScreen();
+                const auto IsBlack = [&](FVector2D ViewPixel)
+                {
+                    const auto Local = WindowGeometry.AbsoluteToLocal(ViewGeometry.LocalToAbsolute(ViewPixel / PixelScale));
+                    const FIntPoint Point = ((Local / FVector2D(WindowGeometry.GetLocalSize())) * FVector2D(ImageSize.X, ImageSize.Y)).IntPoint();
+                    const auto Pixel = Pixels[FMath::Clamp(Point.Y,0,ImageSize.Y-1) * ImageSize.X + FMath::Clamp(Point.X,0,ImageSize.X-1)];
+                    return Pixel.R <= 3 && Pixel.G <= 3 && Pixel.B <= 3;
+                };
+                if (Rect.Min.X > 2)
+                    Test->TestTrue(TEXT("Both side margins are black"), IsBlack({Rect.Min.X/2., Size.Y/2.}) && IsBlack({(Rect.Max.X+Size.X)/2., Size.Y/2.}));
+                if (Rect.Min.Y > 2)
+                    Test->TestTrue(TEXT("Both top and bottom margins are black"), IsBlack({Size.X/2., Rect.Min.Y/2.}) && IsBlack({Size.X/2., (Rect.Max.Y+Size.Y)/2.}));
                 const FString Folder=FPaths::ProjectSavedDir()/TEXT("FixedAspectReview");IFileManager::Get().MakeDirectory(*Folder,true);
                 for(auto& Pixel:Pixels)Pixel.A=255;
                 TArray64<uint8> PNG;FImageUtils::PNGCompressImageArray(ImageSize.X,ImageSize.Y,Pixels,PNG);
                 FFileHelper::SaveArrayToFile(PNG,*(Folder/FString::Printf(TEXT("Title_%d_%dx%d.png"),Index,Size.X,Size.Y)));
+            }
+            if (auto* Overlay = StoryOverlay.Get())
+            {
+                Overlay->RemoveFromParent();
+                StoryOverlay.Reset();
             }
             // Hit testing and real pointer routing, without broadcasting UButton delegates.
             if(Rect.Min.X>0||Rect.Min.Y>0)
@@ -119,6 +166,7 @@ private:
         App.ProcessMouseButtonUpEvent(Up);
     }
     FAutomationTestBase* Test;
+    TWeakObjectPtr<UICStoryTextWidget> StoryOverlay;
     double Started,StageAt=0;
     int32 Index=0,Stage=0;
     const FIntPoint Sizes[5]={{1280,720},{1280,800},{1680,720},{800,1000},{1280,720}};

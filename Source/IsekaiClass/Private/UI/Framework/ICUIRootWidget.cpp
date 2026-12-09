@@ -11,6 +11,9 @@ void UICUIRootWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
 
+    if (auto* Design = GetWidgetFromName(TEXT("IC_DesignSize")))
+        Design->SetClipping(EWidgetClipping::ClipToBoundsAlways);
+
     HUDLayer = Cast<UOverlay>(GetWidgetFromName(TEXT("Layer_HUD")));
     LegacyLayer = Cast<UCanvasPanel>(GetWidgetFromName(TEXT("Layer_Legacy")));
     ScreenLayer = Cast<UCommonActivatableWidgetStack>(GetWidgetFromName(TEXT("Layer_Screen")));

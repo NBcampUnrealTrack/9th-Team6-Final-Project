@@ -1,13 +1,34 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#endif
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "HAL/FileManager.h"
+#include "ImageUtils.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "RenderingThread.h"
+#include "Slate/WidgetRenderer.h"
+#include "Styling/CoreStyle.h"
 #include "Widgets/SOverlay.h"
+#include "Widgets/Layout/SBorder.h"
 #include "Components/GridPanel.h"
+#include "Components/Button.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "NPC/Character/ICNPCBase.h"
@@ -18,7 +39,45 @@
 #include "World/State/ICWorldStateSubsystem.h"
 #include "UI/Dialogue/ICNPCGiftWidget.h"
 #include "UI/Dialogue/ICDialogueEntryWidget.h"
+#include "UI/Dialogue/ICNPCVillagePaymentWidget.h"
+#include "UI/Framework/ICFrontendLayout.h"
+#include "UI/Framework/ICText.h"
 #include "UI/Gameplay/ICInventoryMenuWidget.h"
+
+namespace
+{
+bool CaptureGiftPicker(UWidget* Widget, const FString& File, bool bRequirePaper = true)
+{
+#if WITH_EDITOR
+    FAssetCompilingManager::Get().FinishAllCompilation();
+#endif
+    const FVector2D Size(1600, 900);
+    const TSharedRef<SWidget> Surface = SNew(SBorder)
+        .Padding(0)
+        .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+        .BorderBackgroundColor(FLinearColor(.43f, .47f, .63f))
+        [Widget->TakeWidget()];
+    FWidgetRenderer Renderer(false, true);
+    auto* Target = Renderer.DrawWidget(Surface, Size);
+    if (!Target) return false;
+    Renderer.DrawWidget(Target, Surface, Size, .1f);
+    FlushRenderingCommands();
+    TArray<FColor> Pixels;
+    FReadSurfaceDataFlags Flags(RCM_UNorm);
+    Flags.SetLinearToGamma(false);
+    if (!Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels, Flags)) return false;
+    // The BGRA8 readback contains linear values. The PNG is viewed as sRGB.
+    for (FColor& Pixel : Pixels)
+    {
+        Pixel = Pixel.ReinterpretAsLinear().ToFColorSRGB();
+        Pixel.A = 255;
+    }
+    const FColor Paper = Pixels[600 * 1600 + 800];
+    TArray64<uint8> Png;
+    FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Pixels, Png);
+    return FFileHelper::SaveArrayToFile(Png, *File) && (!bRequirePaper || (Paper.R > Paper.B && Paper.R > 175));
+}
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICNPCGiftPickerCheck,"IC.UI.NPCGiftPicker",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICNPCGiftPickerCheck::RunTest(const FString&)
@@ -33,16 +92,20 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
     PRAGMA_ENABLE_DEPRECATION_WARNINGS
     auto* D=GI->GetSubsystem<UICDefinitionSubsystem>();auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();
     auto* Staging=NewObject<UICInventoryComponent>();Staging->BeginStaging(D,0);
-    for(const auto ID:{TEXT("ITM_R01_FOOD_15"),TEXT("ITM_R01_PLANT_01"),TEXT("ITM_R01_ORE_01"),TEXT("ITM_R01_FISH_ROD"),TEXT("ITM_QST_001")})
-        TestTrue(TEXT("Seed actual inventory definitions"),Staging->AddItem(ID,2,false));
+    for(const auto ID:{TEXT("ITM_NEW_R04_G05"),TEXT("ITM_R01_PLANT_01"),TEXT("ITM_NEW_R01_M05"),TEXT("ITM_R01_FISH_BAIT"),TEXT("ITM_QST_001")})
+        TestTrue(FString::Printf(TEXT("Seed actual inventory definition %s"), ID),Staging->AddItem(ID,2,false));
     FICWorldState Initial;Initial.bPlayerCreated=true;Initial.PlayerName=TEXT("선물선택 검증");Initial.FirstSkill=TEXT("SKL_NPC_R01_002");Initial.Inventory=Staging->GetSnapshot();
-    for(auto& Item:Initial.Inventory.Bag.Slots)if(Item.ItemID==TEXT("ITM_R01_ORE_01"))Item.bLocked=true;
+    for(auto& Item:Initial.Inventory.Bag.Slots)if(Item.ItemID==TEXT("ITM_NEW_R01_M05"))Item.bLocked=true;
     FICCharacterState Player;Player.CharacterId=UICWorldStateSubsystem::PlayerId();Player.Kind=EICCharacterKind::Player;Initial.Characters.Add(Player.CharacterId,Player);
     TestTrue(TEXT("Inventory state restores"),State->RestoreState(Initial));
     auto* PC=World->SpawnActor<AICPlayerController>();FString Error;PC->SetPlayer(GI->CreateLocalPlayer(0,Error,false));
     auto* Pawn=World->SpawnActor<AICPlayerCharacter>();Pawn->EnableCombat(true,true);PC->Possess(Pawn);PC->bCreated=true;PC->Menu=TEXT("Dialogue");
     Pawn->Inventory->BindWorldState(State);TestTrue(TEXT("Live player initializes"),Pawn->InitializeState(Player.CharacterId));
-    auto* NPC=World->SpawnActor<AICNPCBase>();TestTrue(TEXT("Actual NPC initializes"),NPC->InitializeNPC(TEXT("NPC_R01_002")));
+    auto* NPC=World->SpawnActorDeferred<AICNPCBase>(AICNPCBase::StaticClass(), FTransform::Identity);
+    NPC->AutoPossessAI=EAutoPossessAI::Disabled;
+    NPC->AIControllerClass=nullptr;
+    NPC->FinishSpawning(FTransform::Identity);
+    TestTrue(TEXT("Actual NPC initializes"),NPC->InitializeNPC(TEXT("NPC_R01_002")));
     NPC->SetActorLocation(Pawn->GetActorLocation()+FVector(100,0,0));State->SetAffinity(TEXT("NPC_R01_002"),0);
     TestTrue(TEXT("NPC conversation begins"),NPC->TryInteract(PC));
     PC->SetMenu(TEXT("Dialogue"));
@@ -54,14 +117,16 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
     {return Picker->TakeWidget()->OnPreviewKeyDown(FGeometry(),FKeyEvent(Pressed,FModifierKeysState(),0,Repeat,0,0));};
     auto Send=[&](UICNPCGiftWidget* Widget){Key(Widget,EKeys::Enter);Key(Widget,EKeys::W);Key(Widget,EKeys::Enter);};
     auto* Picker=Open();auto* List=CastChecked<UGridPanel>(Picker->GetWidgetFromName(TEXT("GiftGrid")));
-    TestEqual(TEXT("Gift inventory has a five-column, twenty-slot grid"),List->GetChildrenCount(),20);
-    TestEqual(TEXT("First item selected automatically"),Picker->GetSelectedItemID(),FName(TEXT("ITM_R01_FOOD_15")));
+    FString CaptureFolder;
+    FParse::Value(FCommandLine::Get(), TEXT("ICGiftPickerCapture="), CaptureFolder);
+    if (!CaptureFolder.IsEmpty()) IFileManager::Get().MakeDirectory(*CaptureFolder, true);
+    TestEqual(TEXT("Gift inventory has a five-column, ten-slot page"),List->GetChildrenCount(),10);
+    TestEqual(TEXT("First item selected automatically"),Picker->GetSelectedItemID(),FName(TEXT("ITM_NEW_R04_G05")));
     auto* First=CastChecked<UICInventorySlotWidget>(List->GetChildAt(0));
-    TestEqual(TEXT("Inventory cells show the actual owned quantity"),CastChecked<UTextBlock>(First->GetWidgetFromName(TEXT("TXT_Count")))->GetText().ToString(),FString(TEXT("2")));
-    Key(Picker,EKeys::S);TestTrue(TEXT("S moves down one grid row"),Picker->GetSelectedItemID().IsNone());
-    Key(Picker,EKeys::W);TestEqual(TEXT("W moves up one grid row"),Picker->GetSelectedItemID(),FName(TEXT("ITM_R01_FOOD_15")));
+    TestEqual(TEXT("Inventory cells show the actual owned quantity"),CastChecked<UTextBlock>(First->GetWidgetFromName(TEXT("TXT_Count")))->GetText().ToString(),FString(TEXT("2개")));
+    Key(Picker,EKeys::S);TestEqual(TEXT("Keyboard does not focus a transparent slot"),Picker->GetSelectedItemID(),FName(TEXT("ITM_NEW_R04_G05")));
     Key(Picker,EKeys::D);TestEqual(TEXT("D selects the item to the right"),Picker->GetSelectedItemID(),FName(TEXT("ITM_R01_PLANT_01")));
-    Key(Picker,EKeys::A);TestEqual(TEXT("A selects the item to the left"),Picker->GetSelectedItemID(),FName(TEXT("ITM_R01_FOOD_15")));
+    Key(Picker,EKeys::A);TestEqual(TEXT("A selects the item to the left"),Picker->GetSelectedItemID(),FName(TEXT("ITM_NEW_R04_G05")));
     Key(Picker,EKeys::D);Key(Picker,EKeys::Enter,true);
     TestEqual(TEXT("Holding Enter does not send a gift"),Pawn->Inventory->CountItem(TEXT("ITM_R01_PLANT_01")),2);
     Key(Picker,EKeys::Enter);
@@ -70,40 +135,224 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
     auto* Confirm=CastChecked<UICItemConfirmWidget>(Picker->GetWidgetFromName(TEXT("GiftConfirm")));
     const auto Message=CastChecked<UTextBlock>(Confirm->GetWidgetFromName(TEXT("TXT_Message")))->GetText().ToString();
     const auto NPCName=UICTextLibrary::ResolveText(LoadObject<UStringTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Definitions.ST_IC_Definitions")),NPC->GetNPCDefinition().NameKey);
-    TestTrue(TEXT("Confirmation names the selected item and actual NPC"),NPCName.bSuccess&&Message.Contains(TEXT("들꽃 줄기"))&&Message.Contains(NPCName.Text.ToString())&&Message.Contains(TEXT("선물하시겠습니까?")));
+    TestTrue(TEXT("Confirmation names the selected item and actual NPC"),NPCName.bSuccess&&Message.Contains(TEXT("들꽃 줄기"))&&Message.Contains(NPCName.Text.ToString()));
+    auto ModalText=[](const UUserWidget* Widget, FName Name)
+    {
+        const auto* Caption = Cast<UTextBlock>(Widget->GetWidgetFromName(Name));
+        return Caption ? Caption->GetText().ToString() : FString();
+    };
+    TestEqual(TEXT("Confirmation shows the localized question"),ModalText(Confirm,TEXT("GiftModalTitle")),FString(TEXT("선물하시겠습니까?")));
+    TestEqual(TEXT("Confirmation labels the gift action"),ModalText(Confirm,TEXT("GiftModalAcceptLabel")),FString(TEXT("선물하기")));
+    TestEqual(TEXT("Confirmation labels the cancel action"),ModalText(Confirm,TEXT("GiftModalCancelLabel")),FString(TEXT("취소")));
+    auto* ConfirmIcon = CastChecked<UImage>(Confirm->GetWidgetFromName(TEXT("GiftModalItemIcon")));
+    TestNotNull(TEXT("Missing item artwork falls back to a gift icon"),ConfirmIcon->GetBrush().GetResourceObject());
+    if (!CaptureFolder.IsEmpty())
+        TestTrue(TEXT("Render the gift confirmation"),CaptureGiftPicker(Picker, CaptureFolder / TEXT("GiftConfirm.png")));
     Key(Picker,EKeys::Enter);TestFalse(TEXT("Default Cancel returns to the inventory"),Picker->bConfirming);
     TestEqual(TEXT("Cancel consumes nothing"),Pawn->Inventory->CountItem(TEXT("ITM_R01_PLANT_01")),2);
     Key(Picker,EKeys::Enter);Key(Picker,EKeys::Escape);TestFalse(TEXT("ESC dismisses only confirmation"),Picker->bConfirming);
     Send(Picker);
     TestEqual(TEXT("Enter gives exactly one selected item"),Pawn->Inventory->CountItem(TEXT("ITM_R01_PLANT_01")),1);
-    TestEqual(TEXT("Choosing another item never sends the preferred item"),Pawn->Inventory->CountItem(TEXT("ITM_R01_FOOD_15")),2);
+    TestEqual(TEXT("Choosing another item never sends the preferred item"),Pawn->Inventory->CountItem(TEXT("ITM_NEW_R04_G05")),2);
     TestEqual(TEXT("Neutral item follows the NPC DT affinity value"),State->GetSnapshot(TEXT("NPC_R01_002")).Affinity,0);
-    Key(Picker,EKeys::Enter);TestEqual(TEXT("Closed picker cannot send twice"),Pawn->Inventory->CountItem(TEXT("ITM_R01_PLANT_01")),1);
+    auto* Receipt = Cast<UICItemConfirmWidget>(Picker->GetWidgetFromName(TEXT("GiftReceipt")));
+    if (!TestNotNull(TEXT("The result is a separate widget"),Receipt)) return false;
+    TestTrue(TEXT("The receipt remains visible until acknowledged"),Receipt->IsVisible());
+    const FString NeutralResult = ModalText(Receipt,TEXT("TXT_Message"));
+    TestTrue(TEXT("The receipt shows the gifted item and zero affinity change"),
+        NeutralResult.Contains(TEXT("들꽃 줄기 × 1")) && NeutralResult.Contains(TEXT("호감도 0")));
+    Key(Picker,EKeys::Enter,true);
+    TestTrue(TEXT("Holding the gift key keeps the receipt open"),Receipt->IsVisible());
+    Key(Picker,EKeys::Enter);
+    Key(Picker,EKeys::Enter);
+    TestFalse(TEXT("Acknowledging the receipt dismisses it"),Receipt->IsVisible());
+    TestEqual(TEXT("Closed picker cannot send twice"),Pawn->Inventory->CountItem(TEXT("ITM_R01_PLANT_01")),1);
     Picker=Open();Key(Picker,EKeys::Escape);
-    TestEqual(TEXT("ESC consumes nothing"),Pawn->Inventory->CountItem(TEXT("ITM_R01_FOOD_15")),2);
+    TestEqual(TEXT("ESC consumes nothing"),Pawn->Inventory->CountItem(TEXT("ITM_NEW_R04_G05")),2);
     Picker=Open();Send(Picker);
-    TestEqual(TEXT("Preferred gift consumes one selected item"),Pawn->Inventory->CountItem(TEXT("ITM_R01_FOOD_15")),1);
+    TestEqual(TEXT("Preferred gift consumes one selected item"),Pawn->Inventory->CountItem(TEXT("ITM_NEW_R04_G05")),1);
     TestEqual(TEXT("Preferred gift applies actual DT affinity"),State->GetSnapshot(TEXT("NPC_R01_002")).Affinity,20);
+    Receipt = CastChecked<UICItemConfirmWidget>(Picker->GetWidgetFromName(TEXT("GiftReceipt")));
+    TestTrue(TEXT("Receipt reports the actual positive change"),ModalText(Receipt,TEXT("TXT_Message")).Contains(TEXT("호감도 +20")));
+    if (!CaptureFolder.IsEmpty())
+        TestTrue(TEXT("Render the gift receipt"),CaptureGiftPicker(Picker, CaptureFolder / TEXT("GiftReceipt.png")));
+    Key(Picker,EKeys::Enter);
     Picker=Open();Key(Picker,EKeys::Enter);TestTrue(TEXT("Pending gift opens confirmation"),Picker->bConfirming);
-    const int32 PreferredIndex=Pawn->Inventory->GetSnapshot().Bag.Slots.IndexOfByPredicate([](const auto& Item){return Item.ItemID==TEXT("ITM_R01_FOOD_15");});
+    const int32 PreferredIndex=Pawn->Inventory->GetSnapshot().Bag.Slots.IndexOfByPredicate([](const auto& Item){return Item.ItemID==TEXT("ITM_NEW_R04_G05");});
     TestTrue(TEXT("The selected item can become locked externally"),Pawn->Inventory->ToggleLock(PreferredIndex));
     TestFalse(TEXT("Locking the pending item invalidates its confirmation"),Picker->bConfirming);
     TestEqual(TEXT("Inventory changes remove a locked selection"),Picker->GetSelectedItemID(),FName(TEXT("ITM_R01_PLANT_01")));
     Send(Picker);TestEqual(TEXT("The last selected item is consumed"),Pawn->Inventory->CountItem(TEXT("ITM_R01_PLANT_01")),0);
+    Key(Picker,EKeys::Enter);
     Picker=Open();List=CastChecked<UGridPanel>(Picker->GetWidgetFromName(TEXT("GiftGrid")));
-    TestEqual(TEXT("Empty inventory retains its slot layout"),List->GetChildrenCount(),20);
+    TestEqual(TEXT("Empty inventory retains its slot layout"),List->GetChildrenCount(),10);
+    for (auto* Cell : List->GetAllChildren()) TestEqual(TEXT("Empty slots are transparent and retain their size"),Cell->GetVisibility(),ESlateVisibility::Hidden);
+    TestFalse(TEXT("No previous page for empty inventory"),Picker->GetWidgetFromName(TEXT("BTN_GiftPrev"))->GetIsEnabled());
+    TestFalse(TEXT("No next page for empty inventory"),Picker->GetWidgetFromName(TEXT("BTN_GiftNext"))->GetIsEnabled());
     TestTrue(TEXT("Empty gift list explains the state"),CastChecked<UTextBlock>(Picker->GetWidgetFromName(TEXT("GiftStatus")))->GetText().ToString().Contains(TEXT("없습니다")));
     Key(Picker,EKeys::Enter);
-    TestFalse(TEXT("Locked gifts are rechecked at transaction time"),NPC->TryGiveGift(PC,TEXT("ITM_R01_FOOD_15")));
+    TestFalse(TEXT("Locked gifts are rechecked at transaction time"),NPC->TryGiveGift(PC,TEXT("ITM_NEW_R04_G05")));
     TestFalse(TEXT("No implicit gift is chosen without an item ID"),NPC->TryGiveGift(PC,NAME_None));
     TestEqual(TEXT("Failed gifts preserve affinity"),State->GetSnapshot(TEXT("NPC_R01_002")).Affinity,20);
     Pawn->Inventory->ToggleLock(PreferredIndex);State->SetAffinity(TEXT("NPC_R01_002"),300);
     TestTrue(TEXT("NPC joins party for companion gifting"),State->SetPartySlot(TEXT("NPC_R01_002"),0));
     Picker=Open();Send(Picker);
-    TestEqual(TEXT("Companion can receive the selected gift"),Pawn->Inventory->CountItem(TEXT("ITM_R01_FOOD_15")),0);
+    TestEqual(TEXT("Companion can receive the selected gift"),Pawn->Inventory->CountItem(TEXT("ITM_NEW_R04_G05")),0);
     TestEqual(TEXT("Companion gifting applies DT affinity"),State->GetSnapshot(TEXT("NPC_R01_002")).Affinity,320);
+    Key(Picker,EKeys::Enter);
+
+    const TCHAR* PageItems[] = {
+        TEXT("ITM_NEW_CROP_R01_02"), TEXT("ITM_FSH_NEW_R01_01"), TEXT("ITM_NEW_R01_M01"), TEXT("ITM_NEW_TREE_R01"),
+        TEXT("ITM_NEW_R01_RANCH_01"), TEXT("ITM_NEW_CROP_R01_01"), TEXT("ITM_NEW_CROP_R01_05"), TEXT("ITM_NEW_R04_RANCH_01"),
+        TEXT("ITM_NEW_R03_G01"), TEXT("ITM_NEW_R01_M02"), TEXT("ITM_NEW_CROP_R01_03"), TEXT("ITM_NEW_CROP_R01_04"),
+        TEXT("ITM_FSH_NEW_R01_02"), TEXT("ITM_FSH_NEW_R01_03"), TEXT("ITM_NEW_R01_RANCH_02"),
+        TEXT("ITM_NEW_R01_RANCH_03"), TEXT("ITM_NEW_R01_RANCH_04")
+    };
+    const int32 PageCounts[] = {5, 8, 4, 6, 3, 12, 7, 2, 4, 5, 11, 6, 1, 8, 3, 10, 5};
+    for (int32 Index=0; Index<UE_ARRAY_COUNT(PageItems); ++Index)
+        TestTrue(TEXT("Seed a giftable item for the second page"),Pawn->Inventory->AddItem(PageItems[Index],PageCounts[Index],false));
+    Picker=Open();
+    List=CastChecked<UGridPanel>(Picker->GetWidgetFromName(TEXT("GiftGrid")));
+    auto* Previous=CastChecked<UButton>(Picker->GetWidgetFromName(TEXT("BTN_GiftPrev")));
+    auto* Next=CastChecked<UButton>(Picker->GetWidgetFromName(TEXT("BTN_GiftNext")));
+    TestFalse(TEXT("Previous arrow is disabled on page one"),Previous->GetIsEnabled());
+    TestTrue(TEXT("Next arrow is enabled when a second page exists"),Next->GetIsEnabled());
+    if (!CaptureFolder.IsEmpty())
+    {
+        IFileManager::Get().MakeDirectory(*CaptureFolder, true);
+        TestTrue(TEXT("Capture Unreal widget with ten items"),CaptureGiftPicker(Picker, CaptureFolder / TEXT("GiftPicker_Unreal_Page1.png")));
+    }
+    Next->OnClicked.Broadcast();
+    TestEqual(TEXT("Next chooses the first item of page two"),Picker->GetSelectedItemID(),FName(PageItems[10]));
+    TestTrue(TEXT("Previous arrow is enabled on page two"),Previous->GetIsEnabled());
+    TestFalse(TEXT("Next arrow is disabled on the final page"),Next->GetIsEnabled());
+    Next->OnClicked.Broadcast();
+    Key(Picker,EKeys::PageDown);
+    TestEqual(TEXT("Unavailable next page cannot be opened"),Picker->GetSelectedItemID(),FName(PageItems[10]));
+    for (int32 Index=0; Index<List->GetChildrenCount(); ++Index)
+        TestEqual(TEXT("Final page has seven items and three transparent slots"),List->GetChildAt(Index)->GetVisibility(),
+            Index<7 ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Hidden);
+    if (!CaptureFolder.IsEmpty())
+        TestTrue(TEXT("Capture Unreal widget with transparent slots"),CaptureGiftPicker(Picker, CaptureFolder / TEXT("GiftPicker_Unreal_Page2.png")));
+    CastChecked<UButton>(CastChecked<UICInventorySlotWidget>(List->GetChildAt(1))->GetWidgetFromName(TEXT("BTN_Select")))->OnClicked.Broadcast();
+    TestEqual(TEXT("Clicking a tile chooses the item"),Picker->GetSelectedItemID(),FName(PageItems[11]));
+    TestFalse(TEXT("Choosing a tile does not open confirmation until Gift is pressed"),Picker->bConfirming);
+    CastChecked<UButton>(Picker->GetWidgetFromName(TEXT("BTN_Give")))->OnClicked.Broadcast();
+    TestTrue(TEXT("Gift action opens confirmation for selected item on page two"),Picker->bConfirming);
+    Key(Picker,EKeys::Escape);
+    Previous->OnClicked.Broadcast();
+    TestEqual(TEXT("Previous returns to the first item of page one"),Picker->GetSelectedItemID(),FName(PageItems[0]));
+    CastChecked<UButton>(Picker->GetWidgetFromName(TEXT("BTN_GiftBack")))->OnClicked.Broadcast();
+    Key(Picker,EKeys::Enter);
+    TestFalse(TEXT("X closes before a key can activate the gift"),Picker->bConfirming);
     Picker=Open();State->RestoreState(Initial);Key(Picker,EKeys::Enter);
-    TestEqual(TEXT("Loading closes the picker before another gift can be sent"),Pawn->Inventory->CountItem(TEXT("ITM_R01_FOOD_15")),2);
+    TestEqual(TEXT("Loading closes the picker before another gift can be sent"),Pawn->Inventory->CountItem(TEXT("ITM_NEW_R04_G05")),2);
+    if (!CaptureFolder.IsEmpty())
+    {
+        auto* PaymentClass = LoadClass<UICNPCVillagePaymentWidget>(nullptr,
+            TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_NPCVillagePayment.WBP_IC_NPCVillagePayment_C"));
+        if (TestNotNull(TEXT("The village payment widget exists"),PaymentClass))
+        {
+            PC->SetGold(11000);
+            auto* Payment = CreateWidget<UICNPCVillagePaymentWidget>(PC,PaymentClass);
+            HeldSlate.Add(Payment->TakeWidget());
+            Payment->Configure(true,1);
+            auto* More = CastChecked<UButton>(Payment->GetWidgetFromName(TEXT("PaymentMore")));
+            More->OnClicked.Broadcast();
+            More->OnClicked.Broadcast();
+            TestTrue(TEXT("Render the village loan popup"),CaptureGiftPicker(Payment, CaptureFolder / TEXT("Loan.png")));
+            auto Paid = State->ExportState();
+            Paid.Gold = 200000;
+            Paid.ProgressionStages.Add(TEXT("VILLAGE_LOAN_PAYMENTS"), 10);
+            for (int32 Tier = 1; Tier <= 2; ++Tier)
+            {
+                Paid.PlayerHouse.PlotTier = Tier;
+                State->RestoreState(Paid);
+                Payment->Configure(false, Tier);
+                TestTrue(TEXT("Render the selected house expansion"),CaptureGiftPicker(Payment,
+                    CaptureFolder / FString::Printf(TEXT("HouseExpansion%d.png"), Tier)));
+            }
+        }
+
+        auto* EntryClass = LoadClass<UICDialogueEntryWidget>(nullptr,
+            TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_DialogueEntry.WBP_IC_DialogueEntry_C"));
+        if (TestNotNull(TEXT("Dialogue ribbon widget exists"),EntryClass))
+        {
+            auto* Columns = NewObject<UHorizontalBox>();
+            auto* Overlay = NewObject<UOverlay>();
+            auto* Slot = Overlay->AddChildToOverlay(Columns);
+            Slot->SetHorizontalAlignment(HAlign_Center);
+            Slot->SetVerticalAlignment(VAlign_Center);
+            const auto AddColumn = [Columns](const FText& Heading)
+            {
+                auto* Stack = NewObject<UVerticalBox>();
+                auto* FixedWidth = NewObject<USizeBox>();
+                FixedWidth->SetWidthOverride(404);
+                FixedWidth->SetContent(Stack);
+                Columns->AddChildToHorizontalBox(FixedWidth)->SetPadding(FMargin(28, 0));
+                auto* Title = NewObject<UTextBlock>();
+                Title->SetText(Heading);
+                Title->SetFont(ICFrontendLayout::StoryFont(22, true));
+                Title->SetJustification(ETextJustify::Center);
+                Title->SetColorAndOpacity(FLinearColor::FromSRGBColor(FColor(35, 30, 53)));
+                Stack->AddChildToVerticalBox(Title);
+                return Stack;
+            };
+            auto* NormalColumn = AddColumn(FText::FromString(TEXT("기본 상태")));
+            auto* PressedColumn = AddColumn(FText::FromString(TEXT("누름 상태")));
+            struct FExample
+            {
+                FName ID;
+                FText Label;
+                const TCHAR* TextureName;
+            };
+            const FExample Rows[] = {
+                {TEXT("IC.Dialogue.VillageLoan"), ICText::Get(TEXT("VillagePaymentLoan")), TEXT("T_IC_DialogueHouseButton")},
+                {TEXT("IC.Dialogue.Recruit"), ICText::Get(TEXT("NPC_Recruit")), TEXT("T_IC_DialogueCompanionButton")},
+                {TEXT("IC.Dialogue.Gacha"), ICText::Get(TEXT("VillageGachaEntry")), TEXT("T_IC_DialogueGambleButton")},
+                {TEXT("IC.Dialogue.Trade"), ICText::Get(TEXT("NPC_ShopUse")), TEXT("T_IC_DialogueShopButton")},
+                {TEXT("IC.Dialogue.Talk"), ICText::Get(TEXT("NPC_Talk")), TEXT("T_IC_DialogueTalkButton")},
+                {TEXT("IC.Dialogue.Gift"), ICText::Get(TEXT("NPC_Gift")), TEXT("T_IC_DialogueGiftButton")},
+                {TEXT("IC.Dialogue.QuestOption"), FText::FromString(TEXT("퀘스트 확인")), TEXT("T_IC_WatercolorButton")},
+            };
+            const auto CreateRibbon = [&](const FExample& Row)
+            {
+                auto* Entry = CreateWidget<UICDialogueEntryWidget>(PC, EntryClass);
+                Entry->SetEntry(Row.ID, Row.Label, true, true);
+                const auto* Button = CastChecked<UButton>(Entry->GetWidgetFromName(TEXT("EntryButton")));
+                TestEqual(TEXT("Dialogue action uses its authored icon and ribbon"),
+                    GetNameSafe(Button->GetStyle().Normal.GetResourceObject()), FString(Row.TextureName));
+                return Entry;
+            };
+            TSet<FColor> NormalInkColors;
+            for (const auto& Row : Rows)
+            {
+                auto* Normal = CreateRibbon(Row);
+                auto* Pressed = CreateRibbon(Row);
+                NormalColumn->AddChildToVerticalBox(Normal);
+                PressedColumn->AddChildToVerticalBox(Pressed);
+                HeldSlate.Add(Pressed->TakeWidget());
+                const auto* NormalLabel = CastChecked<UTextBlock>(Normal->GetWidgetFromName(TEXT("EntryLabel")));
+                const auto* PressedLabel = CastChecked<UTextBlock>(Pressed->GetWidgetFromName(TEXT("EntryLabel")));
+                const FLinearColor NormalInk = NormalLabel->GetColorAndOpacity().GetSpecifiedColor();
+                NormalInkColors.Add(NormalInk.ToFColorSRGB());
+                auto* Button = CastChecked<UButton>(Pressed->GetWidgetFromName(TEXT("EntryButton")));
+                const FLinearColor NormalTint = Button->GetBackgroundColor();
+                Button->OnPressed.Broadcast();
+                TestTrue(TEXT("Each ribbon darkens and uses an ivory caption on press"),
+                    Button->GetBackgroundColor().GetLuminance() < NormalTint.GetLuminance()
+                    && PressedLabel->GetColorAndOpacity().GetSpecifiedColor().ToFColorSRGB() == FColor(244, 239, 233));
+                Button->OnReleased.Broadcast();
+                TestTrue(TEXT("Releasing outside the ribbon restores its normal color and ink"),
+                    Button->GetBackgroundColor() == NormalTint
+                    && PressedLabel->GetColorAndOpacity().GetSpecifiedColor() == NormalInk);
+                Button->OnPressed.Broadcast();
+            }
+            TestEqual(TEXT("Each ribbon palette uses its own normal ink color"), NormalInkColors.Num(), static_cast<int32>(UE_ARRAY_COUNT(Rows)));
+            TestTrue(TEXT("Render normal and pressed conversation ribbon colors"),CaptureGiftPicker(Overlay,
+                CaptureFolder / TEXT("DialogueButtonStates.png"), false));
+        }
+    }
     Pawn->ReleaseForLoad();NPC->ReleaseForLoad();GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);
     return !HasAnyErrors();
 }

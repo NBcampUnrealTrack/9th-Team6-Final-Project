@@ -33,6 +33,8 @@ public:
     UFUNCTION(BlueprintPure,Category="Map|Minimap") int32 GetTrackedMonsterCount() const;
     FName GetMinimapRegion() const;
     static int32 FindTerrainLayer(const TArray<FICMapLayerDefinition>& Layers, FVector2D Position, double ViewWidthCm);
+    static const FICMapRow* GetTerrainLevel(FName LevelName);
+    static FName GetTerrainRegion(FName LevelName, FVector2D Position);
     /** Alt + wheel is consumed by the HUD before camera/interaction input. */
     bool HandleMinimapWheel(const FPointerEvent& Event);
     static void BuildLayout(UWidgetTree* Tree,bool Mini);

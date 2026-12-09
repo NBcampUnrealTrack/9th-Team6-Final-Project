@@ -25,7 +25,7 @@ namespace
 {
 constexpr int32 MaskWidth = ICAtlasMapMask::Width;
 constexpr int32 MaskHeight = ICAtlasMapMask::Height;
-const FLinearColor Ink = FLinearColor::FromSRGBColor(FColor(77, 53, 31));
+const FLinearColor AtlasInk = FLinearColor::FromSRGBColor(FColor(77, 53, 31));
 const FLinearColor PaperOutline = FLinearColor::FromSRGBColor(FColor(248, 232, 194));
 const FLinearColor BrightOutline = FLinearColor::FromSRGBColor(FColor(255, 250, 242));
 const FLinearColor PinOutline = FLinearColor::FromSRGBColor(FColor(50, 39, 25));
@@ -125,7 +125,7 @@ void UICAtlasMapView::BuildLayout(UWidgetTree* Tree)
     Text->SetText(NSLOCTEXT("ICAtlas","BackToAtlas","‹ 전체 보기"));
     Text->SetFont(ICFrontendLayout::Font(12,true));
     Text->SetJustification(ETextJustify::Center);
-    Text->SetColorAndOpacity(Ink);
+    Text->SetColorAndOpacity(AtlasInk);
     Text->SetVisibility(ESlateVisibility::HitTestInvisible);
     Back->SetContent(Text);
     auto Style=Back->GetStyle();
@@ -322,7 +322,7 @@ int32 UICAtlasMapView::PaintMap(const FGeometry& Geometry, FSlateWindowElementLi
         }
         FSlateDrawElement::MakeText(Elements, Layer + 2,
             Geometry.ToPaintGeometry(Caption.GetSize(), FSlateLayoutTransform(Caption.Min)),
-            Region.GetDisplayName(), Font, ESlateDrawEffect::None, Ink);
+            Region.GetDisplayName(), Font, ESlateDrawEffect::None, AtlasInk);
     }
     Layer += 2;
     Elements.PopClip();

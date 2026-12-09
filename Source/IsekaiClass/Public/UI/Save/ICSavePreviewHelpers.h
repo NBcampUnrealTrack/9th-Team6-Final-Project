@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Debug/ICLog.h"
 #include "World/State/ICWorldStateTypes.h"
+#include "World/ICAtlasCatalog.h"
 #include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/TextBlock.h"
@@ -11,12 +12,16 @@ namespace ICSavePreviewUI
 {
 inline FText SlotName(int32 Slot) { IC_TRACE_FUNCTION(); return Slot == 0 ? ICText::Get(TEXT("Native_f79024b509aa")) : FText::Format(ICText::Get(TEXT("Native_efbe5a4fda32")), FText::AsNumber(Slot)); }
 
-inline FText Date(const FICSaveSlotInfo& Info)
+inline FDateTime LocalSavedAt(const FICSaveSlotInfo& Info)
 {
     IC_TRACE_FUNCTION();
-
     const double OffsetMinutes=FMath::RoundToDouble((FDateTime::Now()-FDateTime::UtcNow()).GetTotalMinutes());
-    return FText::AsDateTime(Info.SavedAt+FTimespan::FromMinutes(OffsetMinutes),
+    return Info.SavedAt + FTimespan::FromMinutes(OffsetMinutes);
+}
+
+inline FText Date(const FICSaveSlotInfo& Info)
+{
+    return FText::AsDateTime(LocalSavedAt(Info),
         EDateTimeStyle::Short,EDateTimeStyle::Short,FText::GetInvariantTimeZone());
 }
 inline FText PlayTime(const FICSaveSlotInfo& Info)
@@ -26,9 +31,12 @@ inline FText PlayTime(const FICSaveSlotInfo& Info)
     return FText::FromString(FString::Printf(TEXT("%02lld:%02lld:%02lld"), Seconds / 3600, Seconds / 60 % 60, Seconds % 60));
 }
 inline FText Recovery(const FICSaveSlotInfo& Info) { IC_TRACE_FUNCTION();return Info.bUsesBackup?ICText::Get(TEXT("Native_139b2edfe429")):FText::GetEmpty(); }
-// Legacy preview locations are hardcoded to R01 when saving, even outside R01.
-// Do not present that value as an actual location until region capture is reliable.
-inline FText Location(const FICSaveSlotInfo&) { IC_TRACE_FUNCTION(); return FText::GetEmpty(); }
+inline FText Location(const FICSaveSlotInfo& Info)
+{
+    if (Info.RegionID.IsNone()) return FText::GetEmpty();
+    const auto* Region = ICAtlas::Region(Info.RegionID);
+    return Region ? Region->GetDisplayName() : FText::GetEmpty();
+}
 inline FText Summary(const FICSaveSlotInfo& Info)
 {
     return FText::Format(ICText::Get(TEXT("Save_Summary")), FText::FromString(Info.PlayerName), Location(Info), PlayTime(Info), Date(Info));

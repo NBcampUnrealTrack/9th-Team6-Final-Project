@@ -1,4 +1,5 @@
 #include "Core/Controller/ICPlayerController.h"
+#include "Codex/ICPetFence.h"
 #include "Life/Production/ICPlayerLifeComponent.h"
 #include "UI/Framework/ICText.h"
 #include "UI/Framework/ICInputPresentation.h"
@@ -518,6 +519,7 @@ AICInteractionActor* AICPlayerController::FindInteractionTarget(TArray<AActor*>*
     FCollisionQueryParams Params(SCENE_QUERY_STAT(PlayerInteraction),false);Params.AddIgnoredActor(PlayerPawn);
     auto InteractionPoint=[&](const AICInteractionActor* Object)
     {
+        if (const auto* Ranch = Cast<AICPetFence>(Object)) return Ranch->GetInteractionPoint(Origin);
         FVector Point=Object->GetActorLocation();
         if(!Object->IsA<AICCraftingStation>())return Point;
         // Assembled furniture can extend several metres away from its corner pivot.
