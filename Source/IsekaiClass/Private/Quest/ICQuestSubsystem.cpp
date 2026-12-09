@@ -80,7 +80,6 @@ bool UICQuestSubsystem::CommitQuestState(const FICWorldState& Candidate, FGuid T
 namespace
 {
 const FName VillageLoanPayments(TEXT("VILLAGE_LOAN_PAYMENTS"));
-constexpr int32 VillageLoanInstallment = 1000;
 constexpr int32 VillageLoanInstallments = 10;
 }
 
@@ -97,24 +96,27 @@ bool UICQuestSubsystem::IsVillageLoanBlockingStory(const FICWorldState& World)
     return false;
 }
 
-bool UICQuestSubsystem::PayVillageLoan(AICPlayerController& Player)
+bool UICQuestSubsystem::PayVillageLoan(AICPlayerController& Player, int32 Amount)
 {
+    if (Amount <= 0 || Amount % VillageLoanInstallment != 0) return false;
     if (!State || Player.GetWorldState() != State || !State->FlushParticipants()) return false;
     auto Next = State->ExportState();
     const int32 Balance = GetVillageLoanBalance(Next);
-    if (!Next.bPlayerCreated || Balance <= 0) return false;
-    if (Next.Gold < VillageLoanInstallment)
+    if (!Next.bPlayerCreated || Amount > Balance) return false;
+    if (Next.Gold < Amount)
     {
-        Player.ShowLocalized(ICText::Get(TEXT("VillageLoanInsufficient")));
+        Player.ShowLocalized(FText::Format(ICText::Get(TEXT("VillagePaymentInsufficient")), FText::AsNumber(Amount)));
         return false;
     }
-    Next.Gold -= VillageLoanInstallment;
-    ++Next.ProgressionStages.FindOrAdd(VillageLoanPayments);
+    Next.Gold -= Amount;
+    const int32 Remaining = Balance - Amount;
+    Next.ProgressionStages.FindOrAdd(VillageLoanPayments) =
+        VillageLoanInstallments - Remaining / VillageLoanInstallment;
     if (!State->CommitGameplayTransaction(Next, FGuid::NewGuid())) return false;
     Player.SetGold(State->ExportState().Gold);
     EvaluateQuests();
-    Player.ShowLocalized(Balance == VillageLoanInstallment ? ICText::Get(TEXT("VillageLoanPaid"))
-        : FText::Format(ICText::Get(TEXT("VillageLoanRemaining")), FText::AsNumber(Balance - VillageLoanInstallment)));
+    Player.ShowLocalized(Remaining == 0 ? ICText::Get(TEXT("VillageLoanPaid"))
+        : FText::Format(ICText::Get(TEXT("VillageLoanRemaining")), FText::AsNumber(Remaining)));
     Player.AutoSavePlayer();
     return true;
 }

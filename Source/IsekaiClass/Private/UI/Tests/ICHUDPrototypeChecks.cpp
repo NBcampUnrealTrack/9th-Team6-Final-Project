@@ -163,11 +163,11 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
         for (const auto* Key : {TEXT("HP"), TEXT("MP"), TEXT("SP")})
         {
             TestNull(TEXT("Resource labels are absent"), Status->GetWidgetFromName(FName(*FString::Printf(TEXT("TXT_%s"), Key))));
-            TestNull(TEXT("Resource numbers are absent"), Status->GetWidgetFromName(FName(*FString::Printf(TEXT("VALUE_%s"), Key))));
+            TestNotNull(TEXT("Each resource has a designer text widget"), Status->GetWidgetFromName(FName(*FString::Printf(TEXT("VALUE_%s"), Key))));
         }
         auto* Slot = Cast<UCanvasPanelSlot>(Status->Slot);
         TestTrue(TEXT("Player card is anchored at bottom left"), Slot && Slot->GetAnchors().Minimum == FVector2D(0, 1));
-        TestEqual(TEXT("Player card reserves room beside the portrait"), Slot ? Slot->GetSize().X : 0.0, 445.0);
+        TestEqual(TEXT("Player card reserves room beside the portrait"), Slot ? Slot->GetSize().X : 0.0, 544.0);
 
         auto* State = GI->GetSubsystem<UICWorldStateSubsystem>();
         auto* Definitions = GI->GetSubsystem<UICDefinitionSubsystem>();
@@ -211,15 +211,26 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
             TestEqual(TEXT("Player name is configured to draw"), NameLabel->GetVisibility(), ESlateVisibility::HitTestInvisible);
             auto* NameSlot = CastChecked<UCanvasPanelSlot>(NameLabel->GetParent()->Slot);
             auto* EffectsSlot = CastChecked<UCanvasPanelSlot>(Status->GetWidgetFromName(TEXT("StatusEffectsPanel"))->Slot);
-            TestTrue(TEXT("Player name is above the effect badges"),
-                NameSlot->GetPosition().Y + NameSlot->GetSize().Y <= EffectsSlot->GetPosition().Y);
+            TestTrue(TEXT("Player name is below the effect badges"),
+                EffectsSlot->GetPosition().Y + EffectsSlot->GetSize().Y <= NameSlot->GetPosition().Y);
             TestEqual(TEXT("HP bar reflects actual HP and maximum"), CastChecked<UProgressBar>(Status->GetWidgetFromName(TEXT("BAR_HP")))->GetPercent(), HP);
             TestEqual(TEXT("MP bar reflects actual MP and maximum"), CastChecked<UProgressBar>(Status->GetWidgetFromName(TEXT("BAR_MP")))->GetPercent(), MP);
             TestEqual(TEXT("SP bar reflects actual SP and maximum"), CastChecked<UProgressBar>(Status->GetWidgetFromName(TEXT("BAR_SP")))->GetPercent(), SP);
         };
         CheckPlayer(TEXT("PRESET_PLAYER_M"), Data.PlayerName, .4f, .5f, .25f);
+        auto* HealthText = CastChecked<UTextBlock>(Status->GetWidgetFromName(TEXT("VALUE_HP")));
+        TestEqual(TEXT("Resource text reflects live current and maximum"), HealthText->GetText().ToString(), FString(TEXT("HP 40/100")));
+        auto* HealthBar = CastChecked<UProgressBar>(Status->GetWidgetFromName(TEXT("BAR_HP")));
+        const FLinearColor DesignerTint(.12f,.45f,.70f,1.f);
+        HealthBar->SetFillColorAndOpacity(DesignerTint);
+        Status->DisplayName = FText::AsCultureInvariant(TEXT("새벽의별지기은빛숲여행자"));
+        Status->RefreshPresentation();
+        TestEqual(TEXT("Name wraps after six characters"), CastChecked<UTextBlock>(Status->GetWidgetFromName(TEXT("TXT_Name")))->GetText().ToString(),
+            FString(TEXT("새벽의별지기\n은빛숲여행자")));
         TestTrue(TEXT("Actual player resources change"), State->SetVitals(Character.CharacterId, 20, 15, 50));
         CheckPlayer(TEXT("PRESET_PLAYER_M"), Data.PlayerName, .2f, .25f, .5f);
+        TestTrue(TEXT("Updating live vitals leaves designer color editable"), HealthBar->GetFillColorAndOpacity().Equals(DesignerTint));
+        TestEqual(TEXT("Resource text updates with the live bar"), HealthText->GetText().ToString(), FString(TEXT("HP 20/100")));
         Character = State->GetSnapshot(Character.CharacterId);
         Character.Equipment.Reset(); // Player equipment belongs to the inventory state, not the stored character row.
         Character.MaxHP = 200; Character.MP = 0; Character.MaxMP = 0; Character.MaxSP = 200;
@@ -242,6 +253,9 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
             TestNotNull(TEXT("Companion status effects use a bounded panel"), Member->GetWidgetFromName(TEXT("StatusEffectsPanel")));
             TestNotNull(TEXT("Companion status effects include an overflow badge"), Member->GetWidgetFromName(TEXT("StatusOverflow")));
             TestNull(TEXT("Companion has no SP bar"), Member->GetWidgetFromName(TEXT("BAR_SP")));
+            TestNull(TEXT("Companion has no SP number"), Member->GetWidgetFromName(TEXT("VALUE_SP")));
+            TestNotNull(TEXT("Companion HP number is editable"), Member->GetWidgetFromName(TEXT("VALUE_HP")));
+            TestNotNull(TEXT("Companion MP number is editable"), Member->GetWidgetFromName(TEXT("VALUE_MP")));
             TestNull(TEXT("Companion has no HP text"), Member->GetWidgetFromName(TEXT("TXT_HP")));
             TestNull(TEXT("Companion has no MP text"), Member->GetWidgetFromName(TEXT("TXT_MP")));
             TestNull(TEXT("Empty companion has no sample portrait"), Member->Portrait);

@@ -123,6 +123,7 @@ FishingReeling,낚싯줄 회수
 FishingRodPreparing,낚싯대를 꺼내는 중
 FishingRodReady,[J] 찌 던지기 · [H] 낚싯대 넣기
 GameSettings,게임 설정
+HUDResourceValue,{0} {1}/{2}
 StatusExhaustion,탈진 · 포만도가 0이라 이동 속도가 감소합니다.
 GrowthDesk_Applied,적용 완료 · {0} {1} → {2}
 GrowthDesk_Apply,성장의 서 적용
@@ -259,9 +260,25 @@ Menu_Pause,일시 정지
 NPC_EndTalk,대화 종료
 NPC_AdvanceDialogue,계속
 NPC_Gift,선물하기
+NPC_GiftPickerTitle,선물 고르기
+NPC_GiftPickerCount,{0}개
+NPC_GiftPickerPrevious,이전 페이지
+NPC_GiftPickerNext,다음 페이지
+NPC_GiftPickerClose,선물 고르기 닫기
+NPC_GiftPickerEmpty,선물할 수 있는 아이템이 없습니다.
+NPC_GiftPickerConfirm,{0}을 {1}에게 선물하시겠습니까?
+NPC_GiftConfirmTitle,선물하시겠습니까?
+NPC_GiftConfirmSummary,{1}에게 · {0} × 1
+NPC_GiftReceiptTitle,선물 완료
+NPC_GiftReceiptDetails,{0} × 1\n호감도 {1}
+NPC_GiftPickerReturn,돌아가기
+NPC_GiftPickerAccept,확인
 NPC_Talk,대화하기
 NPC_TalkHint,F: 대화하기
 NPC_Trade,거래하기
+NPC_Dismiss,동료해제
+NPC_Recruit,동료영입
+NPC_ShopUse,상점 이용
 NameHint,이름을 1~12자로 입력해 주세요.
 Native_0011e9fbfb8b,저장 데이터가 없는 슬롯입니다.
 Native_01be2dd95314,가방에 공간이 부족합니다.
@@ -713,7 +730,7 @@ UnstuckDestination,시골마을 · 내 집으로 이동
 UnstuckFailed,집 앞에 안전하게 도착할 수 없어 이동을 취소했습니다.
 UnstuckHelp,10초 후 시골마을 내 집 앞으로 이동합니다.
 UnstuckSeconds,{0}초
-VillageGachaEntry,도박 · {0}골드
+VillageGachaEntry,도박 하기
 VillageHeadName,마을 이장
 VillageLoanEntry,대출금 상환 · {0}골드 · 잔액 {1}골드
 VillageLoanInsufficient,"대출금을 갚으려면 1,000골드가 필요합니다."
@@ -725,6 +742,17 @@ VillagePlotFarmUnlocked,집이 넓어졌습니다. 펫에게 농장 수확을 �
 VillagePlotFenceEntry,집 증축 · 펫 울타리 · {0}골드
 VillagePlotFenceUnlocked,집이 넓어졌습니다. 펫 울타리를 설치할 수 있습니다.
 VillagePlotInsufficient,"집을 증축하려면 100,000골드가 필요합니다."
+VillagePaymentAmount,{0}원
+VillagePaymentBalance,대출금 : {0}원
+VillagePaymentBuild,증축 진행
+VillagePaymentInsufficient,{0}원이 필요합니다.
+VillagePaymentLoan,대출 갚기
+VillagePaymentPlotFirst,1차 집 증축
+VillagePaymentPlotSecond,2차 집 증축
+VillagePlotFirstEntry,집 중축1
+VillagePlotSecondEntry,집중축2
+VillagePaymentSubmit,대출금 제출
+VillagePaymentUnavailable,지금은 진행할 수 없습니다. 다시 확인해 주세요.
 WeaponSlot_Active,사용 중
 WeaponSlot_Bow,활
 WeaponSlot_CycleHint,우클릭으로 장착된 무기를 차례로 꺼냅니다. 마지막 무기를 넣으면 빈손이 됩니다.
@@ -796,3 +824,68 @@ Sleep_ChooseHours,얼마나 잘까요?
 Sleep_Hours,{0}시간
 UnstuckPreparing,집 앞을 불러오는 중…
 WorldLoadTimedOut,월드를 불러오는 데 시간이 초과됐습니다. 타이틀로 돌아가 다시 불러와 주세요.
+PartyFormationLabel,편성
+PartySkillsLabel,스킬
+PartyStatsLabel,스탯
+PartyDerivedStats,파생 스탯
+PartyMenuBag,가방
+PartyMenuMenu,메뉴
+PartyEquippedPet,장착 펫
+PartyStatSTR,근력
+PartyStatDEX,민첩
+PartyStatINT,지능
+PartyStatCON,체력
+PartyStatLUK,행운
+PartyPhysicalAttack,물리 공격력
+PartyMagicAttack,마법 공격력
+PartyDefense,방어력
+PartyMoveSpeed,이동 속도
+PartyGridHint,A / D  파티원 전환    W  상단 탭    ESC  닫기
+PartyGridPadHint,← / →  파티원 전환    ↑  상단 탭    {Back}  닫기
+PartyPreviousMember,이전 파티원
+PartyNextMember,다음 파티원
+PetRanchOpen,사육장 열기
+PetRanchOwned,보유 펫 보기
+PetRanchBreed,사육
+PetRanchScout,드래곤 정찰
+PetRanchBack,뒤로
+PetRanchClose,닫기
+BagAll,전체
+BagUse,사용
+BagWeapons,무기 장착
+BagEquip,장착
+BagQuick,퀵슬롯
+BagQuickSet,퀵슬롯 설정
+BagQuickClear,퀵슬롯 해제
+BagQuickActive,사용중
+BagQuickSetDone,퀵슬롯에 등록했습니다.
+BagQuickCleared,퀵슬롯을 해제했습니다.
+BagQuickReplace,{0} 대신 선택한 아이템을 등록합니다.
+BagQuickNumber,슬롯 {0}
+BagSort,가방 정렬
+BagGold,{0} G
+BagFraction,{0} / {1}
+BagUnequip,장착해제
+BagUnequipAsk,{0}을(를) 장착해제할까요?
+BagTrash,버리기
+BagConfirm,확인
+BagCancel,취소
+BagLock,잠금
+BagSplit,묶음 분할
+BagEmpty,비어 있음
+BagPickItem,아이템을 선택하세요.
+BagCannotEquip,이 캐릭터는 선택한 무기를 장착할 수 없습니다.
+BagCannotUnequip,장착을 해제하려면 가방의 빈 칸을 확인하세요.
+BagChanged,아이템이 바뀌었습니다. 다시 선택하세요.
+BagSword,검
+BagBow,활
+BagStaff,마법봉
+BagWand,완드
+BagMaxHP,최대 HP
+BagMaxMP,최대 MP
+BagMaxSP,최대 SP
+BagSeconds,{0}초
+BagKeyHint,방향키 선택    PgUp / PgDn 페이지    ESC 닫기
+BagPadHint,방향키 선택    {Accept} 확인    {Back} 닫기
+BagQuickKeyHint,1–4 슬롯 선택    Enter 확인    ESC 취소
+BagQuickPadHint,← / → 슬롯 선택    {Accept} 확인    {Back} 취소

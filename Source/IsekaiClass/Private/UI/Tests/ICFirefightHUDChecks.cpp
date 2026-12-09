@@ -88,7 +88,7 @@ bool FICFirefightPresentationCheck::RunTest(const FString&)
     {
         for(int32 I=0;I<2;++I){auto& Effect=State.Combat.Effects.AddDefaulted_GetRef();Effect.InstanceID=FGuid::NewGuid();Effect.EffectID=IDs[I];Effect.ExpiresAtPlaySecond=I+2.;}
         FICWorldState World;Card->UpdateStatusEffects(State,World,D,0.);
-        auto* Row=CastChecked<UHorizontalBox>(Card->GetWidgetFromName(TEXT("StatusEffects")));
+        auto* Row=CastChecked<UPanelWidget>(Card->GetWidgetFromName(TEXT("StatusEffects")));
         auto VisibleChildren=[Row](){int32 Count=0;for(auto* Child:Row->GetAllChildren())if(Child->GetVisibility()!=ESlateVisibility::Collapsed)++Count;return Count;};
         TestEqual(TEXT("Each active effect has its own badge"),VisibleChildren(),2);
         Card->UpdateStatusEffects(State,World,D,2.5);TestEqual(TEXT("Only expired effect disappears"),VisibleChildren(),1);
@@ -96,7 +96,10 @@ bool FICFirefightPresentationCheck::RunTest(const FString&)
         State.Combat.Effects.Reset();
         for(int32 I=0;I<6;++I){auto& Effect=State.Combat.Effects.AddDefaulted_GetRef();Effect.InstanceID=FGuid::NewGuid();Effect.EffectID=IDs[I%IDs.Num()];Effect.ExpiresAtPlaySecond=20.;Effect.bHarmful=I==5;}
         Card->UpdateStatusEffects(State,World,D,0.);
-        TestEqual(TEXT("Player card keeps a fixed four-cell status rail"),VisibleChildren(),4);
+        TestEqual(TEXT("Player card has room for six status effects"),VisibleChildren(),6);
+        Card->StatusIconCapacity=4;
+        Card->UpdateStatusEffects(State,World,D,0.);
+        TestEqual(TEXT("Player card follows its edited four-cell capacity"),VisibleChildren(),4);
         auto* Overflow=CastChecked<UBorder>(Card->GetWidgetFromName(TEXT("StatusOverflow")));
         TestEqual(TEXT("Overflow badge is visible"),Overflow->GetVisibility(),ESlateVisibility::HitTestInvisible);
         TestEqual(TEXT("Overflow badge summarizes hidden effects"),CastChecked<UTextBlock>(Card->GetWidgetFromName(TEXT("TXT_StatusOverflow")))->GetText().ToString(),FString(TEXT("+3")));
@@ -206,7 +209,24 @@ bool FICCompactHUDPlacementCheck::RunTest(const FString&)
     }
     TestNotNull(TEXT("Minimap retained"),HUD->WidgetTree->FindWidget(TEXT("HUD_Minimap")));
     TestNotNull(TEXT("Player status retained"),HUD->WidgetTree->FindWidget(TEXT("HUD_PlayerStatus")));
-    TestNotNull(TEXT("Companion group retained"),HUD->WidgetTree->FindWidget(TEXT("HUD_Companions")));
+    auto* Group=HUD->WidgetTree->FindWidget(TEXT("HUD_Companions"));
+    if(!TestNotNull(TEXT("Companion group retained"),Group))return false;
+    auto* GroupBlueprint=Cast<UWidgetBlueprint>(Group->GetClass()->ClassGeneratedBy);
+    auto* Stack=GroupBlueprint?Cast<UPanelWidget>(GroupBlueprint->WidgetTree->RootWidget):nullptr;
+    auto* SharedCard=LoadClass<UICCharacterStatusWidget>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_CompanionStatus.WBP_IC_CompanionStatus_C"));
+    if(!TestNotNull(TEXT("Companion stack"),Stack)||!TestNotNull(TEXT("Shared companion card"),SharedCard))return false;
+    TestEqual(TEXT("Companion stack has three slots"),Stack->GetChildrenCount(),3);
+    for(int32 Index=0;Index<3;++Index)
+    {
+        const FName Name(*FString::Printf(TEXT("Companion%d"),3-Index));
+        auto* Card=GroupBlueprint->WidgetTree->FindWidget(Name);
+        if(TestNotNull(TEXT("Companion card"),Card))
+        {
+            TestEqual(TEXT("Slots use the same card class"),Card->GetClass(),SharedCard);
+            TestEqual(TEXT("Slots build up from the player"),Stack->GetChildIndex(Card->GetParent()),Index);
+        }
+    }
     return !HasAnyErrors();
 }
 #endif

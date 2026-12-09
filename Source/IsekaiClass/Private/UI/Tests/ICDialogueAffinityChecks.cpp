@@ -176,7 +176,7 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
         {
             auto* Entry = Cast<UICDialogueEntryWidget>(Entries->GetChildAt(0));
             auto* Label = Entry ? Cast<UTextBlock>(Entry->GetWidgetFromName(TEXT("EntryLabel"))) : nullptr;
-            return Label && Label->GetText().ToString() == TEXT("동료 영입하기");
+            return Label && Label->GetText().ToString() == TEXT("동료영입");
         };
         State->SetAffinity(IDs[1], 300);
         TestFalse(TEXT("A resident NPC cannot be recruited just for high affinity"), IsRecruitFirst());
@@ -202,6 +202,7 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
             EKeys::Invalid, 0, FModifierKeysState());
         const FPointerEvent MovingMouse(0, FVector2D(5, 0), FVector2D::ZeroVector, TSet<FKey>{},
             EKeys::Invalid, 0, FModifierKeysState());
+        const FColor HighlightedInk(244, 239, 233);
         for (auto* Entry : {GiftEntry, EndEntry})
         {
             auto* Button = CastChecked<UButton>(Entry->GetWidgetFromName(TEXT("EntryButton")));
@@ -221,14 +222,26 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
                 && Label->GetColorAndOpacity().GetSpecifiedColor() == NormalText);
             Entry->SetSelected(false);
             SlateEntry->OnMouseMove(FGeometry(), MovingMouse);
-            TestTrue(TEXT("Moving the mouse over the ribbon darkens the art and turns the label white"),
+            TestTrue(TEXT("Moving the mouse over the ribbon darkens the art and turns the label ivory"),
                 Button->GetBackgroundColor().GetLuminance() < NormalTint.GetLuminance()
-                && Label->GetColorAndOpacity().GetSpecifiedColor() == FLinearColor::White);
+                && Label->GetColorAndOpacity().GetSpecifiedColor().ToFColorSRGB() == HighlightedInk);
+            const FLinearColor HoverTint = Button->GetBackgroundColor();
+            Button->OnPressed.Broadcast();
+            TestTrue(TEXT("Pressing the ribbon darkens the art further and keeps the label ivory"),
+                Button->GetBackgroundColor().GetLuminance() < HoverTint.GetLuminance()
+                && Label->GetColorAndOpacity().GetSpecifiedColor().ToFColorSRGB() == HighlightedInk);
+            Button->OnReleased.Broadcast();
+            TestEqual(TEXT("Releasing a hovered button returns to its hover appearance"), Button->GetBackgroundColor(), HoverTint);
             TestFalse(TEXT("Mouse hover leaves the keyboard selection alone"), Entry->bSelected);
             SlateButton->OnMouseLeave(MovingMouse);
             TestTrue(TEXT("Leaving the ribbon restores its original background and label colors"),
                 Button->GetBackgroundColor() == NormalTint
                 && Label->GetColorAndOpacity().GetSpecifiedColor() == NormalText);
+            Entry->SetSelected(true, true);
+            TestTrue(TEXT("Keyboard navigation darkens the ribbon and turns the label ivory"),
+                Button->GetBackgroundColor().GetLuminance() < NormalTint.GetLuminance()
+                && Label->GetColorAndOpacity().GetSpecifiedColor().ToFColorSRGB() == HighlightedInk);
+            Entry->SetSelected(false);
         }
         auto* Actions = Cast<USizeBox>(Dialogue->GetWidgetFromName(TEXT("DialogueActions")));
         auto* ActionsSlot = Actions ? Cast<UCanvasPanelSlot>(Actions->Slot) : nullptr;
@@ -307,7 +320,7 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
         {
             auto* Entry = Cast<UICDialogueEntryWidget>(Entries->GetChildAt(0));
             auto* Label = Entry ? Cast<UTextBlock>(Entry->GetWidgetFromName(TEXT("EntryLabel"))) : nullptr;
-            return Label && Label->GetText().ToString() == TEXT("동료 해제하기");
+            return Label && Label->GetText().ToString() == TEXT("동료해제");
         };
         TestTrue(TEXT("Dismiss is the companion's first choice"), IsDismissFirst());
         TestFalse(TEXT("Recruit is absent while already a companion"), IsRecruitFirst());

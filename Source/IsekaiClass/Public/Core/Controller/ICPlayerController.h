@@ -107,6 +107,7 @@ public:
     UPROPERTY(BlueprintAssignable,Category="IC|UI") FICMenuChanged OnMenuChanged;
     UPROPERTY(BlueprintAssignable,Category="IC|UI") FICNoticeChanged OnNoticeChanged;
     virtual void BeginPlay() override;
+    virtual void SetViewTarget(AActor* NewViewTarget, FViewTargetTransitionParams TransitionParams = FViewTargetTransitionParams()) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void SetupInputComponent() override;
     virtual bool InputKey(const FInputKeyEventArgs& Args) override;

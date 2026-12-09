@@ -8,6 +8,7 @@
 #include "Materials/MaterialInterface.h"
 #include "UI/Framework/ICUITheme.h"
 #include "UI/Gameplay/ICGameplayLayout.h"
+#include "UI/Gameplay/ICFirefightHUDLayout.h"
 #include "UI/Life/ICPlayerHouseWidget.h"
 #include "UI/Life/ICGrowthDeskWidget.h"
 #include "NPC/LifeObject/ICLifeObjectActor.h"
@@ -652,6 +653,7 @@ bool UICBlueprintMaintenanceLibrary::PrepareManagedWidget(UBlueprint* Blueprint,
     {
         UICCharacterStatusWidget::BuildSkillCooldownOverlay(BP->WidgetTree);
     }
+    if (Kind == TEXT("NPCGiftPicker") && !ICGameplayLayout::EnsureGiftReceipt(BP->WidgetTree)) return false;
     if(Kind==TEXT("HUD"))
     {
         ICGameplayLayout::EnsureGameClock(BP->WidgetTree);
@@ -765,6 +767,30 @@ bool UICBlueprintMaintenanceLibrary::AddAdventureHUD(UBlueprint* Blueprint)
     for (auto It = BP->WidgetVariableNameToGuidMap.CreateIterator(); It; ++It)
         if (!CurrentNames.Contains(It.Key())) It.RemoveCurrent();
     FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);return true;
+#else
+    return false;
+#endif
+}
+
+bool UICBlueprintMaintenanceLibrary::ConfigureEditableStatusHUD(UBlueprint* Blueprint)
+{
+#if WITH_EDITOR
+    auto* BP = Cast<UWidgetBlueprint>(Blueprint);
+    if (!BP || !BP->WidgetTree || !ICFirefightHUDLayout::PlaceStatusCards(BP->WidgetTree)) return false;
+    FBlueprintEditorUtils::MarkBlueprintAsModified(BP);
+    return true;
+#else
+    return false;
+#endif
+}
+
+bool UICBlueprintMaintenanceLibrary::ConfigureHUDMenuHint(UBlueprint* Blueprint)
+{
+#if WITH_EDITOR
+    auto* BP = Cast<UWidgetBlueprint>(Blueprint);
+    if (!BP || !ICFirefightHUDLayout::ConfigureMenuHint(BP->WidgetTree)) return false;
+    FBlueprintEditorUtils::MarkBlueprintAsModified(BP);
+    return true;
 #else
     return false;
 #endif

@@ -343,6 +343,13 @@ void AICNPCBase::EndInteraction()
 }
 bool AICNPCBase::TryGiveGift(AICPlayerController* Requester, FName ItemID)
 {
+    int32 UnusedAffinityDelta = 0;
+    return TryGiveGiftWithResult(Requester, ItemID, UnusedAffinityDelta);
+}
+
+bool AICNPCBase::TryGiveGiftWithResult(AICPlayerController* Requester, FName ItemID, int32& OutAffinityDelta)
+{
+    OutAffinityDelta = 0;
     auto Fail=[Requester](const FText& Message){if(Requester)Requester->ShowLocalized(Message);return false;};
     if (!Requester || Requester->GetWorld()!=GetWorld() || !WorldState() || !Requester->GetPawn()
         || FVector::DistSquared(Requester->GetPawn()->GetActorLocation(),GetActorLocation())>FMath::Square(350.f))
@@ -374,6 +381,7 @@ bool AICNPCBase::TryGiveGift(AICPlayerController* Requester, FName ItemID)
     NPC->Affinity=static_cast<int32>(FMath::Clamp<int64>(int64(NPC->Affinity)+Delta,0,500));
     const int32 ActualDelta=NPC->Affinity-PreviousAffinity;
     if(!WorldState()->CommitGameplayTransaction(Next,FGuid::NewGuid()))return Fail(NSLOCTEXT("ICGift","CommitFailed","선물을 전달하지 못했습니다. 다시 시도해 주세요."));
+    OutAffinityDelta = ActualDelta;
     const FText Name=Item->DisplayName.IsEmpty()?FText::FromName(ItemID):Item->DisplayName;
     FNumberFormattingOptions Signed;Signed.SetAlwaysSign(true);
     Requester->ShowLocalized(ActualDelta==0?FText::Format(NSLOCTEXT("ICGift","Given","{0} 1개를 선물했습니다."),Name)
@@ -449,8 +457,8 @@ TArray<FICNPCInteractionOption> AICNPCBase::GetInteractionOptions() const
     TArray<FICNPCInteractionOption> Options;
     auto Add=[&Options](EICNPCInteractionOption Kind,const FText& Label,FName ServiceID,bool bEnabled)
     { FICNPCInteractionOption Option;Option.Option=Kind;Option.Label=Label;Option.ServiceID=ServiceID;Option.bEnabled=bEnabled;Options.Add(Option); };
-    if (CanDismiss()) Add(EICNPCInteractionOption::Dismiss, NSLOCTEXT("ICNPC", "Dismiss", "동료 해제하기"), NAME_None, true);
-    else if (CanRecruit()) Add(EICNPCInteractionOption::Recruit, NSLOCTEXT("ICNPC", "Recruit", "동료 영입하기"), NAME_None, true);
+    if (CanDismiss()) Add(EICNPCInteractionOption::Dismiss, ICText::Get(TEXT("NPC_Dismiss")), NAME_None, true);
+    else if (CanRecruit()) Add(EICNPCInteractionOption::Recruit, ICText::Get(TEXT("NPC_Recruit")), NAME_None, true);
     Add(EICNPCInteractionOption::Talk,ICText::Get(TEXT("NPC_Talk")),NAME_None,true);
     Add(EICNPCInteractionOption::Gift,ICText::Get(TEXT("NPC_Gift")),NAME_None,true);
 

@@ -4,6 +4,7 @@
 
 #include "UI/Dialogue/ICDialogueEntryWidget.h"
 #include "UI/Dialogue/ICNPCGiftWidget.h"
+#include "UI/Dialogue/ICNPCVillagePaymentWidget.h"
 #include "UI/Framework/ICText.h"
 #include "UI/Life/ICLifeWidgets.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
@@ -118,20 +119,19 @@ void UICNPCDialogueWidget::ShowInteractionOptions()
     {
         const int32 Balance = UICQuestSubsystem::GetVillageLoanBalance(BoundState->ExportState());
         if (Balance > 0)
-            AddEntry(DialogueLoanEntry, FText::Format(ICText::Get(TEXT("VillageLoanEntry")), FText::AsNumber(1000), FText::AsNumber(Balance)));
+            AddEntry(DialogueLoanEntry, ICText::Get(TEXT("VillagePaymentLoan")));
         else if (const int32 Tier = BoundState->GetPlayerHouse().PlotTier; Tier < FICHouseBuildState::MaxPlotTier)
-            AddEntry(DialoguePlotEntry, FText::Format(ICText::Get(Tier == 1 ? TEXT("VillagePlotFenceEntry") : TEXT("VillagePlotFarmEntry")),
-                FText::AsNumber(AICPlayerHouse::PlotExpansionGold)));
+            AddEntry(DialoguePlotEntry, ICText::Get(Tier == 1 ? TEXT("VillagePlotFirstEntry") : TEXT("VillagePlotSecondEntry")));
     }
     if (NPC->GetNPCDefinition().ID == GachaHostID)
     {
         FICDefinitionResult Result;
         const auto* Definitions = GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
-        if (const auto* Rule = Definitions ? Definitions->Find<FICGachaMachineRow>(DialogueGachaRule, Result) : nullptr)
-            AddEntry(DialogueGachaEntry, FText::Format(ICText::Get(TEXT("VillageGachaEntry")), FText::AsNumber(Rule->CostGold)));
+        if (Definitions && Definitions->Find<FICGachaMachineRow>(DialogueGachaRule, Result))
+            AddEntry(DialogueGachaEntry, ICText::Get(TEXT("VillageGachaEntry")));
     }
     if(GetGameInstance())
-    {auto* Definitions=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;for(FName ServiceID:NPC->GetNPCDefinition().ServiceIDs)if(const auto* Service=Definitions->Find<FICServiceRow>(ServiceID,R);Service&&Service->Type==EICServiceType::Shop){AddEntry(DialogueTradeEntry,NSLOCTEXT("ICShop","DialogueEntry","상점 · 구매 / 판매"));break;}}
+    {auto* Definitions=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;for(FName ServiceID:NPC->GetNPCDefinition().ServiceIDs)if(const auto* Service=Definitions->Find<FICServiceRow>(ServiceID,R);Service&&Service->Type==EICServiceType::Shop){AddEntry(DialogueTradeEntry,ICText::Get(TEXT("NPC_ShopUse")));break;}}
     for (const FICNPCInteractionOption& Option : Options)
     {
         FName EntryID;
@@ -270,6 +270,14 @@ void UICNPCDialogueWidget::NativeDestruct()
         auto* Closing=GiftPicker.Get();GiftPicker=nullptr;
         Closing->OnClosed.RemoveDynamic(this,&ThisClass::GiftPickerClosed);Closing->ClosePicker();
     }
+    if (VillagePaymentPopup)
+    {
+        auto* Closing = VillagePaymentPopup.Get();
+        VillagePaymentPopup = nullptr;
+        Closing->OnClosed.RemoveDynamic(this, &ThisClass::VillagePaymentClosed);
+        if (auto* Local = GetOwningLocalPlayer()) Local->GetSubsystem<UICUIManagerSubsystem>()->CloseScreen(Closing);
+        else Closing->RemoveFromParent();
+    }
     if (BoundState)
     {
         BoundState->OnCharacterChanged.RemoveDynamic(this, &ThisClass::CharacterChanged);
@@ -335,7 +343,7 @@ void UICNPCDialogueWidget::PositionEntries(bool bBottomAction)
 void UICNPCDialogueWidget::ShowGiftPicker()
 {
     auto* PC=Cast<AICPlayerController>(GetOwningPlayer());
-    if(GiftPicker||!IsValid(NPC)||!PC||!GetOwningLocalPlayer())return;
+    if(GiftPicker||VillagePaymentPopup||!IsValid(NPC)||!PC||!GetOwningLocalPlayer())return;
     auto* Class=LoadClass<UICNPCGiftWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_NPCGiftPicker.WBP_IC_NPCGiftPicker_C"));
     GiftPicker=Class?CreateWidget<UICNPCGiftWidget>(PC,Class):nullptr;
     if(!GiftPicker)return;
@@ -344,12 +352,61 @@ void UICNPCDialogueWidget::ShowGiftPicker()
     GiftPicker->OpenForNPC(NPC);
     if(!GetOwningLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>()->OpenScreen(GiftPicker,true,200))
     {GiftPicker->OnClosed.RemoveDynamic(this,&ThisClass::GiftPickerClosed);GiftPicker=nullptr;}
+    else SetInteractionPopupBackdrop(true);
+}
+
+void UICNPCDialogueWidget::ShowVillagePayment(bool bRepayLoan)
+{
+    auto* Player = GetOwningPlayer();
+    auto* Local = GetOwningLocalPlayer();
+    if (VillagePaymentPopup || GiftPicker || !Player || !Local || !BoundState) return;
+    auto* Class = LoadClass<UICNPCVillagePaymentWidget>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_NPCVillagePayment.WBP_IC_NPCVillagePayment_C"));
+    if (!Class) return;
+    VillagePaymentPopup = CreateWidget<UICNPCVillagePaymentWidget>(Player, Class);
+    if (!VillagePaymentPopup) return;
+    VillagePaymentPopup->Configure(bRepayLoan, BoundState->GetPlayerHouse().PlotTier);
+    VillagePaymentPopup->OnClosed.AddUniqueDynamic(this, &ThisClass::VillagePaymentClosed);
+    if (!Local->GetSubsystem<UICUIManagerSubsystem>()->OpenScreen(VillagePaymentPopup, true, 200))
+    {
+        VillagePaymentPopup->OnClosed.RemoveDynamic(this, &ThisClass::VillagePaymentClosed);
+        VillagePaymentPopup = nullptr;
+        return;
+    }
+    StopSpeaking();
+    SetInteractionPopupBackdrop(true);
+    VillagePaymentPopup->FocusCancel();
+}
+
+void UICNPCDialogueWidget::VillagePaymentClosed(const FText& Message)
+{
+    if (!VillagePaymentPopup) return;
+    auto* Closed = VillagePaymentPopup.Get();
+    VillagePaymentPopup = nullptr;
+    Closed->OnClosed.RemoveDynamic(this, &ThisClass::VillagePaymentClosed);
+    if (auto* Local = GetOwningLocalPlayer()) Local->GetSubsystem<UICUIManagerSubsystem>()->CloseScreen(Closed);
+    else Closed->RemoveFromParent();
+    SetInteractionPopupBackdrop(false);
+    if (IsValid(NPC))
+    {
+        ShowInteractionOptions();
+        if (!Message.IsEmpty()) DialogueText->SetText(Message);
+    }
+}
+
+void UICNPCDialogueWidget::SetInteractionPopupBackdrop(bool bActive)
+{
+    Entries->SetVisibility(bActive ? ESlateVisibility::Hidden : ESlateVisibility::SelfHitTestInvisible);
+    SpeakerText->SetVisibility(bActive ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible);
+    if (auto* Affinity = GetWidgetFromName(TEXT("DialogueAffinity")))
+        Affinity->SetVisibility(bActive ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible);
 }
 
 void UICNPCDialogueWidget::GiftPickerClosed(const FText& Message)
 {
     if(GiftPicker)GiftPicker->OnClosed.RemoveDynamic(this,&ThisClass::GiftPickerClosed);
     GiftPicker=nullptr;
+    SetInteractionPopupBackdrop(false);
     if(!IsValid(NPC))return;
     ShowInteractionOptions();
     if(!Message.IsEmpty())DialogueText->SetText(Message);
@@ -416,7 +473,7 @@ void UICNPCDialogueWidget::NativeTick(const FGeometry& Geometry,float DeltaSecon
         DialogueBloomMaterial->SetScalarParameterValue(TEXT("Spread"), Spread + Drift);
         DialogueBloom->SetRenderOpacity(FMath::Lerp(.04f, .20f, Progress));
     }
-    if(GiftPicker||StoryTextScreen)return;
+    if(GiftPicker||VillagePaymentPopup||StoryTextScreen)return;
     // New choices join Slate after they are built. Focus them once their path exists.
     if(bEntryFocusPending&&SelectedEntry.IsValid())
     {
@@ -649,9 +706,13 @@ bool UICNPCDialogueWidget::TryShowNode(FName DialogueID, FName NodeID)
             auto* StoryClass=LoadClass<UICStoryTextWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_StoryText.WBP_IC_StoryText_C"));
             StoryTextScreen=StoryClass?CreateWidget<UICStoryTextWidget>(GetOwningPlayer(),StoryClass):nullptr;
             if (!StoryTextScreen) return false;
+            if (!StoryTextScreen->AddToPlayerScreen(9000))
+            {
+                StoryTextScreen = nullptr;
+                return false;
+            }
             StoryTextScreen->OnAdvance.AddUniqueDynamic(this,&ThisClass::AdvanceTextStory);
             StoryTextScreen->OnAbort.AddUniqueDynamic(this,&ThisClass::AbortTextStory);
-            StoryTextScreen->AddToViewport(9000);
         }
         const auto Title=UICTextLibrary::ResolveText(NPCStringTable,Dialogue.NameKey);
         FText Speaker=SpeakerText->GetText();
@@ -677,24 +738,10 @@ bool UICNPCDialogueWidget::TryShowNode(FName DialogueID, FName NodeID)
 
 void UICNPCDialogueWidget::HandleEntry(FName EntryID)
 {
-    if (bCinematicPending) return;
+    if (bCinematicPending || VillagePaymentPopup) return;
     if ((EntryID == DialogueLoanEntry || EntryID == DialoguePlotEntry) && NPC && NPC->GetNPCDefinition().ID == VillageHeadID)
     {
-        if (auto* Player = Cast<AICPlayerController>(GetOwningPlayer()))
-        {
-            if (EntryID == DialogueLoanEntry)
-            {
-                if (auto* Quests = GetGameInstance()->GetSubsystem<UICQuestSubsystem>()) Quests->PayVillageLoan(*Player);
-            }
-            else
-                for (TActorIterator<AICPlayerHouse> House(GetWorld()); House; ++House)
-                {
-                    House->PurchasePlotTier(*Player);
-                    break;
-                }
-            ShowInteractionOptions();
-            DialogueText->SetText(Player->NoticeDisplayText);
-        }
+        ShowVillagePayment(EntryID == DialogueLoanEntry);
         return;
     }
     if (EntryID == DialogueGachaEntry && NPC && NPC->GetNPCDefinition().ID == GachaHostID)
@@ -829,6 +876,7 @@ void UICNPCDialogueWidget::CloseDialogue()
 
 FReply UICNPCDialogueWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& KeyEvent)
 {
+    if (VillagePaymentPopup) return FReply::Handled();
     const FKey Key=KeyEvent.GetKey();
     if (bCinematicPending)
     {

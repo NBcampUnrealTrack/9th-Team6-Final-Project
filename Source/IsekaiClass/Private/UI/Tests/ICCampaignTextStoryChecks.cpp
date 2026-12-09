@@ -19,6 +19,7 @@
 #include "Components/TextBlock.h"
 #include "UI/Framework/ICText.h"
 #include "Widgets/SOverlay.h"
+#include "Slate/SGameLayerManager.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICCampaignTextStoryCheck,"IC.Campaign.FullscreenEndingAndReunion",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
@@ -29,6 +30,8 @@ bool FICCampaignTextStoryCheck::RunTest(const FString&)
         auto* GI=NewObject<UGameInstance>(GEngine);GI->InitializeStandalone();auto* World=GI->GetWorld();
         auto& Context=*GEngine->GetWorldContextFromWorld(World);
         auto* Viewport=NewObject<UGameViewportClient>(GEngine);Context.GameViewport=Viewport;Viewport->Init(Context,GI,false);
+        const auto Layers = SNew(SGameLayerManager);
+        Viewport->SetGameLayerManager(Layers);
         const auto Overlay=SNew(SOverlay);Viewport->SetViewportOverlayWidget(nullptr,Overlay);
         World->InitializeActorsForPlay(FURL(),false);
         auto* PC=World->SpawnActor<AICPlayerController>();FString Error;PC->SetPlayer(GI->CreateLocalPlayer(0,Error,false));

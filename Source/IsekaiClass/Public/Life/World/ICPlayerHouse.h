@@ -47,7 +47,7 @@ public:
     FIntRect GetBuildBounds() const;
     bool CanOpenFrom(const FVector& Position) const;
     UFUNCTION(BlueprintCallable, Category="House") bool AdvancePlotTier();
-    bool PurchasePlotTier(AICPlayerController& Player);
+    bool PurchasePlotTier(AICPlayerController& Player, int32 ExpectedTier = INDEX_NONE);
     static constexpr int32 PlotExpansionGold = 100000;
     bool PreviewPlotTier(AICPlayerController& Controller, int32 Tier);
     bool BeginEditing(AICPlayerController& Controller);
@@ -96,6 +96,7 @@ private:
 
     UFUNCTION() void RestorePlot();
     void Rebuild();
+    void EnsureStarterRanch();
     UICWorldStateSubsystem* WorldState() const;
     FVector GridOrigin() const;
     FVector PieceCenter(const FICHousePiece& Piece) const;
@@ -118,6 +119,7 @@ private:
     void LeaveHome(AICNPCBase& NPC);
 
     UPROPERTY() TMap<FGuid, TObjectPtr<AActor>> Placed;
+    UPROPERTY(Transient) TObjectPtr<AActor> StarterRanch;
     UPROPERTY() TMap<FGuid, FICHousePiece> RenderedPieces;
     FTransform RenderedPlot;
     TWeakObjectPtr<AICPlayerController> Builder;

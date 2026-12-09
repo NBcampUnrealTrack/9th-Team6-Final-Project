@@ -86,7 +86,7 @@ bool UICGatheringSubsystem::StartRanchHarvest(AICRanchAnimal* Animal,AICPlayerCo
     Duration=FMath::Max(.1f,Row->HarvestSeconds);StartedAt=Clock->GetClock().PlaySecond;
     StartLocation=Character->GetActorLocation();
     ProgressWidget = ProgressWidgetClass ? CreateWidget<UICGatherProgressWidget>(Player, ProgressWidgetClass) : nullptr;
-    if(ProgressWidget){ProgressWidget->SetGatherProgress(ICText::Get(TEXT("RanchHarvestProgress")),0);ProgressWidget->SetVisibility(ESlateVisibility::HitTestInvisible);ProgressWidget->AddToViewport(20);}
+    if(ProgressWidget){ProgressWidget->SetGatherProgress(ICText::Get(TEXT("RanchHarvestProgress")),0);ProgressWidget->SetVisibility(ESlateVisibility::HitTestInvisible);ProgressWidget->AddToPlayerScreen(20);}
     return true;
 }
 bool UICGatheringSubsystem::StartPlant(AICLifeActor* Plot,AICPlayerController* Player,FName CropID)
@@ -216,7 +216,7 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
                 Hint->SetText(Player->IsUsingGamepad() ? NSLOCTEXT("ICFishing","PadCancel","이동 / X  낚시 취소")
                     : NSLOCTEXT("ICFishing","KeyCancel","이동 / F / ESC  낚시 취소"));
         ProgressWidget->SetVisibility(ESlateVisibility::HitTestInvisible);
-        ProgressWidget->AddToViewport(20);
+        ProgressWidget->AddToPlayerScreen(20);
     }
     return true;
 }

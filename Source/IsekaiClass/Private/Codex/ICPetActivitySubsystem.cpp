@@ -1,4 +1,5 @@
 #include "Codex/ICPetActivitySubsystem.h"
+#include "Codex/ICPetFence.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"
 #include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "Inventory/Components/ICInventoryComponent.h"
@@ -295,8 +296,7 @@ bool UICPetActivitySubsystem::StartBreeding(FGuid Fence,int32 ParentA,int32 Pare
     if(ParentA==ParentB||!State->FlushParticipants())return false;
     auto W=State->ExportState();const auto Idle=IdlePets();
     if(!Idle.Contains(ParentA)||!Idle.Contains(ParentB))return false;
-    const auto* Piece=W.PlayerHouse.Find(Fence);
-    if(!Piece||Piece->Kind!=EICHousePiece::PetFence||W.Codex.Breeding.Contains(Fence))return false;
+    if(!AICPetFence::IsBreedingFence(W.PlayerHouse,Fence)||W.Codex.Breeding.Contains(Fence))return false;
     const auto A=Parent(ParentA,W),B=Parent(ParentB,W);const auto* Rule=Rules(A.Region);if(!Rule)return false;
     auto Child=Generate(A,B,*Rule,A.Region);if(Child.Monster.IsNone())return false;
     Child.ParentA=ParentA;Child.ParentB=ParentB;

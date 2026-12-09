@@ -67,6 +67,8 @@
 #include "RenderingThread.h"
 #include "RHI.h"
 #include "Quest/ICQuestSubsystem.h"
+#include "Life/World/ICPlayerHouse.h"
+#include "UI/Dialogue/ICNPCVillagePaymentWidget.h"
 #include "Character/Animation/ICCharacterAnimationProfile.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/BlendSpace.h"
@@ -269,12 +271,58 @@ bool FICVillageLoanCheck::RunTest(const FString&)
     TestFalse(TEXT("House debt does not inject a retired campaign's story gate"),
         UICQuestSubsystem::IsVillageLoanBlockingStory(F.State->ExportState()));
     F.PC->SetGold(11000);
-    for (int32 Index = 0; Index < 10; ++Index)
+    TestFalse(TEXT("A repayment must contain whole installments"), Quests->PayVillageLoan(*F.PC, 1500));
+    TestFalse(TEXT("A repayment cannot exceed the outstanding balance"), Quests->PayVillageLoan(*F.PC, 11000));
+    auto* PaymentClass = LoadClass<UICNPCVillagePaymentWidget>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_NPCVillagePayment.WBP_IC_NPCVillagePayment_C"));
+    if (!TestNotNull(TEXT("The village payment WBP compiles"), PaymentClass)) return false;
+    const auto OpenPayment = [&](bool bLoan, int32 Tier)
+    {
+        auto* Widget = CreateWidget<UICNPCVillagePaymentWidget>(F.PC, PaymentClass);
+        Widget->Configure(bLoan, Tier);
+        return Widget;
+    };
+    const auto Click = [](UUserWidget* Widget, FName Name)
+    {
+        CastChecked<UButton>(Widget->GetWidgetFromName(Name))->OnClicked.Broadcast();
+    };
+    auto* Payment = OpenPayment(true, 1);
+    Click(Payment, TEXT("PaymentMore"));
+    Click(Payment, TEXT("PaymentCancel"));
+    Click(Payment, TEXT("PaymentSubmit"));
+    TestEqual(TEXT("Cancelling repayment preserves gold"), F.State->ExportState().Gold, 11000);
+    Payment = OpenPayment(true, 1);
+    Click(Payment, TEXT("PaymentMore"));
+    Click(Payment, TEXT("PaymentMore"));
+    Click(Payment, TEXT("PaymentMore"));
+    Click(Payment, TEXT("PaymentLess"));
+    Click(Payment, TEXT("PaymentSubmit"));
+    Click(Payment, TEXT("PaymentSubmit"));
+    TestEqual(TEXT("Three installments save seven thousand gold in debt"),
+        UICQuestSubsystem::GetVillageLoanBalance(F.State->ExportState()), 7000);
+    TestEqual(TEXT("Submitting a selected amount charges once"), F.State->ExportState().Gold, 8000);
+    for (int32 Index = 0; Index < 7; ++Index)
         if (!TestTrue(TEXT("An installment pays exactly one thousand gold"), Quests->PayVillageLoan(*F.PC))) return false;
     TestEqual(TEXT("The balance is zero after ten installments"),
         UICQuestSubsystem::GetVillageLoanBalance(F.State->ExportState()), 0);
     TestEqual(TEXT("Ten thousand gold was deducted"), F.State->ExportState().Gold, 1000);
     TestFalse(TEXT("An already paid loan cannot charge another installment"), Quests->PayVillageLoan(*F.PC));
+    if (!TestNotNull(TEXT("A village house is available"), F.World->SpawnActor<AICPlayerHouse>())) return false;
+    const int32 ExpansionGold = AICPlayerHouse::PlotExpansionGold;
+    F.PC->SetGold(2 * ExpansionGold);
+    Payment = OpenPayment(false, 1);
+    Click(Payment, TEXT("PaymentCancel"));
+    TestEqual(TEXT("Cancelling expansion leaves the current tier"), F.State->ExportState().PlayerHouse.PlotTier, 1);
+    auto* EarlierPayment = OpenPayment(false, 1);
+    Payment = OpenPayment(false, 1);
+    Click(Payment, TEXT("PaymentSubmit"));
+    TestEqual(TEXT("The first confirmation opens the second plot tier"), F.State->ExportState().PlayerHouse.PlotTier, 2);
+    Click(EarlierPayment, TEXT("PaymentSubmit"));
+    TestEqual(TEXT("An old confirmation cannot buy a different expansion"), F.State->ExportState().Gold, ExpansionGold);
+    Payment = OpenPayment(false, 2);
+    Click(Payment, TEXT("PaymentSubmit"));
+    TestEqual(TEXT("The second confirmation opens the final plot tier"), F.State->ExportState().PlayerHouse.PlotTier, 3);
+    TestEqual(TEXT("Each requested expansion uses the configured price"), F.State->ExportState().Gold, 0);
     return !HasAnyErrors();
 }
 

@@ -34,6 +34,9 @@ protected:
 
 private:
     void ApplyPresentation();
+    void PresentFrame();
+    bool CanUseRanch() const;
+    void OpenRanchPage(EICPetPanel Page);
     UFUNCTION() void Primary();
     UFUNCTION() void Secondary();
     UFUNCTION() void Care();
@@ -58,6 +61,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UButton> SecondaryButton;
     UPROPERTY(Transient) TObjectPtr<UButton> CloseButton;
     UPROPERTY(Transient) TObjectPtr<UButton> CareButton;
+    UPROPERTY(Transient) TObjectPtr<UTextBlock> CareLabel;
     UPROPERTY(Transient) TObjectPtr<UButton> FarmButton;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> FarmLabel;
     UPROPERTY(Transient) TObjectPtr<UButton> ReleaseButton;

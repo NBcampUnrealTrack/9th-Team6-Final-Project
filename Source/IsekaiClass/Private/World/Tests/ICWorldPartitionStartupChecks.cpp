@@ -18,6 +18,9 @@
 #include "UI/Framework/ICPrologueWidget.h"
 #include "UI/Gameplay/ICGameplayWidget.h"
 #include "UI/Gameplay/ICGameMenuWidget.h"
+#include "UI/Gameplay/ICInventoryMenuWidget.h"
+#include "UI/Gameplay/ICPartyMenuWidget.h"
+#include "Inventory/Components/ICInventoryComponent.h"
 #include "UI/Gameplay/ICHungerBubble.h"
 #include "UI/Map/ICMapTextureImage.h"
 #include "UI/Map/ICMapWidget.h"
@@ -36,6 +39,8 @@
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Life/World/ICLifeActor.h"
+#include "Codex/ICPetFence.h"
+#include "Life/World/ICPlayerHouse.h"
 #include "Save/ICSaveSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "World/Warp/ICWarpStone.h"
@@ -96,6 +101,8 @@ class FRun final : public IAutomationLatentCommand
 public:
     explicit FRun(FAutomationTestBase* InTest, bool bInFirstQuestOnly = false)
         : Test(InTest), Started(FPlatformTime::Seconds()), bFirstQuestOnly(bInFirstQuestOnly),
+          bStarterRanchOnly(FParse::Param(FCommandLine::Get(), TEXT("ICWPStarterRanchOnly"))),
+          bBagOnly(FParse::Param(FCommandLine::Get(), TEXT("ICWPBagOnly"))),
           bSessionOnly(FParse::Param(FCommandLine::Get(), TEXT("ICWPSessionOnly"))),
           bMinimapOnly(FParse::Param(FCommandLine::Get(), TEXT("ICWPMinimapOnly"))),
           bHungerOnly(FParse::Param(FCommandLine::Get(), TEXT("ICWPHungerOnly"))),
@@ -223,6 +230,23 @@ public:
             for(TActorIterator<AICLifeObjectActor> It(World);It;++It)
                 if(It->bPlayerCanSleep && It->OwnerNPCID.IsNone())++HouseBeds;
             Test->TestTrue(TEXT("Player house regenerates its runtime bed"),HouseBeds>0);
+            int32 StarterRanches = 0;
+            for (TActorIterator<AICPetFence> It(World); It; ++It)
+            {
+                if (It->PieceID != AICPetFence::StarterRanchID()) continue;
+                ++StarterRanches;
+                Test->TestTrue(TEXT("The ranch streams with the R01 player house"), It->GetOwner() && It->GetOwner()->IsA<AICPlayerHouse>());
+                UE_LOG(LogTemp, Display, TEXT("[StarterRanchCheck] Entrance %s"), *It->GetActorLocation().ToString());
+                for (const FVector Interior : {FVector(110,-200,0), FVector(650,0,0), FVector(1100,200,0)})
+                {
+                    FHitResult RanchGround;
+                    FCollisionQueryParams GroundQuery(SCENE_QUERY_STAT(StarterRanchCheck), false, *It);
+                    const FVector Spot = It->GetActorTransform().TransformPosition(Interior);
+                    Test->TestTrue(TEXT("Ranch has terrain beneath its roaming area"), World->LineTraceSingleByObjectType(RanchGround,
+                        Spot+FVector(0,0,100), Spot-FVector(0,0,260), FCollisionObjectQueryParams(ECC_WorldStatic), GroundQuery));
+                }
+            }
+            Test->TestEqual(TEXT("New game starts with one fixed ranch"), StarterRanches, 1);
             Test->TestTrue(TEXT("Village navigation is available"),NavigationReady);
             const auto InitialState = PC->GetWorldState()->ExportState();
             Test->TestTrue(TEXT("New game discovers the village before interacting with the warp stone"),
@@ -248,8 +272,90 @@ public:
                     PC->Screen->AdvanceControlGuide();
             PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), EKeys::Escape, IE_Pressed, 1.f));
             Test->TestEqual(TEXT("Gameplay controller routes Esc to the menu"), PC->Menu, FString(TEXT("Pause")));
+            if (bBagOnly)
+            {
+                auto* Menu=PC->Screen?Cast<UICGameMenuWidget>(PC->Screen->GetWidgetFromName(TEXT("GameMenu"))):nullptr;
+                if(!Test->TestTrue(TEXT("Bag opens in the actual R01 game"),Menu&&Menu->SelectTab(TEXT("Inventory"))))return Finish();
+                auto* Bag=PC->GetInventory();
+                for(const auto* ID:{TEXT("ITM_PLAN_PROLOGUE_APPLE_TEA_01"),TEXT("ITM_NEW_CROP_R01_02"),TEXT("ITM_FSH_NEW_R01_01"),
+                                  TEXT("ITM_NEW_R01_M01"),TEXT("ITM_NEW_TREE_R01"),TEXT("ITM_NEW_R01_RANCH_01"),TEXT("ITM_PLAN_REGION_DISH_003")})
+                    Bag->AddItem(ID,4,false);
+                const auto FindSlot=[Bag](FName ItemID){return Bag->GetSnapshot().Bag.Slots.IndexOfByPredicate([ItemID](const auto& Item){return !Item.IsEmpty()&&Item.ItemID==ItemID;});};
+                const FName Weapons[]={TEXT("EQP_WPN_SWORD_001"),TEXT("EQP_WPN_BOW_001"),TEXT("EQP_WPN_STAFF_001"),TEXT("EQP_WPN_WAND_001")};
+                for(FName Weapon:Weapons){Bag->AddItem(Weapon,1,false);Bag->Equip(FindSlot(Weapon));}
+                Bag->AddItem(Weapons[0],1,false);
+                Bag->BindQuickSlot(1,FindSlot(TEXT("ITM_PLAN_PROLOGUE_APPLE_TEA_01")));
+                const FName NPC=TEXT("NPC_R01_002");
+                auto* State=PC->GetWorldState();State->EnsureCharacter(NPC,EICCharacterKind::Recruitable);State->SetAffinity(NPC,300);State->SetPartySlot(NPC,0);
+                auto* Inventory=Cast<UICInventoryMenuWidget>(Menu->GetWidgetFromName(TEXT("InventoryContent")));
+                if(!Test->TestNotNull(TEXT("Actual bag widget is mounted"),Inventory))return Finish();
+                Inventory->SelectBagView(EICBagView::All);
+                Inventory->OpenItem(FindSlot(TEXT("ITM_PLAN_PROLOGUE_APPLE_TEA_01")));
+                if(bStarterRanchOnly)
+                {
+                    const int32 Tea=FindSlot(TEXT("ITM_PLAN_PROLOGUE_APPLE_TEA_01"));
+                    if(Tea!=INDEX_NONE)
+                    {
+                        Inventory->OpenItem(Tea);
+                        const FName LongItem=TEXT("ITM_PLAN_REGION_DISH_004");
+                        if(Bag->AddItem(LongItem,3,false))Inventory->OpenItem(FindSlot(LongItem));
+                    }
+                }
+                Next(35);return false;
+            }
+            if (bStarterRanchOnly)
+            {
+                auto* Menu = PC->Screen ? Cast<UICGameMenuWidget>(PC->Screen->GetWidgetFromName(TEXT("GameMenu"))) : nullptr;
+                if (!Test->TestTrue(TEXT("Party opens in the actual play session"), Menu && Menu->SelectTab(TEXT("Party")))) return Finish();
+                Next(34);
+                return false;
+            }
             PC->CloseSessionMenu();
             Start=P;Test->TestTrue(TEXT("Capture actual R01 play window"),CaptureGameWindow(World,TEXT("02_R01_Play.png")));Next(4);return false;
+        }
+        if (Stage >= 35 && Stage <= 38)
+        {
+            if(Now-StageAt<.75)return false;
+            auto* Menu=PC->Screen?Cast<UICGameMenuWidget>(PC->Screen->GetWidgetFromName(TEXT("GameMenu"))):nullptr;
+            auto* Bag=Menu?Cast<UICInventoryMenuWidget>(Menu->GetWidgetFromName(TEXT("InventoryContent"))):nullptr;
+            if(!Test->TestNotNull(TEXT("Inventory stays mounted over the world"),Bag))return Finish();
+            const TCHAR* Files[]={TEXT("02_All.png"),TEXT("03_Use.png"),TEXT("04_Weapons.png"),TEXT("05_Companion.png")};
+            Test->TestTrue(TEXT("Capture the actual bag over R01 gameplay"),CaptureGameWindow(World,Files[Stage-35]));
+            if(Stage==35)
+            {
+                Bag->SelectBagView(EICBagView::Use);Bag->OpenItem(0);
+                Player->GetICAbilitySystem()->SetVitals(48,100,270);
+                Bag->BeginUseSelected();
+            }
+            if(Stage==36){Bag->SelectBagView(EICBagView::Weapons);Bag->OpenItem(0);}
+            if(Stage==37)Bag->SelectMember(1);
+            if(Stage==38)
+            {
+                if(!bStarterRanchOnly){PC->CloseSessionMenu();return Finish();}
+                if(!Test->TestTrue(TEXT("Party opens beside the new bag"),Menu->SelectTab(TEXT("Party"))))return Finish();
+            }
+            Next(Stage+1);return false;
+        }
+        if(Stage==39||Stage==40)
+        {
+            if(Now-StageAt<.75)return false;
+            auto* Menu=PC->Screen?Cast<UICGameMenuWidget>(PC->Screen->GetWidgetFromName(TEXT("GameMenu"))):nullptr;
+            auto* Party=Menu?Cast<UICPartyMenuWidget>(Menu->GetWidgetFromName(TEXT("PartyContent"))):nullptr;
+            if(!Test->TestNotNull(TEXT("Party remains available in the play window"),Party))return Finish();
+            Test->TestTrue(TEXT("Capture the single-member party view"),CaptureGameWindow(World,Stage==39?TEXT("06_PartyPlayer.png"):TEXT("07_PartyCompanion.png")));
+            if(Stage==39)
+            {
+                Test->TestTrue(TEXT("The next party member can be selected"),Party->MoveSelection(1));
+                Next(40);return false;
+            }
+            PC->CloseSessionMenu();return Finish();
+        }
+        if (Stage == 34)
+        {
+            if (Now - StageAt < 1.) return false;
+            Test->TestTrue(TEXT("Capture the party tab over the gameplay world"), CaptureGameWindow(World, TEXT("02_Party.png")));
+            PC->CloseSessionMenu();
+            return Finish();
         }
         if(Stage==4)
         {
@@ -629,6 +735,8 @@ private:
     bool Finish(){if(!bFirstQuestOnly){IFileManager::Get().MakeDirectory(*Output,true);FFileHelper::SaveStringToFile(Test->HasAnyErrors()?TEXT("FAILED\n"):TEXT("PASSED\n"),*(Output/TEXT("Result.txt")));}return true;}
     FAutomationTestBase* Test;int32 Stage=0,WarpIndex=0,SavedGold=0;double Started,StageAt=0;FVector Start,SavedPosition;bool bCapturedTitle=false;
     bool bFirstQuestOnly = false;
+    bool bStarterRanchOnly = false;
+    bool bBagOnly = false;
     bool bSessionOnly = false;
     bool bMinimapOnly = false;
     bool bHungerOnly = false;
@@ -655,7 +763,7 @@ bool FICWorldPartitionStartupCheck::RunTest(const FString&)
     auto Window=SNew(SWindow).ClientSize(FVector2D(1280,720)).UseOSWindowBorder(false).CreateTitleBar(false);
     FSlateApplication::Get().AddWindow(Window);
     FRequestPlaySessionParams Params;Params.CustomPIEWindow=Window;Params.bAllowOnlineSubsystem=false;
-    if (FParse::Param(FCommandLine::Get(), TEXT("ICWPMinimapOnly")))
+    if (FParse::Param(FCommandLine::Get(), TEXT("ICWPMinimapOnly"))||FParse::Param(FCommandLine::Get(), TEXT("ICWPBagOnly")))
         GEditor->RequestPlaySession(Params);
     else
         ADD_LATENT_AUTOMATION_COMMAND(FStartPIEForAutomationCommand(Params));

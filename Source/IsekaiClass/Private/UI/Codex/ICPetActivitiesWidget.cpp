@@ -40,17 +40,23 @@ UICPetActivitiesWidget* UICPetActivitiesWidget::Create(APlayerController* Contro
     auto* Widget = Controller && Class ? CreateWidget<UICPetActivitiesWidget>(Controller, Class) : nullptr;
     if (!Widget || !Widget->Heading || !Widget->First || !Widget->PrimaryButton || !Widget->Notice) return nullptr;
     Widget->Mode = InMode;
-    if (auto* Backdrop = Widget->GetWidgetFromName(TEXT("PetBackdrop")))
-        Backdrop->SetVisibility((InMode == EICPetPanel::Breeding || InMode == EICPetPanel::Synthesis) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-    if (auto* Frame = Cast<USizeBox>(Widget->GetWidgetFromName(TEXT("PetFrame"))))
-    {
-        auto* Slot = CastChecked<UOverlaySlot>(Frame->Slot);
-        Slot->SetHorizontalAlignment((InMode == EICPetPanel::Breeding || InMode == EICPetPanel::Synthesis) ? HAlign_Center : HAlign_Fill);
-        Slot->SetVerticalAlignment((InMode == EICPetPanel::Breeding || InMode == EICPetPanel::Synthesis) ? VAlign_Center : VAlign_Top);
-        if ((InMode == EICPetPanel::Breeding || InMode == EICPetPanel::Synthesis)) Frame->SetWidthOverride(540);
-    }
+    Widget->PresentFrame();
     Widget->RefreshChoices();
     return Widget;
+}
+
+void UICPetActivitiesWidget::PresentFrame()
+{
+    const bool bPopup = Fence.IsValid() || Mode == EICPetPanel::Breeding || Mode == EICPetPanel::Synthesis;
+    if (auto* Backdrop = GetWidgetFromName(TEXT("PetBackdrop")))
+        Backdrop->SetVisibility(bPopup ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    if (auto* Frame = Cast<USizeBox>(GetWidgetFromName(TEXT("PetFrame"))))
+    {
+        auto* FrameSlot = CastChecked<UOverlaySlot>(Frame->Slot);
+        FrameSlot->SetHorizontalAlignment(bPopup ? HAlign_Center : HAlign_Fill);
+        FrameSlot->SetVerticalAlignment(bPopup ? VAlign_Center : VAlign_Top);
+        if (bPopup) Frame->SetWidthOverride(540);
+    }
 }
 
 FText UICPetActivitiesWidget::Text(const TCHAR* Korean) const
@@ -124,6 +130,7 @@ void UICPetActivitiesWidget::NativeOnInitialized()
     NameBox=Cast<UEditableTextBox>(GetWidgetFromName(TEXT("PetName")));Portrait=Cast<UImage>(GetWidgetFromName(TEXT("PetPortrait")));
     PrimaryButton=Cast<UButton>(GetWidgetFromName(TEXT("PetPrimary")));SecondaryButton=Cast<UButton>(GetWidgetFromName(TEXT("PetSecondary")));
     CareButton=Cast<UButton>(GetWidgetFromName(TEXT("PetCare")));FarmButton=Cast<UButton>(GetWidgetFromName(TEXT("PetFarm")));CloseButton=Cast<UButton>(GetWidgetFromName(TEXT("PetClose")));
+    CareLabel=Cast<UTextBlock>(GetWidgetFromName(TEXT("PetCareLabel")));
     ReleaseButton=Cast<UButton>(GetWidgetFromName(TEXT("PetRelease")));ConfirmButton=Cast<UButton>(GetWidgetFromName(TEXT("PetConfirmRelease")));
     Notice=Cast<UBorder>(GetWidgetFromName(TEXT("PetNotice")));NoticeText=Cast<UTextBlock>(GetWidgetFromName(TEXT("PetNoticeText")));
     if(!ensure(Heading&&Detail&&Feedback&&RosterCount&&PrimaryLabel&&SecondaryLabel&&FarmLabel&&First&&Second&&NameBox&&Portrait&&PrimaryButton&&SecondaryButton&&CareButton&&FarmButton&&CloseButton&&ReleaseButton&&ConfirmButton&&Notice&&NoticeText))return;
@@ -147,6 +154,24 @@ UWidget* UICPetActivitiesWidget::ChoiceLabel(FString Value)
 void UICPetActivitiesWidget::SetFence(FGuid ID)
 {
     Fence = ID;
+    PresentFrame();
+    RefreshChoices();
+}
+
+bool UICPetActivitiesWidget::CanUseRanch() const
+{
+    if (!Fence.IsValid() || !GetWorld()) return false;
+    const auto* Player = Cast<AICPlayerController>(GetOwningPlayer());
+    for (TActorIterator<AICPetFence> It(GetWorld()); It; ++It)
+        if (It->PieceID == Fence && It->CanUse(Player)) return true;
+    return false;
+}
+
+void UICPetActivitiesWidget::OpenRanchPage(EICPetPanel Page)
+{
+    if (!CanUseRanch()) { ShowNotice(ICText::Get(TEXT("PetRosterUnavailable"))); return; }
+    Mode = Page;
+    Feedback->SetText(FText::GetEmpty());
     RefreshChoices();
 }
 
@@ -219,7 +244,9 @@ void UICPetActivitiesWidget::ApplyPresentation()
     const int32 Count=Activities->OwnedPets().Num();
     RosterCount->SetText(FText::Format(ICText::Get(TEXT("PetRosterCount")),FText::AsNumber(Count)));
     RosterCount->SetVisibility(Mode==EICPetPanel::Skills?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
-    const int32 Selected=First->GetSelectedIndex();const auto* Preview=Pets.IsValidIndex(Selected)?Codex->FindPet(Pets[Selected]):nullptr;
+    const int32 Selected = Mode == EICPetPanel::Tracking ? Second->GetSelectedIndex() : First->GetSelectedIndex();
+    const auto* Preview = Mode == EICPetPanel::Tracking && World.Codex.Tracking.ID.IsValid()
+        ? Codex->FindPet(World.Codex.Tracking.Pet) : Pets.IsValidIndex(Selected) ? Codex->FindPet(Pets[Selected]) : nullptr;
     Portrait->SetBrushFromTexture(Preview?Preview->Portrait.LoadSynchronous():nullptr,true);
     Portrait->SetVisibility(Preview&&Mode!=EICPetPanel::Breeding?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
     if(auto* Parents=GetWidgetFromName(TEXT("BreedParents")))
@@ -234,7 +261,7 @@ void UICPetActivitiesWidget::ApplyPresentation()
             break;
         case EICPetPanel::Tracking:
         {
-            Heading->SetText(Text(TEXT("지역 추적")));
+            Heading->SetText(ICText::Get(TEXT("PetRanchScout")));
             const auto& Job = World.Codex.Tracking;
             const bool bWorking = Job.ID.IsValid();
             const bool bReady = Activities->TrackingReady(Job);
@@ -291,7 +318,13 @@ void UICPetActivitiesWidget::ApplyPresentation()
         case EICPetPanel::Equipment:
         {
             bSecond=true;const int32 Equipped = Codex->GetEquippedPet(Member);
-            Heading->SetText(ICText::Get(TEXT("PetRosterManage")));
+            Heading->SetText(ICText::Get(Fence.IsValid() ? TEXT("PetRanchOwned") : TEXT("PetRosterManage")));
+            if (Fence.IsValid())
+            {
+                bCare = bFarm = true;
+                if (CareLabel) CareLabel->SetText(ICText::Get(TEXT("PetRanchBreed")));
+                FarmLabel->SetText(ICText::Get(TEXT("PetRanchScout")));
+            }
             Detail->SetText(FText::Format(ICText::Get(TEXT("PetRosterEquipmentInfo")),Codex->CharacterName(Member),Equipped>=0?Codex->PetName(Equipped):ICText::Get(TEXT("PetRosterNone")),Preview?Codex->PetBuffText(Preview->PetCodexIndex):FText::GetEmpty()));
             PrimaryLabel->SetText(Text(TEXT("펫 교체")));
             SecondaryLabel->SetText(Text(TEXT("장착 해제")));
@@ -305,13 +338,16 @@ void UICPetActivitiesWidget::ApplyPresentation()
     NameBox->SetVisibility(bName ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     PrimaryButton->SetVisibility(bPrimary ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     SecondaryButton->SetVisibility(bSecondary ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-    CloseButton->SetVisibility((Mode == EICPetPanel::Breeding || Mode == EICPetPanel::Synthesis) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    CloseButton->SetVisibility(Fence.IsValid() || Mode == EICPetPanel::Breeding || Mode == EICPetPanel::Synthesis ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    if (auto* Label = Cast<UTextBlock>(GetWidgetFromName(TEXT("PetCloseLabel"))))
+        Label->SetText(Fence == AICPetFence::StarterRanchID() && Mode != EICPetPanel::Equipment ? ICText::Get(TEXT("PetRanchBack")) : ICText::Get(TEXT("PetRanchClose")));
     CareButton->SetVisibility(bCare ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     FarmButton->SetVisibility(bFarm ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 }
 
 void UICPetActivitiesWidget::Care()
 {
+    if (Fence.IsValid() && Mode == EICPetPanel::Equipment) { OpenRanchPage(EICPetPanel::Breeding); return; }
     const int32 Selected = First->GetSelectedIndex();
     auto* Activity = GetGameInstance()->GetSubsystem<UICPetActivitySubsystem>();
     const bool bCared = Pets.IsValidIndex(Selected) && Activity->CareForPet(Fence, Pets[Selected]);
@@ -321,6 +357,7 @@ void UICPetActivitiesWidget::Care()
 
 void UICPetActivitiesWidget::FarmWork()
 {
+    if (Fence.IsValid() && Mode == EICPetPanel::Equipment) { OpenRanchPage(EICPetPanel::Tracking); return; }
     auto* Activity = GetGameInstance()->GetSubsystem<UICPetActivitySubsystem>();
     const auto& State = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>()->GetCodexState();
     const int32 Selected = First->GetSelectedIndex();
@@ -341,6 +378,7 @@ void UICPetActivitiesWidget::Primary()
     switch (Mode)
     {
         case EICPetPanel::Tracking:
+            if (!CanUseRanch()) { ShowNotice(ICText::Get(TEXT("PetRosterUnavailable"))); return; }
             if (Activities->TrackingReady(World.Codex.Tracking))
             {
                 bSuccess = Activities->ClaimTracking();
@@ -356,9 +394,7 @@ void UICPetActivitiesWidget::Primary()
             break;
         case EICPetPanel::Breeding:
         {
-            bool Nearby=false;const auto* Pawn=GetOwningPlayerPawn();
-            for(TActorIterator<AICPetFence> It(GetWorld());It;++It)if(It->PieceID==Fence&&Pawn&&FVector::DistSquared(Pawn->GetActorLocation(),It->GetActorLocation())<=FMath::Square(350.))Nearby=true;
-            if(!Nearby){Reason=ICText::Get(TEXT("PetRosterUnavailable"));ShowNotice(Reason);break;}
+            if (!CanUseRanch()) { ShowNotice(ICText::Get(TEXT("PetRosterUnavailable"))); return; }
             if(World.Codex.Breeding.Contains(Fence))
             {
                 bSuccess=Activities->ClaimHatch(Fence,NameBox->GetText().ToString());
@@ -390,7 +426,7 @@ void UICPetActivitiesWidget::Secondary()
     auto* Codex = GetGameInstance()->GetSubsystem<UICCodexSubsystem>();
     const int32 Selection = First->GetSelectedIndex();
     bool bSuccess = false;
-    if (Mode == EICPetPanel::Breeding) bSuccess = GetGameInstance()->GetSubsystem<UICPetActivitySubsystem>()->CancelBreeding(Fence);
+    if (Mode == EICPetPanel::Breeding && CanUseRanch()) bSuccess = GetGameInstance()->GetSubsystem<UICPetActivitySubsystem>()->CancelBreeding(Fence);
     if (Mode == EICPetPanel::Skills && IDs.IsValidIndex(Selection)) bSuccess = Codex->UnsetPlayerSkill(IDs[Selection]);
     if (Mode == EICPetPanel::Equipment) bSuccess = Codex->UnequipPet(Member);
     Feedback->SetText(Text(bSuccess ? TEXT("해제했습니다.") : TEXT("해제할 항목을 확인하세요.")));
@@ -399,14 +435,21 @@ void UICPetActivitiesWidget::Secondary()
 
 void UICPetActivitiesWidget::Close()
 {
-    if ((Mode == EICPetPanel::Breeding || Mode == EICPetPanel::Synthesis) && GetOwningLocalPlayer())
+    if (Fence == AICPetFence::StarterRanchID() && (Mode == EICPetPanel::Breeding || Mode == EICPetPanel::Tracking))
+    {
+        Mode = EICPetPanel::Equipment;
+        Feedback->SetText(FText::GetEmpty());
+        RefreshChoices();
+        return;
+    }
+    if ((Fence.IsValid() || Mode == EICPetPanel::Breeding || Mode == EICPetPanel::Synthesis) && GetOwningLocalPlayer())
         GetOwningLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>()->CloseScreen(this);
 }
 
 FReply UICPetActivitiesWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 {
     if(Notice&&Notice->GetVisibility()==ESlateVisibility::Visible&&Event.GetKey()==EKeys::Escape){DismissNotice();return FReply::Handled();}
-    if ((Mode == EICPetPanel::Breeding || Mode == EICPetPanel::Synthesis) && (Event.GetKey() == EKeys::Escape || UICGameUserSettings::IsGamepadBackKey(Event.GetKey())))
+    if ((Fence.IsValid() || Mode == EICPetPanel::Breeding || Mode == EICPetPanel::Synthesis) && (Event.GetKey() == EKeys::Escape || UICGameUserSettings::IsGamepadBackKey(Event.GetKey())))
     {
         Close();
         return FReply::Handled();

@@ -43,12 +43,16 @@ private:
     TObjectPtr<UTextBlock> EntryLabel;
 
     FName EntryID;
-    TOptional<FLinearColor> RibbonHoverTint;
-    bool bRibbonHovered = false;
-    bool bRibbonKeyboardSelected = false;
+    FLinearColor InkColor = FLinearColor::FromSRGBColor(FColor(73, 54, 87));
+    FLinearColor HighlightTint = FLinearColor::FromSRGBColor(FColor(135, 118, 161));
+    bool bButtonHovered = false;
+    bool bButtonPressed = false;
+    bool bUserSelected = false;
 
     void RefreshAppearance();
     UFUNCTION()
     void HandleClicked();
+    UFUNCTION() void HandlePressed();
+    UFUNCTION() void HandleReleased();
     UFUNCTION() void HandleUnhovered();
 };

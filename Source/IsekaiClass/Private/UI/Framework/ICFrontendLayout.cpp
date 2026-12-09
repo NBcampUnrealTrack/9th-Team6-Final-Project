@@ -745,13 +745,6 @@ void Build(UWidgetTree* Tree, FName Kind)
         {
             const float Y = FirstRowY + Index * 108.f;
             const FString Name(Buttons[Index]);
-            if (Index != 1)
-            {
-                auto* Rule = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), FName(*(Name + TEXT("_Rule"))));
-                Rule->SetBrushColor(FLinearColor(.96f, .89f, .81f, .52f));
-                Rule->SetVisibility(ESlateVisibility::HitTestInvisible);
-                Place(Rule, {MenuX + 32.f, Y + 44.f}, {462, 1});
-            }
             Action(Buttons[Index], Keys[Index], {MenuX, Y - 48.f}, {545, 96});
             const FString Caption = FString(Assets[Index]) + TEXT("Label");
             PlaceLabel(FName(*(Name + TEXT("_Label"))), *Caption, MenuX + 113.f, Y);

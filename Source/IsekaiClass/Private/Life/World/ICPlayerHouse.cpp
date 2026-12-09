@@ -7,6 +7,7 @@
 #include "Codex/ICPetActivityRows.h"
 #include "Codex/ICPetActivitySubsystem.h"
 #include "Codex/ICPetFence.h"
+#include "Kismet/GameplayStatics.h"
 #include "Life/World/ICAquarium.h"
 #include "Life/World/ICHouseWorkshopRow.h"
 #include "Life/Crafting/ICCraftingStation.h"
@@ -194,6 +195,7 @@ void AICPlayerHouse::BeginPlay()
 
 void AICPlayerHouse::EndPlay(const EEndPlayReason::Type Reason)
 {
+    if (IsValid(StarterRanch)) StarterRanch->Destroy();
     if (auto* State = WorldState())
         State->OnWorldRestored.RemoveDynamic(this, &ThisClass::RestorePlot);
     FWorldDelegates::LevelAddedToWorld.RemoveAll(this);
@@ -256,12 +258,13 @@ bool AICPlayerHouse::AdvancePlotTier()
     return true;
 }
 
-bool AICPlayerHouse::PurchasePlotTier(AICPlayerController& Player)
+bool AICPlayerHouse::PurchasePlotTier(AICPlayerController& Player, int32 ExpectedTier)
 {
     auto* State = WorldState();
     if (!State || Player.GetWorldState() != State || !State->FlushParticipants()) return false;
     auto Next = State->ExportState();
     if (!Next.bPlayerCreated || Next.PlayerHouse.PlotTier >= FICHouseBuildState::MaxPlotTier ||
+        (ExpectedTier != INDEX_NONE && Next.PlayerHouse.PlotTier != ExpectedTier) ||
         UICQuestSubsystem::GetVillageLoanBalance(Next) > 0) return false;
     if (Next.Gold < PlotExpansionGold)
     {
@@ -311,6 +314,31 @@ void AICPlayerHouse::RestorePlot()
 {
     ResetPlotDisplay();
     Rebuild();
+    EnsureStarterRanch();
+}
+
+void AICPlayerHouse::EnsureStarterRanch()
+{
+    // The current starter house occupies grid columns 30–35 and rows -9 to -6.
+    // Put the 12 m by 8 m enclosure beyond the same edge of the construction plot.
+    if (IsValid(StarterRanch) || !GetWorld()->IsGameWorld() ||
+        UGameplayStatics::GetCurrentLevelName(this) != TEXT("L_NewOpenWorld_WP")) return;
+    const auto* Rules = UICPetActivitySubsystem::Rules(HouseAtlasRegion);
+    auto* Mesh = Rules ? Rules->FenceMesh.LoadSynchronous() : nullptr;
+    if (!Mesh) return;
+    const FTransform Plot = GetPlotTransform();
+    FVector Entrance = Plot.TransformPosition(FVector(7440, -1400, 0));
+    FHitResult Ground;
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(StarterRanch), false, this);
+    if (GetWorld()->LineTraceSingleByObjectType(Ground, Entrance + FVector(0, 0, 500), Entrance - FVector(0, 0, 600),
+        FCollisionObjectQueryParams(ECC_WorldStatic), Query)) Entrance.Z = Ground.ImpactPoint.Z;
+    const FTransform Placement(Plot.GetRotation(), Entrance);
+    auto* Ranch = GetWorld()->SpawnActorDeferred<AICPetFence>(AICPetFence::StaticClass(), Placement, this, nullptr,
+        ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+    if (!Ranch) return;
+    Ranch->SetStarterRanchMesh(Mesh);
+    Ranch->FinishSpawning(Placement);
+    StarterRanch = Ranch;
 }
 
 void AICPlayerHouse::ResetPlotDisplay()
