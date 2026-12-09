@@ -7,6 +7,7 @@
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "ContentStreaming.h"
 #include "Camera/PlayerCameraManager.h"
@@ -15,8 +16,11 @@
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Player/Character/ICPlayerAppearance.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "WorldPartition/WorldPartitionSubsystem.h"
 #include "WorldPartition/WorldPartitionRuntimeCell.h"
+#include "UI/Management/ICUIManagerSubsystem.h"
+#include "UI/Framework/ICText.h"
 
 void UICLoadingWidget::NativeConstruct()
 {
@@ -28,16 +32,35 @@ void UICLoadingWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
     Super::NativeTick(Geometry,DeltaSeconds);
     auto* Flow=GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>();
     auto* PC=Cast<AICPlayerController>(GetOwningPlayer());
-    if(Flow->Phase!=EICGameFlowPhase::Initializing||!PC||!PC->bCreated||PC->Menu!=TEXT("Loading"))return;
+    if(Flow->Phase!=EICGameFlowPhase::Initializing||!PC||PC->Menu!=TEXT("Loading"))return;
     UWorld* World = GetWorld();
     auto* Player=Cast<AICPlayerCharacter>(PC->GetPawn());auto* Mesh=Player?Player->GetMesh():nullptr;
+    if (InitializationStarted <= 0.0) InitializationStarted = FPlatformTime::Seconds();
+    if (FPlatformTime::Seconds() - InitializationStarted > 45.0)
+    {
+        Flow->Fail(ICText::Get(TEXT("WorldLoadTimedOut")).ToString());
+        return;
+    }
+    if (!PC->bCreated || !Player) return;
+    if (auto* Movement = Player->GetCharacterMovement(); HeldMovement.Get() != Movement)
+    {
+        ReleaseMovement();
+        if (Movement->IsComponentTickEnabled())
+        {
+            Movement->StopMovementImmediately();
+            Movement->SetComponentTickEnabled(false);
+            HeldMovement = Movement;
+        }
+    }
+    if (auto* Local = GetOwningLocalPlayer())
+        Local->GetSubsystem<UICUIManagerSubsystem>()->SetScreenPreparingWorld(this, true);
     if (Player && PC->PlayerCameraManager) PC->PlayerCameraManager->UpdateCamera(0.f);
     // Level travel can finish before the destination partition cells activate.
     // Keep the existing loading screen until their collision/actors are available.
     if(World->IsPartitionedWorld())
         if(auto* Partition=World->GetSubsystem<UWorldPartitionSubsystem>();Partition&&
-            (!Partition->IsAllStreamingCompleted() || (Player && !Partition->IsStreamingCompleted(EWorldPartitionRuntimeCellState::Activated,
-                {FWorldPartitionStreamingQuerySource(Player->GetActorLocation())}, false))))
+            Player && !Partition->IsStreamingCompleted(EWorldPartitionRuntimeCellState::Activated,
+                {FWorldPartitionStreamingQuerySource(Player->GetActorLocation())}, false))
             {FirstPoseFrame=MAX_uint64;PreparedAnimation.Reset();return;}
     if(!World->AreActorsInitialized()||World->GetNumStreamingLevelsBeingLoaded()>0||World->IsVisibilityRequestPending()||
         (!ICPlayerAppearance::IsFirstPoseReady(Mesh)&&!ICPlayerAppearance::PrepareFirstPose(Mesh)))
@@ -55,8 +78,7 @@ void UICLoadingWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
     if(GFrameCounter-FirstPoseFrame<2||Warmup<.5||
         (Warmup<3.0&&(IsAsyncLoading()||IStreamingManager::Get().GetNumWantingResources()>0)))return;
     if(Flow->bPendingNewGame&&UICPrologueWidget::Show(PC,true))return;
-    Flow->CompleteNewGame();
-    PC->SetMenu(TEXT(""));
+    Flow->CompleteWorldReveal(PC);
 }
 void UICLoadingWidget::NativeOnInitialized()
 {
@@ -70,8 +92,14 @@ void UICLoadingWidget::NativeOnInitialized()
         Button->OnClicked.AddUniqueDynamic(this, &ThisClass::Title);
     Refresh();
 }
+void UICLoadingWidget::ReleaseMovement()
+{
+    if (auto* Movement = HeldMovement.Get()) Movement->SetComponentTickEnabled(true);
+    HeldMovement.Reset();
+}
 void UICLoadingWidget::NativeDestruct()
 {
+    ReleaseMovement();
     if (GetGameInstance())
         GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>()->OnChanged.RemoveDynamic(this, &ThisClass::Refresh);
     Super::NativeDestruct();
@@ -84,6 +112,15 @@ void UICLoadingWidget::Refresh()
 {
     auto* Flow = GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>();
     const bool Failed = Flow->Phase == EICGameFlowPhase::Failed;
+    if (Flow->Phase != EICGameFlowPhase::Initializing)
+    {
+        ReleaseMovement();
+        InitializationStarted = 0.0;
+        FirstPoseFrame = MAX_uint64;
+        PreparedAnimation.Reset();
+        if (auto* Local = GetOwningLocalPlayer())
+            Local->GetSubsystem<UICUIManagerSubsystem>()->SetScreenPreparingWorld(this, false);
+    }
     if (auto* Text = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Status"))))
     {
         Text->SetWrapTextAt(Failed ? 680.f : 0.f);

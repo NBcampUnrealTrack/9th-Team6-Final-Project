@@ -17,14 +17,24 @@
 #include "AI/ICAIController.h"
 #include "AI/ICMonsterBTNodes.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Enemy/Character/ICEnemyBase.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/StaticMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Save/ICSaveSubsystem.h"
+#include "Time/ICTimeSubsystem.h"
 #include "World/Spawn/ICSpawnSubsystem.h"
+#include "World/State/ICWorldStateSubsystem.h"
 #include "NavigationSystem.h"
+#include "Navigation/PathFollowingComponent.h"
+#include "NavMesh/NavMeshBoundsVolume.h"
+#include "NavMesh/RecastNavMesh.h"
+#include "Misc/ScopeExit.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
@@ -94,11 +104,10 @@ public:
         for(auto* Enemy:Enemies)if(auto* AI=Cast<AICAIController>(Enemy->GetController()))
         {AI->GetBrainComponent()->PauseLogic(TEXT("Automation state transitions"));AI->StopMovement();Enemy->GetCharacterMovement()->StopMovementImmediately();}
         auto* Player=Cast<AICPlayerCharacter>(PC->GetPawn());
-        if(!Enemies.IsEmpty()&&Test->TestNotNull(TEXT("Real player pawn"),Player))CheckTransitions(Enemies[0],Player);
+        if(!Enemies.IsEmpty()&&Test->TestNotNull(TEXT("Real player pawn"),Player))CheckTransitions(Test, Enemies[0],Player);
         Cleanup();return true;
     }
-private:
-    void CheckTransitions(AICEnemyBase* Enemy,AICPlayerCharacter* Player)
+    static void CheckTransitions(FAutomationTestBase* Test, AICEnemyBase* Enemy,AICPlayerCharacter* Player)
     {
         auto* AI=Cast<AICAIController>(Enemy->GetController());auto* BT=AI?Cast<UBehaviorTreeComponent>(AI->GetBrainComponent()):nullptr;
         auto* BB=AI?AI->GetBlackboardComponent():nullptr;
@@ -124,6 +133,29 @@ private:
         AI->SetMonsterActionReadyAt(0);auto* Attack=NewObject<UBTTask_ICMonsterAttack>();
         Test->TestTrue(TEXT("Authored attack task requests a real GAS action"),Attack->ExecuteTask(*BT,nullptr)==EBTNodeResult::Succeeded&&ASC->GetActionID().IsValid());ASC->CancelAction();
 
+        auto* Wall = Enemy->GetWorld()->SpawnActor<AActor>();
+        auto* WallCollision = NewObject<UBoxComponent>(Wall);
+        Wall->SetRootComponent(WallCollision);
+        WallCollision->SetBoxExtent(FVector(12,200,400));
+        WallCollision->SetCollisionProfileName(TEXT("BlockAll"));
+        WallCollision->SetCanEverAffectNavigation(false);
+        WallCollision->RegisterComponent();
+        Wall->SetActorLocation((Enemy->GetActorLocation()+Player->GetActorLocation())*.5);
+        Test->TestFalse(TEXT("The obstacle blocks line of sight"),AI->LineOfSightTo(Player));
+        const FVector LastSeen = BB->GetValueAsVector(TEXT("LastKnownTargetLocation"));
+        Update();
+        Test->TestTrue(TEXT("A known target stays selected during brief occlusion"), BB->GetValueAsObject(TEXT("TargetActor"))==Player);
+        Test->TestFalse(TEXT("An occluded player inside attack range is still chased"), BB->GetValueAsBool(TEXT("IsInAttackRange")));
+        Test->TestTrue(TEXT("The last visible position is not overwritten behind the wall"), BB->GetValueAsVector(TEXT("LastKnownTargetLocation")).Equals(LastSeen));
+        AI->SetMonsterActionReadyAt(0);
+        Test->TestTrue(TEXT("The attack task refuses to swing through a wall"), Attack->ExecuteTask(*BT,nullptr)==EBTNodeResult::Failed);
+        Enemy->GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->AdvanceClock(3.25,false);
+        Update();
+        Test->TestNull(TEXT("Sustained occlusion ends tracking the hidden actor"), BB->GetValueAsObject(TEXT("TargetActor")));
+        Test->TestTrue(TEXT("After giving up, the monster investigates where it last saw the player"), BB->GetValueAsBool(TEXT("IsInvestigating")));
+        Wall->Destroy();
+        Update();
+
         Player->SetActorLocation(Home+FVector(10000,0,0));Update();
         Test->TestTrue(TEXT("Losing sight selects investigation"),BB->GetValueAsBool(TEXT("IsInvestigating")));
         Test->TestNull(TEXT("Investigation clears the visible target"),BB->GetValueAsObject(TEXT("TargetActor")));
@@ -140,6 +172,7 @@ private:
         Test->TestNull(TEXT("Returning monster clears its attack target"),BB->GetValueAsObject(TEXT("TargetActor")));
         Test->TestFalse(TEXT("Returning monster does not attack or investigate"),BB->GetValueAsBool(TEXT("IsInAttackRange"))||BB->GetValueAsBool(TEXT("IsInvestigating")));
     }
+private:
     void Cleanup(){if(auto* Instance=GI.Get())if(auto* Saves=Instance->GetSubsystem<UICSaveSubsystem>())if(!Saves->bSaving)Saves->DeleteSlot(0);}
     FAutomationTestBase* Test;TWeakObjectPtr<UGameInstance> GI;int32 Stage=0;double Started,StageAt=0;
 };
@@ -180,6 +213,113 @@ bool FICMonsterBehaviorAssetsCheck::RunTest(const FString&)
         TestTrue(TEXT("Every test monster binds to the shared blackboard"),Row->Blackboard.LoadSynchronous()==BB);
     }
     TestEqual(TEXT("Eleven distinct monster bindings"),IDs.Num(),11);return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICMonsterObstaclePathCheck,"IC.AI.Monsters.ObstaclePath",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICMonsterObstaclePathCheck::RunTest(const FString&)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Editor, false);
+    if (!TestNotNull(TEXT("Isolated navigation world"), World)) return false;
+    ON_SCOPE_EXIT { World->DestroyWorld(false); };
+    auto* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+    if (!TestNotNull(TEXT("Solid test geometry"), Cube)) return false;
+
+    const auto AddSolid = [&](const FVector& Position, const FVector& Scale)
+    {
+        auto* Actor = World->SpawnActor<AStaticMeshActor>(Position, FRotator::ZeroRotator);
+        auto* Mesh = Actor->GetStaticMeshComponent();
+        Mesh->SetStaticMesh(Cube);
+        Mesh->SetCollisionProfileName(TEXT("BlockAll"));
+        Actor->SetActorScale3D(Scale);
+    };
+    AddSolid(FVector(0,0,-50), FVector(20,20,1));
+    AddSolid(FVector(0,0,150), FVector(.6,4,3));
+    auto* Volume = World->SpawnActor<ANavMeshBoundsVolume>();
+    auto* Bounds = NewObject<UBoxComponent>(Volume);
+    Volume->AddInstanceComponent(Bounds);
+    Bounds->SetupAttachment(Volume->GetRootComponent());
+    Bounds->SetBoxExtent(FVector(950,950,500));
+    Bounds->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Bounds->SetCanEverAffectNavigation(false);
+    Bounds->RegisterComponent();
+    FNavigationSystem::AddNavigationSystemToWorld(*World, FNavigationSystemRunMode::EditorMode, nullptr, true, true);
+    auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+    if (!TestNotNull(TEXT("Navigation system"), Nav)) return false;
+    FlushAsyncLoading();
+    Nav->RemoveNavigationBuildLock(ENavigationBuildLock::AsyncLoadLock, UNavigationSystemV1::ELockRemovalRebuildAction::NoRebuild);
+    Nav->OnNavigationBoundsUpdated(Volume);
+    Nav->Tick(0.f);
+    if (!Nav->GetDefaultNavDataInstance(FNavigationSystem::DontCreate))
+    {
+        auto* Recast = World->SpawnActor<ARecastNavMesh>();
+        if (!Nav->GetSupportedAgents().IsEmpty()) Recast->SetConfig(Nav->GetSupportedAgents()[0]);
+        Nav->RequestRegistrationDeferred(*Recast);
+    }
+    Nav->Build();
+    FNavLocation Walkable;
+    if (!TestTrue(TEXT("The test arena floor is covered by navigation"),
+        Nav->ProjectPointToNavigation(FVector(-300,0,0), Walkable, FVector(40,40,100)))) return false;
+
+    auto* Enemy = World->SpawnActor<AICEnemyBase>(FVector(-300,0,100), FRotator::ZeroRotator);
+    auto* Player = World->SpawnActor<AICPlayerCharacter>(FVector(300,0,100), FRotator::ZeroRotator);
+    auto* AI = World->SpawnActor<AICAIController>();
+    AI->Possess(Enemy);
+    TestFalse(TEXT("The wall blocks the direct route to the target"), AI->LineOfSightTo(Player));
+
+    FAIMoveRequest Chase(Player);
+    Chase.SetUsePathfinding(false);
+    Chase.SetAcceptanceRadius(800.f);
+    FNavPathSharedPtr Path;
+    const auto Move = AI->MoveTo(Chase, &Path);
+    if (!TestTrue(TEXT("Monster starts a routed chase even when the obstructed target is within the requested acceptance radius"),
+        Move.Code == EPathFollowingRequestResult::RequestSuccessful && Path.IsValid())) return false;
+
+    TestFalse(TEXT("The monster has a complete route"), Path->IsPartial());
+    TestTrue(TEXT("The monster's path detours around the side of the wall"), Path->GetPathPoints().ContainsByPredicate(
+        [](const FNavPathPoint& Point) { return FMath::Abs(Point.Location.Y) > 200; }));
+    AI->StopMovement();
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICMonsterPursuitVisibilityCheck,"IC.AI.Monsters.PursuitVisibility",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICMonsterPursuitVisibilityCheck::RunTest(const FString&)
+{
+    auto* Game = NewObject<UGameInstance>(GEngine);
+    Game->InitializeStandalone();
+    auto* World = Game->GetWorld();
+    ON_SCOPE_EXIT { Game->Shutdown(); GEngine->DestroyWorldContext(World); World->DestroyWorld(false); };
+    World->InitializeActorsForPlay(FURL(), false);
+    World->CreateAISystem();
+    auto* State = Game->GetSubsystem<UICWorldStateSubsystem>();
+    auto* Time = Game->GetSubsystem<UICTimeSubsystem>();
+    FICWorldState Initial;
+    Initial.bPlayerCreated = true;
+    Initial.PlayerName = TEXT("Chase");
+    Initial.FirstSkill = TEXT("SKL_NPC_R01_008");
+    FICCharacterState PlayerState;
+    PlayerState.CharacterId = UICWorldStateSubsystem::PlayerId();
+    PlayerState.Kind = EICCharacterKind::Player;
+    Initial.Characters.Add(PlayerState.CharacterId, PlayerState);
+    if (!TestTrue(TEXT("Player world state initializes"), State->RestoreState(Initial))) return false;
+    auto* Player = World->SpawnActor<AICPlayerCharacter>(FVector(350,0,100), FRotator::ZeroRotator);
+    Player->EnableCombat(true, true);
+    if (!TestTrue(TEXT("Player combat state initializes"), Player->InitializeState(PlayerState.CharacterId))) return false;
+
+    FICDefinitionResult Lookup;
+    auto* Definitions = Game->GetSubsystem<UICDefinitionSubsystem>();
+    const auto* Spawner = Definitions->Find<FICSpawnerRow>(TEXT("SPN_FIELD_R01_001"), Lookup);
+    if (!TestTrue(TEXT("Monster test spawner has a real definition"), Spawner && !Spawner->Slots.IsEmpty())) return false;
+    const auto* Monster = Definitions->Find<FICMonsterRow>(Spawner->Slots[0].MonsterID, Lookup);
+    auto* MonsterClass = Monster ? Monster->PawnClass.LoadSynchronous() : nullptr;
+    if (!TestNotNull(TEXT("The field monster blueprint loads"), MonsterClass)) return false;
+    const FTransform Origin(FVector(0,0,100));
+    auto* Enemy = World->SpawnActor<AICEnemyBase>(MonsterClass, Origin.GetLocation(), FRotator::ZeroRotator);
+    if (!TestTrue(TEXT("Enemy initializes its shared behavior tree"), Enemy && Enemy->InitializeEnemy(Spawner->ID, Spawner->Slots[0], Origin, false))) return false;
+    Time->SetMenuPaused(false);
+    Time->SetRunning(true);
+    ICMonsterBehaviorChecks::FRuntimeCommand::CheckTransitions(this, Enemy, Player);
+    Player->ReleaseForLoad();
+    return !HasAnyErrors();
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICMonsterBehaviorRuntimeCheck,"IC.AI.Monsters.TestMapRuntime",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)

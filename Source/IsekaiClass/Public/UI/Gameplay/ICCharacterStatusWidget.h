@@ -21,6 +21,7 @@ public:
     UPROPERTY(BlueprintReadOnly, Category="Status") bool bHasBuff=false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Status") FText DisplayName;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Status") TObjectPtr<UTexture2D> Portrait;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Status") TSoftObjectPtr<UTexture2D> ExhaustionIcon;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Status", meta=(ClampMin="0", ClampMax="1")) float HPPercent = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Status", meta=(ClampMin="0", ClampMax="1")) float MPPercent = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Status", meta=(ClampMin="0", ClampMax="1")) float SPPercent = 1.f;

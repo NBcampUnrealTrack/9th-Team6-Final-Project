@@ -11,9 +11,12 @@
 #include "UI/Framework/ICText.h"
 #include "Debug/ICLog.h"
 #include "Core/Controller/ICPlayerController.h"
+#include "Core/Flow/ICGameFlowSubsystem.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/TextBlock.h"
 #include "Components/ProgressBar.h"
 #include "Components/Border.h"
@@ -22,7 +25,6 @@
 #include "Components/ScrollBox.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
-#include "Rendering/DrawElementTypes.h"
 #include "Time/ICTimeSubsystem.h"
 
 AICPlayerController* UICGameplayWidget::GetICPlayerController() const
@@ -36,6 +38,33 @@ void UICGameplayWidget::NativeOnInitialized()
     Super::NativeOnInitialized();
     RefreshSkillCooldown();
     SetIsFocusable(true);
+    auto* Minimap = GetWidgetFromName(TEXT("HUD_Minimap"));
+    auto* Wash = GetWidgetFromName(TEXT("HUD_MapWatercolorFrame"));
+    if (Minimap && Wash && Minimap->GetParent() == Wash->GetParent())
+    {
+        auto* MapSlot = Cast<UCanvasPanelSlot>(Minimap->Slot);
+        const auto* WashSlot = Cast<UCanvasPanelSlot>(Wash->Slot);
+        if (MapSlot && WashSlot && MapSlot->GetZOrder() <= WashSlot->GetZOrder())
+            MapSlot->SetZOrder(WashSlot->GetZOrder() + 1);
+    }
+    AimReticle = GetWidgetFromName(TEXT("HUD_AimReticle"));
+    if (!AimReticle && WidgetTree)
+    {
+        if (auto* Canvas = Cast<UCanvasPanel>(WidgetTree->RootWidget))
+        {
+            auto* Class = LoadClass<UUserWidget>(nullptr,
+                TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_Crosshair.WBP_IC_Crosshair_C"));
+            if (Class)
+            {
+                AimReticle = WidgetTree->ConstructWidget<UUserWidget>(Class, TEXT("HUD_AimReticle"));
+                auto* ReticleSlot = Canvas->AddChildToCanvas(AimReticle);
+                ReticleSlot->SetAnchors(FAnchors(.5f));
+                ReticleSlot->SetAlignment(FVector2D(.5f, .5f));
+                ReticleSlot->SetSize(FVector2D(64.f, 64.f));
+            }
+        }
+    }
+    if (AimReticle) AimReticle->SetVisibility(ESlateVisibility::Collapsed);
     if (auto* Menu = Cast<UICGameMenuWidget>(GetWidgetFromName(TEXT("GameMenu"))))
     {
         Menu->OnResumeRequested.AddUniqueDynamic(this, &ThisClass::Resume);
@@ -43,6 +72,7 @@ void UICGameplayWidget::NativeOnInitialized()
         Menu->OnSaveRequested.AddUniqueDynamic(this, &ThisClass::Save);
         Menu->OnLoadRequested.AddUniqueDynamic(this, &ThisClass::Load);
         Menu->OnGameSettingsRequested.AddUniqueDynamic(this, &ThisClass::GameSettings);
+        Menu->OnReturnToTitleRequested.AddUniqueDynamic(this, &ThisClass::ReturnToTitle);
         Menu->OnQuitRequested.AddUniqueDynamic(this, &ThisClass::Quit);
         return;
     }
@@ -64,13 +94,12 @@ void UICGameplayWidget::NativeOnInitialized()
 void UICGameplayWidget::NativeTick(const FGeometry& Geometry, float DeltaSeconds)
 {
     Super::NativeTick(Geometry, DeltaSeconds);
-    if(auto* Aim=GetWidgetFromName(TEXT("HUD_AimReticle")))
+    if (AimReticle)
     {
-        const auto* PC=GetICPlayerController();const auto* Inventory=PC?PC->GetInventory():nullptr;
-        const auto Family=Inventory?Inventory->GetEquippedWeaponFamily():EICWeaponFamily::Bow;
-        const bool Visible=PC&&PC->bCreated&&!PC->IsDead()&&PC->Menu.IsEmpty()&&!PC->IsPaused()&&PC->GetPawn()&&Inventory
-            &&(Family==EICWeaponFamily::Bow||Family==EICWeaponFamily::Staff||Family==EICWeaponFamily::Wand);
-        Aim->SetVisibility(Visible?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
+        const auto* PC = GetICPlayerController();
+        const bool bShowAim = PC && PC->bCreated && !PC->IsDead() && PC->Menu.IsEmpty() &&
+            !PC->IsPaused() && PC->GetPawn() && PC->bInCombat;
+        AimReticle->SetVisibility(bShowAim ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     }
     if(auto* Clock=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_GameClock"))))
     {
@@ -328,6 +357,13 @@ void UICGameplayWidget::GameSettings()
 {
     if (auto* PC = GetICPlayerController())
         PC->SetMenu(TEXT("Settings"));
+}
+void UICGameplayWidget::ReturnToTitle()
+{
+    auto* PC = GetICPlayerController();
+    auto* Flow = GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>();
+    if (PC && Flow && Flow->Phase == EICGameFlowPhase::Playing)
+        Flow->ReturnToTitle(PC);
 }
 void UICGameplayWidget::Quit()
 {

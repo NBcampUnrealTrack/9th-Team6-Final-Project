@@ -77,7 +77,7 @@ bool AICPlayerController::InputKey(const FInputKeyEventArgs& Args)
             if (Args.Key == EKeys::C) if (auto* House=GetAvailablePlayerHouse()) return OpenPlayerHouse(House);
             if (Args.Key == EKeys::H) { RequestFishingRod(); return true; }
             if (Args.Key == EKeys::J) { RequestFishing(); return true; }
-            if (Args.Key == EKeys::Escape) { HandleInputCommand(EICInputCommand::Settings); return true; }
+            if (Args.Key == EKeys::Escape) { HandleInputCommand(EICInputCommand::Menu); return true; }
             if (Args.Key == EKeys::U) { HandleInputCommand(EICInputCommand::Party); return true; }
             if (Args.Key == EKeys::I) { HandleInputCommand(EICInputCommand::Inventory); return true; }
             if (Args.Key == EKeys::O) { HandleInputCommand(EICInputCommand::Quest); return true; }

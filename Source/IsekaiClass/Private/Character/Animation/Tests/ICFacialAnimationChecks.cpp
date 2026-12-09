@@ -168,6 +168,13 @@ bool FICNPCDialogueFaceCheck::RunTest(const FString&)
     Viewport->Init(Context, Session.GI, false);
     auto* PC = Session.World->SpawnActor<AICPlayerController>(); FString Error;
     PC->SetPlayer(Session.GI->CreateLocalPlayer(0, Error, false));
+    Session.Player = Session.World->SpawnActor<AICPlayerCharacter>(Session.NPC->GetActorLocation()-FVector(200,0,0), FRotator::ZeroRotator);
+    PC->Possess(Session.Player);
+    Session.NPC->SetActorRotation(FRotator::ZeroRotator);
+    TestTrue(TEXT("The player can start dialogue from behind the NPC"), Session.NPC->TryInteract(PC));
+    TestTrue(TEXT("The NPC faces the player before the dialogue camera opens"),
+        FVector::DotProduct(Session.NPC->GetActorForwardVector(), -FVector::ForwardVector) > .99f);
+    Session.NPC->EndInteraction();
     auto* Class = LoadClass<UICNPCDialogueWidget>(nullptr, TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_NPCDialogue.WBP_IC_NPCDialogue_C"));
     auto* Dialogue = Class ? CreateWidget<UICNPCDialogueWidget>(PC, Class) : nullptr;
     if (!TestNotNull(TEXT("Existing dialogue widget loads"), Dialogue)) return false;

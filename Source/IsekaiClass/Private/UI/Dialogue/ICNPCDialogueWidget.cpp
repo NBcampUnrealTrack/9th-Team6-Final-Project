@@ -13,12 +13,13 @@
 #include "Life/Gacha/ICGachaMachine.h"
 #include "Life/World/ICPlayerHouse.h"
 #include "Character/Animation/ICFacialAnimationComponent.h"
-#include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Data/Text/ICTextLibrary.h"
 #include "Quest/ICQuestSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Engine/GameInstance.h"
@@ -89,7 +90,7 @@ void UICNPCDialogueWidget::ShowInteractionOptions()
     SelectedQuestID = NAME_None;
     ResetDialogue();
     ClearEntries();
-    DialogueText->SetText(FText::GetEmpty());
+    PositionEntries(false);
     if (!NPC) return;
 
     const auto Options = NPC->GetInteractionOptions();
@@ -101,7 +102,7 @@ void UICNPCDialogueWidget::ShowInteractionOptions()
             bDismissEntryShown = Dismiss;
             bRecruitEntryShown = !Dismiss;
         }
-    AddEntry(DialogueQuestsEntry, QuestsText);
+    if (!GetQuestEntries().IsEmpty()) AddEntry(DialogueQuestsEntry, QuestsText);
     if (NPC->GetNPCDefinition().ID == VillageHeadID && BoundState)
     {
         const int32 Balance = UICQuestSubsystem::GetVillageLoanBalance(BoundState->ExportState());
@@ -129,10 +130,7 @@ void UICNPCDialogueWidget::ShowInteractionOptions()
         case EICNPCInteractionOption::End: EntryID = DialogueCloseEntry; break;
         default: continue;
         }
-        const bool IsSupported = Option.Option == EICNPCInteractionOption::Talk
-            || Option.Option == EICNPCInteractionOption::Gift
-            || Option.Option == EICNPCInteractionOption::End;
-        AddEntry(EntryID, Option.Label, Option.bEnabled && IsSupported);
+        AddEntry(EntryID, Option.Label, Option.bEnabled);
     }
 }
 
@@ -156,32 +154,31 @@ void UICNPCDialogueWidget::ShowInitialDialogue()
     const FName ObjectiveDialogueID = Quests ? Quests->GetNPCObjectiveDialogue(Definition.ID) : NAME_None;
     if (!ObjectiveDialogueID.IsNone() && TryShowNode(ObjectiveDialogueID)) return;
     UICDefinitionSubsystem* Definitions = GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
-    const UICAbilitySystemComponent* AbilitySystem = NPC->GetICAbilitySystem();
-    TArray<FICDialogueRow> Candidates;
-    for (FName DialogueID : Definition.DialogueIDs)
+    if (Quests && Definitions && BoundState)
     {
-        if(DialogueID.ToString().StartsWith(TEXT("DLG_PERSONAL_")))continue;
-        FICDialogueRow Dialogue;
-        if (!Definitions || !Definitions->GetDialogue(DialogueID, Dialogue).bSuccess
-            || Dialogue.NPCID != Definition.ID) continue;
-        if (!Dialogue.Availability.Conditions.IsEmpty()
-            && (!AbilitySystem || !AbilitySystem->Conditions(Dialogue.Availability))) continue;
-        Candidates.Add(MoveTemp(Dialogue));
+        const FName TrackedQuest = UICQuestSubsystem::GetTrackedQuestID(BoundState->ExportState());
+        FICQuestRow Quest;
+        if (!TrackedQuest.IsNone() && Definitions->GetQuest(TrackedQuest, Quest).bSuccess)
+        {
+            FName StoryID;
+            if (Quest.TurnInNPCID == Definition.ID && Quests->AreQuestObjectivesReady(TrackedQuest))
+                StoryID = Quest.ReadyDialogueID;
+            else if (Quest.OfferNPCID == Definition.ID && (Quest.CompletionMode == EICQuestCompletionMode::SystemEvent
+                || Quest.ActiveDialogueID != Quest.ReadyDialogueID))
+                StoryID = Quest.ActiveDialogueID;
+            if (!StoryID.IsNone())
+            {
+                SelectedQuestID = TrackedQuest;
+                if (TryShowNode(StoryID)) return;
+                SelectedQuestID = NAME_None;
+                ResetDialogue();
+            }
+        }
     }
-    // Equal priorities retain the NPC's configured order. Quest dialogue stays above this selection.
-    Candidates.StableSort([](const FICDialogueRow& A, const FICDialogueRow& B)
-    {
-        return A.SelectionPriority > B.SelectionPriority;
-    });
-    for (const FICDialogueRow& Dialogue : Candidates)
-    {
-        if (TryShowNode(Dialogue.ID)) return;
-    }
-    bShowingInteractionOptions = false;
+    ShowInteractionOptions();
     DialogueEventID = FGuid::NewGuid();
-    ClearEntries();
     SetSpokenLine(ICText::Get(TEXT("NPC_ShortGreeting")), Definition.ID, EICDialogueExpression::Smile, .28f);
-    AddEntry(DialogueOptionsEntry, NextText);
+    CompleteDialogue();
 }
 
 void UICNPCDialogueWidget::StopSpeaking()
@@ -304,6 +301,16 @@ void UICNPCDialogueWidget::AddEntry(FName EntryID, const FText& Label, bool IsEn
     if(!SelectedEntry.IsValid()&&Entry->CanSelectEntry())SelectEntry(Entry);
 }
 
+void UICNPCDialogueWidget::PositionEntries(bool bBottomAction)
+{
+    auto* Actions = Cast<USizeBox>(GetWidgetFromName(TEXT("DialogueActions")));
+    auto* Placement = Actions ? Cast<UCanvasPanelSlot>(Actions->Slot) : nullptr;
+    if (!Placement) return;
+    Actions->SetWidthOverride(bBottomAction ? 148 : 250);
+    Placement->SetAnchors(FAnchors(.972f, bBottomAction ? .967f : .36f));
+    Placement->SetAlignment(FVector2D(1, bBottomAction ? 1 : 0));
+}
+
 void UICNPCDialogueWidget::ShowGiftPicker()
 {
     auto* PC=Cast<AICPlayerController>(GetOwningPlayer());
@@ -391,17 +398,19 @@ void UICNPCDialogueWidget::ShowQuestList()
     SelectedQuestID = NAME_None;
     ResetDialogue();
     ClearEntries();
+    PositionEntries(false);
     DialogueText->SetText(QuestPromptText);
     if (!NPC || !GetGameInstance()) return;
 
-    AddQuestEntries();
+    for (const auto& Entry : GetQuestEntries()) AddEntry(Entry.Key, Entry.Value);
     AddEntry(DialogueOptionsEntry, BackText);
     AddEntry(DialogueCloseEntry, CloseText);
 }
 
-void UICNPCDialogueWidget::AddQuestEntries()
+TArray<TPair<FName, FText>> UICNPCDialogueWidget::GetQuestEntries() const
 {
-    if (!NPC || !GetGameInstance()) return;
+    TArray<TPair<FName, FText>> EntriesForNPC;
+    if (!NPC || !GetGameInstance()) return EntriesForNPC;
 
     UICDefinitionSubsystem* Definitions = GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
     UICQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UICQuestSubsystem>();
@@ -419,21 +428,25 @@ void UICNPCDialogueWidget::AddQuestEntries()
                     && Quest.TurnInNPCID != NPC->GetNPCDefinition().ID)) continue;
 
             const FICQuestState* Progress = World.Quests.Find(QuestID);
-            const bool IsActive = Progress && Progress->bAccepted && !Progress->bCompleted;
+            const bool IsActive = Progress && Progress->bAccepted && !Progress->bCompleted && !Progress->bAbandoned;
             const bool IsOfferable = Quest.OfferNPCID == NPC->GetNPCDefinition().ID
                 && Quests->CanOfferQuest(QuestID);
             if (!IsActive && !IsOfferable) continue;
 
             const bool IsReady = IsActive && Quest.TurnInNPCID == NPC->GetNPCDefinition().ID
                 && Quests->AreQuestObjectivesReady(QuestID);
-            if (!IsOfferable && !IsReady) continue;
+            const bool HasActiveStory = IsActive && Progress->bStarted && Quest.QuestType == EICQuestType::Main
+                && Quest.OfferNPCID == NPC->GetNPCDefinition().ID && !Quest.ActiveDialogueID.IsNone()
+                && (Quest.CompletionMode == EICQuestCompletionMode::SystemEvent || Quest.ActiveDialogueID != Quest.ReadyDialogueID);
+            if (!IsOfferable && !IsReady && !HasActiveStory) continue;
             const FText& Status = IsReady ? ReadyStatusText : IsActive ? ActiveStatusText
                 : OfferStatusText;
             const FICTextLookupResult Name = UICTextLibrary::ResolveQuestText(Quest.NameKey,QuestStringTable);
-            AddEntry(QuestID, FText::Format(QuestEntryFormatText, Status,
+            EntriesForNPC.Emplace(QuestID, FText::Format(QuestEntryFormatText, Status,
                 Name.bSuccess ? Name.Text : FText::FromName(QuestID)));
         }
     }
+    return EntriesForNPC;
 }
 
 void UICNPCDialogueWidget::ShowQuest(FName QuestID)
@@ -566,34 +579,36 @@ bool UICNPCDialogueWidget::TryShowNode(FName DialogueID, FName NodeID)
     SelectedNodeID = CurrentNodeID;
     SetSpokenLine(Line.Text, Node->SpeakerNPCID, Node->Expression, Node->ExpressionStrength);
     ClearEntries();
+    PositionEntries(Node->Choices.IsEmpty());
+    const FText AdvanceText = ICText::Get(TEXT("NPC_AdvanceDialogue"));
     for (const FICDialogueChoice& Choice : Node->Choices)
     {
         const FICTextLookupResult Label = UICTextLibrary::ResolveText(DialogueStringTable, Choice.TextKey);
         if (Label.bSuccess) AddEntry(Choice.ChoiceID, Label.Text);
     }
-    if (!Node->NextNodeID.IsNone()) AddEntry(DialogueNextEntry, NextText);
+    if (!Node->NextNodeID.IsNone()) AddEntry(DialogueNextEntry, AdvanceText);
 
-    if (SelectedQuestID.IsNone())
+    if (Node->NextNodeID.IsNone() && Node->Choices.IsEmpty())
     {
-        if(Node->NextNodeID.IsNone()&&Node->Choices.IsEmpty())AddEntry(DialogueOptionsEntry, NextText);
-    }
-    else
-    {
+        FName FinishEntry = DialogueOptionsEntry;
+        FText FinishText = AdvanceText;
         UICQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UICQuestSubsystem>();
         FICQuestRow Quest;
-        if (Node->NextNodeID.IsNone() && Node->Choices.IsEmpty() && Quests
-            && Definitions->GetQuest(SelectedQuestID, Quest).bSuccess)
+        if (!SelectedQuestID.IsNone() && Quests && Definitions->GetQuest(SelectedQuestID, Quest).bSuccess)
         {
-            if (Quests->CanOfferQuest(SelectedQuestID)) AddEntry(DialogueAcceptEntry, AcceptText);
+            if (Quests->CanOfferQuest(SelectedQuestID))
+            {
+                FinishEntry = DialogueAcceptEntry;
+                FinishText = AcceptText;
+            }
             else if (Quest.TurnInNPCID == NPC->GetNPCDefinition().ID
                 && Quests->AreQuestObjectivesReady(SelectedQuestID))
             {
-                AddEntry(DialogueTurnInEntry, TurnInText);
+                FinishEntry = DialogueTurnInEntry;
             }
         }
-        AddEntry(DialogueBackEntry, BackText);
+        AddEntry(FinishEntry, FinishText);
     }
-    if(!SelectedQuestID.IsNone())AddEntry(DialogueCloseEntry, CloseText);
     if (Dialogue.bFullScreenText)
     {
         if (!StoryTextScreen)
@@ -690,7 +705,12 @@ void UICNPCDialogueWidget::HandleEntry(FName EntryID)
     }
     if (EntryID == DialogueCloseEntry) { CloseDialogue(); return; }
     if (EntryID == DialogueTalkEntry) { ShowInitialDialogue(); return; }
-    if (EntryID == DialogueOptionsEntry) { ShowInteractionOptions(); return; }
+    if (EntryID == DialogueOptionsEntry)
+    {
+        if (SelectedDialogueID.IsNone()) DialogueText->SetText(ICText::Get(TEXT("NPC_ShortGreeting")));
+        ShowInteractionOptions();
+        return;
+    }
     if (EntryID == DialogueQuestsEntry || EntryID == DialogueBackEntry) { ShowQuestList(); return; }
     if (!NPC || !GetGameInstance()) return;
 
@@ -707,7 +727,7 @@ void UICNPCDialogueWidget::HandleEntry(FName EntryID)
             if (Definitions && Definitions->GetQuest(SelectedQuestID, Definition).bSuccess && !Definition.TradeCargo.IsNull())
                 if (auto* PC = Cast<AICPlayerController>(GetOwningPlayer()))
                     PC->ShowLocalized(ICText::Get(bTaking ? TEXT("Trade_PickedUp") : TEXT("Trade_Delivered")));
-            ShowQuestList();
+            ShowInteractionOptions();
         }
         return;
     }
@@ -734,8 +754,7 @@ void UICNPCDialogueWidget::HandleEntry(FName EntryID)
         if (Choice->NextNodeID.IsNone())
         {
             CompleteDialogue(true);
-            if (SelectedQuestID.IsNone()) ShowInteractionOptions();
-            else ShowQuestList();
+            ShowInteractionOptions();
         }
         else ShowNode(SelectedDialogueID, Choice->NextNodeID);
     }

@@ -105,7 +105,7 @@ bool AICRanchAnimal::CompleteHarvest(AICPlayerController* Player)
         auto* Character=Next.Characters.Find(UICWorldStateSubsystem::PlayerId());
         if(!Character||!FMath::IsFinite(Row->SPCost)||Row->SPCost<0.)return false;
         double Cost=Row->SPCost,Duration=0;Mastery->ConsumeActionBonus(Next,TEXT("ranch"),GI->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond,Cost,Duration);
-        if(Character->SP<Cost){Player->ShowLocalized(ICText::Get(TEXT("AtlasLifeNeedSP")));return false;}
+        if(Character->SP<Cost){Player->ShowHungerBubble();Player->ShowLocalized(ICText::Get(TEXT("AtlasLifeNeedSP")));return false;}
         Character->SP-=Cost;
         if (Row->ProductionIntervalGameMinutes <= 0 || Rank.RanchGradeWeights.Num() != 5) return false;
         double TotalGradeWeight = 0;

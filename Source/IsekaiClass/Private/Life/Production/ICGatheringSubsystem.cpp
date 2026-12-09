@@ -75,7 +75,8 @@ bool UICGatheringSubsystem::StartRanchHarvest(AICRanchAnimal* Animal,AICPlayerCo
     auto Preview=State->ExportState();const auto* Vitals=Preview.Characters.Find(UICWorldStateSubsystem::PlayerId());
     double Cost=Row->SPCost,WorkDuration=Row->HarvestSeconds;
     GI->GetSubsystem<UICLifeMasterySubsystem>()->ConsumeActionBonus(Preview,TEXT("ranch"),Clock->GetClock().PlaySecond,Cost,WorkDuration);
-    if(!Vitals || Vitals->SP<Cost){Player->ShowLocalized(ICText::Get(TEXT("AtlasLifeNeedSP")));return false;}
+    if(!Vitals)return false;
+    if(Vitals->SP<Cost){Player->ShowHungerBubble();Player->ShowLocalized(ICText::Get(TEXT("AtlasLifeNeedSP")));return false;}
     const FName HarvestKey(*(TEXT("Ranch.")+Animal->PointKey().ToString()));
     if(Preview.ResourceReadyAtGameMinute.FindRef(HarvestKey)>Clock->GetClock().GameMinute)return false;
     CancelGather();
@@ -169,7 +170,8 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
         GI->GetSubsystem<UICLifeMasterySubsystem>()->ConsumeActionBonus(Preview,Track,Clock->GetClock().PlaySecond,Cost,WorkDuration);
         Duration=WorkDuration*FICLifeSkillBonuses::Resolve(Preview,Definitions,Clock->GetClock().PlaySecond).WorkDuration(Track);
         const auto* Vitals=Preview.Characters.Find(UICWorldStateSubsystem::PlayerId());
-        if(!Vitals||Vitals->SP<Cost){Player->ShowLocalized(ICText::Get(TEXT("AtlasLifeNeedSP")));return false;}
+        if(!Vitals)return false;
+        if(Vitals->SP<Cost){Player->ShowHungerBubble();Player->ShowLocalized(ICText::Get(TEXT("AtlasLifeNeedSP")));return false;}
     }
     TOptional<FICFishingCatch> Selected;
     if(Activity==EICLifeActivity::Fishing)
@@ -180,7 +182,8 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
         {
             const auto Snapshot=GI->GetSubsystem<UICWorldStateSubsystem>()->ExportState();
             const auto* Vitals=Snapshot.Characters.Find(UICWorldStateSubsystem::PlayerId());
-            if(!Vitals||Vitals->SP<Fish->CatchSPCost){Player->ShowLocalized(ICText::Get(TEXT("AtlasFishingNeedSP")));return false;}
+            if(!Vitals)return false;
+            if(Vitals->SP<Fish->CatchSPCost){Player->ShowHungerBubble();Player->ShowLocalized(ICText::Get(TEXT("AtlasFishingNeedSP")));return false;}
             Duration=FMath::Max(.1,Fish->CatchPlaySeconds);
         }
     }
@@ -387,7 +390,12 @@ void UICGatheringSubsystem::FinishActiveAction()
     auto* Resource = ActiveResource.Get(); auto* Player = Controller.Get();const FName Crop=PendingCrop;
     CancelGather(); // Clear first: completion events cannot commit the same action twice.
     FText Failure;
-    if (Resource && Player && !Resource->CompletePlayerAction(Player,Crop,Failure) && !Failure.IsEmpty()) Player->ShowLocalized(Failure);
+    if (Resource && Player && !Resource->CompletePlayerAction(Player,Crop,Failure) && !Failure.IsEmpty())
+    {
+        if (Failure.EqualTo(ICText::Get(TEXT("AtlasLifeNeedSP"))) || Failure.EqualTo(ICText::Get(TEXT("AtlasFishingNeedSP"))))
+            Player->ShowHungerBubble();
+        Player->ShowLocalized(Failure);
+    }
 }
 
 void UICGatheringSubsystem::NextFishingDirection(double Now)

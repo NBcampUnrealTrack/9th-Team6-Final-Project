@@ -115,10 +115,11 @@ private:
     void ShowGiftPicker();
     UFUNCTION() void GiftPickerClosed(const FText& Message);
     void ShowQuestList();
-    void AddQuestEntries();
+    TArray<TPair<FName, FText>> GetQuestEntries() const;
     void ShowQuest(FName QuestID);
     void ShowNode(FName DialogueID, FName NodeID = NAME_None);
     void AddEntry(FName EntryID, const FText& Label, bool IsEnabled = true);
+    void PositionEntries(bool bBottomAction);
     void ClearEntries();
     void SelectEntry(UICDialogueEntryWidget* Entry, bool RequestFocus = true);
     void MoveSelection(int32 Direction);

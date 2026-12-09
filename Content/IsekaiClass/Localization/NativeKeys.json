@@ -815,16 +815,6 @@
     "source": "{Accept} · 다음"
   },
   {
-    "namespace": "ICInputHints",
-    "key": "KeyboardMenuFooter",
-    "source": "마우스로 클릭   ·   W/S 또는 방향키 이동   ·   F / Enter 선택   ·   Esc 뒤로"
-  },
-  {
-    "namespace": "ICInputHints",
-    "key": "GamepadMenuFooter",
-    "source": "방향키 / LS 이동   ·   {Accept} 선택   ·   {Back} 뒤로   ·   마우스 클릭 가능"
-  },
-  {
     "namespace": "ICStatus",
     "key": "Downed",
     "source": "{0} · 전투불능"
@@ -2511,6 +2501,11 @@
   },
   {
     "namespace": "ICSettings",
+    "key": "CouponRedeem",
+    "source": "쿠폰 입력"
+  },
+  {
+    "namespace": "ICSettings",
     "key": "BindingsTitle",
     "source": "키 변경"
   },
@@ -2526,18 +2521,8 @@
   },
   {
     "namespace": "ICSettings",
-    "key": "CouponHint",
-    "source": "쿠폰 코드"
-  },
-  {
-    "namespace": "ICSettings",
-    "key": "CouponRedeem",
-    "source": "쿠폰 입력"
-  },
-  {
-    "namespace": "ICSettings",
-    "key": "NavigationHelp",
-    "source": "W / S   항목 이동\nA / D   값 변경\nF / G   선택 · 전환\nESC     돌아가기"
+    "key": "Apply",
+    "source": "적용 · 저장"
   },
   {
     "namespace": "ICSettings",
@@ -2546,8 +2531,8 @@
   },
   {
     "namespace": "ICSettings",
-    "key": "Apply",
-    "source": "적용 · 저장"
+    "key": "CouponHint",
+    "source": "쿠폰 코드"
   },
   {
     "namespace": "ICSettings",

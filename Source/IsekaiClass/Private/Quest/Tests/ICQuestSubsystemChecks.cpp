@@ -333,6 +333,13 @@ bool FICQuestDialogueDeliveryCheck::RunTest(const FString& Parameters)
     UDataTable* Table = Fixture.Catalog->Tables.Last().Table.LoadSynchronous();
     Table->AddRow(Definition.ID, Definition);
 
+    FICQuestRow Successor;
+    Fixture.Definitions->GetQuest(TEXT("QST_DEFEAT_998"), Successor);
+    Successor.ID = TEXT("QST_DIALOGUE_NEXT_998");
+    Successor.IsAutoAccept = true;
+    Successor.PrerequisiteQuestIDs = {Definition.ID};
+    Table->AddRow(Successor.ID, Successor);
+
     TestTrue(TEXT("Quest can be accepted"), Fixture.Quests->AcceptQuest(Definition.ID));
     FICWorldState World = Fixture.State->ExportState();
     TestEqual(TEXT("Quest item granted on acceptance"), World.Inventory.QuestItems.Num(), 1);
@@ -345,6 +352,11 @@ bool FICQuestDialogueDeliveryCheck::RunTest(const FString& Parameters)
     World = Fixture.State->ExportState();
     TestTrue(TEXT("Quest completed"), World.Quests.FindChecked(Definition.ID).bCompleted);
     TestEqual(TEXT("Submitted item consumed"), World.Inventory.QuestItems.Num(), 0);
+    TestTrue(TEXT("Reporting immediately accepts the successor"), World.Quests.FindRef(Successor.ID).bAccepted);
+    TArray<FName> TrackedQuestIDs;
+    FICQuestDisplay::GetActiveQuestIDs(World, TrackedQuestIDs);
+    TestTrue(TEXT("HUD can immediately display the successor without another interaction"),
+        TrackedQuestIDs.Num() == 1 && TrackedQuestIDs[0] == Successor.ID);
 
     TestTrue(TEXT("Repeat quest can be accepted again"), Fixture.Quests->AcceptQuest(Definition.ID));
     World = Fixture.State->ExportState();

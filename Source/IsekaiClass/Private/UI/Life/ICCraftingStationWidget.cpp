@@ -366,10 +366,6 @@ void UICCraftingStationWidget::ShowRecipeList()
     ICCraftingLayout::Text(this,TEXT("TXT_StationTitle"),Processing?ICText::Get(Processing):
         Workstation&&Workstation->RecipeType==EPlayerRecipeType::Cook?NSLOCTEXT("ICCraft","CookingRecipes","주방 · 요리 레시피"):
         NSLOCTEXT("ICCraft","CraftRecipes","제작대 · 만들 수 있는 레시피"));
-    if(Workstation)if(auto* PC=Cast<AICPlayerController>(GetOwningPlayer()))
-        for(const auto& Pair:PC->GetWorldState()->ExportState().ProductionJobs)
-            if(Pair.Value.WorkAnchorID==Workstation->WorkAnchorID&&(Pair.Value.Status==EICProductionJobStatus::Running||Pair.Value.Status==EICProductionJobStatus::Ready))
-            {SelectQueuedJob(Pair.Key);return;}
     ActiveJob.Invalidate();
     if(Workstation&&Workstation->StationType==TEXT("ENHANCE"))
     {
@@ -387,7 +383,8 @@ void UICCraftingStationWidget::SelectQueuedJob(FGuid JobID)
     if (!PC || !PC->GetWorldState() || !Workstation) return;
     const auto State = PC->GetWorldState()->ExportState();
     const auto* Job = State.ProductionJobs.Find(JobID);
-    if (!Job || Job->WorkAnchorID != Workstation->WorkAnchorID) return;
+    if (!Job || Job->WorkAnchorID != Workstation->WorkAnchorID ||
+        (Job->Status != EICProductionJobStatus::Running && Job->Status != EICProductionJobStatus::Ready)) return;
     ActiveJob = JobID;
     SetPage(2);
     RefreshList();
@@ -493,8 +490,10 @@ void UICCraftingStationWidget::RefreshDetails()
         Ready&=Have>=Group.Count;Materials+=FText::Format(NSLOCTEXT("ICCraft","GroupLine","{0} (종류 혼합 가능)  {1} / {2}\n"),Group.DisplayName,FText::AsNumber(Have),FText::AsNumber(Group.Count)).ToString();
     }
     for(const auto& I:R->Tools){const int32 Have=PC->GetInventory()->CountItem(I.ItemID);Ready&=Have>=I.Count;Materials+=FText::Format(NSLOCTEXT("ICCraft","ToolLine","도구: {0}  {1} / {2}\n"),ItemName(PC,I.ItemID),FText::AsNumber(Have),FText::AsNumber(I.Count)).ToString();}
-    Text(this,TEXT("TXT_Ingredients"),FText::FromString(Materials));Ready&=PC->GetPlayerSnapshot().SP>=R->SPCost;
-    Text(this,TEXT("TXT_Requirements"),Ready?FText::GetEmpty():NSLOCTEXT("ICCraft","Missing","재료, 도구 또는 SP가 부족합니다."));
+    Text(this,TEXT("TXT_Ingredients"),FText::FromString(Materials));
+    const bool bHasSP=PC->GetPlayerSnapshot().SP>=R->SPCost;
+    Text(this,TEXT("TXT_Requirements"),!Ready?NSLOCTEXT("ICCraft","Missing","재료, 도구 또는 SP가 부족합니다."):
+        bHasSP?FText::GetEmpty():ICText::Get(TEXT("AtlasLifeNeedSP")));
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Make"))))B->SetIsEnabled(Ready);
 }
 void UICCraftingStationWidget::MakeRecipe()

@@ -141,7 +141,13 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
     ActionDuration*=SkillBonus.RecipeDuration(*Recipe);
     if(Housing&&Recipe->CreatedStationType.IsNone())GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>()->ConsumeActionBonus(Next,TEXT("build"),Clock->GetClock().PlaySecond,ActionSP,ActionDuration);
     auto* Player=Next.Characters.Find(UICWorldStateSubsystem::PlayerId());
-    if(!Player||Player->HP<=0||Player->IsDowned()||Player->SP<ActionSP)return Fail(*ICText::Get(TEXT("Native_f17087bb7433")).ToString());
+    if(!Player||Player->HP<=0||Player->IsDowned())return Fail(*ICText::Get(TEXT("Native_f17087bb7433")).ToString());
+    if(Player->SP<ActionSP)
+    {
+        if(const auto* Pawn=Cast<APawn>(Inventory->GetOwner()))
+            if(auto* Controller=Cast<AICPlayerController>(Pawn->GetController())) Controller->ShowHungerBubble();
+        return Fail(*ICText::Get(TEXT("AtlasLifeNeedSP")).ToString());
+    }
     if(Recipe->RequiredMainStatValue>0&&Player->MainStats.Get(Recipe->RequiredMainStat)<Recipe->RequiredMainStatValue)return Fail(TEXT("제작에 필요한 능력치가 부족합니다."));
     for(const auto& Tool:Recipe->Tools)if(!ICBuiltInTools::IsTool(Tool.ItemID)&&(!Definitions->Find<FICItemRow>(Tool.ItemID,R)||Tool.Count<=0||Inventory->CountItem(Tool.ItemID)<Tool.Count))
         return Fail(*ICText::Get(TEXT("Native_b6a433a1e2f6")).ToString());
@@ -429,7 +435,19 @@ void UICProductionSubsystem::PlaySecondsAdvanced(double Seconds)
             }
             const auto* Recipe=Definitions->Find<FICRecipeRow>(Job.RecipeID,Lookup);if(!Recipe)continue;
             auto* Mastery=GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>();
-            if(Clock->GetClock().PlaySecond>=Job.CompletesAtPlaySecond)
+            const double Now = Clock->GetClock().PlaySecond;
+            const double Scheduled = Job.CompletesAtPlaySecond - Job.StartedAtPlaySecond;
+            if (Recipe->Type == EPlayerRecipeType::Cook && Scheduled - Recipe->WorkDurationPlaySeconds > .001
+                && Recipe->WorkDurationPlaySeconds > 0.0 && Now < Job.CompletesAtPlaySecond)
+            {
+                // Keep the work already done when loading a job created with the old cooking times.
+                const double Progress = FMath::Clamp((Now - Job.StartedAtPlaySecond) / Scheduled, 0., 1.);
+                Job.DurationPlaySeconds = Recipe->WorkDurationPlaySeconds;
+                Job.StartedAtPlaySecond = FMath::Max(0., Now - Progress * Job.DurationPlaySeconds);
+                Job.CompletesAtPlaySecond = Job.StartedAtPlaySecond + Job.DurationPlaySeconds;
+                Changed = true;
+            }
+            if(Now>=Job.CompletesAtPlaySecond)
             {
                 Job.Status=EICProductionJobStatus::Ready;
                 AwardRecipeCompletion(Next,Job,Recipe,Definitions,Mastery,Clock->GetClock().GameMinute);

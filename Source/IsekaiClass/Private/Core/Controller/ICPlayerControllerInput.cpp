@@ -183,6 +183,7 @@ void AICPlayerController::ZoomCamera(const FInputActionValue& Value)
 void AICPlayerController::PlayerTick(float DeltaSeconds)
 {
     Super::PlayerTick(DeltaSeconds);
+    UpdateHungerBubble();
     if (bPhotoMode)
     {
         UpdatePhotoCamera();
@@ -299,7 +300,9 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
             }
         }
     }
-    C->GetCharacterMovement()->MaxWalkSpeed=ASC->Stat(EICStat::MoveSpeed)*(Survival.IsExhausted()?ExhaustedMoveSpeedMultiplier:1.f)*(C->IsSprinting()?C->SprintSpeedMultiplier:1.f);
+    const float ExhaustionSlow = ASC->HasMatchingGameplayTag(ICTags::Exhausted) ? ExhaustedMoveSpeedMultiplier : 1.f;
+    C->GetCharacterMovement()->MaxWalkSpeed = ASC->Stat(EICStat::MoveSpeed) * ExhaustionSlow *
+        (C->IsSprinting() ? C->SprintSpeedMultiplier : 1.f);
     if(!CanMoveAndLook()||!ASC->CanAcceptMovementInput())
     {
         C->ConsumeMovementInputVector();
@@ -714,7 +717,8 @@ void AICPlayerController::Interact()
         ShowLocalized(ICText::Get(!bAny?TEXT("Interaction_NoBox"):!bNear?TEXT("Interaction_BoxTooFar"):!bFront?TEXT("Interaction_BoxBehind"):TEXT("Interaction_BoxOccluded")));return;
     }
     UE_LOG(LogICInteraction, Verbose, TEXT("[Interaction.Request] Object=%s"),*GetPathNameSafe(Object));
-    if(!Object->TryInteract(this))ShowLocalized(ICText::Get(TEXT("Native_a103f45b5902")));
+    if (!Object->TryInteract(this))
+        UE_LOG(LogICInteraction, Verbose, TEXT("[Interaction.Rejected] Object=%s"), *GetPathNameSafe(Object));
 }
 
 
@@ -792,7 +796,7 @@ void AICPlayerController::ExecuteCombatInput(FName Action,int32 Slot)
     if(Action==TEXT("Dash") || Action==TEXT("Dodge"))
     {
         const auto Result=ASC->RequestAction(Action,NAME_None,nullptr);
-        if(!Result.bSuccess)Show(Result.Reason);
+        if(Result.ShouldShowFailureNotice())Show(Result.Reason);
         return;
     }
     if(Action==TEXT("ClearTarget")) { CombatTarget.Reset(); TargetOccludedAt=-1; bCameraLockOn=false;bExplicitCombatTarget=false;return; }
@@ -827,17 +831,17 @@ void AICPlayerController::ExecuteCombatInput(FName Action,int32 Slot)
         const auto* Skill=ASC->Definitions()?ASC->Definitions()->Find<FICSkillRow>(SkillID,Result):nullptr;
         if(!Skill) { Show(Result.Reason); return; }
         if(Skill->IsPartySupport() || (Skill->TargetRules.Target==EICCombatTarget::LivingParty&&!Skill->TargetRules.bRequiresTarget))
-        { const auto Cast=ASC->RequestAction(Action,SkillID,nullptr); if(!Cast.bSuccess)Show(Cast.Reason); return; }
+        { const auto Cast=ASC->RequestAction(Action,SkillID,nullptr); if(Cast.ShouldShowFailureNotice())Show(Cast.Reason); return; }
         if(Skill->Purpose!=EICSkillPurpose::Attack&&Skill->Purpose!=EICSkillPurpose::Utility)
         { BeginSkillTarget(Caster,SkillID); return; }
         if(Skill->TargetRules.Target==EICCombatTarget::Self)
-        { const auto Cast=ASC->RequestAction(Action,SkillID,Caster); if(!Cast.bSuccess)Show(Cast.Reason); return; }
+        { const auto Cast=ASC->RequestAction(Action,SkillID,Caster); if(Cast.ShouldShowFailureNotice())Show(Cast.Reason); return; }
     }
     if(!CombatTarget.IsValid()&&(Action!=TEXT("Attack")||UICGameUserSettings::Get()->bAutoSelectTarget))SelectCombatTarget(false);
     if(Action==TEXT("Attack")&&bExplicitCombatTarget&&CombatTarget.IsValid())
         for(TActorIterator<AICNPCBase> It(GetWorld());It;++It)if(auto* AI=Cast<AICAIController>(It->GetController()))AI->OrderAttack(CombatTarget.Get());
     const auto Result=ASC->RequestAction(Action,SkillID,CombatTarget.Get());
-    if(!Result.bSuccess)Show(Result.Reason);
+    if(Result.ShouldShowFailureNotice())Show(Result.Reason);
 }
 
 FName AICPlayerController::GetCurrentWeaponSkill() const

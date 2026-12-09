@@ -339,7 +339,7 @@ void GameMenu(UWidgetTree* Tree)
             Message->SetVisibility(ESlateVisibility::Collapsed);
             Row(Content, Message, 16);
             auto* Actions = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MenuActions"));
-            for (const auto* Key : {TEXT("Resume"), TEXT("Save"), TEXT("Load"), TEXT("GameSettings"), TEXT("Quit")})
+            for (const auto* Key : {TEXT("Resume"), TEXT("Save"), TEXT("Load"), TEXT("GameSettings"), TEXT("ReturnToTitle"), TEXT("Quit")})
                 Row(Actions, Size(Tree,Button(Tree, FName(*FString::Printf(TEXT("BTN_%s"), Key)), ICFrontendLayout::Text(Key)),620,62), 14);
             Row(Content, Actions, 0);
         }

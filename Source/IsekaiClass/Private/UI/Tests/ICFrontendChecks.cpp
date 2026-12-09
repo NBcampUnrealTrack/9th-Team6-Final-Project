@@ -86,7 +86,9 @@ bool FICCreationRewardCheck::RunTest(const FString& Parameters)
 #include "UI/CharacterCreate/ICCharacterCreateWidget.h"
 #include "UI/Framework/ICPrologueWidget.h"
 #include "UI/Framework/ICLoadingWidget.h"
+#include "Core/Flow/ICLoadingScreenSubsystem.h"
 #include "Audio/ICBGMSubsystem.h"
+#include "MoviePlayer.h"
 #include "Settings/ICGameUserSettings.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Player/Character/ICPlayerAppearance.h"
@@ -96,6 +98,7 @@ bool FICCreationRewardCheck::RunTest(const FString& Parameters)
 #include "UI/Gameplay/ICCharacterStatusWidget.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/EditableTextBox.h"
 #include "Components/CheckBox.h"
 #include "Components/Image.h"
@@ -109,6 +112,7 @@ bool FICCreationRewardCheck::RunTest(const FString& Parameters)
 #include "UI/Tests/ICPlayWindowSettingsRestore.h"
 #include "Engine/GameViewportClient.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Interfaces/Interface_PostProcessVolume.h"
 #include "Engine/LocalPlayer.h"
 #include "Slate/SceneViewport.h"
@@ -277,6 +281,10 @@ public:
                         Menu = Candidate;
             if (!Menu)
                 return false;
+            const auto MenuGeometry = Menu->GetCachedGeometry();
+            if (MenuGeometry.GetLocalSize().X < 1)
+                return false;
+            auto* Selection = Menu->GetWidgetFromName(TEXT("TitleSelection"));
             if (!bSeededSaves)
             {
                 if (!bConfiguredEmptyTitle)
@@ -286,6 +294,7 @@ public:
                         return true;
                     GI = PC->GetGameInstance();
                     PC->RefreshSaveSlots();
+                    MovePointer(MenuGeometry.LocalToAbsolute(MenuGeometry.GetLocalSize() * .5));
                     bConfiguredEmptyTitle = true;
                     return false;
                 }
@@ -306,6 +315,8 @@ public:
                 Test->TestNull(TEXT("Exit is icon-only"), Menu->GetWidgetFromName(TEXT("BTN_Quit_Label")));
                 Test->TestNull(TEXT("There is no fixed icon on Continue"), Menu->GetWidgetFromName(TEXT("BTN_Continue_Badge")));
                 Test->TestNull(TEXT("No divider between New Game and Load"), Menu->GetWidgetFromName(TEXT("BTN_Start_Rule")));
+                Test->TestEqual(TEXT("Title opens without an active brush when there is no save"),
+                                Selection->GetVisibility(), ESlateVisibility::Collapsed);
                 Capture(Client, TEXT("00_Title_NoSave"));
                 if (!Click(Client, Continue)) return false;
                 Test->TestEqual(TEXT("Click on disabled Continue keeps the title open"), PC->Menu, FString(TEXT("MainMenu")));
@@ -337,6 +348,7 @@ public:
                 PC->RefreshSaveSlots();
                 Test->TestTrue(TEXT("Existing auto save is valid before new game"), Saves->GetSlotList()[0].bValid);
                 Menu->FocusDefaultAction();
+                MovePointer(MenuGeometry.LocalToAbsolute(MenuGeometry.GetLocalSize() * .5));
                 return false;
             }
             const TCHAR* Actions[] = {TEXT("BTN_Continue"), TEXT("BTN_Start"), TEXT("BTN_SaveList"),
@@ -358,7 +370,15 @@ public:
                     PreviousY = Y;
                 }
             }
-            const auto SettingsGeometry = Menu->GetWidgetFromName(TEXT("BTN_Settings"))->GetCachedGeometry();
+            const auto* SettingsButton = CastChecked<UButton>(Menu->GetWidgetFromName(TEXT("BTN_Settings")));
+            const auto* SettingsIcon = CastChecked<UImage>(Menu->GetWidgetFromName(TEXT("BTN_Settings_Icon")));
+            auto* Brush = CastChecked<UImage>(Menu->GetWidgetFromName(TEXT("IMG_TitleSelection")))->GetDynamicMaterial();
+            if (!Test->TestNotNull(TEXT("Title brush has an animated UI material"), Brush))
+            {
+                Cleanup();
+                return true;
+            }
+            const auto SettingsGeometry = SettingsButton->GetCachedGeometry();
             const auto SettingsSize = SettingsGeometry.GetLocalSize();
             const auto SettingsPosition = SettingsGeometry.GetAbsolutePosition();
             auto* Quit = CastChecked<UButton>(Menu->GetWidgetFromName(TEXT("BTN_Quit")));
@@ -375,8 +395,63 @@ public:
             Test->TestTrue(TEXT("Settings is above quit on the right"), SettingsPosition.Y < QuitPosition.Y);
             Test->TestTrue(TEXT("Settings is right of the primary title actions"), SettingsPosition.X >
                            Menu->GetWidgetFromName(TEXT("BTN_Start"))->GetCachedGeometry().GetAbsolutePosition().X);
-            Capture(Client, TEXT("00_Title_WithSave"));
+            if (TitleHoverStep == 0)
+            {
+                Test->TestEqual(TEXT("Default focus on Continue leaves the brush hidden"),
+                                Selection->GetVisibility(), ESlateVisibility::Collapsed);
+                const auto* ContinueSlot = CastChecked<UCanvasPanelSlot>(Menu->GetWidgetFromName(Actions[0])->Slot);
+                Test->TestEqual(TEXT("Title actions start at the upper-left position"),
+                                ContinueSlot->GetPosition(), FVector2D(35, 371));
+                Capture(Client, TEXT("00_Title_WithSave"));
+            }
+            else if (TitleHoverStep <= 3)
+            {
+                Test->TestEqual(TEXT("Pointer shows the brush over a primary action"),
+                                Selection->GetVisibility(), ESlateVisibility::HitTestInvisible);
+                const auto* Slot = CastChecked<UCanvasPanelSlot>(Selection->Slot);
+                const auto* ActionSlot = CastChecked<UCanvasPanelSlot>(Menu->GetWidgetFromName(Actions[TitleHoverStep - 1])->Slot);
+                Test->TestEqual(TEXT("Brush stays centered on the hovered row"), Slot->GetPosition() + Slot->GetSize() * .5,
+                                ActionSlot->GetPosition() + ActionSlot->GetSize() * .5);
+                const float Progress = Brush->K2_GetScalarParameterValue(TEXT("RevealProgress"));
+                if (TitleHoverStep == 1)
+                {
+                    if (BrushCaptureIndex == 0)
+                        Test->TestTrue(TEXT("Blue brush begins at the left edge"), Progress < .25f);
+                    const float FrameThresholds[] = {-.1f, .13f, .30f, .47f, .64f, .81f, .98f};
+                    if (BrushCaptureIndex < UE_ARRAY_COUNT(FrameThresholds) && Progress >= FrameThresholds[BrushCaptureIndex])
+                    {
+                        if (FParse::Param(FCommandLine::Get(), TEXT("ICCaptureTitleBrush")))
+                            Capture(Client, FString::Printf(TEXT("TitleBrush_%02d"), BrushCaptureIndex));
+                        ++BrushCaptureIndex;
+                    }
+                    if (Progress < 1.09f)
+                        return false;
+                    Test->TestTrue(TEXT("Blue brush completes its reveal"), Progress >= 1.09f);
+                    Capture(Client, TEXT("00_Title_ContinueHover"));
+                }
+                else
+                {
+                    Test->TestTrue(TEXT("Moving to a different row restarts the reveal"), Progress < .25f);
+                }
+            }
+            if (TitleHoverStep <= 3)
+            {
+                const auto Target = Menu->GetWidgetFromName(Actions[TitleHoverStep])->GetCachedGeometry();
+                MovePointer(Target.LocalToAbsolute(Target.GetLocalSize() * .5));
+                ++TitleHoverStep;
+                return false;
+            }
+            Test->TestTrue(TEXT("Settings button is hovered"), SettingsButton->IsHovered());
+            Test->TestEqual(TEXT("Hovering Settings clears the primary brush"),
+                            Selection->GetVisibility(), ESlateVisibility::Collapsed);
+            const auto& HoverBrush = SettingsButton->GetStyle().Hovered;
+            Test->TestTrue(TEXT("Hovered settings has a rounded orange rim"),
+                           HoverBrush.DrawAs == ESlateBrushDrawType::RoundedBox && HoverBrush.OutlineSettings.Width > 0 &&
+                           HoverBrush.OutlineSettings.Color.GetSpecifiedColor().ToFColorSRGB() == FColor(255, 155, 54));
+            Test->TestTrue(TEXT("Settings icon changes color on hover"), SettingsIcon->GetColorAndOpacity() != FLinearColor::White);
+            Capture(Client, TEXT("00_Title_SettingsHover"));
             MovePointer(QuitGeometry.LocalToAbsolute(QuitGeometry.GetLocalSize() * .5f));
+            Test->TestTrue(TEXT("Settings icon returns to its original color"), SettingsIcon->GetColorAndOpacity() == FLinearColor::White);
             Test->TestTrue(TEXT("Pointer over Exit activates its hover state"), Quit->IsHovered());
             Test->TestTrue(TEXT("Exit watercolor changes color on hover"), ExitCorner->GetColorAndOpacity() != FLinearColor::White);
             Test->TestTrue(TEXT("Exit icon stays white on hover"), ExitIcon->GetColorAndOpacity() == FLinearColor::White);
@@ -588,6 +663,29 @@ public:
         }
         if (Stage == 1)
         {
+            if (Flow->Phase == EICGameFlowPhase::Loading && !Flow->bPendingNewGame && !bCapturedQuizRotation)
+            {
+                TArray<UUserWidget*> Loaders;
+                UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Loaders, UICLoadingWidget::StaticClass(), false);
+                if (!Loaders.ContainsByPredicate([](const UUserWidget* Loader) {
+                    return Loader->IsVisible() && Loader->GetCachedGeometry().GetLocalSize().X > 1;
+                }))
+                    return false;
+                if (QuizLoadingFirst == 0)
+                {
+                    auto* Music = World->GetSubsystem<UICBGMSubsystem>();
+                    Music->Tick(1.f);
+                    Test->TestEqual(TEXT("Loading after the last answer is silent"), Music->GetCurrentMusicRow(), NAME_None);
+                    QuizLoadingFirst = FPlatformTime::Seconds();
+                    Capture(Client, TEXT("Loading_After_Quiz_01"));
+                }
+                else if (FPlatformTime::Seconds() - QuizLoadingFirst >= .28)
+                {
+                    bCapturedQuizRotation = true;
+                    Capture(Client, TEXT("Loading_After_Quiz_02"));
+                }
+                return false;
+            }
             if (Flow->Phase == EICGameFlowPhase::Failed)
             {
                 Test->AddError(Flow->LastError);
@@ -607,13 +705,13 @@ public:
                             Material->GetBaseMaterial()->GetFName() != TEXT("PPM_RiverUnderwaterSharpLine"));
             }
             auto* Music = World->GetSubsystem<UICBGMSubsystem>();
-            Music->Tick(1.f);
-            Test->TestEqual(TEXT("World music resumes from its area rules"), Music->GetCurrentMusicRow(),
+            Test->TestEqual(TEXT("World music starts at the completed reveal"), Music->GetCurrentMusicRow(),
                             Music->ResolveMusicRow(PC->GetPawn()->GetActorLocation(), PC->bInCombat));
             Test->TestTrue(TEXT("Finishing the story presents a painted loading screen before travel"),bSawStoryLoading);
             Test->TestTrue(TEXT("Loading cover remains after save while the character is prepared"),bSawCharacterPreparation);
             if (GetDefault<UICGameFlowSettings>()->bUseScenarioPrologue)
             {
+                Test->TestTrue(TEXT("Captured two frames of the loading screen after the last answer"), bCapturedQuizRotation);
                 Test->TestTrue(TEXT("Post-story loading remains visible long enough to read"),StoryLoadingLast-StoryLoadingFirst>=.8);
                 Test->TestTrue(TEXT("Animation is evaluated before the first world reveal"),bSawPreparedReveal);
             }
@@ -826,12 +924,16 @@ private:
     FAutomationTestBase* Test;
     TWeakObjectPtr<UGameInstance> GI;
     int32 Stage = 0;
+    int32 TitleHoverStep = 0;
+    int32 BrushCaptureIndex = 0;
     bool bSeededSaves = false;
     bool bConfiguredEmptyTitle = false;
     bool bPreparedHUDCapture = false;
     bool bSkipRun=false,bPartialSkip=false;
     bool bSawStoryLoading=false;
     bool bSawCharacterPreparation=false,bSawPreparedReveal=false;
+    bool bCapturedQuizRotation = false;
+    double QuizLoadingFirst = 0;
     double StoryLoadingFirst=0,StoryLoadingLast=0;
     double MovementStartedAt=0;
     TArray<uint8> ManualBytes;
@@ -1000,6 +1102,64 @@ bool FICFrontendQuitCheck::RunTest(const FString& Parameters)
     ADD_LATENT_AUTOMATION_COMMAND(FStartPIECommand(false));
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FICQuitCommand>(this));
     ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(.5f));
+    return true;
+}
+
+namespace
+{
+class FICStandaloneLoadingCommand : public IAutomationLatentCommand
+{
+public:
+    explicit FICStandaloneLoadingCommand(FAutomationTestBase* InTest) : Test(InTest) {}
+    ~FICStandaloneLoadingCommand() override
+    {
+        if (Playback.IsValid())
+            GetMoviePlayer()->OnMoviePlaybackStarted().Remove(Playback);
+    }
+
+    bool Update() override
+    {
+        auto* World = GEngine->GetCurrentPlayWorld();
+        auto* Controller = World ? World->GetFirstPlayerController() : nullptr;
+        if (bStarted)
+        {
+            if (World && FirstWorld.Get() != World && Controller)
+            {
+                Test->TestTrue(TEXT("MoviePlayer started its loading screen during OpenLevel"), bMoviePlayed);
+                return true;
+            }
+        }
+        else if (World && World->WorldType == EWorldType::Game && Controller && World->HasBegunPlay())
+        {
+            FirstWorld = World;
+            bStarted = true;
+            Playback = GetMoviePlayer()->OnMoviePlaybackStarted().AddLambda([this] { bMoviePlayed = true; });
+            World->GetGameInstance()->GetSubsystem<UICLoadingScreenSubsystem>()->Arm();
+            UGameplayStatics::OpenLevelBySoftObjectPtr(Controller, GetDefault<UICGameFlowSettings>()->TitleMap);
+        }
+        if (FPlatformTime::Seconds() - StartedAt < 30.0)
+            return false;
+        Test->AddError(TEXT("Standalone loading travel did not complete"));
+        return true;
+    }
+
+private:
+    FAutomationTestBase* Test;
+    TWeakObjectPtr<UWorld> FirstWorld;
+    FDelegateHandle Playback;
+    double StartedAt = FPlatformTime::Seconds();
+    bool bStarted = false;
+    bool bMoviePlayed = false;
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICStandaloneLoadingCheck, "IC.Frontend.StandaloneLoadingMovie",
+                                 EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FICStandaloneLoadingCheck::RunTest(const FString&)
+{
+    if (!TestTrue(TEXT("Standalone client enables MoviePlayer"), IsMoviePlayerEnabled()))
+        return false;
+    FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FICStandaloneLoadingCommand>(this));
     return true;
 }
 #endif

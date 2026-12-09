@@ -63,9 +63,8 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
     AICNPCBase* Actors[3] = {nullptr, nullptr, nullptr};
     if (TestNotNull(TEXT("Dialogue embeds the reusable hearts WBP"), Hearts))
     {
-        auto* Header = Cast<UHorizontalBox>(Dialogue->GetWidgetFromName(TEXT("SpeakerHeader")));
-        TestTrue(TEXT("Hearts sit immediately beside the NPC name"), Header && Header->GetChildrenCount() == 2
-            && Header->GetChildAt(0) == Dialogue->GetWidgetFromName(TEXT("SpeakerText")) && Header->GetChildAt(1) == Hearts);
+        auto* Affinity = Cast<UHorizontalBox>(Dialogue->GetWidgetFromName(TEXT("DialogueAffinity")));
+        TestTrue(TEXT("Hearts sit in the dialogue's affinity group"), Affinity && Affinity->GetChildAt(0) == Hearts);
         auto* Outline = LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/SampleUI/MorpheusGUI/textures/Icons/512/t_HeartOutline_512.t_HeartOutline_512"));
         auto* Filled = LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/SampleUI/MorpheusGUI/textures/Icons/512/t_Heart_512.t_Heart_512"));
         TestNotNull(TEXT("Requested outline texture exists"), Outline);
@@ -108,10 +107,12 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
         {
             FICNPCRow Row;
             Row.ID = IDs[Index]; Row.NameKey = NameKeys[Index]; Row.Type = EICNPCType::Resident;
+            Row.InitialAnchorID = TEXT("ANC_TEST_DIALOGUE");
             Table->AddRow(Row.ID, Row);
         }
         RecruitDefinition.Mesh.Reset(); RecruitDefinition.AnimationClass.Reset(); RecruitDefinition.AnimationProfile.Reset();
-        RecruitDefinition.InitialAnchorID = NAME_None; RecruitDefinition.ScheduleID = NAME_None; RecruitDefinition.ScheduleStateTree.Reset();
+        RecruitDefinition.InitialAnchorID = TEXT("ANC_TEST_DIALOGUE"); RecruitDefinition.ScheduleID = NAME_None; RecruitDefinition.ScheduleStateTree.Reset();
+        RecruitDefinition.SpawnAfterQuestID = NAME_None; RecruitDefinition.RoutineUnlockQuestID = NAME_None;
         RecruitDefinition.DialogueIDs.Reset(); RecruitDefinition.ServiceIDs.Reset();
         Table->AddRow(RecruitDefinition.ID, RecruitDefinition);
         Definitions->ConfigureCatalog(Catalog);
@@ -183,16 +184,6 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
         Check(100);
 
         auto* Entries = CastChecked<UVerticalBox>(Dialogue->GetWidgetFromName(TEXT("Entries")));
-        auto FinishGreeting = [&]()
-        {
-            for(int32 Step=0;Step<20;++Step)
-            {
-                auto* First=Cast<UICDialogueEntryWidget>(Entries->GetChildAt(0));
-                auto* Text=First?Cast<UTextBlock>(First->GetWidgetFromName(TEXT("EntryLabel"))):nullptr;
-                if(!Text||Text->GetText().ToString()==TEXT("동료 영입하기")||Text->GetText().ToString()==TEXT("동료 해제하기")||Text->GetText().ToString()==TEXT("퀘스트"))return;
-                TestTrue(TEXT("Enter advances NPC dialogue without a mouse"),Key(EKeys::Enter).IsEventHandled());
-            }
-        };
         auto IsRecruitFirst = [&]()
         {
             auto* Entry = Cast<UICDialogueEntryWidget>(Entries->GetChildAt(0));
@@ -209,15 +200,14 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
         TestTrue(TEXT("Begin recruitable NPC interaction"), Actors[2]->TryInteract(PC));
         PC->Menu = TEXT("Dialogue");
         Dialogue->OpenForNPC(Actors[2]);
-        TestFalse(TEXT("Conversation displays dialogue before interaction choices"),CastChecked<UTextBlock>(Dialogue->GetWidgetFromName(TEXT("DialogueText")))->GetText().IsEmpty());
-        FinishGreeting();
+        TestFalse(TEXT("The greeting remains visible with the interaction choices"),CastChecked<UTextBlock>(Dialogue->GetWidgetFromName(TEXT("DialogueText")))->GetText().IsEmpty());
+        TestEqual(TEXT("An ordinary conversation immediately shows gift and close"), Entries->GetChildrenCount(), 2);
         TestFalse(TEXT("Recruit button stays hidden at 299"), IsRecruitFirst());
         TestFalse(TEXT("Low affinity is rejected by the recruitment API"), Actors[2]->TryRecruit(PC));
         TestTrue(TEXT("Affinity reaches the recruitment threshold"), State->SetAffinity(Recruit.CharacterId, 300));
         TestTrue(TEXT("Recruit appears first immediately at 300"), IsRecruitFirst());
-        TestEqual(TEXT("Quest follows recruit"),CastChecked<UICDialogueEntryWidget>(Entries->GetChildAt(1))->GetEntryText().ToString(),FString(TEXT("퀘스트")));
-        TestEqual(TEXT("Gift follows quest"),CastChecked<UICDialogueEntryWidget>(Entries->GetChildAt(2))->GetEntryText().ToString(),FString(TEXT("선물하기")));
-        TestEqual(TEXT("End dialogue is last"),CastChecked<UICDialogueEntryWidget>(Entries->GetChildAt(3))->GetEntryText().ToString(),FString(TEXT("대화 끝내기")));
+        TestEqual(TEXT("Gift follows the available recruit action"),CastChecked<UICDialogueEntryWidget>(Entries->GetChildAt(1))->GetEntryText().ToString(),FString(TEXT("선물하기")));
+        TestEqual(TEXT("End dialogue is last"),CastChecked<UICDialogueEntryWidget>(Entries->GetChildAt(2))->GetEntryText().ToString(),FString(TEXT("대화종료")));
         auto EntryAt=[&](int32 Index){return CastChecked<UICDialogueEntryWidget>(Entries->GetChildAt(Index));};
         TestTrue(TEXT("New NPC choices automatically select the first entry"),EntryAt(0)->bSelected);
         const auto BeforeRepeat=CastChecked<UTextBlock>(Dialogue->GetWidgetFromName(TEXT("DialogueText")))->GetText();
@@ -229,16 +219,17 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
         auto* LegacyRules=NewObject<UDataTable>(PC);LegacyRules->RowStruct=FICDialoguePresentationRow::StaticStruct();FICDialoguePresentationRow Legacy;Legacy.bAllowPlayerMovement=true;LegacyRules->AddRow(TEXT("Default"),Legacy);PC->DialoguePresentationTable=LegacyRules;
         Key(EKeys::S);TestTrue(TEXT("S selects the next NPC choice even with W/S gameplay mappings"),EntryAt(1)->bSelected&&!EntryAt(0)->bSelected);
         Key(EKeys::W);TestTrue(TEXT("W selects the previous NPC choice"),EntryAt(0)->bSelected);
-        Key(EKeys::W);TestTrue(TEXT("W wraps to the last available NPC choice"),EntryAt(3)->bSelected);
+        Key(EKeys::W);TestTrue(TEXT("W wraps to the last available NPC choice"),EntryAt(2)->bSelected);
         Key(EKeys::S);TestTrue(TEXT("S wraps to the first available NPC choice"),EntryAt(0)->bSelected);
-        CastChecked<UButton>(EntryAt(2)->GetWidgetFromName(TEXT("EntryButton")))->SetIsEnabled(false);
-        Key(EKeys::S);Key(EKeys::S);TestTrue(TEXT("Keyboard navigation skips disabled NPC choices"),EntryAt(3)->bSelected);
-        Key(EKeys::W);TestTrue(TEXT("Reverse navigation also skips disabled choices"),EntryAt(1)->bSelected);
+        CastChecked<UButton>(EntryAt(1)->GetWidgetFromName(TEXT("EntryButton")))->SetIsEnabled(false);
+        Key(EKeys::S);TestTrue(TEXT("Keyboard navigation skips disabled NPC choices"),EntryAt(2)->bSelected);
+        Key(EKeys::W);TestTrue(TEXT("Reverse navigation also skips disabled choices"),EntryAt(0)->bSelected);
+        Key(EKeys::S);
         PC->DefaultMappingContext=OriginalContext;PC->MoveAction=OriginalMove;PC->DialoguePresentationTable=OriginalRules;
         Key(EKeys::Enter);
-        TestFalse(TEXT("Enter opens the selected quest screen"),CastChecked<UTextBlock>(Dialogue->GetWidgetFromName(TEXT("DialogueText")))->GetText().IsEmpty());
-        TestTrue(TEXT("The next NPC screen also has an automatic keyboard selection"),EntryAt(0)->bSelected);
-        Dialogue->OpenForNPC(Actors[2]);FinishGreeting();
+        TestTrue(TEXT("Enter closes the conversation from the selected end action"), PC->Menu.IsEmpty());
+        PC->Menu = TEXT("Dialogue");
+        Dialogue->OpenForNPC(Actors[2]);
         State->SetAffinity(Recruit.CharacterId, 299);
         TestFalse(TEXT("Recruit button disappears if affinity falls below 300"), IsRecruitFirst());
         TestFalse(TEXT("A stale recruitment request cannot bypass the threshold"), Actors[2]->TryRecruit(PC));
@@ -284,7 +275,6 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
         TestTrue(TEXT("A companion can interact through F again"), Actors[2]->TryInteract(PC));
         PC->Menu = TEXT("Dialogue");
         Dialogue->OpenForNPC(Actors[2]);
-        FinishGreeting();
         auto IsDismissFirst = [&]()
         {
             auto* Entry = Cast<UICDialogueEntryWidget>(Entries->GetChildAt(0));
@@ -309,7 +299,6 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
         TestTrue(TEXT("Dismissed NPC can interact again"), Actors[2]->TryInteract(PC));
         PC->Menu = TEXT("Dialogue");
         Dialogue->OpenForNPC(Actors[2]);
-        FinishGreeting();
         TestTrue(TEXT("Dismissed eligible NPC offers recruitment again"), IsRecruitFirst());
         ClickRecruit();
 

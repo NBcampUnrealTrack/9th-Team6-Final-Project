@@ -23,6 +23,7 @@ struct FICMinimapView
     FVector2D Forward{1, 0};
     double WidthCm = 16250.;
     TOptional<double> PlayerAngle;
+    TOptional<FVector2D> PortalDirection; // Unit direction in the camera-up minimap.
     TArray<FICMinimapMarker> Markers;
 
     FVector2D ProjectOffset(FVector2D WorldOffset) const;

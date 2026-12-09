@@ -10,6 +10,7 @@ class UBehaviorTree;
 class UNavigationQueryFilter;
 class AICCharacterBase;
 class AICNPCBase;
+class AICEnemyBase;
 
 /** Assign this Area Class to a NavLink that only player companions may traverse. */
 UCLASS()
@@ -35,6 +36,7 @@ public:
     AICAIController();
     virtual void Tick(float DeltaSeconds) override;
     virtual void OnUnPossess() override;
+    virtual FPathFollowingRequestResult MoveTo(const FAIMoveRequest& MoveRequest, FNavPathSharedPtr* OutPath = nullptr) override;
     bool StartExecution(UStateTree* Tree,UBehaviorTree* Behavior);
     virtual void StopExecution();
 
@@ -55,13 +57,16 @@ public:
     UFUNCTION(BlueprintPure,Category="IC|Party") AICCharacterBase* GetQueuedAttackTarget() const{return OrderedTarget.Get();}
     void SetMonsterBehaviorTarget(class AICCharacterBase* NewTarget) { Target = NewTarget; }
     void NotifyMonsterAttacked(AICCharacterBase* Attacker, bool bWithinDamageRange);
-    AICCharacterBase* SelectMonsterAggroTarget(AICCharacterBase* PreviousTarget);
+    /** FindMonsterTarget 위에 피격 기억·수색·경로 확인을 더한 몬스터 대상 선택. */
+    AICCharacterBase* SelectMonsterAggroTarget(AICCharacterBase* PreviousTarget, bool& bCanSeeTarget, bool bPlayersOnly = false);
     bool HasMonsterAggroMemory() const;
     bool ConsumeHitInvestigation(FVector& Destination);
     bool GetMonsterInvestigationGoal(FVector& Destination) const;
     double GetMonsterDetectionRangeCm() const;
     double GetMonsterPursuitRangeCm() const;
     FString GetMonsterAggroDebugText() const;
+    AICCharacterBase* FindMonsterTarget(AICEnemyBase& Enemy, AICCharacterBase* PreviousTarget,
+        bool& bCanSeeTarget, bool bPlayersOnly = false, double RangeOverrideCm = -1.0);
     double GetMonsterActionReadyAt() const { return NextMonsterActionAt; }
     void SetMonsterActionReadyAt(double PlaySecond) { NextMonsterActionAt = PlaySecond; }
 protected:
@@ -84,6 +89,8 @@ private:
     bool bPendingHitInvestigation=false,bHitInvestigationMemory=false;
     bool bCachedAggroPathAvailable=false;
     FString MonsterAggroDebugText;
+    TWeakObjectPtr<AICCharacterBase> LastSeenMonsterTarget;
+    double LastMonsterSightAt = -1.0;
     bool bRegrouping=false,bDirectFollowing=false;
     double LastFollowProgressAt=-1,LastFollowRequestAt=-1;
     FVector LastFollowProgressPosition=FVector::ZeroVector,LastFollowRequestGoal=FVector::ZeroVector;

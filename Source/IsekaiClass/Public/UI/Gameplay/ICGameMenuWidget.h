@@ -22,6 +22,7 @@ public:
     UPROPERTY(BlueprintAssignable, Category="Menu") FICMenuActionRequested OnSaveRequested;
     UPROPERTY(BlueprintAssignable, Category="Menu") FICMenuActionRequested OnLoadRequested;
     UPROPERTY(BlueprintAssignable, Category="Menu") FICMenuActionRequested OnGameSettingsRequested;
+    UPROPERTY(BlueprintAssignable, Category="Menu") FICMenuActionRequested OnReturnToTitleRequested;
     UPROPERTY(BlueprintAssignable, Category="Menu") FICMenuActionRequested OnQuitRequested;
     static const TArray<FName>& Tabs();
 protected:
@@ -48,5 +49,6 @@ private:
     UFUNCTION() void Save();
     UFUNCTION() void Load();
     UFUNCTION() void GameSettings();
+    UFUNCTION() void ReturnToTitle();
     UFUNCTION() void Quit();
 };

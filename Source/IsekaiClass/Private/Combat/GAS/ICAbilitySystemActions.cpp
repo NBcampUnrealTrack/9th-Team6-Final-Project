@@ -195,15 +195,16 @@ FICCombatResult UICAbilitySystemComponent::RequestAction(FName Action,FName Skil
                         { TargetActor = Member; break; }
         }
     }
-    if(!ValidateAction(Result.Reason))return Result;
+    if(!ValidateAction(Result))return Result;
     if(Action==TEXT("BlockStart")){SetGuarding(true);Result.bSuccess=true;return Result;}
     SetGuarding(false);
     const FGameplayAbilitySpecHandle RequestedHandle = Action==TEXT("Skill") ? GetOrGrantSkillAbility(Skill) : AbilityHandle;
     if(!RequestedHandle.IsValid()||!TryActivateAbility(RequestedHandle)){Result.Reason=ICText::Get(TEXT("Native_7c1aea592b68")).ToString();return Result;}
     Result.bSuccess=CurrentID.IsValid();Result.ActionID=CurrentID;if(!Result.bSuccess)Result.Reason=ICText::Get(TEXT("Native_4ff6bb504671")).ToString();return Result;
 }
-bool UICAbilitySystemComponent::ValidateAction(FString& Reason) const
+bool UICAbilitySystemComponent::ValidateAction(FICCombatResult& Result) const
 {
+    FString& Reason = Result.Reason;
     IC_TRACE_FUNCTION();Reason.Empty();if(!IsAlive()||!GetAvatarActor()){Reason=ICText::Get(TEXT("Native_bbbc8695b0b0")).ToString();return false;}
     if((RequestedAction==TEXT("Dodge")||RequestedAction==TEXT("Dash"))&&GetMovementCooldownRemaining()>0){Reason=ICText::Get(TEXT("Native_1d8c24e7202d")).ToString();return false;}
     if(RequestedAction==TEXT("BlockStart")||RequestedAction==TEXT("Dodge")||RequestedAction==TEXT("Dash"))return true;
@@ -251,18 +252,29 @@ bool UICAbilitySystemComponent::ValidateAction(FString& Reason) const
     const bool NeedWeapon=RequestedAction==TEXT("Attack")||(RequestedAction==TEXT("Skill")&&Skill.bRequiresEquippedWeapon);
     if(NeedWeapon&&Primary)
     {
-        if(GetEquippedWeaponFamily()==EICWeaponFamily::None){Reason=ICText::Get(TEXT("Native_ea2dc7f92393")).ToString();return false;}
-        const auto Items=Runtime.Kind==EICCharacterKind::Player&&GetOwner()->FindComponentByClass<UICInventoryComponent>()?GetOwner()->FindComponentByClass<UICInventoryComponent>()->GetSnapshot().Equipment:Runtime.Equipment;
-        bool Found=false;for(const auto& Item:Items)
-        {const auto* I=D->Find<FICItemRow>(Item.ItemID,R);const auto* E=I?D->Find<FICEquipmentRow>(I->EquipmentID,R):nullptr;
-         if(E&&E->Slot==EPlayerEquipSlot::Weapon&&(RequestedAction!=TEXT("Skill")||Skill.RequiredWeaponFamily==EICWeaponFamily::None||E->WeaponFamily==Skill.RequiredWeaponFamily))Found=true;}
-        if(!Found){Reason=ICText::Get(TEXT("Native_ea2dc7f92393")).ToString();return false;}
+        if (GetEquippedWeaponFamily() != EICWeaponFamily::None)
+        {
+            const auto* Inventory = Runtime.Kind == EICCharacterKind::Player
+                ? GetOwner()->FindComponentByClass<UICInventoryComponent>() : nullptr;
+            const auto Items = Inventory ? Inventory->GetSnapshot().Equipment : Runtime.Equipment;
+            for (const auto& Item : Items)
+            {
+                const auto* Definition = D->Find<FICItemRow>(Item.ItemID, R);
+                const auto* Equipment = Definition ? D->Find<FICEquipmentRow>(Definition->EquipmentID, R) : nullptr;
+                if (Equipment && Equipment->Slot == EPlayerEquipSlot::Weapon
+                    && (RequestedAction != TEXT("Skill") || Skill.RequiredWeaponFamily == EICWeaponFamily::None
+                        || Equipment->WeaponFamily == Skill.RequiredWeaponFamily)) return true;
+            }
+        }
+        Reason = ICText::Get(TEXT("Native_ea2dc7f92393")).ToString();
+        Result.bSuppressFailureNotice = true;
+        return false;
     }
     return true;
 }
 bool UICAbilitySystemComponent::BeginRequestedAction(UICGameplayAbility* Ability)
 {
-    IC_TRACE_FUNCTION();FString Reason;if(!ValidateAction(Reason))return false;FICDefinitionResult R;
+    IC_TRACE_FUNCTION();FICCombatResult Validation;if(!ValidateAction(Validation))return false;FICDefinitionResult R;
     if (RequestedAction==TEXT("Skill"))
     {
         const auto* SkillAbility = Cast<UICSkillGameplayAbility>(Ability);
@@ -461,7 +473,7 @@ bool UICAbilitySystemComponent::CommitFirstEffect()
 {
     IC_TRACE_FUNCTION();if(bCommitted)return true;
     if(RequestedAction==TEXT("Skill")&&Skill.bUseDataTableTiming&&PlaySecond()+UE_SMALL_NUMBER<StartedAt+Skill.FirstEffectOffsetPlaySeconds)return false;
-    FString Reason;if(!ValidateAction(Reason))return false;
+    FICCombatResult Validation;if(!ValidateAction(Validation))return false;
     if(RequestedAction==TEXT("Skill"))
     {if(Skill.MPCost>0&&!ChangeResource(TEXT("MP"),-Skill.MPCost))return false;ApplySkillCooldown(Skill,Skill.CooldownPlaySeconds);}
     if(auto* C=Cast<AICCharacterBase>(GetAvatarActor());C&&TargetActor.IsValid()&&C->IsHostileTo(TargetActor.Get()))
@@ -587,7 +599,7 @@ void UICAbilitySystemComponent::AdvanceAction(double Now)
     {
         if(RequestedAction==TEXT("Attack")&&Primary&&AttackCancelEnd>AttackCancelStart)
         {const double Elapsed=(Now-StartedAt)*FMath::Max(.01,Stat(EICStat::AttackSpeed));bCancelWindow=Elapsed>=AttackCancelStart&&Elapsed<=AttackCancelEnd;}
-        if(RequestedAction==TEXT("Skill")&&!bCommitted){FString Failure;if(!ValidateAction(Failure)){CancelAction();return;}}
+        if(RequestedAction==TEXT("Skill")&&!bCommitted){FICCombatResult Validation;if(!ValidateAction(Validation)){CancelAction();return;}}
         if(RequestedAction==TEXT("Skill")&&!bCommitted&&Skill.CancelRules.bCancelOnUserMovement&&FVector::DistSquared(StartLocation,C->GetActorLocation())>25){CancelAction();return;}
         if(RequestedAction==TEXT("Skill")&&!bCommitted&&Now>=StartedAt+Skill.FirstEffectOffsetPlaySeconds&&Skill.FirstEffectEvent==EICFirstEffectEvent::EffectCommit)
             if(!CommitFirstEffect()){CancelAction();return;}

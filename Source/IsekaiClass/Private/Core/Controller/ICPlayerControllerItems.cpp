@@ -139,7 +139,7 @@ void AICPlayerController::ConfirmTarget(FName Target)
         if(!ASC){CancelTarget();return;}
         const auto Result=ASC->RequestSkillByID(PendingSkill,Target);
         if(Result.bSuccess){CancelTarget();ShowLocalized(ICText::Get(TEXT("Native_a74488bc1a14")));}
-        else Show(Result.Reason);
+        else if(Result.ShouldShowFailureNotice())Show(Result.Reason);
         return;
     }
     if(PendingItem.IsNone())return;FText Reason;
@@ -272,15 +272,22 @@ float AICPlayerController::ConsumeProductionSP(float Amount)
 
 bool AICPlayerController::Sleep()
 {
+    const auto* Definitions = GetInventory() ? GetInventory()->GetDefinitions() : nullptr;
+    FICDefinitionResult Lookup;
+    const auto* Rules = Definitions ? Definitions->Find<FICTimeSettingsRow>(TEXT("CFG_TIME_001"), Lookup) : nullptr;
+    return SleepForGameMinutes(Rules ? FMath::Max(1, Rules->MinimumSleepGameMinutes) : 120);
+}
+
+bool AICPlayerController::SleepForGameMinutes(int32 Minutes)
+{
     IC_TRACE_FUNCTION();
     const auto* SleepingPlayer=Cast<AICPlayerCharacter>(GetPawn());
     const bool OwnSleep=SleepingPlayer&&SleepingPlayer->LifeActions&&SleepingPlayer->LifeActions->IsSleeping();
     if(!bCreated||bDead||bInCombat||bInDialogue||(bInEvent&&!OwnSleep)||bItemTransactionInProgress){ShowLocalized(ICText::Get(TEXT("Native_6a365287176f")));return false;}
     CombatCacheChanged();
     auto* State=GetWorldState();auto* Definitions=GetInventory()?GetInventory()->GetDefinitions():nullptr;
-    if(!State||!Definitions||!State->FlushParticipants())return false;
-    FICDefinitionResult Lookup;const auto* Rules=Definitions->Find<FICTimeSettingsRow>(TEXT("CFG_TIME_001"),Lookup);
-    const int32 Minutes=FMath::Max(Rules?Rules->MinimumSleepGameMinutes:120,Survival.CalculateSleepMinutes(Rules?Rules->SleepRecoveryPerGameMinute:SleepSPRecoveryPerGameMinute));
+    auto* Time = GetTime();
+    if(Minutes<=0||!Time||!State||!Definitions||!State->FlushParticipants())return false;
     const bool WasExhausted=Survival.IsExhausted();
     auto Next=State->ExportState();
     for(auto& Pair:Next.Characters)
@@ -298,7 +305,7 @@ bool AICPlayerController::Sleep()
     if(auto* C=Cast<AICPlayerCharacter>(GetPawn()))if(auto* ASC=C->GetICAbilitySystem())ASC->CancelAction();
     CombatCacheChanged();bLastExhausted=false;
     if(WasExhausted)OnExhaustionChanged.Broadcast(false);
-    if(auto* Time=GetTime())Time->JumpGameMinutes(Minutes);
+    Time->JumpGameMinutes(Minutes);
     UE_LOG(LogICCore, Log, TEXT("[Player.Sleep] GameMinutes=%d HP=%.2f MP=%.2f SP=%.2f"),Minutes,Survival.HP,Survival.MP,Survival.SP);
     OnSleepRequested.Broadcast(Minutes);FlushWorldState();bDirty=true;
     if (!OwnSleep)

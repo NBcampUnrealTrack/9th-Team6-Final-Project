@@ -219,10 +219,35 @@ void AICNPCBase::HandleTimeJumped(double FromGameMinute, double ToGameMinute)
     UE_LOG(LogICWorldState, Verbose, TEXT("[NPC.TimeJumpRelocated] NPC=%s Anchor=%s From=%.2f To=%.2f"),
         *CharacterID.ToString(), *Current.DestinationAnchorID.ToString(), FromGameMinute, ToGameMinute);
 }
+void AICNPCBase::UpdatePartyCollision(bool bCompanion)
+{
+    if (bPartyPassThrough == bCompanion) return;
+
+    auto& Capsule = *GetCapsuleComponent();
+    auto& CharacterMesh = *GetMesh();
+    auto& Movement = *GetCharacterMovement();
+    if (bCompanion)
+    {
+        RegularCapsuleResponses = Capsule.GetCollisionResponseToChannels();
+        RegularMeshResponses = CharacterMesh.GetCollisionResponseToChannels();
+        bRegularAvoidanceEnabled = Movement.bUseRVOAvoidance;
+    }
+
+    // Keep the floor, walls and projectile hit queries active for companions.
+    for (const auto Channel : {ECC_Pawn, ECC_GameTraceChannel1, ECC_Visibility})
+    {
+        Capsule.SetCollisionResponseToChannel(Channel, bCompanion ? ECR_Ignore : RegularCapsuleResponses.GetResponse(Channel));
+        CharacterMesh.SetCollisionResponseToChannel(Channel, bCompanion ? ECR_Ignore : RegularMeshResponses.GetResponse(Channel));
+    }
+    Movement.SetAvoidanceEnabled(!bCompanion && bRegularAvoidanceEnabled);
+    bPartyPassThrough = bCompanion;
+}
+
 void AICNPCBase::RefreshExecution()
 {
     IC_TRACE_FUNCTION();if(!bInitialized||!WorldState())return;const auto S=WorldState()->GetSnapshot(CharacterID);
     bLastRoutineUnlocked = IsRoutineUnlocked();
+    UpdatePartyCollision(S.Mode == EICCharacterMode::Companion && S.PartySlot >= 0);
     UpdateMovementSpeed();
     if(S.IsDowned()){if(auto* AI=Cast<AICAIController>(GetController()))AI->StopExecution();return;}
     GetWorldTimerManager().ClearTimer(DefeatTimer);SetActorEnableCollision(true);
@@ -279,11 +304,22 @@ bool AICNPCBase::TryInteract(AICPlayerController* Requester)
     const FName ServiceID=Services.Num()>0?Services[0]:NAME_None;
     bInteracting=true;
     if (LifeObjectUser) LifeObjectUser->SetDialoguePaused(true);
-    const bool bKeepSlotFacing = LifeObjectUser && LifeObjectUser->IsUsing();
-    if(auto* AI=Cast<AICAIController>(GetController()))AI->SetInteractionHold(true,bKeepSlotFacing ? nullptr : Requester->GetPawn());
+    if (LifeObjectUser && LifeObjectUser->IsUsing()) DialogueSlotRotation = GetActorRotation();
+    if(auto* AI=Cast<AICAIController>(GetController()))AI->SetInteractionHold(true,Requester->GetPawn());
+    GetCharacterMovement()->StopMovementImmediately();
+    FaceDialoguePlayer(Requester->GetPawn());
     UE_LOG(LogICInteraction,Log,TEXT("[NPC.Interact] NPC=%s Service=%s"),*CharacterID.ToString(),*ServiceID.ToString());
     OnInteractionStarted.Broadcast(this,Requester,ServiceID);
     return true;
+}
+void AICNPCBase::FaceDialoguePlayer(const AActor* Player)
+{
+    if (!bInteracting || !IsValid(Player)) return;
+    const FVector TowardPlayer = (Player->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+    if (TowardPlayer.IsNearlyZero()) return;
+    const FRotator Facing = TowardPlayer.Rotation();
+    if (auto* AI = Cast<AICAIController>(GetController())) AI->SetControlRotation(Facing);
+    if (!GetActorRotation().Equals(Facing, .1f)) SetActorRotation(Facing);
 }
 void AICNPCBase::EndInteraction()
 {
@@ -295,6 +331,12 @@ void AICNPCBase::EndInteraction()
     }
     if(!bInteracting)return;
     bInteracting=false;
+    if (DialogueSlotRotation.IsSet() && LifeObjectUser && LifeObjectUser->IsUsing())
+    {
+        SetActorRotation(DialogueSlotRotation.GetValue());
+        if (auto* AI = Cast<AICAIController>(GetController())) AI->SetControlRotation(DialogueSlotRotation.GetValue());
+    }
+    DialogueSlotRotation.Reset();
     if (LifeObjectUser) LifeObjectUser->SetDialoguePaused(false);
     if(auto* AI=Cast<AICAIController>(GetController())) AI->SetInteractionHold(false,nullptr);
     UE_LOG(LogICInteraction,Log,TEXT("[NPC.InteractEnd] NPC=%s"),*CharacterID.ToString());
