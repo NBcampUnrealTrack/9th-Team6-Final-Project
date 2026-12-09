@@ -26,6 +26,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/GameInstance.h"
 #include "Debug/ICLog.h"
+#include "Debug/ICMonsterTestGameMode.h"
 #include "Enemy/Character/ICEnemyBase.h"
 #include "Settings/ICGameUserSettings.h"
 #include "Camera/CameraComponent.h"
@@ -677,6 +678,18 @@ bool UICAbilitySystemComponent::EmitHit(int32 Index,bool ContinueTrace)
             }
         }
     }
+    if (!ContinueTrace && RequestedAction == TEXT("Attack") && GetWorld()->GetAuthGameMode<AICMonsterTestGameMode>())
+    {
+        for (TActorIterator<AICEnemyBase> It(GetWorld()); It; ++It)
+        {
+            const FVector Delta = It->GetActorLocation() - C->GetActorLocation();
+            const double Reach = C->EquippedWeaponActor ? C->EquippedWeaponActor->GetMeleeReachCm() : Hit->RadiusCm;
+            UE_LOG(LogICCore, Log, TEXT("[MonsterTest.Attack] Shape=%d Target=%s Distance=%.1f DeltaZ=%.1f Reach=%.1f Facing=%.3f Angle=%.1f Hostile=%d Alive=%d"),
+                static_cast<int32>(Hit->Shape), *GetNameSafe(*It), Delta.Size(), Delta.Z, Reach,
+                FVector::DotProduct(Delta.GetSafeNormal(), C->GetActorForwardVector()), Hit->ConeAngleDegrees,
+                C->IsHostileTo(*It), It->GetICAbilitySystem() && It->GetICAbilitySystem()->IsAlive());
+        }
+    }
     if(Hit->Shape==EICHitShape::Projectile)
     {
         if(!CommitFirstEffect())return false;UClass* Type=Hit->ProjectileClass.IsNull()?AICProjectile::StaticClass():Hit->ProjectileClass.LoadSynchronous();if(!Type||!Type->IsChildOf(AICProjectile::StaticClass()))return false;
@@ -816,7 +829,10 @@ bool UICAbilitySystemComponent::EmitHit(int32 Index,bool ContinueTrace)
         FHitResult Wall;FCollisionQueryParams Q;Q.AddIgnoredActor(C);Q.AddIgnoredActor(Target);
         if(!bGroupSupport&&Hit->bStopAtWorldCollision&&GetWorld()->LineTraceSingleByChannel(Wall,C->GetActorLocation(),Target->GetActorLocation(),ECC_Visibility,Q))continue;
         if(!CommitFirstEffect())return false;HitReceipts.Add(Receipt);
-        if (ExecuteEffect(*Effect,Target->GetICAbilitySystem()))
+        const bool bEffectApplied = ExecuteEffect(*Effect,Target->GetICAbilitySystem());
+        if (GetWorld()->GetAuthGameMode<AICMonsterTestGameMode>())
+            UE_LOG(LogICCore, Log, TEXT("[MonsterTest.Effect] Attacker=%s Target=%s Applied=%d"), *GetNameSafe(C), *GetNameSafe(Target), bEffectApplied);
+        if (bEffectApplied)
         {
             FICCombatPresentation Presentation = Skill.Presentation;
             if(!Effect->Presentation.Visuals.IsNull())Presentation.Visuals=Effect->Presentation.Visuals;

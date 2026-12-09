@@ -9,6 +9,8 @@
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
+#include "Debug/ICMonsterTestGameMode.h"
+#include "Engine/World.h"
 #include "World/ICAtlasCatalog.h"
 
 bool AICPlayerController::CanSubmitCreation() const
@@ -189,6 +191,13 @@ void AICPlayerController::CreatePlayer()
     }
 
     Saves->SetAutoSaveSuspended(true);
+    if (GetWorld() && GetWorld()->GetAuthGameMode<AICMonsterTestGameMode>())
+    {
+        bInitialSavePending = false;
+        RestoreFromWorldState_Implementation(State->ExportState());
+        GetGameInstance()->GetSubsystem<UICGameFlowSubsystem>()->CompleteNewGame();
+        return;
+    }
     SyncSaveSafety();
     ShowLocalized(ICText::Get(TEXT("Native_b081bff2bbb6")));
     if (!Saves->SaveSlot(0))

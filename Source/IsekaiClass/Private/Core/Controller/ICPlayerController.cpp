@@ -20,6 +20,7 @@
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Core/ICGameState.h"
 #include "Core/ICGameMode.h"
+#include "Debug/ICMonsterTestGameMode.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Life/Crafting/ICCraftingComponent.h"
 #include "Inventory/Actors/ICDroppedItem.h"
@@ -225,7 +226,13 @@ void AICPlayerController::TryInitializeGameplay()
     {
         Flow->BeginQuestions();
         SetMenu(TEXT("Create"));
-        ShowLocalized(ICText::Get(TEXT("Native_7d16f1b3de57")));
+        if (GetWorld()->GetAuthGameMode<AICMonsterTestGameMode>())
+        {
+            Job = 1; // Archer: use the normal starting bow and skill.
+            DebugCreatePlayer();
+        }
+        else
+            ShowLocalized(ICText::Get(TEXT("Native_7d16f1b3de57")));
     }
 #if !UE_BUILD_SHIPPING
     EnableCheats();

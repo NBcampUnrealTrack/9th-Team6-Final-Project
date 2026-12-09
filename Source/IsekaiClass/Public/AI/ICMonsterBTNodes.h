@@ -32,6 +32,9 @@ public:
 
     UPROPERTY(EditAnywhere, Category = "Wander", meta = (ClampMin = "0.0"))
     float WanderRadius = 800.0f;
+
+    UPROPERTY(EditAnywhere, Category = "Wander", meta = (ClampMin = "0.0", Units = "cm"))
+    float WanderRadiusVariationCm = 300.0f;
 };
 
 UCLASS()
@@ -59,6 +62,7 @@ class ISEKAICLASS_API UBTTask_ICMonsterFinishInvestigation : public UBTTaskNode
 public:
     UBTTask_ICMonsterFinishInvestigation();
     virtual EBTNodeResult::Type ExecuteTask(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory) override;
+    virtual void TickTask(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, float DeltaSeconds) override;
 };
 
 UCLASS()

@@ -122,6 +122,12 @@ struct ISEKAICLASS_API FICMonsterRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="AI", meta=(ClampMin="0")) double DetectionRangeCm = 0.0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="AI", meta=(ClampMin="0", Units="cm")) double ChaseLimitCm = 2000.0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="AI", meta=(ClampMin="0", Units="cm")) double InvestigationAdvanceDistanceCm = 400.0;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="AI|Hit Response", meta=(ClampMin="0", Units="cm")) double MaximumHitDistanceCm = 0.0;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="AI|Hit Response", meta=(ClampMin="0", Units="cm")) double HitChaseDistanceCm = 0.0;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="AI|Hit Response", meta=(ClampMin="0", Units="s")) double HitAggroMemorySeconds = 8.0;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="AI|Hit Response", meta=(ClampMin="1")) double HitAggroRangeMultiplier = 2.0;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="AI|Hit Response", meta=(ClampMin="0")) double HitAggroRangeDecayFractionPerSecond = 0.1;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="AI|Hit Response") bool bAggroRequireReachablePath = true;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="AI", meta=(ClampMin="0", ClampMax="360")) double SightAngleDegrees = 0.0;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="AI") bool bRequiresLineOfSight = true;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="AI", meta=(ClampMin="0")) double AttackRangeCm = 0.0;
@@ -160,4 +166,8 @@ struct ISEKAICLASS_API FICMonsterRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Pet") TArray<FICStatModifier> PetBuffs;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Pet") FName BreedingCropItemID;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TSoftObjectPtr<USoundBase> BattleBGM;
+
+    double GetMaximumHitDistanceCm() const { return MaximumHitDistanceCm > 0.0 ? MaximumHitDistanceCm : ChaseLimitCm; }
+    double GetHitChaseDistanceCm() const { return HitChaseDistanceCm > 0.0 ? HitChaseDistanceCm : DetectionRangeCm; }
+    double GetNormalDetectionRangeCm() const { return DetectionRangeCm; }
 };
