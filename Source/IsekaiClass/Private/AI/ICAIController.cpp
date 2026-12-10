@@ -254,6 +254,22 @@ AICCharacterBase* AICAIController::SelectMonsterAggroTarget(AICCharacterBase* Pr
         AggroLastSeenLocation = HitInvestigationDestination;
     };
 
+    // 0) 세미보스(지역 보스)는 플레이어를 우선 노린다.
+    //    감지 거리 안에 보이는(또는 시야 유예 중인) 플레이어가 있고 길이 닿으면 동료·펫보다 먼저 고른다.
+    //    플레이어가 없거나 길이 막혀 있으면 아래 기존 규칙(피격 기억 → 가까운 대상)으로 넘어간다.
+    if (Definition.Kind == EICMonsterKind::RegionalBoss)
+    {
+        bool bSeenPlayer = false;
+        const double PlayerRangeCm = FMath::Max(GetMonsterDetectionRangeCm(),
+            bMemoryActive ? Definition.GetMaximumHitDistanceCm() : 0.0);
+        if (AICCharacterBase* Player = FindMonsterTarget(*Enemy, PreviousTarget, bSeenPlayer, true, PlayerRangeCm);
+            Player && HasReachablePath(Player))
+        {
+            bCanSeeTarget = bSeenPlayer;
+            return Acquire(Player);
+        }
+    }
+
     // 1) 피격 기억: 때린 상대는 평소 감지 거리 밖·시야각 밖이어도 피격 허용 거리 안이면 계속 노린다.
     if (AICCharacterBase* HitTarget = HitAggroTarget.Get(); bMemoryActive && HitTarget)
     {

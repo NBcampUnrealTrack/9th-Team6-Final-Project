@@ -45,6 +45,8 @@ public:
     UPROPERTY(EditDefaultsOnly, Category="IC|Monster|Telegraph") TSoftObjectPtr<class UMaterialInterface> TelegraphMaterial;
     /** 부채꼴 범위 표시(IC_ConeHalfAngle 파라미터). 없으면 부채꼴 기술은 표시 없이 나간다. */
     UPROPERTY(EditDefaultsOnly, Category="IC|Monster|Telegraph") TSoftObjectPtr<class UMaterialInterface> TelegraphConeMaterial;
+    /** 직사각형 범위 표시(돌진 경로). 이동 효과가 있는 스킬에 쓴다. 없으면 돌진은 원형 표시로 나간다. */
+    UPROPERTY(EditDefaultsOnly, Category="IC|Monster|Telegraph") TSoftObjectPtr<class UMaterialInterface> TelegraphRectMaterial;
     UPROPERTY(VisibleAnywhere, Category="IC|Monster|Telegraph") TObjectPtr<class UDecalComponent> TelegraphDecal;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|Monster|Patterns") bool bUseAttackPatterns = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|Monster|Patterns", meta=(RowType="/Script/IsekaiClass.ICMonsterPatternProfileRow")) FDataTableRowHandle PatternProfile;
@@ -75,6 +77,10 @@ private:
     float TelegraphRadiusCm = 0;
     /** 0이면 원형, 0보다 크면 부채꼴(반각, 도). */
     float TelegraphConeHalfAngle = 0;
+    /** 0보다 크면 직사각형(보스 앞쪽으로 길이 x 반폭). */
+    float TelegraphRectLengthCm = 0;
+    float TelegraphRectHalfWidthCm = 0;
+    UPROPERTY(Transient) TObjectPtr<class UMaterialInterface> TelegraphRectLoaded;
     UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> TelegraphConeInstance;
     UPROPERTY(Transient) TObjectPtr<class UMaterialInterface> TelegraphCircleMaterial;
     TMap<int32,double> ReadyAt;

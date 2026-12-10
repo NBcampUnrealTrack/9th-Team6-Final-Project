@@ -40,7 +40,9 @@ void UICAnimNotifySkillPresentation::Notify(USkeletalMeshComponent* Mesh, UAnimS
         UWorld* World = Mesh->GetWorld();
         FActorSpawnParameters Params;
         Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-        if (AActor* Path = World->SpawnActor<AActor>(PathClass, Position, Facing, Params))
+        const TArray<float> YawOffsets = Beat.PathYawOffsets.IsEmpty() ? TArray<float>{0.f} : Beat.PathYawOffsets;
+        for (const float YawOffset : YawOffsets)
+        if (AActor* Path = World->SpawnActor<AActor>(PathClass, Position, Facing + FRotator(0, YawOffset, 0), Params))
         {
             Path->SetLifeSpan(Beat.PathLifetimeSeconds);
             TWeakObjectPtr<AActor> WeakPath(Path);
@@ -48,7 +50,8 @@ void UICAnimNotifySkillPresentation::Notify(USkeletalMeshComponent* Mesh, UAnimS
             const FName Socket = Beat.Socket;
             const FVector Offset = Beat.Offset;
             const float Maximum = FMath::Max(1.f, Beat.PathMaximumDistance);
-            FVector End = Actor ? Actor->GetActorLocation()+Facing.Vector()*Maximum : Position+Facing.Vector()*Maximum;
+            const FVector Aim = (Facing + FRotator(0, YawOffset, 0)).Vector();
+            FVector End = Actor ? Actor->GetActorLocation()+Aim*Maximum : Position+Aim*Maximum;
             if (const auto* Caster=Cast<AICCharacterBase>(Actor))
                 if (const auto* ASC=Caster->GetICAbilitySystem())
                     if (const auto* Target=ASC->GetActionTarget(); Target && Caster->IsHostileTo(Target))
