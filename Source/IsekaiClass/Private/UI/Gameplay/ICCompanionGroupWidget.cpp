@@ -49,7 +49,7 @@ void UICCompanionGroupWidget::CharacterChanged(FName CharacterID)
 
 void UICCompanionGroupWidget::RefreshCompanions()
 {
-    if (bRefreshing) return;
+    if (IsDesignTime() || bRefreshing) return;
     TGuardValue<bool> Guard(bRefreshing, true);
     auto* GI = GetGameInstance();
     auto* State = GI ? GI->GetSubsystem<UICWorldStateSubsystem>() : nullptr;

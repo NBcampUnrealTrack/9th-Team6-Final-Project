@@ -11,9 +11,12 @@ class UICDialogueEntryWidget;
 class UStringTable;
 class UTextBlock;
 class UVerticalBox;
-class UICAffinityHeartsWidget;
+class UImage;
+class UProgressBar;
+class UMaterialInstanceDynamic;
 class UICWorldStateSubsystem;
 class UICNPCGiftWidget;
+class UICNPCVillagePaymentWidget;
 class UICFacialAnimationComponent;
 class ULevelSequencePlayer;
 class ALevelSequenceActor;
@@ -42,7 +45,13 @@ private:
     TObjectPtr<UTextBlock> SpeakerText;
 
     UPROPERTY(meta=(BindWidgetOptional))
-    TObjectPtr<UICAffinityHeartsWidget> AffinityHearts;
+    TObjectPtr<UProgressBar> AffinityBar;
+
+    UPROPERTY(meta=(BindWidgetOptional))
+    TObjectPtr<UImage> DialogueBloom;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> DialogueBloomMaterial;
 
     UPROPERTY(Transient)
     TObjectPtr<UICWorldStateSubsystem> BoundState;
@@ -89,10 +98,12 @@ private:
     bool bDismissEntryShown = false;
     bool bUpdatingOptions = false;
     bool bEntryFocusPending = false;
+    float BloomElapsed = 0.f;
     TWeakObjectPtr<UICDialogueEntryWidget> SelectedEntry;
     TArray<TWeakObjectPtr<UICFacialAnimationComponent>> DialogueFaces;
     FTSTicker::FDelegateHandle DialogueFaceTicker;
     UPROPERTY(Transient) TObjectPtr<UICNPCGiftWidget> GiftPicker;
+    UPROPERTY(Transient) TObjectPtr<UICNPCVillagePaymentWidget> VillagePaymentPopup;
     UPROPERTY(Transient) TObjectPtr<ULevelSequencePlayer> CinematicPlayer;
     UPROPERTY(Transient) TObjectPtr<ALevelSequenceActor> CinematicActor;
     FName PendingCinematicDialogueID;
@@ -113,7 +124,10 @@ private:
     void ResetDialogue();
     bool TryShowNode(FName DialogueID, FName NodeID = NAME_None);
     void ShowGiftPicker();
+    void ShowVillagePayment(bool bRepayLoan);
+    void SetInteractionPopupBackdrop(bool bActive);
     UFUNCTION() void GiftPickerClosed(const FText& Message);
+    UFUNCTION() void VillagePaymentClosed(const FText& Message);
     void ShowQuestList();
     TArray<TPair<FName, FText>> GetQuestEntries() const;
     void ShowQuest(FName QuestID);
@@ -121,7 +135,7 @@ private:
     void AddEntry(FName EntryID, const FText& Label, bool IsEnabled = true);
     void PositionEntries(bool bBottomAction);
     void ClearEntries();
-    void SelectEntry(UICDialogueEntryWidget* Entry, bool RequestFocus = true);
+    void SelectEntry(UICDialogueEntryWidget* Entry, bool RequestFocus = true, bool bUserNavigated = false);
     void MoveSelection(int32 Direction);
     void CloseDialogue();
     void CompleteDialogue(bool IsTerminalChoice = false);

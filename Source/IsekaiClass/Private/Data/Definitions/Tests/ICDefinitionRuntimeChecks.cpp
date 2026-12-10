@@ -226,6 +226,18 @@ bool FICRealDefinitionAssetsCheck::RunTest(const FString& Parameters)
         TestEqual(TEXT("Localized name key preserved"),TextKey,FString(TEXT("ITM_CONS_001.NAME")));
     }
     FICNewGameRow Rules;TestTrue(TEXT("Actual new-game definition resolves"),Service->GetNewGame(TEXT("CFG_NEWGAME_001"),Rules).bSuccess);
+    const FName StarterTea(TEXT("ITM_PLAN_PROLOGUE_APPLE_TEA_01"));
+    if (TestEqual(TEXT("New games grant one starter item type"), Rules.StartingItems.Num(), 1))
+    {
+        TestEqual(TEXT("Starter item is apple tea"), Rules.StartingItems[0].ItemID, StarterTea);
+        TestEqual(TEXT("New games grant five teas"), Rules.StartingItems[0].Count, 5);
+    }
+    if (TestEqual(TEXT("New games reserve four quick slots"), Rules.StartingQuickSlots.Num(), 4))
+    {
+        TestEqual(TEXT("Quick slot one is apple tea"), Rules.StartingQuickSlots[0], StarterTea);
+        for (int32 Index = 1; Index < 4; ++Index)
+            TestTrue(TEXT("Other quick slots start empty"), Rules.StartingQuickSlots[Index].IsNone());
+    }
     TestEqual(TEXT("Starting gold preserved"),Rules.InitialGold,200);TestEqual(TEXT("Starting time preserved"),Rules.InitialGameMinute,480.0);
     TestEqual(TEXT("Initial HP preserved"),Rules.InitialHP,60.0);TestEqual(TEXT("Initial SP preserved"),Rules.InitialSP,70.0);
     for(int32 Class=0;Class<4;++Class)

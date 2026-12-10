@@ -94,7 +94,6 @@ void AICPlayerController::BeginNPCDialogueCamera(AICNPCBase* NPC)
     // The close-up may sit behind the player's shoulder. Hide only this viewer's player/tool primitives.
     SetDialogueHiddenActor(Rules.bHidePlayerInCamera ? GetPawn() : nullptr);
     auto* Camera=NPCDialogueCamera->GetCameraComponent();Camera->SetFieldOfView(FMath::Clamp(Rules.FieldOfView,15.f,100.f));
-    Camera->bConstrainAspectRatio=false;
     Camera->PostProcessSettings.bOverride_MotionBlurAmount=true;
     Camera->PostProcessSettings.MotionBlurAmount=0.f;
     SetViewTarget(NPCDialogueCamera);

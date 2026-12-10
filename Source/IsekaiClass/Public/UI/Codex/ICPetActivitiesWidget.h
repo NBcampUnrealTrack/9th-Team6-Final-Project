@@ -12,6 +12,10 @@ class UImage;
 class UBorder;
 class AICPetEssenceCombiner;
 class UWidgetTree;
+class UMaterialInstanceDynamic;
+class FICPetPortraitScene;
+struct FICCodexState;
+struct FICMonsterRow;
 
 enum class EICPetPanel : uint8 { Tracking, Breeding, Skills, Equipment, Synthesis };
 
@@ -20,8 +24,8 @@ class ISEKAICLASS_API UICPetActivitiesWidget : public UUserWidget
 {
     GENERATED_BODY()
 public:
-    static void BuildLayout(UWidgetTree* Tree);
-    static UICPetActivitiesWidget* Create(APlayerController* Controller, EICPetPanel Mode);
+    static void BuildLayout(UWidgetTree* Tree, bool bRanch = false);
+    static UICPetActivitiesWidget* Create(APlayerController* Controller, EICPetPanel Mode, bool bRanch = false);
     void SetFence(FGuid ID);
     void SetCompanion(FName ID);
     void RefreshChoices();
@@ -29,11 +33,21 @@ public:
 
 protected:
     virtual void NativeOnInitialized() override;
+    virtual void NativeDestruct() override;
     virtual void NativeTick(const FGeometry& Geometry, float DeltaSeconds) override;
     virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
 
 private:
     void ApplyPresentation();
+    void PresentFrame();
+    bool CanUseRanch() const;
+    void OpenRanchPage(EICPetPanel Page);
+    void RefreshRanchRoster(const FICCodexState& CodexState, int32 Selection);
+    void ChangeRanchMember(int32 Direction);
+    UFUNCTION() void PreviousRanchMember();
+    UFUNCTION() void NextRanchMember();
+    void PresentPetPortrait(UImage& Image, const FICMonsterRow* Pet, const FICCodexState& CodexState, bool bRanch);
+    UFUNCTION() void PickRanchPet(int32 Index);
     UFUNCTION() void Primary();
     UFUNCTION() void Secondary();
     UFUNCTION() void Care();
@@ -58,6 +72,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UButton> SecondaryButton;
     UPROPERTY(Transient) TObjectPtr<UButton> CloseButton;
     UPROPERTY(Transient) TObjectPtr<UButton> CareButton;
+    UPROPERTY(Transient) TObjectPtr<UTextBlock> CareLabel;
     UPROPERTY(Transient) TObjectPtr<UButton> FarmButton;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> FarmLabel;
     UPROPERTY(Transient) TObjectPtr<UButton> ReleaseButton;
@@ -67,6 +82,8 @@ private:
     UPROPERTY(Transient) TObjectPtr<UImage> Portrait;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> RosterCount;
     UPROPERTY(Transient) TWeakObjectPtr<AICPetEssenceCombiner> Combiner;
+    UPROPERTY(Transient) TMap<int32,TObjectPtr<UMaterialInstanceDynamic>> PetPortraits;
+    TSharedPtr<FICPetPortraitScene> PetPortraitScene;
     int32 PendingRelease=INDEX_NONE;
     EICPetPanel Mode = EICPetPanel::Tracking;
     FGuid Fence;

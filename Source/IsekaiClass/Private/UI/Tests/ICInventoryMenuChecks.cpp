@@ -4,6 +4,7 @@
 #include "UI/Gameplay/ICGameMenuWidget.h"
 #include "UI/Gameplay/ICGameplayWidget.h"
 #include "Inventory/Components/ICInventoryComponent.h"
+#include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Core/Controller/ICPlayerController.h"
@@ -27,7 +28,7 @@ bool FICInventoryMenuCheck::RunTest(const FString&)
     Context.GameViewport=Viewport;Viewport->Init(Context,GI,false);World->InitializeActorsForPlay(FURL(),false);
     auto* PC=World->SpawnActor<AICPlayerController>();FString Error;PC->SetPlayer(GI->CreateLocalPlayer(0,Error,false));
     auto* Player=World->SpawnActor<AICPlayerCharacter>();Player->EnableCombat(true,true);PC->Possess(Player);
-    auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();auto* Definitions=GI->GetSubsystem<UICDefinitionSubsystem>();
+    auto* State=GI->GetSubsystem<UICWorldStateSubsystem>();
     FICWorldState Data;Data.bPlayerCreated=true;Data.PlayerName=TEXT("인벤토리");Data.FirstSkill=TEXT("SKL_NPC_R01_002");
     FICCharacterState P;P.CharacterId=UICWorldStateSubsystem::PlayerId();P.Kind=EICCharacterKind::Player;Data.Characters.Add(P.CharacterId,P);
     TestTrue(TEXT("Initialize actual world inventory"),State->RestoreState(Data));Player->InitializeState(P.CharacterId);Player->Inventory->BindWorldState(State);
@@ -38,176 +39,143 @@ bool FICInventoryMenuCheck::RunTest(const FString&)
     auto* UI=Menu?Cast<UICInventoryMenuWidget>(Menu->GetWidgetFromName(TEXT("InventoryContent"))):nullptr;
     if(TestNotNull(TEXT("Inventory has its own embedded WBP"),UI))
     {
-        const auto Slate=Menu->TakeWidget();Menu->SelectTab(TEXT("Inventory"));UI->RefreshInventory();
-        TestNull(TEXT("Retired armor section is removed"),UI->GetWidgetFromName(TEXT("ArmorHeading")));
-        TestNull(TEXT("Inventory search is removed"),UI->GetWidgetFromName(TEXT("InventorySearch")));
-        TestNull(TEXT("Global equipment action bar is removed"),UI->GetWidgetFromName(TEXT("BTN_Equip")));
-        TestEqual(TEXT("Only one held weapon slot is stored"),Inv->GetSnapshot().Equipment.Num(),1);
-        TestNull(TEXT("Class DT no longer exposes starting armor"),FICClassRow::StaticStruct()->FindPropertyByName(TEXT("StartingClothesID")));
-        TestNull(TEXT("NPC DT no longer exposes a ring slot"),FICInitialEquipment::StaticStruct()->FindPropertyByName(TEXT("RingID")));
-        auto Label=[&](const TCHAR* Key){return CastChecked<UTextBlock>(UI->GetWidgetFromName(Key))->GetText().ToString();};
-        auto BagIndex=[&](FName ID){return Inv->GetSnapshot().Bag.Slots.IndexOfByPredicate([&](const auto& Item){return Item.ItemID==ID&&!Item.IsEmpty();});};
-        auto SelectBag=[&](FName ID){UI->SelectItemTab(EPlayerItemTab::Normal);return UI->SelectItem(BagIndex(ID));};
-        // The icon may be shared by a crop's five seed definitions; the badge must
-        // identify the DT grade independently and stay absent on unrelated items.
-        const TCHAR* SeedSuffixes[]={TEXT("C"),TEXT("B"),TEXT("A"),TEXT("S"),TEXT("R")};
-        TArray<FLinearColor> SeenSeedColors;
-        for(int32 Grade=0;Grade<5;++Grade)
+        const auto Slate=Menu->TakeWidget();
+        TestTrue(TEXT("Inventory top tab opens"),Menu->SelectTab(TEXT("Inventory")));
+        auto* Detail=CastChecked<UICInventoryItemPopupWidget>(UI->GetWidgetFromName(TEXT("ItemPopup")));
+        TestNull(TEXT("Left detail gives its full width to text"),Detail->GetWidgetFromName(TEXT("IMG_Item")));
+        const auto Click=[](UUserWidget* Widget,const TCHAR* Name){CastChecked<UButton>(Widget->GetWidgetFromName(Name))->OnClicked.Broadcast();};
+        const auto Caption=[](UUserWidget* Widget,const TCHAR* Name){return CastChecked<UTextBlock>(Widget->GetWidgetFromName(Name))->GetText().ToString();};
+        const auto Cell=[UI](int32 Index)
+        {return CastChecked<UICInventorySlotWidget>(UI->GetWidgetFromName(FName(*FString::Printf(TEXT("VisibleSlot%d"),Index))));};
+        const auto IndexOf=[Inv](FName Item)
+        {return Inv->GetSnapshot().Bag.Slots.IndexOfByPredicate([Item](const auto& Slot){return !Slot.IsEmpty()&&Slot.ItemID==Item;});};
+        const auto OpenVisible=[&](FName ID)
         {
-            const FName SeedID(*FString::Printf(TEXT("ITM_NEW_SEED_R01_01_%s"),SeedSuffixes[Grade]));
-            if(!TestTrue(TEXT("Add active seed grade"),Inv->AddItem(SeedID,1,false)))continue;
-            UI->RefreshInventory();
-            if(TestTrue(TEXT("Select actual seed stack"),SelectBag(SeedID)))
+            const auto* Def=Inv->Find(ID);if(!Def)return false;
+            for(int32 Page=0;Page<5;++Page)
             {
-                auto* Grid=Cast<UGridPanel>(UI->GetWidgetFromName(TEXT("ItemGrid")));
-                auto* Cell=Grid?Cast<UICInventorySlotWidget>(Grid->GetChildAt(UI->SelectedItem)):nullptr;
-                auto* Badge=Cell?Cast<UBorder>(Cell->GetWidgetFromName(TEXT("SeedGradeBadge"))):nullptr;
-                auto* Letter=Cell?Cast<UTextBlock>(Cell->GetWidgetFromName(TEXT("TXT_SeedGrade"))):nullptr;
-                if(TestNotNull(TEXT("Seed inventory badge exists"),Badge)&&TestNotNull(TEXT("Seed inventory letter exists"),Letter))
-                {
-                    TestTrue(TEXT("Seed inventory badge is visible"),Badge->GetVisibility()==ESlateVisibility::HitTestInvisible);
-                    TestEqual(TEXT("Seed inventory badge shows the definition grade"),Letter->GetText().ToString(),FString(SeedSuffixes[Grade]));
-                    TestFalse(TEXT("Each seed grade uses a distinct color"),SeenSeedColors.Contains(Badge->GetBrushColor()));
-                    SeenSeedColors.Add(Badge->GetBrushColor());
-                }
-                if(TestTrue(TEXT("Open seed detail"),UI->OpenItem(UI->SelectedItem)))
-                {
-                    auto* Popup=Cast<UICInventoryItemPopupWidget>(UI->GetWidgetFromName(TEXT("ItemPopup")));
-                    auto* PopupBadge=Popup?Cast<UBorder>(Popup->GetWidgetFromName(TEXT("SeedGradeBadge"))):nullptr;
-                    auto* PopupLetter=Popup?Cast<UTextBlock>(Popup->GetWidgetFromName(TEXT("TXT_SeedGrade"))):nullptr;
-                    if(TestNotNull(TEXT("Seed popup badge exists"),PopupBadge)&&TestNotNull(TEXT("Seed popup letter exists"),PopupLetter))
-                    {
-                        TestTrue(TEXT("Seed popup badge visible"),PopupBadge->GetVisibility()==ESlateVisibility::HitTestInvisible);
-                        TestEqual(TEXT("Seed popup shows the same grade"),PopupLetter->GetText().ToString(),FString(SeedSuffixes[Grade]));
-                        if(Badge)TestEqual(TEXT("Seed popup matches the bag color"),PopupBadge->GetBrushColor(),Badge->GetBrushColor());
-                    }
-                    TestFalse(TEXT("Seed cannot use quick slots"),UI->BeginQuickSlot());
-                    UI->CloseItem();
-                }
+                const int32 Before=UI->PageIndex;
+                for(int32 Index=0;Index<10;++Index)
+                    if(Cell(Index)->GetIsEnabled()&&(Caption(Cell(Index),TEXT("TXT_Name"))==Def->DisplayName.ToString()||
+                        Caption(Cell(Index),TEXT("TXT_Name")).StartsWith(Def->DisplayName.ToString()+TEXT(" · "))))
+                    {Click(Cell(Index),TEXT("BTN_Select"));return UI->bDetailOpen;}
+                Click(UI,TEXT("BTN_NextPage"));if(UI->PageIndex==Before)return false;
             }
-            Inv->TrashItem(BagIndex(SeedID));
-        }
-        UI->RefreshInventory();
-        Inv->AddItem(TEXT("ITM_TKT_001"),1,false);SelectBag(TEXT("ITM_TKT_001"));
-        if(auto* Grid=Cast<UGridPanel>(UI->GetWidgetFromName(TEXT("ItemGrid"))))
-            if(auto* Cell=Cast<UICInventorySlotWidget>(Grid->GetChildAt(UI->SelectedItem)))
-                if(auto* Badge=Cell->GetWidgetFromName(TEXT("SeedGradeBadge")))TestEqual(TEXT("Non-seed badge is hidden"),Badge->GetVisibility(),ESlateVisibility::Collapsed);
-        TestTrue(TEXT("Bag ticket opens its detail"),UI->OpenItem(UI->SelectedItem));
-        TestFalse(TEXT("Existing tickets cannot expand the bag"),UI->BeginUseSelected());
-        TestEqual(TEXT("Bag capacity is fixed at forty slots"),Inv->GetSnapshot().Bag.Slots.Num(),40);
-        TestEqual(TEXT("A retired ticket is not consumed"),Inv->CountItem(TEXT("ITM_TKT_001")),1);
-        UI->CloseItem();
-        UI->Activate(); // The following roster checks start from the menu's member area.
-        TestEqual(TEXT("Only the actual player appears initially"),UI->Members.Num(),1);
-        for(int32 I=0;I<4;++I)TestTrue(TEXT("All four player weapon panels visible"),UI->GetWidgetFromName(FName(*FString::Printf(TEXT("WeaponFrame%d"),I)))->IsVisible());
+            return false;
+        };
+        const FName Potion=TEXT("ITM_CONS_001"),Tea=TEXT("ITM_PLAN_PROLOGUE_APPLE_TEA_01"),Quest=TEXT("ITM_QST_001");
         const FName Weapons[]={TEXT("EQP_WPN_SWORD_001"),TEXT("EQP_WPN_BOW_001"),TEXT("EQP_WPN_STAFF_001"),TEXT("EQP_WPN_WAND_001")};
-        for(FName ID:Weapons){TestTrue(TEXT("Add actual weapon"),Inv->AddItem(ID,1,false));TestTrue(TEXT("Equip correct family"),Inv->Equip(BagIndex(ID)));}
-        const auto Loadout=Inv->GetWeaponLoadout();for(int32 I=0;I<4;++I)TestEqual(TEXT("Each family has a separate actual weapon"),Loadout[I].ItemID,Weapons[I]);
-        const FName NPC=TEXT("NPC_R01_002");TestTrue(TEXT("Initialize genuine companion and gear"),State->EnsureCharacter(NPC,EICCharacterKind::Recruitable));State->SetAffinity(NPC,300);State->SetPartySlot(NPC,0);UI->RefreshInventory();
-        Menu->HandleMenuKey(EKeys::S);TestEqual(TEXT("WASD selects real companion"),UI->SelectedCharacter,NPC);
-        for(int32 I=1;I<4;++I)TestEqual(TEXT("Companion has only one weapon panel"),UI->GetWidgetFromName(FName(*FString::Printf(TEXT("WeaponFrame%d"),I)))->GetVisibility(),ESlateVisibility::Collapsed);
-        TestTrue(TEXT("Add a mage staff for the incompatible-family check"),Inv->AddItem(Weapons[2],1,false));
-        TestFalse(TEXT("Healer companion rejects a mage staff"),Inv->EquipForCharacter(NPC,BagIndex(Weapons[2])));
-        TestTrue(TEXT("Add a warrior sword for the incompatible-family check"),Inv->AddItem(Weapons[0],1,false));
-        TestFalse(TEXT("Healer companion rejects a warrior sword"),Inv->EquipForCharacter(NPC,BagIndex(Weapons[0])));
-        const auto OriginalEquipment=State->GetSnapshot(NPC).Equipment;
-        if(TestTrue(TEXT("Healer begins with an equipped wand"),OriginalEquipment.IsValidIndex(0)&&!OriginalEquipment[0].IsEmpty()))
+        TestEqual(TEXT("The displayed page always has ten cells"),CastChecked<UGridPanel>(UI->GetWidgetFromName(TEXT("ItemGrid")))->GetChildrenCount(),10);
+        TestEqual(TEXT("Forty physical bag slots"),Inv->GetSnapshot().Bag.Slots.Num(),40);
+        TestNull(TEXT("The quest-only tab is removed"),UI->GetWidgetFromName(TEXT("TAB_Quest")));
+        TestEqual(TEXT("All opens with four pages"),Caption(UI,TEXT("TXT_Page")),FString(TEXT("1 / 4")));
+        auto* Previous = CastChecked<UButton>(UI->GetWidgetFromName(TEXT("BTN_PreviousPage")));
+        auto* Next = CastChecked<UButton>(UI->GetWidgetFromName(TEXT("BTN_NextPage")));
+        const auto* Arrow = LoadObject<UObject>(nullptr, TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/GiftPicker/T_IC_Gift_Arrow.T_IC_Gift_Arrow"));
+        TestNotNull(TEXT("Gift selector arrow texture is available"), Arrow);
+        TestTrue(TEXT("Both bag page arrows reuse the gift selector art"),
+            Previous->GetStyle().Normal.GetResourceObject() == Arrow && Next->GetStyle().Normal.GetResourceObject() == Arrow);
+        TestFalse(TEXT("The first page disables its left arrow"), Previous->GetIsEnabled());
+        Click(UI,TEXT("BTN_NextPage"));TestEqual(TEXT("Next page shows the second ten cells"),Cell(0)->CellIndex,10);
+        TestTrue(TEXT("The second page enables both arrows"), Previous->GetIsEnabled() && Next->GetIsEnabled());
+        Click(UI,TEXT("BTN_PreviousPage"));TestEqual(TEXT("Previous page returns to the first ten cells"),Cell(0)->CellIndex,0);
+        TestTrue(TEXT("Add real quest and consumable stacks"),Inv->AddItem(Quest,2,false)&&Inv->AddItem(Potion,7,false)&&Inv->AddItem(Tea,4,false));
+        TestTrue(TEXT("Quest items appear under All"),OpenVisible(Quest));
+        TestFalse(TEXT("Quest items cannot be discarded"),Detail->GetWidgetFromName(TEXT("BTN_Trash"))->GetIsEnabled());
+        TestTrue(TEXT("Potion visible under All"),OpenVisible(Potion));
+        TestNotNull(TEXT("Right-hand bag cells keep their item icons"),
+            CastChecked<UImage>(Cell(UI->SelectedItem%10)->GetWidgetFromName(TEXT("IMG_Icon")))->GetBrush().GetResourceObject());
+        auto* NameCell=Cell(UI->SelectedItem%10);
+        auto* Backing=CastChecked<UBorder>(NameCell->GetWidgetFromName(TEXT("BagNameBacking")));
+        NameCell->Present(NameCell->CellIndex,FText::FromString(TEXT("아주 긴 아이템 이름이 필요한 가방 카드 검증용 이름")),nullptr,1,true);
+        TestTrue(TEXT("A long name gets a readable background above the icon"),Backing->GetBrushColor().A>.8f);
+        UI->RefreshInventory();
+        TestTrue(TEXT("All has the direct discard action"),Detail->GetWidgetFromName(TEXT("BTN_Trash"))->IsVisible());
+        Click(Detail,TEXT("BTN_Trash"));TestEqual(TEXT("One click removes precisely one item"),Inv->CountItem(Potion),6);
+        Click(Detail,TEXT("BTN_Trash"));TestEqual(TEXT("Repeated clicks retain stack selection"),Inv->CountItem(Potion),5);
+        TestTrue(TEXT("A locked consumable is protected"),Inv->ToggleLock(IndexOf(Potion)));
+        TestFalse(TEXT("Locked stack cannot be discarded"),UI->BeginTrash());
+        Inv->ToggleLock(IndexOf(Potion));
+
+        const FName Seed=TEXT("ITM_NEW_SEED_R01_01_S");
+        if(TestTrue(TEXT("Add a playable grade-S seed"),Inv->AddItem(Seed,1,false))&&TestTrue(TEXT("Seed detail opens in All"),OpenVisible(Seed)))
         {
-            const FGuid Original=OriginalEquipment[0].InstanceID;
-            TestTrue(TEXT("Rejected weapons leave the equipped wand unchanged"),State->GetSnapshot(NPC).Equipment[0].InstanceID==Original);
-            if(TestTrue(TEXT("Add an eligible healer wand"),Inv->AddItem(Weapons[3],1,false)))
-            {
-                const int32 IncomingIndex=BagIndex(Weapons[3]);
-                if(TestTrue(TEXT("New wand is present in the shared bag"),Inv->GetSnapshot().Bag.Slots.IsValidIndex(IncomingIndex)))
-                {
-                    const FGuid Incoming=Inv->GetSnapshot().Bag.Slots[IncomingIndex].InstanceID;
-                    TestTrue(TEXT("Companion swaps eligible wand atomically"),Inv->EquipForCharacter(NPC,IncomingIndex));
-                    TestEqual(TEXT("Companion equips the selected wand instance"),State->GetSnapshot(NPC).Equipment[0].InstanceID,Incoming);
-                    TestTrue(TEXT("Swap preserves the original wand in the shared bag"),Inv->GetSnapshot().Bag.Slots.ContainsByPredicate([Original](const auto& Item){return Item.InstanceID==Original&&!Item.IsEmpty();}));
-                    TestTrue(TEXT("Companion can unequip into shared inventory"),Inv->UnequipForCharacter(NPC,EPlayerEquipSlot::Weapon));
-                    TestTrue(TEXT("Unequipped wand returns to the shared bag"),Inv->GetSnapshot().Bag.Slots.ContainsByPredicate([Incoming](const auto& Item){return Item.InstanceID==Incoming&&!Item.IsEmpty();}));
-                    TestTrue(TEXT("Companion weapon slot is empty after unequipping"),State->GetSnapshot(NPC).Equipment[0].IsEmpty());
-                }
-            }
+            auto* SeedCell=Cell(UI->SelectedItem%10);
+            TestEqual(TEXT("Seed grade still appears in the bag"),Caption(SeedCell,TEXT("TXT_SeedGrade")),FString(TEXT("S")));
+            TestEqual(TEXT("Seed detail has the same grade"),Caption(Detail,TEXT("TXT_SeedGrade")),FString(TEXT("S")));
         }
-        Inv->AddItem(TEXT("ITM_CONS_001"),7,false);Inv->AddItem(TEXT("ITM_FOOD_001"),3,false);
-        UI->SelectMember(0);SelectBag(TEXT("ITM_CONS_001"));
+
+        Click(UI,TEXT("TAB_Use"));
+        TestTrue(TEXT("Use displays both food and a regular consumable"),OpenVisible(Tea)&&OpenVisible(Potion));
+        for(int32 Index=0;Index<10;++Index)
+            if(Cell(Index)->GetIsEnabled())
+                TestFalse(TEXT("Quest items and seed materials are outside Use"),
+                    Caption(Cell(Index),TEXT("TXT_Name"))==Inv->Find(Quest)->DisplayName.ToString()||Caption(Cell(Index),TEXT("TXT_Name"))==Inv->Find(Seed)->DisplayName.ToString());
+        TestFalse(TEXT("Use does not expose discard"),Detail->GetWidgetFromName(TEXT("BTN_Trash"))->IsVisible());
+        Click(Detail,TEXT("BTN_Quick"));
+        TestTrue(TEXT("Quick picker is a real modal"),UI->bPickingQuickSlot&&!Menu->SelectTab(TEXT("Party")));
+        TestFalse(TEXT("Confirmation waits for a slot"),UI->GetWidgetFromName(TEXT("BTN_AcceptQuick"))->GetIsEnabled());
+        TestTrue(TEXT("Select a quick slot"),UI->ChooseQuickSlot(2));
+        TestTrue(TEXT("Selecting alone does not bind the slot"),Inv->GetSnapshot().QuickSlots[2].IsNone());
+        Click(UI,TEXT("BTN_CancelQuick"));TestFalse(TEXT("Cancel closes picker"),UI->IsBusy());
+        Click(Detail,TEXT("BTN_Quick"));
+        auto* Choice=CastChecked<UICInventorySlotWidget>(UI->GetWidgetFromName(TEXT("QuickChoice2")));
+        Click(Choice,TEXT("BTN_Select"));Click(UI,TEXT("BTN_AcceptQuick"));
+        TestEqual(TEXT("Confirm binds the actual inventory slot"),Inv->GetSnapshot().QuickSlots[2],Potion);
+        auto* Quick=CastChecked<UICInventorySlotWidget>(UI->GetWidgetFromName(TEXT("QuickSlot2")));
+        TestNotNull(TEXT("Quick assignment refreshes the visible icon"),CastChecked<UImage>(Quick->GetWidgetFromName(TEXT("IMG_Icon")))->GetBrush().GetResourceObject());
+        const auto NameFor=[&](const TCHAR* Prefix){return FName(*FString::Printf(TEXT("%s%d"),Prefix,UI->SelectedItem%10));};
+        TestTrue(TEXT("Bound consumable displays its green badge"),UI->GetWidgetFromName(NameFor(TEXT("QuickBadge")))->IsVisible());
+        TestEqual(TEXT("Bound item offers immediate removal"),Caption(Detail,TEXT("BTN_Quick_Text")),FString(TEXT("퀵슬롯 해제")));
+        Click(Detail,TEXT("BTN_Quick"));
+        TestTrue(TEXT("Removing clears the real quick slot"),Inv->GetSnapshot().QuickSlots[2].IsNone());
+        TestFalse(TEXT("Removing hides the green badge immediately"),UI->GetWidgetFromName(NameFor(TEXT("QuickBadge")))->IsVisible());
+        Player->GetICAbilitySystem()->SetVitals(30,100,300);
+        Click(Detail,TEXT("BTN_Use"));
+        TestEqual(TEXT("Use consumes one from the bag"),Inv->CountItem(Potion),4);
+        TestTrue(TEXT("Use immediately displays the real remaining cooldown"),PC->GetItemCooldown(Potion)>0.&&UI->GetWidgetFromName(NameFor(TEXT("Cooldown")))->IsVisible());
+        TestFalse(TEXT("Use is disabled during the cooldown"),Detail->GetWidgetFromName(TEXT("BTN_Use"))->GetIsEnabled());
+        Click(Detail,TEXT("BTN_Use"));TestEqual(TEXT("A repeated click cannot use during cooldown"),Inv->CountItem(Potion),4);
+        Click(Detail,TEXT("BTN_Quick"));UI->ChooseQuickSlot(3);
+        Inv->Consume(Potion,1);UI->ResolveConfirmation(true);
+        TestTrue(TEXT("A stale consumable selection cannot bind"),Inv->GetSnapshot().QuickSlots[3].IsNone());
+
+        for(FName Weapon:Weapons)
+        {
+            TestTrue(TEXT("Real weapon is available"),Inv->AddItem(Weapon,1,false));
+            TestTrue(TEXT("Populate the separate family slot"),Inv->Equip(IndexOf(Weapon)));
+        }
+        const FName NPC=TEXT("NPC_R01_002");
+        State->EnsureCharacter(NPC,EICCharacterKind::Recruitable);State->SetAffinity(NPC,300);State->SetPartySlot(NPC,0);
+        Click(UI,TEXT("TAB_Weapons"));
+        TestEqual(TEXT("Player and companion appear in the weapon roster"),UI->Members.Num(),2);
+        TestNull(TEXT("Equipped weapon panel contains no character name"),UI->GetWidgetFromName(TEXT("TXT_CharacterName")));
+        for(int32 Index=0;Index<4;++Index)
+            TestTrue(TEXT("Player has four family icons"),UI->GetWidgetFromName(FName(*FString::Printf(TEXT("WeaponFamilyIcon%d"),Index)))->IsVisible());
+        auto* Sword=CastChecked<UICInventorySlotWidget>(UI->GetWidgetFromName(TEXT("Equipment0")));
+        Click(Sword,TEXT("BTN_Select"));
         auto* Confirm=CastChecked<UICItemConfirmWidget>(UI->GetWidgetFromName(TEXT("ItemConfirm")));
-        for(int32 Slot=0;Slot<4;++Slot)
-        {
-            if(Slot==0)
-            {
-                TestTrue(TEXT("Selecting an item opens its own popup"),UI->OpenItem(UI->SelectedItem));
-                auto* Detail=CastChecked<UICInventoryItemPopupWidget>(UI->GetWidgetFromName(TEXT("ItemPopup")));
-                TestFalse(TEXT("Consumable hides equipment action"),Detail->GetWidgetFromName(TEXT("BTN_Equip"))->IsVisible());
-                TestTrue(TEXT("Consumable offers quick-slot assignment"),Detail->GetWidgetFromName(TEXT("BTN_Quick"))->IsVisible());
-                TestFalse(TEXT("Item popup blocks switching the main tab"),Menu->SelectTab(TEXT("Party")));
-                CastChecked<UButton>(Detail->GetWidgetFromName(TEXT("BTN_Quick")))->OnClicked.Broadcast();
-                TestTrue(TEXT("Quick-slot button starts picking"),UI->bPickingQuickSlot);
-                CastChecked<UButton>(UI->GetWidgetFromName(TEXT("TAB_Quest")))->OnClicked.Broadcast();
-                TestEqual(TEXT("A tab click cannot interrupt slot picking"),UI->NavigationArea,5);
-                auto* Cell=CastChecked<UICInventorySlotWidget>(UI->GetWidgetFromName(TEXT("QuickSlot0")));
-                CastChecked<UButton>(Cell->GetWidgetFromName(TEXT("BTN_Select")))->OnClicked.Broadcast();
-            }
-            else {TestTrue(TEXT("Begin slot picking"),UI->BeginQuickSlot());TestTrue(TEXT("Choose one of all four slots"),UI->ChooseQuickSlot(Slot));}
-            TestTrue(TEXT("Confirmation opens before a change"),UI->bConfirming);
-            TestTrue(TEXT("Empty slot confirmation asks to register"),CastChecked<UTextBlock>(Confirm->GetWidgetFromName(TEXT("TXT_Message")))->GetText().ToString().Contains(TEXT("넣겠습니까")));
-            TestTrue(TEXT("Confirmation defaults to cancel"),Confirm->Choice==1);
-            if(Slot==0)CastChecked<UButton>(Confirm->GetWidgetFromName(TEXT("BTN_Accept")))->OnClicked.Broadcast();else UI->ResolveConfirmation(true);
-            TestEqual(TEXT("Confirmed slot uses actual binding"),Inv->GetSnapshot().QuickSlots[Slot],FName(TEXT("ITM_CONS_001")));
-        }
-        {
-            // Future DT icons must appear without rebuilding the inventory WBP.
-            FICDefinitionResult R;const auto* NPCRow=Definitions->Find<FICNPCRow>(NPC,R);
-            auto* Potion=const_cast<FICItemRow*>(Inv->Find(TEXT("ITM_CONS_001")));
-            TGuardValue<TSoftObjectPtr<UTexture2D>> TemporaryIcon(Potion->Icon,NPCRow->Portrait);
-            TGuardValue<FString> TemporaryDescription(Potion->DescriptionKey,Potion->NameKey);
-            UI->RefreshInventory();auto* Cell=CastChecked<UICInventorySlotWidget>(UI->GetWidgetFromName(TEXT("QuickSlot0")));
-            TestEqual(TEXT("Quick slot loads the registered item's DT icon"),CastChecked<UImage>(Cell->GetWidgetFromName(TEXT("IMG_Icon")))->GetBrush().GetResourceObject(),static_cast<UObject*>(NPCRow->Portrait.LoadSynchronous()));
-            TestEqual(TEXT("Quick slot shows the actual stack total"),CastChecked<UTextBlock>(Cell->GetWidgetFromName(TEXT("TXT_Count")))->GetText().ToString(),FString(TEXT("7")));
-            TestTrue(TEXT("Open actual item popup with configured DT presentation"),UI->OpenItem(UI->SelectedItem));auto* Popup=CastChecked<UICInventoryItemPopupWidget>(UI->GetWidgetFromName(TEXT("ItemPopup")));
-            TestEqual(TEXT("Item popup reads its DT icon"),CastChecked<UImage>(Popup->GetWidgetFromName(TEXT("IMG_Item")))->GetBrush().GetResourceObject(),static_cast<UObject*>(NPCRow->Portrait.LoadSynchronous()));
-            TestEqual(TEXT("Item popup resolves its description from the DT text key"),CastChecked<UTextBlock>(Popup->GetWidgetFromName(TEXT("TXT_Description")))->GetText().ToString(),Potion->DisplayName.ToString());UI->CloseItem();
-        }
-        SelectBag(TEXT("ITM_FOOD_001"));UI->BeginQuickSlot();UI->ChooseQuickSlot(2);
-        TestTrue(TEXT("Replacement prompt names both existing and new item"),CastChecked<UTextBlock>(Confirm->GetWidgetFromName(TEXT("TXT_Message")))->GetText().ToString().Contains(TEXT("제외하고")));
-        TestFalse(TEXT("Cannot switch top tabs under confirmation"),Menu->SelectTab(TEXT("Party")));
-        TestTrue(TEXT("ESC cancels instead of closing the menu"),Menu->HandleMenuKey(EKeys::Escape));
-        TestFalse(TEXT("Cancellation closes modal"),UI->IsBusy());TestEqual(TEXT("Cancel preserves old binding"),Inv->GetSnapshot().QuickSlots[2],FName(TEXT("ITM_CONS_001")));
-        UI->BeginQuickSlot();Menu->HandleMenuKey(EKeys::D);Menu->HandleMenuKey(EKeys::D);Menu->HandleMenuKey(EKeys::Enter);
-        Menu->HandleMenuKey(EKeys::A);Menu->HandleMenuKey(EKeys::Enter);
-        TestEqual(TEXT("Full keyboard flow confirms selected slot"),Inv->GetSnapshot().QuickSlots[2],FName(TEXT("ITM_FOOD_001")));
-        UI->BeginQuickSlot();UI->ChooseQuickSlot(1);Inv->Consume(TEXT("ITM_FOOD_001"),1);UI->ResolveConfirmation(true);
-        TestEqual(TEXT("Stale item cannot replace another binding"),Inv->GetSnapshot().QuickSlots[1],FName(TEXT("ITM_CONS_001")));
-        SelectBag(TEXT("ITM_CONS_001"));UI->BeginTrash();UI->ResolveConfirmation(false);TestEqual(TEXT("Trash cancel preserves full stack"),Inv->CountItem(TEXT("ITM_CONS_001")),7);
-        auto Locked=Inv->GetSnapshot();Locked.Bag.Slots[BagIndex(TEXT("ITM_CONS_001"))].bLocked=true;Inv->ApplySnapshot(Locked);
-        TestFalse(TEXT("Locked stack cannot open trash confirmation"),UI->BeginTrash());TestFalse(TEXT("Component also protects locked stacks"),Inv->TrashItem(BagIndex(TEXT("ITM_CONS_001"))));
-        Locked.Bag.Slots[BagIndex(TEXT("ITM_CONS_001"))].bLocked=false;Inv->ApplySnapshot(Locked);UI->RefreshInventory();
-        TestTrue(TEXT("Trash requires a confirmation"),UI->BeginTrash());Menu->HandleMenuKey(EKeys::A);Menu->HandleMenuKey(EKeys::Enter);
-        TestEqual(TEXT("Confirmed trash removes selected full stack"),Inv->CountItem(TEXT("ITM_CONS_001")),0);
-        TestTrue(TEXT("Last-stack trash clears exhausted bindings"),Inv->GetSnapshot().QuickSlots[0].IsNone()&&Inv->GetSnapshot().QuickSlots[1].IsNone()&&Inv->GetSnapshot().QuickSlots[3].IsNone());
-        TestEqual(TEXT("Trash does not touch other items"),Inv->CountItem(TEXT("ITM_FOOD_001")),2);
-        Inv->AddItem(TEXT("ITM_QST_001"),2,false);UI->SelectItemTab(EPlayerItemTab::Quest);UI->SelectItem(0);
-        TestTrue(TEXT("Quest tab displays its actual quest stack"),Label(TEXT("TXT_SelectedItem")).Contains(TEXT("2")));
-        TestFalse(TEXT("Quest tab cannot bind quest cells"),UI->BeginQuickSlot());TestFalse(TEXT("Quest tab cannot trash quest cells"),UI->BeginTrash());
-        TestTrue(TEXT("Quest item detail opens"),UI->OpenItem(0));auto* Detail=CastChecked<UICInventoryItemPopupWidget>(UI->GetWidgetFromName(TEXT("ItemPopup")));
-        TestFalse(TEXT("Quest item popup protects trash action"),Detail->GetWidgetFromName(TEXT("BTN_Trash"))->GetIsEnabled());Menu->HandleMenuKey(EKeys::Escape);TestFalse(TEXT("ESC returns to item list"),UI->bDetailOpen);
-        UI->SelectItemTab(EPlayerItemTab::Normal);Inv->AddItem(TEXT("ITM_R01_CROP_01"),2,false);UI->SelectItem(BagIndex(TEXT("ITM_R01_CROP_01")));UI->OpenItem(UI->SelectedItem);
-        TestFalse(TEXT("Material popup has no equip action"),Detail->GetWidgetFromName(TEXT("BTN_Equip"))->IsVisible());TestFalse(TEXT("Material popup has no quick-slot action"),Detail->GetWidgetFromName(TEXT("BTN_Quick"))->IsVisible());
-        TestTrue(TEXT("Material popup retains trash and back"),Detail->GetWidgetFromName(TEXT("BTN_Trash"))->IsVisible()&&Detail->GetWidgetFromName(TEXT("BTN_Back"))->IsVisible());UI->CloseItem();
-        Inv->AddItem(Weapons[0],1,false);SelectBag(Weapons[0]);UI->OpenItem(UI->SelectedItem);TestTrue(TEXT("Weapon popup offers equip"),Detail->GetWidgetFromName(TEXT("BTN_Equip"))->IsVisible());TestFalse(TEXT("Weapon popup hides quick slots"),Detail->GetWidgetFromName(TEXT("BTN_Quick"))->IsVisible());
-        Menu->HandleMenuKey(EKeys::Enter);TestFalse(TEXT("Equipping from popup returns to inventory"),UI->bDetailOpen);
-        const auto Saved=State->ExportState();UI->SelectItemTab(EPlayerItemTab::Normal);UI->SelectMember(1);State->SetPartySlot(NPC,INDEX_NONE);UI->RefreshInventory();
-        TestEqual(TEXT("Dismissed NPC disappears from inventory roster"),UI->Members.Num(),1);
-        TestTrue(TEXT("Inventory and party survive restore"),State->RestoreState(Saved));UI->RefreshInventory();TestEqual(TEXT("Restored companion appears"),UI->Members.Num(),2);
-        TestEqual(TEXT("Quick binding survives restore"),Inv->GetSnapshot().QuickSlots[2],FName(TEXT("ITM_FOOD_001")));
-        auto Legacy=State->ExportState();Legacy.Inventory.Equipment.SetNum(4);
-        auto OldItem=[](FName ID){FPlayerItemInstance Item;Item.ItemID=ID;Item.Count=1;Item.InstanceID=FGuid::NewGuid();return Item;};
-        Legacy.Inventory.Equipment[1]=OldItem(TEXT("EQP_ARM_001"));Legacy.Inventory.Storage[TEXT("PlayerHome")].Slots[0]=OldItem(TEXT("EQP_NCK_001"));
-        const int32 Empty=Legacy.Inventory.Bag.Slots.IndexOfByPredicate([](const auto& Item){return Item.IsEmpty();});Legacy.Inventory.Bag.Slots[Empty]=OldItem(TEXT("EQP_RNG_001"));
-        Legacy.Characters[NPC].Equipment.SetNum(4);Legacy.Characters[NPC].Equipment[2]=OldItem(TEXT("EQP_RNG_001"));
-        TestTrue(TEXT("Old saves with retired slots migrate safely"),State->RestoreState(Legacy));TestEqual(TEXT("Migration retains a single held weapon slot"),Inv->GetSnapshot().Equipment.Num(),1);
-        TestEqual(TEXT("Migration removes retired gear from bag"),Inv->CountItem(TEXT("EQP_RNG_001")),0);TestTrue(TEXT("Migration removes retired gear from storage"),Inv->GetSnapshot().Storage[TEXT("PlayerHome")].Slots[0].IsEmpty());TestEqual(TEXT("Migration removes companion accessory slots"),State->GetSnapshot(NPC).Equipment.Num(),1);
+        TestTrue(TEXT("Clicking equipped weapon offers confirmation"),UI->bConfirming);
+        TestEqual(TEXT("Unequip is explicitly named"),Caption(Confirm,TEXT("BTN_Accept_Text")),FString(TEXT("장착해제")));
+        TestEqual(TEXT("Showing the modal leaves the sword equipped"),Inv->GetWeaponLoadout()[0].ItemID,Weapons[0]);
+        Click(Confirm,TEXT("BTN_Cancel"));
+        TestEqual(TEXT("Cancel keeps the equipped sword"),Inv->GetWeaponLoadout()[0].ItemID,Weapons[0]);
+        Click(Sword,TEXT("BTN_Select"));Click(Confirm,TEXT("BTN_Accept"));
+        TestTrue(TEXT("Accept returns the sword to its bag"),Inv->GetWeaponLoadout()[0].IsEmpty()&&IndexOf(Weapons[0])!=INDEX_NONE);
+        TestTrue(TEXT("Bag weapons display detail and equip action"),OpenVisible(Weapons[0])&&Detail->GetWidgetFromName(TEXT("BTN_Equip"))->IsVisible());
+        Click(Detail,TEXT("BTN_Equip"));TestEqual(TEXT("Equipping from the bag updates the correct family"),Inv->GetWeaponLoadout()[0].ItemID,Weapons[0]);
+        TestTrue(TEXT("Select the companion weapon view"),UI->SelectMember(1));
+        TestTrue(TEXT("Companion has one full weapon panel"),UI->GetWidgetFromName(TEXT("WeaponFrame0"))->IsVisible()&&!UI->GetWidgetFromName(TEXT("WeaponFrame1"))->IsVisible());
+        TestFalse(TEXT("Companion displays current weapon details"),Caption(UI,TEXT("TXT_CompanionWeapon")).IsEmpty());
+        const FGuid Original=State->GetSnapshot(NPC).Equipment[0].InstanceID;
+        Inv->AddItem(Weapons[2],1,false);
+        TestTrue(TEXT("Show an incompatible staff in the bag"),OpenVisible(Weapons[2]));
+        TestFalse(TEXT("Wrong-family equip is still blocked"),UI->EquipSelected());
+        TestEqual(TEXT("A rejected equip preserves companion state"),State->GetSnapshot(NPC).Equipment[0].InstanceID,Original);
+
+        const auto Saved=State->ExportState();State->SetPartySlot(NPC,INDEX_NONE);
+        TestTrue(TEXT("Inventory can reload the party"),State->RestoreState(Saved));
+        UI->RefreshInventory();TestEqual(TEXT("Restored companion is selectable"),UI->Members.Num(),2);
         Menu->ReleaseSlateResources(true);
     }
     Player->ReleaseForLoad();GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);return !HasAnyErrors();

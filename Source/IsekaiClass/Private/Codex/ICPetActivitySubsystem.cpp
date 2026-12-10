@@ -1,4 +1,5 @@
 #include "Codex/ICPetActivitySubsystem.h"
+#include "Codex/ICPetFence.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"
 #include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "Inventory/Components/ICInventoryComponent.h"
@@ -295,8 +296,7 @@ bool UICPetActivitySubsystem::StartBreeding(FGuid Fence,int32 ParentA,int32 Pare
     if(ParentA==ParentB||!State->FlushParticipants())return false;
     auto W=State->ExportState();const auto Idle=IdlePets();
     if(!Idle.Contains(ParentA)||!Idle.Contains(ParentB))return false;
-    const auto* Piece=W.PlayerHouse.Find(Fence);
-    if(!Piece||Piece->Kind!=EICHousePiece::PetFence||W.Codex.Breeding.Contains(Fence))return false;
+    if(!AICPetFence::IsBreedingFence(W.PlayerHouse,Fence)||W.Codex.Breeding.Contains(Fence))return false;
     const auto A=Parent(ParentA,W),B=Parent(ParentB,W);const auto* Rule=Rules(A.Region);if(!Rule)return false;
     auto Child=Generate(A,B,*Rule,A.Region);if(Child.Monster.IsNone())return false;
     Child.ParentA=ParentA;Child.ParentB=ParentB;
@@ -311,6 +311,21 @@ bool UICPetActivitySubsystem::StartAtlasBreeding(FGuid Fence,int32 Pet)
 {
     // Compatibility entry point deliberately rejects the retired essence/crop workflow.
     LastFailure=ICText::Get(TEXT("PetRosterParents"));return false;
+}
+
+void UICPetActivitySubsystem::PromoteLegacyRanchJob(FICWorldState& World)
+{
+    const FGuid Ranch = AICPetFence::StarterRanchID();
+    FGuid Next;
+    for (auto It = World.PlayerHouse.LegacyRanchFences.CreateIterator(); It; ++It)
+    {
+        if (!World.Codex.Breeding.Contains(*It)) It.RemoveCurrent();
+        else if (!Next.IsValid() || *It < Next) Next = *It;
+    }
+    if (!Next.IsValid() || World.Codex.Breeding.Contains(Ranch)) return;
+    auto Job = World.Codex.Breeding.FindAndRemoveChecked(Next);
+    World.Codex.Breeding.Add(Ranch, MoveTemp(Job));
+    World.PlayerHouse.LegacyRanchFences.Remove(Next);
 }
 
 bool UICPetActivitySubsystem::BreedReady(const FICPetBreedJob& Job) const
@@ -331,6 +346,7 @@ bool UICPetActivitySubsystem::ClaimHatch(FGuid Fence,const FString& Name)
     auto Child=Job->Pending;Child.Name=Safe;Child.bAtlasPermanent=true;Child.ExpiresAtMinute=0;
     const bool Cross=Job->ParentA>=1000&&Job->ParentB>=1000&&Parent(Job->ParentA,W).Region!=Parent(Job->ParentB,W).Region;
     W.Codex.Individuals.Add(W.Codex.NextIndividualID++,Child);W.Codex.Breeding.Remove(Fence);
+    PromoteLegacyRanchJob(W);
     GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>()->Award(W,TEXT("breed"),40);
     const FGuid Tx=FGuid::NewGuid();auto E=UICAtlasAchievementLibrary::Make(Tx,TEXT("egg_hatched"),Child.Monster,Child.Region,1,0,GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute);
     E.Values.Add(TEXT("variant"),Child.bRare?TEXT("rare"):TEXT("normal"));E.Values.Add(TEXT("crossRegion"),Cross?TEXT("true"):TEXT("false"));
@@ -347,6 +363,7 @@ bool UICPetActivitySubsystem::CancelBreeding(FGuid Fence)
     const auto* Job = World.Codex.Breeding.Find(Fence);
     if (!Job || BreedReady(*Job)) return false;
     World.Codex.Breeding.Remove(Fence);
+    PromoteLegacyRanchJob(World);
     if (!State->CommitGameplayTransaction(World, FGuid::NewGuid())) return false;
     AnnouncedHatches.Remove(Fence);
     return true;

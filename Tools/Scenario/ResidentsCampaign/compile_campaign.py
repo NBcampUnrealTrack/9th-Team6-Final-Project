@@ -211,7 +211,7 @@ class Compiler:
      InitialBaseStats=struct(**{k:str(v) for k,v in p['base_stats'].items()},CHA='1'),
      InitialEquipment=struct(WeaponID=quote(equipment_by_tier[family,tier])),UniqueSkillID='SKL_'+ident,
      InitialAttackDisposition='Defensive',InitialLowHPDisposition='Wait',InitialTargetPriority='PlayerTargetFirst',bInitiallyAutoSkillEnabled='True'))
-   gifts.append(base(gift,PreferredAffinityDelta='20',NeutralAffinityDelta='0',DislikedAffinityDelta='0',
+   gifts.append(base(gift,PreferredAffinityDelta='20',OtherGiftAffinityMin='0',OtherGiftAffinityMax='10',
     Items=arr(struct(ItemID=quote(x['item_id']),Preference='Preferred') for x in p['favorite_gifts'])))
   # R01 remains tied to the restored buildings, schedules and original stock hours.
   stocks=[{**r,'UnlockQuestID':r.get('UnlockQuestID') or 'None'} for r in csv_rows('Data/NPC/DT_IC_NPCStorageProduction.csv')

@@ -5,6 +5,7 @@
 #include "ICCharacterStatusWidget.generated.h"
 
 class UTexture2D;
+class UMaterialInterface;
 class UBorder;
 class UICDefinitionSubsystem;
 struct FICWorldState;
@@ -22,6 +23,24 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Status") FText DisplayName;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Status") TObjectPtr<UTexture2D> Portrait;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Status") TSoftObjectPtr<UTexture2D> ExhaustionIcon;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Status|Layout", meta=(ClampMin="0", ClampMax="24"))
+    int32 NameCharactersPerLine = 0;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Status|Layout", meta=(ClampMin="0", ClampMax="24"))
+    int32 StatusIconCapacity = 0;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Status|Style")
+    FLinearColor BuffFrameTint = FLinearColor(.31f,.42f,.59f,.94f);
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Status|Style")
+    FLinearColor DebuffFrameTint = FLinearColor(.66f,.25f,.37f,.94f);
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Status|Style")
+    TObjectPtr<UTexture2D> StatusEffectBuffWash;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Status|Style")
+    TObjectPtr<UTexture2D> StatusEffectDebuffWash;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Status|Style")
+    TObjectPtr<UMaterialInterface> StatusEffectInkMaterial;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Status|Style")
+    FLinearColor BuffIconInk = FLinearColor::White;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Status|Style")
+    FLinearColor DebuffIconInk = FLinearColor::White;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Status", meta=(ClampMin="0", ClampMax="1")) float HPPercent = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Status", meta=(ClampMin="0", ClampMax="1")) float MPPercent = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Status", meta=(ClampMin="0", ClampMax="1")) float SPPercent = 1.f;
@@ -30,11 +49,16 @@ public:
     UFUNCTION(BlueprintCallable, Category="Status") void UpdateSkillCooldown(bool bHasSkill, float Progress, double RemainingSeconds);
     void UpdateVitals(const FICCharacterState& State);
     void UpdateStatusEffects(const FICCharacterState& State, const FICWorldState& World, UICDefinitionSubsystem* Definitions, double Now);
+    void UpdateEnemyStatusEffects(const FICCharacterState& State, UICDefinitionSubsystem* Definitions, double Now);
 protected:
     virtual void NativePreConstruct() override;
     virtual void NativeTick(const FGeometry& Geometry,float DeltaSeconds) override;
 private:
     friend class UICBlueprintMaintenanceLibrary;
     float StatusRefreshAt=0;
+    FName LastEnemyStatusOwner;
+    double LastEnemyStatusRefresh = -1.0;
+    int32 LastEnemyEffectCount = INDEX_NONE;
+    void PresentStatusEffects(const FICCharacterState& State, const FICWorldState* World, UICDefinitionSubsystem& Definitions, double Now);
     UPROPERTY(Transient) TMap<FName, TObjectPtr<UUserWidget>> EffectWidgets;
 };

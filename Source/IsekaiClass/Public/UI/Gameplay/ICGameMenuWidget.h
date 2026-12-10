@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/CanvasPanelSlot.h"
 #include "ICGameMenuWidget.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FICMenuActionRequested);
@@ -14,7 +15,7 @@ public:
     UFUNCTION(BlueprintCallable, Category="Menu") bool SelectTab(FName Tab);
     UFUNCTION(BlueprintPure, Category="Menu") FName GetSelectedTab() const { return SelectedTab; }
     UFUNCTION(BlueprintCallable, Category="Menu") bool HandleMenuKey(FKey Key,bool bRepeat=false);
-    UPROPERTY(BlueprintReadOnly, Category="Menu") int32 NavigationArea = 1; // 0: tabs, 1: content, 2: story
+    UPROPERTY(BlueprintReadOnly, Category="Menu") int32 NavigationArea = 1; // 0: tabs, 1: content
     UPROPERTY(BlueprintReadOnly, Category="Menu") int32 SettingsActionIndex = 0;
     void SetSessionPresentation(const FString& Menu, const FText& Message);
     UPROPERTY(BlueprintAssignable, Category="Menu") FICMenuActionRequested OnResumeRequested;

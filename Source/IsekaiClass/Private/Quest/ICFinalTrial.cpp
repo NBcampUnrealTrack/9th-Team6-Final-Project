@@ -56,11 +56,15 @@ bool UICFinalTrialSubsystem::OpenStory(AICPlayerController* PC, bool Warning)
     auto* StoryClass=LoadClass<UICStoryTextWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_StoryText.WBP_IC_StoryText_C"));
     Story = StoryClass?CreateWidget<UICStoryTextWidget>(PC,StoryClass):nullptr;
     if (!Story) return false;
+    if (!Story->AddToPlayerScreen(10000))
+    {
+        Story = nullptr;
+        return false;
+    }
     StoryController = PC; bWarning = Warning; Page = 0;
     Story->OnAdvance.AddUniqueDynamic(this, &ThisClass::Advance);
     Story->OnAbort.AddUniqueDynamic(this, &ThisClass::Abort);
     PC->SetMenu(TEXT("FinalTrialStory"));
-    Story->AddToViewport(10000);
     PresentPage();
     Story->SetAllowAbort(Warning);
     FInputModeUIOnly Input; Input.SetWidgetToFocus(Story->TakeWidget()); PC->SetInputMode(Input);

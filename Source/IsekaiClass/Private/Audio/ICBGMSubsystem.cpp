@@ -15,6 +15,7 @@
 #include "World/State/ICWorldStateSubsystem.h"
 #include "HAL/PlatformTime.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"
+#include "UI/Map/ICMapWidget.h"
 
 UICBGMSubsystem::UICBGMSubsystem()
 {MusicTable=TSoftObjectPtr<UDataTable>(FSoftObjectPath(TEXT("/Game/IsekaiClass/Data/DataTable/Audio/DT_IC_BGM.DT_IC_BGM")));}
@@ -26,6 +27,17 @@ FName UICBGMSubsystem::ResolveMusicRow(FVector Position,bool InCombat) const
 {
     if(InCombat)return CombatRow;
     if(!OverrideRow.IsNone())return OverrideRow;
+    if (const auto* World = GetWorld(); World && World->IsPartitionedWorld())
+    {
+        const FName Region = UICMapWidget::GetTerrainRegion(
+            FName(UGameplayStatics::GetCurrentLevelName(this)), FVector2D(Position));
+        if (!Region.IsNone())
+        {
+            const FName RegionMusic(*(TEXT("BGM_") + Region.ToString()));
+            if (const auto* Table = MusicTable.LoadSynchronous(); Table && Table->GetRowMap().Contains(RegionMusic))
+                return RegionMusic;
+        }
+    }
     const AICBGMZone* Best=nullptr;double BestVolume=MAX_dbl;
     if(GetWorld())for(TActorIterator<AICBGMZone> It(GetWorld());It;++It)
     {
@@ -120,13 +132,14 @@ void UICBGMSubsystem::ChangeMusic(FName RowID)
         auto* Cue=NewObject<USoundCue>(this);auto* Node=NewObject<USoundNodeWavePlayer>(Cue);
         Node->SetSoundWave(Wave);Node->bLooping=true;Cue->FirstNode=Node;Cue->VolumeMultiplier=1.f;Playback=Cue;
     }
-    Current=UGameplayStatics::CreateSound2D(GetWorld(),Playback,FMath::Max(0.f,Row->Volume),1.f,0.f,nullptr,false,false);
+    Current=UGameplayStatics::CreateSound2D(GetWorld(),Playback,1.f,1.f,0.f,nullptr,false,false);
     bCurrentLoop=Row->bLoop;CurrentFadeOut=Row->FadeOutSeconds;
     if(Current)
     {
         Current->bIsUISound=true;Current->SoundClassOverride=LoadObject<USoundClass>(nullptr,TEXT("/Game/IsekaiClass/Audio/Settings/SC_Music.SC_Music"));
         Current->OnAudioFinished.AddUniqueDynamic(this,&ThisClass::MusicFinished);
-        Current->FadeIn(FMath::Max(0.f,Row->FadeInSeconds),FMath::Max(0.f,Row->Volume));
+        Current->SetVolumeMultiplier(FMath::Max(0.f,Row->Volume));
+        Current->FadeIn(FMath::Max(0.f,Row->FadeInSeconds));
     }
 }
 void UICBGMSubsystem::MusicFinished(){if(Current&&bCurrentLoop)Current->Play();}

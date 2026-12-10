@@ -4,6 +4,7 @@
 #include "Blueprint/UserWidget.h"
 #include "ICQuestTrackerWidget.generated.h"
 
+class UBorder;
 class UTextBlock;
 
 UCLASS(Blueprintable)
@@ -20,6 +21,14 @@ private:
     TObjectPtr<UTextBlock> QuestText;
     UPROPERTY(meta=(BindWidgetOptional))
     TObjectPtr<UTextBlock> QuestHeading;
+    UPROPERTY(meta=(BindWidgetOptional))
+    TObjectPtr<UBorder> QuestTitlePlate;
+    UPROPERTY(meta=(BindWidgetOptional))
+    TObjectPtr<UBorder> QuestObjectiveWash;
+    UPROPERTY(meta=(BindWidgetOptional))
+    TObjectPtr<UBorder> QuestAdditionalWash;
+    UPROPERTY(meta=(BindWidgetOptional))
+    TObjectPtr<UTextBlock> QuestAdditionalText;
 
     UFUNCTION()
     void RefreshQuests();

@@ -8,8 +8,10 @@
 class FICDestinationStreaming final : public IWorldPartitionStreamingSourceProvider
 {
 public:
-    FICDestinationStreaming(UWorld* InWorld, const FVector& Location, bool bBlockOnSlowLoading = true)
-        : World(InWorld), At(Location), bBlockOnSlowStreaming(bBlockOnSlowLoading)
+    FICDestinationStreaming(UWorld* InWorld, const FVector& Location, bool bBlockOnSlowLoading = true,
+        FName SourceName = TEXT("IC_Destination"), EStreamingSourcePriority Priority = EStreamingSourcePriority::Highest,
+        float RadiusCm = 0.f)
+        : World(InWorld), At(Location), Name(SourceName), SourcePriority(Priority), Radius(RadiusCm), bBlockOnSlowStreaming(bBlockOnSlowLoading)
     {
         if (World && World->IsPartitionedWorld())
         {
@@ -28,15 +30,25 @@ public:
         return Partition->IsStreamingCompleted(this);
     }
     bool IsReady() const { return !Partition || Partition->IsStreamingCompleted(this); }
+    const FVector& GetLocation() const { return At; }
     virtual bool GetStreamingSource(FWorldPartitionStreamingSource& Out) const override
     {
-        Out = FWorldPartitionStreamingSource(TEXT("IC_Destination"), At, FRotator::ZeroRotator,
-            EStreamingSourceTargetState::Activated, bBlockOnSlowStreaming, EStreamingSourcePriority::Highest, false);
+        Out = FWorldPartitionStreamingSource(Name, At, FRotator::ZeroRotator,
+            EStreamingSourceTargetState::Activated, bBlockOnSlowStreaming, SourcePriority, false);
+        if (Radius > 0.f)
+        {
+            auto& Shape = Out.Shapes.AddDefaulted_GetRef();
+            Shape.bUseGridLoadingRange = false;
+            Shape.Radius = Radius;
+        }
         return true;
     }
 private:
     UWorld* World = nullptr;
     UWorldPartitionSubsystem* Partition = nullptr;
     FVector At;
+    FName Name;
+    EStreamingSourcePriority SourcePriority;
+    float Radius;
     bool bBlockOnSlowStreaming;
 };

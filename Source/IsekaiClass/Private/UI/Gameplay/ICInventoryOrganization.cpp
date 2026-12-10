@@ -5,12 +5,15 @@
 #include "Components/TextBlock.h"
 
 void UICInventoryMenuWidget::SortItems()
-{if(IsBusy())return;if(auto* Inv=Inventory())Inv->SortBag();SelectedItem=0;RefreshInventory();}
+{
+    if(IsBusy())return;
+    CloseItem();PageIndex=0;SelectedItem=0;
+    if(auto* Inv=Inventory())Inv->SortBag();
+    RefreshInventory();
+}
 void UICInventoryMenuWidget::CycleFilter()
 {
-    if(IsBusy())return;FilterKind=(FilterKind+1)%7;SelectedItem=0;
-    const FText Names[]={NSLOCTEXT("ICInventory","FilterAll","분류: 전체"),NSLOCTEXT("ICInventory","FilterEquipment","분류: 무기"),NSLOCTEXT("ICInventory","FilterConsumable","분류: 소비품"),NSLOCTEXT("ICInventory","FilterFood","분류: 음식"),ICText::Get(TEXT("GrowthDesk_InventoryFilter")),NSLOCTEXT("ICInventory","FilterMaterial","분류: 재료"),NSLOCTEXT("ICInventory","FilterLocked","분류: 잠금")};
-    if(auto* T=Cast<UTextBlock>(GetWidgetFromName(TEXT("BTN_FilterItems_Text"))))T->SetText(Names[FilterKind]);RefreshItems();
+    SelectBagView(static_cast<EICBagView>((static_cast<int32>(BagView)+1)%3));
 }
 void UICInventoryMenuWidget::LockSelected()
 {

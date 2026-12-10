@@ -4,6 +4,7 @@
 #include "ICBlueprintMaintenanceLibrary.generated.h"
 
 class UBlueprint;
+class UDataTable;
 class UStringTable;
 class UFont;
 class AICLifeObjectActor;
@@ -39,16 +40,24 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool AddMovementCooldownHUD(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool AddGameClockHUD(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool AddAdventureHUD(UBlueprint* Blueprint);
+    UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool AddGameplayNotice(UBlueprint* Blueprint);
+    UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool ConfigureEditableStatusHUD(UBlueprint* Blueprint);
+    UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool ConfigureHUDMenuHint(UBlueprint* Blueprint);
+    UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool SetStarterItem(UDataTable* NewGame, UDataTable* Items,
+        FName ItemID, int32 Count, UTexture2D* Icon);
     UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool SetLifeObjectDefinition(AICLifeObjectActor* Object,USmartObjectDefinition* Definition);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool ImportUIStrings(UStringTable* Table,const FString& File);
+    UFUNCTION(BlueprintCallable, Category="IC|Editor") static FString ExportUIStrings(UStringTable* Table);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool SaveExternalWorldActors(const TArray<AActor*>& Actors);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UFont* CreateFrontendFont(const FString& RegularFile,const FString& BoldFile);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UFont* CreateStoryFont(const FString& RegularFile,const FString& BoldFile);
+    UFUNCTION(BlueprintCallable, Category="IC|Editor") static UFont* CreateDialogueFont(const FString& RegularFile, const FString& BoldFile);
+    UFUNCTION(BlueprintCallable, Category="IC|Editor") static UFont* CreateQuestObjectiveFont(const FString& RegularFile, const FString& BoldFile);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static int32 ApplyStoryFont(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool SetTitleLogo(UBlueprint* Blueprint,UTexture2D* Logo);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool SetTitleLogoMaterial(UBlueprint* Blueprint,UMaterialInterface* Material);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool EnsureFrontendFontFallback();
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static TArray<FName> GetFrontendWidgetNames(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static FString InspectFrontendWidget(UBlueprint* Blueprint);
-    UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool RenderFrontendPreview(UBlueprint* Blueprint,const FString& File,int32 Width,int32 Height,int32 Question=-1);
+    UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool RenderFrontendPreview(UBlueprint* Blueprint,const FString& File,int32 Width,int32 Height,int32 Question=-1,bool bDesignerPreview=false);
 };

@@ -1,5 +1,6 @@
 #include "World/State/ICWorldStateSubsystem.h"
 #include "World/ICAtlasCatalog.h"
+#include "Codex/ICPetActivitySubsystem.h"
 #include "Data/Rows/Rewards/ICRewardRows.h"
 #include "Save/Compatibility/ICPetRosterMigration.h"
 #include "Life/Production/ICAtlasAchievementLibrary.h"
@@ -400,6 +401,7 @@ bool UICWorldStateSubsystem::CommitGameplayTransaction(const FICWorldState& Cand
     for(FName ID:CharacterIDs)OnCharacterChanged.Broadcast(ID);
     OnInventoryChanged.Broadcast();OnPlayerGoldChanged.Broadcast();OnDropsChanged.Broadcast();
     if(MonsterReward&&(ReceivedGold>0||!ReceivedItems.IsEmpty()||ReceivedEssence>0))OnMonsterRewardReceived.Broadcast(ReceivedGold,ReceivedItems,RewardMonsterID,ReceivedEssence);
+    if(!MonsterReward && ReceivedGold>0)OnGoldReceived.Broadcast(ReceivedGold);
     return true;
 }
 
@@ -529,6 +531,17 @@ bool UICWorldStateSubsystem::RestoreState(const FICWorldState& Candidate)
         Normalized.Flags.Add(TEXT("ATLAS_STATION_STARTER"),true);
     }
     if (!Normalized.PlayerHouse.UpgradeLegacyCells()) return false;
+    UICPetActivitySubsystem::PromoteLegacyRanchJob(Normalized);
+    TArray<FName> RetiredChests;
+    for (const auto& Pair : Inventory.Storage)
+        if (Pair.Key.ToString().StartsWith(TEXT("HouseStorage_"))) RetiredChests.Add(Pair.Key);
+    RetiredChests.Sort(FNameLexicalLess());
+    for (const FName Chest : RetiredChests)
+    {
+        auto Contents = Inventory.Storage.FindAndRemoveChecked(Chest);
+        if (Contents.Slots.ContainsByPredicate([](const auto& Item) { return !Item.IsEmpty(); }))
+            Inventory.Storage.Add(FName(*(TEXT("PlayerBagOverflow_") + Chest.ToString())), MoveTemp(Contents));
+    }
     ICNPCSkillLearning::Apply(Normalized,GetGameInstance()?GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>():nullptr);
     if (!CanRestoreState(Normalized)){UE_LOG(LogICWorldState, Verbose, TEXT("[State.Restore.Rejected] Characters=%d Jobs=%d Gold=%d: 규격/활성 참여자 검사 실패"),Candidate.Characters.Num(),Candidate.ProductionJobs.Num(),Candidate.Gold);return false;}
     TGuardValue<bool> RestoringGuard(bRestoringState,true);

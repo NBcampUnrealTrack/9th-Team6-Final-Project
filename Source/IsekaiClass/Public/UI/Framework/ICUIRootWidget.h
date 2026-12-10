@@ -27,4 +27,6 @@ private:
     UPROPERTY(Transient) TObjectPtr<UCommonActivatableWidgetStack> ScreenLayer;
     UPROPERTY(Transient) TObjectPtr<UCommonActivatableWidgetStack> ModalLayer;
     UPROPERTY(Transient) TObjectPtr<UCommonActivatableWidgetStack> LoadingLayer;
+    /** HUD를 숨길 때 접어 둔 HUD 조각과 원래 표시 상태(보스 HP 바는 남김). */
+    TMap<TWeakObjectPtr<UWidget>, ESlateVisibility> HiddenHUDParts;
 };

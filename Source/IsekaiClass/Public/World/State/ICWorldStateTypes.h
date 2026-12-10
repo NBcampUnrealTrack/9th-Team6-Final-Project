@@ -79,7 +79,7 @@ USTRUCT(BlueprintType)
 struct FICSavePreview
 {
     GENERATED_BODY()
-    // Stable region ID (currently R01); resolve its display name through a String Table.
+    // Legacy region hint. Slot presentation resolves the actual region from saved coordinates.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) FString Location;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) TArray<FName> PartyIds;
     UPROPERTY(BlueprintReadOnly, SaveGame) TArray<uint8> ThumbnailPNG;
@@ -98,5 +98,6 @@ struct FICSaveSlotInfo
     UPROPERTY(BlueprintReadOnly) FDateTime SavedAt;
     UPROPERTY(BlueprintReadOnly) int32 Preset = 0;
     UPROPERTY(BlueprintReadOnly) FICSavePreview Preview;
+    UPROPERTY(BlueprintReadOnly) FName RegionID;
     UPROPERTY(BlueprintReadOnly) FICClockState Clock;
 };

@@ -12,6 +12,7 @@
 #include "InputMappingContext.h"
 #include "Time/ICTimeSubsystem.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
+#include "UI/Settings/ICSettingsWidget.h"
 #include "Engine/LocalPlayer.h"
 #include "Kismet/GameplayStatics.h"
 #if WITH_EDITOR
@@ -190,7 +191,11 @@ void AICPlayerController::CloseSessionMenu()
         return;
     }
     if(Menu==TEXT("Quit")){bQuitAfterWrite=false;bExitAfterSave=false;SetMenu(QuitReturnMenu);return;}
-    if(Menu==TEXT("Settings")){SetMenu(SettingsReturnMenu);return;}
+    if (Menu == TEXT("Settings"))
+    {
+        if (!SettingsScreen || SettingsScreen->RequestClose()) SetMenu(SettingsReturnMenu);
+        return;
+    }
     if(Menu==TEXT("MenuSettings")){SetMenu(TEXT("Pause"));return;}
     if(Menu==TEXT("Death"))return;
     SetMenu(bDead?TEXT("Death"):bCreated?TEXT(""):TEXT("Create"));

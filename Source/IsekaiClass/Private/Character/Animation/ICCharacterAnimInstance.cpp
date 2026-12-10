@@ -296,13 +296,13 @@ void UICCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
                     if(bSleeping)BedAnchor=Destination;
                 }
     }
-    const bool PlayerInBed=Player&&Player->LifeActions&&Player->LifeActions->IsSleeping();
-    if(PlayerInBed){bSleeping=Player->LifeActions->IsSleepPoseActive();BedAnchor=Player->LifeActions->GetSleepAnchor();}
     Character->UpdatePresentationTransform(Set->GroundOffsetCm,bSleeping?&BedAnchor:nullptr);
     if (ASC)
     {
         const float HP = ASC->GetNumericAttribute(UICCombatAttributeSet::GetHealthAttribute());
-        if (PreviousHP >= 0 && HP < PreviousHP && HP > 0 && Set->Hit) Montage_Play(Set->Hit);
+        // 동료는 다단히트·광역기마다 피격 모션이 계속 다시 시작되거나 공격·스킬 몽타주가 끊기지 않도록,
+        // 다른 몽타주(피격 포함)가 재생 중이 아닐 때만 피격 모션을 낸다. 플레이어는 기존대로 매번 반응.
+        if (PreviousHP >= 0 && HP < PreviousHP && HP > 0 && Set->Hit && (Player || !IsAnyMontagePlaying())) Montage_Play(Set->Hit);
         PreviousHP = HP;
     }
 }

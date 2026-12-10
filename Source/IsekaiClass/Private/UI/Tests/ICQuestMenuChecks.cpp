@@ -44,6 +44,31 @@ bool FICQuestMenuCheck::RunTest(const FString&)
         FICWorldState Current;Current.bPlayerCreated=true;Current.PlayerName=TEXT("퀘스트 UI 검증");Current.FirstSkill=TEXT("SKL_NPC_R01_002");
         FICCharacterState Character;Character.CharacterId=UICWorldStateSubsystem::PlayerId();Character.Kind=EICCharacterKind::Player;Current.Characters.Add(Character.CharacterId,Character);
         TestTrue(TEXT("Initialize current scenario preview"),State->RestoreState(Current));Player->InitializeState(Character.CharacterId);Player->Inventory->BindWorldState(State);PC->bCreated=true;
+        auto* TrackerClass = LoadClass<UICQuestTrackerWidget>(nullptr, TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_QuestTracker.WBP_IC_QuestTracker_C"));
+        auto* Tracker = TrackerClass ? CreateWidget<UICQuestTrackerWidget>(PC, TrackerClass) : nullptr;
+        if (TestNotNull(TEXT("Quest tracker WBP loads"), Tracker))
+        {
+            auto& Quest = Current.Quests.Add(TEXT("QST_SIDE_439"));
+            Quest.bAccepted = true;
+            Quest.bStarted = true;
+            TestTrue(TEXT("Restore a tracked quest with two objectives"), State->RestoreState(Current));
+            const auto TrackerSurface = Tracker->TakeWidget();
+            auto* FirstWash = Tracker->GetWidgetFromName(TEXT("QuestObjectiveWash"));
+            auto* SecondWash = Tracker->GetWidgetFromName(TEXT("QuestAdditionalWash"));
+            auto* FirstGoal = Cast<UTextBlock>(Tracker->GetWidgetFromName(TEXT("QuestText")));
+            auto* SecondGoal = Cast<UTextBlock>(Tracker->GetWidgetFromName(TEXT("QuestAdditionalText")));
+            TestTrue(TEXT("Both objectives get their own visible watercolor row"),
+                FirstWash && SecondWash && FirstWash->IsVisible() && SecondWash->IsVisible());
+            TestTrue(TEXT("Each row presents its own objective and progress"), FirstGoal && SecondGoal
+                && FirstGoal->GetText().ToString().Contains(TEXT("0/3"))
+                && SecondGoal->GetText().ToString().Contains(TEXT("0/3"))
+                && !FirstGoal->GetText().EqualTo(SecondGoal->GetText()));
+            Current.Quests.Reset();
+            TestTrue(TEXT("Restore the original journal fixture"), State->RestoreState(Current));
+            TestTrue(TEXT("The extra watercolor row is hidden with no second objective"),
+                SecondWash && SecondWash->GetVisibility() == ESlateVisibility::Collapsed);
+            Tracker->ReleaseSlateResources(true);
+        }
         TArray<FName> IDs;D->GetDefinitionIDs(EICDefinitionType::Quest,IDs);IDs.Sort(FNameLexicalLess());
         auto* Type=LoadClass<UICQuestDetailWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_QuestDetail.WBP_IC_QuestDetail_C"));
         auto* Detail=Type?CreateWidget<UICQuestDetailWidget>(PC,Type):nullptr;

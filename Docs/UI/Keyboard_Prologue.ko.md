@@ -15,7 +15,7 @@
 
 | 행 | 재생 구간 | 기본 기존 음원 |
 |---|---|---|
-| `BGM_MainMenu` | 메인 메뉴·메인 메뉴의 설정/불러오기 | Ocean_Waves |
+| `BGM_MainMenu` | 메인 메뉴·메인 메뉴의 설정/불러오기 | `LEGACY_A_Fight_in_the_Fields_WAV` |
 | `BGM_CharacterCreate` | 이름 입력·캐릭터 생성 질문 | Merchant |
 | `BGM_Prologue` | 프롤로그·게임 진입 전환 | Inner_Dreams |
 

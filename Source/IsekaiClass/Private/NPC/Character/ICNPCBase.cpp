@@ -343,6 +343,13 @@ void AICNPCBase::EndInteraction()
 }
 bool AICNPCBase::TryGiveGift(AICPlayerController* Requester, FName ItemID)
 {
+    int32 UnusedAffinityDelta = 0;
+    return TryGiveGiftWithResult(Requester, ItemID, UnusedAffinityDelta);
+}
+
+bool AICNPCBase::TryGiveGiftWithResult(AICPlayerController* Requester, FName ItemID, int32& OutAffinityDelta)
+{
+    OutAffinityDelta = 0;
     auto Fail=[Requester](const FText& Message){if(Requester)Requester->ShowLocalized(Message);return false;};
     if (!Requester || Requester->GetWorld()!=GetWorld() || !WorldState() || !Requester->GetPawn()
         || FVector::DistSquared(Requester->GetPawn()->GetActorLocation(),GetActorLocation())>FMath::Square(350.f))
@@ -359,21 +366,24 @@ bool AICNPCBase::TryGiveGift(AICPlayerController* Requester, FName ItemID)
     if(!NPC||(NPC->Mode!=EICCharacterMode::Scheduled&&NPC->Mode!=EICCharacterMode::Companion)||NPC->IsDowned())
         return Fail(NSLOCTEXT("ICGift","NPCUnavailable","지금은 선물을 받을 수 없습니다."));
     const auto* Entry=Preference->Items.FindByPredicate([ItemID](const auto& E){return E.ItemID==ItemID;});
-    const auto Kind=Entry?Entry->Preference:EICGiftPreference::Neutral;
-    const int32 Delta=Kind==EICGiftPreference::Preferred?Preference->PreferredAffinityDelta
-        :Kind==EICGiftPreference::Disliked?Preference->DislikedAffinityDelta:Preference->NeutralAffinityDelta;
+    const bool bPreferred = Entry && Entry->Preference == EICGiftPreference::Preferred;
     const auto* KnownGifts=Next.Codex.PreferredGifts.Find(CharacterID);
-    const bool bDiscover=Kind==EICGiftPreference::Preferred&&Next.Codex.TalkedNPCs.Contains(CharacterID)
+    const bool bDiscover=bPreferred&&Next.Codex.TalkedNPCs.Contains(CharacterID)
         &&(!KnownGifts||!KnownGifts->Items.Contains(ItemID));
-    if(Delta>0&&NPC->Affinity>=500&&!bDiscover)return Fail(NSLOCTEXT("ICGift","MaxAffinity","호감도가 이미 최대입니다."));
+    const int32 MaximumDelta = bPreferred ? Preference->PreferredAffinityDelta : Preference->OtherGiftAffinityMax;
+    if(MaximumDelta>0&&NPC->Affinity>=500&&!bDiscover)return Fail(NSLOCTEXT("ICGift","MaxAffinity","호감도가 이미 최대입니다."));
     auto* Slot=Next.Inventory.Bag.Slots.FindByPredicate([ItemID](const auto& S){return S.ItemID==ItemID&&!S.IsEmpty()&&!S.bLocked;});
     if(!Slot)return Fail(NSLOCTEXT("ICGift","MissingItem","선물할 아이템이 없거나 잠겨 있습니다."));
+    const int32 MinimumOtherDelta = FMath::Max(0, Preference->OtherGiftAffinityMin);
+    const int32 Delta = bPreferred ? Preference->PreferredAffinityDelta
+        : FMath::RandRange(MinimumOtherDelta, FMath::Max(MinimumOtherDelta, Preference->OtherGiftAffinityMax));
     if(--Slot->Count==0)*Slot=FPlayerItemInstance();
     if(bDiscover)Next.Codex.PreferredGifts.FindOrAdd(CharacterID).Items.Add(ItemID);
     const int32 PreviousAffinity=NPC->Affinity;
     NPC->Affinity=static_cast<int32>(FMath::Clamp<int64>(int64(NPC->Affinity)+Delta,0,500));
     const int32 ActualDelta=NPC->Affinity-PreviousAffinity;
     if(!WorldState()->CommitGameplayTransaction(Next,FGuid::NewGuid()))return Fail(NSLOCTEXT("ICGift","CommitFailed","선물을 전달하지 못했습니다. 다시 시도해 주세요."));
+    OutAffinityDelta = ActualDelta;
     const FText Name=Item->DisplayName.IsEmpty()?FText::FromName(ItemID):Item->DisplayName;
     FNumberFormattingOptions Signed;Signed.SetAlwaysSign(true);
     Requester->ShowLocalized(ActualDelta==0?FText::Format(NSLOCTEXT("ICGift","Given","{0} 1개를 선물했습니다."),Name)
@@ -449,8 +459,8 @@ TArray<FICNPCInteractionOption> AICNPCBase::GetInteractionOptions() const
     TArray<FICNPCInteractionOption> Options;
     auto Add=[&Options](EICNPCInteractionOption Kind,const FText& Label,FName ServiceID,bool bEnabled)
     { FICNPCInteractionOption Option;Option.Option=Kind;Option.Label=Label;Option.ServiceID=ServiceID;Option.bEnabled=bEnabled;Options.Add(Option); };
-    if (CanDismiss()) Add(EICNPCInteractionOption::Dismiss, NSLOCTEXT("ICNPC", "Dismiss", "동료 해제하기"), NAME_None, true);
-    else if (CanRecruit()) Add(EICNPCInteractionOption::Recruit, NSLOCTEXT("ICNPC", "Recruit", "동료 영입하기"), NAME_None, true);
+    if (CanDismiss()) Add(EICNPCInteractionOption::Dismiss, ICText::Get(TEXT("NPC_Dismiss")), NAME_None, true);
+    else if (CanRecruit()) Add(EICNPCInteractionOption::Recruit, ICText::Get(TEXT("NPC_Recruit")), NAME_None, true);
     Add(EICNPCInteractionOption::Talk,ICText::Get(TEXT("NPC_Talk")),NAME_None,true);
     Add(EICNPCInteractionOption::Gift,ICText::Get(TEXT("NPC_Gift")),NAME_None,true);
 

@@ -21,22 +21,8 @@ AICPetFollower::AICPetFollower()
 bool AICPetFollower::InitializePet(AICCharacterBase* Character,const FICMonsterRow& Definition)
 {
     if(!Character||Definition.PetCodexIndex<0)return false;
-    auto* Type=Definition.PawnClass.LoadSynchronous();
-    const auto* Template=Type?Cast<ACharacter>(Type->GetDefaultObject()):nullptr;
-    const auto* Source=Template?Template->GetMesh():nullptr;
-    auto* Mesh=Definition.Mesh.LoadSynchronous();if(!Mesh&&Source)Mesh=Source->GetSkeletalMeshAsset();
-    if(!Mesh)return false;
+    if(!ICMonsterPresentation::ConfigurePetMesh(*Visual,Definition))return false;
     FollowedCharacter=Character;CharacterID=Character->GetCharacterID();PetIndex=Definition.PetCodexIndex;SetOwner(Character);
-    Visual->SetSkeletalMesh(Mesh);
-    Visual->SetRelativeLocation(FVector::ZeroVector);
-    Visual->SetRelativeScale3D(FVector::OneVector);
-    if(Source)
-    {
-        Visual->SetRelativeRotation(Source->GetRelativeRotation());
-        if (Definition.Kind == EICMonsterKind::Normal || Mesh == Source->GetSkeletalMeshAsset())
-            for(int32 Index=0;Index<Source->GetNumMaterials();++Index)Visual->SetMaterial(Index,Source->GetMaterial(Index));
-    }
-    if (Definition.Kind == EICMonsterKind::Normal) ICMonsterPresentation::ApplyMaterialOverrides(*Visual, Definition);
     if (auto* Pets = GetGameInstance()->GetSubsystem<UICPetActivitySubsystem>()) Pets->ApplyAppearance(*Visual, PetIndex);
     // Pets use the shared field reference so the boss keeps a compact companion size.
     if(!ICMonsterPresentation::FitHeight(Visual,ICMonsterPresentation::PetHeight(Definition)))return false;

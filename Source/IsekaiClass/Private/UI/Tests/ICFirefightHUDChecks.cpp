@@ -23,6 +23,8 @@
 #include "Components/HorizontalBox.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/SizeBox.h"
+#include "Components/WidgetComponent.h"
 #include "Blueprint/WidgetTree.h"
 #include "WidgetBlueprint.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
@@ -88,7 +90,7 @@ bool FICFirefightPresentationCheck::RunTest(const FString&)
     {
         for(int32 I=0;I<2;++I){auto& Effect=State.Combat.Effects.AddDefaulted_GetRef();Effect.InstanceID=FGuid::NewGuid();Effect.EffectID=IDs[I];Effect.ExpiresAtPlaySecond=I+2.;}
         FICWorldState World;Card->UpdateStatusEffects(State,World,D,0.);
-        auto* Row=CastChecked<UHorizontalBox>(Card->GetWidgetFromName(TEXT("StatusEffects")));
+        auto* Row=CastChecked<UPanelWidget>(Card->GetWidgetFromName(TEXT("StatusEffects")));
         auto VisibleChildren=[Row](){int32 Count=0;for(auto* Child:Row->GetAllChildren())if(Child->GetVisibility()!=ESlateVisibility::Collapsed)++Count;return Count;};
         TestEqual(TEXT("Each active effect has its own badge"),VisibleChildren(),2);
         Card->UpdateStatusEffects(State,World,D,2.5);TestEqual(TEXT("Only expired effect disappears"),VisibleChildren(),1);
@@ -96,7 +98,10 @@ bool FICFirefightPresentationCheck::RunTest(const FString&)
         State.Combat.Effects.Reset();
         for(int32 I=0;I<6;++I){auto& Effect=State.Combat.Effects.AddDefaulted_GetRef();Effect.InstanceID=FGuid::NewGuid();Effect.EffectID=IDs[I%IDs.Num()];Effect.ExpiresAtPlaySecond=20.;Effect.bHarmful=I==5;}
         Card->UpdateStatusEffects(State,World,D,0.);
-        TestEqual(TEXT("Player card keeps a fixed four-cell status rail"),VisibleChildren(),4);
+        TestEqual(TEXT("Player card has room for six status effects"),VisibleChildren(),6);
+        Card->StatusIconCapacity=4;
+        Card->UpdateStatusEffects(State,World,D,0.);
+        TestEqual(TEXT("Player card follows its edited four-cell capacity"),VisibleChildren(),4);
         auto* Overflow=CastChecked<UBorder>(Card->GetWidgetFromName(TEXT("StatusOverflow")));
         TestEqual(TEXT("Overflow badge is visible"),Overflow->GetVisibility(),ESlateVisibility::HitTestInvisible);
         TestEqual(TEXT("Overflow badge summarizes hidden effects"),CastChecked<UTextBlock>(Card->GetWidgetFromName(TEXT("TXT_StatusOverflow")))->GetText().ToString(),FString(TEXT("+3")));
@@ -143,29 +148,43 @@ bool FICFirefightTargetCheck::RunTest(const FString&)
     auto* HUDClass=LoadClass<UICGameplayWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_GameHUD.WBP_GameHUD_C"));
     auto* HUD=CreateWidget<UICGameplayWidget>(PC,HUDClass);auto* Panel=HUD->GetWidgetFromName(TEXT("HUD_TargetInfo"));HUD->RefreshTargetInfo();
     TestEqual(TEXT("No target hides monster panel"),Panel->GetVisibility(),ESlateVisibility::Collapsed);
-    FICDefinitionResult Lookup;const auto* Spawner=D->Find<FICSpawnerRow>(TEXT("SPN_R01_001"),Lookup);
+    FICDefinitionResult Lookup;
+    const FName MonsterID(TEXT("MON_R01_001"));
+    const auto* Monster=D->Find<FICMonsterRow>(MonsterID,Lookup);
     TArray<AICEnemyBase*> Enemies;
-    if(TestNotNull(TEXT("Real monster spawner available"),Spawner))
+    if(TestNotNull(TEXT("Real ordinary monster definition is available"),Monster))
     {
         for(int32 I=0;I<2;++I)
         {
-            const auto& Slot=Spawner->Slots[I];const auto* Monster=D->Find<FICMonsterRow>(Slot.MonsterID,Lookup);
+            FICSpawnSlotDefinition Slot;
+            Slot.MonsterID=MonsterID;
+            Slot.SpawnSlotIndex=I;
             const FTransform Origin(FRotator::ZeroRotator,FVector(400,I*180,100));
             auto* Enemy=World->SpawnActor<AICEnemyBase>(Monster->PawnClass.LoadSynchronous(),Origin);Enemies.Add(Enemy);
-            TestTrue(TEXT("Enemy initializes real monster data"),Enemy->InitializeEnemy(Spawner->ID,Slot,Origin));
+            TestTrue(TEXT("Enemy initializes real monster data"),Enemy->InitializeEnemy(TEXT("FIREFIGHT_HUD_TEST"),Slot,Origin));
         }
         FICAttackCapture Attack;Attack.Magnitude=10;
         auto* EnemyASC=Enemies[0]->GetICAbilitySystem();
         TestTrue(TEXT("Player hit applies actual damage"),EnemyASC->ApplyDamage(Attack,Pawn->GetICAbilitySystem(),false,false,false,false));
         TestEqual(TEXT("Player hit chooses monster HUD"),PC->GetHUDCombatTarget(),static_cast<AICCharacterBase*>(Enemies[0]));HUD->RefreshTargetInfo();
-        TestEqual(TEXT("Hit shows the framed panel"),Panel->GetVisibility(),ESlateVisibility::HitTestInvisible);
+        TestEqual(TEXT("Ordinary enemies use the overhead display"),Panel->GetVisibility(),ESlateVisibility::Collapsed);
         const auto Snapshot=EnemyASC->Capture();
-        TestEqual(TEXT("Target bar follows actual HP"),CastChecked<UProgressBar>(HUD->GetWidgetFromName(TEXT("ProgressBar_13")))->GetPercent(),Snapshot.HP/Snapshot.MaxHP);
-        TestFalse(TEXT("Target name resolves monster DT"),CastChecked<UTextBlock>(HUD->GetWidgetFromName(TEXT("TextBlock_49")))->GetText().IsEmpty());
+        Enemies[0]->Tick(0);
+        auto* Overhead = Enemies[0]->HealthBar->GetUserWidgetObject();
+        if (TestNotNull(TEXT("Overhead WBP is created"), Overhead))
+        {
+            const auto* Health = Cast<UProgressBar>(Overhead->GetWidgetFromName(TEXT("BAR_MonsterHP")));
+            const auto* Name = Cast<UTextBlock>(Overhead->GetWidgetFromName(TEXT("TXT_MonsterName")));
+            if (TestNotNull(TEXT("Overhead WBP has a health bar"), Health))
+                TestEqual(TEXT("Target bar follows actual HP"), Health->GetPercent(), Snapshot.HP/Snapshot.MaxHP);
+            TestTrue(TEXT("Overhead name resolves monster DT"), Name && !Name->GetText().IsEmpty());
+        }
         Time->SetRunning(true);Time->SetMenuPaused(false);Time->AdvanceClock(8.1,false);
         TestNull(TEXT("Unselected hit target hides after delay"),PC->GetHUDCombatTarget());
         PC->HandleInputCommand(EICInputCommand::NextTarget);
         auto* First=PC->GetHUDCombatTarget();TestNotNull(TEXT("Tab selects an actual monster"),First);
+        if (auto* Selected = Cast<AICEnemyBase>(First))
+            TestTrue(TEXT("Selecting with Tab reveals the overhead bar"), Selected->ShouldShowHealthBar());
         PC->HandleInputCommand(EICInputCommand::NextTarget);
         TestTrue(TEXT("Tab switches monster data"),PC->GetHUDCombatTarget()!=First&&PC->GetHUDCombatTarget()!=nullptr);
         PC->HandleInputCommand(EICInputCommand::NextTarget);
@@ -186,6 +205,10 @@ bool FICCompactHUDPlacementCheck::RunTest(const FString&)
     auto* Quest=HUD->WidgetTree->FindWidget(TEXT("HUD_QuestTracker"));
     auto* Slots=HUD->WidgetTree->FindWidget(TEXT("HUD_QuickSlots"));
     auto* MenuSlot=Menu?Cast<UCanvasPanelSlot>(Menu->Slot):nullptr;
+    const auto* MenuPaint = Cast<UBorder>(Menu);
+    TestEqual(TEXT("ESC uses the watercolor wash and key glyph"),
+        MenuPaint ? GetNameSafe(MenuPaint->Background.GetResourceObject()) : FString(),
+        FString(TEXT("T_IC_HUD_MenuHintWatercolor")));
     auto* QuestSlot=Quest?Cast<UCanvasPanelSlot>(Quest->Slot):nullptr;
     auto* SlotsSlot=Slots?Cast<UCanvasPanelSlot>(Slots->Slot):nullptr;
     if(!TestNotNull(TEXT("Menu hint canvas slot"),MenuSlot)||!TestNotNull(TEXT("Quest canvas slot"),QuestSlot)||
@@ -193,7 +216,31 @@ bool FICCompactHUDPlacementCheck::RunTest(const FString&)
     for(auto* Slot:{MenuSlot,QuestSlot,SlotsSlot})
         TestTrue(TEXT("Right-side widget is anchored to the upper-right"),Slot->GetAnchors().Minimum.Equals(FVector2D(1,0)));
     TestTrue(TEXT("Quest is below menu"),QuestSlot->GetPosition().Y>=MenuSlot->GetPosition().Y+MenuSlot->GetSize().Y);
-    TestTrue(TEXT("Quick slots start below quest"),SlotsSlot->GetPosition().Y>=QuestSlot->GetPosition().Y+QuestSlot->GetSize().Y);
+    TestTrue(TEXT("The initial quick-slot position clears the quest tracker"),
+        SlotsSlot->GetPosition().Y >= QuestSlot->GetPosition().Y + QuestSlot->GetSize().Y);
+    const auto* QuestBlueprint = Cast<UWidgetBlueprint>(Quest->GetClass()->ClassGeneratedBy);
+    if (TestNotNull(TEXT("Quest tracker blueprint"), QuestBlueprint))
+    {
+        const auto* Title = Cast<UBorder>(QuestBlueprint->WidgetTree->FindWidget(TEXT("QuestTitlePlate")));
+        const auto* TitleBox = Title ? Cast<USizeBox>(Title->GetContent()) : nullptr;
+        if (TestNotNull(TEXT("Quest title size box"), TitleBox))
+        {
+            const FMargin Padding = Title->GetPadding();
+            const float TitleHeight = TitleBox->GetHeightOverride() + Padding.Top + Padding.Bottom;
+            TestEqual(TEXT("Title keeps the original height"), TitleHeight, 132.f);
+            TestTrue(TEXT("Quick slots start below the title"),
+                SlotsSlot->GetPosition().Y >= QuestSlot->GetPosition().Y + TitleHeight);
+        }
+        for (const FName Name : {FName(TEXT("QuestText")), FName(TEXT("QuestAdditionalText"))})
+        {
+            const auto* Objective = Cast<UTextBlock>(QuestBlueprint->WidgetTree->FindWidget(Name));
+            if (TestNotNull(TEXT("Quest objective text"), Objective))
+            {
+                TestEqual(TEXT("Objectives use the rounded font"),
+                    GetNameSafe(Objective->GetFont().FontObject.Get()), FString(TEXT("FONT_IC_QuestObjectiveJua")));
+            }
+        }
+    }
     for(int32 Index=0;Index<4;++Index)
     {
         auto* Cell=Quick->WidgetTree->FindWidget(FName(*FString::Printf(TEXT("QuickSlot%d"),Index+1)));
@@ -206,7 +253,24 @@ bool FICCompactHUDPlacementCheck::RunTest(const FString&)
     }
     TestNotNull(TEXT("Minimap retained"),HUD->WidgetTree->FindWidget(TEXT("HUD_Minimap")));
     TestNotNull(TEXT("Player status retained"),HUD->WidgetTree->FindWidget(TEXT("HUD_PlayerStatus")));
-    TestNotNull(TEXT("Companion group retained"),HUD->WidgetTree->FindWidget(TEXT("HUD_Companions")));
+    auto* Group=HUD->WidgetTree->FindWidget(TEXT("HUD_Companions"));
+    if(!TestNotNull(TEXT("Companion group retained"),Group))return false;
+    auto* GroupBlueprint=Cast<UWidgetBlueprint>(Group->GetClass()->ClassGeneratedBy);
+    auto* Stack=GroupBlueprint?Cast<UPanelWidget>(GroupBlueprint->WidgetTree->RootWidget):nullptr;
+    auto* SharedCard=LoadClass<UICCharacterStatusWidget>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_CompanionStatus.WBP_IC_CompanionStatus_C"));
+    if(!TestNotNull(TEXT("Companion stack"),Stack)||!TestNotNull(TEXT("Shared companion card"),SharedCard))return false;
+    TestEqual(TEXT("Companion stack has three slots"),Stack->GetChildrenCount(),3);
+    for(int32 Index=0;Index<3;++Index)
+    {
+        const FName Name(*FString::Printf(TEXT("Companion%d"),3-Index));
+        auto* Card=GroupBlueprint->WidgetTree->FindWidget(Name);
+        if(TestNotNull(TEXT("Companion card"),Card))
+        {
+            TestEqual(TEXT("Slots use the same card class"),Card->GetClass(),SharedCard);
+            TestEqual(TEXT("Slots build up from the player"),Stack->GetChildIndex(Card->GetParent()),Index);
+        }
+    }
     return !HasAnyErrors();
 }
 #endif

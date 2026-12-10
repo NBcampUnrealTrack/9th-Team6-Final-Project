@@ -8,6 +8,7 @@ class UButton;
 class UTextBlock;
 class UTexture2D;
 class UImage;
+class UWidgetSwitcher;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FICSlotPicked, int32, SlotIndex);
 /** The list owns keyboard and stick navigation; rows remain pointer-clickable. */
 UCLASS()
@@ -27,9 +28,14 @@ public:
     UPROPERTY(BlueprintAssignable) FICSlotPicked OnSlotPicked;
     void Configure(int32 InSlot, const FText& InLabel);
     void SetSelected(bool bSelected);
-    void ConfigureData(const FICSaveSlotInfo& InInfo, const TMap<FName, TObjectPtr<UTexture2D>>& Portraits);
+    void SetDesignPreviewSelected(bool bSelected) { bDesignPreviewSelected = bSelected; }
+    void ConfigureData(const FICSaveSlotInfo& InInfo, const TMap<FName, TObjectPtr<UTexture2D>>& Portraits,
+                       UTexture2D* InThumbnail = nullptr);
 protected:
+    virtual void NativePreConstruct() override;
     virtual void NativeConstruct() override;
+    UPROPERTY(EditAnywhere, Category="IC|Designer Preview") bool bDesignPreviewSelected = true;
+    UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UWidgetSwitcher> SaveCardLayout;
     UPROPERTY(BlueprintReadOnly, meta=(BindWidgetOptional)) TObjectPtr<UButton> IC_SaveSlot_Button;
     UPROPERTY(BlueprintReadOnly, meta=(BindWidgetOptional)) TObjectPtr<UTextBlock> IC_SaveSlot_Label;
     UPROPERTY(BlueprintReadOnly, meta=(BindWidgetOptional)) TObjectPtr<UImage> IC_SaveSlot_Party0;
@@ -47,6 +53,8 @@ private:
     bool bIsSelected = false;
     UPROPERTY() FICSaveSlotInfo Info;
     UPROPERTY() TMap<FName, TObjectPtr<UTexture2D>> PortraitTextures;
+    UPROPERTY() TObjectPtr<UTexture2D> Thumbnail;
     void ApplyData();
+    void UpdateCard();
     UFUNCTION() void HandleClicked();
 };

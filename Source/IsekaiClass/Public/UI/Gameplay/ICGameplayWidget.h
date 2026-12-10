@@ -6,6 +6,22 @@
 class AICPlayerController;
 
 UCLASS(Blueprintable)
+class ISEKAICLASS_API UICGameplayNoticeWidget : public UUserWidget
+{
+    GENERATED_BODY()
+
+protected:
+    virtual void NativeConstruct() override;
+    virtual void NativeDestruct() override;
+    virtual void NativeTick(const FGeometry& Geometry, float DeltaSeconds) override;
+
+private:
+    UPROPERTY(Transient) TObjectPtr<class UTextBlock> MessageText;
+    double ShownAt = 0.;
+    UFUNCTION() void ShowNotice(const FString& Notice);
+};
+
+UCLASS(Blueprintable)
 class ISEKAICLASS_API UICGameplayWidget : public UUserWidget
 {
     GENERATED_BODY()
@@ -14,9 +30,6 @@ public:
     UFUNCTION(BlueprintCallable, Category = "IC|UI") void RefreshCurrentScreen();
     UFUNCTION(BlueprintCallable, Category = "IC|UI") void RefreshSkillCooldown();
     UFUNCTION(BlueprintCallable, Category = "IC|UI") void RefreshTargetInfo();
-    UFUNCTION(BlueprintPure,Category="IC|Guide") bool IsControlGuideVisible() const;
-    UFUNCTION(BlueprintCallable,Category="IC|Guide") bool AdvanceControlGuide();
-    UFUNCTION(BlueprintCallable,Category="IC|Guide") void RefreshControlGuide();
     UFUNCTION(BlueprintPure,Category="IC|Time") static FText FormatGameClock(double GameMinute);
     UFUNCTION(BlueprintImplementableEvent, Category = "IC|UI") void OnRefreshGameplayUI();
 
@@ -30,9 +43,8 @@ protected:
 private:
     friend class FICHUDVisibilityKeyCheck;
     UPROPERTY(Transient) TObjectPtr<UWidget> AimReticle;
-    int32 ControlGuidePage=INDEX_NONE;
-    bool bControlGuideFinished=false;
     FName HUDRegion;
+    void RefreshInteractionPrompts(const AICPlayerController& Player);
     UFUNCTION() void Back();
     UFUNCTION() void Resume();
     UFUNCTION() void Save();

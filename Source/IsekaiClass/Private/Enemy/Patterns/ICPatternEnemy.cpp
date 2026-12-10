@@ -11,6 +11,7 @@
 #include "Components/DecalComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "NiagaraSystem.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 namespace {
 void PatchLocalTree(UBTCompositeNode* Node,UBehaviorTree* Tree)
@@ -32,6 +33,9 @@ AICPatternEnemy::AICPatternEnemy()
  TelegraphDecal->SetRelativeRotation(FRotator(-90,0,0));
  TelegraphDecal->SetVisibility(false);
  TelegraphMaterial=TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/IsekaiClass/Enemy/Materials/M_AttackTelegraph.M_AttackTelegraph")));
+ TelegraphConeMaterial=TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/IsekaiClass/Enemy/Materials/M_AttackTelegraphCone.M_AttackTelegraphCone")));
+ // 범위 표시 데칼이 보스 자신의 몸에 투영되지 않게 한다.
+ if (GetMesh()) GetMesh()->SetReceivesDecals(false);
 }
 void AICPatternEnemy::Tick(float DeltaSeconds)
 {
@@ -51,19 +55,36 @@ void AICPatternEnemy::Tick(float DeltaSeconds)
  {
   if (bTelegraph)
   {
-   if (!TelegraphDecal->GetDecalMaterial()) TelegraphDecal->SetDecalMaterial(TelegraphMaterial.LoadSynchronous());
+   if (!TelegraphCircleMaterial) TelegraphCircleMaterial=TelegraphMaterial.LoadSynchronous();
+   // 부채꼴 기술이면 부채꼴 머티리얼(반각 파라미터), 아니면 원형.
+   UMaterialInterface* Wanted=TelegraphCircleMaterial;
+   if (TelegraphConeHalfAngle>0)
+   {
+    if (!TelegraphConeInstance)
+     if (auto* Cone=TelegraphConeMaterial.LoadSynchronous()) TelegraphConeInstance=UMaterialInstanceDynamic::Create(Cone,this);
+    if (TelegraphConeInstance)
+    {
+     TelegraphConeInstance->SetScalarParameterValue(TEXT("IC_ConeHalfAngle"),TelegraphConeHalfAngle);
+     Wanted=TelegraphConeInstance;
+    }
+   }
+   if (TelegraphDecal->GetDecalMaterial()!=Wanted) TelegraphDecal->SetDecalMaterial(Wanted);
    FHitResult Floor;
    FCollisionQueryParams Query;Query.AddIgnoredActor(this);
    const FVector Location=GetActorLocation();
-   // 바닥(정적 지형)에만 붙이고, 투영 두께를 얇게 해서 범위 안 벽면을 타고 올라가지 않게 한다.
+   // 바닥(정적 지형)에 붙인다. 범위가 넓으면 경사 지형에서 가장자리가 땅속/공중으로 빠져 안 보이므로,
+   // 투영 두께를 반경에 비례해 키운다(작은 범위는 기존처럼 얇게 해서 벽을 타고 오르지 않게).
    const bool bFloor=GetWorld()->LineTraceSingleByObjectType(Floor,Location+FVector(0,0,100),Location-FVector(0,0,2000),FCollisionObjectQueryParams(ECC_WorldStatic),Query);
-   TelegraphDecal->DecalSize=FVector(40,TelegraphRadiusCm,TelegraphRadiusCm);
+   const float ProjectionDepth=FMath::Clamp(TelegraphRadiusCm*.35f,40.f,450.f);
+   TelegraphDecal->DecalSize=FVector(ProjectionDepth,TelegraphRadiusCm,TelegraphRadiusCm);
    TelegraphDecal->SetWorldLocation(bFloor?Floor.ImpactPoint:Location);
-   TelegraphDecal->SetWorldRotation(FRotator(-90,0,0));
+   // 부채꼴은 보스 정면을 향하게 돌린다(원형은 방향 무관).
+   TelegraphDecal->SetWorldRotation(FRotator(-90,TelegraphConeHalfAngle>0?GetActorRotation().Yaw:0.,0));
    TelegraphDecal->SetVisibility(bFloor && TelegraphDecal->GetDecalMaterial()!=nullptr);
    if (TelegraphEndsAt<0 && TelegraphDecal->IsVisible())
    {
-    TelegraphEndsAt=TelegraphASC->PlaySecond()+FMath::Max(.1f,TelegraphLeadSeconds);
+    // 지역 보스는 범위가 넓어 피할 시간이 더 필요하다.
+    TelegraphEndsAt=TelegraphASC->PlaySecond()+FMath::Max(bRegionalBossProfile?.9f:.1f,TelegraphLeadSeconds);
     UE_LOG(LogTemp,Log,TEXT("[MonsterPattern.TelegraphShown] Actor=%s ReleaseAt=%.3f"),*GetName(),TelegraphEndsAt);
    }
   }
@@ -74,6 +95,8 @@ void AICPatternEnemy::Tick(float DeltaSeconds)
  {
   bProfileLoaded = true;
   if (TelegraphDecal && !TelegraphDecal->GetDecalMaterial()) TelegraphDecal->SetDecalMaterial(TelegraphMaterial.LoadSynchronous());
+  // 블루프린트 기본값이 덮어썼어도 런타임에 한 번 더 막는다.
+  if (GetMesh()) GetMesh()->SetReceivesDecals(false);
   // The new profile is opt-in per monster ID. Existing enemies keep
   // their original profiles if the new table or a matching row is absent.
   const FString MonsterDefinitionID = GetMonsterDefinition().ID.ToString();
@@ -164,6 +187,16 @@ bool AICPatternEnemy::TryAttackPattern(AICCharacterBase* Target)
  if (!ASC||!AI||!Target||IsReturning()||!ASC->IsAlive()||!Target->GetICAbilitySystem()||!Target->GetICAbilitySystem()->IsAlive())
  { ActivePattern=INDEX_NONE; return false; }
     const double Now = ASC->PlaySecond();
+    // 보스가 크게 휘청이는 동안은 예고·연속기를 끊고 다음 패턴을 잠시 보류한다.
+    if (bRegionalBossProfile && IsHitStaggered())
+    {
+        CancelPatternWindup();
+        if (TelegraphDecal) TelegraphDecal->SetVisibility(false);
+        ActivePattern = INDEX_NONE;
+        StepIndex = 0;
+        AI->StopMovement();
+        return true;
+    }
     if (ASC->GetActionID().IsValid() || Now < NextStepAt) return true;
     const auto Snapshot = ASC->Capture();
     const float HP = Snapshot.MaxHP > 0 ? Snapshot.HP / Snapshot.MaxHP : 0.f;
@@ -217,9 +250,12 @@ bool AICPatternEnemy::TryAttackPattern(AICCharacterBase* Target)
     else if (!SkillID.IsNone())
     {
         FICDefinitionResult Lookup;
-        if (const auto* Skill=ASC->Definitions()->Find<FICSkillRow>(SkillID,Lookup); Skill && !Skill->Hits.IsEmpty() && Skill->Hits[0].Shape==EICHitShape::Sphere)
+        if (const auto* Skill=ASC->Definitions()->Find<FICSkillRow>(SkillID,Lookup); Skill && !Skill->Hits.IsEmpty()
+            && (Skill->Hits[0].Shape==EICHitShape::Sphere
+                || (Skill->Hits[0].Shape==EICHitShape::Cone && bRegionalBossProfile && !TelegraphConeMaterial.IsNull())))
         {
             TelegraphRadiusCm=Skill->Hits[0].RadiusCm;
+            TelegraphConeHalfAngle=Skill->Hits[0].Shape==EICHitShape::Cone?FMath::Clamp(Skill->Hits[0].ConeAngleDegrees*.5f,1.f,180.f):0.f;
             TelegraphEndsAt=-1;
             CommittedTarget=Target;
             bTelegraphNeedsTarget=Skill->TargetRules.bRequiresTarget;

@@ -71,6 +71,23 @@ void UICProductionSubsystem::ConfigureServices(UICDefinitionSubsystem* InDefinit
 void UICProductionSubsystem::Deinitialize()
 { IC_TRACE_FUNCTION(); ConfigureServices(nullptr,nullptr,nullptr);RuntimeInventory.Reset();Super::Deinitialize(); }
 
+void UICProductionSubsystem::PreviewRecipeWork(const FICRecipeRow& Recipe,double& SPCost,double& Duration) const
+{
+    auto Candidate=State->ExportState();
+    ResolveRecipeWork(Recipe,Candidate,SPCost,Duration);
+}
+
+FICLifeSkillBonuses UICProductionSubsystem::ResolveRecipeWork(const FICRecipeRow& Recipe,FICWorldState& Candidate,double& SPCost,double& Duration) const
+{
+    const double Now=Clock->GetClock().PlaySecond;
+    const auto SkillBonus=FICLifeSkillBonuses::Resolve(Candidate,Definitions,Now);
+    SPCost=Recipe.SPCost;
+    Duration=Recipe.WorkDurationPlaySeconds*SkillBonus.RecipeDuration(Recipe);
+    if (Recipe.ResultKind==EICProductionResultKind::HousingPart&&Recipe.CreatedStationType.IsNone())
+        GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>()->ConsumeActionBonus(Candidate,TEXT("build"),Now,SPCost,Duration);
+    return SkillBonus;
+}
+
 bool UICProductionSubsystem::StartRecipe(FName RecipeID,FName WorkAnchorID,UICInventoryComponent* Inventory,FGuid& JobID,FString& Reason)
 {
     return StartRecipeInternal(RecipeID,WorkAnchorID,Inventory,JobID,Reason,false);
@@ -90,7 +107,9 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
     if(!Recipe||!Production||!Anchor)return Fail(*ICText::Get(TEXT("Native_da3541bc00b0")).ToString());
     const bool Storage=Recipe->ResultKind==EICProductionResultKind::InstallStorage;
     const bool Housing=Recipe->ResultKind==EICProductionResultKind::HousingPart;
-    if((!Storage&&!Housing&&Recipe->ResultKind!=EICProductionResultKind::BagItems)||Production->ResultKind!=Recipe->ResultKind)
+    if (FICHouseBuildState::IsRetiredConstructionRecipe(*Recipe))
+        return Fail(*ICText::Get(TEXT("GardenUnavailableRecipe")).ToString());
+    if((!Housing&&Recipe->ResultKind!=EICProductionResultKind::BagItems)||Production->ResultKind!=Recipe->ResultKind)
         return Fail(*ICText::Get(TEXT("Native_ed13b90bdcba")).ToString());
     if(!Recipe->UnlockConditions.IsEmpty()||!Production->StartConditions.IsEmpty())
         return Fail(*ICText::Get(TEXT("Native_adde31bc12cb")).ToString());
@@ -104,7 +123,6 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
     if(!State->FlushParticipants())return Fail(*ICText::Get(TEXT("Native_ed7cb0d52fdb")).ToString());
     FICWorldState Next=State->ExportState();
     if(Housing&&!ICConstructionCapacity::CanAdd(Next,Recipe->HousingVariant,Recipe->HousingCount))return Fail(*ICText::Get(FICHouseBuildState::IsFarmVariant(Recipe->HousingVariant)?TEXT("AtlasFarmCapacity"):TEXT("AtlasHousingCapacity")).ToString());
-    if(Storage&&(Recipe->RequiredExtraStorage<0||Recipe->RequiredExtraStorage>=2||Next.ProgressionStages.FindRef(TEXT("PLAYER_STORAGE"))!=Recipe->RequiredExtraStorage||Recipe->InstalledContainerID.IsNone()||Next.Inventory.Storage.Contains(Recipe->InstalledContainerID)||Recipe->InstallationAnchorIDs.Num()!=1||Recipe->HomeID.IsNone()))return Fail(TEXT("현재 설치할 수 없는 창고입니다."));
     if(!Next.bPlayerCreated)return Fail(*ICText::Get(TEXT("Native_44dad2d7eb9d")).ToString());
     if(Recipe->bDeprecated)return false;
     if(Recipe->bAtlasProduction)
@@ -136,10 +154,8 @@ bool UICProductionSubsystem::StartRecipeInternal(FName RecipeID,FName WorkAnchor
                 ReservedCounts.FindOrAdd(Material.ItemInstanceID) += Material.Count;
     }
     if (Queued >= 1) return Fail(*ICText::Get(TEXT("AtlasProductionQueueFull")).ToString());
-    double ActionSP=Recipe->SPCost,ActionDuration=Recipe->WorkDurationPlaySeconds;
-    const auto SkillBonus=FICLifeSkillBonuses::Resolve(Next,Definitions,Clock->GetClock().PlaySecond);
-    ActionDuration*=SkillBonus.RecipeDuration(*Recipe);
-    if(Housing&&Recipe->CreatedStationType.IsNone())GetGameInstance()->GetSubsystem<UICLifeMasterySubsystem>()->ConsumeActionBonus(Next,TEXT("build"),Clock->GetClock().PlaySecond,ActionSP,ActionDuration);
+    double ActionSP,ActionDuration;
+    const auto SkillBonus=ResolveRecipeWork(*Recipe,Next,ActionSP,ActionDuration);
     auto* Player=Next.Characters.Find(UICWorldStateSubsystem::PlayerId());
     if(!Player||Player->HP<=0||Player->IsDowned())return Fail(*ICText::Get(TEXT("Native_f17087bb7433")).ToString());
     if(Player->SP<ActionSP)

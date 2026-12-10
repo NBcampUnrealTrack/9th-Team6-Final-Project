@@ -4,7 +4,6 @@
 #include "Components/ProgressBar.h"
 #include "Components/WidgetSwitcher.h"
 #include "Engine/Texture2D.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 
@@ -14,13 +13,12 @@ void UICQuickSlotWidget::NativePreConstruct()
     RefreshPresentation();
 }
 
-void UICQuickSlotWidget::SetItem(FName InItemID, int32 InCount, UTexture2D* InIcon, bool bUseAlphaSilhouette)
+void UICQuickSlotWidget::SetItem(FName InItemID, int32 InCount, UTexture2D* InIcon)
 {
     const bool bVisible = !InItemID.IsNone() && InCount > 0;
     ItemID = bVisible ? InItemID : NAME_None;
     Count = bVisible ? InCount : 0;
     Icon = bVisible ? InIcon : nullptr;
-    bSilhouette = bVisible && bUseAlphaSilhouette;
     RefreshPresentation();
 }
 void UICQuickSlotWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
@@ -36,15 +34,7 @@ void UICQuickSlotWidget::RefreshPresentation()
     const bool bVisible = !ItemID.IsNone() && Count > 0;
     if (auto* Image = Cast<UImage>(GetWidgetFromName(TEXT("IMG_ItemIcon"))))
     {
-        if (!ItemSilhouetteMaterial)
-            ItemSilhouetteMaterial = Cast<UMaterialInterface>(Image->GetBrush().GetResourceObject());
-        if (Icon && bSilhouette && ItemSilhouetteMaterial)
-        {
-            if (!ItemSilhouette) ItemSilhouette = UMaterialInstanceDynamic::Create(ItemSilhouetteMaterial, this);
-            ItemSilhouette->SetTextureParameterValue(TEXT("ItemIcon"), Icon);
-            if (Image->GetBrush().GetResourceObject() != ItemSilhouette) Image->SetBrushFromMaterial(ItemSilhouette);
-        }
-        else Image->SetBrushFromTexture(Icon);
+        Image->SetBrushFromTexture(Icon);
         Image->SetVisibility(Icon ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     }
     if (auto* Text = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Count"))))

@@ -1,0 +1,37 @@
+전체	All
+사용	Use
+무기 장착	Equip weapons
+장착	Equip
+퀵슬롯	Quick slots
+퀵슬롯 설정	Set quick slot
+퀵슬롯 해제	Remove from quick slots
+사용중	Assigned
+퀵슬롯에 등록했습니다.	Assigned to a quick slot.
+퀵슬롯을 해제했습니다.	Removed from quick slots.
+{0} 대신 선택한 아이템을 등록합니다.	Replace {0} with the selected item.
+슬롯 {0}	Slot {0}
+가방 정렬	Sort bag
+장착해제	Unequip
+{0}을(를) 장착해제할까요?	Unequip {0}?
+버리기	Discard
+확인	Confirm
+취소	Cancel
+잠금	Lock
+묶음 분할	Split stack
+비어 있음	Empty
+아이템을 선택하세요.	Select an item.
+이 캐릭터는 선택한 무기를 장착할 수 없습니다.	This character cannot equip the selected weapon.
+장착을 해제하려면 가방의 빈 칸을 확인하세요.	Check that the bag has room before unequipping.
+아이템이 바뀌었습니다. 다시 선택하세요.	The item changed. Select it again.
+검	Sword
+활	Bow
+마법봉	Staff
+완드	Wand
+최대 HP	Max HP
+최대 MP	Max MP
+최대 SP	Max SP
+{0}초	{0}s
+방향키 선택    PgUp / PgDn 페이지    ESC 닫기	Arrows Select    PgUp / PgDn Page    ESC Close
+방향키 선택    {Accept} 확인    {Back} 닫기	D-pad Select    {Accept} Confirm    {Back} Close
+1–4 슬롯 선택    Enter 확인    ESC 취소	1–4 Select slot    Enter Confirm    ESC Cancel
+← / → 슬롯 선택    {Accept} 확인    {Back} 취소	← / → Select slot    {Accept} Confirm    {Back} Cancel

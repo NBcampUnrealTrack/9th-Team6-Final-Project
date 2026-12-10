@@ -1,5 +1,9 @@
 #include "Save/ICSaveSubsystem.h"
+#include "Debug/ICMonsterTestGameMode.h"
+#include "Core/Flow/ICGameFlowSubsystem.h"
+#include "Engine/World.h"
 #include "UI/Framework/ICText.h"
+#include "UI/Map/ICMapWidget.h"
 #include "Quest/ICFinalTrial.h"
 #include "Debug/ICLog.h"
 #include "Save/Compatibility/ICSaveDataMigration.h"
@@ -255,6 +259,7 @@ bool UICSaveSubsystem::PrepareSave(int32 Slot, TArray<uint8>& Bytes, double& Cap
 bool UICSaveSubsystem::SaveSlot(int32 Slot)
 {
     IC_TRACE_FUNCTION();
+    if (GetWorld() && GetWorld()->GetAuthGameMode<AICMonsterTestGameMode>()) return false;
     TArray<uint8> Bytes; double Captured = 0; bool bRotate = false;
     if (!PrepareSave(Slot, Bytes, Captured, bRotate)){UE_LOG(LogICSave, Log, TEXT("[Save.Request.Rejected] Slot=%d Reason=%s"),Slot,*LastMessage);return false;}
     const uint64 Generation = AutoRequestGeneration;
@@ -337,6 +342,7 @@ TArray<FICSaveSlotInfo> UICSaveSubsystem::GetSlotList() const
 {
     IC_TRACE_FUNCTION();
     TArray<FICSaveSlotInfo> Result;
+    const FName PlayLevel(*GetDefault<UICGameFlowSettings>()->PlayMap.ToSoftObjectPath().GetAssetName());
     for (int32 Slot = 0; Slot <= 4; ++Slot)
     {
         FICSaveSlotInfo Info; Info.Slot = Slot;
@@ -353,6 +359,7 @@ TArray<FICSaveSlotInfo> UICSaveSubsystem::GetSlotList() const
             Info.Preset = Save->WorldState.Preset;
             Info.Preview = Save->Preview;
             if (Info.Preview.Location == TEXT("지역 1")) Info.Preview.Location = TEXT("R01");
+            Info.RegionID = UICMapWidget::GetTerrainRegion(PlayLevel, FVector2D(Save->WorldState.PlayerPosition));
             Info.Clock = Save->Clock;
         }
         Result.Add(Info);

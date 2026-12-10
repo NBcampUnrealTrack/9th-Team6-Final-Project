@@ -40,9 +40,7 @@ namespace
 {
 void PresentSettingsTab(UButton* Button,bool Selected)
 {
-    if(!Button)return;ICUITheme::SetSelected(Button,Selected);
-    if(auto* Label=Cast<UTextBlock>(Button->GetContent()))
-        Label->SetColorAndOpacity(Selected||Button->IsHovered()?FLinearColor(.003f,.006f,.025f):FLinearColor(.99f,.97f,.93f));
+    ICUITheme::SetSelected(Button,Selected);
 }
 }
 
@@ -88,11 +86,17 @@ void UICSettingsWidget::NativeOnInitialized()
         Button->OnClicked.AddUniqueDynamic(this,&ThisClass::RedeemCoupon);
     if(auto* Row=Cast<UButton>(GetWidgetFromName(TEXT("BTN_CouponRow"))))
     {auto* Binding=Bind(Row,TEXT("CouponRow"));Row->OnClicked.AddDynamic(Binding,&UICSettingBinding::Clicked);}
+    if (auto* Cross = Cast<UButton>(GetWidgetFromName(TEXT("BTN_SettingsCloseX"))))
+        Cross->OnClicked.AddUniqueDynamic(this, &ThisClass::Close);
+    if (auto* Discard = Cast<UButton>(GetWidgetFromName(TEXT("BTN_DiscardSettings"))))
+        Discard->OnClicked.AddUniqueDynamic(this, &ThisClass::DiscardAndClose);
+    if (auto* Cancel = Cast<UButton>(GetWidgetFromName(TEXT("BTN_KeepEditingSettings"))))
+        Cancel->OnClicked.AddUniqueDynamic(this, &ThisClass::KeepEditing);
 }
 void UICSettingsWidget::NativeConstruct()
 {
     Super::NativeConstruct();ReadCurrent();BuildKeyBindings();RefreshControls();SelectTab(ActiveTab);
-    Status(LOCTEXT("Ready","변경 후 적용 · 저장을 눌러주세요. 닫으면 미적용 변경 사항은 취소됩니다."));
+    Status(ICText::Get(TEXT("Settings_ApplyHelp")));
 }
 void UICSettingsWidget::ReadCurrent()
 {
@@ -411,10 +415,6 @@ void UICSettingsWidget::ResetOptions()
 void UICSettingsWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
 {
     Super::NativeTick(Geometry,DeltaSeconds);
-    for(int32 I=0;I<ICSettingsLayout::Tabs().Num();++I)
-        if(auto* Button=Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_SettingsTab_%d"),I)))))
-            if(auto* Label=Cast<UTextBlock>(Button->GetContent()))
-                Label->SetColorAndOpacity(I==ActiveTab||Button->IsHovered()?FLinearColor(.003f,.006f,.025f):FLinearColor(.99f,.97f,.93f));
     if(bPreview)
     {
         const int32 Remaining=FMath::CeilToInt(ConfirmDeadline-FPlatformTime::Seconds());
@@ -423,7 +423,58 @@ void UICSettingsWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
     }
 }
 void UICSettingsWidget::NativeDestruct(){if(bPreview)RevertDisplay();Super::NativeDestruct();}
-void UICSettingsWidget::Close(){if(bPreview)RevertDisplay();if(auto* PC=Cast<AICPlayerController>(GetOwningPlayer()))PC->CloseSessionMenu();}
+void UICSettingsWidget::Close()
+{
+    if (auto* PC = Cast<AICPlayerController>(GetOwningPlayer())) PC->CloseSessionMenu();
+}
+
+bool UICSettingsWidget::HasUnappliedChanges() const
+{
+    const FString Monitor = Displays.IsValidIndex(MonitorIndex) ? Displays[MonitorIndex].Device : BeforeMonitor;
+    if (bPreview || WindowMode != BeforeWindowMode || Resolution != BeforeResolution ||
+        RefreshHz != BeforeHz || Monitor != BeforeMonitor || !DraftKeys.OrderIndependentCompareEqual(BeforeKeys)) return true;
+    for (const auto& Pair : Draft)
+        if (Pair.Key != TEXT("Quality") && !FMath::IsNearlyEqual(Pair.Value, Before.FindRef(Pair.Key))) return true;
+    return false;
+}
+
+bool UICSettingsWidget::RequestClose()
+{
+    if (!HasUnappliedChanges()) return true;
+    ShowDiscardConfirmation(true);
+    return false;
+}
+
+void UICSettingsWidget::ShowDiscardConfirmation(bool bShow)
+{
+    bConfirmDiscard = bShow;
+    if (auto* Dialog = GetWidgetFromName(TEXT("SettingsDiscardOverlay")))
+        Dialog->SetVisibility(bShow ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    for (const auto* Name : {TEXT("SettingsBackdrop"), TEXT("BTN_SettingsCloseX")})
+        if (auto* Widget = GetWidgetFromName(Name)) Widget->SetIsEnabled(!bShow);
+    if (auto* PC = GetOwningPlayer())
+    {
+        if (bShow)
+        {
+            if (auto* Cancel = GetWidgetFromName(TEXT("BTN_KeepEditingSettings"))) Cancel->SetUserFocus(PC);
+        }
+        else SetUserFocus(PC);
+    }
+}
+
+void UICSettingsWidget::DiscardAndClose()
+{
+    if (!bConfirmDiscard) return;
+    if (bPreview) RevertDisplay();
+    ReadCurrent();
+    ShowDiscardConfirmation(false);
+    Close();
+}
+
+void UICSettingsWidget::KeepEditing()
+{
+    ShowDiscardConfirmation(false);
+}
 
 void UICSettingsWidget::OpenUnstuck()
 {
@@ -440,6 +491,32 @@ void UICSettingsWidget::OpenUnstuck()
 
 FReply UICSettingsWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event)
 {
+    if (bConfirmDiscard)
+    {
+        const FKey Key = UICGameUserSettings::MenuKey(Event.GetKey());
+        if (Key == EKeys::Escape)
+        {
+            if (!Event.IsRepeat()) KeepEditing();
+            return FReply::Handled();
+        }
+        if (Key == EKeys::Left || Key == EKeys::Right)
+        {
+            if (auto* Target = GetWidgetFromName(Key == EKeys::Left ? TEXT("BTN_DiscardSettings") : TEXT("BTN_KeepEditingSettings")))
+                Target->SetUserFocus(GetOwningPlayer());
+            return FReply::Handled();
+        }
+        if (Key == EKeys::Enter)
+        {
+            if (!Event.IsRepeat())
+            {
+                const auto* Discard = GetWidgetFromName(TEXT("BTN_DiscardSettings"));
+                if (Discard && Discard->HasUserFocus(GetOwningPlayer())) DiscardAndClose();
+                else KeepEditing();
+            }
+            return FReply::Handled();
+        }
+        return FReply::Handled();
+    }
     for(const auto& Binding:KeyBindings)if(const auto* Key=Cast<UInputKeySelector>(Binding->Control);Key&&Key->GetIsSelectingKey())return Super::NativeOnPreviewKeyDown(Geometry,Event);
     if(Event.GetKey()==EKeys::Escape||UICGameUserSettings::IsGamepadBackKey(Event.GetKey())){if(!Event.IsRepeat())Close();return FReply::Handled();}
     if(const auto* Coupon=Cast<UEditableTextBox>(GetWidgetFromName(TEXT("Edit_Coupon")));Coupon&&(Coupon->HasKeyboardFocus()||Coupon->HasFocusedDescendants()))
@@ -461,7 +538,7 @@ namespace
 TArray<UButton*> SettingsFooter(UICSettingsWidget* Widget)
 {
     TArray<UButton*> Out;
-    for(const auto* Name:{TEXT("BTN_Reset"),TEXT("BTN_Apply"),TEXT("BTN_KeepDisplay"),TEXT("BTN_RevertDisplay"),TEXT("BTN_Unstuck"),TEXT("BTN_Close")})
+    for(const auto* Name:{TEXT("BTN_Reset"),TEXT("BTN_Apply"),TEXT("BTN_KeepDisplay"),TEXT("BTN_RevertDisplay"),TEXT("BTN_Unstuck"),TEXT("BTN_SettingsCloseX")})
         if(auto* Button=Cast<UButton>(Widget->GetWidgetFromName(Name));Button&&Button->IsVisible()&&Button->GetIsEnabled()&&(!Button->GetParent()||Button->GetParent()->IsVisible()))Out.Add(Button);
     return Out;
 }

@@ -12,6 +12,7 @@
 #include "Debug/ICLog.h"
 #include "Engine/LocalPlayer.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanel.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -85,7 +86,13 @@ void UICSaveLoadWidget::NativeDestruct()
         Saves->OnSaveFinished.RemoveDynamic(this,&ThisClass::HandleSaveFinished);
     }
     CloseConfirmScreen();
-    for(const auto& Row:SlotRows)if(Row)Row->OnSlotPicked.RemoveDynamic(this,&ThisClass::HandleSlotPicked);
+    for (const auto& Row : SlotRows)
+    {
+        Row->OnSlotPicked.RemoveDynamic(this, &ThisClass::HandleSlotPicked);
+        Row->Configure(INDEX_NONE, FText::GetEmpty());
+    }
+    if (IC_SaveLoad_Carousel) IC_SaveLoad_Carousel->ClearChildren();
+    else if (IC_SaveLoad_SlotList) IC_SaveLoad_SlotList->ClearChildren();
     SlotRows.Reset();Super::NativeDestruct();
 }
 FReply UICSaveLoadWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& KeyEvent)
@@ -161,6 +168,18 @@ void UICSaveLoadWidget::RefreshSlots()
     }
     const bool RestoreFocus=HasAnyUserFocus()||HasFocusedDescendants();
     DisplaySlots=PC->SaveSlots;
+    if (IC_SaveLoad_CardDeck)
+    {
+        if (SlotRows.IsEmpty() && SaveDeckLeft && SaveDeckCenter && SaveDeckRight)
+        {
+            SlotRows = {SaveDeckLeft, SaveDeckCenter, SaveDeckRight};
+            for (const auto& Row : SlotRows) Row->OnSlotPicked.AddUniqueDynamic(this, &ThisClass::HandleSlotPicked);
+        }
+        DeckCenter = INDEX_NONE;
+        UpdateSelection();
+        if (RestoreFocus && GetIsEnabled()) SetUserFocus(GetOwningPlayer());
+        return;
+    }
     for(const auto& Row:SlotRows)if(Row)Row->OnSlotPicked.RemoveDynamic(this,&ThisClass::HandleSlotPicked);
     if(IC_SaveLoad_Carousel)IC_SaveLoad_Carousel->ClearChildren();
     else IC_SaveLoad_SlotList->ClearChildren();
@@ -169,7 +188,8 @@ void UICSaveLoadWidget::RefreshSlots()
     {
         auto* Row=CreateWidget<UICSaveSlotWidget>(GetOwningPlayer(),SlotWidgetClass);
         if(!Row)continue;
-        Row->ConfigureData(DisplaySlots[Index],PortraitTextures);
+        const FICSaveSlotInfo& Info = DisplaySlots[Index];
+        Row->ConfigureData(Info, PortraitTextures, RegionThumbnails.FindRef(Info.RegionID).Get());
         Row->OnSlotPicked.AddUniqueDynamic(this,&ThisClass::HandleSlotPicked);
         if(!IC_SaveLoad_Carousel)if(auto* Layout=IC_SaveLoad_SlotList->AddChildToVerticalBox(Row))Layout->SetPadding(FMargin(0,0,0,12));
         SlotRows.Add(Row);
@@ -189,7 +209,23 @@ void UICSaveLoadWidget::UpdateSelection()
     const bool bBusy=!Saves||Saves->bSaving||PC->Menu==TEXT("Confirm");
     const int32 SelectedSlot=PC->GetSelectedSessionSlot();
     const auto* Selected=DisplaySlots.FindByPredicate([SelectedSlot](const FICSaveSlotInfo& Info){return Info.Slot==SelectedSlot;});
-    if(IC_SaveLoad_Carousel&&!SlotRows.IsEmpty())
+    if (IC_SaveLoad_CardDeck && SlotRows.Num() == 3 && !DisplaySlots.IsEmpty() && DeckCenter != SelectedSlot)
+    {
+        DeckCenter = SelectedSlot;
+        int32 Center = DisplaySlots.IndexOfByPredicate([SelectedSlot](const FICSaveSlotInfo& Info) { return Info.Slot == SelectedSlot; });
+        if (Center == INDEX_NONE) Center = 0;
+        const int32 Count = DisplaySlots.Num();
+        for (int32 Offset = -1; Offset <= 1; ++Offset)
+        {
+            auto* Row = SlotRows[Offset + 1].Get();
+            const bool bShow = Offset == 0 || Count > 2 || (Count == 2 && Offset > 0);
+            Row->SetVisibility(bShow ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+            if (!bShow) continue;
+            const auto& Info = DisplaySlots[(Center + Offset + Count) % Count];
+            Row->ConfigureData(Info, PortraitTextures, RegionThumbnails.FindRef(Info.RegionID).Get());
+        }
+    }
+    else if(IC_SaveLoad_Carousel&&!SlotRows.IsEmpty())
     {
         IC_SaveLoad_Carousel->ClearChildren();
         int32 Center=SlotRows.IndexOfByPredicate([SelectedSlot](const UICSaveSlotWidget* Row){return Row&&Row->GetSlotIndex()==SelectedSlot;});
@@ -212,7 +248,16 @@ void UICSaveLoadWidget::UpdateSelection()
         Row->SetSelected(Row->GetSlotIndex()==SelectedSlot);
         Row->SetIsEnabled(!bBusy&&(!bSaveMode||Row->GetSlotIndex()!=0));
     }
-    if(IC_SaveLoad_Title)IC_SaveLoad_Title->SetText(bSaveMode?(PC->IsQuitAfterSave()?ICText::Get(TEXT("Native_f0a45ce4c600")):ICText::Get(TEXT("Native_1f1712acff27"))):ICText::Get(TEXT("Native_f01a5a522927")));
+    if (IC_SaveLoad_CardDeck)
+    {
+        if (IC_SaveLoad_Title) IC_SaveLoad_Title->SetText(ICText::Get(bSaveMode && PC->IsQuitAfterSave()
+            ? TEXT("Native_f0a45ce4c600") : TEXT("SaveCard_Title")));
+        if (auto* LoadCaption = Cast<UTextBlock>(GetWidgetFromName(TEXT("IC_SaveLoad_Load_Text"))))
+            LoadCaption->SetText(ICText::Get(PC->IsMainMenuLevel() ? TEXT("Continue") : TEXT("Load")));
+        if (IC_SaveLoad_Delete)
+            IC_SaveLoad_Delete->SetVisibility(Selected && Selected->bExists ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    }
+    else if(IC_SaveLoad_Title)IC_SaveLoad_Title->SetText(bSaveMode?(PC->IsQuitAfterSave()?ICText::Get(TEXT("Native_f0a45ce4c600")):ICText::Get(TEXT("Native_1f1712acff27"))):ICText::Get(TEXT("Native_f01a5a522927")));
     if(IC_SaveLoad_Save){IC_SaveLoad_Save->SetVisibility(bSaveMode?ESlateVisibility::Visible:ESlateVisibility::Collapsed);IC_SaveLoad_Save->SetIsEnabled(!bBusy&&PC->bCreated&&SelectedSlot>=1&&SelectedSlot<=4);}
     if(IC_SaveLoad_Load){IC_SaveLoad_Load->SetVisibility(bSaveMode?ESlateVisibility::Collapsed:ESlateVisibility::Visible);IC_SaveLoad_Load->SetIsEnabled(!bBusy&&Selected&&Selected->bValid);}
     if(IC_SaveLoad_Delete)IC_SaveLoad_Delete->SetIsEnabled(!bBusy&&Selected&&Selected->bExists);

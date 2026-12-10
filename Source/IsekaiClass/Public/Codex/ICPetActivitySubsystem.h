@@ -19,6 +19,7 @@ public:
     virtual void Deinitialize() override;
 
     static const FICPetActivityRow* Rules(FName Region);
+    static void PromoteLegacyRanchJob(FICWorldState& World);
     static constexpr int32 OwnedLimit = 10;
     TArray<int32> OwnedPets() const;
     bool Synthesize(int32 Species, FText& Reason);

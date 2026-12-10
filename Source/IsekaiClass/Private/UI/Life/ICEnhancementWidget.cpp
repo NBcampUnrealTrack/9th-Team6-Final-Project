@@ -2,6 +2,7 @@
 #include "UI/Life/ICCraftingStationWidget.h"
 #include "UI/Framework/ICText.h"
 #include "UI/Framework/ICWidgetTemplates.h"
+#include "UI/Framework/ICUITheme.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "UI/Framework/ICFrontendLayout.h"
@@ -16,11 +17,11 @@
 #include "Engine/DataTable.h"
 namespace ICEnhanceLayout
 {
-UTextBlock* Label(UWidgetTree* T,FName N,FText Text,int32 Size=18){auto* W=T->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),N);W->SetFont(ICFrontendLayout::Font(Size));W->SetText(Text);W->SetAutoWrapText(true);return W;}
+UTextBlock* Label(UWidgetTree* T,FName N,FText Text,int32 Size=18){auto* W=T->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),N);W->SetFont(ICFrontendLayout::StoryFont(Size,Size>=23));W->SetColorAndOpacity(FLinearColor(.058f,.036f,.118f));W->SetText(Text);W->SetAutoWrapText(true);return W;}
 void Set(UUserWidget* W,FName N,FText Text){if(auto* T=Cast<UTextBlock>(W->GetWidgetFromName(N)))T->SetText(Text);}
 void Add(UVerticalBox* P,UWidget* W,bool Fill=false){auto* S=P->AddChildToVerticalBox(W);S->SetPadding(FMargin(0,0,0,8));if(Fill)S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));}
 FText Name(UICInventoryComponent* I,FName ID){const auto* D=I?I->Find(ID):nullptr;return D?D->DisplayName:FText::FromName(ID);}
-UButton* Button(UWidgetTree* T,FName N,FText Text){auto* B=T->ConstructWidget<UButton>(UButton::StaticClass(),N);B->SetBackgroundColor(FLinearColor(.12f,.25f,.3f));CastChecked<UButtonSlot>(B->SetContent(Label(T,NAME_None,Text)))->SetPadding(FMargin(12,8));return B;}
+UButton* Button(UWidgetTree* T,FName N,FText Text){auto* B=T->ConstructWidget<UButton>(UButton::StaticClass(),N);ICUITheme::PaintWashButton(*B,N==TEXT("BTN_AttemptEnhance"));CastChecked<UButtonSlot>(B->SetContent(Label(T,NAME_None,Text)))->SetPadding(FMargin(12,8));return B;}
 }
 void UICEnhancementChoiceButton::Choose(){if(Screen.IsValid()){if(WeaponID.IsValid())Screen->SelectWeapon(WeaponID);else Screen->SelectOre(OreID);}}
 void UICEnhancementWidget::BuildLayout(UWidgetTree* T)

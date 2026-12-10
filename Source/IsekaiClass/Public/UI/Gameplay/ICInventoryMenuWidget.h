@@ -6,8 +6,12 @@
 
 class UWidgetTree;
 class UTexture2D;
+class UBorder;
 class UICWorldStateSubsystem;
 class UICInventoryComponent;
+struct FICItemRow;
+UENUM(BlueprintType)
+enum class EICBagView : uint8 { All, Use, Weapons };
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FICInventoryCellPicked,int32,Index);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FICItemConfirmation,bool,bAccept);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FICInventoryAction);
@@ -20,10 +24,14 @@ public:
     UPROPERTY(BlueprintReadOnly) int32 CellIndex=0;
     UPROPERTY(BlueprintAssignable) FICInventoryCellPicked OnPicked;
     void Present(int32 Index,FText Name,UTexture2D* Icon,int32 Count,bool bSelected,int32 SeedGrade=INDEX_NONE);
+    void UseBagStyle(int32 Width,int32 Height,bool bShowName,bool bOverlayLongNames=false);
     static bool BuildLayout(UWidgetTree* Tree);
 protected:
     virtual void NativeOnInitialized() override;
 private:
+    bool bBagStyle=false;
+    UPROPERTY(Transient) TObjectPtr<UBorder> BagNameBacking;
+    float BagNameWidth=0;
     UFUNCTION() void Pick();
 };
 
@@ -35,11 +43,13 @@ public:
     UPROPERTY(BlueprintReadOnly) int32 Choice=1;
     UPROPERTY(BlueprintAssignable) FICItemConfirmation OnResolved;
     void Present(FText Message);
+    void UseBagStyle();
     bool HandleKey(FKey Key,bool bRepeat);
     static bool BuildLayout(UWidgetTree* Tree);
 protected:
     virtual void NativeOnInitialized() override;
 private:
+    bool bBagStyle=false;
     void RefreshChoice();
     UFUNCTION() void Accept();
     UFUNCTION() void Cancel();
@@ -59,6 +69,8 @@ public:
     UPROPERTY(BlueprintAssignable) FICInventoryAction OnLock;
     UPROPERTY(BlueprintAssignable) FICInventoryAction OnSplit;
     void Present(FText Name,FText Description,UTexture2D* Icon,EPlayerItemKind Kind,bool CanDiscard,bool CanBind,bool CanUse=true,int32 SeedGrade=INDEX_NONE);
+    void PresentForBag(FText Name,FText Description,EICBagView View,bool bCanAct,bool bQuickBound,bool bCanBind,bool bHasItem,int32 SeedGrade=INDEX_NONE);
+    void PresentCooldown(double Remaining,bool bCanUse);
     void SetMessage(FText Message);
     void ConfigureStack(bool Locked,int32 Count,bool AllowLock,bool AllowSplit);
     bool HandleKey(FKey Key,bool Repeat);
@@ -85,7 +97,8 @@ public:
     UPROPERTY(BlueprintReadOnly) TArray<FName> Members;
     UPROPERTY(BlueprintReadOnly) FName SelectedCharacter;
     UPROPERTY(BlueprintReadOnly) int32 SelectedMember=0;
-    UPROPERTY(BlueprintReadOnly) EPlayerItemTab ItemTab=EPlayerItemTab::Normal;
+    UPROPERTY(BlueprintReadOnly) EICBagView BagView=EICBagView::All;
+    UPROPERTY(BlueprintReadOnly) int32 PageIndex=0;
     UPROPERTY(BlueprintReadOnly) int32 SelectedItem=0;
     /** 0 roster, 1 weapons, 2 item tabs, 3 bag, 4 item popup, 5 quick slots. */
     UPROPERTY(BlueprintReadOnly) int32 NavigationArea=0;
@@ -100,6 +113,7 @@ public:
     UFUNCTION(BlueprintCallable) void RefreshInventory();
     UFUNCTION(BlueprintCallable) bool SelectMember(int32 Index);
     UFUNCTION(BlueprintCallable) void SelectItemTab(EPlayerItemTab Tab);
+    UFUNCTION(BlueprintCallable) void SelectBagView(EICBagView View);
     UFUNCTION(BlueprintCallable) bool SelectItem(int32 Index);
     UFUNCTION(BlueprintCallable) bool OpenItem(int32 Index);
     UFUNCTION(BlueprintCallable) void CloseItem();
@@ -116,7 +130,7 @@ public:
     UFUNCTION(BlueprintCallable) void SplitSelected();
     UFUNCTION(BlueprintCallable) void ResolveConfirmation(bool bAccept);
     bool HandleMenuKey(FKey Key,bool bRepeat=false);
-    bool IsBusy() const {return bDetailOpen||bPickingQuickSlot||bConfirming||bPickingUseTarget;}
+    bool IsBusy() const {return bPickingQuickSlot||bConfirming||bPickingUseTarget;}
     FText NavigationHint(bool Gamepad=false) const;
     void Activate();
     static bool BuildLayout(UWidgetTree* Tree);
@@ -124,17 +138,20 @@ protected:
     virtual void NativeOnInitialized() override;
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;
+    virtual void NativeTick(const FGeometry& Geometry,float DeltaSeconds) override;
 private:
     UPROPERTY(Transient) TObjectPtr<UICWorldStateSubsystem> BoundState;
     TArray<int32> VisibleBagIndices;
     TArray<int32> EquipmentCells;
     bool bRefreshing=false;
-    bool bTrashPending=false;
-    int32 FilterKind=0;
+    int32 PendingWeapon=INDEX_NONE;
+    FName PendingMember;
+    FGuid PendingWeaponInstance;
     int32 PendingBagIndex=INDEX_NONE;
     FPlayerItemInstance PendingItem;
     FName PendingPreviousQuick;
     FGuid DetailInstance;
+    double NextCooldownRefresh=0;
     UICInventoryComponent* Inventory() const;
     FText ItemName(FName ID) const;
     FText ItemName(const FPlayerItemInstance& Item) const;
@@ -142,6 +159,11 @@ private:
     bool CanQuickSlot() const;
     bool CanTrash() const;
     bool PendingStillValid() const;
+    bool HasUsableEffect(const FICItemRow* Definition) const;
+    int32 PageCount() const;
+    FPlayerItemInstance EquippedItem(int32 Index) const;
+    FText EquipmentDescription(const FPlayerItemInstance& Item) const;
+    void RefreshCooldowns();
     void RefreshEquipment();
     void RefreshItems();
     void RefreshPresentation();
@@ -153,8 +175,12 @@ private:
     UFUNCTION() void ItemPicked(int32 Index);
     UFUNCTION() void EquipmentPicked(int32 Index);
     UFUNCTION() void QuickPicked(int32 Index);
-    UFUNCTION() void NormalTab();
-    UFUNCTION() void QuestTab();
+    UFUNCTION() void AllTab();
+    UFUNCTION() void UseTab();
+    UFUNCTION() void WeaponsTab();
+    UFUNCTION() void PreviousPage();
+    UFUNCTION() void NextPage();
+    UFUNCTION() void AcceptQuick();
     UFUNCTION() void QuickAction();
     UFUNCTION() void UseAction();
     UFUNCTION() void UseTargetPicked(int32 Index);

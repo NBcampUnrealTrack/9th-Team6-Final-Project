@@ -7,7 +7,15 @@
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Components/ButtonSlot.h"
+#include "Components/WidgetSwitcher.h"
 #include "Engine/Texture2D.h"
+
+void UICSaveSlotWidget::NativePreConstruct()
+{
+    Super::NativePreConstruct();
+    if (IsDesignTime() && SaveCardLayout) SaveCardLayout->SetActiveWidgetIndex(bDesignPreviewSelected ? 0 : 1);
+}
+
 void UICSaveSlotWidget::NativeConstruct()
 {
     IC_TRACE_FUNCTION();
@@ -35,17 +43,27 @@ void UICSaveSlotWidget::SetSelected(bool bSelected)
 {
     IC_TRACE_FUNCTION();
     bIsSelected = bSelected;
-    ICUITheme::SetSelected(IC_SaveSlot_Button,bSelected);
-    if(IC_SaveSlot_Button)
-    {auto Style=IC_SaveSlot_Button->GetStyle();Style.Hovered=Style.Normal;Style.Pressed=Style.Normal;IC_SaveSlot_Button->SetStyle(Style);}
+    if (SaveCardLayout)
+    {
+        SaveCardLayout->SetActiveWidgetIndex(bSelected ? 0 : 1);
+        UpdateCard();
+    }
+    else if (IC_SaveSlot_Button)
+    {
+        ICUITheme::SetSelected(IC_SaveSlot_Button, bSelected);
+        auto Style = IC_SaveSlot_Button->GetStyle();
+        Style.Hovered = Style.Pressed = Style.Normal;
+        IC_SaveSlot_Button->SetStyle(Style);
+    }
     OnSelectionChanged(bSelected);
 }
 void UICSaveSlotWidget::HandleClicked() { IC_TRACE_FUNCTION(); UE_LOG(LogICUI, Verbose, TEXT("[SaveSlot.Picked] Slot=%d Exists=%d Valid=%d Backup=%d"),SlotIndex,Info.bExists,Info.bValid,Info.bUsesBackup);OnSlotPicked.Broadcast(SlotIndex); }
 
-void UICSaveSlotWidget::ConfigureData(const FICSaveSlotInfo& InInfo, const TMap<FName, TObjectPtr<UTexture2D>>& Portraits)
+void UICSaveSlotWidget::ConfigureData(const FICSaveSlotInfo& InInfo, const TMap<FName, TObjectPtr<UTexture2D>>& Portraits,
+                                      UTexture2D* InThumbnail)
 {
     IC_TRACE_FUNCTION();
-    Info = InInfo; PortraitTextures = Portraits;
+    Info = InInfo; PortraitTextures = Portraits; Thumbnail = InThumbnail;
     FText Text = FText::Format(ICText::Get(TEXT("Native_03ef37db1622")), ICSavePreviewUI::SlotName(Info.Slot));
     if (Info.bExists && !Info.bValid) Text = FText::Format(ICText::Get(TEXT("Native_a5426b8e5330")), ICSavePreviewUI::SlotName(Info.Slot));
     else if (Info.bValid)
@@ -61,6 +79,60 @@ void UICSaveSlotWidget::ConfigureData(const FICSaveSlotInfo& InInfo, const TMap<
 void UICSaveSlotWidget::ApplyData()
 {
     IC_TRACE_FUNCTION();
+    if (SaveCardLayout)
+    {
+        for (const TCHAR* Name : {TEXT("SaveCardThumbnail"), TEXT("SaveCardThumbnailSide")})
+            ICSavePreviewUI::SetImage(Cast<UImage>(GetWidgetFromName(Name)), Info.bValid ? Thumbnail.Get() : nullptr);
+        SetToolTipText(Label);
+        UpdateCard();
+        return;
+    }
     UImage* Images[] = { IC_SaveSlot_Party0.Get(), IC_SaveSlot_Party1.Get(), IC_SaveSlot_Party2.Get(), IC_SaveSlot_Party3.Get() };
     for (int32 Index = 0; Index < 4; ++Index) ICSavePreviewUI::SetImage(Images[Index], Info.bValid ? ICSavePreviewUI::Portrait(Info, Index, PortraitTextures) : nullptr);
+}
+
+void UICSaveSlotWidget::UpdateCard()
+{
+    const FText SlotName = ICSavePreviewUI::SlotName(Info.Slot);
+    const FText Location = ICSavePreviewUI::Location(Info);
+    const FText Region = Location.IsEmpty() ? SlotName : Location;
+    const FText Time = Info.bValid ? ICSavePreviewUI::PlayTime(Info) : FText::GetEmpty();
+    const bool bAutoFlag = Info.Slot == 0 && Info.bValid;
+    const bool bSlotBadge = !Location.IsEmpty() && Info.Slot != 0;
+    const bool bRegionBadge = !Location.IsEmpty() || !bAutoFlag;
+
+    const auto Show = [this](const TCHAR* Name, bool bShow)
+    {
+        if (auto* Widget = GetWidgetFromName(Name))
+            Widget->SetVisibility(bShow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    };
+    const auto Text = [this](const TCHAR* Name, const FText& Value)
+    {
+        if (auto* Widget = Cast<UTextBlock>(GetWidgetFromName(Name))) Widget->SetText(Value);
+    };
+    Show(TEXT("SaveCardFlowers"), Info.bValid);
+    Show(TEXT("SaveCardRegionBadge"), bRegionBadge);
+    Show(TEXT("SaveCardRegionNameFit"), bRegionBadge);
+    Show(TEXT("SaveCardSlotBadge"), bSlotBadge);
+    Show(TEXT("SaveCardSlotName"), bSlotBadge);
+    Show(TEXT("SaveCardAutoBadge"), bAutoFlag);
+    Show(TEXT("SaveCardAutoWordmark"), bAutoFlag);
+    Show(TEXT("SaveCardAutoBadgeSide"), bAutoFlag);
+    Show(TEXT("SaveCardAutoWordmarkSide"), bAutoFlag);
+    Text(TEXT("SaveCardRegion"), Region);
+    Text(TEXT("SaveCardSlotName"), SlotName);
+    Text(TEXT("SaveCardTime"), Time);
+    Text(TEXT("SaveCardTimeSide"), Time);
+
+    FText Footer = Region;
+    if (!Info.bValid) Footer = ICText::Get(Info.bExists ? TEXT("SaveCard_Unavailable") : TEXT("Save_EmptySlot"));
+    Text(TEXT("IC_SaveSlot_LabelSide"), Footer);
+    if (Info.bValid)
+    {
+        const FDateTime Date = ICSavePreviewUI::LocalSavedAt(Info);
+        const FString TimeOfDay = FString::Printf(TEXT("%02d:%02d"), Date.GetHour(), Date.GetMinute());
+        Footer = ICText::FormatText(TEXT("SaveCard_PlayerDate"), Info.PlayerName,
+            ICText::FormatText(TEXT("SaveCard_Date"), Date.GetMonth(), Date.GetDay(), TimeOfDay));
+    }
+    Text(TEXT("IC_SaveSlot_Label"), Footer);
 }

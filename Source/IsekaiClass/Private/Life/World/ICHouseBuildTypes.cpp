@@ -1,16 +1,18 @@
 #include "Life/World/ICHouseBuildTypes.h"
+#include "Data/Rows/Life/ICRecipeRow.h"
 #include "Life/World/ICHouseStyleRow.h"
+
+FName FICHousePiece::GetStockID() const
+{
+    return Variant.IsNone() ? FName(*StaticEnum<EICHousePiece>()->GetNameStringByValue(int64(Kind))) : Variant;
+}
 
 namespace
 {
-FName StockKey(const FICHousePiece& Piece)
-{
-    return Piece.Variant.IsNone()?FName(*StaticEnum<EICHousePiece>()->GetNameStringByValue(int64(Piece.Kind))):Piece.Variant;
-}
 TMap<FName,int32> PlacedCounts(const FICHouseBuildState& State)
 {
     TMap<FName,int32> Counts;
-    for(const auto& Piece:State.Pieces){++Counts.FindOrAdd(StockKey(Piece));if(!Piece.WallFinish.IsNone())++Counts.FindOrAdd(Piece.WallFinish);}
+    for(const auto& Piece:State.Pieces){++Counts.FindOrAdd(Piece.GetStockID());if(!Piece.WallFinish.IsNone())++Counts.FindOrAdd(Piece.WallFinish);}
     return Counts;
 }
 }
@@ -24,6 +26,21 @@ bool FICHouseBuildState::IsFarmVariant(FName Variant)
     const auto* Table=FICHouseStyleRow::GetTable();
     const auto* Style=Table?Table->FindRow<FICHouseStyleRow>(Variant,TEXT("Farm variant"),false):nullptr;
     return Style && Style->Kind==EICHousePiece::FarmPlot;
+}
+bool FICHouseBuildState::IsGardenStock(FName Variant)
+{
+    if (IsFarmVariant(Variant)) return true;
+    const auto* Table = FICHouseStyleRow::GetTable();
+    if (const auto* Row = Table ? Table->FindRow<FICHouseStyleRow>(Variant, TEXT("Garden stock"), false) : nullptr)
+        return !Row->bRetiredFromConstruction &&
+            (FICHousePiece::IsGardenConstruction(Row->Kind, Variant) || Row->Kind == EICHousePiece::GardenTree);
+    const auto Value = StaticEnum<EICHousePiece>()->GetValueByName(Variant, EGetByNameFlags::CheckAuthoredName);
+    return Value >= 0 && FICHousePiece::IsGardenConstruction(static_cast<EICHousePiece>(Value));
+}
+bool FICHouseBuildState::IsRetiredConstructionRecipe(const FICRecipeRow& Recipe)
+{
+    return Recipe.ResultKind == EICProductionResultKind::InstallStorage ||
+        (Recipe.ResultKind == EICProductionResultKind::HousingPart && !IsGardenStock(Recipe.HousingVariant));
 }
 int32 FICHouseBuildState::PlacedFarmCount() const
 {
@@ -139,70 +156,53 @@ bool NeedsFloorAt(const FICHousePiece& Piece, FIntPoint Cell)
     return Cell.X == Area.Min.X || Cell.X == Area.Max.X-1 || Cell.Y == Area.Min.Y || Cell.Y == Area.Max.Y-1;
 }
 
-const FIntPoint LegacyStarterCorner(20, -9);
-const FIntPoint Version3StarterCorner(2, -9);
-const FIntPoint Version4StarterCorner(26, -9);
 const FIntPoint StarterCorner(30, -9);
+const FName StarterGrowthDesk(TEXT("ATLAS_GROWTH_DESK"));
+const FIntPoint StarterGrowthDeskCell = StarterCorner + FIntPoint(4, 3);
 const FIntPoint StarterFarms[] = {{32,-4}, {33,-4}, {34,-4}, {32,-3}, {33,-3}, {34,-3}};
 
 bool FurnishStarterHouse(FICHouseBuildState& State)
 {
-    // Keep the second row and the stair landing clear. Stable IDs retain storage, crops and jobs.
-    const auto Install = [&State](EICHousePiece Kind, FName Variant, FIntPoint Cell, uint8 Storey, uint8 Rotation=0)
+    const auto Add = [&State](EICHousePiece Kind, FName Variant, FIntPoint Cell, uint8 Rotation = 0)
     {
-        const int32 Existing = State.Pieces.IndexOfByPredicate([=](const FICHousePiece& P)
-        { return P.Kind==Kind && (Kind==EICHousePiece::Bed || Kind==EICHousePiece::StorageChest || P.Variant==Variant); });
-        FICHousePiece Part = Existing==INDEX_NONE ? FICHousePiece() : State.Pieces[Existing];
-        if (Existing==INDEX_NONE) { Part.ID=FGuid::NewGuid(); Part.Kind=Kind; Part.Variant=Variant; }
-        Part.Cell=Cell; Part.Storey=Storey; Part.Rotation=Rotation;
-        Part.bFreePlacement=false; Part.PlacementOffset=FVector::ZeroVector; Part.SupportPieceID.Invalidate();
-        Part.SetPlacementSize();
-        if (!State.CanPlace(Part,Existing==INDEX_NONE?FGuid():Part.ID))
-        {
-            UE_LOG(LogTemp,Log,TEXT("[Starter.InstallRejected] %s Cell=%s Storey=%d Size=%s"),*Variant.ToString(),*Cell.ToString(),Storey,*Part.FootprintSize().ToString());
-            return false;
-        }
-        if (Existing!=INDEX_NONE) State.Pieces[Existing]=Part;
-        else
-        {
-            State.Pieces.Add(Part);
-            if (int32* Stock=State.ConstructionStock.Find(StockKey(Part)); Stock && *Stock>0) --*Stock;
-        }
+        FICHousePiece Piece;
+        Piece.ID = FGuid::NewGuid();
+        Piece.Kind = Kind;
+        Piece.Variant = Variant;
+        Piece.Cell = Cell;
+        Piece.Rotation = Rotation;
+        Piece.SetPlacementSize();
+        if (!State.CanPlace(Piece)) return false;
+        State.Pieces.Add(Piece);
         return true;
     };
-    const TCHAR* Stations[] = {TEXT("CRAFT"),TEXT("SEW"),TEXT("WOOD"),TEXT("ENHANCE"),TEXT("COOK"),
-        TEXT("BUILD"),TEXT("SMOKE"),TEXT("FERMENT"),TEXT("DRY")};
-    for (int32 I=0; I<UE_ARRAY_COUNT(Stations); ++I)
-    {
-        const FIntPoint Cell=StarterCorner+FIntPoint(I<5?I+1:I-4,I<5?0:2);
-        if (!Install(EICHousePiece::Workbench1,FName(*FString::Printf(TEXT("ATLAS_STATION_%s_01"),Stations[I])),Cell,0,I<5?1:3)) return false;
-    }
-    if (!Install(EICHousePiece::Desk,TEXT("ATLAS_GROWTH_DESK"),StarterCorner+FIntPoint(0,2),0,3) ||
-        !Install(EICHousePiece::Bed,TEXT("BASE_Bed_01"),StarterCorner,1) ||
-        !Install(EICHousePiece::StorageChest,NAME_None,StarterCorner+FIntPoint(5,0),1)) return false;
-    for (const FIntPoint Cell:StarterFarms)
-    {
-        if (State.Pieces.ContainsByPredicate([Cell](const FICHousePiece& P)
-            { return P.Kind==EICHousePiece::FarmPlot && P.Cell==Cell; })) continue;
-        FICHousePiece Farm; Farm.ID=FGuid::NewGuid(); Farm.Kind=EICHousePiece::FarmPlot;
-        Farm.Variant=TEXT("ATLAS_FARM_PLOT"); Farm.Cell=Cell; Farm.SetPlacementSize();
-        if (State.OwnedFarmCount()>=FICHouseBuildState::MaxFarmPlots || !State.CanPlace(Farm)) return false;
-        State.Pieces.Add(Farm);
-    }
-    return State.IsValid();
+
+    if (!Add(EICHousePiece::Bed, NAME_None, StarterCorner + FIntPoint(0, 3)) ||
+        !Add(EICHousePiece::StorageChest, NAME_None, StarterCorner + FIntPoint(5, 0), 1) ||
+        !Add(EICHousePiece::Desk, StarterGrowthDesk, StarterGrowthDeskCell, 1))
+        return false;
+    for (const FIntPoint Cell : StarterFarms)
+        if (!Add(EICHousePiece::FarmPlot, TEXT("ATLAS_FARM_PLOT"), Cell)) return false;
+    State.ConstructionStock.FindOrAdd(TEXT("ATLAS_FARM_PLOT")) = FMath::Max(1, State.ConstructionStock.FindRef(TEXT("ATLAS_FARM_PLOT")));
+    for (const FName Variant : {FName(TEXT("ATLAS_STATION_CRAFT_01")), FName(TEXT("ATLAS_STATION_BUILD_01")),
+        FName(TEXT("ATLAS_STATION_SEW_01")), FName(TEXT("ATLAS_STATION_WOOD_01")), FName(TEXT("ATLAS_STATION_COOK_01")),
+        FName(TEXT("ATLAS_STATION_ENHANCE_01")), FName(TEXT("ATLAS_STATION_SMOKE_01")),
+        FName(TEXT("ATLAS_STATION_FERMENT_01")), FName(TEXT("ATLAS_STATION_DRY_01")), FName(TEXT("GARDEN_Tree_R01"))})
+        State.ConstructionStock.FindOrAdd(Variant) = FMath::Max(1, State.ConstructionStock.FindRef(Variant));
+    return true;
 }
 
-void AddRoofSections(TArray<FICHousePiece>& Pieces, FIntPoint Corner, FGuid FirstID = {})
+void AddRoofSections(TArray<FICHousePiece>& Pieces, FIntPoint Corner)
 {
     for (int32 Y = 0; Y < 2; ++Y)
         for (int32 X = 0; X < 3; ++X)
         {
             FICHousePiece& Part = Pieces.AddDefaulted_GetRef();
-            Part.ID = X == 0 && Y == 0 && FirstID.IsValid() ? FirstID : FGuid::NewGuid();
+            Part.ID = FGuid::NewGuid();
             Part.Kind = EICHousePiece::Roof;
             Part.Variant = FName(*FString::Printf(TEXT("STARTER_Roof_%d%d"), Y+1, X+1));
             Part.Cell = Corner + FIntPoint(X*2, Y*2);
-            Part.Storey = 1;
+            Part.Storey = 0;
             Part.FootprintCells = 2;
         }
 }
@@ -308,17 +308,8 @@ bool FICHouseBuildState::SetStarterLayout()
     };
     for (int32 X = 0; X < 6; X += 2)
         for (int32 Y = 0; Y < 4; Y += 2)
-        {
-            Add(EICHousePiece::Foundation, TEXT("STARTER_Foundation"), Corner+FIntPoint(X,Y), 0);
             Add(EICHousePiece::Floor, TEXT("STARTER_CottageFloor"), Corner+FIntPoint(X,Y), 0);
-        }
     AddPerimeter(0);
-    Add(EICHousePiece::Stairs, TEXT("STARTER_CottageStairs"), Corner+FIntPoint(1,3), 0);
-    for (int32 X = 0; X < 6; ++X)
-        for (int32 Y = 0; Y < 4; ++Y)
-            if (Y != 3 || X < 1 || X > 3)
-                Add(EICHousePiece::Floor, TEXT("STARTER_CottageFloorTile"), Corner+FIntPoint(X,Y), 1);
-    AddPerimeter(1);
     AddRoofSections(Starter.Pieces, Corner);
     for (const FICHousePiece& Piece : Starter.Pieces)
         if (Piece.IsRoofSection())
@@ -326,9 +317,6 @@ bool FICHouseBuildState::SetStarterLayout()
             const auto* Style = FICHouseStyleRow::Find(Piece);
             bComplete &= Style && !Style->Mesh.IsNull();
         }
-    for (uint8 Storey = 0; Storey < 2; ++Storey)
-        for (const FIntPoint Offset : {FIntPoint(1,0), FIntPoint(4,0), FIntPoint(1,2), FIntPoint(4,2)})
-            Add(EICHousePiece::CeilingLamp, TEXT("STARTER_CeilingLantern"), Corner+Offset, Storey);
     bComplete &= FurnishStarterHouse(Starter);
     Starter.LayoutVersion = CurrentLayoutVersion;
     if (!bComplete || !Starter.IsValid()) return false;
@@ -336,189 +324,92 @@ bool FICHouseBuildState::SetStarterLayout()
     return true;
 }
 
+FIntRect FICHouseBuildState::CottageBounds()
+{
+    return FIntRect(StarterCorner, StarterCorner + FIntPoint(6, 4));
+}
+
 bool FICHouseBuildState::UpgradeLegacyCells()
 {
-    // An empty/new house has no legacy layout to move or supplement.
-    // In particular, do not add farms here and prevent SetStarterLayout from running.
-    if (Pieces.IsEmpty())
+    if (LayoutVersion >= CurrentLayoutVersion || Pieces.IsEmpty()) return true;
+
+    // The previous garden layout already has the fixed cottage and current garden placements.
+    if (LayoutVersion == 8)
     {
-        LayoutVersion = CurrentLayoutVersion;
+        auto Interior = *this;
+        Interior.Pieces.RemoveAll([](const FICHousePiece& Piece) { return Piece.Kind == EICHousePiece::Foundation; });
+        if (auto* Desk = Interior.Pieces.FindByPredicate([](const FICHousePiece& Piece) { return Piece.Variant == StarterGrowthDesk; }))
+        {
+            Desk->Cell = StarterGrowthDeskCell;
+            Desk->bFreePlacement = false;
+            Desk->PlacementOffset = FVector::ZeroVector;
+            Desk->SupportPieceID.Invalidate();
+        }
+        Interior.LayoutVersion = CurrentLayoutVersion;
+        if (!Interior.IsValid()) return false;
+        *this = MoveTemp(Interior);
         return true;
     }
-    for (const auto& Piece : Pieces)
-        if (Piece.FootprintCells == 0 && (Piece.Cell.X < 0 || Piece.Cell.X >= GridWidth / 2 ||
-            Piece.Cell.Y < FirstRow / 2 || Piece.Cell.Y >= LastRow / 2))
-            return false;
-    for (auto& Piece : Pieces)
+
+    FICHouseBuildState Garden;
+    Garden.PlotTier = PlotTier;
+    if (!Garden.SetStarterLayout()) return false;
+
+    // Preserve the IDs of compatible placements so their crops and orders still resolve.
+    if (PlacedFarmCount() > 0)
+        Garden.Pieces.RemoveAll([](const FICHousePiece& Piece) { return Piece.Kind == EICHousePiece::FarmPlot; });
+    for (auto& Fixed : Garden.Pieces)
+        if (Fixed.Kind == EICHousePiece::StorageChest || Fixed.Kind == EICHousePiece::Bed)
+            if (const auto* Previous = Pieces.FindByPredicate([&Fixed](const FICHousePiece& Piece)
+                { return Piece.Kind == Fixed.Kind; }))
+                Fixed.ID = Previous->ID;
+
+    const auto Bounds = Garden.GetBuildBounds();
+    const auto Cottage = CottageBounds();
+    TArray<FIntRect> PlacedAreas;
+    for (auto Piece : Pieces)
+    {
+        if (Piece.Kind == EICHousePiece::PetFence) Garden.LegacyRanchFences.Add(Piece.ID);
+        if (!Piece.IsGardenPlacement()) continue;
         if (Piece.FootprintCells == 0)
         {
             Piece.Cell *= 2;
-            Piece.FootprintCells = 2;
+            Piece.SetPlacementSize();
+            if (Piece.Kind == EICHousePiece::FarmPlot) Piece.FootprintCells = 2;
         }
-    if (LayoutVersion >= CurrentLayoutVersion) return true;
-    // Split the old starter roof in place. Keep custom structures and their part IDs.
-    const auto* Table = FICHouseStyleRow::GetTable();
-    if (!Pieces.IsEmpty() && !Table) return true;
-    const int32 OldRoof = LayoutVersion < 1 ? Pieces.IndexOfByPredicate([](const FICHousePiece& Piece)
-    {
-        return Piece.Variant == TEXT("STARTER_CottageRoof") && Piece.Cell == LegacyStarterCorner &&
-            Piece.Storey == 1 && Piece.Rotation == 1 && Piece.Span() == 6 && Piece.LengthCells == 4;
-    }) : INDEX_NONE;
-    if (OldRoof != INDEX_NONE && Table->GetRowMap().Contains(TEXT("STARTER_Roof_11")))
-    {
-        const FGuid RoofID = Pieces[OldRoof].ID;
-        Pieces.RemoveAt(OldRoof);
-        AddRoofSections(Pieces, LegacyStarterCorner, RoofID);
-        if (!IsValid())
+        const bool WasOnGround = Piece.Storey == 0 && !Piece.SupportPieceID.IsValid();
+        Piece.Storey = 0;
+        Piece.SupportPieceID.Invalidate();
+        const auto FitsGarden = [&](const FICHousePiece& Candidate)
         {
-            Pieces.SetNum(Pieces.Num()-6);
-            auto& Roof = Pieces.AddDefaulted_GetRef();
-            Roof.ID = RoofID;
-            Roof.Cell = LegacyStarterCorner;
-            Roof.Kind = EICHousePiece::Roof;
-            Roof.Variant = TEXT("STARTER_CottageRoof");
-            Roof.Storey = 1;
-            Roof.Rotation = 1;
-            Roof.FootprintCells = 6;
-            Roof.LengthCells = 4;
-        }
-    }
-    if (OldRoof != INDEX_NONE)
-    {
-        auto MovedStair = *this;
-        auto* Stair = MovedStair.Pieces.FindByPredicate([](const FICHousePiece& Piece)
+            const auto Area = Candidate.Footprint();
+            return !Overlaps(Cottage, Area) && Garden.CanPlace(Candidate) &&
+                !PlacedAreas.ContainsByPredicate([&Area](const FIntRect& Existing) { return Overlaps(Existing, Area); });
+        };
+        if (!WasOnGround || !FitsGarden(Piece))
         {
-            return Piece.Variant == TEXT("STARTER_CottageStairs") && Piece.Storey == 0 &&
-                Piece.Rotation == 0 && Piece.Cell == LegacyStarterCorner+FIntPoint(1,1);
-        });
-        if (Stair)
-        {
-            TArray<FICHousePiece*> Tiles;
-            for (int32 X = 1; X <= 3; ++X)
-                if (auto* Tile = MovedStair.Pieces.FindByPredicate([X](const FICHousePiece& Piece)
+            Piece.bFreePlacement = !Piece.OccupiesGround();
+            Piece.PlacementOffset = FVector::ZeroVector;
+            bool Found = false;
+            for (int32 Y = Bounds.Min.Y; Y < Bounds.Max.Y && !Found; ++Y)
+                for (int32 X = Bounds.Min.X; X < Bounds.Max.X; ++X)
                 {
-                    return Piece.Variant == TEXT("STARTER_CottageFloorTile") && Piece.Storey == 1 &&
-                        Piece.Cell == LegacyStarterCorner+FIntPoint(X,2);
-                })) Tiles.Add(Tile);
-            if (Tiles.Num() == 3)
-            {
-                ++Stair->Cell.Y;
-                for (auto* Tile : Tiles) --Tile->Cell.Y;
-                if (MovedStair.IsValid()) *this = MoveTemp(MovedStair);
-            }
-        }
-        for (uint8 Storey = 0; Storey < 2; ++Storey)
-            for (int32 Y = 0; Y < 2; ++Y)
-                for (int32 X = 0; X < 2; ++X)
-                {
-                    FICHousePiece Post;
-                    Post.ID = FGuid::NewGuid();
-                    Post.Kind = EICHousePiece::CornerPost;
-                    Post.Variant = TEXT("STARTER_CornerPost");
-                    Post.Storey = Storey;
-                    Post.Cell = LegacyStarterCorner + FIntPoint(X*5, Y*3);
-                    Post.Rotation = X ? (Y ? 1 : 0) : (Y ? 2 : 3);
-                    Post.FootprintCells = 1;
-                    if (FICHouseStyleRow::Find(Post) && CanPlace(Post)) Pieces.Add(Post);
+                    Piece.Cell = FIntPoint(X, Y);
+                    if (FitsGarden(Piece)) { Found = true; break; }
                 }
+            if (!Found) return false;
+        }
+        PlacedAreas.Add(Piece.Footprint());
+        Garden.Pieces.Add(Piece);
     }
-    TArray<FICHousePiece> CeilingLights;
-    for (const FICHousePiece& Surface : Pieces)
-    {
-        if (LayoutVersion >= 1) break;
-        if (Surface.Kind != EICHousePiece::Roof && !(Surface.Kind == EICHousePiece::Floor && Surface.Storey == 1))
-            continue;
-        if (Surface.Kind == EICHousePiece::Floor && Surface.Span() == 1 &&
-            (Surface.Cell.X % 2 != 0 || Surface.Cell.Y % 2 != 0)) continue;
-        FICHousePiece& Light = CeilingLights.AddDefaulted_GetRef();
-        Light.ID = FGuid::NewGuid();
-        Light.Kind = EICHousePiece::CeilingLamp;
-        Light.Variant = TEXT("STARTER_CeilingLantern");
-        Light.Storey = Surface.Kind == EICHousePiece::Floor ? 0 : Surface.Storey;
-        Light.Cell = Surface.Cell + (Surface.FootprintSize() - FIntPoint(1,1))/2;
-        Light.FootprintCells = 1;
-    }
-    for (const auto& Light : CeilingLights)
-        if (FICHouseStyleRow::Find(Light) && CanPlace(Light)) Pieces.Add(Light);
-    TArray<FICHousePiece> Foundations;
-    for (const auto& Surface : Pieces)
-        if (Surface.Storey == 0 && Surface.Kind == EICHousePiece::Floor &&
-            (Surface.Variant == TEXT("STARTER_CottageFloor") || Surface.Variant == TEXT("STARTER_CottageFloorTile")))
-        {
-            auto Foundation = Surface;
-            Foundation.ID = FGuid::NewGuid();
-            Foundation.Kind = EICHousePiece::Foundation;
-            Foundation.Variant = Surface.Span() == 2 ? TEXT("STARTER_Foundation") : TEXT("BASE_FoundationStone");
-            Foundations.Add(Foundation);
-        }
-    for (const auto& Foundation : Foundations)
-        if (FICHouseStyleRow::Find(Foundation) && CanPlace(Foundation)) Pieces.Add(Foundation);
-    if (LayoutVersion < 6)
-    {
-        // Move authored starter parts, their contents and default farms, preserving stable IDs.
-        auto Relocated = *this;
-        for (const FIntPoint SourceCorner : {Version4StarterCorner, Version3StarterCorner, LegacyStarterCorner})
-        {
-            const FIntRect OldHouse(SourceCorner, SourceCorner + FIntPoint(6,4));
-            const bool bOriginalCottage = Pieces.ContainsByPredicate([SourceCorner](const FICHousePiece& P)
-            { return P.Variant == TEXT("STARTER_CottageFloor") && P.Cell == SourceCorner; });
-            if (!bOriginalCottage) continue;
-            for (auto& P : Relocated.Pieces)
-                if (OldHouse.Contains(P.Cell) && OldHouse.Contains(P.Footprint().Max-FIntPoint(1,1)))
-                    P.Cell += StarterCorner-SourceCorner;
-            break;
-        }
-        if (LayoutVersion == 3)
-            for (auto& P : Relocated.Pieces)
-                if (P.Kind == EICHousePiece::FarmPlot && P.Variant == TEXT("ATLAS_FARM_PLOT") && !P.bFreePlacement)
-                    for (int32 Index=0; Index<3; ++Index)
-                        if (P.Cell == FIntPoint(3+Index*2,-3)) { P.Cell=StarterFarms[Index]; break; }
-        if (LayoutVersion == 4 || LayoutVersion == 5)
-            for (auto& P : Relocated.Pieces)
-                if (P.Kind == EICHousePiece::FarmPlot && P.Variant == TEXT("ATLAS_FARM_PLOT") && !P.bFreePlacement)
-                    for (int32 Index=0; Index<3; ++Index)
-                    {
-                        const FIntPoint Previous = LayoutVersion==4 ? FIntPoint(26+Index*3,-3) : FIntPoint(28+Index,-4);
-                        if (P.Cell==Previous) { P.Cell=StarterFarms[Index]; break; }
-                    }
-        if (!Relocated.IsValid())
-        {
-            UE_LOG(LogTemp, Warning, TEXT("House marked-placement migration blocked by an existing structure; original layout retained."));
-            return true; // Do not mark an unapplied relocation as migrated.
-        }
-        *this = MoveTemp(Relocated);
-        for (const FIntPoint Position : StarterFarms)
-        {
-            if (PlacedFarmCount() >= 3 || OwnedFarmCount() >= MaxFarmPlots) break;
-            FICHousePiece Farm; Farm.ID=FGuid::NewGuid(); Farm.Kind=EICHousePiece::FarmPlot;
-            Farm.Variant=TEXT("ATLAS_FARM_PLOT"); Farm.Cell=Position; Farm.SetPlacementSize();
-            if (CanPlace(Farm)) Pieces.Add(Farm);
-        }
-    }
-    if (LayoutVersion<7 && Pieces.ContainsByPredicate([](const FICHousePiece& P)
-        { return P.Variant==TEXT("STARTER_CottageFloor") && P.Cell==StarterCorner; }))
-    {
-        auto Furnished=*this;
-        auto* Stair=Furnished.Pieces.FindByPredicate([](const FICHousePiece& P)
-            { return P.Variant==TEXT("STARTER_CottageStairs") && P.Cell==StarterCorner+FIntPoint(1,2); });
-        if (Stair)
-        {
-            Stair->Cell.Y+=1;
-            for (auto& Part:Furnished.Pieces)
-            {
-                if (Part.Storey==1 && Part.Variant==TEXT("STARTER_CottageFloorTile") &&
-                    Part.Cell.Y==StarterCorner.Y+3 && Part.Cell.X>=StarterCorner.X+1 && Part.Cell.X<=StarterCorner.X+3) --Part.Cell.Y;
-                if (Part.Variant==TEXT("STARTER_CeilingLantern") && Part.Cell.Y==StarterCorner.Y+3) --Part.Cell.Y;
-            }
-        }
-        if (!FurnishStarterHouse(Furnished))
-        {
-            UE_LOG(LogTemp,Warning,TEXT("Starter furnishings overlap an existing edited part; saved layout kept for review."));
-            return true;
-        }
-        *this=MoveTemp(Furnished);
-    }
-    LayoutVersion = CurrentLayoutVersion;
+    for (const auto& Pair : FarmWorkers)
+        if (Garden.Find(Pair.Key)) Garden.FarmWorkers.Add(Pair);
+    Garden.ConstructionStock = ConstructionStock;
+    Garden.FirstPlacedVariants = FirstPlacedVariants;
+    if (Garden.OwnedCount(TEXT("ATLAS_STATION_BUILD_01")) == 0)
+        Garden.ConstructionStock.Add(TEXT("ATLAS_STATION_BUILD_01"), 1);
+    if (!Garden.IsValid()) return false;
+    *this = MoveTemp(Garden);
     return true;
 }
 

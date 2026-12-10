@@ -12,6 +12,7 @@ class UTextBlock;
 class UWidgetTree;
 class UTexture2D;
 class IInputProcessor;
+class FICDestinationStreaming;
 
 UCLASS(Blueprintable)
 class ISEKAICLASS_API UICMapWidget : public UUserWidget
@@ -33,6 +34,8 @@ public:
     UFUNCTION(BlueprintPure,Category="Map|Minimap") int32 GetTrackedMonsterCount() const;
     FName GetMinimapRegion() const;
     static int32 FindTerrainLayer(const TArray<FICMapLayerDefinition>& Layers, FVector2D Position, double ViewWidthCm);
+    static const FICMapRow* GetTerrainLevel(FName LevelName);
+    static FName GetTerrainRegion(FName LevelName, FVector2D Position);
     /** Alt + wheel is consumed by the HUD before camera/interaction input. */
     bool HandleMinimapWheel(const FPointerEvent& Event);
     static void BuildLayout(UWidgetTree* Tree,bool Mini);
@@ -56,6 +59,8 @@ private:
     bool bRevealSourcePortal=false;
     void MountAtlasView();
     void ChooseAtlasPortal(FName ID);
+    void RefreshAtlasSelection();
+    void OnAtlasSelectionChanged();
     FVector2D MinimapCenterUV=FVector2D(.5,.5);
     double MapMinimumZoom=1.,MapMaximumZoom=4.;
     TArray<TWeakObjectPtr<AICWarpStone>> Portals;
@@ -64,6 +69,8 @@ private:
     TArray<TWeakObjectPtr<AActor>> TreasureChests;
     bool bTraveling=false,bMoved=false,bRegistered=false,bConfirming=false,bConfirmSelected=true;
     float TravelElapsed=0,RefreshElapsed=1;
+    double TravelStartedAt=0, TravelMovedAt=0;
+    TSharedPtr<FICDestinationStreaming> TravelDestination;
     int32 SelectedPortal=0;
     FName PendingWarp;
     FText Status;
@@ -79,8 +86,10 @@ private:
     FText DestinationName(FName WarpID) const;
     UFUNCTION() void CloseMap();
     UFUNCTION() void ConfirmTravel();
+    UFUNCTION() void RequestSelectedTravel();
     UFUNCTION() void CancelTravelConfirmation();
     bool BeginTravel(FName WarpID);
+    void ClearTravelPreparation();
     void ChoosePortal(int32 Index);
     UFUNCTION() void Portal0();
     UFUNCTION() void Portal1();

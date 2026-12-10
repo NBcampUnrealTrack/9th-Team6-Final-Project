@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "ICHouseBuildTypes.generated.h"
 
+struct FICRecipeRow;
+
 UENUM(BlueprintType)
 enum class EICHousePiece : uint8
 {
@@ -43,6 +45,19 @@ struct FICHousePiece
     bool IsRoofSection() const { return Kind == EICHousePiece::Roof && Variant.ToString().StartsWith(TEXT("STARTER_Roof_")); }
     bool UsesFloorEdge() const { return IsWall() || IsWallMounted() || Kind == EICHousePiece::Railing; }
     bool IsWorkshopPiece() const { return Kind >= EICHousePiece::Aquarium && Kind <= EICHousePiece::GemBench; }
+    static bool IsGardenConstruction(EICHousePiece Kind, FName Variant = NAME_None)
+    {
+        return Kind == EICHousePiece::FarmPlot || (Kind >= EICHousePiece::Workbench1 && Kind <= EICHousePiece::GemBench) ||
+            (Kind == EICHousePiece::Desk && Variant == TEXT("ATLAS_PET_COMBINER"));
+    }
+    bool IsGardenPlacement() const { return IsGardenConstruction(Kind, Variant) || Kind == EICHousePiece::GardenTree; }
+    static bool IsCottageFurnishing(EICHousePiece Kind, FName Variant = NAME_None)
+    {
+        return ((Kind == EICHousePiece::Bed || Kind == EICHousePiece::StorageChest) && Variant.IsNone()) ||
+            (Kind == EICHousePiece::Desk && Variant == TEXT("ATLAS_GROWTH_DESK"));
+    }
+    bool IsCottageFurnishing() const { return IsCottageFurnishing(Kind, Variant); }
+    bool IsPlayerPlacement() const { return IsGardenPlacement() || IsCottageFurnishing(); }
     bool IsFurniture() const { return (Kind >= EICHousePiece::Bed && Kind <= EICHousePiece::Kitchen) || IsWorkshopPiece() ||
         (Kind >= EICHousePiece::Stairs && Kind <= EICHousePiece::Desk) || Kind == EICHousePiece::Decor ||
         (Kind >= EICHousePiece::Lamp && Kind <= EICHousePiece::CeilingLamp) || Kind == EICHousePiece::StorageChest; }
@@ -51,6 +66,7 @@ struct FICHousePiece
     bool OccupiesGround() const { return IsFloorSurface() || Kind == EICHousePiece::FarmPlot ||
         Kind == EICHousePiece::PetFence || Kind == EICHousePiece::GardenTree; }
     int32 Span() const { return FMath::Max(1, int32(FootprintCells)); }
+    FName GetStockID() const;
     void SetPlacementSize();
     FIntPoint FootprintSize() const;
     FIntRect Footprint() const { return FIntRect(Cell, Cell + FootprintSize()); }
@@ -72,7 +88,7 @@ struct FICHouseBuildState
     static constexpr double StoreyHeight = 320.0;
     static constexpr double FoundationDepth = 100.0;
     static constexpr int32 MaxPlotTier = 3;
-    static constexpr int32 CurrentLayoutVersion = 7;
+    static constexpr int32 CurrentLayoutVersion = 9;
     static constexpr int32 MaxFarmPlots = 30;
 
     UPROPERTY(SaveGame) int32 PlotTier = 1;
@@ -83,8 +99,11 @@ struct FICHouseBuildState
     /** Construction stock never enters the bag, has no grade and cannot be sold or discarded. */
     UPROPERTY(SaveGame) TMap<FName,int32> ConstructionStock;
     UPROPERTY(SaveGame) TSet<FName> FirstPlacedVariants;
+    UPROPERTY(SaveGame) TSet<FGuid> LegacyRanchFences;
     int32 OwnedCount(FName Variant) const;
     static bool IsFarmVariant(FName Variant);
+    static bool IsGardenStock(FName Variant);
+    static bool IsRetiredConstructionRecipe(const FICRecipeRow& Recipe);
     int32 PlacedFarmCount() const;
     int32 OwnedFarmCount() const;
     bool CanAddStock(FName Variant, int32 Count, int32 PendingCount = 0) const;
@@ -94,6 +113,7 @@ struct FICHouseBuildState
     FIntRect GetBuildBounds() const;
     static FIntRect GetBuildBoundsForTier(int32 Tier);
     static bool ContainsBuildPositionForTier(int32 Tier, const FVector& PlotPosition);
+    static FIntRect CottageBounds();
     bool SetStarterLayout();
     bool UpgradeLegacyCells();
     const FICHousePiece* Find(FGuid ID) const;

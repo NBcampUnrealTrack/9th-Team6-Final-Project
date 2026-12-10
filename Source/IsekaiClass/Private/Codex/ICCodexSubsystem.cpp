@@ -303,7 +303,8 @@ FText UICCodexSubsystem::FishingProductDescription(FName ItemID) const
 TArray<FName> UICCodexSubsystem::Recipes(int32 Category) const
 {
     TArray<FName> IDs,Result;Definitions()->GetDefinitionIDs(EICDefinitionType::Recipe,IDs);FICDefinitionResult R;
-    for(FName ID:IDs)if(const auto* Recipe=Definitions()->Find<FICRecipeRow>(ID,R);Recipe&&!Recipe->bDeprecated&&!Recipe->bTestOnly)
+    for(FName ID:IDs)if(const auto* Recipe=Definitions()->Find<FICRecipeRow>(ID,R);
+        Recipe&&!Recipe->bDeprecated&&!Recipe->bTestOnly&&!FICHouseBuildState::IsRetiredConstructionRecipe(*Recipe))
         if((Recipe->Type==EPlayerRecipeType::Cook?1:0)==Category)Result.Add(ID);
     Result.Sort(FNameLexicalLess());return Result;
 }

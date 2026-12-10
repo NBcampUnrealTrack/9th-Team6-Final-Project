@@ -134,9 +134,14 @@ bool UICCharacterCreateWidget::BuildLayout(UWidgetTree* Tree)
         TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreatePlayerMale.T_IC_CreatePlayerMale"),
         TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreatePlayerFemale.T_IC_CreatePlayerFemale")
     };
+    // Match the 1140 x 1380 card textures at a height of 410 design units.
+    const FVector2D CardSize(339.f, 410.f);
+    constexpr float FrameBleed = 17.f;
+    constexpr float BadgeSize = 83.f;
     for (int32 Index = 0; Index < UE_ARRAY_COUNT(Portraits); ++Index)
     {
-        const FVector2D Position(600.f + Index * 380.f, 295.f);
+        const float CenterX = 757.5f + Index * 380.f;
+        const FVector2D Position(CenterX - CardSize.X * .5f, 295.f);
         auto* Button = Tree->ConstructWidget<UButton>(UButton::StaticClass(), FName(*FString::Printf(TEXT("BTN_Gender%d"), Index)));
         CreationButtonBrush(Button, LoadObject<UTexture2D>(nullptr, Portraits[Index]));
         auto* Caption = CreationText(Tree, FName(*FString::Printf(TEXT("TXT_Gender%d"), Index)),
@@ -147,18 +152,18 @@ bool UICCharacterCreateWidget::BuildLayout(UWidgetTree* Tree)
         CaptionSlot->SetHorizontalAlignment(HAlign_Fill);
         CaptionSlot->SetVerticalAlignment(VAlign_Bottom);
         CaptionSlot->SetPadding(FMargin(20, 0, 20, 31));
-        CreationPlace(Identity, Button, Position, {315, 410});
+        CreationPlace(Identity, Button, Position, CardSize);
 
         auto* Highlight = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), FName(*FString::Printf(TEXT("GenderSelected%d"), Index)));
         Highlight->SetVisibility(ESlateVisibility::Collapsed);
-        CreationPlace(Identity, Highlight, Position, {315, 440})->SetZOrder(1);
+        CreationPlace(Identity, Highlight, Position, {CardSize.X, 440})->SetZOrder(1);
         auto* Frame = CreationImage(Tree, FName(*FString::Printf(TEXT("IMG_GenderSelection%d"), Index)),
             TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateSelected.T_IC_CreateSelected"));
-        CreationPlace(Highlight, Frame, {-16, -17}, {347, 448});
+        CreationPlace(Highlight, Frame, {-FrameBleed, -FrameBleed}, {CardSize.X + 2.f * FrameBleed, 448});
         auto* Badge = CreationImage(Tree, FName(*FString::Printf(TEXT("IMG_GenderCheck%d"), Index)),
             TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateGenderCheck.T_IC_CreateGenderCheck"),
             FBox2D({.063f, .068f}, {.922f, .927f}));
-        CreationPlace(Highlight, Badge, {116, 359}, {83, 83});
+        CreationPlace(Highlight, Badge, {(CardSize.X - BadgeSize) * .5f, 359}, {BadgeSize, BadgeSize});
     }
     auto* OptionTexture = LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_CreateOption.T_IC_CreateOption"));
     for (int32 Index = 0; Index < 4; ++Index)

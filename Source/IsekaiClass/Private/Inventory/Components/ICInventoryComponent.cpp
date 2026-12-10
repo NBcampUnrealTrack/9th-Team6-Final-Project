@@ -315,12 +315,27 @@ bool UICInventoryComponent::UnequipForCharacter(FName ID,EPlayerEquipSlot Slot)
 
 bool UICInventoryComponent::TrashItem(int32 Index)
 {
+    const auto Bag = GetSnapshot().Bag;
+    return Bag.Slots.IsValidIndex(Index) && TrashAmount(Index, Bag.Slots[Index].Count);
+}
+
+bool UICInventoryComponent::TrashOneItem(int32 Index)
+{
+    return TrashAmount(Index, 1);
+}
+
+bool UICInventoryComponent::TrashAmount(int32 Index, int32 Amount)
+{
     auto Next=GetSnapshot();if(!Next.Bag.Slots.IsValidIndex(Index))return false;
-    const auto Item=Next.Bag.Slots[Index];const auto* D=Find(Item.ItemID);
-    if(Item.IsEmpty()||Item.bLocked||!D||!D->bCanDiscard||D->Kind==EPlayerItemKind::Quest)return false;
-    Next.Bag.Slots[Index]=FPlayerItemInstance();
-    if(!Next.Bag.Slots.ContainsByPredicate([&](const auto& Other){return !Other.IsEmpty()&&Other.ItemID==Item.ItemID;}))
-        for(auto& Quick:Next.QuickSlots)if(Quick==Item.ItemID)Quick=NAME_None;
+    auto& Item=Next.Bag.Slots[Index];const auto ItemID=Item.ItemID;const auto* D=Find(ItemID);
+    if(Item.IsEmpty()||Item.bLocked||!D||!D->bCanDiscard||D->Kind==EPlayerItemKind::Quest||Amount<1||Amount>Item.Count)return false;
+    Item.Count -= Amount;
+    if(Item.Count==0)
+    {
+        Item=FPlayerItemInstance();
+        if(!Next.Bag.Slots.ContainsByPredicate([ItemID](const auto& Other){return !Other.IsEmpty()&&Other.ItemID==ItemID;}))
+            for(auto& Quick:Next.QuickSlots)if(Quick==ItemID)Quick=NAME_None;
+    }
     return Commit(Next);
 }
 
@@ -489,6 +504,14 @@ bool UICInventoryComponent::ClearQuickSlot(int32 QuickIndex)
 {
     auto Next=GetSnapshot();if(!Next.QuickSlots.IsValidIndex(QuickIndex))return false;
     Next.QuickSlots[QuickIndex]=NAME_None;return Commit(Next);
+}
+
+bool UICInventoryComponent::ClearQuickSlotsForItem(FName ItemID)
+{
+    auto Next=GetSnapshot();
+    if(ItemID.IsNone()||!Next.QuickSlots.Contains(ItemID))return false;
+    for(auto& Quick:Next.QuickSlots)if(Quick==ItemID)Quick=NAME_None;
+    return Commit(Next);
 }
 
 bool UICInventoryComponent::ExpandUsingTicket()

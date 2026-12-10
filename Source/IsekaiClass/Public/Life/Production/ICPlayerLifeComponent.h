@@ -40,7 +40,7 @@ public:
     UFUNCTION(BlueprintCallable) bool BeginSleep(AActor* Bed);
     UFUNCTION(BlueprintPure) bool IsWorking() const {return bWorking;}
     UFUNCTION(BlueprintPure) bool IsSleeping() const {return bSleeping;}
-    UFUNCTION(BlueprintPure) bool IsSleepPoseActive() const{return bSleeping&&bSleepPoseActive;}
+    UFUNCTION(BlueprintPure) bool IsSleepPoseActive() const { return false; }
     bool BeginSeat(AICLifeObjectActor& Seat);
     void RequestStandFromSeat();
     bool IsSeated() const { return SeatMontage != nullptr; }
@@ -53,7 +53,6 @@ public:
     bool AttachFishingLine(AICLifeActor* Zone,const FVector& Landing);
     float BeginFishingReel(const FICFishRow* Fish);
     bool HasWorkHandGrip(bool bLeft) const;
-    FTransform GetSleepAnchor() const;
 private:
     bool bFishingRodEquipped=false;
     float FishingDrawRemaining=0.f;
@@ -62,19 +61,14 @@ private:
     bool bWorking=false,bSleeping=false,bSleepCommitted=false;
     float SleepElapsed=0;
     int32 SleepGameMinutes=0;
-    bool bSleepPoseActive=false;
+    uint8 PreSleepMovementMode = 0;
+    uint8 PreSleepCustomMovementMode = 0;
     FICSleepPresentationRow SleepRules;
     TOptional<FICSleepSummary> PendingSleepSummary;
     TWeakObjectPtr<UICSleepSummaryWidget> SleepSummaryWidget;
     TWeakObjectPtr<UICSleepChoiceWidget> SleepChoiceWidget;
     bool CanSleepAt(AActor* Bed) const;
     void StartSleep(AActor* Bed, int32 Minutes);
-    void SetSleepPresentation(bool bInBed);
-    UPROPERTY(Transient) TObjectPtr<class ACameraActor> SleepCamera;
-    TWeakObjectPtr<AActor> SleepPreviousViewTarget;
-    FTransform BedTransform;
-    FRotator WakeRotation;
-    FVector WakePosition;
     TWeakObjectPtr<AICLifeObjectActor> SleepingLifeBed;
     TWeakObjectPtr<AICLifeObjectActor> ActiveSeat;
     UPROPERTY(Transient) TObjectPtr<UAnimMontage> SeatMontage;

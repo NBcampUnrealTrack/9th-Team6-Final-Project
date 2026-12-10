@@ -109,6 +109,9 @@ bool FICCreationRewardCheck::RunTest(const FString& Parameters)
 #include "UI/Settings/ICSettingsWidget.h"
 #include "UI/Save/ICSaveLoadWidget.h"
 #include "UI/Save/ICSaveSlotWidget.h"
+#include "UI/Save/ICSavePreviewHelpers.h"
+#include "Components/PanelWidget.h"
+#include "UI/Map/ICMapWidget.h"
 #include "UI/Tests/ICPlayWindowSettingsRestore.h"
 #include "Engine/GameViewportClient.h"
 #include "Materials/Material.h"
@@ -148,7 +151,8 @@ namespace
 class FICPlaythroughCommand : public IAutomationLatentCommand
 {
 public:
-    explicit FICPlaythroughCommand(FAutomationTestBase* InTest,bool Skip=false) : Test(InTest), bSkipRun(Skip), Started(FPlatformTime::Seconds())
+    explicit FICPlaythroughCommand(FAutomationTestBase* InTest, bool Skip = false, bool SavePresentationOnly = false)
+        : Test(InTest), bSkipRun(Skip), bSavePresentationOnly(SavePresentationOnly), Started(FPlatformTime::Seconds())
     {
     }
     virtual bool Update() override
@@ -331,11 +335,26 @@ public:
                 Menu->FocusStartButton();
                 PressKey(EKeys::S);
                 Test->TestTrue(TEXT("Keyboard skips disabled Load"), Menu->GetWidgetFromName(TEXT("BTN_Settings"))->HasUserFocus(PC));
-                for (int32 Slot = 0; Slot < 2; ++Slot)
+                const auto* WorldMap = UICMapWidget::GetTerrainLevel(TEXT("L_NewOpenWorld_WP"));
+                if (!Test->TestNotNull(TEXT("Open-world minimap data for save previews"), WorldMap)) return true;
+                const TMap<int32, FName> FixtureRegions{{0, TEXT("R01")}, {1, TEXT("R09")}, {2, TEXT("R03")}, {4, TEXT("R02")}};
+                for (const auto& Fixture : FixtureRegions)
                 {
+                    const int32 Slot = Fixture.Key;
                     auto* Save = NewObject<UICSaveGame>();
                     Save->Slot = Slot; Save->SavedAt = FDateTime::UtcNow() - FTimespan::FromDays(1);
                     Save->WorldState.bPlayerCreated = true; Save->WorldState.PlayerName = TEXT("이전 여행자");
+                    const FName Region = Fixture.Value;
+                    const auto* Layer = WorldMap->Layers.FindByPredicate([Region](const FICMapLayerDefinition& Value) { return Value.RegionID == Region; });
+                    if (!Test->TestNotNull(TEXT("Regional terrain capture"), Layer)) return true;
+                    Save->WorldState.PlayerPosition = FVector(Layer->WorldOriginCm, 120.);
+                    Save->Clock.PlaySecond = Slot == 1 ? 7898. : 15615.;
+                    if (bSavePresentationOnly && Slot == 0)
+                    {
+                        Save->WorldState.PlayerName = TEXT("민서");
+                        Save->SavedAt = FDateTime(2026, 12, 7, 17, 33);
+                        Save->Clock.PlaySecond = 26650.;
+                    }
                     Save->WorldState.FirstSkill = TEXT("SKL_TEST");
                     FICCharacterState Player; Player.CharacterId = UICWorldStateSubsystem::PlayerId();
                     Player.Kind = EICCharacterKind::Player; Save->WorldState.Characters.Add(Player.CharacterId, Player);
@@ -346,7 +365,16 @@ public:
                 }
                 bSeededSaves = true;
                 PC->RefreshSaveSlots();
-                Test->TestTrue(TEXT("Existing auto save is valid before new game"), Saves->GetSlotList()[0].bValid);
+                const auto SavesBeforeNewGame = Saves->GetSlotList();
+                Test->TestTrue(TEXT("Existing auto save is valid before new game"), SavesBeforeNewGame[0].bValid);
+                Test->TestEqual(TEXT("An old manual save uses its actual coastal region"), SavesBeforeNewGame[1].RegionID, FName(TEXT("R09")));
+                Test->TestEqual(TEXT("A slot with no reliable stored region uses its actual ruins region"), SavesBeforeNewGame[4].RegionID, FName(TEXT("R02")));
+                Test->TestEqual(TEXT("The farmland outskirts resolve to their own region"), SavesBeforeNewGame[2].RegionID, FName(TEXT("R03")));
+                if (bSavePresentationOnly)
+                {
+                    NextStage(30);
+                    return false;
+                }
                 Menu->FocusDefaultAction();
                 MovePointer(MenuGeometry.LocalToAbsolute(MenuGeometry.GetLocalSize() * .5));
                 return false;
@@ -789,8 +817,6 @@ public:
             Test->TestTrue(TEXT("N does not open the retired village map"),PC->Menu.IsEmpty());
             if (FParse::Param(FCommandLine::Get(), TEXT("ICCaptureHUD")) && PC->Screen)
             {
-                for (int32 Page = 0; Page < 12 && PC->Screen->IsControlGuideVisible(); ++Page)
-                    PC->Screen->AdvanceControlGuide();
                 if (!bPreparedHUDCapture)
                 {
                     bPreparedHUDCapture = true;
@@ -858,7 +884,7 @@ public:
             NextStage(30);
             return false;
         }
-        if (Stage == 30)
+        if (Stage == 30 || Stage == 35)
         {
             if (!PC->IsMainMenuLevel()) return false;
             TArray<UUserWidget*> Widgets;
@@ -869,10 +895,12 @@ public:
                     if (Candidate->IsActivated()) Menu = Candidate;
             if (!Menu) return false;
             if (!Click(Client, CastChecked<UButton>(Menu->GetWidgetFromName(TEXT("BTN_SaveList"))))) return false;
+            const FGeometry MenuGeometry = Menu->GetCachedGeometry();
+            MovePointer(MenuGeometry.LocalToAbsolute(MenuGeometry.GetLocalSize() * FVector2D(.95, .93)));
             NextStage(31);
             return false;
         }
-        if (Stage >= 31 && Stage <= 33)
+        if ((Stage >= 31 && Stage <= 33) || Stage == 38 || Stage == 39)
         {
             if (FPlatformTime::Seconds() - StageAt < .3) return false;
             TArray<UUserWidget*> Widgets;
@@ -883,14 +911,69 @@ public:
                     if (Candidate->GetParent() || Candidate->IsInViewport()) List = Candidate;
             if (!List) return false;
             Test->TestEqual(TEXT("Title save list stays in load mode"), PC->GetSessionMenu(), FString(TEXT("Load")));
+            if (Stage == 38)
+            {
+                PC->SelectSessionSlot(2);
+                const FGeometry ListGeometry = List->GetCachedGeometry();
+                MovePointer(ListGeometry.LocalToAbsolute(ListGeometry.GetLocalSize() * FVector2D(.95, .93)));
+                NextStage(39);
+                return false;
+            }
+            if (Stage == 39)
+            {
+                auto* Deck = CastChecked<UPanelWidget>(List->GetWidgetFromName(TEXT("IC_SaveLoad_CardDeck")));
+                auto* Center = CastChecked<UICSaveSlotWidget>(Deck->GetChildAt(1));
+                const auto* Label = CastChecked<UTextBlock>(Center->GetWidgetFromName(TEXT("SaveCardRegion")));
+                const auto* Fit = Center->GetWidgetFromName(TEXT("SaveCardRegionNameFit"));
+                Test->TestEqual(TEXT("The wide label shows the full long village name"), Label->GetText().ToString(),
+                    ICSavePreviewUI::Location(PC->SaveSlots[2]).ToString());
+                Test->TestTrue(TEXT("The long village name fits on one line inside the nameplate"), !Label->GetAutoWrapText() &&
+                    Label->GetCachedGeometry().GetLayoutBoundingRect().Right <= Fit->GetCachedGeometry().GetLayoutBoundingRect().Right + 1);
+                Capture(Client, TEXT("SaveSlotLongRegion"));
+                PC->SelectSessionSlot(1);
+                NextStage(32);
+                return false;
+            }
             if (Stage == 31 || Stage == 32)
             {
+                if (!bCheckedSaveBack)
+                {
+                    Test->TestNotNull(TEXT("Back is a dedicated arrow icon"), List->GetWidgetFromName(TEXT("IMG_SaveBackArrow")));
+                    if (!Click(Client, CastChecked<UButton>(List->GetWidgetFromName(TEXT("IC_SaveLoad_Close"))))) return false;
+                    Test->TestEqual(TEXT("Clicking the arrow returns to title"), PC->Menu, FString(TEXT("MainMenu")));
+                    bCheckedSaveBack = true;
+                    NextStage(35);
+                    return false;
+                }
                 const int32 Slot = Stage == 31 ? 1 : 0;
                 TArray<UUserWidget*> Rows;
                 UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World,Rows,UICSaveSlotWidget::StaticClass(),false);
+                const auto* Deck = List->GetWidgetFromName(TEXT("IC_SaveLoad_CardDeck"));
+                if (Stage == 31)
+                {
+                    TSet<const UObject*> VisiblePhotos;
+                    for (auto* Widget : Rows)
+                    {
+                        if (Widget->GetParent() != Deck) continue;
+                        const auto* Photo = Cast<UImage>(Widget->GetWidgetFromName(TEXT("SaveCardThumbnail")));
+                        if (Photo && Photo->GetBrush().GetResourceObject()) VisiblePhotos.Add(Photo->GetBrush().GetResourceObject());
+                        const auto* Card = CastChecked<UICSaveSlotWidget>(Widget);
+                        const auto* Time = CastChecked<UTextBlock>(Card->GetWidgetFromName(TEXT("SaveCardTime")));
+                        const auto* Flag = CastChecked<UImage>(Card->GetWidgetFromName(TEXT("SaveCardAutoBadge")));
+                        const auto* FlagText = CastChecked<UImage>(Card->GetWidgetFromName(TEXT("SaveCardAutoWordmark")));
+                        Test->TestEqual(TEXT("Only the automatic save displays the banner"), Flag->IsVisible(), Card->GetSlotIndex() == 0);
+                        if (Card->GetSlotIndex() == 0)
+                            Test->TestEqual(TEXT("The Auto lettering uses its own texture"), GetNameSafe(FlagText->GetBrush().GetResourceObject()), FString(TEXT("T_IC_Save_AutoWordmark")));
+                        if (PC->SaveSlots.IsValidIndex(Card->GetSlotIndex()))
+                            Test->TestEqual(TEXT("Each occupied card displays just its elapsed time value"), Time->GetText().ToString(),
+                                ICSavePreviewUI::PlayTime(PC->SaveSlots[Card->GetSlotIndex()]).ToString());
+                    }
+                    Test->TestEqual(TEXT("Carousel uses three separate photographs for occupied slots"), VisiblePhotos.Num(), 3);
+                    Capture(Client, TEXT("SaveSlotSelection"));
+                }
                 UICSaveSlotWidget* Row = nullptr;
                 for (auto* Widget : Rows)
-                    if (auto* Candidate=Cast<UICSaveSlotWidget>(Widget); Candidate && Candidate->GetParent()
+                    if (auto* Candidate=Cast<UICSaveSlotWidget>(Widget); Candidate && Candidate->GetParent() == Deck
                         && Candidate->GetOwningPlayer()==PC && Candidate->GetSlotIndex()==Slot)
                     {
                         Row=Candidate;
@@ -903,10 +986,15 @@ public:
             {
                 auto* Load = CastChecked<UButton>(List->GetWidgetFromName(TEXT("IC_SaveLoad_Load")));
                 Test->TestTrue(TEXT("Selected save can be loaded"), Load->GetIsEnabled());
+                if (bSavePresentationOnly)
+                {
+                    Cleanup();
+                    return true;
+                }
                 if (!Click(Client, Load)) return false;
                 Test->TestEqual(TEXT("Clicking title load shows loading before restoring the slot"), PC->Menu, FString(TEXT("Loading")));
             }
-            NextStage(Stage + 1);
+            NextStage(Stage == 31 ? 38 : Stage + 1);
             return false;
         }
         if (Stage == 34)
@@ -929,7 +1017,9 @@ private:
     bool bSeededSaves = false;
     bool bConfiguredEmptyTitle = false;
     bool bPreparedHUDCapture = false;
+    bool bCheckedSaveBack = false;
     bool bSkipRun=false,bPartialSkip=false;
+    bool bSavePresentationOnly = false;
     bool bSawStoryLoading=false;
     bool bSawCharacterPreparation=false,bSawPreparedReveal=false;
     bool bCapturedQuizRotation = false;
@@ -989,23 +1079,21 @@ private:
         if (GI.IsValid())
             if (auto* Saves = GI->GetSubsystem<UICSaveSubsystem>())
                 if (!Saves->bSaving)
-                { Saves->DeleteSlot(0); Saves->DeleteSlot(1); }
+                { for (int32 Slot : {0, 1, 2, 4}) Saves->DeleteSlot(Slot); }
     }
 };
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICFrontendPlaythroughCheck, "IC.Frontend.TitleToPlay",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FICFrontendPlaythroughCheck::RunTest(const FString& Parameters)
+static bool StartFrontendPlaythrough(FAutomationTestBase* Test, bool bSavePresentationOnly)
 {
     if (GEditor->PlayWorld)
     {
-        AddError(TEXT("Close the existing PIE session before running this test."));
+        Test->AddError(TEXT("Close the existing PIE session before running this test."));
         return false;
     }
     if (!FEditorFileUtils::LoadMap(TEXT("/Game/IsekaiClass/World/Maps/L_Title"), false, true))
     {
-        AddError(TEXT("Could not open title map"));
+        Test->AddError(TEXT("Could not open title map"));
         return false;
     }
     auto RestorePlayWindow = MakeShared<FICPlayWindowSettingsRestore>();
@@ -1013,11 +1101,25 @@ bool FICFrontendPlaythroughCheck::RunTest(const FString& Parameters)
     FSlateApplication::Get().AddWindow(Window);
     FRequestPlaySessionParams Params; Params.CustomPIEWindow = Window; Params.bAllowOnlineSubsystem = false;
     ADD_LATENT_AUTOMATION_COMMAND(FStartPIEForAutomationCommand(Params));
-    FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FICPlaythroughCommand>(this));
+    FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FICPlaythroughCommand>(Test, false, bSavePresentationOnly));
     ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
     FAutomationTestFramework::Get().EnqueueLatentCommand(RestorePlayWindow);
     ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(.5f));
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICFrontendPlaythroughCheck, "IC.Frontend.TitleToPlay",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICFrontendPlaythroughCheck::RunTest(const FString& Parameters)
+{
+    return StartFrontendPlaythrough(this, false);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICSaveSlotPresentationCheck, "IC.UI.SaveSlotPresentation",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICSaveSlotPresentationCheck::RunTest(const FString& Parameters)
+{
+    return StartFrontendPlaythrough(this, true);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICFrontendSkipCheck,"IC.Frontend.PrologueSkipToPlay",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)

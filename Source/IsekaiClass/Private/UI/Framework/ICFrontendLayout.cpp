@@ -1,5 +1,5 @@
 #include "UI/Framework/ICFrontendLayout.h"
-#include "UI/Save/ICSaveSlotWidget.h"
+#include "../Save/ICWatercolorSaveLayout.h"
 #include "UI/Gameplay/ICMovementCooldownWidget.h"
 #include "UI/Gameplay/ICGameplayLayout.h"
 #include "UI/Framework/ICDisplayPolicy.h"
@@ -8,6 +8,7 @@
 #include "UI/Life/ICCraftingStationWidget.h"
 #include "UI/Life/ICEnhancementWidget.h"
 #include "UI/Life/ICLifeWidgets.h"
+#include "UI/Gameplay/ICInteractionPromptHUD.h"
 #include "UI/Life/ICStorageWidget.h"
 #include "UI/Codex/ICPetActivitiesWidget.h"
 #include "UI/Dialogue/ICStoryTextWidget.h"
@@ -24,6 +25,7 @@
 #include "Components/EditableTextBox.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
+#include "UI/Framework/ICUITheme.h"
 #include "Components/ProgressBar.h"
 #include "Components/Slider.h"
 #include "Components/CheckBox.h"
@@ -187,23 +189,6 @@ static void BuildLoading(UWidgetTree* Tree, bool bMovie)
     }
 }
 
-static void Portraits(UWidgetTree* Tree,UVerticalBox* Box,const TCHAR* Prefix,float Width,float Height,float Gap=14)
-{
-    auto* Line=Tree->ConstructWidget<UHorizontalBox>();
-    for(int32 I=0;I<4;++I)
-    {
-        auto* Size=Tree->ConstructWidget<USizeBox>();Size->SetWidthOverride(Width);Size->SetHeightOverride(Height);
-        auto* Frame=Tree->ConstructWidget<UBorder>();Frame->SetBrushColor(FLinearColor(.08f,.10f,.14f));Frame->SetPadding(FMargin(0));Size->SetContent(Frame);
-        auto* Overlay=Tree->ConstructWidget<UOverlay>();Frame->SetContent(Overlay);
-        auto* Empty=Label(Tree,FName(*FString::Printf(TEXT("%s%d_Empty"),Prefix,I)),Text(TEXT("Save_EmptyPortrait")),20);
-        auto* EmptySlot=Overlay->AddChildToOverlay(Empty);EmptySlot->SetHorizontalAlignment(HAlign_Center);EmptySlot->SetVerticalAlignment(VAlign_Center);
-        auto* Image=Tree->ConstructWidget<UImage>(UImage::StaticClass(),FName(*FString::Printf(TEXT("%s%d"),Prefix,I)));
-        Image->SetVisibility(ESlateVisibility::Hidden);
-        auto* ImageSlot=Overlay->AddChildToOverlay(Image);ImageSlot->SetHorizontalAlignment(HAlign_Fill);ImageSlot->SetVerticalAlignment(VAlign_Fill);
-        Line->AddChildToHorizontalBox(Size)->SetPadding(FMargin(0,0,10,0));
-    }
-    Row(Box,Line,Gap);
-}
 static UVerticalBox* SavePanel(UWidgetTree* Tree,float Width,float Height,bool Modal)
 {
     auto* Root=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SaveBackground"));
@@ -241,55 +226,16 @@ static void SaveActions(UWidgetTree* Tree,UVerticalBox* Box,const TArray<TPair<F
     }
     Row(Box,Bar,0);
 }
-static void BuildSave(UWidgetTree* Tree,FName Kind)
+static void BuildSaveConfirm(UWidgetTree* Tree)
 {
-    if(Kind==TEXT("SaveSlot"))
-    {
-        auto* Size=Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("SlotSize"));Size->SetHeightOverride(220);Tree->RootWidget=Size;
-        auto* Pick=Button(Tree,TEXT("IC_SaveSlot_Button"),TEXT("Save_EmptySlot"),false,UICSaveRowButton::StaticClass());Size->SetContent(Pick);
-        auto* Line=Tree->ConstructWidget<UVerticalBox>();
-        auto* Content=Cast<UButtonSlot>(Pick->SetContent(Line));Content->SetHorizontalAlignment(HAlign_Fill);Content->SetVerticalAlignment(VAlign_Fill);Content->SetPadding(FMargin(10));
-        auto* Preview=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SaveSlotPreview"));
-        Preview->SetBrushColor(FLinearColor(.10f,.12f,.10f,1.f));
-        auto* PreviewSlot=Line->AddChildToVerticalBox(Preview);PreviewSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));PreviewSlot->SetPadding(FMargin(0,0,0,8));
-        auto* Summary=Label(Tree,TEXT("IC_SaveSlot_Label"),Text(TEXT("Save_EmptySlot")),18);
-        Summary->SetAutoWrapText(false);Summary->SetWrapTextAt(0);Summary->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
-        Line->AddChildToVerticalBox(Summary)->SetPadding(FMargin(0,0,0,6));
-        auto* Faces=Tree->ConstructWidget<UVerticalBox>();Line->AddChildToVerticalBox(Faces);
-        Portraits(Tree,Faces,TEXT("IC_SaveSlot_Party"),32,40,0);
-        return;
-    }
-    if(Kind==TEXT("SaveConfirm"))
-    {
-        auto* Box=SavePanel(Tree,1000,600,true);
-        Row(Box,Label(Tree,TEXT("SaveConfirmTitle"),Text(TEXT("Save_Confirm")),36),20);
-        auto* Scroll=Tree->ConstructWidget<UScrollBox>();
-        auto* Summary=Label(Tree,TEXT("IC_LoadConfirm_Summary"),FText::GetEmpty(),22);Summary->SetWrapTextAt(890);Scroll->AddChild(Summary);
-        auto* SummarySlot=Box->AddChildToVerticalBox(Scroll);SummarySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));SummarySlot->SetPadding(FMargin(0,0,20,0));
-        SaveActions(Tree,Box,{{TEXT("IC_LoadConfirm_Confirm"),TEXT("Save_Confirm")},{TEXT("IC_LoadConfirm_Cancel"),TEXT("Save_Cancel")}});
-        return;
-    }
-    auto* Box=SavePanel(Tree,1560,760,false);
-    Row(Box,Label(Tree,TEXT("IC_SaveLoad_Title"),Text(TEXT("Save")),36),14);
-    auto* Caption=Label(Tree,TEXT("SaveListCaption"),NSLOCTEXT("ICSaveUI","Columns","저장 위치 · 플레이어 · 지역 · 플레이 시간 · 저장 시각"),16);
-    Caption->SetColorAndOpacity(FLinearColor(.48f,.69f,.77f));Row(Box,Caption,20);
-    auto* Scroll=Tree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("IC_SaveLoad_Scroll"));
-    Scroll->SetScrollbarThickness(FVector2D(3,3));
-    auto* MainSlot=Box->AddChildToVerticalBox(Scroll);MainSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));MainSlot->SetPadding(FMargin(0,0,0,14));
-    auto* SlotList=Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("IC_SaveLoad_SlotList"));
-    Scroll->AddChild(SlotList);
-    auto* Carousel=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("IC_SaveLoad_Carousel"));
-    SlotList->AddChildToVerticalBox(Carousel)->SetHorizontalAlignment(HAlign_Fill);
-    // Existing save metadata, not a generated or inferred map preview.
-    auto* Detail=Label(Tree,TEXT("IC_SaveLoad_Detail"),FText::GetEmpty(),18);
-    Detail->SetWrapTextAt(1400);Row(Box,Detail,10);
-    auto* Notice=Label(Tree,TEXT("IC_SaveLoad_Notice"),FText::GetEmpty(),16);Notice->SetWrapTextAt(1450);Row(Box,Notice,12);
-    auto* Help=Label(Tree,TEXT("SaveHelp"),NSLOCTEXT("ICSaveUI","VerticalControls","W/S · ↑/↓  선택     F/G  확인     Delete  삭제     ESC  뒤로"),16);
-    Help->SetColorAndOpacity(FLinearColor(.48f,.76f,.84f));Row(Box,Help,0);
-    SaveActions(Tree,Box,{{TEXT("IC_SaveLoad_Save"),TEXT("Save")},{TEXT("IC_SaveLoad_Load"),TEXT("Load")},
-        {TEXT("IC_SaveLoad_Delete"),TEXT("Delete")},{TEXT("IC_SaveLoad_Close"),TEXT("Close")}},TEXT("SaveActionBar"));
-
+    auto* Box=SavePanel(Tree,1000,600,true);
+    Row(Box,Label(Tree,TEXT("SaveConfirmTitle"),Text(TEXT("Save_Confirm")),36),20);
+    auto* Scroll=Tree->ConstructWidget<UScrollBox>();
+    auto* Summary=Label(Tree,TEXT("IC_LoadConfirm_Summary"),FText::GetEmpty(),22);Summary->SetWrapTextAt(890);Scroll->AddChild(Summary);
+    auto* SummarySlot=Box->AddChildToVerticalBox(Scroll);SummarySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));SummarySlot->SetPadding(FMargin(0,0,20,0));
+    SaveActions(Tree,Box,{{TEXT("IC_LoadConfirm_Confirm"),TEXT("Save_Confirm")},{TEXT("IC_LoadConfirm_Cancel"),TEXT("Save_Cancel")}});
 }
+
 static void BuildNPCDialogue(UWidgetTree* Tree)
 {
     auto* Canvas = Tree->ConstructWidget<UCanvasPanel>();
@@ -302,6 +248,24 @@ static void BuildNPCDialogue(UWidgetTree* Tree)
         Slot->SetOffsets(FMargin(0));
         return Slot;
     };
+    auto* Bloom = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("DialogueBloom"));
+    Bloom->SetBrushFromMaterial(LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/M_IC_DialogueEdgeBleed.M_IC_DialogueEdgeBleed")));
+    Bloom->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Bloom->SetRenderOpacity(.04f);
+    Place(Bloom, FAnchors(0, 0, 1, 1));
+
+    auto* NamePaint = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("DialogueNamePaint"));
+    FSlateBrush NamePaintArt;
+    NamePaintArt.DrawAs = ESlateBrushDrawType::Image;
+    NamePaintArt.SetResourceObject(LoadObject<UTexture2D>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_DialogueNamePaint.T_IC_DialogueNamePaint")));
+    NamePaintArt.SetUVRegion(FBox2D(FVector2D(0, .135), FVector2D(1, .885)));
+    NamePaint->SetBrush(NamePaintArt);
+    NamePaint->SetVisibility(ESlateVisibility::HitTestInvisible);
+    NamePaint->SetRenderOpacity(.89f);
+    Place(NamePaint, FAnchors(.244f, .665f, .756f, .884f));
+
     auto* Wash = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("DialogueWatercolor"));
     FSlateBrush Paint;
     Paint.DrawAs = ESlateBrushDrawType::Image;
@@ -311,10 +275,10 @@ static void BuildNPCDialogue(UWidgetTree* Tree)
     Wash->SetVisibility(ESlateVisibility::HitTestInvisible);
     Place(Wash, FAnchors(0, 0, 1, 1));
 
-    const auto AddLine = [&](FName Name, int32 Size, bool bBold, FAnchors Bounds)
+    const auto AddLine = [&](FName Name, const FSlateFontInfo& Typeface, FAnchors Bounds)
     {
-        auto* TextBlock = Label(Tree, Name, FText::GetEmpty(), Size);
-        TextBlock->SetFont(StoryFont(Size, bBold));
+        auto* TextBlock = Label(Tree, Name, FText::GetEmpty());
+        TextBlock->SetFont(Typeface);
         TextBlock->SetJustification(ETextJustify::Center);
         TextBlock->SetWrapTextAt(0);
         TextBlock->SetColorAndOpacity(FLinearColor(1.f, .96f, .91f));
@@ -322,25 +286,69 @@ static void BuildNPCDialogue(UWidgetTree* Tree)
         TextBlock->SetShadowOffset(FVector2D(0, 2));
         Place(TextBlock, Bounds);
     };
-    AddLine(TEXT("SpeakerText"), 25, true, FAnchors(.20f, .747f, .80f, .796f));
-    AddLine(TEXT("DialogueText"), 24, false, FAnchors(.16f, .827f, .84f, .966f));
+    auto* NameTypeface = LoadObject<UFont>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Fonts/FONT_IC_DialogueMyeongjo.FONT_IC_DialogueMyeongjo"));
+    const FSlateFontInfo NameFont = NameTypeface ? FSlateFontInfo(NameTypeface, 35, TEXT("Bold")) : StoryFont(35, true);
+    AddLine(TEXT("SpeakerText"), NameFont, FAnchors(.20f, .736f, .80f, .796f));
+    AddLine(TEXT("DialogueText"), StoryFont(24), FAnchors(.16f, .827f, .84f, .966f));
 
-    auto* Affinity = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("DialogueAffinity"));
-    if (auto* Hearts = LoadClass<UUserWidget>(nullptr,
-        TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_AffinityHearts.WBP_IC_AffinityHearts_C")))
-    {
-        auto* Widget = Tree->ConstructWidget<UUserWidget>(Hearts, TEXT("AffinityHearts"));
-        Affinity->AddChildToHorizontalBox(Widget);
-    }
-    auto* HeartsSlot = Place(Affinity, FAnchors(.952f, .088f));
-    HeartsSlot->SetAutoSize(true);
-    HeartsSlot->SetAlignment(FVector2D(1, .5));
+    auto* AffinitySize = Tree->ConstructWidget<USizeBox>();
+    AffinitySize->SetWidthOverride(475);
+    AffinitySize->SetHeightOverride(103);
+    AffinitySize->SetVisibility(ESlateVisibility::HitTestInvisible);
+    auto* AffinitySlot = Place(AffinitySize, FAnchors(.965f, .119f));
+    AffinitySlot->SetAutoSize(true);
+    AffinitySlot->SetAlignment(FVector2D(1, .5));
+
+    auto* Affinity = Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("DialogueAffinity"));
+    AffinitySize->SetContent(Affinity);
+    auto* Ribbon = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("DialogueAffinityRibbon"));
+    FSlateBrush RibbonArt;
+    RibbonArt.DrawAs = ESlateBrushDrawType::Image;
+    RibbonArt.SetResourceObject(LoadObject<UTexture2D>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_DialogueAffinity.T_IC_DialogueAffinity")));
+    RibbonArt.SetUVRegion(FBox2D(FVector2D(.006, .105), FVector2D(.991, .82)));
+    Ribbon->SetBrush(RibbonArt);
+    Fill(Affinity, Ribbon);
+
+    auto* Meter = Tree->ConstructWidget<UHorizontalBox>();
+    auto* MeterSlot = Affinity->AddChildToOverlay(Meter);
+    MeterSlot->SetHorizontalAlignment(HAlign_Fill);
+    MeterSlot->SetVerticalAlignment(VAlign_Center);
+    MeterSlot->SetPadding(FMargin(134, 4, 47, 0));
+    auto* Caption = Label(Tree, TEXT("DialogueAffinityLabel"), Text(TEXT("NPC_Affinity")), 25);
+    Caption->SetFont(StoryFont(25, true));
+    Caption->SetAutoWrapText(false);
+    Caption->SetWrapTextAt(0);
+    Caption->SetColorAndOpacity(FLinearColor(1.f, .94f, .8f));
+    Caption->SetShadowColorAndOpacity(FLinearColor(.08f, .05f, .17f, .9f));
+    Caption->SetShadowOffset(FVector2D(0, 1));
+    auto* CaptionSlot = Meter->AddChildToHorizontalBox(Caption);
+    CaptionSlot->SetVerticalAlignment(VAlign_Center);
+    CaptionSlot->SetPadding(FMargin(0, 0, 16, 0));
+
+    auto* GaugeSize = Tree->ConstructWidget<USizeBox>();
+    GaugeSize->SetHeightOverride(17);
+    auto* GaugeSlot = Meter->AddChildToHorizontalBox(GaugeSize);
+    GaugeSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    GaugeSlot->SetVerticalAlignment(VAlign_Center);
+    auto* Gauge = Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("AffinityBar"));
+    FProgressBarStyle GaugeStyle;
+    const auto Track = FSlateRoundedBoxBrush(FLinearColor(.10f, .095f, .22f, .84f),
+        FLinearColor(.97f, .85f, .63f, .93f), 1.3f);
+    GaugeStyle.SetBackgroundImage(Track);
+    GaugeStyle.SetFillImage(FSlateRoundedBoxBrush(FLinearColor::FromSRGBColor(FColor(234, 161, 191))));
+    Gauge->SetWidgetStyle(GaugeStyle);
+    Gauge->SetBorderPadding(FVector2D(2, 2));
+    Gauge->SetBarFillType(EProgressBarFillType::LeftToRight);
+    Gauge->SetBarFillStyle(EProgressBarFillStyle::Mask);
+    GaugeSize->SetContent(Gauge);
 
     auto* Choices = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("DialogueActions"));
-    Choices->SetWidthOverride(250);
+    Choices->SetWidthOverride(404);
     auto* Entries = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Entries"));
     Choices->SetContent(Entries);
-    auto* ChoicesSlot = Place(Choices, FAnchors(.972f, .36f));
+    auto* ChoicesSlot = Place(Choices, FAnchors(.963f, .184f));
     ChoicesSlot->SetAutoSize(true);
     ChoicesSlot->SetAlignment(FVector2D(1, 0));
 }
@@ -468,7 +476,9 @@ void Build(UWidgetTree* Tree, FName Kind)
         Line->AddChildToHorizontalBox(Caption)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
         auto* Width=Tree->ConstructWidget<USizeBox>();Width->SetWidthOverride(280);Width->SetHeightOverride(38);Line->AddChildToHorizontalBox(Width);
         auto* Selector=Tree->ConstructWidget<UInputKeySelector>(UInputKeySelector::StaticClass(),TEXT("SEL_Key"));Selector->SetAllowModifierKeys(false);Selector->SetAllowGamepadKeys(false);Selector->SetEscapeKeys({EKeys::Escape});
-        auto Style=Selector->GetTextStyle();Style.SetFont(Font(17));Selector->SetTextStyle(Style);Selector->SetKeySelectionText(NSLOCTEXT("ICSettings","PressKey","새 키를 누르세요…"));Width->SetContent(Selector);return;
+        Selector->SetButtonStyle(ICUITheme::WashButtonStyle());
+        auto Style=Selector->GetTextStyle();Style.SetFont(Font(17));Style.SetColorAndOpacity(FSlateColor(FLinearColor(.045f,.032f,.10f)));
+        Selector->SetTextStyle(Style);Selector->SetKeySelectionText(NSLOCTEXT("ICSettings","PressKey","새 키를 누르세요…"));Width->SetContent(Selector);return;
     }
     if(Kind==TEXT("StatusEffect"))
     {
@@ -501,6 +511,7 @@ void Build(UWidgetTree* Tree, FName Kind)
         return;
     }
     if(Kind==TEXT("PetActivities")){UICPetActivitiesWidget::BuildLayout(Tree);return;}
+    if(Kind==TEXT("PetRanch")){UICPetActivitiesWidget::BuildLayout(Tree,true);return;}
     if(Kind==TEXT("StoryText")){UICStoryTextWidget::BuildLayout(Tree);return;}
     if(Kind==TEXT("SleepSummary")){UICSleepSummaryWidget::BuildLayout(Tree);return;}
     if(Kind==TEXT("CraftingStation")){UICCraftingStationWidget::BuildLayout(Tree);return;}
@@ -516,15 +527,17 @@ void Build(UWidgetTree* Tree, FName Kind)
     if(Kind==TEXT("StorageTransferPopup")){UICStorageTransferPopup::BuildLayout(Tree);return;}
     if(Kind==TEXT("SeedPicker")){UICSeedPickerWidget::BuildLayout(Tree);return;}
     if(Kind==TEXT("SleepFade")){UICSleepFadeWidget::BuildLayout(Tree);return;}
+    if(Kind==TEXT("SleepChoice")){UICSleepChoiceWidget::BuildChoiceLayout(*Tree);return;}
+    if(Kind==TEXT("SleepConfirm")){UICSleepChoiceWidget::BuildConfirmLayout(*Tree);return;}
+    if(Kind==TEXT("InteractionPrompt")){ICInteractionPromptHUD::BuildRow(*Tree);return;}
     if(Kind==TEXT("Unstuck")){UICUnstuckWidget::BuildLayout(Tree);return;}
     if (!Tree || Tree->RootWidget)
         return;
     if (ICGameplayLayout::Build(Tree, Kind))
         return;
-    if(Kind==TEXT("SaveLoad")||Kind==TEXT("SaveConfirm")||Kind==TEXT("SaveSlot"))
-    {
-        BuildSave(Tree,Kind);return;
-    }
+    if (Kind == TEXT("SaveLoad")) { ICWatercolorSaveLayout::BuildScreen(Tree); return; }
+    if (Kind == TEXT("SaveSlot")) { ICWatercolorSaveLayout::BuildCard(Tree); return; }
+    if (Kind == TEXT("SaveConfirm")) { BuildSaveConfirm(Tree); return; }
     if(Kind==TEXT("Settings"))
     {
         ICSettingsLayout::Build(Tree);
@@ -552,9 +565,7 @@ void Build(UWidgetTree* Tree, FName Kind)
         {
             auto* Action=Button(Tree,Names[Index],Keys[Index]);
             auto* Caption=CastChecked<UTextBlock>(Action->GetContent());Caption->SetText(Labels[Index]);Caption->SetJustification(ETextJustify::Center);Caption->SetFont(Font(24));
-            auto Style=Action->GetStyle();
-            if(auto* Texture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorButton.T_IC_WatercolorButton")))
-            {for(auto* Brush:{&Style.Normal,&Style.Hovered,&Style.Pressed}){Brush->SetResourceObject(Texture);Brush->DrawAs=ESlateBrushDrawType::Image;Brush->TintColor=FLinearColor::White;}Action->SetStyle(Style);}
+            ICUITheme::PaintWashButton(*Action, Index == 0);
             Caption->SetColorAndOpacity(FLinearColor(.14f,.18f,.30f));
             auto* Height=Tree->ConstructWidget<USizeBox>();Height->SetHeightOverride(68);Height->SetContent(Action);auto* Slot=Actions->AddChildToHorizontalBox(Height);Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));Slot->SetPadding(FMargin(8,0));
         }
@@ -683,13 +694,6 @@ void Build(UWidgetTree* Tree, FName Kind)
         {
             const float Y = FirstRowY + Index * 108.f;
             const FString Name(Buttons[Index]);
-            if (Index != 1)
-            {
-                auto* Rule = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), FName(*(Name + TEXT("_Rule"))));
-                Rule->SetBrushColor(FLinearColor(.96f, .89f, .81f, .52f));
-                Rule->SetVisibility(ESlateVisibility::HitTestInvisible);
-                Place(Rule, {MenuX + 32.f, Y + 44.f}, {462, 1});
-            }
             Action(Buttons[Index], Keys[Index], {MenuX, Y - 48.f}, {545, 96});
             const FString Caption = FString(Assets[Index]) + TEXT("Label");
             PlaceLabel(FName(*(Name + TEXT("_Label"))), *Caption, MenuX + 113.f, Y);

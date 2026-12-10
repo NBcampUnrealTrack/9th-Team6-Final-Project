@@ -41,8 +41,6 @@ bool AICPlayerController::IsUsingGamepad() const
 {return GetLocalPlayer()?ICInputPresentation::UsesGamepad(GetLocalPlayer()):UICGameUserSettings::Get()->InputDeviceMode==2;}
 bool AICPlayerController::RouteGameplayGamepadKey(FKey Key,bool Pressed)
 {
-    if(Screen&&Screen->IsControlGuideVisible()&&UICGameUserSettings::IsGamepadAcceptKey(Key))
-    {if(Pressed)Screen->AdvanceControlGuide();return true;}
     if(!Key.IsGamepadKey()||!Menu.IsEmpty()||!CanHandleGameplayInput())return false;
     bLastInputGamepad=true;return RouteGamepadButton(Key,Pressed);
 }
@@ -61,7 +59,7 @@ bool AICPlayerController::InputKey(const FInputKeyEventArgs& Args)
         }
         return true;
     }
-    if (CanHandleGameplayInput() && !(Screen && Screen->IsControlGuideVisible()))
+    if (CanHandleGameplayInput())
     {
         auto* Gathering = GetGameInstance()->GetSubsystem<UICGatheringSubsystem>();
         if (Gathering && Gathering->HandleFishingKey(Args.Key,Pressed)) return true;
@@ -74,7 +72,6 @@ bool AICPlayerController::InputKey(const FInputKeyEventArgs& Args)
                 return true;
             }
             if (Args.Key == EKeys::L) return TogglePhotoMode();
-            if (Args.Key == EKeys::C) if (auto* House=GetAvailablePlayerHouse()) return OpenPlayerHouse(House);
             if (Args.Key == EKeys::H) { RequestFishingRod(); return true; }
             if (Args.Key == EKeys::J) { RequestFishing(); return true; }
             if (Args.Key == EKeys::Escape) { HandleInputCommand(EICInputCommand::Menu); return true; }
@@ -111,11 +108,6 @@ bool AICPlayerController::InputKey(const FInputKeyEventArgs& Args)
             bLastInputGamepad = false;
             return true;
         }
-    }
-    if(Screen&&Screen->IsControlGuideVisible()&&(Args.Key==EKeys::F||Args.Key==EKeys::G||Args.Key==EKeys::Enter||UICGameUserSettings::IsGamepadAcceptKey(Args.Key)))
-    {
-        if(Args.Event==IE_Pressed)Screen->AdvanceControlGuide();
-        return true;
     }
     if(Args.Key.IsGamepadKey())
     {

@@ -26,6 +26,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/GameInstance.h"
 #include "Debug/ICLog.h"
+#include "Debug/ICMonsterTestGameMode.h"
 #include "Enemy/Character/ICEnemyBase.h"
 #include "Settings/ICGameUserSettings.h"
 #include "Camera/CameraComponent.h"
@@ -445,7 +446,9 @@ bool UICAbilitySystemComponent::BeginRequestedAction(UICGameplayAbility* Ability
         }
         ActionEndsAt=StartedAt+FMath::Max(.01,Release+Skill.RecoveryPlaySeconds)/Rate;
         SetLooseGameplayTagCount(RequestedAction==TEXT("Attack")?ICTags::Attacking:ICTags::Casting,1);
-        if(auto* Montage=Skill.Montage.LoadSynchronous())if(auto* Anim=Character->GetMesh()->GetAnimInstance())
+        // AnimBP 없이 단일 노드로 재생하는 몬스터는 몽타주를 틀지 않는다. 시퀀스는 AICEnemyBase 가 직접 보여 주며,
+        // 여기서 몽타주를 틀면 그 시퀀스 재생에 끊겨(Interrupted) 기술이 판정 전에 취소된다.
+        if(auto* Montage=Skill.Montage.LoadSynchronous())if(auto* Anim=Character->GetMesh()->GetAnimationMode()==EAnimationMode::AnimationSingleNode?nullptr:Character->GetMesh()->GetAnimInstance())
         {
             const float MontageRate=RequestedAction==TEXT("Attack")?Stat(EICStat::AttackSpeed):Skill.bUseDataTableTiming?Montage->GetPlayLength()/FMath::Max(.01,ActionEndsAt-StartedAt):1.;
             Anim->Montage_Play(Montage,MontageRate);FOnMontageEnded Ended;const FGuid ActionGUID=CurrentID;
@@ -484,8 +487,9 @@ FGuid UICAbilitySystemComponent::GetActionID() const { IC_TRACE_FUNCTION();retur
 UAnimSequence* UICAbilitySystemComponent::GetR17SkillAnimation(float& OutRate) const
 {
     OutRate=1.f;
-    if (!CurrentID.IsValid() || RequestedAction!=TEXT("Skill") ||
-        (Skill.ID!=TEXT("SKL_MON_R17_ROAR") && Skill.ID!=TEXT("SKL_MON_R17_BREATH"))) return nullptr;
+    // AnimBP가 없는 몬스터(단일 노드 애니메이션)는 몽타주를 직접 못 보여 준다.
+    // 스킬에 단일 세그먼트 몽타주가 지정돼 있으면 그 시퀀스를 스킬 길이에 맞춰 재생한다(R17, 세미보스 공통).
+    if (!CurrentID.IsValid() || RequestedAction!=TEXT("Skill")) return nullptr;
     const UAnimMontage* Montage=Skill.Montage.LoadSynchronous();
     if (!Montage || Montage->SlotAnimTracks.IsEmpty() || Montage->SlotAnimTracks[0].AnimTrack.AnimSegments.Num()!=1) return nullptr;
     UAnimSequence* Sequence=Cast<UAnimSequence>(Montage->SlotAnimTracks[0].AnimTrack.AnimSegments[0].GetAnimReference());
@@ -677,6 +681,18 @@ bool UICAbilitySystemComponent::EmitHit(int32 Index,bool ContinueTrace)
             }
         }
     }
+    if (!ContinueTrace && RequestedAction == TEXT("Attack") && GetWorld()->GetAuthGameMode<AICMonsterTestGameMode>())
+    {
+        for (TActorIterator<AICEnemyBase> It(GetWorld()); It; ++It)
+        {
+            const FVector Delta = It->GetActorLocation() - C->GetActorLocation();
+            const double Reach = C->EquippedWeaponActor ? C->EquippedWeaponActor->GetMeleeReachCm() : Hit->RadiusCm;
+            UE_LOG(LogICCore, Log, TEXT("[MonsterTest.Attack] Shape=%d Target=%s Distance=%.1f DeltaZ=%.1f Reach=%.1f Facing=%.3f Angle=%.1f Hostile=%d Alive=%d"),
+                static_cast<int32>(Hit->Shape), *GetNameSafe(*It), Delta.Size(), Delta.Z, Reach,
+                FVector::DotProduct(Delta.GetSafeNormal(), C->GetActorForwardVector()), Hit->ConeAngleDegrees,
+                C->IsHostileTo(*It), It->GetICAbilitySystem() && It->GetICAbilitySystem()->IsAlive());
+        }
+    }
     if(Hit->Shape==EICHitShape::Projectile)
     {
         if(!CommitFirstEffect())return false;UClass* Type=Hit->ProjectileClass.IsNull()?AICProjectile::StaticClass():Hit->ProjectileClass.LoadSynchronous();if(!Type||!Type->IsChildOf(AICProjectile::StaticClass()))return false;
@@ -816,7 +832,10 @@ bool UICAbilitySystemComponent::EmitHit(int32 Index,bool ContinueTrace)
         FHitResult Wall;FCollisionQueryParams Q;Q.AddIgnoredActor(C);Q.AddIgnoredActor(Target);
         if(!bGroupSupport&&Hit->bStopAtWorldCollision&&GetWorld()->LineTraceSingleByChannel(Wall,C->GetActorLocation(),Target->GetActorLocation(),ECC_Visibility,Q))continue;
         if(!CommitFirstEffect())return false;HitReceipts.Add(Receipt);
-        if (ExecuteEffect(*Effect,Target->GetICAbilitySystem()))
+        const bool bEffectApplied = ExecuteEffect(*Effect,Target->GetICAbilitySystem());
+        if (GetWorld()->GetAuthGameMode<AICMonsterTestGameMode>())
+            UE_LOG(LogICCore, Log, TEXT("[MonsterTest.Effect] Attacker=%s Target=%s Applied=%d"), *GetNameSafe(C), *GetNameSafe(Target), bEffectApplied);
+        if (bEffectApplied)
         {
             FICCombatPresentation Presentation = Skill.Presentation;
             if(!Effect->Presentation.Visuals.IsNull())Presentation.Visuals=Effect->Presentation.Visuals;

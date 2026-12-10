@@ -20,7 +20,6 @@
 #include "UI/Life/ICLifeWidgets.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Blueprint/WidgetTree.h"
-#include "UI/Gameplay/ICControlGuide.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Components/BoxComponent.h"
@@ -52,6 +51,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/WidgetComponent.h"
 #include "UI/Gameplay/ICCombatFeedbackWidget.h"
+#include "UI/Gameplay/ICCharacterStatusWidget.h"
 #include "Data/Rows/World/ICAnchorRow.h"
 #include "Editor.h"
 #include "EngineUtils.h"
@@ -67,6 +67,8 @@
 #include "RenderingThread.h"
 #include "RHI.h"
 #include "Quest/ICQuestSubsystem.h"
+#include "Life/World/ICPlayerHouse.h"
+#include "UI/Dialogue/ICNPCVillagePaymentWidget.h"
 #include "Character/Animation/ICCharacterAnimationProfile.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/BlendSpace.h"
@@ -191,7 +193,6 @@ bool FICHUDVisibilityKeyCheck::RunTest(const FString&)
     TestEqual(TEXT("The bow is the active weapon"), F.Player->Inventory->GetEquippedWeaponFamily(), EICWeaponFamily::Bow);
     HUD->NativeTick(FGeometry(), 0.f);
     TestEqual(TEXT("Leaving combat hides the reticle even with an unsheathed bow"), Aim->GetVisibility(), ESlateVisibility::Collapsed);
-    for (int32 I=0; I<20 && HUD->IsControlGuideVisible(); ++I) HUD->AdvanceControlGuide();
     UI->SetHUD(HUD);
     auto* Layer = HUD->GetParent();
     if (!TestNotNull(TEXT("HUD is mounted in its layer"), Layer)) return false;
@@ -269,12 +270,58 @@ bool FICVillageLoanCheck::RunTest(const FString&)
     TestFalse(TEXT("House debt does not inject a retired campaign's story gate"),
         UICQuestSubsystem::IsVillageLoanBlockingStory(F.State->ExportState()));
     F.PC->SetGold(11000);
-    for (int32 Index = 0; Index < 10; ++Index)
+    TestFalse(TEXT("A repayment must contain whole installments"), Quests->PayVillageLoan(*F.PC, 1500));
+    TestFalse(TEXT("A repayment cannot exceed the outstanding balance"), Quests->PayVillageLoan(*F.PC, 11000));
+    auto* PaymentClass = LoadClass<UICNPCVillagePaymentWidget>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_NPCVillagePayment.WBP_IC_NPCVillagePayment_C"));
+    if (!TestNotNull(TEXT("The village payment WBP compiles"), PaymentClass)) return false;
+    const auto OpenPayment = [&](bool bLoan, int32 Tier)
+    {
+        auto* Widget = CreateWidget<UICNPCVillagePaymentWidget>(F.PC, PaymentClass);
+        Widget->Configure(bLoan, Tier);
+        return Widget;
+    };
+    const auto Click = [](UUserWidget* Widget, FName Name)
+    {
+        CastChecked<UButton>(Widget->GetWidgetFromName(Name))->OnClicked.Broadcast();
+    };
+    auto* Payment = OpenPayment(true, 1);
+    Click(Payment, TEXT("PaymentMore"));
+    Click(Payment, TEXT("PaymentCancel"));
+    Click(Payment, TEXT("PaymentSubmit"));
+    TestEqual(TEXT("Cancelling repayment preserves gold"), F.State->ExportState().Gold, 11000);
+    Payment = OpenPayment(true, 1);
+    Click(Payment, TEXT("PaymentMore"));
+    Click(Payment, TEXT("PaymentMore"));
+    Click(Payment, TEXT("PaymentMore"));
+    Click(Payment, TEXT("PaymentLess"));
+    Click(Payment, TEXT("PaymentSubmit"));
+    Click(Payment, TEXT("PaymentSubmit"));
+    TestEqual(TEXT("Three installments save seven thousand gold in debt"),
+        UICQuestSubsystem::GetVillageLoanBalance(F.State->ExportState()), 7000);
+    TestEqual(TEXT("Submitting a selected amount charges once"), F.State->ExportState().Gold, 8000);
+    for (int32 Index = 0; Index < 7; ++Index)
         if (!TestTrue(TEXT("An installment pays exactly one thousand gold"), Quests->PayVillageLoan(*F.PC))) return false;
     TestEqual(TEXT("The balance is zero after ten installments"),
         UICQuestSubsystem::GetVillageLoanBalance(F.State->ExportState()), 0);
     TestEqual(TEXT("Ten thousand gold was deducted"), F.State->ExportState().Gold, 1000);
     TestFalse(TEXT("An already paid loan cannot charge another installment"), Quests->PayVillageLoan(*F.PC));
+    if (!TestNotNull(TEXT("A village house is available"), F.World->SpawnActor<AICPlayerHouse>())) return false;
+    const int32 ExpansionGold = AICPlayerHouse::PlotExpansionGold;
+    F.PC->SetGold(2 * ExpansionGold);
+    Payment = OpenPayment(false, 1);
+    Click(Payment, TEXT("PaymentCancel"));
+    TestEqual(TEXT("Cancelling expansion leaves the current tier"), F.State->ExportState().PlayerHouse.PlotTier, 1);
+    auto* EarlierPayment = OpenPayment(false, 1);
+    Payment = OpenPayment(false, 1);
+    Click(Payment, TEXT("PaymentSubmit"));
+    TestEqual(TEXT("The first confirmation opens the second plot tier"), F.State->ExportState().PlayerHouse.PlotTier, 2);
+    Click(EarlierPayment, TEXT("PaymentSubmit"));
+    TestEqual(TEXT("An old confirmation cannot buy a different expansion"), F.State->ExportState().Gold, ExpansionGold);
+    Payment = OpenPayment(false, 2);
+    Click(Payment, TEXT("PaymentSubmit"));
+    TestEqual(TEXT("The second confirmation opens the final plot tier"), F.State->ExportState().PlayerHouse.PlotTier, 3);
+    TestEqual(TEXT("Each requested expansion uses the configured price"), F.State->ExportState().Gold, 0);
     return !HasAnyErrors();
 }
 
@@ -523,23 +570,18 @@ bool FICResidentAnchorRestoreCheck::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICOpenWorldGuideCheck,"IC.OpenWorld.GuideInputAndPersistence",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICOpenWorldGuideCheck,"IC.OpenWorld.StartupWithoutControlGuide",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICOpenWorldGuideCheck::RunTest(const FString&)
 {
-    FOpenWorldUIFixture F;auto* HUD=F.HUD();if(!TestNotNull(TEXT("Saved HUD class loads"),HUD))return false;
-    HUD->RefreshControlGuide();TestFalse(TEXT("Existing saves do not start a new-game guide"),HUD->IsControlGuideVisible());
-    auto Next=F.State->ExportState();Next.Flags.Add(TEXT("TUT_CONTROLS_PENDING"),true);F.State->ApplyWorldProgress(Next);HUD->RefreshControlGuide();
-    TestTrue(TEXT("Pending new-game guide appears on gameplay HUD"),HUD->IsControlGuideVisible());
-    TestTrue(TEXT("Guide HUD renders for visual review"),CaptureAdventureHUD(HUD,TEXT("ControlGuide.png")));
-    auto* Title=Cast<UTextBlock>(HUD->GetWidgetFromName(TEXT("TXT_GuideTitle")));if(!TestNotNull(TEXT("Guide title exists"),Title))return false;
-    const FText Before=Title->GetText();
-    F.PC->InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),EKeys::F,IE_Pressed,0));
-    TestNotEqual(TEXT("F advances one guide page through the player input route"),Title->GetText().ToString(),Before.ToString());
-    F.PC->Menu=TEXT("Inventory");TestFalse(TEXT("Guide is hidden while a menu is open"),HUD->IsControlGuideVisible());TestFalse(TEXT("Hidden guide cannot consume a page"),HUD->AdvanceControlGuide());F.PC->Menu=TEXT("");
-    for(int32 I=1;I<ICControlGuide::Pages(F.PC).Num();++I)HUD->AdvanceControlGuide();
-    TestFalse(TEXT("Last page closes the guide"),HUD->IsControlGuideVisible());
-    TestTrue(TEXT("Completion is persisted in world state"),F.State->ExportState().Flags.FindRef(TEXT("TUT_CONTROLS_DONE")));
-    auto* Reloaded=F.HUD();Reloaded->RefreshControlGuide();TestFalse(TEXT("Recreated HUD does not restart the completed guide"),Reloaded->IsControlGuideVisible());
+    FOpenWorldUIFixture F;
+    auto LegacyProgress = F.State->ExportState();
+    LegacyProgress.Flags.Add(TEXT("TUT_CONTROLS_PENDING"), true);
+    F.State->ApplyWorldProgress(LegacyProgress);
+    auto* HUD = F.HUD();
+    if (!TestNotNull(TEXT("The gameplay HUD loads with older world progress"), HUD)) return false;
+    TestNull(TEXT("An older pending flag cannot restore the guide"), HUD->GetWidgetFromName(TEXT("HUD_ControlGuide")));
+    F.PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), EKeys::Escape, IE_Pressed, 1.f));
+    TestEqual(TEXT("Existing saves can open the gameplay menu immediately"), F.PC->Menu, FString(TEXT("Pause")));
     return !HasAnyErrors();
 }
 
@@ -649,51 +691,63 @@ bool FICSleepTimeChoiceCheck::RunTest(const FString&)
     auto* Bed = F.World->SpawnActor<AActor>();
     Bed->SetActorLocation(F.Player->GetActorLocation());
     auto* Life = F.Player->LifeActions.Get();
-    const auto GetChoices = [&]()
+    const auto GetPicker = [&]() -> UICSleepChoiceWidget*
     {
-        TArray<UICLifeChoiceButton*> Choices;
         TArray<UUserWidget*> Widgets;
         UWidgetBlueprintLibrary::GetAllWidgetsOfClass(F.World, Widgets, UICSleepChoiceWidget::StaticClass(), false);
         for (auto* Screen : Widgets)
-        {
-            if (!Screen->GetParent()) continue;
-            TArray<UWidget*> Children;
-            Screen->WidgetTree->GetAllWidgets(Children);
-            for (auto* Entry : Children)
-                if (auto* Button = Cast<UICLifeChoiceButton>(Entry)) Choices.Add(Button);
-        }
-        return Choices;
-    };
-    const auto Choose = [&GetChoices](int32 Minutes)
-    {
-        for (auto* Button : GetChoices())
-            if (Button->Choice == Minutes)
-            {
-                Button->Choose();
-                return true;
-            }
-        return false;
+            if (Screen->GetParent()) return CastChecked<UICSleepChoiceWidget>(Screen);
+        return nullptr;
     };
     const auto InitialClock = Time->GetClock();
     if (!TestTrue(TEXT("The bed opens the duration picker"), Life->BeginSleep(Bed))) return false;
-    TArray<int32> Actual;
-    for (const auto* Button : GetChoices()) Actual.Add(Button->Choice);
-    TestTrue(TEXT("The only durations are four, six and eight hours"), Actual == TArray<int32>{240, 360, 480, 0});
-    if (!TestTrue(TEXT("The picker offers cancel"), Choose(0))) return false;
+    auto* Picker = GetPicker();
+    if (!TestNotNull(TEXT("A real SleepChoice Widget Blueprint is mounted"), Picker)) return false;
+    for (const auto* Name : {TEXT("BTN_Sleep4"), TEXT("BTN_Sleep6"), TEXT("BTN_Sleep8")})
+        TestNotNull(TEXT("The picker offers a duration button"), Picker->GetWidgetFromName(Name));
+    auto* Cancel = Cast<UButton>(Picker->GetWidgetFromName(TEXT("BTN_SleepCancel")));
+    if (!TestNotNull(TEXT("The picker offers cancel"), Cancel)) return false;
+    Cancel->OnClicked.Broadcast();
     TestFalse(TEXT("Canceling does not start sleep"), Life->IsSleeping());
     TestEqual(TEXT("Canceling does not move game time"), Time->GetClock().GameMinute, InitialClock.GameMinute);
 
     auto* Ability = F.Player->GetICAbilitySystem();
     const auto Vitals = Ability->Capture();
     Ability->SetVitals(Vitals.MaxHP, Vitals.MaxMP, Vitals.MaxSP);
+    F.PC->SetViewTarget(F.Player);
+    const auto Origin = F.Player->GetActorTransform();
+    const auto ViewRotation = F.PC->GetControlRotation();
     for (const int32 Minutes : {240, 360, 480})
     {
         const auto Before = Time->GetClock();
-        if (!TestTrue(TEXT("The bed can be used at full SP"), Life->BeginSleep(Bed)) ||
-            !TestTrue(TEXT("The selected sleep duration is available"), Choose(Minutes))) return false;
-        TestTrue(TEXT("Selecting a duration begins the bed presentation"), Life->IsSleeping());
+        if (!TestTrue(TEXT("The bed can be used at full SP"), Life->BeginSleep(Bed))) return false;
+        Picker = GetPicker();
+        if (!Picker) return false;
+        auto* Choice = Cast<UButton>(Picker->GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Sleep%d"), Minutes / 60))));
+        if (!TestNotNull(TEXT("The selected sleep duration is available"), Choice)) return false;
+        Choice->OnClicked.Broadcast();
+        TestFalse(TEXT("Choosing a duration cannot skip confirmation"), Life->IsSleeping());
+        auto* Confirmation = Cast<UUserWidget>(Picker->GetWidgetFromName(TEXT("SleepConfirmation")));
+        if (!TestNotNull(TEXT("A real confirmation WBP is mounted"), Confirmation)) return false;
+        if (Minutes == 480)
+        {
+            const auto* Question = Cast<UTextBlock>(Confirmation->GetWidgetFromName(TEXT("TXT_SleepQuestion")));
+            TestTrue(TEXT("Eight-hour confirmation resolves the selected duration"), Question && Question->GetText().ToString().Contains(TEXT("8시간")));
+            auto* Back = CastChecked<UButton>(Confirmation->GetWidgetFromName(TEXT("BTN_SleepBack")));
+            Back->OnClicked.Broadcast();
+            TestFalse(TEXT("Cancel confirmation returns to the duration picker"), Life->IsSleeping());
+            TestEqual(TEXT("Cancel confirmation keeps the clock"), Time->GetClock().GameMinute, Before.GameMinute);
+            Choice->OnClicked.Broadcast();
+        }
+        CastChecked<UButton>(Confirmation->GetWidgetFromName(TEXT("BTN_SleepConfirm")))->OnClicked.Broadcast();
+        TestTrue(TEXT("Confirming a duration starts the loading transition"), Life->IsSleeping());
         for (int32 I = 0; I < 200 && Life->IsSleeping(); ++I)
+        {
             Life->TickComponent(.1f, LEVELTICK_All, nullptr);
+            TestTrue(TEXT("Sleep leaves the character at the point of interaction"), F.Player->GetActorTransform().Equals(Origin));
+            TestEqual(TEXT("Sleep retains the original camera target"), F.PC->GetViewTarget(), static_cast<AActor*>(F.Player));
+            TestEqual(TEXT("Sleep retains the original camera direction"), F.PC->GetControlRotation(), ViewRotation);
+        }
         TestFalse(TEXT("The sleep presentation finishes"), Life->IsSleeping());
         TestEqual(TEXT("Sleep skips the selected duration at full SP"), Time->GetClock().GameMinute, Before.GameMinute + Minutes);
         TestEqual(TEXT("Skipping game time does not add play time"), Time->GetClock().PlaySecond, Before.PlaySecond);
@@ -716,12 +770,36 @@ bool FICOpenWorldSlopeCheck::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+namespace ICMonsterHUDChecks
+{
+void CheckStatusWashes(FAutomationTestBase& Test, UUserWidget& Host, FName Name, bool bHasEffects)
+{
+    auto* Effects = Cast<UICCharacterStatusWidget>(Host.GetWidgetFromName(Name));
+    if (!Test.TestNotNull(TEXT("Monster uses the shared status row Blueprint"), Effects)) return;
+    auto* Row = Cast<UPanelWidget>(Effects->GetWidgetFromName(TEXT("StatusEffects")));
+    if (!Test.TestNotNull(TEXT("Status row holds live effect badges"), Row)) return;
+    TArray<FName> Washes;
+    for (auto* Child : Row->GetAllChildren())
+    {
+        auto* Badge = Cast<UUserWidget>(Child);
+        if (Badge && Badge->GetVisibility() != ESlateVisibility::Collapsed)
+            if (auto* Frame = Cast<UBorder>(Badge->GetWidgetFromName(TEXT("Frame"))))
+                Washes.Add(FName(*GetNameSafe(Frame->Background.GetResourceObject())));
+    }
+    Test.TestEqual(TEXT("Only active monster effects are displayed"), Washes.Num(), bHasEffects ? 2 : 0);
+    if (Washes.Num() == 2)
+    {
+        Test.TestEqual(TEXT("Buff uses the approved green watercolor"), Washes[0], FName(TEXT("T_IC_HUD_StatusBuffWash")));
+        Test.TestEqual(TEXT("Debuff uses the approved black watercolor"), Washes[1], FName(TEXT("T_IC_HUD_StatusDebuffWash")));
+    }
+}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICOpenWorldBossCheck,"IC.OpenWorld.BossHUDAndAttackAudio",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICOpenWorldBossCheck::RunTest(const FString&)
 {
     FOpenWorldUIFixture F;auto* HUD=F.HUD();if(!TestNotNull(TEXT("HUD loads"),HUD))return false;
     TestNotNull(TEXT("Long boss health bar is authored"),HUD->GetWidgetFromName(TEXT("BAR_BossHP")));
-    TestNotNull(TEXT("Guide is embedded in the gameplay HUD"),HUD->GetWidgetFromName(TEXT("HUD_ControlGuide")));
     TArray<FName> Monsters;F.Definitions->GetDefinitionIDs(EICDefinitionType::Monster,Monsters);FName BossID;
     for(FName ID:Monsters){FICDefinitionResult R;const auto* Row=F.Definitions->Find<FICMonsterRow>(ID,R);if(Row&&Row->Kind==EICMonsterKind::RegionalBoss){BossID=ID;break;}}
     if(!TestFalse(TEXT("A regional boss exists in the authored DT"),BossID.IsNone()))return false;
@@ -732,6 +810,17 @@ bool FICOpenWorldBossCheck::RunTest(const FString&)
         TestEqual(TEXT("Boss panel appears while fighting"),HUD->GetWidgetFromName(TEXT("HUD_BossBar"))->GetVisibility(),ESlateVisibility::HitTestInvisible);
         Boss->GetICAbilitySystem()->ChangeResource(TEXT("HP"),-10);HUD->RefreshTargetInfo();
         TestTrue(TEXT("Boss bar follows actual HP loss"),CastChecked<UProgressBar>(HUD->GetWidgetFromName(TEXT("BAR_BossHP")))->GetPercent()<1.f);
+        const auto* BossName = Cast<UTextBlock>(HUD->GetWidgetFromName(TEXT("TXT_BossName")));
+        const auto* BossAmount = Cast<UTextBlock>(HUD->GetWidgetFromName(TEXT("TXT_BossHP")));
+        TestTrue(TEXT("Boss HUD presents the name and numeric health"), BossName && !BossName->GetText().IsEmpty() && BossAmount && BossAmount->GetText().ToString().Contains(TEXT(" / ")));
+        auto* ASC = Boss->GetICAbilitySystem();
+        TestTrue(TEXT("Boss can receive a shield buff"), ASC->ApplyStatus(TEXT("STE_ATLAS_36"), ASC));
+        TestTrue(TEXT("Boss can receive a burn debuff"), ASC->ApplyStatus(TEXT("STE_ATLAS_29"), F.Player->GetICAbilitySystem()));
+        HUD->RefreshTargetInfo();
+        ICMonsterHUDChecks::CheckStatusWashes(*this, *HUD, TEXT("BossStatusEffects"), true);
+        for (const auto& Effect : ASC->Capture().Combat.Effects) ASC->RemoveStatus(Effect.InstanceID);
+        HUD->RefreshTargetInfo();
+        ICMonsterHUDChecks::CheckStatusWashes(*this, *HUD, TEXT("BossStatusEffects"), false);
         TestTrue(TEXT("Boss HP HUD renders for visual review"),CaptureAdventureHUD(HUD,TEXT("BossHP.png")));
         Boss->BeginReturn();HUD->RefreshTargetInfo();TestEqual(TEXT("Returning boss hides the fight bar"),HUD->GetWidgetFromName(TEXT("HUD_BossBar"))->GetVisibility(),ESlateVisibility::Collapsed);
     }
@@ -757,11 +846,26 @@ bool FICMonsterEngagementBarCheck::RunTest(const FString&)
         Enemy->Tick(0);TestFalse(TEXT("Idle normal/boss monster has no overhead bar"),Enemy->HealthBar->IsVisible());
         auto* Widget=Cast<UICMonsterHealthWidget>(Enemy->HealthBar->GetUserWidgetObject());
         if(Widget)TestEqual(TEXT("The underlying widget also starts hidden"),Widget->GetVisibility(),ESlateVisibility::Collapsed);
-        AI->SetMonsterBehaviorTarget(F.Player);Enemy->Tick(0);TestTrue(TEXT("Chasing displays the bar without requiring damage"),Enemy->HealthBar->IsVisible());
+        AI->SetMonsterBehaviorTarget(F.Player);Enemy->Tick(0);
+        TestEqual(TEXT("Only ordinary enemies show an overhead bar when chasing"),Enemy->HealthBar->IsVisible(),!IsBoss);
+        if (!IsBoss && TestNotNull(TEXT("Ordinary enemy loads the overhead WBP"), Widget))
+        {
+            const auto* Name = Cast<UTextBlock>(Widget->GetWidgetFromName(TEXT("TXT_MonsterName")));
+            TestTrue(TEXT("Overhead name resolves the monster definition"), Name && !Name->GetText().IsEmpty());
+            auto* ASC = Enemy->GetICAbilitySystem();
+            TestTrue(TEXT("Ordinary enemy can receive a shield buff"), ASC->ApplyStatus(TEXT("STE_ATLAS_36"), ASC));
+            TestTrue(TEXT("Ordinary enemy can receive a slow debuff"), ASC->ApplyStatus(TEXT("STE_ATLAS_30"), F.Player->GetICAbilitySystem()));
+            Enemy->Tick(0);
+            ICMonsterHUDChecks::CheckStatusWashes(*this, *Widget, TEXT("MonsterStatusEffects"), true);
+            for (const auto& Effect : ASC->Capture().Combat.Effects) ASC->RemoveStatus(Effect.InstanceID);
+            Enemy->Tick(0);
+            ICMonsterHUDChecks::CheckStatusWashes(*this, *Widget, TEXT("MonsterStatusEffects"), false);
+        }
         if(Widget)TestEqual(TEXT("Collapsed widget wakes when the chase starts"),Widget->GetVisibility(),ESlateVisibility::HitTestInvisible);
         AI->SetMonsterBehaviorTarget(nullptr);Enemy->Tick(0);TestFalse(TEXT("Unhit monster hides after losing its chase target"),Enemy->HealthBar->IsVisible());
         FICAttackCapture Hit;Hit.Magnitude=1;Enemy->GetICAbilitySystem()->ApplyDamage(Hit,F.Player->GetICAbilitySystem(),false,false,false,false);Enemy->Tick(0);
-        TestTrue(TEXT("An actual incoming hit reveals the bar"),Enemy->HealthBar->IsVisible());
+        TestEqual(TEXT("An actual incoming hit only reveals an ordinary overhead bar"),Enemy->HealthBar->IsVisible(),!IsBoss);
+        AI->SetMonsterBehaviorTarget(nullptr);
         Time->AdvanceClock(8.1,false);Enemy->Tick(0);TestFalse(TEXT("Hit-only display expires outside combat"),Enemy->HealthBar->IsVisible());
         AI->SetMonsterBehaviorTarget(F.Player);Enemy->BeginReturn();Enemy->Tick(0);TestFalse(TEXT("Returning hides even a formerly engaged bar"),Enemy->HealthBar->IsVisible());
         Enemy->Destroy();

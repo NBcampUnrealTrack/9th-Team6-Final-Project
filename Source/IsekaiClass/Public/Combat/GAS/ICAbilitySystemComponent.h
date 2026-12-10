@@ -81,6 +81,8 @@ public:
     AICCharacterBase* GetActionTarget() const;
     /** R17 single-node enemies cannot play montages; expose the authored source sequence. */
     UAnimSequence* GetR17SkillAnimation(float& OutRate) const;
+    /** 스킬 이동(돌진 등) 중인지. 몬스터가 이 동안 달리기 모션을 보여 준다. */
+    bool IsSkillMoving() const { return SkillMovementDuration > 0; }
     UFUNCTION(BlueprintCallable, Category="IC|Combat") bool ApplyStatus(FName EffectID, UICAbilitySystemComponent* Source);
     bool CanApplyStatus(FName EffectID,UICAbilitySystemComponent* Source) const;
     UFUNCTION(BlueprintCallable, Category="IC|Combat") bool RemoveStatus(FGuid InstanceID);
@@ -93,6 +95,7 @@ public:
     bool HandleMovementInput();
     bool CanAcceptJumpInput() const;
     bool HasRecentCombat() const;
+    double GetCombatMemoryEndPlaySecond() const;
     void MarkCombat();
     bool BeginRequestedAction(UICGameplayAbility* Ability);
     void EndCurrentAction(bool Cancelled);

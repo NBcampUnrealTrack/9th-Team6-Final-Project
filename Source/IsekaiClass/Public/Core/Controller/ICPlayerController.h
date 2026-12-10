@@ -6,6 +6,7 @@
 #include "Life/Survival/ICPlayerSurvival.h"
 #include "World/State/ICStateParticipant.h"
 #include "Input/ICInputTypes.h"
+#include "Interaction/ICInteractionPrompt.h"
 #include "Data/Rows/NPC/ICDialoguePresentationRow.h"
 #include "ICPlayerController.generated.h"
 
@@ -53,14 +54,10 @@ class ISEKAICLASS_API AICPlayerController : public APlayerController, public IIC
 {
     GENERATED_BODY()
 public:
-    class AICPlayerHouse* GetAvailablePlayerHouse() const;
     friend class UICPlayerLifeComponent;
     TWeakObjectPtr<UICChestPresentationComponent> ActiveChestPresentation;
     void CloseChestPresentation();
     friend class FICNPCInteractionCameraCheck;
-#if WITH_DEV_AUTOMATION_TESTS
-    friend struct FICHouseCameraTestAccess;
-#endif
     AICPlayerController();
     UPROPERTY(EditDefaultsOnly,BlueprintReadOnly,Category="IC|UI") TSubclassOf<UICSaveLoadWidget> SaveLoadWidgetClass;
     UPROPERTY(BlueprintAssignable,Category="IC|Session") FICSaveSessionChanged OnSaveSessionChanged;
@@ -107,6 +104,7 @@ public:
     UPROPERTY(BlueprintAssignable,Category="IC|UI") FICMenuChanged OnMenuChanged;
     UPROPERTY(BlueprintAssignable,Category="IC|UI") FICNoticeChanged OnNoticeChanged;
     virtual void BeginPlay() override;
+    virtual void SetViewTarget(AActor* NewViewTarget, FViewTargetTransitionParams TransitionParams = FViewTargetTransitionParams()) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void SetupInputComponent() override;
     virtual bool InputKey(const FInputKeyEventArgs& Args) override;
@@ -150,6 +148,9 @@ public:
     UPROPERTY(BlueprintReadOnly,Category="IC|UI") FString ModalText;
     UPROPERTY(Transient,BlueprintReadOnly,Category="IC|UI") FText ModalDisplayText;
     UPROPERTY(BlueprintReadOnly,Category="IC|UI") FString InteractionHint;
+    TArray<FICInteractionPrompt> InteractionPrompts;
+    FText InteractionPromptKey;
+    FText InteractionPromptSwitchHint;
     UFUNCTION(BlueprintPure,Category="IC|Input") FString MenuCancelLabel() const;
     UPROPERTY(EditDefaultsOnly,BlueprintReadOnly,Category="IC|Items") TSubclassOf<AICDroppedItem> DroppedItemClass;
     bool IsQuitAfterSave() const { IC_TRACE_FUNCTION(); return bExitAfterSave; }
@@ -258,6 +259,7 @@ private:
     double HungerBubbleExpiresAt = 0.0;
     void UpdateHungerBubble();
     friend class UICGatheringSubsystem;
+    friend class UICGameplayWidget;
     TSoftObjectPtr<UWorld> SessionGameplayMap;
     UPROPERTY(Transient) TObjectPtr<UICSaveLoadWidget> SessionSaveLoadScreen;
     bool LoadSelectedSessionSlot(bool bContinue = false);
@@ -269,6 +271,8 @@ private:
     TWeakObjectPtr<class AICCharacterBase> CombatTarget;
     TWeakObjectPtr<class AICCharacterBase> LastAttackedHUDTarget;
     double AttackedHUDTargetUntil = 0;
+    /** 보스전 중 HP 바를 계속 띄울 보스. 죽거나 귀환하거나 멀어질 때까지 유지한다. */
+    mutable TWeakObjectPtr<class AICEnemyBase> StickyHUDBoss;
     double TargetOccludedAt=-1;
     UFUNCTION() void CombatCacheChanged();
     void InitializeMainMenu();

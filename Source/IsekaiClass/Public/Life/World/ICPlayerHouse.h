@@ -42,12 +42,14 @@ public:
 
     const FICHouseBuildState* GetHouseState() const;
     FTransform GetPlotTransform() const;
+    double GetCottageFloorZ() const { return GridOrigin().Z + CottageFloorOffset; }
     int32 GetPlotTier() const;
     int32 GetDisplayedPlotTier() const;
     FIntRect GetBuildBounds() const;
     bool CanOpenFrom(const FVector& Position) const;
+    virtual FText GetInteractionText() const override;
     UFUNCTION(BlueprintCallable, Category="House") bool AdvancePlotTier();
-    bool PurchasePlotTier(AICPlayerController& Player);
+    bool PurchasePlotTier(AICPlayerController& Player, int32 ExpectedTier = INDEX_NONE);
     static constexpr int32 PlotExpansionGold = 100000;
     bool PreviewPlotTier(AICPlayerController& Controller, int32 Tier);
     bool BeginEditing(AICPlayerController& Controller);
@@ -96,8 +98,10 @@ private:
 
     UFUNCTION() void RestorePlot();
     void Rebuild();
+    void EnsureStarterRanch();
     UICWorldStateSubsystem* WorldState() const;
     FVector GridOrigin() const;
+    double MeasureCottageFloorOffset(const FTransform& Plot) const;
     FVector PieceCenter(const FICHousePiece& Piece) const;
     bool GroundSupports(const FICHousePiece& Piece, double* GroundZ = nullptr) const;
     bool IsInPlot(const FVector& Position, double Margin = 0) const;
@@ -118,8 +122,10 @@ private:
     void LeaveHome(AICNPCBase& NPC);
 
     UPROPERTY() TMap<FGuid, TObjectPtr<AActor>> Placed;
+    UPROPERTY(Transient) TObjectPtr<AActor> StarterRanch;
     UPROPERTY() TMap<FGuid, FICHousePiece> RenderedPieces;
     FTransform RenderedPlot;
+    double CottageFloorOffset = 0.;
     TWeakObjectPtr<AICPlayerController> Builder;
     int32 BuildCutaway = INDEX_NONE;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Ghost;

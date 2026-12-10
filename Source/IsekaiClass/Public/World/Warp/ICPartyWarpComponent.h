@@ -4,6 +4,8 @@
 #include "Components/ActorComponent.h"
 #include "ICPartyWarpComponent.generated.h"
 
+class FICDestinationStreaming;
+
 /** Executes a paid warp for the player and every active, living party member. */
 UCLASS(ClassGroup=(IC), meta=(BlueprintSpawnableComponent))
 class ISEKAICLASS_API UICPartyWarpComponent : public UActorComponent
@@ -26,6 +28,8 @@ public:
     /** Warps the owning player and active living companions. Gold is charged only on success. */
     UFUNCTION(BlueprintCallable, Category="IC|Warp")
     bool WarpParty(FName DestinationWarpID, int32 CostGold, FString& OutReason);
+    TSharedPtr<FICDestinationStreaming> PrepareDestination(FName DestinationWarpID) const;
+    bool WarpPartyPrepared(FName DestinationWarpID, int32 CostGold, FString& OutReason);
 
     /** Returns the player to the village home. Companions can catch up if their placement is unavailable. */
     bool GetHomeRecoveryLocation(FVector& Location) const;
@@ -35,7 +39,11 @@ public:
     UFUNCTION(BlueprintPure, Category="IC|Warp")
     TArray<FName> GetUnlockedWarpIDs() const;
 
+protected:
+    virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 private:
+    TSharedPtr<FICDestinationStreaming> BorderStreaming;
     class AICPlayerCharacter* GetPlayerCharacter() const;
     class UICWorldStateSubsystem* GetWorldState() const;
     bool ResolveWarp(FName WarpID, struct FICWarpRow& OutWarp, FString& OutReason) const;

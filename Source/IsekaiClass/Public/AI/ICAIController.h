@@ -56,8 +56,17 @@ public:
     UFUNCTION(BlueprintPure,Category="IC|Party") AICCharacterBase* GetAttackTarget() const{return Target.Get();}
     UFUNCTION(BlueprintPure,Category="IC|Party") AICCharacterBase* GetQueuedAttackTarget() const{return OrderedTarget.Get();}
     void SetMonsterBehaviorTarget(class AICCharacterBase* NewTarget) { Target = NewTarget; }
+    void NotifyMonsterAttacked(AICCharacterBase* Attacker, bool bWithinDamageRange);
+    /** FindMonsterTarget 위에 피격 기억·수색·경로 확인을 더한 몬스터 대상 선택. */
+    AICCharacterBase* SelectMonsterAggroTarget(AICCharacterBase* PreviousTarget, bool& bCanSeeTarget, bool bPlayersOnly = false);
+    bool HasMonsterAggroMemory() const;
+    bool ConsumeHitInvestigation(FVector& Destination);
+    bool GetMonsterInvestigationGoal(FVector& Destination) const;
+    double GetMonsterDetectionRangeCm() const;
+    double GetMonsterPursuitRangeCm() const;
+    FString GetMonsterAggroDebugText() const;
     AICCharacterBase* FindMonsterTarget(AICEnemyBase& Enemy, AICCharacterBase* PreviousTarget,
-        bool& bCanSeeTarget, bool bPlayersOnly = false);
+        bool& bCanSeeTarget, bool bPlayersOnly = false, double RangeOverrideCm = -1.0);
     double GetMonsterActionReadyAt() const { return NextMonsterActionAt; }
     void SetMonsterActionReadyAt(double PlaySecond) { NextMonsterActionAt = PlaySecond; }
 protected:
@@ -66,8 +75,20 @@ private:
     bool bExecutionReady=false,bUsesAuthoredTree=false,bInteractionHold=false;
     FAIRequestID DialogueMoveRequest;
     double NextDecisionAt=0,NextMonsterActionAt=0;
+    UPROPERTY(Transient) TObjectPtr<UBehaviorTree> RuntimeMonsterBehaviorTree;
     TWeakObjectPtr<class AICCharacterBase> Target;
     TWeakObjectPtr<AICCharacterBase> OrderedTarget;
+    TWeakObjectPtr<AICCharacterBase> HitAggroTarget;
+    TWeakObjectPtr<AICCharacterBase> AggroTrackedTarget;
+    TWeakObjectPtr<AICCharacterBase> CachedAggroPathTarget;
+    double HitAggroExpiresAt=-1.0;
+    double AggroLastSeenAt=-1.0;
+    double NextAggroPathCheckAt=-1.0;
+    FVector AggroLastSeenLocation=FVector::ZeroVector;
+    FVector HitInvestigationDestination=FVector::ZeroVector;
+    bool bPendingHitInvestigation=false,bHitInvestigationMemory=false;
+    bool bCachedAggroPathAvailable=false;
+    FString MonsterAggroDebugText;
     TWeakObjectPtr<AICCharacterBase> LastSeenMonsterTarget;
     double LastMonsterSightAt = -1.0;
     bool bRegrouping=false,bDirectFollowing=false;

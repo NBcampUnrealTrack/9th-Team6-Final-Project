@@ -1,11 +1,14 @@
 #include "UI/Settings/ICSettingsLayout.h"
 #include "Components/EditableTextBox.h"
 #include "UI/Framework/ICFrontendLayout.h"
+#include "UI/Framework/ICText.h"
+#include "UI/Gameplay/ICGameplayLayout.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/CheckBox.h"
 #include "Components/ComboBoxString.h"
+#include "Components/InputKeySelector.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/VerticalBox.h"
@@ -19,6 +22,10 @@
 #include "Components/WidgetSwitcher.h"
 #include "Components/BorderSlot.h"
 #include "Components/ButtonSlot.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
 #include "Components/Spacer.h"
 #include "Engine/Texture2D.h"
 #include "UI/Framework/ICUITheme.h"
@@ -232,5 +239,92 @@ void ICSettingsLayout::Build(UWidgetTree* Tree)
         Footer->AddChildToHorizontalBox(S)->SetPadding(FMargin(0,0,12,0));
     }
     Main->AddChildToVerticalBox(SettingsText(Tree,TEXT("TXT_SettingsKeys"),LOCTEXT("KeyboardHelpMorpheus","상단: A/D 분류   ·   목록: W/S 이동, A/D 변경   ·   하단: A/D 이동, F 확인"),14,FLinearColor(.38f,.6f,.69f)))->SetPadding(FMargin(0,12,0,0));
+    ApplyWatercolorMenu(*Tree);
+}
+
+bool ICSettingsLayout::ApplyWatercolorMenu(UWidgetTree& Tree)
+{
+    auto* Settings = Tree.FindWidget(TEXT("SettingsBackdrop"));
+    if (!Settings) return false;
+    auto* Language = Tree.FindWidget(TEXT("ROW_LanguageIndex"));
+    auto* Coupon = Tree.FindWidget(TEXT("BTN_CouponRow"));
+    if (auto* Rows = Language ? Language->GetParent() : nullptr)
+        if (auto* CouponEntry = Coupon ? Coupon->GetParent() : nullptr; CouponEntry && CouponEntry->GetParent() == Rows)
+            Rows->ShiftChild(Rows->GetChildIndex(Language) + 1, CouponEntry);
+    Tree.ForEachWidget([](UWidget* Widget)
+    {
+        if (auto* Button = Cast<UButton>(Widget); Button && Button->GetFName() != TEXT("BTN_SettingsCloseX"))
+        {
+            ICUITheme::PaintWashButton(*Button, Button->GetFName() == TEXT("BTN_Apply") ||
+                Button->GetFName() == TEXT("BTN_KeepDisplay") || Button->GetFName() == TEXT("BTN_DiscardSettings"));
+            if (auto* Text = Cast<UTextBlock>(Button->GetContent()))
+                Text->SetColorAndOpacity(FLinearColor(.045f, .032f, .10f));
+        }
+        else if (auto* Choice = Cast<UComboBoxString>(Widget))
+        {
+            auto Style = Choice->GetWidgetStyle();
+            Style.ComboButtonStyle.ButtonStyle = ICUITheme::WashButtonStyle();
+            Choice->SetWidgetStyle(Style);
+            PRAGMA_DISABLE_DEPRECATION_WARNINGS
+            Choice->ForegroundColor = FLinearColor(.045f,.032f,.10f);
+            PRAGMA_ENABLE_DEPRECATION_WARNINGS
+        }
+        else if (auto* Key = Cast<UInputKeySelector>(Widget))
+            Key->SetButtonStyle(ICUITheme::WashButtonStyle());
+    });
+    if (Tree.FindWidget(TEXT("SettingsDiscardOverlay"))) return true;
+
+    auto* Canvas = Tree.ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("SettingsCanvas"));
+    Tree.RootWidget = Canvas;
+    const auto Fill = [Canvas](UWidget* Widget, int32 ZOrder)
+    {
+        auto* Slot = Canvas->AddChildToCanvas(Widget);
+        Slot->SetAnchors(FAnchors(0, 0, 1, 1));
+        Slot->SetOffsets(FMargin(0));
+        Slot->SetZOrder(ZOrder);
+    };
+    Fill(Settings, 0);
+    ICGameplayLayout::AddMenuClose(Tree, *Canvas, TEXT("BTN_SettingsCloseX"));
+    if (auto* OldClose = Tree.FindWidget(TEXT("BTN_Close")))
+        if (auto* Parent = OldClose->GetParent()) Parent->SetVisibility(ESlateVisibility::Collapsed);
+
+    auto* Dialog = Tree.ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("SettingsDiscardOverlay"));
+    Fill(Dialog, 3);
+    Dialog->SetVisibility(ESlateVisibility::Collapsed);
+    auto* Shade = Tree.ConstructWidget<UBorder>();
+    Shade->SetBrushColor(FLinearColor(.019f, .012f, .032f, .66f));
+    auto* ShadeSlot = Dialog->AddChildToOverlay(Shade);
+    ShadeSlot->SetHorizontalAlignment(HAlign_Fill);
+    ShadeSlot->SetVerticalAlignment(VAlign_Fill);
+    auto* Width = Tree.ConstructWidget<USizeBox>();
+    Width->SetWidthOverride(580);
+    auto* DialogSlot = Dialog->AddChildToOverlay(Width);
+    DialogSlot->SetHorizontalAlignment(HAlign_Center);
+    DialogSlot->SetVerticalAlignment(VAlign_Center);
+    auto* Frame = Tree.ConstructWidget<UBorder>();
+    if (auto* Paint = LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/Sleep/T_IC_SleepPaper.T_IC_SleepPaper")))
+        Frame->SetBrushFromTexture(Paint);
+    Frame->SetBrushColor(FLinearColor(.96f, .93f, .99f));
+    Frame->SetPadding(FMargin(47, 38, 47, 40));
+    Width->SetContent(Frame);
+    auto* Column = Tree.ConstructWidget<UVerticalBox>();
+    Frame->SetContent(Column);
+    auto* Question = SettingsText(&Tree, TEXT("TXT_DiscardSettings"), ICText::Get(TEXT("Settings_DiscardQuestion")), 23, FLinearColor(.045f, .032f, .10f));
+    Question->SetJustification(ETextJustify::Center);
+    Column->AddChildToVerticalBox(Question)->SetPadding(FMargin(0, 0, 0, 20));
+    auto* Actions = Tree.ConstructWidget<UHorizontalBox>();
+    Column->AddChildToVerticalBox(Actions)->SetHorizontalAlignment(HAlign_Center);
+    for (const auto* Name : {TEXT("BTN_DiscardSettings"), TEXT("BTN_KeepEditingSettings")})
+    {
+        const bool bDiscard = FCString::Strcmp(Name, TEXT("BTN_DiscardSettings")) == 0;
+        auto* Action = SettingsButton(&Tree, Name, ICText::Get(bDiscard ? TEXT("Settings_DiscardAction") : TEXT("Save_Cancel")));
+        ICUITheme::PaintWashButton(*Action, bDiscard);
+        auto* Size = Tree.ConstructWidget<USizeBox>();
+        Size->SetWidthOverride(180);
+        Size->SetHeightOverride(52);
+        Size->SetContent(Action);
+        Actions->AddChildToHorizontalBox(Size)->SetPadding(FMargin(6, 0));
+    }
+    return true;
 }
 #undef LOCTEXT_NAMESPACE

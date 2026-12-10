@@ -1,11 +1,16 @@
 #include "UI/Map/ICMapWidget.h"
 #include "World/ICTreasureChest.h"
+#include "World/Streaming/ICDestinationStreaming.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "Engine/LocalPlayer.h"
 #include "UI/Map/ICMapTextureImage.h"
 #include "UI/Map/ICAtlasMapView.h"
+#include "UI/Map/ICAtlasMapMask.h"
 #include "UI/Map/ICMapPlayerMarkerShape.h"
 #include "UI/Framework/ICWidgetTemplates.h"
+#include "UI/Framework/ICText.h"
+#include "UI/Framework/ICUITheme.h"
+#include "UI/Gameplay/ICGameplayLayout.h"
 #include "Components/Image.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -18,6 +23,8 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/SizeBox.h"
+#include "Components/ScaleBox.h"
+#include "Components/ScaleBoxSlot.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
@@ -30,6 +37,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
+#include "HAL/PlatformTime.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Quest/ICQuestGuideComponent.h"
@@ -70,61 +78,155 @@ private:
     TWeakObjectPtr<UICMapWidget> Owner;
 };
 FText Local(const FText& Text){return ICLocalization::Localize(Text);}
-void WarpButtonStyle(UButton* Button,const FLinearColor& Color)
+const FLinearColor PortalInk = FLinearColor::FromSRGBColor(FColor(48, 39, 76));
+const FLinearColor PortalMutedInk = FLinearColor::FromSRGBColor(FColor(90, 69, 119));
+
+UTexture2D* PortalPaper()
 {
-    auto Style=Button->GetStyle();
-    Style.Normal=FSlateRoundedBoxBrush(FLinearColor::White,6.f);
-    Style.Hovered=FSlateRoundedBoxBrush(FLinearColor(.65f,.9f,1.f),6.f);
-    Style.Pressed=FSlateRoundedBoxBrush(FLinearColor(.45f,.75f,1.f),6.f);
-    Style.Disabled=FSlateRoundedBoxBrush(FLinearColor(.45f,.45f,.45f),6.f);
-    Button->SetStyle(Style);Button->SetBackgroundColor(Color);
+    return LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/Party/T_IC_PartyMenuSheet.T_IC_PartyMenuSheet"));
+}
+
+UTextBlock* PortalLabel(UWidgetTree* Tree, FName Name, int32 Size, bool bBold = false)
+{
+    auto* Label = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
+    Label->SetFont(ICFrontendLayout::StoryFont(Size, bBold));
+    Label->SetColorAndOpacity(PortalInk);
+    Label->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Label->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+    return Label;
+}
+
+UButton* PortalButton(UWidgetTree* Tree, FName Name, UTextBlock* Label, bool bPrimary = false)
+{
+    auto* Button = Tree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
+    ICUITheme::PaintWatercolorButton(*Button, bPrimary);
+    Label->SetJustification(ETextJustify::Center);
+    Button->SetContent(Label);
+    return Button;
 }
 void BuildWarpListLayout(UWidgetTree* Tree)
 {
-    auto* Root=Tree->ConstructWidget<UCanvasPanel>();Tree->RootWidget=Root;
-    auto Fill=[&](UWidget* W,FAnchors A=FAnchors(0,0,1,1),FMargin M=FMargin(0))
-    {auto* S=Root->AddChildToCanvas(W);S->SetAnchors(A);S->SetOffsets(M);return S;};
-    auto* Background=Tree->ConstructWidget<UBorder>();Background->SetBrushColor(FLinearColor(.018f,.026f,.045f,.98f));Fill(Background);
-    auto AddText=[&](const TCHAR* Name,FVector2D At,int32 Size)
-    {auto* T=Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),Name);T->SetFont(ICFrontendLayout::Font(Size));auto* S=Fill(T,FAnchors(0,0),FMargin(At.X,At.Y,1600,50));return T;};
-    AddText(TEXT("TXT_MapTitle"),{60,30},32);AddText(TEXT("TXT_MapHelp"),{60,90},20);
-    auto* StatusText=AddText(TEXT("TXT_MapStatus"),{0,0},18);StatusText->SetColorAndOpacity(FLinearColor(1,.8f,.35f));
-    auto* StatusSlot=CastChecked<UCanvasPanelSlot>(StatusText->Slot);StatusSlot->SetAnchors(FAnchors(.035f,1));StatusSlot->SetPosition({0,-132});StatusSlot->SetSize({1600,35});
+    auto* Root = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("PortalLayout"));
+    Tree->RootWidget = Root;
+    auto FillScreen = [&](UWidget* Widget, int32 ZOrder = 0, FMargin Inset = FMargin(0))
+    {
+        auto* Slot = Root->AddChildToCanvas(Widget);
+        Slot->SetAnchors(FAnchors(0,0,1,1));
+        Slot->SetOffsets(Inset);
+        Slot->SetZOrder(ZOrder);
+    };
+
+    auto* Shade = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PortalShade"));
+    Shade->SetBrushColor(FLinearColor(.028f, .021f, .058f, .68f));
+    FillScreen(Shade);
+
+    const FVector2D MapSize = ICAtlasMapMask::ArtSize * (1080. / ICAtlasMapMask::ArtSize.X);
+    const FVector2D MapStart(32., 126.);
+    const FVector2D PanelSize(MapSize.X + MapStart.X * 2., MapStart.Y + MapSize.Y + 115.);
+    auto* Fit = Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("PortalFit"));
+    Fit->SetStretch(EStretch::ScaleToFit);
+    FillScreen(Fit, 1, FMargin(24));
+    auto* PanelBounds = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PortalPanelBounds"));
+    PanelBounds->SetWidthOverride(PanelSize.X);
+    PanelBounds->SetHeightOverride(PanelSize.Y);
+    Fit->SetContent(PanelBounds);
+    auto* FitSlot = CastChecked<UScaleBoxSlot>(PanelBounds->Slot);
+    FitSlot->SetHorizontalAlignment(HAlign_Center);
+    FitSlot->SetVerticalAlignment(VAlign_Center);
+    auto* Panel = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("PortalPanel"));
+    PanelBounds->SetContent(Panel);
+    auto Place = [&](UWidget* Widget, FVector2D Position, FVector2D Size, int32 ZOrder = 0)
+    {
+        auto* Slot = Panel->AddChildToCanvas(Widget);
+        Slot->SetPosition(Position);
+        Slot->SetSize(Size);
+        Slot->SetZOrder(ZOrder);
+    };
+
+    auto* Paper = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("IMG_PortalPaper"));
+    Paper->SetBrushFromTexture(PortalPaper());
+    Paper->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Place(Paper, FVector2D::ZeroVector, PanelSize);
+    auto* Title = PortalLabel(Tree, TEXT("TXT_MapTitle"), 36, true);
+    Title->SetJustification(ETextJustify::Center);
+    Place(Title, {MapStart.X, 24.}, {MapSize.X, 49.});
+    auto* Help = PortalLabel(Tree, TEXT("TXT_MapHelp"), 19);
+    Help->SetColorAndOpacity(PortalMutedInk);
+    Help->SetJustification(ETextJustify::Center);
+    Help->SetAutoWrapText(true);
+    Place(Help, {MapStart.X + 45., 83.}, {MapSize.X - 90., 37.});
+    auto* Status = PortalLabel(Tree, TEXT("TXT_MapStatus"), 17);
+    Status->SetColorAndOpacity(FLinearColor::FromSRGBColor(FColor(138, 55, 77)));
+    Place(Status, {MapStart.X, MapStart.Y + MapSize.Y + 73.}, {MapSize.X, 30.});
+
+    auto* Host = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("AtlasHost"));
+    auto* AtlasClass = LoadClass<UICAtlasMapView>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_AtlasMapView.WBP_IC_AtlasMapView_C"));
+    if (auto* Atlas = Tree->ConstructWidget<UICAtlasMapView>(AtlasClass, TEXT("PortalAtlasView")))
+        Host->SetContent(Atlas);
+    Host->SetClipping(EWidgetClipping::ClipToBounds);
+    Place(Host, MapStart, MapSize, 8);
+
+    auto* Selection = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PortalSelection"));
+    Selection->SetVisibility(ESlateVisibility::Collapsed);
+    Place(Selection, {MapStart.X, MapStart.Y + MapSize.Y + 12.}, {MapSize.X, 54.}, 9);
+    auto* SelectionLabel = PortalLabel(Tree, TEXT("TXT_PortalSelection"), 24, true);
+    auto* CaptionSlot = Selection->AddChildToHorizontalBox(SelectionLabel);
+    CaptionSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    CaptionSlot->SetVerticalAlignment(VAlign_Center);
+    CaptionSlot->SetPadding(FMargin(0,0,20,0));
+    auto* TravelLabel = PortalLabel(Tree, TEXT("TXT_PortalTravel"), 23, true);
+    TravelLabel->SetText(ICText::Get(TEXT("Atlas_TravelAction")));
+    auto* TravelSize = Tree->ConstructWidget<USizeBox>();
+    TravelSize->SetMinDesiredWidth(195.f);
+    TravelSize->SetContent(PortalButton(Tree, TEXT("BTN_PortalTravel"), TravelLabel, true));
+    Selection->AddChildToHorizontalBox(TravelSize);
+
     auto* Destinations=Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("WarpDestinations"));
-    auto* DestinationSlot=Fill(Destinations,FAnchors(.2f,.23f,.8f,.78f));DestinationSlot->SetZOrder(5);
+    Place(Destinations, {112., MapStart.Y + 34.}, {PanelSize.X - 224., MapSize.Y - 68.}, 5);
     for(int32 I=0;I<4;++I)
     {
-        auto* Button=Tree->ConstructWidget<UButton>(UButton::StaticClass(),FName(*FString::Printf(TEXT("BTN_Warp%d"),I)));
-        WarpButtonStyle(Button,I==0?FLinearColor(.12f,.32f,.48f):FLinearColor(.06f,.09f,.14f));
-        auto* Label=Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),FName(*FString::Printf(TEXT("TXT_Warp%d"),I)));
-        Label->SetFont(ICFrontendLayout::Font(24));Label->SetJustification(ETextJustify::Center);Label->SetAutoWrapText(false);Button->SetContent(Label);
+        auto* Label = PortalLabel(Tree, FName(*FString::Printf(TEXT("TXT_Warp%d"),I)), 24, true);
+        auto* Button = PortalButton(Tree, FName(*FString::Printf(TEXT("BTN_Warp%d"),I)), Label, I == 0);
         auto* S=Destinations->AddChildToVerticalBox(Button);S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));S->SetPadding(FMargin(0,6));
     }
-    auto* Close=Tree->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("BTN_MapClose"));
-    WarpButtonStyle(Close,FLinearColor(.06f,.09f,.14f));
-    auto* Caption=Tree->ConstructWidget<UTextBlock>();Caption->SetFont(ICFrontendLayout::Font(22));Caption->SetText(Local(NSLOCTEXT("ICMap","Close","닫기")));Close->SetContent(Caption);
-    auto* C=Fill(Close,FAnchors(1,0),FMargin(-170,35,110,46));C->SetAlignment(FVector2D::ZeroVector);
-    auto* Confirm=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("WarpConfirm"));Confirm->SetBrushColor(FLinearColor(0,0,0,.78f));
-    Confirm->SetHorizontalAlignment(HAlign_Center);Confirm->SetVerticalAlignment(VAlign_Center);Fill(Confirm)->SetZOrder(40);
-    auto* Card=Tree->ConstructWidget<UBorder>();Card->SetBrushColor(FLinearColor(.045f,.065f,.1f,1));Card->SetPadding(FMargin(36));
+    auto* Close = ICGameplayLayout::AddMenuClose(*Tree, *Panel, TEXT("BTN_MapClose"));
+    auto* CloseSlot = CastChecked<UCanvasPanelSlot>(Close->Slot);
+    CloseSlot->SetAnchors(FAnchors(1.f,0.f));
+    CloseSlot->SetPosition({-47.,48.});
+    CloseSlot->SetZOrder(10);
+    auto* Confirm=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("WarpConfirm"));Confirm->SetBrushColor(FLinearColor(.032f,.022f,.057f,.66f));
+    Confirm->SetHorizontalAlignment(HAlign_Center);Confirm->SetVerticalAlignment(VAlign_Center);FillScreen(Confirm, 40);
+    auto* Card=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("WarpConfirmPaper"));
+    Card->SetBrushFromTexture(PortalPaper());Card->SetPadding(FMargin(58,46));
     auto* CardSize=Tree->ConstructWidget<USizeBox>();CardSize->SetWidthOverride(650);CardSize->SetContent(Card);Confirm->SetContent(CardSize);
     auto* ConfirmContent=Tree->ConstructWidget<UVerticalBox>();Card->SetContent(ConfirmContent);
-    auto* Question=Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),TEXT("TXT_WarpQuestion"));Question->SetFont(ICFrontendLayout::Font(28));Question->SetJustification(ETextJustify::Center);Question->SetAutoWrapText(true);
-    ConfirmContent->AddChildToVerticalBox(Question)->SetPadding(FMargin(0,12,0,32));
-    auto* Error=Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),TEXT("TXT_WarpConfirmError"));Error->SetFont(ICFrontendLayout::Font(18));Error->SetColorAndOpacity(FLinearColor(1,.55f,.4f));Error->SetJustification(ETextJustify::Center);Error->SetAutoWrapText(true);
-    ConfirmContent->AddChildToVerticalBox(Error)->SetPadding(FMargin(0,0,0,16));
+    auto* Question=PortalLabel(Tree,TEXT("TXT_WarpQuestion"),28,true);Question->SetJustification(ETextJustify::Center);Question->SetAutoWrapText(true);
+    ConfirmContent->AddChildToVerticalBox(Question)->SetPadding(FMargin(0,8,0,17));
+    auto* Error=PortalLabel(Tree,TEXT("TXT_WarpConfirmError"),18);Error->SetColorAndOpacity(FLinearColor::FromSRGBColor(FColor(138,55,77)));Error->SetJustification(ETextJustify::Center);Error->SetAutoWrapText(true);
+    ConfirmContent->AddChildToVerticalBox(Error)->SetPadding(FMargin(0,0,0,12));
     auto* ConfirmButtons=Tree->ConstructWidget<UHorizontalBox>();ConfirmContent->AddChildToVerticalBox(ConfirmButtons);
     for(int32 I=0;I<2;++I)
     {
-        auto* Button=Tree->ConstructWidget<UButton>(UButton::StaticClass(),I==0?TEXT("BTN_WarpConfirm"):TEXT("BTN_WarpCancel"));
-        WarpButtonStyle(Button,I==0?FLinearColor(.04f,.24f,.36f):FLinearColor(.06f,.09f,.14f));
-        auto* Label=Tree->ConstructWidget<UTextBlock>();Label->SetFont(ICFrontendLayout::Font(24));Label->SetText(I==0?NSLOCTEXT("ICMap","ConfirmTravel","확인"):NSLOCTEXT("ICMap","CancelTravel","취소"));
-        Button->SetContent(Label);auto* S=ConfirmButtons->AddChildToHorizontalBox(Button);S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));S->SetPadding(FMargin(8));
+        auto* Label=PortalLabel(Tree, NAME_None, 23, true);
+        Label->SetText(ICText::Get(I==0?TEXT("Menu_Confirm"):TEXT("Save_Cancel")));
+        auto* Button=PortalButton(Tree,I==0?TEXT("BTN_WarpConfirm"):TEXT("BTN_WarpCancel"),Label);
+        auto* S=ConfirmButtons->AddChildToHorizontalBox(Button);S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));S->SetPadding(FMargin(8));
     }
     Confirm->SetVisibility(ESlateVisibility::Collapsed);
-    auto* Loading=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("MapLoading"));Loading->SetBrushColor(FLinearColor(.01f,.015f,.025f,1));Fill(Loading)->SetZOrder(50);
-    auto* Text=Tree->ConstructWidget<UTextBlock>();Text->SetFont(ICFrontendLayout::Font(32));Text->SetText(Local(NSLOCTEXT("ICMap","Loading","이동 중 · 로딩 중…")));Text->SetJustification(ETextJustify::Center);
-    Loading->SetHorizontalAlignment(HAlign_Center);Loading->SetVerticalAlignment(VAlign_Center);Loading->SetContent(Text);Loading->SetVisibility(ESlateVisibility::Collapsed);
+    auto* Loading=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("MapLoading"));
+    Loading->SetBrushColor(FLinearColor(.045f,.034f,.088f,1.f));FillScreen(Loading, 50);
+    auto* LoadingCard = Tree->ConstructWidget<UBorder>();
+    LoadingCard->SetBrushFromTexture(PortalPaper());
+    LoadingCard->SetPadding(FMargin(90,52));
+    auto* LoadingLabel=PortalLabel(Tree,TEXT("TXT_PortalLoading"),31,true);
+    LoadingLabel->SetText(ICText::Get(TEXT("Atlas_TravelLoading")));
+    LoadingLabel->SetJustification(ETextJustify::Center);
+    LoadingCard->SetContent(LoadingLabel);
+    Loading->SetHorizontalAlignment(HAlign_Center);
+    Loading->SetVerticalAlignment(VAlign_Center);
+    Loading->SetContent(LoadingCard);
+    Loading->SetVisibility(ESlateVisibility::Collapsed);
 }
 
 }
@@ -143,10 +245,9 @@ void UICMapWidget::NativeOnInitialized()
     SetIsFocusable(!bMinimap);
 
     if (auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_MapClose"))))
-    {
         Button->OnClicked.AddUniqueDynamic(this,&ThisClass::CloseMap);
-        if (auto* Label=Cast<UTextBlock>(Button->GetContent())) Label->SetText(FText::AsCultureInvariant(TEXT("×")));
-    }
+    if (auto* Button=Cast<UButton>(GetWidgetFromName(TEXT("BTN_PortalTravel"))))
+        Button->OnClicked.AddUniqueDynamic(this,&ThisClass::RequestSelectedTravel);
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpConfirm"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::ConfirmTravel);
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpCancel"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::CancelTravelConfirmation);
     const FName Actions[]={TEXT("Portal0"),TEXT("Portal1"),TEXT("Portal2"),TEXT("Portal3")};
@@ -173,37 +274,76 @@ void UICMapWidget::NativeDestruct()
     if(MinimapWheelInput&&FSlateApplication::IsInitialized())FSlateApplication::Get().UnregisterInputPreProcessor(MinimapWheelInput);
     MinimapWheelInput.Reset();
     if(bTraveling)if(auto* PC=Cast<AICPlayerController>(GetOwningPlayer()))PC->bInEvent=false;
+    if (TravelDestination) ClearTravelPreparation();
     bTraveling=false;bConfirming=false;Super::NativeDestruct();
 }
 
 void UICMapWidget::MountAtlasView()
 {
-    if (bMinimap || AtlasView || !GetOwningPlayer()) return;
+    if (bMinimap || !GetOwningPlayer()) return;
+    auto* Host = Cast<USizeBox>(GetWidgetFromName(TEXT("AtlasHost")));
+    if (!Host) return;
     const bool bAtlasSource = ICAtlas::RegionForWarp(SourcePortal) != nullptr;
     const FString WorldName = UGameplayStatics::GetCurrentLevelName(this, true);
-    if (!bAtlasSource && (!SourcePortal.IsNone() || (WorldName != TEXT("L_NewOpenWorld") && WorldName != TEXT("L_NewOpenWorld_WP")))) return;
-    auto* Root = Cast<UCanvasPanel>(GetRootWidget());
-    if (!Root) return;
-    AtlasView = UICAtlasMapView::Create(GetOwningPlayer());
+    if (!bAtlasSource && (!SourcePortal.IsNone() || (WorldName != TEXT("L_NewOpenWorld") && WorldName != TEXT("L_NewOpenWorld_WP"))))
+    {
+        Host->SetVisibility(ESlateVisibility::Collapsed);
+        return;
+    }
+    AtlasView = Cast<UICAtlasMapView>(Host->GetContent());
     if (!AtlasView) return;
 
-    AtlasView->SetClipping(EWidgetClipping::ClipToBoundsAlways);
-    auto* AtlasSlot = Root->AddChildToCanvas(AtlasView);
-    AtlasSlot->SetAnchors(FAnchors(.035f, .17f, .965f, .9f));
-    AtlasSlot->SetOffsets(FMargin(0));
-    AtlasSlot->SetZOrder(8);
+    Host->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    AtlasView->SetVisibility(ESlateVisibility::Visible);
     if (auto* List = GetWidgetFromName(TEXT("WarpDestinations"))) List->SetVisibility(ESlateVisibility::Collapsed);
     TArray<FName> Loaded;
     for (const auto& Portal : Portals)
         if (Portal.IsValid()) Loaded.Add(Portal->GetEffectiveWarpID());
     AtlasView->Configure(SourcePortal, Loaded, bRevealSourcePortal);
     AtlasView->OnTravel.BindUObject(this, &ThisClass::ChooseAtlasPortal);
+    AtlasView->OnRegionChanged.BindUObject(this, &ThisClass::OnAtlasSelectionChanged);
+    if (auto* Selection = GetWidgetFromName(TEXT("PortalSelection")))
+        Selection->SetVisibility(bAtlasSource ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
     RefreshLabels();
 }
 
 void UICMapWidget::ChooseAtlasPortal(FName ID)
 {
-    RequestTravel(ID);
+    if (!RequestTravel(ID))
+    {
+        Status = ICText::Get(TEXT("Atlas_TravelUnavailable"));
+        RefreshLabels();
+    }
+}
+
+void UICMapWidget::RequestSelectedTravel()
+{
+    if (AtlasView && AtlasView->CanTravelToSelection()) ChooseAtlasPortal(AtlasView->SelectedWarp());
+}
+
+void UICMapWidget::OnAtlasSelectionChanged()
+{
+    Status = FText::GetEmpty();
+    RefreshLabels();
+}
+
+void UICMapWidget::RefreshAtlasSelection()
+{
+    if (!AtlasView || SourcePortal.IsNone()) return;
+    const FName Selected = AtlasView->SelectedWarp();
+    const bool bCanTravel = AtlasView->CanTravelToSelection();
+    if (auto* Label = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_PortalSelection"))))
+    {
+        if (Selected.IsNone())
+            Label->SetText(ICText::Get(TEXT("Atlas_DestinationPrompt")));
+        else
+        {
+            const FText State = ICText::Get(Selected == SourcePortal ? TEXT("Atlas_YouAreHere") :
+                bCanTravel ? TEXT("Atlas_DestinationReady") : TEXT("Atlas_TravelUnavailable"));
+            Label->SetText(FText::Format(INVTEXT("{0}  ·  {1}"), DestinationName(Selected), State));
+        }
+    }
+    if (auto* Action = GetWidgetFromName(TEXT("BTN_PortalTravel"))) Action->SetIsEnabled(bCanTravel && !bConfirming && !bTraveling);
 }
 void UICMapWidget::RefreshMap()
 {
@@ -261,6 +401,14 @@ void UICMapWidget::RefreshPortals()
         }
     }
     Portals.Sort([](const auto& A, const auto& B) { return A->GetEffectiveWarpID().LexicalLess(B->GetEffectiveWarpID()); });
+    if (AtlasView)
+    {
+        TArray<FName> Loaded;
+        for (const auto& Portal : Portals)
+            Loaded.Add(Portal->GetEffectiveWarpID());
+        AtlasView->SetDestinations(Loaded);
+        AtlasView->RefreshDiscovery();
+    }
 }
 
 TOptional<FVector2D> UICMapWidget::FindNearestPortalOffset(FVector2D From, FName RegionID) const
@@ -316,16 +464,17 @@ void UICMapWidget::RefreshLabels()
     auto* PC=Cast<AICPlayerController>(GetOwningPlayer());
     const auto* Player=PC?Cast<AICPlayerCharacter>(PC->GetPawn()):nullptr;
     const int32 PlayerGold=PC&&PC->GetWorldState()?PC->GetWorldState()->ExportState().Gold:0;
-    if(auto* T=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MapTitle"))))T->SetText(NSLOCTEXT("ICMap","WarpListTitle","워프 · 목적지 선택"));
+    if(auto* T=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MapTitle"))))T->SetText(ICText::Get(TEXT("Atlas_PortalTitle")));
     if(auto* T=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MapHelp"))))
         T->SetText(FText::Format(Local(NSLOCTEXT("ICMap","WarpListHelp","목적지 클릭 / ↑↓ 선택 · 확인  |  이동 {0}G · 보유 {1}G\n잠긴 목적지는 현장의 워프돌과 상호작용하면 열립니다.")),Rules.TravelCostGold,PlayerGold));
     if (AtlasView)
     {
         if (auto* Title = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MapTitle"))))
-            Title->SetText(ICFrontendLayout::Text(TEXT("Atlas_WorldMap")));
+            Title->SetText(ICText::Get(SourcePortal.IsNone() ? TEXT("Atlas_WorldMap") : TEXT("Atlas_PortalTitle")));
         if (auto* Help = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_MapHelp"))))
-            Help->SetText(SourcePortal.IsNone() ? NSLOCTEXT("ICAtlas", "ReadHelp", "지역 이름이나 지형을 눌러 확대하세요.") :
-                ICFrontendLayout::Text(TEXT("Atlas_TravelHelp")));
+            Help->SetText(SourcePortal.IsNone() ? Local(NSLOCTEXT("ICAtlas", "ReadHelp", "지역 이름이나 지형을 눌러 확대하세요.")) :
+                ICText::Get(TEXT("Atlas_TravelHelp")));
+        RefreshAtlasSelection();
     }
     for(const auto* Name:{TEXT("TXT_MapStatus"),TEXT("TXT_WarpConfirmError")})
         if(auto* T=Cast<UTextBlock>(GetWidgetFromName(Name)))T->SetText(Status);
@@ -339,12 +488,12 @@ void UICMapWidget::RefreshLabels()
         if(Button)
         {
             Button->SetIsEnabled(Unlocked&&!bConfirming&&!bTraveling);
-            Button->SetBackgroundColor(I==SelectedPortal?FLinearColor(.12f,.32f,.48f):FLinearColor(.06f,.09f,.14f));
+            ICUITheme::SetSelected(Button, I==SelectedPortal);
         }
         if(auto* T=Cast<UTextBlock>(GetWidgetFromName(FName(*FString::Printf(TEXT("TXT_Warp%d"),I)))))
         {
             T->SetText(FText::Format(NSLOCTEXT("ICMap","DestinationLabel","{0}\n{1}"),DestinationName(Portal->GetEffectiveWarpID()),Local(Unlocked?NSLOCTEXT("ICMap","Available","이동 가능"):NSLOCTEXT("ICMap","LockedVisit","잠김 · 워프돌에서 활성화"))));
-            T->SetColorAndOpacity(Unlocked?FLinearColor(.7f,.95f,1):FLinearColor(.6f,.62f,.68f));
+            T->SetColorAndOpacity(Unlocked?PortalInk:PortalMutedInk);
         }
     }
     if(bConfirming)
@@ -355,8 +504,8 @@ void UICMapWidget::RefreshLabels()
         const FText Particle=UICGameUserSettings::Get()->LanguageIndex==0?FText::AsCultureInvariant(Final!=0&&Final!=8?TEXT("으로"):TEXT("로")):FText::GetEmpty();
         if(auto* T=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_WarpQuestion"))))
             T->SetText(FText::Format(ICFrontendLayout::Text(TEXT("Atlas_ConfirmDestination")),Name,Particle));
-        if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpConfirm"))))B->SetBackgroundColor(bConfirmSelected?FLinearColor(.04f,.24f,.36f):FLinearColor(.06f,.09f,.14f));
-        if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpCancel"))))B->SetBackgroundColor(!bConfirmSelected?FLinearColor(.04f,.24f,.36f):FLinearColor(.06f,.09f,.14f));
+        ICUITheme::SetSelected(Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpConfirm"))),bConfirmSelected);
+        ICUITheme::SetSelected(Cast<UButton>(GetWidgetFromName(TEXT("BTN_WarpCancel"))),!bConfirmSelected);
     }
 }
 FVector2D UICMapWidget::WorldToMapUV(FVector P) const
@@ -405,6 +554,35 @@ int32 UICMapWidget::FindTerrainLayer(const TArray<FICMapLayerDefinition>& Layers
         { Best=I; BestArea=Area; BestDistance=Distance; }
     }
     return Best == INDEX_NONE && !Layers.IsEmpty() ? 0 : Best;
+}
+
+const FICMapRow* UICMapWidget::GetTerrainLevel(FName LevelName)
+{
+    if (LevelName == TEXT("L_NewOpenWorld_WP")) LevelName = TEXT("L_NewOpenWorld");
+    const auto* Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/IsekaiClass/UI/Map/DT_IC_MinimapLevelMap.DT_IC_MinimapLevelMap"));
+    return Table ? Table->FindRow<FICMapRow>(LevelName, TEXT("Minimap terrain"), false) : nullptr;
+}
+
+FName UICMapWidget::GetTerrainRegion(FName LevelName, FVector2D Position)
+{
+    const auto* Map = GetTerrainLevel(LevelName);
+    if (!Map) return NAME_None;
+
+    FName Region = Map->RegionID;
+    double Closest = TNumericLimits<double>::Max();
+    // Regional captures overlap. The nearest capture center wins within the overlap.
+    for (const FICMapLayerDefinition& Layer : Map->Layers)
+    {
+        if (Layer.RegionID.IsNone() || Position.X < Layer.WorldBoundsMinCm.X || Position.X > Layer.WorldBoundsMaxCm.X
+            || Position.Y < Layer.WorldBoundsMinCm.Y || Position.Y > Layer.WorldBoundsMaxCm.Y) continue;
+        const double Distance = FVector2D::DistSquared(Position, Layer.WorldOriginCm);
+        if (Distance < Closest)
+        {
+            Closest = Distance;
+            Region = Layer.RegionID;
+        }
+    }
+    return Region;
 }
 
 FName UICMapWidget::GetMinimapRegion() const
@@ -467,7 +645,11 @@ void UICMapWidget::RefreshMinimap()
         }
         if (Player->QuestGuide)
             if (const auto& Target = Player->QuestGuide->GetGuidedTargetLocation(); Target)
-                AddMarker(*Target, EICMinimapMarker::Quest, .4);
+            {
+                FVector2D Offset = View.ProjectOffset(FVector2D(*Target - Location));
+                if (Offset.SizeSquared() > FMath::Square(.4)) Offset = Offset.GetSafeNormal() * .4;
+                View.Markers.Add({Offset,EICMinimapMarker::Quest});
+            }
 
         View.Markers.StableSort([](const FICMinimapMarker& A, const FICMinimapMarker& B) { return A.Type < B.Type; });
     }
@@ -478,7 +660,7 @@ void UICMapWidget::RefreshMinimap()
     Image->SetMinimapView(MoveTemp(View));
 }
 void UICMapWidget::ChoosePortal(int32 Index)
-{if(Portals.IsValidIndex(Index)&&Portals[Index].IsValid()){SelectedPortal=Index;RequestTravel(Portals[Index]->WarpID);}}
+{if(Portals.IsValidIndex(Index)&&Portals[Index].IsValid()){SelectedPortal=Index;RequestTravel(Portals[Index]->GetEffectiveWarpID());}}
 void UICMapWidget::Portal0(){ChoosePortal(0);}
 void UICMapWidget::Portal1(){ChoosePortal(1);}
 void UICMapWidget::Portal2(){ChoosePortal(2);}
@@ -491,14 +673,15 @@ bool UICMapWidget::RequestTravel(FName ID)
     const int32 Index=Portals.IndexOfByPredicate([ID](const auto& P){return P.IsValid()&&P->GetEffectiveWarpID()==ID;});
     if(Index==INDEX_NONE||!Player->PartyWarp->IsWarpUnlocked(ID))return false;
     PendingWarp=ID;SelectedPortal=Index;bConfirming=true;bConfirmSelected=true;Status=FText::GetEmpty();
+    TravelDestination = Player->PartyWarp->PrepareDestination(ID);
     if(auto* W=GetWidgetFromName(TEXT("WarpConfirm")))W->SetVisibility(ESlateVisibility::Visible);
     RefreshLabels();SetUserFocus(PC);return true;
 }
 void UICMapWidget::CancelTravelConfirmation()
 {
     if(!bConfirming)return;
+    ClearTravelPreparation();
     bConfirming=false;PendingWarp=NAME_None;Status=FText::GetEmpty();
-    if (AtlasView) AtlasView->ShowWorldMap();
     if(auto* W=GetWidgetFromName(TEXT("WarpConfirm")))W->SetVisibility(ESlateVisibility::Collapsed);
     RefreshLabels();SetUserFocus(GetOwningPlayer());
 }
@@ -512,7 +695,7 @@ void UICMapWidget::ConfirmTravel()
         RefreshLabels();
     }
     else if(Status.IsEmpty())
-    {Status=NSLOCTEXT("ICMap","TravelUnavailable","현재 상태에서는 이동할 수 없습니다.");RefreshLabels();}
+    {Status=ICText::Get(TEXT("Atlas_TravelUnavailable"));RefreshLabels();}
 }
 bool UICMapWidget::BeginTravel(FName ID)
 {
@@ -521,9 +704,23 @@ bool UICMapWidget::BeginTravel(FName ID)
     if (AtlasView && (SourcePortal.IsNone() || ID == SourcePortal || !ICAtlas::RegionForWarp(ID))) return false;
     if(!Portals.ContainsByPredicate([ID](const auto& P){return P.IsValid()&&P->GetEffectiveWarpID()==ID;}))return false;
     FString Reason;if(!Player->PartyWarp->CanWarp(ID,Rules.TravelCostGold,Reason)){Status=Local(FText::FromString(Reason));RefreshLabels();return false;}
+    if (!TravelDestination) TravelDestination = Player->PartyWarp->PrepareDestination(ID);
+    if (GetWorld()->IsPartitionedWorld() && !TravelDestination) return false;
     PendingWarp=ID;bTraveling=true;bMoved=false;TravelElapsed=0;PC->bInEvent=true;Player->GetCharacterMovement()->StopMovementImmediately();
+    TravelStartedAt = FPlatformTime::Seconds();
+    if (TravelDestination)
+        if (auto* LocalPlayer = GetOwningLocalPlayer())
+            LocalPlayer->GetSubsystem<UICUIManagerSubsystem>()->SetScreenPreparingWorld(this, true);
     if(auto* W=GetWidgetFromName(TEXT("MapLoading")))W->SetVisibility(ESlateVisibility::Visible);return true;
 }
+
+void UICMapWidget::ClearTravelPreparation()
+{
+    TravelDestination.Reset();
+    if (auto* LocalPlayer = GetOwningLocalPlayer())
+        if (auto* UI = LocalPlayer->GetSubsystem<UICUIManagerSubsystem>()) UI->SetScreenPreparingWorld(this, false);
+}
+
 void UICMapWidget::NativeTick(const FGeometry& G,float Delta)
 {
     Super::NativeTick(G,Delta);RefreshElapsed+=Delta;
@@ -540,19 +737,32 @@ void UICMapWidget::NativeTick(const FGeometry& G,float Delta)
     RefreshVisuals(G);
     if(!bTraveling)return;
     auto* PC=Cast<AICPlayerController>(GetOwningPlayer());auto* Player=PC?Cast<AICPlayerCharacter>(PC->GetPawn()):nullptr;
-    TravelElapsed+=FMath::Max(0.f,Delta);const float Duration=FMath::Max(.3f,Rules.LoadingSeconds);
+    const double Now = FPlatformTime::Seconds();
+    TravelElapsed = static_cast<float>(Now - TravelStartedAt);
+    const float Duration=FMath::Max(.3f,Rules.LoadingSeconds);
     if(!bMoved&&TravelElapsed>=Duration*.6f)
     {
-        FString Reason;
-        if(!PC||!Player||PC->IsDead()||PC->bInCombat||!Player->PartyWarp||!Player->PartyWarp->WarpParty(PendingWarp,Rules.TravelCostGold,Reason))
+        const bool bCanMove = PC && Player && !PC->IsDead() && !PC->bInCombat && Player->PartyWarp;
+        const bool bReady = !TravelDestination || TravelDestination->IsReady();
+        if (bCanMove && !bReady && TravelElapsed < 45.f) return;
+        FString Reason = ICText::Get(TEXT("Warp_PreparationFailed")).ToString();
+        const bool bWarped = bCanMove && bReady && (TravelDestination
+            ? Player->PartyWarp->WarpPartyPrepared(PendingWarp, Rules.TravelCostGold, Reason)
+            : Player->PartyWarp->WarpParty(PendingWarp, Rules.TravelCostGold, Reason));
+        if (!bWarped)
         {
+            ClearTravelPreparation();
             bTraveling=false;if(PC)PC->bInEvent=false;Status=Local(FText::FromString(Reason));
             if(auto* W=GetWidgetFromName(TEXT("MapLoading")))W->SetVisibility(ESlateVisibility::Collapsed);RefreshLabels();return;
         }
-        bMoved=true;
+        bMoved=true;TravelMovedAt=Now;
     }
-    if(bMoved&&TravelElapsed>=Duration)
-    {bTraveling=false;PC->bInEvent=false;PC->SetMenu(TEXT(""));PC->AutoSavePlayer();}
+    if (bMoved && TravelElapsed >= Duration && Now - TravelMovedAt >= .35)
+    {
+        ClearTravelPreparation();
+        bTraveling=false;
+        if (PC) { PC->bInEvent=false;PC->SetMenu(TEXT(""));PC->AutoSavePlayer(); }
+    }
 }
 void UICMapWidget::CloseMap()
 {

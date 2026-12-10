@@ -20,6 +20,7 @@
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Core/ICGameState.h"
 #include "Core/ICGameMode.h"
+#include "Debug/ICMonsterTestGameMode.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Life/Crafting/ICCraftingComponent.h"
 #include "Inventory/Actors/ICDroppedItem.h"
@@ -75,6 +76,26 @@ UICSaveSubsystem* AICPlayerController::GetSaves() const
 FICCharacterState AICPlayerController::GetPlayerSnapshot() const
 { IC_TRACE_FUNCTION(); return GetWorldState()?GetWorldState()->GetSnapshot(UICWorldStateSubsystem::PlayerId()):FICCharacterState(); }
 
+namespace
+{
+void ApplyViewTargetAspect(AActor* ViewTarget)
+{
+    if (!ViewTarget) return;
+    TInlineComponentArray<UCameraComponent*> Cameras(ViewTarget);
+    for (auto* Camera : Cameras)
+    {
+        Camera->SetAspectRatio(ICDisplayPolicy::AspectRatio);
+        Camera->SetConstraintAspectRatio(true);
+    }
+}
+}
+
+void AICPlayerController::SetViewTarget(AActor* NewViewTarget, FViewTargetTransitionParams TransitionParams)
+{
+    ApplyViewTargetAspect(NewViewTarget);
+    Super::SetViewTarget(NewViewTarget, TransitionParams);
+}
+
 void AICPlayerController::BeginPlay()
 {
     IC_TRACE_FUNCTION();
@@ -83,11 +104,7 @@ void AICPlayerController::BeginPlay()
     {
         PlayerCameraManager->DefaultAspectRatio=ICDisplayPolicy::AspectRatio;
         PlayerCameraManager->bDefaultConstrainAspectRatio=true;
-        if(auto* Target=GetViewTarget())if(auto* Camera=Target->FindComponentByClass<UCameraComponent>())
-        {
-            Camera->SetAspectRatio(ICDisplayPolicy::AspectRatio);
-            Camera->SetConstraintAspectRatio(true);
-        }
+        ApplyViewTargetAspect(GetViewTarget());
         // Initialize the native camera before the title menu pauses the world.
         PlayerCameraManager->UpdateCamera(0.f);
     }
@@ -225,7 +242,13 @@ void AICPlayerController::TryInitializeGameplay()
     {
         Flow->BeginQuestions();
         SetMenu(TEXT("Create"));
-        ShowLocalized(ICText::Get(TEXT("Native_7d16f1b3de57")));
+        if (GetWorld()->GetAuthGameMode<AICMonsterTestGameMode>())
+        {
+            Job = 1; // Archer: use the normal starting bow and skill.
+            DebugCreatePlayer();
+        }
+        else
+            ShowLocalized(ICText::Get(TEXT("Native_7d16f1b3de57")));
     }
 #if !UE_BUILD_SHIPPING
     EnableCheats();
@@ -300,15 +323,6 @@ bool AICPlayerController::OpenPlayerHouse(AICPlayerHouse* House)
     if (Menu == TEXT("PlayerHouse"))
         SetMenu(TEXT(""));
     return false;
-}
-
-AICPlayerHouse* AICPlayerController::GetAvailablePlayerHouse() const
-{
-    if (!GetWorld() || !GetPawn() || GetViewTarget() != GetPawn() ||
-        !CanHandleGameplayInput() || bInCombat || bInEvent || bInDialogue) return nullptr;
-    for (TActorIterator<AICPlayerHouse> It(GetWorld()); It; ++It)
-        if (It->CanOpenFrom(GetPawn()->GetActorLocation())) return *It;
-    return nullptr;
 }
 
 bool AICPlayerController::IsAimingHouseBuild() const
@@ -586,7 +600,10 @@ void AICPlayerController::SaveFinished(int32 Slot,bool bSuccess,const FString& M
 
         UpdateScreens();
     }
-    RefreshSaveSlots();ShowLocalized(ICText::FormatText(Slot==0?TEXT("Save_AutoResult"):TEXT("Save_ManualResult"),Slot,GetSaves()?GetSaves()->GetLastMessageText():FText::FromString(Message)));
+    RefreshSaveSlots();
+    if (Slot==0 && bSuccess) ShowLocalized(ICText::Get(TEXT("Save_AutoComplete")));
+    else ShowLocalized(ICText::FormatText(Slot==0?TEXT("Save_AutoResult"):TEXT("Save_ManualResult"),Slot,
+        GetSaves()?GetSaves()->GetLastMessageText():FText::FromString(Message)));
     FinishSessionSave(Slot,bSuccess);
 }
 

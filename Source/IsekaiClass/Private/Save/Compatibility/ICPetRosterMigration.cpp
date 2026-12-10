@@ -6,20 +6,20 @@
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonReader.h"
 
-void ICPetRosterMigration::Normalize(FICWorldState& W,double Minute)
+namespace
 {
-    auto& C=W.Codex;if(C.PetRosterVersion>=2)return;
-    auto* Table=LoadObject<UDataTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/Combat/DT_IC_Monster.DT_IC_Monster"));
-    if(!Table)return;
+void MigrateLegacyRoster(FICWorldState& W, double Minute, const UDataTable& Table)
+{
+    auto& C=W.Codex;
     TMap<int32,int32> Converted;
     const auto Convert=[&](int32& ID)
     {
         if(ID<0||ID>=1000)return;
         if(const int32* Existing=Converted.Find(ID)){ID=*Existing;return;}
-        for(const auto& Pair:Table->GetRowMap())
+        for(const auto& Pair:Table.GetRowMap())
         {
             const auto* R=reinterpret_cast<const FICMonsterRow*>(Pair.Value);
-            if(R->PetCodexIndex!=ID)continue;
+            if(R->PetCodexIndex!=ID||R->bDeprecated||R->bTestOnly)continue;
             if(C.NextIndividualID>=MAX_int32)return;
             FICPetIndividual Pet;Pet.Monster=R->ID;Pet.Region=R->RegionID;Pet.Name=R->PetName.IsEmpty()?R->ID.ToString():R->PetName.ToString();
             Pet.bAtlasPermanent=true;Pet.ColorSource=Pet.FaceSource=Pet.Monster;
@@ -52,5 +52,23 @@ void ICPetRosterMigration::Normalize(FICWorldState& W,double Minute)
             Progress->TryGetBoolField(TEXT("completed"),Completed);
         if(!Completed)W.AchievementProgressJSON.Remove(ChangedAchievement);
     }
-    C.LegacyOwnedAllowance=FMath::Max(10,C.Individuals.Num());C.PetRosterVersion=2;
+    C.LegacyOwnedAllowance=FMath::Max(10,C.Individuals.Num());
+}
+}
+
+void ICPetRosterMigration::Normalize(FICWorldState& World, double Minute)
+{
+    auto& Codex = World.Codex;
+    if (Codex.PetRosterVersion >= 3) return;
+    const auto* Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/IsekaiClass/Data/DataTable/Combat/DT_IC_Monster.DT_IC_Monster"));
+    if (!Table || Table->GetRowStruct() != FICMonsterRow::StaticStruct()) return;
+    if (Codex.PetRosterVersion < 2) MigrateLegacyRoster(World, Minute, *Table);
+
+    // An owned pet stores its exact monster ID. Legacy essence pooled under a shared
+    // index cannot be attributed to either species, so keep the original counters.
+    for (const auto& Pair : Codex.Individuals)
+        if (const auto* Species = Table->FindRow<FICMonsterRow>(Pair.Value.Monster, TEXT("Pet roster migration"), false);
+            Species && !Species->bDeprecated && !Species->bTestOnly && Species->PetCodexIndex >= 0 && Species->PetCodexIndex < 1000)
+            Codex.UnlockedPets.Add(Species->PetCodexIndex);
+    Codex.PetRosterVersion = 3;
 }

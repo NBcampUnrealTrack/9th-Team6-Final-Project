@@ -43,6 +43,8 @@ public:
     UPROPERTY(EditDefaultsOnly, Category="IC|Monster|Patterns", meta=(ClampMin="0.1")) float NormalAttackRangeMultiplier = 1.3f;
     virtual double GetAttackRangeCm() const override { return Super::GetAttackRangeCm() * FMath::Max(.1f,NormalAttackRangeMultiplier); }
     UPROPERTY(EditDefaultsOnly, Category="IC|Monster|Telegraph") TSoftObjectPtr<class UMaterialInterface> TelegraphMaterial;
+    /** 부채꼴 범위 표시(IC_ConeHalfAngle 파라미터). 없으면 부채꼴 기술은 표시 없이 나간다. */
+    UPROPERTY(EditDefaultsOnly, Category="IC|Monster|Telegraph") TSoftObjectPtr<class UMaterialInterface> TelegraphConeMaterial;
     UPROPERTY(VisibleAnywhere, Category="IC|Monster|Telegraph") TObjectPtr<class UDecalComponent> TelegraphDecal;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|Monster|Patterns") bool bUseAttackPatterns = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="IC|Monster|Patterns", meta=(RowType="/Script/IsekaiClass.ICMonsterPatternProfileRow")) FDataTableRowHandle PatternProfile;
@@ -58,6 +60,8 @@ public:
     AICCharacterBase* GetCommittedTarget() const { return CommittedTarget.Get(); }
     bool IsOutsidePatternLeash(const FVector& Location) const;
     double GetPatternChaseLimit() const;
+    virtual double GetAIChaseLimitCm() const override { return GetPatternChaseLimit(); }
+    virtual bool IsOutsideAILeash(const FVector& Location) const override { return IsOutsidePatternLeash(Location); }
 private:
     UPROPERTY(Transient) TObjectPtr<class UBehaviorTree> LocalBehavior;
     bool bProfileLoaded = false;
@@ -69,6 +73,10 @@ private:
     bool bTelegraphNeedsTarget = true;
     double TelegraphEndsAt = 0;
     float TelegraphRadiusCm = 0;
+    /** 0이면 원형, 0보다 크면 부채꼴(반각, 도). */
+    float TelegraphConeHalfAngle = 0;
+    UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> TelegraphConeInstance;
+    UPROPERTY(Transient) TObjectPtr<class UMaterialInterface> TelegraphCircleMaterial;
     TMap<int32,double> ReadyAt;
     FICRegionalBossScheduler RegionalScheduler;
     bool bRegionalBossProfile = false;

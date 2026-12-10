@@ -6,8 +6,6 @@
 class UDataTable;
 class UTexture2D;
 class UWidgetTree;
-class UWidgetSwitcher;
-class UICPetActivitiesWidget;
 class UICWorldStateSubsystem;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FICPartyPortraitPicked,int32,Index);
 
@@ -41,7 +39,6 @@ public:
     UFUNCTION(BlueprintCallable, Category="Party") void RefreshParty();
     UFUNCTION(BlueprintCallable, Category="Party") bool SelectMember(int32 Index);
     UFUNCTION(BlueprintCallable, Category="Party") bool MoveSelection(int32 Direction);
-    void ScrollStory(float Amount);
     static bool BuildLayout(UWidgetTree* Tree);
 protected:
     virtual void NativeOnInitialized() override;
@@ -53,15 +50,8 @@ private:
     bool bRefreshing = false;
     float StatusRefreshAt = 0;
     UFUNCTION() void CharacterChanged(FName ID);
-    UFUNCTION() void PortraitPicked(int32 Index);
-    UFUNCTION() void OpenFormation();
-    UFUNCTION() void OpenSkills();
-    UFUNCTION() void OpenTracking();
-    UFUNCTION() void OpenPets();
-    void SelectPartyPage(int32 Index);
+    UFUNCTION() void PreviousMember();
+    UFUNCTION() void NextMember();
     void RefreshDetails();
-    UPROPERTY(Transient) TObjectPtr<UWidgetSwitcher> PartyPages;
-    UPROPERTY(Transient) TObjectPtr<UICPetActivitiesWidget> PetEquipment;
-    UPROPERTY(Transient) TObjectPtr<UICPetActivitiesWidget> PetTracking;
-    UPROPERTY(Transient) TObjectPtr<UICPetActivitiesWidget> PlayerSkills;
+    void RefreshMemberPresentation();
 };
