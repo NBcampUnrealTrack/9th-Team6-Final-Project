@@ -10,6 +10,7 @@
 #include "Materials/MaterialInterface.h"
 #include "UI/Framework/ICUITheme.h"
 #include "UI/Gameplay/ICGameplayLayout.h"
+#include "UI/Settings/ICSettingsLayout.h"
 #include "UI/Gameplay/ICFirefightHUDLayout.h"
 #include "UI/Gameplay/ICMonsterHUDLayout.h"
 #include "UI/Gameplay/ICInteractionPromptHUD.h"
@@ -544,6 +545,11 @@ bool UICBlueprintMaintenanceLibrary::EnsureFrontendFontFallback()
 #endif
 }
 
+FString UICBlueprintMaintenanceLibrary::ExportUIStrings(UStringTable* Table)
+{
+    return Table ? Table->GetStringTable()->ExportStringsToCSVString() : FString();
+}
+
 bool UICBlueprintMaintenanceLibrary::ImportUIStrings(UStringTable* Table,const FString& File)
 {
     if (!Table) return false;
@@ -724,11 +730,15 @@ bool UICBlueprintMaintenanceLibrary::BuildFrontendWidget(UBlueprint* Blueprint,F
     const bool bMoveHouseTitle = Kind == TEXT("PlayerHouseRightTitle");
     const bool bBuildBossBar = Kind == TEXT("SegmentedBossHUD");
     const bool bAddPrompts = Kind == TEXT("InteractionPromptHUD");
-    const bool bExistingWidgetTree = Kind == TEXT("ExistingWidgetTree") || bMoveHouseTitle || bBuildBossBar || bAddPrompts;
+    const bool bSettingsWatercolor = Kind == TEXT("SettingsWatercolorMenu");
+    const bool bSharedMenu = Kind == TEXT("SharedWatercolorMenu");
+    const bool bExistingWidgetTree = Kind == TEXT("ExistingWidgetTree") || bMoveHouseTitle || bBuildBossBar || bAddPrompts || bSettingsWatercolor || bSharedMenu;
     const bool bRefreshWidgetGuids = Kind == TEXT("RefreshWidgetGuids");
     if (bMoveHouseTitle && !UICPlayerHouseWidget::MoveTitleToCatalog(*Widget->WidgetTree)) return false;
     if (bBuildBossBar && !ICMonsterHUDLayout::BuildBoss(*Widget->WidgetTree)) return false;
     if (bAddPrompts && !ICInteractionPromptHUD::AddToHUD(*Widget->WidgetTree)) return false;
+    if (bSettingsWatercolor && !ICSettingsLayout::ApplyWatercolorMenu(*Widget->WidgetTree)) return false;
+    if (bSharedMenu && !ICGameplayLayout::StyleSharedMenu(*Widget->WidgetTree)) return false;
     if (!bExistingWidgetTree && !bRefreshWidgetGuids)
     {
         Widget->WidgetTree=NewObject<UWidgetTree>(Widget,NAME_None,RF_Transactional);
@@ -837,6 +847,22 @@ bool UICBlueprintMaintenanceLibrary::AddAdventureHUD(UBlueprint* Blueprint)
     for (auto It = BP->WidgetVariableNameToGuidMap.CreateIterator(); It; ++It)
         if (!CurrentNames.Contains(It.Key())) It.RemoveCurrent();
     FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);return true;
+#else
+    return false;
+#endif
+}
+
+bool UICBlueprintMaintenanceLibrary::AddGameplayNotice(UBlueprint* Blueprint)
+{
+#if WITH_EDITOR
+    auto* BP=Cast<UWidgetBlueprint>(Blueprint);
+    if (!BP || !BP->WidgetTree) return false;
+    BP->Modify();
+    BP->WidgetTree->Modify();
+    if (!ICGameplayLayout::EnsureGameplayNotice(BP->WidgetTree)) return false;
+    BP->WidgetVariableNameToGuidMap.FindOrAdd(TEXT("HUD_GameplayNotice"),FGuid::NewGuid());
+    FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+    return true;
 #else
     return false;
 #endif

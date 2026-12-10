@@ -83,7 +83,7 @@ void AICDroppedItem::TryPickup(AICPlayerController* Controller)
     auto* Inventory=Controller->GetInventory();auto* State=Controller->GetWorldState();
     if(!Inventory||!State||!State->FlushParticipants())return;
     FICWorldState Next=State->ExportState();auto* Record=Next.Drops.FindByPredicate([&](const auto& D){ IC_TRACE_FUNCTION();return D.ID==RecordID;});if(!Record)return;
-    bool Changed=false;
+    TArray<FICItemAmount> Received;
     for(auto& Stored:Record->Contents)
     {
         if(Stored.IsEmpty())continue;const auto* Definition=Inventory->Find(Stored.ItemID);if(!Definition||Definition->Kind==EPlayerItemKind::Quest)return;
@@ -91,13 +91,21 @@ void AICDroppedItem::TryPickup(AICPlayerController* Controller)
         const int32 Added=Inventory->Insert(Next.Inventory.Bag,Copy.ItemID,Copy.Count,&Copy);if(Added<=0)continue;
 
         if(Added==Stored.Count)for(auto& Slot:Next.Inventory.Bag.Slots)if(Slot.InstanceID==Copy.InstanceID)Slot.InstanceID=Stored.InstanceID;
-        Stored.Count-=Added;Changed=true;
+        Stored.Count-=Added;
+        if (auto* Existing = Received.FindByPredicate([&](const auto& Entry){return Entry.ItemID==Copy.ItemID;}))
+            Existing->Count += Added;
+        else
+        {
+            auto& Amount = Received.AddDefaulted_GetRef();
+            Amount.ItemID = Copy.ItemID;
+            Amount.Count = Added;
+        }
     }
-    if(!Changed){Controller->Show(*ICText::Get(TEXT("Native_79850feffc76")).ToString());return;}
+    if(Received.IsEmpty()){Controller->Show(*ICText::Get(TEXT("Native_79850feffc76")).ToString());return;}
     Record->Contents.RemoveAll([](const auto& I){ IC_TRACE_FUNCTION();return I.IsEmpty();});
     if(Record->Contents.IsEmpty())Next.Drops.RemoveAll([&](const auto& D){ IC_TRACE_FUNCTION();return D.ID==RecordID;});
     if(!Inventory->ValidateSnapshot(Next.Inventory)||!State->CommitGameplayTransaction(Next,FGuid::NewGuid()))
     {Controller->Show(*ICText::Get(TEXT("Native_f9318b541d5b")).ToString());return;}
     UE_LOG(LogICInventory, Log, TEXT("[Drop.PickedUp] Drop=%s RemainingWorldDrops=%d"),*RecordID.ToString(),Next.Drops.Num());
-    Controller->Show(*ICText::Get(TEXT("Native_6c9d6b39ff41")).ToString());
+    State->OnItemsReceived.Broadcast(Received);
 }

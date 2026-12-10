@@ -215,23 +215,21 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
         Prompt.bSelected = Choice == SelectedInteraction.Get();
         if (!Hint.IsEmpty()) Hint += TEXT("\n");
         if (Prompt.bSelected && Choices.Num() > 1) Hint += TEXT("▶ ");
-        if (Prompt.bSelected && Prompt.bAllowsInput)
+        if (!Prompt.KeyOverride.IsEmpty())
+            Hint += FString::Printf(TEXT("[%s] "), *Prompt.KeyOverride.ToString());
+        else if (Prompt.bSelected && Prompt.bAllowsInput)
             Hint += FString::Printf(TEXT("[%s] "), *InteractionPromptKey.ToString());
         Hint += Prompt.Label.ToString();
         InteractionPrompts.Add(MoveTemp(Prompt));
     }
     if (!InteractionPromptSwitchHint.IsEmpty()) Hint += TEXT("\n") + InteractionPromptSwitchHint.ToString();
-    if(const auto* P=Cast<AICPlayerCharacter>(GetPawn()); CanHandleGameplayInput() && P && P->LifeActions &&
-        P->LifeActions->IsFishingRodEquipped() && !P->LifeActions->IsWorking())
+    if (const auto* P=Cast<AICPlayerCharacter>(GetPawn()); CanHandleGameplayInput() && P && P->LifeActions &&
+        P->LifeActions->IsFishingRodEquipped() && !P->LifeActions->IsWorking() && !IsUsingGamepad())
     {
-        const FText Fishing = ICText::Get(P->LifeActions->IsFishingRodReady() ?
-            (IsUsingGamepad() ? TEXT("FishingControlsPad") : TEXT("FishingRodReady")) : TEXT("FishingRodPreparing"));
-        if (!InteractionPrompts.ContainsByPredicate([&Fishing](const FICInteractionPrompt& Row) { return Row.Label.EqualTo(Fishing); }))
-        {
-            if (!Hint.IsEmpty()) Hint += TEXT("\n");
-            Hint += Fishing.ToString();
-            InteractionPrompts.Add({Fishing, false, false});
-        }
+        const FText Stow = ICText::Get(TEXT("FishingStowPrompt"));
+        if (!Hint.IsEmpty()) Hint += TEXT("\n");
+        Hint += TEXT("[H] ") + Stow.ToString();
+        InteractionPrompts.Add({Stow, false, false, INVTEXT("H"), true});
     }
     if (Hint!=InteractionHint) { InteractionHint=Hint; bDirty=true; }
     auto* C=Cast<AICPlayerCharacter>(GetPawn());
@@ -367,6 +365,11 @@ void AICPlayerController::HandleInputCommand(EICInputCommand Command,int32 Slot)
     if (Menu==TEXT("Confirm"))
     { if(Command==EICInputCommand::Confirm)ConfirmModal(true); else if(Command==EICInputCommand::Menu)ConfirmModal(false); return; }
     if (Menu==TEXT("Quit")) { if(Command==EICInputCommand::Menu)CloseSessionMenu(); return; }
+    if (Menu == TEXT("Settings"))
+    {
+        if (Command == EICInputCommand::Menu || Command == EICInputCommand::Settings) CloseSessionMenu();
+        return;
+    }
     if (Menu==TEXT("Save") || Menu==TEXT("Load"))
     {
         if(Command==EICInputCommand::QuickSlot)SelectSessionSlot(Slot+1);
@@ -863,17 +866,22 @@ bool AICPlayerController::EquipWeaponSkill(EICWeaponFamily Family,FName SkillID)
 void AICPlayerController::RequestFishingRod()
 {
     if(!CanHandleGameplayInput() || HasTargetSelection())return;
-    auto* Gathering=GetGameInstance()->GetSubsystem<UICGatheringSubsystem>();
-    if(Gathering->IsGathering())Gathering->CancelGather();
     auto* P=Cast<AICPlayerCharacter>(GetPawn());
-    if(P && P->LifeActions)P->LifeActions->ToggleFishingRod();
+    if(!P || !P->LifeActions)return;
+    auto* Gathering=GetGameInstance()->GetSubsystem<UICGatheringSubsystem>();
+    if(Gathering->IsGathering())
+    {
+        if (!P->LifeActions->IsFishingRodEquipped()) return;
+        Gathering->CancelGather();
+    }
+    P->LifeActions->ToggleFishingRod();
 }
 void AICPlayerController::RequestFishing()
 {
     if(!CanHandleGameplayInput()||HasTargetSelection())return;
     auto* Gathering=GetGameInstance()->GetSubsystem<UICGatheringSubsystem>();
-    if(Gathering->IsGathering()){Gathering->CancelGather();return;}
     auto* FishingCharacter=Cast<AICPlayerCharacter>(GetPawn());if(!FishingCharacter||!FishingCharacter->LifeActions)return;
+    if(Gathering->IsGathering())return;
     if(!FishingCharacter->LifeActions->IsFishingRodEquipped())
     {ShowLocalized(ICText::Get(TEXT("FishingEquipFirst")));return;}
     if(!FishingCharacter->LifeActions->IsFishingRodReady())

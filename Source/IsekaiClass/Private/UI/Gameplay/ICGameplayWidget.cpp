@@ -56,6 +56,49 @@ void PositionQuickSlotsBelowQuest(UWidget* Quest, UWidget* QuickSlots)
 }
 }
 
+void UICGameplayNoticeWidget::NativeConstruct()
+{
+    Super::NativeConstruct();
+    MessageText = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_GameplayNotice")));
+    SetVisibility(ESlateVisibility::Collapsed);
+    if (auto* Player = Cast<AICPlayerController>(GetOwningPlayer()))
+        Player->OnNoticeChanged.AddUniqueDynamic(this, &ThisClass::ShowNotice);
+}
+
+void UICGameplayNoticeWidget::NativeDestruct()
+{
+    if (auto* Player = Cast<AICPlayerController>(GetOwningPlayer()))
+        Player->OnNoticeChanged.RemoveDynamic(this, &ThisClass::ShowNotice);
+    Super::NativeDestruct();
+}
+
+void UICGameplayNoticeWidget::ShowNotice(const FString& Notice)
+{
+    const auto* Player = Cast<AICPlayerController>(GetOwningPlayer());
+    if (!Player || !MessageText) return;
+    if (Notice.IsEmpty())
+    {
+        SetVisibility(ESlateVisibility::Collapsed);
+        return;
+    }
+    MessageText->SetText(Player->NoticeDisplayText);
+    ShownAt = FPlatformTime::Seconds();
+    SetRenderOpacity(1.f);
+    SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+void UICGameplayNoticeWidget::NativeTick(const FGeometry& Geometry, float DeltaSeconds)
+{
+    Super::NativeTick(Geometry, DeltaSeconds);
+    constexpr double HoldSeconds = 3.;
+    constexpr double FadeSeconds = .27;
+    const double Age = FPlatformTime::Seconds() - ShownAt;
+    if (Age >= HoldSeconds + FadeSeconds)
+        SetVisibility(ESlateVisibility::Collapsed);
+    else if (Age > HoldSeconds)
+        SetRenderOpacity(1.f - FMath::SmoothStep(HoldSeconds, HoldSeconds + FadeSeconds, Age));
+}
+
 AICPlayerController* UICGameplayWidget::GetICPlayerController() const
 {
     IC_TRACE_FUNCTION();
@@ -65,6 +108,7 @@ AICPlayerController* UICGameplayWidget::GetICPlayerController() const
 void UICGameplayWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
+    if (auto* Notice = GetWidgetFromName(TEXT("TXT_Notice"))) Notice->SetVisibility(ESlateVisibility::Collapsed);
     if (auto* Hint = GetWidgetFromName(TEXT("TXT_HouseBuildHint"))) Hint->SetVisibility(ESlateVisibility::Collapsed);
     RefreshSkillCooldown();
     SetIsFocusable(true);
@@ -219,8 +263,6 @@ void UICGameplayWidget::RefreshCurrentScreen()
     {
         if (auto* Hint = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Hint"))))
             Hint->SetText(FText::FromString(PC->InteractionHint));
-        if (auto* Notice = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Notice"))))
-            Notice->SetText(PC->NoticeDisplayText);
         const bool Open = !PC->Menu.IsEmpty() && PC->Menu != TEXT("Death") && PC->Menu != TEXT("Loading") && PC->Menu != TEXT("Create") &&
             PC->Menu != TEXT("Prologue") && PC->Menu != TEXT("Settings") && PC->Menu != TEXT("Dialogue") && PC->Menu != TEXT("Station") && PC->Menu != TEXT("Map") && PC->Menu != TEXT("PlayerHouse");
         Menu->SetVisibility(Open ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -247,8 +289,6 @@ void UICGameplayWidget::RefreshCurrentScreen()
     }
     const FString CombatHint=PC->bInCombat ? TEXT("전투 중") : TEXT("");
     SetText(TEXT("TXT_Hint"), CombatHint+(PC->InteractionHint.IsEmpty()?TEXT(""):(CombatHint.IsEmpty()?TEXT(""):TEXT("\n"))+PC->InteractionHint));
-    if (auto* Text = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Notice"))))
-        Text->SetText(PC->NoticeDisplayText);
     const bool HasPanel = !PC->Menu.IsEmpty() && PC->Menu != TEXT("Death") && PC->Menu != TEXT("Loading") && PC->Menu != TEXT("Create") &&
                           PC->Menu != TEXT("Prologue") && PC->Menu != TEXT("Settings") && PC->Menu != TEXT("Dialogue") && PC->Menu != TEXT("Station") && PC->Menu != TEXT("Map") && PC->Menu != TEXT("PlayerHouse");
     if (auto* Panel = GetWidgetFromName(TEXT("MenuPanel")))

@@ -21,11 +21,13 @@
 #include "Components/TextBlock.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "UI/Framework/ICText.h"
+#include "Audio/ICBGMSubsystem.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 
 namespace
 {
 const FKey FishingKeys[] = {EKeys::W, EKeys::D, EKeys::S, EKeys::A};
-const TCHAR* FishingDirections[] = {TEXT("↑  W"), TEXT("→  D"), TEXT("↓  S"), TEXT("←  A")};
 
 bool IsInCombatForGathering(const AICPlayerController& Player, const AICPlayerCharacter* Character)
 {
@@ -45,6 +47,14 @@ void UICGatheringSubsystem::Initialize(FSubsystemCollectionBase& Collection)
     // Preload once so pressing F does not synchronously load the WBP.
     ProgressWidgetClass = LoadClass<UICGatherProgressWidget>(nullptr,
         TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_GatherProgress.WBP_IC_GatherProgress_C"));
+    const FString Folder = TEXT("/Game/IsekaiClass/Audio/SampleAudio/Strategy_Game_Sound_Pack/wav/Strategy_Game/");
+    const auto LoadWorkSound = [&Folder](const TCHAR* Name)
+    {
+        return LoadObject<USoundBase>(nullptr, *(Folder + Name + TEXT(".") + Name));
+    };
+    WorkSounds.Add(EICLifeActivity::Mining, LoadWorkSound(TEXT("Ore_Harvest-002")));
+    WorkSounds.Add(EICLifeActivity::Woodcutting, LoadWorkSound(TEXT("Axe_Hit_Tree-002")));
+    WorkSounds.Add(EICLifeActivity::Gathering, LoadWorkSound(TEXT("Leaf_Break_Rip-002")));
 }
 
 void UICGatheringSubsystem::Deinitialize()
@@ -198,6 +208,12 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
     ActiveResource = Resource; Controller = Player; GatheringPawn = Player->GetPawn();
     GatheringDefinition = Resource->DefinitionID; GatheringPoint = Resource->PointKey();
     StartLocation = GatheringPawn->GetActorLocation(); StartedAt = Clock->GetClock().PlaySecond;
+    if (Resource->LifeType == EICDefinitionType::Resource)
+    {
+        ActiveWorkSound = WorkSounds.FindRef(Activity);
+        WorkSoundInterval = Activity == EICLifeActivity::Gathering ? 0. : 1.05;
+        NextWorkSoundAt = StartedAt + (WorkSoundInterval > 0. ? FMath::Min(.46, Duration * .5) : Duration);
+    }
     bAwaitingFishingLanding = FishingLanding != nullptr;
     if (DirectionsTotal > 0)
     {
@@ -208,13 +224,13 @@ bool UICGatheringSubsystem::StartAction(AICLifeActor* Resource,AICPlayerControll
     ProgressWidget = ProgressWidgetClass ? CreateWidget<UICGatherProgressWidget>(Player, ProgressWidgetClass) : nullptr;
     if (ProgressWidget)
     {
-        ProgressWidget->SetGatherProgress(bAwaitingFishingLanding
-            ? FText::FromStringTable(TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_UI.ST_IC_UI"),TEXT("FishingCasting"))
-            : Resource->GetInteractionText(), 0);
         if(Activity==EICLifeActivity::Fishing)
+        {
+            ProgressWidget->SetFishingProgress(ICText::Get(bAwaitingFishingLanding ? TEXT("FishingCasting") : TEXT("FishingWaiting")), 0.f);
             if(auto* Hint=Cast<UTextBlock>(ProgressWidget->GetWidgetFromName(TEXT("TXT_GatherCancel"))))
-                Hint->SetText(Player->IsUsingGamepad() ? NSLOCTEXT("ICFishing","PadCancel","이동 / X  낚시 취소")
-                    : NSLOCTEXT("ICFishing","KeyCancel","이동 / F / ESC  낚시 취소"));
+                Hint->SetText(ICText::Get(Player->IsUsingGamepad() ? TEXT("FishingCancelPad") : TEXT("FishingCancelKeyboard")));
+        }
+        else ProgressWidget->SetGatherProgress(Resource->GetInteractionText(), 0.f);
         ProgressWidget->SetVisibility(ESlateVisibility::HitTestInvisible);
         ProgressWidget->AddToPlayerScreen(20);
     }
@@ -234,6 +250,7 @@ void UICGatheringSubsystem::CancelGather()
     DirectionIndex = INDEX_NONE;
     bAwaitingFishingLanding = false;
     PendingFishingCatch.Reset();
+    ActiveWorkSound = nullptr;
     SelectedFishingCatch.Reset();bPerfectFishing=false;
     const bool KeepRod=ActiveResource.IsValid() && ActiveResource->LifeType==EICDefinitionType::FishingPoint;
     if(auto* Player=Cast<AICPlayerCharacter>(GatheringPawn.Get());Player&&Player->LifeActions)Player->LifeActions->EndWork(KeepRod);
@@ -295,8 +312,7 @@ void UICGatheringSubsystem::Tick(float DeltaTime)
             const float Progress=GetProgress();
             Line->SetReelProgress(Progress);
             if (ProgressWidget)
-                ProgressWidget->SetGatherProgress(FText::FromStringTable(
-                    TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_UI.ST_IC_UI"),TEXT("FishingReeling")),Progress);
+                ProgressWidget->SetFishingProgress(ICText::Get(TEXT("FishingReeling")),Progress);
             if (Progress>=1.f) CompleteFishingReel();
             return;
         }
@@ -327,22 +343,30 @@ void UICGatheringSubsystem::Tick(float DeltaTime)
                 return;
             }
             if (ProgressWidget)
-                ProgressWidget->SetGatherProgress(FText::Format(
-                    NSLOCTEXT("ICFishing","DirectionHint","{0}   {1}/{2}"),
-                    FText::FromString(FishingDirections[DirectionIndex]),
-                    FText::AsNumber(DirectionsTotal-DirectionsRemaining+1),FText::AsNumber(DirectionsTotal)),
-                    FMath::Clamp((DirectionEndsAt-Now)/DirectionSeconds,0.,1.));
+                ProgressWidget->SetFishingDirection(DirectionIndex, DirectionsTotal-DirectionsRemaining+1, DirectionsTotal,
+                    FMath::Clamp((DirectionEndsAt-Now)/DirectionSeconds,0.,1.), Controller->IsUsingGamepad());
             return;
         }
         if (ProgressWidget)
-            ProgressWidget->SetGatherProgress(NSLOCTEXT("ICFishing","WaitingBite","입질을 기다리는 중"),GetProgress());
+            ProgressWidget->SetFishingProgress(ICText::Get(TEXT("FishingWaiting")),GetProgress());
         return;
     }
     const float Progress = GetProgress();
+    if (ActiveWorkSound && WorkSoundInterval > 0. && Progress < 1.f)
+    {
+        const double Now = GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().PlaySecond;
+        if (Now >= NextWorkSoundAt)
+        {
+            if (UICBGMSubsystem::CanPlayEffects(GetWorld()))
+                UGameplayStatics::PlaySoundAtLocation(ActiveResource.Get(), ActiveWorkSound, ActiveResource->GetActorLocation(), .82f);
+            NextWorkSoundAt = Now + WorkSoundInterval;
+        }
+    }
     if (ProgressWidget)
-        ProgressWidget->SetGatherProgress(bFishing
-            ? NSLOCTEXT("ICFishing","WaitingBite","입질을 기다리는 중")
-            : ActiveResource->GetInteractionText(), Progress);
+    {
+        if (bFishing) ProgressWidget->SetFishingProgress(ICText::Get(TEXT("FishingWaiting")), Progress);
+        else ProgressWidget->SetGatherProgress(ActiveResource->GetInteractionText(), Progress);
+    }
     if (Progress < 1) return;
     if (bFishing) BeginFishingReel();
     else FinishActiveAction();
@@ -388,9 +412,16 @@ void UICGatheringSubsystem::CompleteFishingReel()
 void UICGatheringSubsystem::FinishActiveAction()
 {
     auto* Resource = ActiveResource.Get(); auto* Player = Controller.Get();const FName Crop=PendingCrop;
+    auto* CompletionSound = WorkSoundInterval == 0. ? ActiveWorkSound.Get() : nullptr;
     CancelGather(); // Clear first: completion events cannot commit the same action twice.
+    if (!Resource || !Player) return;
     FText Failure;
-    if (Resource && Player && !Resource->CompletePlayerAction(Player,Crop,Failure) && !Failure.IsEmpty())
+    if (Resource->CompletePlayerAction(Player, Crop, Failure))
+    {
+        if (CompletionSound && UICBGMSubsystem::CanPlayEffects(GetWorld()))
+            UGameplayStatics::PlaySoundAtLocation(Resource, CompletionSound, Resource->GetActorLocation(), .8f);
+    }
+    else if (!Failure.IsEmpty())
     {
         if (Failure.EqualTo(ICText::Get(TEXT("AtlasLifeNeedSP"))) || Failure.EqualTo(ICText::Get(TEXT("AtlasFishingNeedSP"))))
             Player->ShowHungerBubble();
@@ -407,9 +438,10 @@ void UICGatheringSubsystem::NextFishingDirection(double Now)
 bool UICGatheringSubsystem::HandleFishingKey(const FKey& Key,bool Pressed)
 {
     if (!IsGathering() || DirectionsTotal <= 0) return false;
+    const FKey DirectionsOnPad[] = {EKeys::Gamepad_DPad_Up,EKeys::Gamepad_DPad_Right,EKeys::Gamepad_DPad_Down,EKeys::Gamepad_DPad_Left};
     for (int32 Index=0;Index<UE_ARRAY_COUNT(FishingKeys);++Index)
     {
-        if (Key != FishingKeys[Index]) continue;
+        if (Key != FishingKeys[Index] && Key != DirectionsOnPad[Index]) continue;
         if (Pressed && DirectionIndex != INDEX_NONE)
         {
             if (DirectionIndex != Index)

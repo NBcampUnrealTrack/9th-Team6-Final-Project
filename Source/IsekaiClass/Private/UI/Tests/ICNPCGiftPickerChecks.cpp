@@ -154,13 +154,15 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
     Send(Picker);
     TestEqual(TEXT("Enter gives exactly one selected item"),Pawn->Inventory->CountItem(TEXT("ITM_R01_PLANT_01")),1);
     TestEqual(TEXT("Choosing another item never sends the preferred item"),Pawn->Inventory->CountItem(TEXT("ITM_NEW_R04_G05")),2);
-    TestEqual(TEXT("Neutral item follows the NPC DT affinity value"),State->GetSnapshot(TEXT("NPC_R01_002")).Affinity,0);
+    const int32 OrdinaryDelta = State->GetSnapshot(TEXT("NPC_R01_002")).Affinity;
+    TestTrue(TEXT("An ordinary gift can add between zero and ten affinity"), OrdinaryDelta >= 0 && OrdinaryDelta <= 10);
     auto* Receipt = Cast<UICItemConfirmWidget>(Picker->GetWidgetFromName(TEXT("GiftReceipt")));
     if (!TestNotNull(TEXT("The result is a separate widget"),Receipt)) return false;
     TestTrue(TEXT("The receipt remains visible until acknowledged"),Receipt->IsVisible());
     const FString NeutralResult = ModalText(Receipt,TEXT("TXT_Message"));
-    TestTrue(TEXT("The receipt shows the gifted item and zero affinity change"),
-        NeutralResult.Contains(TEXT("들꽃 줄기 × 1")) && NeutralResult.Contains(TEXT("호감도 0")));
+    const FString OrdinaryGain = OrdinaryDelta > 0 ? FString::Printf(TEXT("+%d"), OrdinaryDelta) : TEXT("0");
+    TestTrue(TEXT("The receipt shows the gifted item and rolled affinity"),
+        NeutralResult.Contains(TEXT("들꽃 줄기 × 1")) && NeutralResult.Contains(TEXT("호감도 ") + OrdinaryGain));
     Key(Picker,EKeys::Enter,true);
     TestTrue(TEXT("Holding the gift key keeps the receipt open"),Receipt->IsVisible());
     Key(Picker,EKeys::Enter);
@@ -171,7 +173,7 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
     TestEqual(TEXT("ESC consumes nothing"),Pawn->Inventory->CountItem(TEXT("ITM_NEW_R04_G05")),2);
     Picker=Open();Send(Picker);
     TestEqual(TEXT("Preferred gift consumes one selected item"),Pawn->Inventory->CountItem(TEXT("ITM_NEW_R04_G05")),1);
-    TestEqual(TEXT("Preferred gift applies actual DT affinity"),State->GetSnapshot(TEXT("NPC_R01_002")).Affinity,20);
+    TestEqual(TEXT("Preferred gift applies actual DT affinity"),State->GetSnapshot(TEXT("NPC_R01_002")).Affinity,OrdinaryDelta + 20);
     Receipt = CastChecked<UICItemConfirmWidget>(Picker->GetWidgetFromName(TEXT("GiftReceipt")));
     TestTrue(TEXT("Receipt reports the actual positive change"),ModalText(Receipt,TEXT("TXT_Message")).Contains(TEXT("호감도 +20")));
     if (!CaptureFolder.IsEmpty())
@@ -183,6 +185,8 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
     TestFalse(TEXT("Locking the pending item invalidates its confirmation"),Picker->bConfirming);
     TestEqual(TEXT("Inventory changes remove a locked selection"),Picker->GetSelectedItemID(),FName(TEXT("ITM_R01_PLANT_01")));
     Send(Picker);TestEqual(TEXT("The last selected item is consumed"),Pawn->Inventory->CountItem(TEXT("ITM_R01_PLANT_01")),0);
+    const int32 AffinityAfterGifts = State->GetSnapshot(TEXT("NPC_R01_002")).Affinity;
+    TestTrue(TEXT("A second ordinary gift is independently in range"), AffinityAfterGifts >= OrdinaryDelta + 20 && AffinityAfterGifts <= OrdinaryDelta + 30);
     Key(Picker,EKeys::Enter);
     Picker=Open();List=CastChecked<UGridPanel>(Picker->GetWidgetFromName(TEXT("GiftGrid")));
     TestEqual(TEXT("Empty inventory retains its slot layout"),List->GetChildrenCount(),10);
@@ -193,7 +197,7 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
     Key(Picker,EKeys::Enter);
     TestFalse(TEXT("Locked gifts are rechecked at transaction time"),NPC->TryGiveGift(PC,TEXT("ITM_NEW_R04_G05")));
     TestFalse(TEXT("No implicit gift is chosen without an item ID"),NPC->TryGiveGift(PC,NAME_None));
-    TestEqual(TEXT("Failed gifts preserve affinity"),State->GetSnapshot(TEXT("NPC_R01_002")).Affinity,20);
+    TestEqual(TEXT("Failed gifts preserve affinity"),State->GetSnapshot(TEXT("NPC_R01_002")).Affinity,AffinityAfterGifts);
     Pawn->Inventory->ToggleLock(PreferredIndex);State->SetAffinity(TEXT("NPC_R01_002"),300);
     TestTrue(TEXT("NPC joins party for companion gifting"),State->SetPartySlot(TEXT("NPC_R01_002"),0));
     Picker=Open();Send(Picker);

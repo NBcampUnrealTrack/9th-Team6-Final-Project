@@ -121,7 +121,7 @@ def main():
     save("StringTables/ST_IC_Dialogue.csv",dlg_fields,dlg_texts)
 
     f,r=load("NPC/DT_IC_GiftPreference.csv")
-    upsert(r,definition(f,"GIFT_R01_COMMON",PreferredAffinityDelta=20,NeutralAffinityDelta=0,DislikedAffinityDelta=0,Items='((ItemID="ITM_R01_FOOD_15",Preference=Preferred))'))
+    upsert(r,definition(f,"GIFT_R01_COMMON",PreferredAffinityDelta=20,OtherGiftAffinityMin=0,OtherGiftAffinityMax=10,Items='((ItemID="ITM_R01_FOOD_15",Preference=Preferred))'))
     save("NPC/DT_IC_GiftPreference.csv",f,r);register("GIFT_R01_COMMON","GiftPreference","NPC/DT_IC_GiftPreference")
     # Life item rows are maintained by the life DT workflow; preserve their tuning.
 

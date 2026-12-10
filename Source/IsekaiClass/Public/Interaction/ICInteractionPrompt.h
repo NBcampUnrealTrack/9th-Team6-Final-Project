@@ -10,6 +10,8 @@ struct FICInteractionPrompt
     FText Label;
     bool bAllowsInput = true;
     bool bSelected = false;
+    FText KeyOverride;
+    bool bCompact = false;
 };
 
 namespace ICInteractionPrompt

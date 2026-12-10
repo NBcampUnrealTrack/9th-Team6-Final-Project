@@ -600,7 +600,10 @@ void AICPlayerController::SaveFinished(int32 Slot,bool bSuccess,const FString& M
 
         UpdateScreens();
     }
-    RefreshSaveSlots();ShowLocalized(ICText::FormatText(Slot==0?TEXT("Save_AutoResult"):TEXT("Save_ManualResult"),Slot,GetSaves()?GetSaves()->GetLastMessageText():FText::FromString(Message)));
+    RefreshSaveSlots();
+    if (Slot==0 && bSuccess) ShowLocalized(ICText::Get(TEXT("Save_AutoComplete")));
+    else ShowLocalized(ICText::FormatText(Slot==0?TEXT("Save_AutoResult"):TEXT("Save_ManualResult"),Slot,
+        GetSaves()?GetSaves()->GetLastMessageText():FText::FromString(Message)));
     FinishSessionSave(Slot,bSuccess);
 }
 

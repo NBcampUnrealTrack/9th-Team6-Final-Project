@@ -401,6 +401,7 @@ bool UICWorldStateSubsystem::CommitGameplayTransaction(const FICWorldState& Cand
     for(FName ID:CharacterIDs)OnCharacterChanged.Broadcast(ID);
     OnInventoryChanged.Broadcast();OnPlayerGoldChanged.Broadcast();OnDropsChanged.Broadcast();
     if(MonsterReward&&(ReceivedGold>0||!ReceivedItems.IsEmpty()||ReceivedEssence>0))OnMonsterRewardReceived.Broadcast(ReceivedGold,ReceivedItems,RewardMonsterID,ReceivedEssence);
+    if(!MonsterReward && ReceivedGold>0)OnGoldReceived.Broadcast(ReceivedGold);
     return true;
 }
 

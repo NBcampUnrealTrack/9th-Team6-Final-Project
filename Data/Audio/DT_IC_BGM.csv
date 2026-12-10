@@ -1,9 +1,26 @@
 ﻿---,DisplayName,Music,Volume,FadeInSeconds,FadeOutSeconds,bLoop
-BGM_Village,"NSLOCTEXT(""DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]"", ""BGM_Village_DisplayName"", ""마을"")","/Game/IsekaiClass/Audio/SampleAudio/OrchestralLoops/Merchant.Merchant","0.600000","1.500000","1.500000","True"
+BGM_Village,"NSLOCTEXT(""DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]"", ""BGM_Village_DisplayName"", ""마을"")","/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Place_Lake_Loop.Place_Lake_Loop","0.600000","1.500000","1.500000","True"
 BGM_Outside,"NSLOCTEXT(""DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]"", ""BGM_Outside_DisplayName"", ""마을 밖"")","/Game/IsekaiClass/Audio/SampleAudio/OrchestralLoops/Flying_Through_Mountains.Flying_Through_Mountains","0.600000","1.500000","1.500000","True"
 BGM_Area_01,"NSLOCTEXT(""DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]"", ""BGM_Area_01_DisplayName"", ""다른 구역 1"")","/Game/IsekaiClass/Audio/SampleAudio/OrchestralLoops/Ocean_Waves.Ocean_Waves","0.600000","1.500000","1.500000","True"
 BGM_Area_02,"NSLOCTEXT(""DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]"", ""BGM_Area_02_DisplayName"", ""다른 구역 2"")","/Game/IsekaiClass/Audio/SampleAudio/OrchestralLoops/Inner_Dreams.Inner_Dreams","0.600000","1.500000","1.500000","True"
-BGM_Combat,"NSLOCTEXT(""DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]"", ""BGM_Combat_DisplayName"", ""전투 중"")","/Game/IsekaiClass/Audio/SampleAudio/OrchestralLoops/Enemy_Scrolls.Enemy_Scrolls","0.600000","1.500000","1.500000","True"
+BGM_Combat,"NSLOCTEXT(""DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]"", ""BGM_Combat_DisplayName"", ""전투 중"")","/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Theme_Battle_01_Loop.Theme_Battle_01_Loop","0.520000","0.850000","1.500000","True"
 BGM_MainMenu,"NSLOCTEXT(""DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]"", ""BGM_MainMenu_DisplayName"", ""메인 메뉴"")","/Game/IsekaiClass/Audio/SampleAudio/OrchestralLoops/Ocean_Waves.Ocean_Waves","0.600000","1.200000","1.200000","True"
 BGM_CharacterCreate,"NSLOCTEXT(""DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]"", ""BGM_CharacterCreate_DisplayName"", ""캐릭터 생성"")","/Game/IsekaiClass/Audio/SampleAudio/OrchestralLoops/Merchant.Merchant","0.600000","1.200000","1.200000","True"
 BGM_Prologue,"NSLOCTEXT(""DT_IC_BGM [0251DE0EAF4015F4ADBF84F6DFCE734A]"", ""BGM_Prologue_DisplayName"", ""프롤로그"")","/Game/IsekaiClass/Audio/SampleAudio/OrchestralLoops/Inner_Dreams.Inner_Dreams","0.600000","1.200000","1.200000","True"
+BGM_R01,R01,/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Place_Lake_Loop.Place_Lake_Loop,0.520000,1.500000,1.500000,True
+BGM_R02,R02,/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Atmosphere_Somber_Loop.Atmosphere_Somber_Loop,0.520000,1.500000,1.500000,True
+BGM_R03,R03,/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Place_Overworld_Loop.Place_Overworld_Loop,0.520000,1.500000,1.500000,True
+BGM_R04,R04,/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Place_Village_Loop.Place_Village_Loop,0.520000,1.500000,1.500000,True
+BGM_R05,R05,/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Place_Royal_Loop.Place_Royal_Loop,0.520000,1.500000,1.500000,True
+BGM_R06,R06,/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Atmosphere_Gloomy_Loop.Atmosphere_Gloomy_Loop,0.520000,1.500000,1.500000,True
+BGM_R07,R07,/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Atmosphere_Forest_Loop.Atmosphere_Forest_Loop,0.520000,1.500000,1.500000,True
+BGM_R08,R08,/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Place_Safe_Haven_Loop.Place_Safe_Haven_Loop,0.520000,1.500000,1.500000,True
+BGM_R09,R09,/Game/IsekaiClass/Audio/SampleAudio/OrchestralLoops/Ocean_Waves.Ocean_Waves,0.520000,1.500000,1.500000,True
+BGM_R10,R10,/Game/IsekaiClass/Audio/SampleAudio/OrchestralLoops/Flying_Through_Mountains.Flying_Through_Mountains,0.520000,1.500000,1.500000,True
+BGM_R11,R11,/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Atmosphere_Exploration_Loop.Atmosphere_Exploration_Loop,0.520000,1.500000,1.500000,True
+BGM_R12,R12,/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Place_Tribal_Loop.Place_Tribal_Loop,0.520000,1.500000,1.500000,True
+BGM_R13,R13,/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Place_Home_Loop.Place_Home_Loop,0.520000,1.500000,1.500000,True
+BGM_R14,R14,/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Place_Ethnic_Loop.Place_Ethnic_Loop,0.520000,1.500000,1.500000,True
+BGM_R15,R15,/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Atmosphere_Ethereal_Loop.Atmosphere_Ethereal_Loop,0.520000,1.500000,1.500000,True
+BGM_R16,R16,/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Place_Unexplored_Area_Loop.Place_Unexplored_Area_Loop,0.520000,1.500000,1.500000,True
+BGM_R17,R17,/Game/IsekaiClass/Audio/SampleAudio/Music_For_Your_RPG/WAV/Atmosphere_Percussive_Tension_Loop.Atmosphere_Percussive_Tension_Loop,0.520000,1.500000,1.500000,True

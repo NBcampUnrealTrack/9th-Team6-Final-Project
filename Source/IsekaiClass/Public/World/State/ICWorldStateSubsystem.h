@@ -10,6 +10,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FICStateChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FICCombatDamageReceived, AActor*, Victim, float, Amount);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FICMonsterRewardReceived, int32, Gold, const TArray<FICItemAmount>&, Items, FName, MonsterID, int32, Essence);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FICItemsReceived, const TArray<FICItemAmount>&, Items);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FICGoldReceived, int32, Amount);
 
 UCLASS()
 class ISEKAICLASS_API UICWorldStateSubsystem : public UGameInstanceSubsystem
@@ -24,6 +25,7 @@ public:
     UPROPERTY(BlueprintAssignable) FICCombatDamageReceived OnCombatDamageReceived;
     UPROPERTY(BlueprintAssignable) FICMonsterRewardReceived OnMonsterRewardReceived;
     UPROPERTY(BlueprintAssignable) FICItemsReceived OnItemsReceived;
+    UPROPERTY(BlueprintAssignable) FICGoldReceived OnGoldReceived;
 
     static FName PlayerId() { IC_TRACE_FUNCTION(); return TEXT("CHR_PLAYER"); }
     static bool IsCharacterIdValid(FName ID);

@@ -2,6 +2,7 @@
 #include "Life/Crafting/ICGrowthDesk.h"
 #include "UI/Framework/ICText.h"
 #include "UI/Framework/ICFrontendLayout.h"
+#include "UI/Framework/ICUITheme.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "UI/Codex/ICCodexMenuWidget.h"
 #include "Codex/ICCodexSubsystem.h"
@@ -19,11 +20,14 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/SizeBox.h"
+#include "Components/ScaleBox.h"
 #include "Components/ScrollBox.h"
+#include "Components/ScrollBoxSlot.h"
+#include "Components/Spacer.h"
 #include "Components/WidgetSwitcher.h"
 #include "Components/TextBlock.h"
-#include "Components/Image.h"
 #include "Components/ButtonSlot.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
@@ -31,61 +35,133 @@
 
 namespace ICGrowthDeskLayout
 {
-UTextBlock* Label(UWidgetTree* T,FName Name,FText Text,int32 Size=20)
+const FLinearColor DeskInk = FLinearColor::FromSRGBColor(FColor(49,39,77));
+const FLinearColor DeskMutedInk = FLinearColor::FromSRGBColor(FColor(90,67,122));
+
+UTextBlock* Label(UWidgetTree* T,FName Name,FText Text,int32 Size=20,bool bBold=false)
 {
-    auto* W=T->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),Name);W->SetText(Text);W->SetFont(ICFrontendLayout::Font(Size));
-    W->SetAutoWrapText(true);W->SetColorAndOpacity(FLinearColor(.92f,.91f,.84f));return W;
+    auto* W=T->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),Name);
+    W->SetText(Text);W->SetFont(ICFrontendLayout::StoryFont(Size,bBold));
+    W->SetAutoWrapText(true);W->SetColorAndOpacity(DeskInk);W->SetVisibility(ESlateVisibility::HitTestInvisible);return W;
 }
 void DeskAdd(UVerticalBox* B,UWidget* W,float Margin=16){B->AddChildToVerticalBox(W)->SetPadding(FMargin(0,0,0,Margin));}
-UButton* Button(UWidgetTree* T,FName Name,FText Text)
+UButton* DeskButton(UWidgetTree* T,FName Name,FText Text,bool bPrimary=false)
 {
     auto* B=T->ConstructWidget<UButton>(UButton::StaticClass(),Name);
-    Cast<UButtonSlot>(B->SetContent(Label(T,NAME_None,Text)))->SetPadding(FMargin(18,12));
-    B->SetBackgroundColor(FLinearColor(.16f,.29f,.28f));return B;
+    ICUITheme::PaintWatercolorButton(*B,bPrimary);
+    auto* Caption=Label(T,NAME_None,Text,20,true);
+    Caption->SetJustification(ETextJustify::Center);
+    auto* Slot=CastChecked<UButtonSlot>(B->SetContent(Caption));
+    Slot->SetHorizontalAlignment(HAlign_Fill);
+    Slot->SetPadding(FMargin(26,9));
+    return B;
 }
 void Text(UUserWidget* UI,FName Name,FText Value){if(auto* T=Cast<UTextBlock>(UI->GetWidgetFromName(Name)))T->SetText(Value);}
+
+void PaintPortrait(UICCodexCellWidget& Card, bool bSelected)
+{
+    auto* Button = CastChecked<UButton>(Card.GetWidgetFromName(TEXT("BTN_Cell")));
+    auto Style = Button->GetStyle();
+    const FLinearColor Edge = FLinearColor::FromSRGBColor(FColor(184,163,201));
+    const FLinearColor SelectedEdge = FLinearColor::FromSRGBColor(FColor(175,133,74));
+    const FLinearColor SelectedFill = FLinearColor::FromSRGBColor(FColor(218,203,238));
+    Style.Normal = FSlateRoundedBoxBrush(bSelected ? SelectedFill : FLinearColor(.99f,.94f,.91f), 14.f,
+        bSelected ? SelectedEdge : Edge, bSelected ? 2.f : 1.f);
+    Style.Hovered = FSlateRoundedBoxBrush(FLinearColor(.84f,.73f,.94f),14.f,SelectedEdge,2.f);
+    Style.Pressed = FSlateRoundedBoxBrush(FLinearColor(.72f,.60f,.87f),14.f,SelectedEdge,2.f);
+    Style.Disabled = FSlateRoundedBoxBrush(FLinearColor(.68f,.63f,.70f),14.f,Edge,1.f);
+    Button->SetStyle(Style);
+    auto* Caption = CastChecked<UTextBlock>(Card.GetWidgetFromName(TEXT("TXT_Name")));
+    Caption->SetFont(ICFrontendLayout::StoryFont(19,true));
+    Caption->SetColorAndOpacity(DeskInk);
+    Caption->SetJustification(ETextJustify::Center);
+}
 }
 
 void UICGrowthBookChoice::Choose(){if(auto* UI=DeskUI.Get())UI->SelectBook(BookID);}
+void UICGrowthBookChoice::NativeOnInitialized()
+{
+    Super::NativeOnInitialized();
+    // The desk handles arrow keys. Mouse focus must not override the selected book brush.
+    SetIsFocusable(false);
+}
 void UICGrowthBookChoice::BuildLayout(UWidgetTree* T)
 {
-    auto* B=T->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("BTN_Select"));T->RootWidget=B;
-    auto* L=ICGrowthDeskLayout::Label(T,TEXT("TXT_Label"),FText::GetEmpty(),20);
-    Cast<UButtonSlot>(B->SetContent(L))->SetPadding(FMargin(16,16));B->SetBackgroundColor(FLinearColor(.12f,.2f,.21f));
+    auto* B=T->ConstructWidget<UICGrowthBookButton>(UICGrowthBookButton::StaticClass(),TEXT("BTN_Select"));T->RootWidget=B;
+    auto* L=ICGrowthDeskLayout::Label(T,TEXT("TXT_Label"),FText::GetEmpty(),20,true);
+    auto* Normal = LoadObject<UTexture2D>(nullptr,TEXT(
+        "/Game/IsekaiClass/UI/Textures/Watercolor/Growth/T_IC_GrowthBookWash.T_IC_GrowthBookWash"));
+    auto* Selected = LoadObject<UTexture2D>(nullptr,TEXT(
+        "/Game/IsekaiClass/UI/Textures/Watercolor/Growth/T_IC_GrowthBookWashSelected.T_IC_GrowthBookWashSelected"));
+    auto Style = B->GetStyle();
+    Style.Normal = FSlateBrush();
+    Style.Normal.SetResourceObject(Normal);
+    Style.Normal.DrawAs = ESlateBrushDrawType::Image;
+    Style.Normal.ImageSize = FVector2D(400., 70.);
+    Style.Normal.SetUVRegion(FBox2f(FVector2f(0.f,.15f), FVector2f(1.f,.84f)));
+    Style.Hovered = Style.Normal;
+    Style.Hovered.SetResourceObject(Selected);
+    Style.Pressed = Style.Hovered;
+    Style.Pressed.TintColor = FLinearColor(.88f,.81f,.96f);
+    Style.Disabled = Style.Normal;
+    Style.Disabled.TintColor = FLinearColor(1.f,1.f,1.f,.48f);
+    B->SetStyle(Style);
+    auto* Slot=CastChecked<UButtonSlot>(B->SetContent(L));
+    Slot->SetPadding(FMargin(20,15));
+    Slot->SetHorizontalAlignment(HAlign_Fill);
 }
 UICGrowthDeskWidget::UICGrowthDeskWidget(const FObjectInitializer& I):Super(I){SetIsFocusable(true);}
 void UICGrowthDeskWidget::BuildLayout(UWidgetTree* T)
 {
     using namespace ICGrowthDeskLayout;
     auto* Root=T->ConstructWidget<UOverlay>();T->RootWidget=Root;
-    auto* Shade=T->ConstructWidget<UBorder>();Shade->SetBrushColor(FLinearColor(0,0,0,.72f));
+    auto* Shade=T->ConstructWidget<UBorder>();Shade->SetBrushColor(FLinearColor(.034f,.019f,.061f,.56f));
     auto* SS=Root->AddChildToOverlay(Shade);SS->SetHorizontalAlignment(HAlign_Fill);SS->SetVerticalAlignment(VAlign_Fill);
-    auto* Size=T->ConstructWidget<USizeBox>();Size->SetWidthOverride(960);Size->SetHeightOverride(680);
-    auto* Slot=Root->AddChildToOverlay(Size);Slot->SetHorizontalAlignment(HAlign_Center);Slot->SetVerticalAlignment(VAlign_Center);
-    auto* Frame=T->ConstructWidget<UBorder>();Frame->SetPadding(FMargin(32));Frame->SetBrushColor(FLinearColor(.04f,.065f,.065f,.99f));Size->SetContent(Frame);
+    auto* Fit=T->ConstructWidget<UScaleBox>();Fit->SetStretch(EStretch::ScaleToFit);Fit->SetStretchDirection(EStretchDirection::DownOnly);
+    auto* Slot=Root->AddChildToOverlay(Fit);Slot->SetHorizontalAlignment(HAlign_Fill);Slot->SetVerticalAlignment(VAlign_Fill);
+    Slot->SetPadding(FMargin(30));
+    auto* Size=T->ConstructWidget<USizeBox>();Size->SetWidthOverride(1016);Size->SetHeightOverride(660);Fit->SetContent(Size);
+    auto* Frame=T->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("GrowthDeskPaper"));
+    Frame->SetPadding(FMargin(72,54,68,54));Size->SetContent(Frame);
+    Frame->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,TEXT(
+        "/Game/IsekaiClass/UI/Textures/Watercolor/Party/T_IC_PartyMenuSheet.T_IC_PartyMenuSheet")));
     auto* Body=T->ConstructWidget<UVerticalBox>();Frame->SetContent(Body);
-    DeskAdd(Body,Label(T,TEXT("TXT_DeskTitle"),ICText::Get(TEXT("GrowthDesk_Title")),30),10);
-    DeskAdd(Body,Label(T,TEXT("TXT_DeskStep"),ICText::Get(TEXT("GrowthDesk_SelectTarget")),20),22);
+    DeskAdd(Body,Label(T,TEXT("TXT_DeskTitle"),ICText::Get(TEXT("GrowthDesk_Title")),35,true),9);
+    auto* Step=Label(T,TEXT("TXT_DeskStep"),ICText::Get(TEXT("GrowthDesk_SelectTarget")),22,true);
+    Step->SetColorAndOpacity(DeskMutedInk);DeskAdd(Body,Step,19);
     auto* Pages=T->ConstructWidget<UWidgetSwitcher>(UWidgetSwitcher::StaticClass(),TEXT("DeskPages"));
     Body->AddChildToVerticalBox(Pages)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     auto* TargetPage=T->ConstructWidget<UVerticalBox>();Pages->AddChild(TargetPage);
     DeskAdd(TargetPage,Label(T,NAME_None,ICText::Get(TEXT("GrowthDesk_TargetHelp"))),26);
-    DeskAdd(TargetPage,T->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("DeskMembers")));
+    TargetPage->AddChildToVerticalBox(T->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("DeskMembers")))
+        ->SetHorizontalAlignment(HAlign_Left);
     auto* BooksPage=T->ConstructWidget<UVerticalBox>();Pages->AddChild(BooksPage);
     auto* Columns=T->ConstructWidget<UHorizontalBox>();BooksPage->AddChildToVerticalBox(Columns)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    auto* Scroll=T->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("DeskBooks"));Scroll->SetAlwaysShowScrollbar(true);
+    auto* Scroll=T->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("DeskBooks"));
     auto* BookSlot=Columns->AddChildToHorizontalBox(Scroll);BookSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));BookSlot->SetPadding(FMargin(0,0,24,12));
-    auto* Detail=T->ConstructWidget<UVerticalBox>();Columns->AddChildToHorizontalBox(Detail)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    auto* IconSize=T->ConstructWidget<USizeBox>();IconSize->SetWidthOverride(96);IconSize->SetHeightOverride(96);
-    auto* Icon=T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_GrowthBook"));IconSize->SetContent(Icon);DeskAdd(Detail,IconSize,20);
-    DeskAdd(Detail,Label(T,TEXT("TXT_DeskBook"),ICText::Get(TEXT("GrowthDesk_SelectBook")),24));
-    DeskAdd(Detail,Label(T,TEXT("TXT_DeskPreview"),ICText::Get(TEXT("GrowthDesk_PreviewHelp")),22));
-    DeskAdd(Detail,Label(T,TEXT("TXT_DeskRule"),ICText::Get(TEXT("GrowthDesk_OneBook")),17));
-    DeskAdd(Detail,Button(T,TEXT("BTN_ApplyBook"),ICText::Get(TEXT("GrowthDesk_Apply"))));
-    DeskAdd(BooksPage,Button(T,TEXT("BTN_DeskBack"),ICText::Get(TEXT("GrowthDesk_ChangeTarget"))),8);
-    DeskAdd(Body,Label(T,TEXT("TXT_DeskNotice"),FText::GetEmpty(),18),8);
-    DeskAdd(Body,Label(T,NAME_None,ICText::Get(TEXT("GrowthDesk_Keys")),15),8);
-    DeskAdd(Body,Button(T,TEXT("BTN_CloseDesk"),ICText::Get(TEXT("GrowthDesk_Close"))),0);
+    auto* DetailPaper=T->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("GrowthBookPreview"));
+    DetailPaper->SetPadding(FMargin(23,17));
+    DetailPaper->SetBrush(FSlateRoundedBoxBrush(FLinearColor(.98f,.93f,.98f,.91f),14.f,FLinearColor(.60f,.50f,.71f),1.f));
+    auto* PreviewSlot = Columns->AddChildToHorizontalBox(DetailPaper);
+    PreviewSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    PreviewSlot->SetVerticalAlignment(VAlign_Top);
+    auto* Detail=T->ConstructWidget<UVerticalBox>();DetailPaper->SetContent(Detail);
+    DeskAdd(Detail,Label(T,TEXT("TXT_DeskBook"),ICText::Get(TEXT("GrowthDesk_SelectBook")),23,true),15);
+    DeskAdd(Detail,Label(T,TEXT("TXT_DeskPreview"),ICText::Get(TEXT("GrowthDesk_PreviewHelp")),20),0);
+    auto* Notice=Label(T,TEXT("TXT_DeskNotice"),FText::GetEmpty(),18,true);
+    Notice->SetColorAndOpacity(DeskMutedInk);
+    Notice->SetVisibility(ESlateVisibility::Collapsed);
+    DeskAdd(Body,Notice,6);
+    auto* Footer=T->ConstructWidget<UHorizontalBox>();
+    DeskAdd(Body,Footer,0);
+    auto* Back=DeskButton(T,TEXT("BTN_DeskBack"),ICText::Get(TEXT("GrowthDesk_ChangeTarget")));
+    auto* Apply=DeskButton(T,TEXT("BTN_ApplyBook"),ICText::Get(TEXT("GrowthDesk_Apply")),true);
+    Back->SetVisibility(ESlateVisibility::Collapsed);
+    Footer->AddChildToHorizontalBox(Back);
+    Footer->AddChildToHorizontalBox(T->ConstructWidget<USpacer>())->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    Apply->SetVisibility(ESlateVisibility::Collapsed);
+    Footer->AddChildToHorizontalBox(Apply)->SetPadding(FMargin(0,0,12,0));
+    Footer->AddChildToHorizontalBox(DeskButton(T,TEXT("BTN_CloseDesk"),ICText::Get(TEXT("GrowthDesk_Close"))));
 }
 void UICGrowthDeskWidget::NativeConstruct()
 {
@@ -93,7 +169,6 @@ void UICGrowthDeskWidget::NativeConstruct()
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_CloseDesk"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::CloseDesk);
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_DeskBack"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::BackToTargets);
     if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_ApplyBook"))))B->OnClicked.AddUniqueDynamic(this,&ThisClass::ApplySelectedBook);
-    if(auto* I=Cast<UImage>(GetWidgetFromName(TEXT("IMG_GrowthBook"))))I->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/SampleUI/FantasyIconPack/Textures/Scroll_Level_Up.Scroll_Level_Up")));
 }
 bool UICGrowthDeskWidget::OpenDesk(AICGrowthDesk* Desk)
 {
@@ -104,7 +179,12 @@ bool UICGrowthDeskWidget::OpenDesk(AICGrowthDesk* Desk)
     UI->SetMenuContext(PC,this,false);BackToTargets();SetKeyboardFocus();return true;
 }
 bool UICGrowthDeskWidget::IsOpenFor(const AICGrowthDesk* Desk) const{return bOpen&&WorkDesk==Desk;}
-void UICGrowthDeskWidget::SetNotice(FText Value){ICGrowthDeskLayout::Text(this,TEXT("TXT_DeskNotice"),Value);}
+void UICGrowthDeskWidget::SetNotice(FText Value)
+{
+    auto* Notice = CastChecked<UTextBlock>(GetWidgetFromName(TEXT("TXT_DeskNotice")));
+    Notice->SetVisibility(Value.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+    Notice->SetText(Value);
+}
 void UICGrowthDeskWidget::BackToTargets()
 {
     SelectedTarget=SelectedBook=NAME_None;SetNotice(FText::GetEmpty());
@@ -116,11 +196,14 @@ void UICGrowthDeskWidget::BackToTargets()
     for(int32 I=0;I<Members.Num();++I)
     {
         auto* Card=CreateWidget<UICCodexCellWidget>(PC,Type);Card->OnPicked.AddUniqueDynamic(this,&ThisClass::PickTarget);
-        Card->Present(I,C->CharacterName(Members[I]),FText::GetEmpty(),C->CharacterPortrait(Members[I]),false,I==TargetIndex,180,220);
+        Card->Present(I,C->CharacterName(Members[I]),FText::GetEmpty(),C->CharacterPortrait(Members[I]),false,I==TargetIndex,176,218);
+        ICGrowthDeskLayout::PaintPortrait(*Card,I==TargetIndex);
         Card->SetIsEnabled(AICGrowthDesk::IsEligibleTarget(PC->GetWorldState()->GetSnapshot(Members[I])));
         List->AddChildToHorizontalBox(Card)->SetPadding(FMargin(8));
     }
     Cast<UWidgetSwitcher>(GetWidgetFromName(TEXT("DeskPages")))->SetActiveWidgetIndex(0);
+    GetWidgetFromName(TEXT("BTN_DeskBack"))->SetVisibility(ESlateVisibility::Collapsed);
+    GetWidgetFromName(TEXT("BTN_ApplyBook"))->SetVisibility(ESlateVisibility::Collapsed);
     ICGrowthDeskLayout::Text(this,TEXT("TXT_DeskStep"),ICText::Get(TEXT("GrowthDesk_SelectTarget")));
 }
 void UICGrowthDeskWidget::PickTarget(int32 Index)
@@ -129,6 +212,8 @@ void UICGrowthDeskWidget::PickTarget(int32 Index)
     if(!PC||!Members.IsValidIndex(Index)||!AICGrowthDesk::IsEligibleTarget(PC->GetWorldState()->GetSnapshot(Members[Index])))return;
     SelectedTarget=Members[Index];TargetIndex=Index;SelectedBook=NAME_None;SetNotice(FText::GetEmpty());
     Cast<UWidgetSwitcher>(GetWidgetFromName(TEXT("DeskPages")))->SetActiveWidgetIndex(1);
+    GetWidgetFromName(TEXT("BTN_DeskBack"))->SetVisibility(ESlateVisibility::Visible);
+    GetWidgetFromName(TEXT("BTN_ApplyBook"))->SetVisibility(ESlateVisibility::Visible);
     ICGrowthDeskLayout::Text(this,TEXT("TXT_DeskStep"),FText::Format(ICText::Get(TEXT("GrowthDesk_TargetChosen")),GetGameInstance()->GetSubsystem<UICCodexSubsystem>()->CharacterName(SelectedTarget)));
     RefreshBooks();RefreshPreview();SetKeyboardFocus();
 }
@@ -143,7 +228,9 @@ void UICGrowthDeskWidget::RefreshBooks()
     {
         auto* Choice=CreateWidget<UICGrowthBookChoice>(PC,Type);Choice->BookID=ID;Choice->DeskUI=this;
         Choice->SetCaption(FText::Format(ICText::Get(TEXT("GrowthDesk_BookCount")),AICGrowthDesk::BookName(*Inv->Find(ID)),FText::AsNumber(Inv->CountItem(ID))));
-        Choice->OnClicked.AddDynamic(Choice,&UICGrowthBookChoice::Choose);Choice->SetSelected(ID==SelectedBook);List->AddChild(Choice);
+        Choice->OnClicked.AddDynamic(Choice,&UICGrowthBookChoice::Choose);
+        Choice->SetSelected(ID==SelectedBook);
+        CastChecked<UScrollBoxSlot>(List->AddChild(Choice))->SetPadding(FMargin(0,0,0,8));
     }
     if(!Books.Contains(SelectedBook))SelectedBook=NAME_None;
     if(Books.IsEmpty())SetNotice(ICText::Get(TEXT("GrowthDesk_NoBook")));

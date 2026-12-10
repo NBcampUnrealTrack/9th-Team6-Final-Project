@@ -38,6 +38,7 @@ public:
     UFUNCTION(BlueprintCallable) void KeepDisplay();
     UFUNCTION(BlueprintCallable) void RevertDisplay();
     UFUNCTION(BlueprintPure) bool IsAwaitingDisplayConfirmation() const {return bPreview;}
+    bool RequestClose();
     bool HandleNavigationKey(FKey Key,bool Repeat=false);
 protected:
     virtual void NativeOnInitialized() override;
@@ -63,7 +64,7 @@ private:
     int32 NavigationArea=1,OptionIndex=0,FooterIndex=1;
     FIntPoint Resolution,BeforeResolution;
     int32 RefreshHz=0,ActiveTab=0;
-    bool bRefreshing=false,bPreview=false;
+    bool bRefreshing=false,bPreview=false,bConfirmDiscard=false;
     double ConfirmDeadline=0;
     UICSettingBinding* Bind(UWidget* Control,FName ID);
     void ReadCurrent();
@@ -79,6 +80,10 @@ private:
     void OpenUnstuck();
     UFUNCTION() void RedeemCoupon();
     UFUNCTION() void Close();
+    UFUNCTION() void DiscardAndClose();
+    UFUNCTION() void KeepEditing();
+    void ShowDiscardConfirmation(bool bShow);
+    bool HasUnappliedChanges() const;
     TArray<UWidget*> NavigationOptions() const;
     void SelectControl(UWidget* Control);
     void RefreshNavigation();

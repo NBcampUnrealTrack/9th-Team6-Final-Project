@@ -88,6 +88,7 @@ private:
     UFUNCTION() void HandleLightDestroyed(AActor* Light);
     bool ResolveTarget(const FICQuestRow& Definition, const FICQuestState& Quest,
         const FICWorldState& World, FVector& Location, FName& TargetKey) const;
+    bool ResolveMonsterTarget(FName MonsterID, FName RegionID, FVector& Location, FName& TargetKey) const;
     bool ResolveLifeTarget(const FICQuestObjectiveDefinition& Objective, const FICWorldState& World,
         FVector& Location, FName& TargetKey) const;
     void ResetPulse(bool bImmediate = true);

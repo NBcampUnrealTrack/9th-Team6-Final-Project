@@ -48,7 +48,17 @@ const TCHAR* StationAction(FName Type, FName Action)
 FICInteractionPrompt LifeAction(const AICLifeActor& Life, const AICPlayerController& Player)
 {
     if (Life.LifeType == EICDefinitionType::FishingPoint)
-        return {ICText::Get(Player.IsUsingGamepad() ? TEXT("FishingControlsPad") : TEXT("FishingControlsKeys")), false};
+    {
+        if (Player.IsUsingGamepad()) return {ICText::Get(TEXT("FishingControlsPad")), false};
+        const auto* Pawn = Cast<AICPlayerCharacter>(Player.GetPawn());
+        const auto* Actions = Pawn ? Pawn->LifeActions.Get() : nullptr;
+        if (Actions && Actions->IsFishingRodEquipped())
+        {
+            if (Actions->IsFishingRodReady()) return {ICText::Get(TEXT("FishingCastPrompt")), false, false, INVTEXT("J")};
+            return {ICText::Get(TEXT("FishingRodPreparing")), false};
+        }
+        return {ICText::Get(TEXT("FishingDrawPrompt")), false, false, INVTEXT("H")};
+    }
     if (Life.LifeType == EICDefinitionType::Crop)
     {
         if (Life.IsHarvestable()) return {NamedAction(TEXT("Prompt_Harvest"), Life.InteractionText)};

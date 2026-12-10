@@ -6,6 +6,22 @@
 class AICPlayerController;
 
 UCLASS(Blueprintable)
+class ISEKAICLASS_API UICGameplayNoticeWidget : public UUserWidget
+{
+    GENERATED_BODY()
+
+protected:
+    virtual void NativeConstruct() override;
+    virtual void NativeDestruct() override;
+    virtual void NativeTick(const FGeometry& Geometry, float DeltaSeconds) override;
+
+private:
+    UPROPERTY(Transient) TObjectPtr<class UTextBlock> MessageText;
+    double ShownAt = 0.;
+    UFUNCTION() void ShowNotice(const FString& Notice);
+};
+
+UCLASS(Blueprintable)
 class ISEKAICLASS_API UICGameplayWidget : public UUserWidget
 {
     GENERATED_BODY()

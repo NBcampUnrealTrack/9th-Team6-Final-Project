@@ -44,6 +44,7 @@ namespace ICAtlas
     ISEKAICLASS_API TArray<FName> RegionIDs();
     ISEKAICLASS_API const FICAtlasRegionRow* Region(FName ID);
     ISEKAICLASS_API const FICAtlasRegionRow* RegionForWarp(FName WarpID);
+    ISEKAICLASS_API bool IsWarpOpen(const FICAtlasRegionRow& Region, const FICWorldState& State);
     ISEKAICLASS_API bool IsRegionKnown(FName ID, const FICWorldState& State);
     ISEKAICLASS_API TArray<FName> ChestIDs(FName RegionID);
     ISEKAICLASS_API const FICTreasureChestRow* Chest(FName ID);

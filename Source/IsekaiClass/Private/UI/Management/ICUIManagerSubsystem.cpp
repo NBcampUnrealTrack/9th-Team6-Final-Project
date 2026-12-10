@@ -5,6 +5,12 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/GameInstance.h"
+#include "Audio/ICBGMSubsystem.h"
+#include "Framework/Application/IInputProcessor.h"
+#include "Kismet/GameplayStatics.h"
+#include "Layout/WidgetPath.h"
+#include "Sound/SoundBase.h"
+#include "Widgets/SViewport.h"
 #include "Time/ICTimeSubsystem.h"
 #include "Debug/ICLog.h"
 #include "UI/Framework/ICUIRootWidget.h"
@@ -22,8 +28,57 @@
 #include "Settings/ICGameUserSettings.h"
 #include "Data/Text/ICLocalization.h"
 #include "HAL/IConsoleManager.h"
+
+void UICUIManagerSubsystem::PlayButtonHoverSound(APlayerController* Player)
+{
+    if (!Player || !UICBGMSubsystem::CanPlayEffects(Player->GetWorld())) return;
+    auto* Sound = LoadObject<USoundBase>(nullptr, TEXT("/Game/IsekaiClass/Audio/SampleAudio/Strategy_Game_Sound_Pack/wav/UI_Menu/Inventory_Hover-002.Inventory_Hover-002"));
+    if (Sound) UGameplayStatics::PlaySound2D(Player, Sound, .36f);
+}
+
 namespace
 {
+class FICButtonHoverInput final : public IInputProcessor
+{
+public:
+    explicit FICButtonHoverInput(UICUIManagerSubsystem* InManager) : Manager(InManager) {}
+    virtual void Tick(float, FSlateApplication&, TSharedRef<ICursor>) override {}
+    virtual bool HandleMouseMoveEvent(FSlateApplication& Slate, const FPointerEvent& Event) override
+    {
+        const auto* UI = Manager.Get();
+        auto* World = UI ? UI->GetWorld() : nullptr;
+        const auto* Viewport = World ? World->GetGameViewport() : nullptr;
+        const auto ViewportWidget = Viewport ? Viewport->GetGameViewportWidget() : nullptr;
+        auto* PC = UI && UI->GetLocalPlayer() ? UI->GetLocalPlayer()->GetPlayerController(World) : nullptr;
+        if (!PC || !PC->ShouldShowMouseCursor() || !ViewportWidget || !UICBGMSubsystem::CanPlayEffects(World))
+        {
+            Hovered.Reset();
+            return false;
+        }
+        const auto Path = Slate.LocateWindowUnderMouse(Event.GetScreenSpacePosition(), Slate.GetInteractiveTopLevelWindows());
+        TSharedPtr<SWidget> Button;
+        if (Path.ContainsWidget(ViewportWidget.Get()))
+            for (int32 Index = Path.Widgets.Num() - 1; Index >= 0; --Index)
+            {
+                const auto& Candidate = Path.Widgets[Index].Widget;
+                if (&Candidate.Get() == ViewportWidget.Get()) break;
+                const FName Type = Candidate->GetType();
+                if (Candidate->IsEnabled() && (Type == TEXT("SButton") || Type == TEXT("SCheckBox") || Type == TEXT("SComboButton")))
+                {
+                    Button = Candidate;
+                    break;
+                }
+            }
+        if (Button == Hovered.Pin()) return false;
+        Hovered = Button;
+        if (Button) UICUIManagerSubsystem::PlayButtonHoverSound(PC);
+        return false;
+    }
+private:
+    TWeakObjectPtr<UICUIManagerSubsystem> Manager;
+    TWeakPtr<SWidget> Hovered;
+};
+
 struct FICScaledFont {float Base=0,Applied=0;};
 TMap<TWeakObjectPtr<UTextBlock>,FICScaledFont> ScaledFonts;
 void ApplyUserTextScale(UWidget* Widget,float Scale)
@@ -101,6 +156,11 @@ void UnregisterKeyboardNavigation()
 bool UICUIManagerSubsystem::EnsureRoot()
 {
     if(!bKeyboardNavigationRegistered&&FSlateApplication::IsInitialized()){RegisterKeyboardNavigation();bKeyboardNavigationRegistered=true;}
+    if (!ButtonHoverInput && FSlateApplication::IsInitialized())
+    {
+        ButtonHoverInput = MakeShared<FICButtonHoverInput>(this);
+        FSlateApplication::Get().RegisterInputPreProcessor(ButtonHoverInput);
+    }
     if (Root && Root->GetWorld() == GetWorld() && Root->IsInViewport())
         return true;
     if (Root)
@@ -354,6 +414,9 @@ void UICUIManagerSubsystem::Deinitialize()
 {
     IC_TRACE_FUNCTION();
     CloseAllScreens();
+    if (ButtonHoverInput && FSlateApplication::IsInitialized())
+        FSlateApplication::Get().UnregisterInputPreProcessor(ButtonHoverInput);
+    ButtonHoverInput.Reset();
     if(bKeyboardNavigationRegistered){UnregisterKeyboardNavigation();bKeyboardNavigationRegistered=false;}
     Super::Deinitialize();
 }

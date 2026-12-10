@@ -14,4 +14,5 @@ namespace ICSettingsLayout
     const TArray<FICSettingSpec>& Specs();
     const TArray<FText>& Tabs();
     void Build(UWidgetTree* Tree);
+    bool ApplyWatercolorMenu(UWidgetTree& Tree);
 }

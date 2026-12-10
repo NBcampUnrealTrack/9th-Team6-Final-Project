@@ -25,6 +25,8 @@
 #include "UI/Gameplay/ICCombatFeedbackWidget.h"
 #include "Components/CanvasPanel.h"
 #include "Components/TextBlock.h"
+#include "Components/Image.h"
+#include "Components/VerticalBox.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Time/ICTimeSubsystem.h"
 
@@ -89,10 +91,17 @@ bool FICGatheringCheck::RunTest(const FString&)
     if(auto* Toast=FirstNotice())
     {
         const auto* Item=D->Find<FICItemRow>(Resource->Yields[0].ItemID,R);
-        const auto Text=CastChecked<UTextBlock>(Toast->GetWidgetFromName(TEXT("TXT_Items")))->GetText().ToString();
-        TestEqual(TEXT("Gathering HUD uses the actual item name and count"),Text,FString(TEXT("+ "))+Item->DisplayName.ToString()+TEXT(" 1개 획득"));
-        TestEqual(TEXT("Gathering does not show zero gold"),Toast->GetWidgetFromName(TEXT("TXT_Gold"))->GetVisibility(),ESlateVisibility::Collapsed);
-        TestEqual(TEXT("Gathering does not show monster essence"),Toast->GetWidgetFromName(TEXT("TXT_Essence"))->GetVisibility(),ESlateVisibility::Collapsed);
+        auto* Rows=Cast<UVerticalBox>(Toast->GetWidgetFromName(TEXT("RewardRows")));
+        if(TestNotNull(TEXT("Reward notice has an authored icon list"),Rows))
+        {
+            TestEqual(TEXT("Gathering shows just the item with no gold or essence row"),Rows->GetChildrenCount(),1);
+            const auto* Entry=Cast<UUserWidget>(Rows->GetChildAt(0));
+            const auto* Text=Entry?Cast<UTextBlock>(Entry->GetWidgetFromName(TEXT("TXT_RewardCount"))):nullptr;
+            const auto* Icon=Entry?Cast<UImage>(Entry->GetWidgetFromName(TEXT("IMG_RewardIcon"))):nullptr;
+            TestTrue(TEXT("Item toast has the actual acquired texture"),Item&&Icon&&Icon->GetBrush().GetResourceObject()==Item->Icon.LoadSynchronous());
+            TestTrue(TEXT("Item toast text contains only the positive count"),Text&&Text->GetText().ToString()==
+                FString::Printf(TEXT("+%d"),Resource->Yields[0].Count));
+        }
     }
     TestTrue(TEXT("Completion starts the saved resource cooldown"),State->ExportState().ResourceReadyAtGameMinute.Contains(Plant->PointID));
     TestTrue(TEXT("The depleted resource prompt omits the regeneration countdown"), Plant->GetInteractionText().EqualTo(AvailablePrompt));

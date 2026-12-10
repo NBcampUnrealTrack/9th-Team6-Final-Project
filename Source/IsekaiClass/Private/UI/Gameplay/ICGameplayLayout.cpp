@@ -266,16 +266,16 @@ void AffinityHearts(UWidgetTree* Tree)
     }
 }
 
+UTexture2D* MenuArt(const TCHAR* Name)
+{
+    return LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/Party/%s.%s"), Name, Name));
+}
+
 void GameMenu(UWidgetTree* Tree)
 {
     auto* Root = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("MenuCanvas"));
     Tree->RootWidget = Root;
     Root->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-    const auto MenuArt = [](const TCHAR* Name)
-    {
-        return LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/Party/%s.%s"), Name, Name));
-    };
-
     auto* Blur = Tree->ConstructWidget<UBackgroundBlur>(UBackgroundBlur::StaticClass(), TEXT("PartyMenuBlur"));
     Blur->SetBlurStrength(5.f);
     Blur->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -298,26 +298,7 @@ void GameMenu(UWidgetTree* Tree)
     Card->SetBrushFromTexture(MenuArt(TEXT("T_IC_PartyMenuSheet")));
     Card->SetBrushColor(FLinearColor::White);
 
-    auto* Close = Tree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("PartyMenuClose"));
-    Close->SetToolTipText(ICText::Get(TEXT("PetRanchClose")));
-    FButtonStyle Clear = Close->GetStyle();
-    Clear.Normal = Clear.Hovered = Clear.Pressed = FSlateNoResource();
-    Close->SetStyle(Clear);
-    auto* Layers = Tree->ConstructWidget<UOverlay>();
-    for (const auto* Art : {TEXT("T_IC_PartyMenuClosePaint"), TEXT("T_IC_PartyMenuCloseGlyph")})
-    {
-        auto* Image = Tree->ConstructWidget<UImage>();
-        Image->SetBrushFromTexture(MenuArt(Art), true);
-        Image->SetVisibility(ESlateVisibility::HitTestInvisible);
-        auto* ImageSlot = Layers->AddChildToOverlay(Image);
-        ImageSlot->SetHorizontalAlignment(HAlign_Fill);
-        ImageSlot->SetVerticalAlignment(VAlign_Fill);
-    }
-    auto* CloseContent = CastChecked<UButtonSlot>(Close->SetContent(Layers));
-    CloseContent->SetPadding(FMargin(0));
-    CloseContent->SetHorizontalAlignment(HAlign_Fill);
-    CloseContent->SetVerticalAlignment(VAlign_Fill);
-    Place(Root, Close, {.923f, .105f}, {.5f, .5f}, {0, 0}, {70, 70})->SetZOrder(2);
+    AddMenuClose(*Tree, *Root, TEXT("PartyMenuClose"));
 
     auto* Column = Tree->ConstructWidget<UVerticalBox>();
     Card->SetContent(Column);
@@ -453,7 +434,7 @@ void HUD(UWidgetTree* Tree)
     Place(Canvas, Label(Tree, TEXT("TXT_Hint"), FText::GetEmpty(), 22), {.5f, .76f}, {.5f, .5f}, {0, 0}, {680, 50});
     ICInteractionPromptHUD::AddToHUD(*Tree);
     Place(Canvas, Label(Tree, TEXT("TXT_HouseBuildHint"), FText::GetEmpty(), 22), {.5f, .69f}, {.5f, .5f}, {0, 0}, {680, 50});
-    Place(Canvas, Label(Tree, TEXT("TXT_Notice"), FText::GetEmpty(), 18), {.5f, .9f}, {.5f, .5f}, {0, 0}, {700, 50});
+    EnsureGameplayNotice(Tree);
     if (auto* Menu = Child(Tree, TEXT("WBP_IC_GameMenu"), TEXT("GameMenu")))
     {
         auto* Slot = Canvas->AddChildToCanvas(Menu);
@@ -767,6 +748,67 @@ UButton* CreateGiftPageArrow(UWidgetTree* Tree,FName Name,bool bNext)
     return Arrow;
 }
 
+UButton* AddMenuClose(UWidgetTree& Tree, UCanvasPanel& Canvas, FName Name)
+{
+    auto* Close = Tree.ConstructWidget<UButton>(UButton::StaticClass(), Name);
+    Close->SetToolTipText(ICText::Get(TEXT("PetRanchClose")));
+    FButtonStyle Clear = Close->GetStyle();
+    Clear.Normal = Clear.Hovered = Clear.Pressed = FSlateNoResource();
+    Close->SetStyle(Clear);
+    auto* Layers = Tree.ConstructWidget<UOverlay>();
+    for (const auto* Art : {TEXT("T_IC_PartyMenuClosePaint"), TEXT("T_IC_PartyMenuCloseGlyph")})
+    {
+        auto* Image = Tree.ConstructWidget<UImage>();
+        Image->SetBrushFromTexture(MenuArt(Art), true);
+        Image->SetVisibility(ESlateVisibility::HitTestInvisible);
+        auto* ImageSlot = Layers->AddChildToOverlay(Image);
+        ImageSlot->SetHorizontalAlignment(HAlign_Fill);
+        ImageSlot->SetVerticalAlignment(VAlign_Fill);
+    }
+    auto* CloseContent = CastChecked<UButtonSlot>(Close->SetContent(Layers));
+    CloseContent->SetPadding(FMargin(0));
+    CloseContent->SetHorizontalAlignment(HAlign_Fill);
+    CloseContent->SetVerticalAlignment(VAlign_Fill);
+    Place(&Canvas, Close, {.923f, .105f}, {.5f, .5f}, {0, 0}, {70, 70})->SetZOrder(2);
+    return Close;
+}
+
+bool StyleSharedMenu(UWidgetTree& Tree)
+{
+    if (!Tree.FindWidget(TEXT("MenuCard")) || !Tree.FindWidget(TEXT("PartyMenuClose"))) return false;
+    if (auto* Blur = Tree.FindWidget(TEXT("PartyMenuBlur"))) Blur->SetVisibility(ESlateVisibility::HitTestInvisible);
+    if (auto* Close = Tree.FindWidget(TEXT("PartyMenuClose"))) Close->SetVisibility(ESlateVisibility::Visible);
+    for (const auto* Name : {TEXT("TXT_MenuTitle"), TEXT("MenuHeaderRule")})
+        if (auto* Widget = Tree.FindWidget(Name)) Widget->SetVisibility(ESlateVisibility::Collapsed);
+    for (const FName Name : UICGameMenuWidget::Tabs())
+        if (auto* Button = Cast<UButton>(Tree.FindWidget(FName(*(TEXT("TAB_") + Name.ToString())))))
+        {
+            ICUITheme::PaintWatercolorButton(*Button);
+            if (auto* Contents = Cast<UHorizontalBox>(Button->GetContent()); Contents && Contents->GetChildrenCount() > 1)
+            {
+                Contents->GetChildAt(0)->SetVisibility(ESlateVisibility::Collapsed);
+                if (auto* Text = Cast<UTextBlock>(Contents->GetChildAt(1)))
+                {
+                    Text->SetFont(ICFrontendLayout::StoryFont(19, true));
+                    Text->SetColorAndOpacity(FLinearColor(.045f, .032f, .10f));
+                }
+                CastChecked<UButtonSlot>(Contents->Slot)->SetHorizontalAlignment(HAlign_Center);
+            }
+        }
+    for (const auto* Name : {TEXT("BTN_Resume"), TEXT("BTN_Save"), TEXT("BTN_Load"), TEXT("BTN_GameSettings"), TEXT("BTN_ReturnToTitle"), TEXT("BTN_Quit")})
+        if (auto* Button = Cast<UButton>(Tree.FindWidget(Name)))
+        {
+            ICUITheme::PaintWatercolorButton(*Button, Button->GetFName() == TEXT("BTN_GameSettings"));
+            if (auto* Text = Cast<UTextBlock>(Button->GetContent()))
+            {
+                Text->SetFont(ICFrontendLayout::StoryFont(20, true));
+                Text->SetColorAndOpacity(FLinearColor(.045f, .032f, .10f));
+                Text->SetJustification(ETextJustify::Center);
+            }
+        }
+    return true;
+}
+
 bool Build(UWidgetTree* Tree, FName Kind)
 {
     if (Kind == TEXT("PlayerStatus")) Status(Tree, true);
@@ -811,17 +853,40 @@ bool Build(UWidgetTree* Tree, FName Kind)
     else if (Kind == TEXT("GatherProgress"))
     {
         auto* Canvas=Tree->ConstructWidget<UCanvasPanel>();Tree->RootWidget=Canvas;
-        auto* Card=Frame(Tree,TEXT("GatherProgressCard"),FMargin(20,14));
-        Place(Canvas,Card,{.5f,.68f},{.5f,.5f},{0,0},{380,114});
+        Canvas->SetVisibility(ESlateVisibility::HitTestInvisible);
+        auto* Card=Frame(Tree,TEXT("GatherProgressCard"),FMargin(36,21,36,23));
+        Card->SetBrushFromTexture(MenuArt(TEXT("T_IC_PartyMenuSheet")));
+        Card->SetBrushColor(FLinearColor::White);
+        auto* CardWidth=Tree->ConstructWidget<USizeBox>();CardWidth->SetWidthOverride(432.f);CardWidth->SetContent(Card);
+        Place(Canvas,CardWidth,{.5f,.685f},{.5f,0.f},{0,0},{})->SetAutoSize(true);
         auto* Content=Tree->ConstructWidget<UVerticalBox>();Card->SetContent(Content);
-        auto* Name=Label(Tree,TEXT("TXT_GatherName"),FText::FromString(TEXT("채집 중")),20);
-        Name->SetJustification(ETextJustify::Center);Row(Content,Name,10);
+        auto* Name=Label(Tree,TEXT("TXT_GatherName"),FText::GetEmpty(),21);
+        Name->SetFont(ICFrontendLayout::StoryFont(21,true));
+        Name->SetColorAndOpacity(FLinearColor(.060f,.044f,.122f));
+        Name->SetJustification(ETextJustify::Center);Row(Content,Name,7);
+        auto* Keys=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("FishingRhythmKeys"));
+        auto* KeysSlot=Content->AddChildToVerticalBox(Keys);
+        KeysSlot->SetHorizontalAlignment(HAlign_Center);KeysSlot->SetPadding(FMargin(0,0,0,8));
+        Keys->SetVisibility(ESlateVisibility::Collapsed);
+        for (const int32 Index : {0,3,2,1})
+        {
+            auto* Chip=Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), FName(*FString::Printf(TEXT("FishingKey%d"),Index)));
+            Chip->SetBrush(ICUITheme::WatercolorWash());
+            Chip->SetHorizontalAlignment(HAlign_Center);Chip->SetVerticalAlignment(VAlign_Center);
+            auto* Key=Label(Tree,NAME_None,FText::GetEmpty(),23);
+            Key->SetColorAndOpacity(FLinearColor(.055f,.036f,.118f));
+            Chip->SetContent(Key);
+            Keys->AddChildToHorizontalBox(Size(Tree,Chip,63,37))->SetPadding(FMargin(3,0));
+        }
         auto* Bar=Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(),TEXT("BAR_GatherProgress"));
-        auto Style=Bar->GetWidgetStyle();Style.BackgroundImage.TintColor=FLinearColor(.035f,.055f,.07f,1);
-        Bar->SetWidgetStyle(Style);Bar->SetFillColorAndOpacity(FLinearColor(.3f,.9f,.55f));
-        Bar->SetBarFillType(EProgressBarFillType::LeftToRight);Bar->SetPercent(0);Row(Content,Size(Tree,Bar,340,20),8);
-        auto* Hint=Label(Tree,TEXT("TXT_GatherCancel"),FText::FromString(TEXT("이동 / F / ESC  취소")),14);
-        Hint->SetJustification(ETextJustify::Center);Hint->SetColorAndOpacity(FLinearColor(.55f,.63f,.7f));Row(Content,Hint,0);
+        auto Style=Bar->GetWidgetStyle();Style.BackgroundImage=ICUITheme::WatercolorWash();
+        Style.BackgroundImage.TintColor=FLinearColor(.83f,.78f,.92f,.9f);
+        Style.FillImage=ICUITheme::WatercolorWash(true);
+        Bar->SetWidgetStyle(Style);Bar->SetFillColorAndOpacity(FLinearColor(.66f,.52f,.94f));
+        Bar->SetBorderPadding(FVector2D::ZeroVector);Bar->SetBarFillType(EProgressBarFillType::LeftToRight);
+        Bar->SetPercent(0);Row(Content,Size(Tree,Bar,360,18),7);
+        auto* Hint=Label(Tree,TEXT("TXT_GatherCancel"),ICText::Get(TEXT("GatherCancelHint")),14);
+        Hint->SetJustification(ETextJustify::Center);Hint->SetColorAndOpacity(FLinearColor(.25f,.17f,.37f));Row(Content,Hint,0);
     }
     else if (Kind == TEXT("LifeLabel"))
     {
@@ -863,10 +928,39 @@ bool Build(UWidgetTree* Tree, FName Kind)
     }
     else if (Kind == TEXT("RewardNotice"))
     {
-        auto* Stack=Tree->ConstructWidget<UVerticalBox>();Tree->RootWidget=Stack;
-        auto* Gold=Label(Tree,TEXT("TXT_Gold"),FText::GetEmpty(),24);Gold->SetColorAndOpacity(FLinearColor(1,.8f,.2f));Row(Stack,Gold,4);
-        auto* Items=Label(Tree,TEXT("TXT_Items"),FText::GetEmpty(),22);Items->SetAutoWrapText(true);Row(Stack,Items,0);
-        auto* Essence=Label(Tree,TEXT("TXT_Essence"),FText::GetEmpty(),22);Essence->SetColorAndOpacity(FLinearColor(.55f,.85f,1));Row(Stack,Essence,0);
+        auto* Entries=Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("RewardRows"));
+        Tree->RootWidget=Entries;Entries->SetVisibility(ESlateVisibility::HitTestInvisible);
+    }
+    else if (Kind == TEXT("RewardEntry"))
+    {
+        auto* Entry=Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("RewardEntryRow"));
+        Tree->RootWidget=Entry;
+        auto* Icon=Tree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_RewardIcon"));
+        Icon->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,
+            TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/Icons/T_IC_RewardGold.T_IC_RewardGold")));
+        Entry->AddChildToHorizontalBox(Size(Tree,Icon,64,64))->SetPadding(FMargin(0,0,7,0));
+        auto* Amount=Label(Tree,TEXT("TXT_RewardCount"),FText::GetEmpty(),28);
+        auto Font=ICFrontendLayout::StoryFont(28,true);
+        Font.OutlineSettings.OutlineSize=2;
+        Font.OutlineSettings.OutlineColor=FLinearColor(.045f,.025f,.08f,.95f);
+        Amount->SetFont(Font);
+        Amount->SetColorAndOpacity(FLinearColor(1.f,.98f,.91f));
+        Entry->AddChildToHorizontalBox(Amount)->SetVerticalAlignment(VAlign_Center);
+    }
+    else if (Kind == TEXT("GameplayNotice"))
+    {
+        auto* Wash=Frame(Tree,TEXT("GameplayNoticeWash"),FMargin(23,14,23,16));
+        Wash->SetBrush(ICUITheme::WatercolorWash(true));
+        Wash->SetBrushColor(FLinearColor(.55f,.38f,.83f,1.f));
+        auto* Message=Label(Tree,TEXT("TXT_GameplayNotice"),FText::GetEmpty(),20);
+        Message->SetFont(ICFrontendLayout::StoryFont(20,true));
+        Message->SetColorAndOpacity(FLinearColor(1.f,.98f,.96f));
+        Message->SetShadowColorAndOpacity(FLinearColor(.035f,.02f,.07f,.92f));
+        Message->SetShadowOffset({1.,1.});
+        Message->SetJustification(ETextJustify::Center);
+        Message->SetWrapTextAt(310.f);
+        Wash->SetContent(Message);
+        Tree->RootWidget=Wash;
     }
     else if (Kind == TEXT("Minimap"))
     {
@@ -950,9 +1044,23 @@ bool Build(UWidgetTree* Tree, FName Kind)
         AddObjective(TEXT("QuestAdditionalWash"), TEXT("QuestAdditionalLayers"), TEXT("QuestAdditionalPaint"), TEXT("QuestAdditionalText"));
     }
     else if (Kind == TEXT("NPCDirectory")) return UICNPCDirectoryWidget::BuildLayout(Tree);
-    else if (Kind == TEXT("GameMenu")) GameMenu(Tree);
+    else if (Kind == TEXT("GameMenu")) { GameMenu(Tree); return StyleSharedMenu(*Tree); }
     else if (Kind == TEXT("HUD")) {HUD(Tree);EnsureGameClock(Tree);}
     else return false;
+    return true;
+}
+bool EnsureGameplayNotice(UWidgetTree* Tree)
+{
+    auto* Canvas=Tree?Cast<UCanvasPanel>(Tree->FindWidget(TEXT("HUDCanvas"))):nullptr;
+    if (!Canvas) return false;
+    if (auto* Legacy=Tree->FindWidget(TEXT("TXT_Notice"))) Legacy->SetVisibility(ESlateVisibility::Collapsed);
+    if (Tree->FindWidget(TEXT("HUD_GameplayNotice"))) return true;
+    auto* Notice=Child(Tree,TEXT("WBP_IC_GameplayNotice"),TEXT("HUD_GameplayNotice"));
+    if (!Notice) return false;
+    Notice->SetVisibility(ESlateVisibility::Collapsed);
+    auto* Slot=Place(Canvas,Notice,{1,1},{1,1},{-32,-30},FVector2D::ZeroVector);
+    Slot->SetAutoSize(true);
+    Slot->SetZOrder(16);
     return true;
 }
 bool EnsureAdventureHUD(UWidgetTree* Tree)
@@ -1056,7 +1164,7 @@ bool EnsureAdventureHUD(UWidgetTree* Tree)
         Place(Canvas, Label(Tree, TEXT("TXT_HouseBuildHint"), FText::GetEmpty(), 22), {.5f, .69f}, {.5f, .5f}, {0, 0}, {680, 50});
     // Existing HUD instances are migrated in place; do not rebuild or remove
     // their runtime bindings when applying the selected legible typeface.
-    for(const auto* Name:{TEXT("TXT_GameClock"),TEXT("TXT_Hint"),TEXT("TXT_Notice"),TEXT("TXT_HouseBuildHint"),TEXT("TextBlock_49")})
+    for(const auto* Name:{TEXT("TXT_GameClock"),TEXT("TXT_Hint"),TEXT("TXT_HouseBuildHint"),TEXT("TextBlock_49")})
         if(auto* Text=Cast<UTextBlock>(Tree->FindWidget(Name)))
         {
             Text->SetFont(ICFrontendLayout::StoryFont(Text->GetFont().Size,true));

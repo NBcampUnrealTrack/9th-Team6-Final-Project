@@ -366,15 +366,17 @@ bool AICNPCBase::TryGiveGiftWithResult(AICPlayerController* Requester, FName Ite
     if(!NPC||(NPC->Mode!=EICCharacterMode::Scheduled&&NPC->Mode!=EICCharacterMode::Companion)||NPC->IsDowned())
         return Fail(NSLOCTEXT("ICGift","NPCUnavailable","지금은 선물을 받을 수 없습니다."));
     const auto* Entry=Preference->Items.FindByPredicate([ItemID](const auto& E){return E.ItemID==ItemID;});
-    const auto Kind=Entry?Entry->Preference:EICGiftPreference::Neutral;
-    const int32 Delta=Kind==EICGiftPreference::Preferred?Preference->PreferredAffinityDelta
-        :Kind==EICGiftPreference::Disliked?Preference->DislikedAffinityDelta:Preference->NeutralAffinityDelta;
+    const bool bPreferred = Entry && Entry->Preference == EICGiftPreference::Preferred;
     const auto* KnownGifts=Next.Codex.PreferredGifts.Find(CharacterID);
-    const bool bDiscover=Kind==EICGiftPreference::Preferred&&Next.Codex.TalkedNPCs.Contains(CharacterID)
+    const bool bDiscover=bPreferred&&Next.Codex.TalkedNPCs.Contains(CharacterID)
         &&(!KnownGifts||!KnownGifts->Items.Contains(ItemID));
-    if(Delta>0&&NPC->Affinity>=500&&!bDiscover)return Fail(NSLOCTEXT("ICGift","MaxAffinity","호감도가 이미 최대입니다."));
+    const int32 MaximumDelta = bPreferred ? Preference->PreferredAffinityDelta : Preference->OtherGiftAffinityMax;
+    if(MaximumDelta>0&&NPC->Affinity>=500&&!bDiscover)return Fail(NSLOCTEXT("ICGift","MaxAffinity","호감도가 이미 최대입니다."));
     auto* Slot=Next.Inventory.Bag.Slots.FindByPredicate([ItemID](const auto& S){return S.ItemID==ItemID&&!S.IsEmpty()&&!S.bLocked;});
     if(!Slot)return Fail(NSLOCTEXT("ICGift","MissingItem","선물할 아이템이 없거나 잠겨 있습니다."));
+    const int32 MinimumOtherDelta = FMath::Max(0, Preference->OtherGiftAffinityMin);
+    const int32 Delta = bPreferred ? Preference->PreferredAffinityDelta
+        : FMath::RandRange(MinimumOtherDelta, FMath::Max(MinimumOtherDelta, Preference->OtherGiftAffinityMax));
     if(--Slot->Count==0)*Slot=FPlayerItemInstance();
     if(bDiscover)Next.Codex.PreferredGifts.FindOrAdd(CharacterID).Items.Add(ItemID);
     const int32 PreviousAffinity=NPC->Affinity;

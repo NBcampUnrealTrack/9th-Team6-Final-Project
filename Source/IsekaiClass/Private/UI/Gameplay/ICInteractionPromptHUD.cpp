@@ -123,10 +123,17 @@ void UICGameplayWidget::RefreshInteractionPrompts(const AICPlayerController& Pla
     {
         auto* Row = CastChecked<UUserWidget>(Rows->GetChildAt(Index));
         const auto& Prompt = Player.InteractionPrompts[Index];
-        if (auto* Value = Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("TXT_PromptAction")))) Value->SetText(Prompt.Label);
-        if (auto* Key = Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("TXT_PromptKey")))) Key->SetText(Player.InteractionPromptKey);
+        if (auto* Value = Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("TXT_PromptAction"))))
+        {
+            Value->SetText(Prompt.Label);
+            const float Size = Prompt.bCompact ? 15.f : 20.f;
+            if (Value->GetFont().Size != Size) Value->SetFont(ICFrontendLayout::StoryFont(Size, true));
+        }
+        if (auto* Key = Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("TXT_PromptKey"))))
+            Key->SetText(Prompt.KeyOverride.IsEmpty() ? Player.InteractionPromptKey : Prompt.KeyOverride);
         if (auto* KeyFrame = Row->GetWidgetFromName(TEXT("PromptKey")))
-            KeyFrame->SetVisibility(Prompt.bAllowsInput && Prompt.bSelected ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+            KeyFrame->SetVisibility(!Prompt.KeyOverride.IsEmpty() || (Prompt.bAllowsInput && Prompt.bSelected)
+                ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
         Row->SetRenderOpacity(Wanted > 1 && !Prompt.bSelected ? .72f : 1.f);
     }
 

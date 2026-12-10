@@ -8,11 +8,13 @@ class UWidget;
 class APlayerController;
 class UICUIRootWidget;
 class UICMapWidget;
+class IInputProcessor;
 UCLASS()
 class ISEKAICLASS_API UICUIManagerSubsystem : public ULocalPlayerSubsystem, public FTickableGameObject
 {
     GENERATED_BODY()
 public:
+    static void PlayButtonHoverSound(APlayerController* Player);
     virtual void Deinitialize() override;
     virtual void Tick(float DeltaTime) override;
     virtual bool IsTickable() const override;
@@ -52,6 +54,7 @@ private:
     TWeakObjectPtr<UUserWidget> MenuFocus;
     TWeakObjectPtr<UWidget> PendingFocus;
     TWeakObjectPtr<UUserWidget> PreparingWorldScreen;
+    TSharedPtr<IInputProcessor> ButtonHoverInput;
     bool bMenuOpen = false;
     bool bUserHUDVisible = true;
     bool bKeyboardNavigationRegistered = false;

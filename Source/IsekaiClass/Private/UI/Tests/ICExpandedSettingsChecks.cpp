@@ -193,4 +193,36 @@ bool FICSettingsWidgetCheck::RunTest(const FString&)
     Widget->ReleaseSlateResources(true);
     return !HasAnyErrors();
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICSettingsDiscardCheck, "IC.Settings.DiscardOnClose", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICSettingsDiscardCheck::RunTest(const FString&)
+{
+    auto* Type = LoadClass<UICSettingsWidget>(nullptr, TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_Settings.WBP_IC_Settings_C"));
+    if (!TestNotNull(TEXT("Game settings WBP"), Type)) return false;
+    auto* Widget = NewObject<UICSettingsWidget>(GetTransientPackage(), Type);
+    Widget->Initialize();
+    const auto Slate = Widget->TakeWidget();
+    auto* Slider = Cast<USlider>(Widget->GetWidgetFromName(TEXT("OPTION_CameraSensitivity")));
+    auto* Confirmation = Widget->GetWidgetFromName(TEXT("SettingsDiscardOverlay"));
+    auto* KeepEditing = Cast<UButton>(Widget->GetWidgetFromName(TEXT("BTN_KeepEditingSettings")));
+    auto* Discard = Cast<UButton>(Widget->GetWidgetFromName(TEXT("BTN_DiscardSettings")));
+    if (!TestNotNull(TEXT("A real settings control"), Slider) || !TestNotNull(TEXT("Authored confirmation"), Confirmation) ||
+        !TestNotNull(TEXT("Cancel action"), KeepEditing) || !TestNotNull(TEXT("Discard action"), Discard)) return false;
+
+    const float Original = UICGameUserSettings::Get()->CameraSensitivity;
+    const float DraftValue = Original < 1.7f ? 1.85f : 1.25f;
+    TestTrue(TEXT("Clean settings can close directly"), Widget->RequestClose());
+    Slider->OnValueChanged.Broadcast(DraftValue);
+    TestFalse(TEXT("Editing blocks immediate close"), Widget->RequestClose());
+    TestEqual(TEXT("The authored confirmation is visible"), Confirmation->GetVisibility(), ESlateVisibility::Visible);
+    KeepEditing->OnClicked.Broadcast();
+    TestEqual(TEXT("Cancel dismisses the confirmation"), Confirmation->GetVisibility(), ESlateVisibility::Collapsed);
+    TestTrue(TEXT("Cancel preserves the draft"), FMath::IsNearlyEqual(Slider->GetValue(), DraftValue));
+    TestFalse(TEXT("The preserved draft still requires confirmation"), Widget->RequestClose());
+    Discard->OnClicked.Broadcast();
+    TestTrue(TEXT("Discard clears the pending draft"), Widget->RequestClose());
+    TestEqual(TEXT("Discard does not change the live setting"), UICGameUserSettings::Get()->CameraSensitivity, Original);
+    Widget->ReleaseSlateResources(true);
+    return !HasAnyErrors();
+}
 #endif

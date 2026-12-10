@@ -40,12 +40,14 @@ public:
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool AddMovementCooldownHUD(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool AddGameClockHUD(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool AddAdventureHUD(UBlueprint* Blueprint);
+    UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool AddGameplayNotice(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool ConfigureEditableStatusHUD(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool ConfigureHUDMenuHint(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool SetStarterItem(UDataTable* NewGame, UDataTable* Items,
         FName ItemID, int32 Count, UTexture2D* Icon);
     UFUNCTION(BlueprintCallable,Category="IC|Editor") static bool SetLifeObjectDefinition(AICLifeObjectActor* Object,USmartObjectDefinition* Definition);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool ImportUIStrings(UStringTable* Table,const FString& File);
+    UFUNCTION(BlueprintCallable, Category="IC|Editor") static FString ExportUIStrings(UStringTable* Table);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool SaveExternalWorldActors(const TArray<AActor*>& Actors);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UFont* CreateFrontendFont(const FString& RegularFile,const FString& BoldFile);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UFont* CreateStoryFont(const FString& RegularFile,const FString& BoldFile);

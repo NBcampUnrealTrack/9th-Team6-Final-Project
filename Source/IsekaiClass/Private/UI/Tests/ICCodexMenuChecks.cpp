@@ -3,6 +3,7 @@
 #include "UI/Codex/ICCodexMenuWidget.h"
 #include "UI/Gameplay/ICGameMenuWidget.h"
 #include "UI/Gameplay/ICGameplayWidget.h"
+#include "UI/Framework/ICText.h"
 #include "Codex/ICCodexSubsystem.h"
 #include "Codex/ICPetActivitySubsystem.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
@@ -144,16 +145,34 @@ bool FICCodexMenuCheck::RunTest(const FString&)
         TestTrue(TEXT("Synthesis creates second owned pet"),Pets->Synthesize(1,PetReason));
         UI->RefreshCodex();TestTrue(TEXT("Synthesized pet opens codex detail"),UI->OpenCell(0));
         TestTrue(TEXT("Codex is history; direct equip action absent"),Detail->GetWidgetFromName(TEXT("BTN_Primary"))->GetVisibility()==ESlateVisibility::Collapsed);
-        UI->ClosePopup();TestTrue(TEXT("Owned pet equips from management"),C->EquipPet(1001,P.CharacterId));
+        UI->ClosePopup();
         {
-            TArray<FName> Monsters=C->GetPetIDs();auto* Monster=const_cast<FICMonsterRow*>(D->Find<FICMonsterRow>(Monsters[1],R));const auto* NPCPortrait=D->Find<FICNPCRow>(TEXT("NPC_R01_002"),R);
-            auto* ASC=Player->GetICAbilitySystem();const double Before=ASC->Stat(EICStat::STR);
-            TGuardValue<int32> PetIndex(Monster->PetCodexIndex,1);TGuardValue<TSoftObjectPtr<UTexture2D>> Portrait(Monster->Portrait,NPCPortrait->Portrait);
-            FICStatModifier Bonus;Bonus.Stat=EICStat::STR;Bonus.Flat=7;TGuardValue<TArray<FICStatModifier>> Buffs(Monster->PetBuffs,{Bonus});
-            ASC->RebuildDerivedStats();TestEqual(TEXT("Configured pet buff affects actual GAS stats"),ASC->Stat(EICStat::STR),Before+7);
-            TestEqual(TEXT("Equipped pet portrait resolves from mapped monster DT"),C->GetEquippedPetPortrait(P.CharacterId),Monster->Portrait.LoadSynchronous());
-            Menu->SelectTab(TEXT("Party"));auto* Party=CastChecked<UICPartyMenuWidget>(Menu->GetWidgetFromName(TEXT("PartyContent")));Party->RefreshParty();TestEqual(TEXT("Party panel displays the assigned monster portrait"),CastChecked<UImage>(Party->GetWidgetFromName(TEXT("IMG_Pet")))->GetBrush().GetResourceObject(),static_cast<UObject*>(Monster->Portrait.LoadSynchronous()));
-            Menu->SelectTab(TEXT("Codex"));UI->SelectCategory(1);
+            const FName ExpectedSpecies(TEXT("MON_R01_002"));
+            const auto* Monster=D->Find<FICMonsterRow>(ExpectedSpecies,R);
+            const auto Owned=Pets->OwnedPets();
+            if(TestNotNull(TEXT("The R01 species exists"),Monster) && TestEqual(TEXT("Two owned pets were synthesized"),Owned.Num(),2))
+            {
+                const auto* Pet=State->GetCodexState().Individuals.Find(Owned[1]);
+                TestTrue(TEXT("The synthesized pet retains the expected species ID"),Pet&&Pet->Monster==ExpectedSpecies);
+                auto* ASC=Player->GetICAbilitySystem();
+                ASC->RebuildDerivedStats();
+                const double Before=ASC->Stat(EICStat::INT);
+                TestTrue(TEXT("Owned pet equips from management"),C->EquipPet(Owned[1],P.CharacterId));
+                const auto* Bonus=Monster->PetBuffs.FindByPredicate([](const auto& Modifier){return Modifier.Stat==EICStat::INT;});
+                if(TestTrue(TEXT("Species has an authored flat INT bonus"),Bonus&&Bonus->Flat>0.&&Bonus->Percent==0.))
+                {
+                    ASC->RebuildDerivedStats();
+                    TestEqual(TEXT("Configured pet buff affects actual GAS stats"),ASC->Stat(EICStat::INT),Before+Bonus->Flat);
+                }
+                auto* Portrait=Monster->Portrait.LoadSynchronous();
+                TestNotNull(TEXT("The species has a real portrait"),Portrait);
+                TestEqual(TEXT("Equipped pet portrait resolves from mapped monster DT"),C->GetEquippedPetPortrait(P.CharacterId),Portrait);
+                Menu->SelectTab(TEXT("Party"));
+                auto* Party=CastChecked<UICPartyMenuWidget>(Menu->GetWidgetFromName(TEXT("PartyContent")));
+                Party->RefreshParty();
+                TestEqual(TEXT("Party panel displays the assigned monster portrait"),CastChecked<UImage>(Party->GetWidgetFromName(TEXT("IMG_Pet")))->GetBrush().GetResourceObject(),static_cast<UObject*>(Portrait));
+                Menu->SelectTab(TEXT("Codex"));UI->SelectCategory(1);
+            }
         }
         Player->GetICAbilitySystem()->RebuildDerivedStats();
         const FName NPC=TEXT("NPC_R01_002");State->EnsureCharacter(NPC,EICCharacterKind::Recruitable);State->SetAffinity(NPC,300);State->SetPartySlot(NPC,0);TestEqual(TEXT("Actual companion joins selector"),C->GetPartyMembers().Num(),2);TestTrue(TEXT("Actual companion can equip pet"),C->EquipPet(1000,NPC));State->SetPartySlot(NPC,INDEX_NONE);TestEqual(TEXT("Dismissed companion leaves selector"),C->GetPartyMembers().Num(),1);TestFalse(TEXT("Dismissed companion cannot be assigned a pet"),C->EquipPet(1001,NPC));
@@ -169,22 +188,43 @@ bool FICCodexMenuCheck::RunTest(const FString&)
         UI->SelectSubTab(2);
         TestTrue(TEXT("The actual R01 fish is listed"), UI->Cells.Contains(Fish));
         const FString Waters=C->FishingProductDescription(Fish).ToString();
-        TestTrue(TEXT("Fish details contain the two actual R01 waters and time ranges"),
-            Waters.Contains(TEXT("시골마을 수역 A")) && Waters.Contains(TEXT("시골마을 수역 B")) && Waters.Contains(TEXT("06:00")));
-        const FName CookRecipe(TEXT("RCP_NEW_R01_FOOD_01"));
-        const auto CookingRecipes = C->Recipes(0);
-        const FName* TutorialRecipe = CookingRecipes.FindByPredicate([CookRecipe](FName ID) { return ID != CookRecipe; });
-        if(TestTrue(TEXT("Existing recipe data"),TutorialRecipe != nullptr))
+        const auto* Pond=D->Find<FICFishingPointRow>(TEXT("FPT_WATER_R01_A"),Result);
+        const auto* Lake=D->Find<FICFishingPointRow>(TEXT("FPT_WATER_R01_B"),Result);
+        if(TestNotNull(TEXT("The R01 pond is configured"),Pond)&&TestNotNull(TEXT("The R01 lake is configured"),Lake))
+            TestTrue(TEXT("Fish details use the authored water names and active catch windows"),
+                Waters.Contains(C->DefinitionText(Pond->NameKey,Pond->ID).ToString()) &&
+                Waters.Contains(C->DefinitionText(Lake->NameKey,Lake->ID).ToString()) &&
+                Waters.Contains(ICText::Get(TEXT("AtlasCodexAllDay")).ToString()) && Waters.Contains(TEXT("06:00–18:00")));
+        const FName CookRecipe(TEXT("PLAN_REGION_DISH_004"));
+        const FName CraftRecipe(TEXT("PLAN_MIX_CRAFT_007"));
+        const FName RecipeChestID(TEXT("CH_R01_003"));
+        UI->SelectCategory(3);
+        TestTrue(TEXT("Crafting has its own recipe list"), UI->Cells.Contains(CraftRecipe) && !UI->Cells.Contains(CookRecipe));
+        const int32 CraftIndex=UI->Cells.IndexOfByKey(CraftRecipe);
+        if(TestTrue(TEXT("Unknown craft recipe opens acquisition guidance"),UI->OpenCell(CraftIndex)))
         {
-            auto* Recipe=const_cast<FICRecipeRow*>(D->Find<FICRecipeRow>(*TutorialRecipe,Result));TGuardValue<bool> DefaultUnlock(Recipe->bUnlockedByDefault,false);int32 Kind=0;for(;Kind<2;++Kind)if(C->Recipes(Kind).Contains(Recipe->ID))break;
-            UI->SelectCategory(3);UI->SelectSubTab(Kind);int32 Index=UI->Cells.IndexOfByKey(Recipe->ID);TestTrue(TEXT("Unknown recipe opens acquisition guidance"),UI->OpenCell(Index));TestTrue(TEXT("Unknown recipe points to a treasure source"),C->RecipeDescription(Recipe->ID).ToString().Contains(TEXT("레시피 상자")));TestFalse(TEXT("Unknown recipe does not reveal ingredients"),C->RecipeDescription(Recipe->ID).ToString().Contains(TEXT("재료")));UI->ClosePopup();
-            auto Next=State->ExportState();Next.UnlockedRecipeIDs.Add(Recipe->ID);TestTrue(TEXT("Unlock actual recipe"),State->CommitGameplayTransaction(Next,FGuid::NewGuid()));UI->RefreshCodex();TestTrue(TEXT("Learned recipe opens its popup"),UI->OpenCell(Index));TestTrue(TEXT("Recipe popup includes actual ingredient section"),CastChecked<UTextBlock>(Detail->GetWidgetFromName(TEXT("TXT_Description")))->GetText().ToString().Contains(TEXT("재료")));UI->ClosePopup();
+            TestFalse(TEXT("The craft recipe starts locked"),C->IsRecipeKnown(CraftRecipe));
+            const auto GetDescription=[Detail](){return CastChecked<UTextBlock>(Detail->GetWidgetFromName(TEXT("TXT_Description")))->GetText().ToString();};
+            TestFalse(TEXT("Unknown recipe does not reveal ingredients"),GetDescription().Contains(TEXT("재료")));
+            UI->ClosePopup();
+            auto Next=State->ExportState();Next.UnlockedRecipeIDs.Add(CraftRecipe);
+            TestTrue(TEXT("Unlock actual recipe"),State->CommitGameplayTransaction(Next,FGuid::NewGuid()));
+            UI->RefreshCodex();
+            TestTrue(TEXT("Learned recipe opens its popup"),UI->OpenCell(UI->Cells.IndexOfByKey(CraftRecipe)));
+            TestTrue(TEXT("Recipe popup includes actual ingredient section"),GetDescription().Contains(TEXT("재료")));
+            UI->ClosePopup();
         }
         UI->SelectCategory(5);
-        TestTrue(TEXT("Cooking has a dedicated category"), UI->Cells.Contains(CookRecipe));
-        TestTrue(TEXT("An unlearned cooking recipe shows its acquisition route"), UI->OpenCell(UI->Cells.IndexOfByKey(CookRecipe)));UI->ClosePopup();
-        UI->SelectCategory(3);
-        TestTrue(TEXT("Crafting has its own recipe list"), UI->Cells.Contains(TEXT("RCP_NEW_FASTENERS")) && !UI->Cells.Contains(CookRecipe));
+        TestTrue(TEXT("Cooking has a dedicated category"), UI->Cells.Contains(CookRecipe) && !UI->Cells.Contains(CraftRecipe));
+        if(TestTrue(TEXT("An unlearned cooking recipe opens its acquisition route"), UI->OpenCell(UI->Cells.IndexOfByKey(CookRecipe))))
+        {
+            const auto* Region=ICAtlas::Region(TEXT("R01"));
+            if(TestNotNull(TEXT("The source region is configured"),Region))
+                TestEqual(TEXT("The cooking recipe points to its R01 treasure source"),
+                    CastChecked<UTextBlock>(Detail->GetWidgetFromName(TEXT("TXT_Description")))->GetText().ToString(),
+                    ICText::FormatText(TEXT("TreasureRecipeSource"),Region->GetDisplayName()).ToString());
+            UI->ClosePopup();
+        }
         UI->SelectCategory(6);
         TestEqual(TEXT("Treasure codex lists 17 regions"), UI->Cells.Num(), 17);
         for (FName Region : UI->Cells) TestEqual(*Region.ToString(), ICAtlas::ChestIDs(Region).Num(), 20);
@@ -203,16 +243,22 @@ bool FICCodexMenuCheck::RunTest(const FString&)
         TestEqual(TEXT("Three treasure types have distinct real meshes"), ChestMeshes.Num(), 3);
         if (auto* RecipeChestClass = LoadClass<AICTreasureChest>(nullptr, TEXT("/Game/IsekaiClass/World/Blueprints/Treasure/BP_IC_Treasure_Recipe.BP_IC_Treasure_Recipe_C")))
         {
-            auto* Chest = World->SpawnActor<AICTreasureChest>(RecipeChestClass, FVector(0, 600, 100), FRotator::ZeroRotator);
+            const FTransform Placement(FVector(0, 600, 100));
+            auto* Chest = World->SpawnActorDeferred<AICTreasureChest>(RecipeChestClass, Placement);
             if (TestNotNull(TEXT("The B blueprint is spawnable"), Chest))
             {
-                for(FName ID:ICAtlas::ChestIDs(TEXT("R01")))
-                    if(const auto* Reward=ICAtlas::ChestReward(ICAtlas::Chest(ID)->RewardID);Reward&&Reward->UnlockRecipeIDs.Contains(CookRecipe))Chest->ChestID=ID;
+                const auto* Entry=ICAtlas::Chest(RecipeChestID);
+                const auto* Reward=Entry?ICAtlas::ChestReward(Entry->RewardID):nullptr;
+                TestTrue(TEXT("The actual R01 recipe chest awards the cooking recipe"),Reward&&Reward->UnlockRecipeIDs.Contains(CookRecipe));
+                Chest->ChestID=RecipeChestID;
+                UGameplayStatics::FinishSpawningActor(Chest, Placement);
                 PC->Menu.Empty();Player->SetActorLocation(Chest->GetActorLocation()+FVector(150,0,0));
-                GI->GetSubsystem<UICSaveSubsystem>()->AutoSaveHealthThreshold=1.f;
+                GI->GetSubsystem<UICSaveSubsystem>()->SetAutoSaveSuspended(true);
                 if (!Chest->HasActorBegunPlay()) Chest->DispatchBeginPlay();
                 const auto BeforeOpening = State->ExportState();
-                TestTrue(TEXT("Chest interaction begins opening"), Chest->TryInteract(PC));Chest->Tick(1.f);Chest->Tick(1.1f);
+                TestTrue(TEXT("Chest interaction begins opening"), Chest->TryInteract(PC));
+                Chest->Tick(FMath::Max(.1f, Chest->OpeningSeconds) + .01f);
+                Chest->Tick(Chest->RevealSeconds + .01f);
                 TestTrue(TEXT("Learned recipe and first-time opening persist"), C->IsRecipeKnown(CookRecipe) && Chest->IsOpened());
                 TestTrue(TEXT("A collected chest is hidden"), Chest->IsHidden());
                 TestFalse(TEXT("A collected chest has no collision"), Chest->GetActorEnableCollision());
@@ -299,7 +345,7 @@ bool FICCodexMenuCheck::RunTest(const FString&)
             }
         }
         auto* Save=NewObject<UICSaveGame>();Save->WorldState=State->ExportState();TArray<uint8> Bytes;TestTrue(TEXT("Codex serializes in actual save"),UGameplayStatics::SaveGameToMemory(Save,Bytes));auto* Loaded=Cast<UICSaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes));
-        if(TestNotNull(TEXT("Saved codex reloads"),Loaded)){TestTrue(TEXT("Item discovery retained"),Loaded->WorldState.Codex.AcquiredItemIDs.Contains(Product->ID));TestTrue(TEXT("Opened chest ID retained"),Loaded->WorldState.Codex.OpenedTreasureIDs.Contains(TEXT("CH_R01_003")));TestEqual(TEXT("Essence retained"),Loaded->WorldState.Codex.PetEssence.FindRef(0),0);TestEqual(TEXT("Character pet retained"),Loaded->WorldState.Codex.CharacterPets.FindRef(P.CharacterId),1001);TestTrue(TEXT("Saved codex validates on restore"),State->RestoreState(Loaded->WorldState));}
+        if(TestNotNull(TEXT("Saved codex reloads"),Loaded)){TestTrue(TEXT("Item discovery retained"),Loaded->WorldState.Codex.AcquiredItemIDs.Contains(Product->ID));TestTrue(TEXT("Opened chest ID retained"),Loaded->WorldState.Codex.OpenedTreasureIDs.Contains(RecipeChestID));TestEqual(TEXT("Essence retained"),Loaded->WorldState.Codex.PetEssence.FindRef(0),0);TestEqual(TEXT("Character pet retained"),Loaded->WorldState.Codex.CharacterPets.FindRef(P.CharacterId),1001);TestTrue(TEXT("Saved codex validates on restore"),State->RestoreState(Loaded->WorldState));}
         FString CaptureDirectory;
         if (FParse::Value(FCommandLine::Get(), TEXT("ICAtlasCaptureDir="), CaptureDirectory))
         {

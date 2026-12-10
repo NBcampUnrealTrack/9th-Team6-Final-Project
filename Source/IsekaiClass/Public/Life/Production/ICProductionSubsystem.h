@@ -8,6 +8,9 @@ class UICWorldStateSubsystem;
 class UICTimeSubsystem;
 class UICInventoryComponent;
 struct FICItemAmount;
+struct FICRecipeRow;
+struct FICWorldState;
+struct FICLifeSkillBonuses;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FICProductionChanged,FGuid,JobID,const FString&,Message);
 
 UCLASS()
@@ -24,6 +27,7 @@ public:
         EPlayerRecipeType Type,FName WorkAnchorID,UICInventoryComponent* Inventory,FGuid& JobID,FString& Reason);
     UFUNCTION(BlueprintCallable,Category="IC|Production") bool CompleteJob(FGuid JobID,UICInventoryComponent* Inventory,FString& Reason);
     bool CompleteJobWithReceipt(FGuid JobID,UICInventoryComponent* Inventory,FString& Reason,TArray<FICItemAmount>& Rewards);
+    void PreviewRecipeWork(const FICRecipeRow& Recipe,double& SPCost,double& Duration) const;
     UFUNCTION(BlueprintCallable,Category="IC|Production") bool CancelJob(FGuid JobID);
     UFUNCTION(BlueprintCallable,Category="IC|Production") bool StartEnhancement(FGuid WeaponID,FName OreID,FName WorkAnchorID,UICInventoryComponent* Inventory,FGuid& JobID,FText& Reason);
     bool CompleteEnhancement(FGuid JobID,UICInventoryComponent* Inventory,FString& Reason);
@@ -32,6 +36,7 @@ private:
     bool CompleteJobInternal(FGuid JobID,UICInventoryComponent* Inventory,FString& Reason,TArray<FICItemAmount>* Receipt);
     bool StartRecipeInternal(FName RecipeID,FName WorkAnchorID,UICInventoryComponent* Inventory,
         FGuid& JobID,FString& Reason,bool bExperiment);
+    FICLifeSkillBonuses ResolveRecipeWork(const FICRecipeRow& Recipe,FICWorldState& Candidate,double& SPCost,double& Duration) const;
     UPROPERTY() TObjectPtr<UICDefinitionSubsystem> Definitions;
     UPROPERTY() TObjectPtr<UICWorldStateSubsystem> State;
     UPROPERTY() TObjectPtr<UICTimeSubsystem> Clock;

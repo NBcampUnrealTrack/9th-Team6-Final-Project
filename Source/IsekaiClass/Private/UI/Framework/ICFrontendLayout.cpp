@@ -25,6 +25,7 @@
 #include "Components/EditableTextBox.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
+#include "UI/Framework/ICUITheme.h"
 #include "Components/ProgressBar.h"
 #include "Components/Slider.h"
 #include "Components/CheckBox.h"
@@ -475,7 +476,9 @@ void Build(UWidgetTree* Tree, FName Kind)
         Line->AddChildToHorizontalBox(Caption)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
         auto* Width=Tree->ConstructWidget<USizeBox>();Width->SetWidthOverride(280);Width->SetHeightOverride(38);Line->AddChildToHorizontalBox(Width);
         auto* Selector=Tree->ConstructWidget<UInputKeySelector>(UInputKeySelector::StaticClass(),TEXT("SEL_Key"));Selector->SetAllowModifierKeys(false);Selector->SetAllowGamepadKeys(false);Selector->SetEscapeKeys({EKeys::Escape});
-        auto Style=Selector->GetTextStyle();Style.SetFont(Font(17));Selector->SetTextStyle(Style);Selector->SetKeySelectionText(NSLOCTEXT("ICSettings","PressKey","새 키를 누르세요…"));Width->SetContent(Selector);return;
+        Selector->SetButtonStyle(ICUITheme::WashButtonStyle());
+        auto Style=Selector->GetTextStyle();Style.SetFont(Font(17));Style.SetColorAndOpacity(FSlateColor(FLinearColor(.045f,.032f,.10f)));
+        Selector->SetTextStyle(Style);Selector->SetKeySelectionText(NSLOCTEXT("ICSettings","PressKey","새 키를 누르세요…"));Width->SetContent(Selector);return;
     }
     if(Kind==TEXT("StatusEffect"))
     {
@@ -508,6 +511,7 @@ void Build(UWidgetTree* Tree, FName Kind)
         return;
     }
     if(Kind==TEXT("PetActivities")){UICPetActivitiesWidget::BuildLayout(Tree);return;}
+    if(Kind==TEXT("PetRanch")){UICPetActivitiesWidget::BuildLayout(Tree,true);return;}
     if(Kind==TEXT("StoryText")){UICStoryTextWidget::BuildLayout(Tree);return;}
     if(Kind==TEXT("SleepSummary")){UICSleepSummaryWidget::BuildLayout(Tree);return;}
     if(Kind==TEXT("CraftingStation")){UICCraftingStationWidget::BuildLayout(Tree);return;}
@@ -561,9 +565,7 @@ void Build(UWidgetTree* Tree, FName Kind)
         {
             auto* Action=Button(Tree,Names[Index],Keys[Index]);
             auto* Caption=CastChecked<UTextBlock>(Action->GetContent());Caption->SetText(Labels[Index]);Caption->SetJustification(ETextJustify::Center);Caption->SetFont(Font(24));
-            auto Style=Action->GetStyle();
-            if(auto* Texture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorButton.T_IC_WatercolorButton")))
-            {for(auto* Brush:{&Style.Normal,&Style.Hovered,&Style.Pressed}){Brush->SetResourceObject(Texture);Brush->DrawAs=ESlateBrushDrawType::Image;Brush->TintColor=FLinearColor::White;}Action->SetStyle(Style);}
+            ICUITheme::PaintWashButton(*Action, Index == 0);
             Caption->SetColorAndOpacity(FLinearColor(.14f,.18f,.30f));
             auto* Height=Tree->ConstructWidget<USizeBox>();Height->SetHeightOverride(68);Height->SetContent(Action);auto* Slot=Actions->AddChildToHorizontalBox(Height);Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));Slot->SetPadding(FMargin(8,0));
         }

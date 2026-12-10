@@ -9,6 +9,9 @@
 #include "Components/ProgressBar.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/Image.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Engine/GameInstance.h"
 #include "Data/Text/ICTextLibrary.h"
 #include "Internationalization/StringTable.h"
@@ -18,6 +21,7 @@
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Gameplay/ICCharacterStatusWidget.h"
 #include "UI/Gameplay/ICMonsterHUDLayout.h"
+#include "UI/Framework/ICWidgetTemplates.h"
 
 void UICDamageNumberWidget::SetDamage(float Value)
 {
@@ -54,38 +58,38 @@ void UICMonsterHealthWidget::NativeTick(const FGeometry& Geometry,float DeltaSec
 {Super::NativeTick(Geometry,DeltaSeconds);RefreshHealth();}
 void UICRewardNoticeWidget::SetReward(int32 Gold,const TArray<FICItemAmount>& Items,FName MonsterID,int32 Essence)
 {
-    if(auto* Text=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Gold"))))
+    auto* Rows = Cast<UVerticalBox>(GetWidgetFromName(TEXT("RewardRows")));
+    if (!Rows) return;
+    Rows->ClearChildren();
+    const auto Add = [&](UTexture2D* Icon, int32 Count, bool bGold = false)
     {
-        Text->SetText(FText::Format(NSLOCTEXT("ICCombat","GoldReceived","+ {0} 골드"),FText::AsNumber(Gold)));
-        Text->SetVisibility(Gold>0?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
-    }
-    FString Lines;
-    auto* D=GetGameInstance()?GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>():nullptr;
-    for(const auto& Item:Items)
+        if (Count <= 0) return;
+        auto* Entry = ICWidgetTemplates::Create(this, TEXT("WBP_IC_RewardEntry"));
+        if (!Entry) return;
+        if (auto* Image = Cast<UImage>(Entry->GetWidgetFromName(TEXT("IMG_RewardIcon"))); Image && !bGold)
+            Image->SetBrushFromTexture(Icon ? Icon : LoadObject<UTexture2D>(nullptr,
+                TEXT("/Game/IsekaiClass/UI/SampleUI/FantasyIconPack/Textures/Light_Leather_Bag.Light_Leather_Bag")));
+        if (auto* Text = Cast<UTextBlock>(Entry->GetWidgetFromName(TEXT("TXT_RewardCount"))))
+            Text->SetText(FText::Format(INVTEXT("+{0}"), FText::AsNumber(Count, &FNumberFormattingOptions::DefaultNoGrouping())));
+        auto* Slot = Rows->AddChildToVerticalBox(Entry);
+        Slot->SetHorizontalAlignment(HAlign_Left);
+        Slot->SetPadding(FMargin(0,0,0,5));
+    };
+    Add(nullptr, Gold, true);
+    auto* Definitions = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>() : nullptr;
+    for (const auto& Item : Items)
     {
-        FICDefinitionResult R;const auto* Definition=D?D->Find<FICItemRow>(Item.ItemID,R):nullptr;
-        const FText Name=Definition&&!Definition->DisplayName.IsEmpty()?Definition->DisplayName:FText::FromName(Item.ItemID);
-        if(!Lines.IsEmpty())Lines+=TEXT("\n");
-        Lines+=FText::Format(NSLOCTEXT("ICCombat","ItemReceived","+ {0} {1}개 획득"),Name,FText::AsNumber(Item.Count)).ToString();
+        FICDefinitionResult Result;
+        const auto* Definition = Definitions ? Definitions->Find<FICItemRow>(Item.ItemID, Result) : nullptr;
+        Add(Definition ? Definition->Icon.LoadSynchronous() : nullptr, Item.Count);
     }
-    if(auto* Text=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Essence"))))
+    if (Essence > 0)
     {
-        FICDefinitionResult R;const auto* Monster=D?D->Find<FICMonsterRow>(MonsterID,R):nullptr;
-        FText Name=FText::FromName(MonsterID);
-        if(Monster)
-        {
-            const auto Lookup=UICTextLibrary::ResolveText(LoadObject<UStringTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Definitions.ST_IC_Definitions")),Monster->NameKey);
-            if(Lookup.bSuccess)Name=Lookup.Text;
-            else if(!Monster->PetName.IsEmpty())Name=Monster->PetName;
-        }
-        Text->SetText(FText::Format(NSLOCTEXT("ICCombat","EssenceReceived","+ {0} {1} 정수 획득"),Name,FText::AsNumber(Essence)));
-        Text->SetVisibility(Essence>0?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
+        FICDefinitionResult Result;
+        const auto* Monster = Definitions ? Definitions->Find<FICMonsterRow>(MonsterID, Result) : nullptr;
+        Add(Monster ? Monster->Portrait.LoadSynchronous() : nullptr, Essence);
     }
-    if(auto* Text=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Items"))))
-    {
-        Text->SetText(FText::FromString(Lines));
-        Text->SetVisibility(Lines.IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::HitTestInvisible);
-    }
+    ForceLayoutPrepass();
 }
 UICCombatFeedbackWidget::UICCombatFeedbackWidget(const FObjectInitializer& Initializer):Super(Initializer)
 {
@@ -103,6 +107,7 @@ void UICCombatFeedbackWidget::NativeConstruct()
         BoundState->OnCombatDamageReceived.AddUniqueDynamic(this,&ThisClass::ShowDamage);
         BoundState->OnMonsterRewardReceived.AddUniqueDynamic(this,&ThisClass::ShowReward);
         BoundState->OnItemsReceived.AddUniqueDynamic(this,&ThisClass::ShowItems);
+        BoundState->OnGoldReceived.AddUniqueDynamic(this,&ThisClass::ShowGold);
         BoundState->OnWorldRestored.AddUniqueDynamic(this,&ThisClass::ClearEntries);
     }
 }
@@ -113,6 +118,7 @@ void UICCombatFeedbackWidget::NativeDestruct()
         BoundState->OnCombatDamageReceived.RemoveDynamic(this,&ThisClass::ShowDamage);
         BoundState->OnMonsterRewardReceived.RemoveDynamic(this,&ThisClass::ShowReward);
         BoundState->OnItemsReceived.RemoveDynamic(this,&ThisClass::ShowItems);
+        BoundState->OnGoldReceived.RemoveDynamic(this,&ThisClass::ShowGold);
         BoundState->OnWorldRestored.RemoveDynamic(this,&ThisClass::ClearEntries);
     }
     ClearEntries();BoundState=nullptr;Super::NativeDestruct();
@@ -151,7 +157,8 @@ void UICCombatFeedbackWidget::ShowReward(int32 Gold,const TArray<FICItemAmount>&
     auto* Notice=Class?CreateWidget<UICRewardNoticeWidget>(GetOwningPlayer(),Class):nullptr;
     if(!Notice)return;
     Notice->SetReward(Gold,Items,MonsterID,Essence);Notice->SetVisibility(ESlateVisibility::HitTestInvisible);
-    auto* Placement=Canvas->AddChildToCanvas(Notice);Placement->SetAnchors(FAnchors(.6f,.62f));Placement->SetSize({460,132});
+    auto* Placement=Canvas->AddChildToCanvas(Notice);
+    Placement->SetAnchors(FAnchors(.68f,.63f));Placement->SetAlignment({0.f,1.f});Placement->SetAutoSize(true);
     auto& Entry=FloatingEntries.AddDefaulted_GetRef();Entry.Widget=Notice;Entry.bReward=true;
     int32 Count=0;
     for(int32 Index=FloatingEntries.Num()-1;Index>=0;--Index)if(FloatingEntries[Index].bReward&&++Count>4)
@@ -159,9 +166,11 @@ void UICCombatFeedbackWidget::ShowReward(int32 Gold,const TArray<FICItemAmount>&
 }
 void UICCombatFeedbackWidget::ShowItems(const TArray<FICItemAmount>& Items)
 { ShowReward(0,Items,NAME_None,0); }
+void UICCombatFeedbackWidget::ShowGold(int32 Amount)
+{ ShowReward(Amount,{},NAME_None,0); }
 void UICCombatFeedbackWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
 {
-    Super::NativeTick(Geometry,DeltaSeconds);int32 RewardIndex=0;
+    Super::NativeTick(Geometry,DeltaSeconds);double RewardOffset=0;
     if(LockMarker)
     {
         const auto* PC=Cast<AICPlayerController>(GetOwningPlayer());auto* Target=PC?PC->GetLockedCombatTarget():nullptr;FVector2D Screen;
@@ -172,13 +181,17 @@ void UICCombatFeedbackWidget::NativeTick(const FGeometry& Geometry,float DeltaSe
     for(int32 Index=FloatingEntries.Num()-1;Index>=0;--Index)
     {
         auto& Entry=FloatingEntries[Index];Entry.Age+=DeltaSeconds;
-        const float Lifetime=Entry.bReward?4.f:1.1f;
+        const float Lifetime=Entry.bReward?1.f:1.1f;
         if(!Entry.Widget||Entry.Age>=Lifetime)
         {if(Entry.Widget)Entry.Widget->RemoveFromParent();FloatingEntries.RemoveAt(Index);continue;}
-        Entry.Widget->SetRenderOpacity(FMath::Clamp((Lifetime-Entry.Age)/.35f,0.f,1.f));
+        if (!Entry.bReward) Entry.Widget->SetRenderOpacity(FMath::Clamp((Lifetime-Entry.Age)/.35f,0.f,1.f));
         auto* Placement=Cast<UCanvasPanelSlot>(Entry.Widget->Slot);
         if(!Placement)continue;
-        if(Entry.bReward)Placement->SetPosition({0,RewardIndex++*132.f});
+        if(Entry.bReward)
+        {
+            Placement->SetPosition({0,-RewardOffset});
+            RewardOffset += Entry.Widget->GetDesiredSize().Y + 4.;
+        }
         else
         {
             FVector2D Screen;const bool Visible=GetOwningPlayer()&&UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(GetOwningPlayer(),Entry.WorldPosition,Screen,false);

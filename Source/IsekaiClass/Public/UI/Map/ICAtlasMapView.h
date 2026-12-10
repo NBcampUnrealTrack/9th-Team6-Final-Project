@@ -41,9 +41,12 @@ public:
     static UICAtlasMapView* Create(APlayerController* PC);
     static void BuildLayout(UWidgetTree* Tree);
     void Configure(FName CurrentWarp = NAME_None, const TArray<FName>& LoadedWarps = {}, bool bRevealDiscovery=false);
+    void SetDestinations(const TArray<FName>& LoadedWarps);
     void RefreshDiscovery();
     UFUNCTION() void ShowWorldMap();
     FName SelectedRegion() const;
+    FName SelectedWarp() const;
+    bool CanTravelToSelection() const { return MayTravel(Selected); }
     bool HandleNavigation(FKey Key, bool bRepeat = false);
     FICAtlasTravel OnTravel;
     FSimpleDelegate OnRegionChanged;
@@ -53,6 +56,8 @@ protected:
     virtual void NativeTick(const FGeometry& Geometry, float Delta) override;
     virtual FReply NativeOnMouseMove(const FGeometry& Geometry, const FPointerEvent& Event) override;
     virtual FReply NativeOnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override;
+    virtual FReply NativeOnMouseButtonUp(const FGeometry& Geometry, const FPointerEvent& Event) override;
+    virtual void NativeOnMouseCaptureLost(const FCaptureLostEvent& Event) override;
     virtual void NativeOnMouseLeave(const FPointerEvent& Event) override;
 
 private:
@@ -64,7 +69,8 @@ private:
     FBox2D CaptionRect(int32 Index, const FBox2D& Frame, const FBox2D& Art, FSlateFontInfo& Font) const;
     int32 RegionAt(const FGeometry& Geometry, FVector2D Position) const;
     void Select(int32 Index);
-    void UpdateHover(int32 Index);
+    void UpdateHover(int32 Index, bool bPlaySound = false);
+    bool IsTravelMap() const { return !SourceWarp.IsNone(); }
     void BuildFog();
     bool MayTravel(int32 Index) const;
 
@@ -83,6 +89,7 @@ private:
     FName SourceWarp;
     int32 Selected = INDEX_NONE;
     int32 Hovered = INDEX_NONE;
+    int32 Pressed = INDEX_NONE;
     int32 KeyboardRegion = INDEX_NONE;
     bool bDiscoveryLoaded = false;
 };

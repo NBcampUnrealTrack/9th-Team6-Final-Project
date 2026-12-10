@@ -2,6 +2,10 @@
 
 #include "Character/Base/ICCharacterBase.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Data/Rows/World/ICAnchorRow.h"
+#include "Data/Rows/World/ICSpawnerRow.h"
+#include "Enemy/Character/ICEnemyBase.h"
+#include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Debug/ICLog.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -126,6 +130,7 @@ bool UICQuestGuideComponent::ResolveTarget(const FICQuestRow& Definition, const 
     UGameInstance* GI = Level ? Level->GetGameInstance() : nullptr;
     UICSpawnSubsystem* Spawn = Level ? Level->GetSubsystem<UICSpawnSubsystem>() : nullptr;
     UICQuestSubsystem* Quests = GI ? GI->GetSubsystem<UICQuestSubsystem>() : nullptr;
+    const auto* Definitions = GI ? GI->GetSubsystem<UICDefinitionSubsystem>() : nullptr;
     if (!Spawn || !Quests) return false;
     if (auto* Trial = GI->GetSubsystem<UICFinalTrialSubsystem>(); Trial && Trial->GetDefinition()
         && Definition.ID == Trial->GetDefinition()->QuestID && !Trial->IsArena())
@@ -133,10 +138,17 @@ bool UICQuestGuideComponent::ResolveTarget(const FICQuestRow& Definition, const 
         for (TActorIterator<AICFinalTrialDoor> It(Level); It; ++It)
         { Location = It->GetActorLocation(); TargetKey = Definition.ID; return true; }
     }
-    auto ResolveAnchor = [Spawn, &Location](FName ID)
+    auto ResolveAnchor = [Spawn, Definitions, &Location](FName ID)
     {
         FTransform Transform;
-        if (ID.IsNone() || !Spawn->ResolveLoadedAnchor(ID, Transform)) return false;
+        if (ID.IsNone()) return false;
+        if (!Spawn->ResolveLoadedAnchor(ID, Transform))
+        {
+            FICDefinitionResult Result;
+            const auto* Anchor = Definitions ? Definitions->Find<FICAnchorRow>(ID, Result) : nullptr;
+            if (!Anchor || Anchor->bDeprecated) return false;
+            Transform = Anchor->WorldTransform;
+        }
         Location = Transform.GetLocation();
         return !Location.ContainsNaN();
     };
@@ -197,6 +209,10 @@ bool UICQuestGuideComponent::ResolveTarget(const FICQuestRow& Definition, const 
                 if (ResolveNPC(Objective.Target.ID)) return true;
             }
             if (ResolveLifeTarget(Objective, World, Location, TargetKey)) return true;
+            if (Objective.Type == EICQuestObjectiveType::Defeat && Objective.Target.Type == EICDefinitionType::Monster)
+            {
+                if (ResolveMonsterTarget(Objective.Target.ID, Definition.RegionID, Location, TargetKey)) return true;
+            }
             if (!Objective.GuidanceAnchorID.IsNone())
             {
                 if (ResolveAnchor(Objective.GuidanceAnchorID)) return true;
@@ -208,6 +224,53 @@ bool UICQuestGuideComponent::ResolveTarget(const FICQuestRow& Definition, const 
         }
     }
     return false;
+}
+
+bool UICQuestGuideComponent::ResolveMonsterTarget(FName MonsterID, FName RegionID, FVector& Location, FName& TargetKey) const
+{
+    const AActor* Owner = GetOwner();
+    auto* World = GetWorld();
+    if (!Owner || !World || MonsterID.IsNone()) return false;
+    const auto* Spawn = World->GetSubsystem<UICSpawnSubsystem>();
+    const auto* Definitions = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>() : nullptr;
+    const FVector From = Owner->GetActorLocation();
+    double Distance = TNumericLimits<double>::Max();
+    FName Closest;
+    const auto Consider = [&](FName Key, const FVector& Position)
+    {
+        const double Candidate = FVector::DistSquared2D(From, Position);
+        if (Position.ContainsNaN() || Candidate >= Distance) return;
+        Distance = Candidate;
+        Closest = Key;
+        Location = Position;
+    };
+    for (TActorIterator<AICEnemyBase> It(World); It; ++It)
+        if (It->MonsterID == MonsterID && !It->IsHidden() && It->HasInitializedEnemy())
+            if (const auto* Ability = It->GetICAbilitySystem(); Ability && Ability->IsAlive())
+                Consider(It->GetFName(), It->GetActorLocation());
+    if (Closest.IsNone() && Definitions)
+    {
+        TArray<FName> Spawners;
+        Definitions->GetDefinitionIDs(EICDefinitionType::Spawner, Spawners);
+        for (const FName ID : Spawners)
+        {
+            FICDefinitionResult Result;
+            const auto* Spawner = Definitions->Find<FICSpawnerRow>(ID, Result);
+            if (!Spawner || Spawner->bDeprecated || (!RegionID.IsNone() && Spawner->RegionID != RegionID)) continue;
+            for (const auto& Slot : Spawner->Slots)
+            {
+                if (Slot.MonsterID != MonsterID || Slot.OriginAnchorID.IsNone()) continue;
+                FTransform Transform;
+                if (Spawn && Spawn->ResolveLoadedAnchor(Slot.OriginAnchorID, Transform))
+                    Consider(Slot.OriginAnchorID, Transform.GetLocation());
+                else if (const auto* Anchor = Definitions->Find<FICAnchorRow>(Slot.OriginAnchorID, Result); Anchor && !Anchor->bDeprecated)
+                    Consider(Slot.OriginAnchorID, Anchor->WorldTransform.GetLocation());
+            }
+        }
+    }
+    if (Closest.IsNone()) return false;
+    TargetKey = Closest;
+    return true;
 }
 
 bool UICQuestGuideComponent::ResolveLifeTarget(const FICQuestObjectiveDefinition& Objective,
@@ -384,12 +447,31 @@ bool UICQuestGuideComponent::BuildGuidePath(APawn& Pawn, const FVector& Goal, TA
     {
         if (ICQuestGuideRoads::BuildPath(Pawn, Navigation, Mesh, bHasStart ? Start.Location : Pawn.GetNavAgentLocation(),
             bHasGoal ? End.Location : Goal, GuideDistance, Points)) return true;
+        if (bHasStart && World->IsPartitionedWorld() && GuideDistance > 0.f &&
+            FVector::DistSquared2D(Start.Location, Goal) > FMath::Square(GuideDistance * 3.))
+        {
+            // Begin on loaded navigation while the actual destination cell is still streamed out.
+            const FVector Direction = (Goal - Start.Location).GetSafeNormal2D();
+            for (const double Range : {GuideDistance * 3., GuideDistance * 2., double(GuideDistance)})
+            {
+                FNavLocation Intermediate;
+                if (!Project(Start.Location + Direction * Range, Intermediate)) continue;
+                if (auto* Path = UNavigationSystemV1::FindPathToLocationSynchronously(World, Start.Location, Intermediate.Location, &Pawn);
+                    Path && Path->IsValid() && !Path->IsPartial() && Path->PathPoints.Num() >= 2)
+                {
+                    Points = Path->PathPoints;
+                    return true;
+                }
+            }
+        }
         UE_LOG(LogICWorldState, Verbose, TEXT("[Quest.Guide.OffNavMesh] Quest=%s Target=%s Goal=%s"),
             *GuidedQuestID.ToString(), *GuidedTargetKey.ToString(), *Goal.ToCompactString());
         return false;
     }
     UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(World, Start.Location, End.Location, &Pawn);
-    if (Path && Path->IsValid() && !Path->IsPartial() && Path->PathPoints.Num() >= 2)
+    if (Path && Path->IsValid() && Path->PathPoints.Num() >= 2 &&
+        (!Path->IsPartial() || (World->IsPartitionedWorld() && Path->GetPathLength() >= GuideDistance &&
+            FVector::DistSquared2D(Path->PathPoints.Last(), Goal) < FVector::DistSquared2D(Start.Location, Goal))))
     {
         Points = Path->PathPoints;
         UE_LOG(LogICWorldState, VeryVerbose, TEXT("[Quest.Guide.NavMesh] Quest=%s Target=%s Start=%s End=%s Length=%.0f"),

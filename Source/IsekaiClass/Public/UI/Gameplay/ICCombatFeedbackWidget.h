@@ -57,6 +57,7 @@ public:
     UFUNCTION() void ShowDamage(AActor* Victim,float Amount);
     UFUNCTION(BlueprintCallable, Category="IC|Reward") void ShowReward(int32 Gold,const TArray<FICItemAmount>& Items,FName MonsterID,int32 Essence);
     UFUNCTION() void ShowItems(const TArray<FICItemAmount>& Items);
+    UFUNCTION() void ShowGold(int32 Amount);
 protected:
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;

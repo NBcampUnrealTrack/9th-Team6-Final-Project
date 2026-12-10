@@ -58,8 +58,7 @@ bool FICPartyMenuCheck::RunTest(const FString& Parameters)
             const FVector2D PartyClose = Close->GetRenderTransform().Translation;
             TestTrue(TEXT("The bag tab still opens"), Menu->SelectTab(TEXT("Inventory")));
             const FVector2D BagClose = Close->GetRenderTransform().Translation;
-            TestTrue(TEXT("Only the party close button moves left and down from the standard position"),
-                PartyClose.X < BagClose.X && PartyClose.Y > BagClose.Y);
+            TestEqual(TEXT("Party and inventory share the same close position"), PartyClose, BagClose);
             Menu->SelectTab(TEXT("Party"));
         }
         TestNull(TEXT("The menu has no navigation footer"), Menu->GetWidgetFromName(TEXT("TXT_Navigation")));
