@@ -3,7 +3,7 @@
 #include "Life/Production/ICLifeMasterySubsystem.h"
 #include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "Inventory/Components/ICInventoryComponent.h"
-#include "UI/Framework/ICText.h"
+#include "Debug/ICDebugCheatText.h"
 
 #include "Codex/ICCodexSubsystem.h"
 #include "Codex/ICPetActivityRows.h"
@@ -88,7 +88,6 @@ TArray<int32> UICPetActivitySubsystem::IdlePets() const
     if (World.Codex.FarmPet != INDEX_NONE) Busy.Add(World.Codex.FarmPet);
     for (const auto& Pair : World.Codex.Breeding)
     {
-        if(Pair.Value.bAtlasJob)continue;
         Busy.Add(Pair.Value.ParentA);
         Busy.Add(Pair.Value.ParentB);
     }
@@ -258,22 +257,63 @@ TArray<int32> UICPetActivitySubsystem::OwnedPets() const
 
 bool UICPetActivitySubsystem::Synthesize(int32 Species,FText& Reason)
 {
-    Reason=ICText::Get(TEXT("PetRosterUnavailable"));
-    auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
-    auto* Codex=GetGameInstance()->GetSubsystem<UICCodexSubsystem>();
-    if(Species<0||Species>=1000||!State->FlushParticipants())return false;
-    const auto* Row=Codex->FindPet(Species);if(!Row||Row->bDeprecated)return false;
-    auto W=State->ExportState();if(!W.bPlayerCreated)return false;
-    if(W.Codex.Individuals.Num()>=OwnedLimit){Reason=ICText::Get(TEXT("PetRosterFull"));return false;}
-    if(W.Codex.PetEssence.FindRef(Species)<100){Reason=ICText::Get(TEXT("PetRosterEssence"));return false;}
-    if(W.Codex.NextIndividualID>=MAX_int32)return false;
-    auto Pet=Parent(Species,W);Pet.Name=Codex->PetName(Species).ToString();Pet.Genes=FIntVector::ZeroValue;
-    Pet.bAtlasPermanent=true;Pet.ColorSource=Pet.FaceSource=Pet.Monster;
-    W.Codex.PetEssence.FindChecked(Species)-=100;
-    W.Codex.Individuals.Add(W.Codex.NextIndividualID++,Pet);W.Codex.UnlockedPets.Add(Species);
-    if(!State->CommitGameplayTransaction(W,FGuid::NewGuid()))return false;
-    Reason=ICText::Get(TEXT("PetRosterCreated"));return true;
+    Reason = ICText::Get(TEXT("PetRosterUnavailable"));
+    auto* State = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
+    if (Species < 0 || Species >= 1000 || !State->FlushParticipants()) return false;
+    const auto* Monster = GetGameInstance()->GetSubsystem<UICCodexSubsystem>()->FindPet(Species);
+    auto Next = State->ExportState();
+    if (!Monster || Monster->bDeprecated || !Next.bPlayerCreated) return false;
+    if (Next.Codex.Individuals.Num() >= OwnedLimit)
+    {
+        Reason = ICText::Get(TEXT("PetRosterFull"));
+        return false;
+    }
+    if (Next.Codex.PetEssence.FindRef(Species) < UICCodexSubsystem::EssenceRequired)
+    {
+        Reason = ICText::Get(TEXT("PetRosterEssence"));
+        return false;
+    }
+    if (Next.Codex.NextIndividualID >= MAX_int32) return false;
+    Next.Codex.PetEssence.FindChecked(Species) -= UICCodexSubsystem::EssenceRequired;
+    StageOwnedPet(*Monster, Next);
+    if (!State->CommitGameplayTransaction(Next, FGuid::NewGuid())) return false;
+    Reason = ICText::Get(TEXT("PetRosterCreated"));
+    return true;
 }
+
+void UICPetActivitySubsystem::StageOwnedPet(const FICMonsterRow& Monster, FICWorldState& World) const
+{
+    auto* Codex = GetGameInstance()->GetSubsystem<UICCodexSubsystem>();
+    FICPetIndividual Pet;
+    Pet.Name = (Monster.PetName.IsEmpty() ? Codex->DefinitionText(Monster.NameKey, Monster.ID) : Monster.PetName).ToString();
+    Pet.Region = Monster.RegionID;
+    Pet.Monster = Monster.ID;
+    Pet.bAtlasPermanent = true;
+    Pet.ColorSource = Pet.FaceSource = Pet.Monster;
+    World.Codex.Individuals.Add(World.Codex.NextIndividualID++, MoveTemp(Pet));
+    if (Monster.PetCodexIndex >= 0) World.Codex.UnlockedPets.Add(Monster.PetCodexIndex);
+}
+
+#if !UE_BUILD_SHIPPING
+bool UICPetActivitySubsystem::DebugGrantRanchPets(const TArray<const FICMonsterRow*>& Monsters, FText& Reason)
+{
+    Reason = ICText::Get(TEXT("PetRosterUnavailable"));
+    auto* State = GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
+    if (Monsters.IsEmpty() || !State->FlushParticipants()) return false;
+    auto Next = State->ExportState();
+    if (!Next.bPlayerCreated) return false;
+    const int32 Count = Monsters.Num();
+    if (Count > OwnedLimit - Next.Codex.Individuals.Num())
+    {
+        Reason = ICCheatText::Format(TEXT("CheatRanchCapacity"), Count);
+        return false;
+    }
+    if (Count > MAX_int32 - Next.Codex.NextIndividualID) return false;
+    for (const auto* Monster : Monsters)
+        StageOwnedPet(*Monster, Next);
+    return State->CommitGameplayTransaction(Next, FGuid::NewGuid());
+}
+#endif
 
 bool UICPetActivitySubsystem::ReleasePet(int32 Pet,FText& Reason)
 {

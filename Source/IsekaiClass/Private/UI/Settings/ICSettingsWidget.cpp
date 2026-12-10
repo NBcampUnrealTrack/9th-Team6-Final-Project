@@ -95,7 +95,24 @@ void UICSettingsWidget::NativeOnInitialized()
 }
 void UICSettingsWidget::NativeConstruct()
 {
-    Super::NativeConstruct();ReadCurrent();BuildKeyBindings();RefreshControls();SelectTab(ActiveTab);
+    Super::NativeConstruct();
+    if(const auto* PC=Cast<AICPlayerController>(GetOwningPlayer());PC&&!PC->IsMainMenuLevel())
+    {
+        if(auto* Backdrop=Cast<UBorder>(GetWidgetFromName(TEXT("SettingsBackdrop"))))
+        {
+            Backdrop->SetBrush(ICUITheme::PanelBrush());
+            Backdrop->SetBrushColor(FLinearColor(.034f,.042f,.094f,.74f));
+        }
+        if(auto* Paper=Cast<UBorder>(GetWidgetFromName(TEXT("WatercolorSettingsFrame"))))
+        {
+            Paper->SetBrush(ICUITheme::MenuPaperBrush());
+            Paper->SetBrushColor(FLinearColor::White);
+            Paper->SetPadding(FMargin(65,71,65,64));
+        }
+        for(const TCHAR* Label:{TEXT("TXT_SettingsTitle"),TEXT("TXT_SettingsDescription"),TEXT("TXT_SettingsStatus"),TEXT("TXT_SettingsKeys")})
+            if(auto* Text=Cast<UTextBlock>(GetWidgetFromName(Label)))Text->SetColorAndOpacity(FLinearColor(.08f,.06f,.15f));
+    }
+    ReadCurrent();BuildKeyBindings();RefreshControls();SelectTab(ActiveTab);
     Status(ICText::Get(TEXT("Settings_ApplyHelp")));
 }
 void UICSettingsWidget::ReadCurrent()

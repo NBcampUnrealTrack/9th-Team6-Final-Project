@@ -31,7 +31,12 @@ class ISEKAICLASS_API UICRewardNoticeWidget : public UUserWidget
 {
     GENERATED_BODY()
 public:
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="IC|Reward") TObjectPtr<UTexture2D> RecipeIcon;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="IC|Reward") TObjectPtr<UTexture2D> GrowthBookIcon;
     UFUNCTION(BlueprintCallable, Category="IC|Reward") void SetReward(int32 Gold,const TArray<FICItemAmount>& Items,FName MonsterID=NAME_None,int32 Essence=0);
+    void SetRecipeReward(int32 Count);
+private:
+    void PopulateReward(int32 Gold, const TArray<FICItemAmount>& Items, FName MonsterID, int32 Essence, int32 Recipes);
 };
 
 USTRUCT()
@@ -63,6 +68,8 @@ protected:
     virtual void NativeDestruct() override;
     virtual void NativeTick(const FGeometry& Geometry,float DeltaSeconds) override;
 private:
+    void ShowRewardNotice(int32 Gold, const TArray<FICItemAmount>& Items, FName MonsterID, int32 Essence, int32 Recipes);
+    UFUNCTION() void ShowChestRecipes(int32 Count);
     UPROPERTY(Transient) TObjectPtr<class UICWorldStateSubsystem> BoundState;
     UPROPERTY(Transient) TArray<FICCombatFloatingEntry> FloatingEntries;
     UPROPERTY(Transient) TObjectPtr<class UTextBlock> LockMarker;

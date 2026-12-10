@@ -30,7 +30,7 @@ bool UICInventoryComponent::GetEnhancementOffer(FGuid ID,FName OreID,double& Pro
     if(!Step)return false;
     auto* PC=GetWorld()?Cast<AICPlayerController>(GetWorld()->GetFirstPlayerController()):nullptr;
     AICCraftingStation* Bench=nullptr;
-    if(PC)for(TActorIterator<AICCraftingStation> It(GetWorld());It;++It)if(It->WorkAnchorID==PC->ActiveWorkAnchor&&It->StationType==TEXT("ENHANCE")){Bench=*It;break;}
+    if(PC)for(TActorIterator<AICCraftingStation> It(GetWorld());It;++It)if(It->WorkAnchorID==PC->ActiveWorkAnchor&&It->SupportsGemcraft()){Bench=*It;break;}
     Probability=Step->SuccessProbability;OreCount=Step->OreCount;
     Reason=FText::Format(ICText::Get(TEXT("AtlasEnhanceOffer")),Target->Item.Upgrade+1,FText::AsNumber(Probability*100),OreCount,FText::AsNumber(Step->SPCost),FText::AsNumber(Step->WorkSeconds/60.),Step->StationTier);
     return Bench&&Bench->StationTier>=Step->StationTier&&Step->AllowedOreIDs.Contains(OreID)&&CountItem(OreID)>=OreCount;

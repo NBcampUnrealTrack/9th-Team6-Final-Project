@@ -20,10 +20,10 @@ AICWeaponActor::AICWeaponActor()
     Muzzle = CreateDefaultSubobject<USceneComponent>(TEXT("Muzzle")); Muzzle->SetupAttachment(Grip);
 }
 void AICWeaponActor::OnConstruction(const FTransform& Transform) { Super::OnConstruction(Transform); RefreshGeometry(); }
-void AICWeaponActor::Configure(const FICEquipmentRow& Definition)
+void AICWeaponActor::Configure(const FICEquipmentRow& Definition, bool bUseBlueprintGeometry)
 {
     if (auto* Mesh = Definition.WeaponMesh.LoadSynchronous()) Visual->SetStaticMesh(Mesh);
-    if(Definition.bOverrideWeaponGeometry){Visual->SetRelativeTransform(Definition.WeaponVisualTransform);LengthAxis=Definition.WeaponLengthAxis;}
+    if(Definition.bOverrideWeaponGeometry&&!bUseBlueprintGeometry){Visual->SetRelativeTransform(Definition.WeaponVisualTransform);LengthAxis=Definition.WeaponLengthAxis;}
     BowStringMaterial = nullptr;
     BowStringOffset = FVector::ZeroVector;
     ReleasedBowMontage = INDEX_NONE;

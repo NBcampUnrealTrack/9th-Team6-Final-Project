@@ -11,6 +11,8 @@ class ISEKAICLASS_API UICEnhancementChoiceButton : public UICActionButtonWidget
 {
     GENERATED_BODY()
 public:
+    static void BuildLayout(UWidgetTree* Tree);
+    void SetItem(class UICInventoryComponent* Inventory,FName ItemID,const FText& Caption,int32 Count);
     FGuid WeaponID;FName OreID;TWeakObjectPtr<UICEnhancementWidget> Screen;
     UFUNCTION() void Choose();
 };

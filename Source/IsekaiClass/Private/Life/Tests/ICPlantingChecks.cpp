@@ -8,6 +8,8 @@
 #include "Engine/Level.h"
 #include "Widgets/SOverlay.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/Border.h"
+#include "Components/Button.h"
 #include "Codex/ICCodexSubsystem.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Player/Character/ICPlayerCharacter.h"
@@ -32,6 +34,7 @@
 #include "UI/Life/ICGrowthDeskWidget.h"
 #include "UI/Life/ICStorageWidget.h"
 #include "UI/Life/ICEnhancementWidget.h"
+#include "UI/Life/ICPlayerHouseWidget.h"
 #include "UI/Life/ICLifeWidgets.h"
 #include "Blueprint/WidgetTree.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
@@ -349,6 +352,22 @@ bool FICStarterInstalledUtilitiesCheck::RunTest(const FString&)
     };
     for (const auto& Recipe : LearnedRecipes) Snapshot.UnlockedRecipeIDs.Add(Recipe.Value);
     TestTrue(TEXT("Restore authored starter state"),F.State->RestoreState(Snapshot));
+    auto* GardenClass=LoadClass<UICPlayerHouseWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_PlayerHouse.WBP_IC_PlayerHouse_C"));
+    auto* Garden=GardenClass?CreateWidget<UICPlayerHouseWidget>(F.PC,GardenClass):nullptr;
+    if (TestNotNull(TEXT("Garden uses its authored WBP"),Garden))
+    {
+        const auto Slate=Garden->TakeWidget();
+        Garden->Configure(House);
+        auto* Toggle=Cast<UButton>(Garden->GetWidgetFromName(TEXT("GardenToggleUI")));
+        auto* Catalog=Garden->GetWidgetFromName(TEXT("HouseCatalog"));
+        if (TestTrue(TEXT("Garden catalog and toggle are visible"),Toggle&&Catalog&&Catalog->IsVisible()))
+        {
+            Toggle->OnClicked.Broadcast();
+            TestTrue(TEXT("Hide keeps the garden controls reachable while revealing the plot"),Toggle->IsVisible()&&!Catalog->IsVisible());
+            Toggle->OnClicked.Broadcast();
+            TestTrue(TEXT("Second click restores the current catalog"),Catalog->IsVisible());
+        }
+    }
     const auto CodexRecipes = F.GI->GetSubsystem<UICCodexSubsystem>()->Recipes(0);
     const auto CraftingRecipes = F.PC->GetCrafting()->GetRecipes(EPlayerRecipeType::Craft);
     TestTrue(TEXT("The field recipe is listed in the codex and at the workbench"),
@@ -376,6 +395,7 @@ bool FICStarterInstalledUtilitiesCheck::RunTest(const FString&)
             UICCraftingStationWidget* UI=nullptr;
             for(auto* Screen:Screens)if(auto* Candidate=Cast<UICCraftingStationWidget>(Screen);Candidate&&Candidate->IsOpen())UI=Candidate;
             if(!TestNotNull(TEXT("Actual workbench screen is open"),UI))return false;
+            const auto WorkshopSlate=UI->TakeWidget();
             if(Station->StationType==TEXT("ENHANCE"))
             {
                 F.Bag->AddItem(TEXT("EQP_WPN_SWORD_001"),1,false);
@@ -388,15 +408,29 @@ bool FICStarterInstalledUtilitiesCheck::RunTest(const FString&)
                 const auto* Rule=Gear?F.Definitions->Find<FICEnhancementRow>(Gear->EnhancementID,Lookup):nullptr;
                 if(!TestTrue(TEXT("Actual weapon has enhancement steps"),Rule&&!Rule->Steps.IsEmpty()))return false;
                 const auto& Step=Rule->Steps[0];const FName Ore=Step.AllowedOreIDs[0];F.Bag->AddItem(Ore,Step.OreCount,false);
-                FGuid Job;FText Reason;
-                if(!TestTrue(*FString::Printf(TEXT("Actual enhancement starts: %s"),*Reason.ToString()),Production->StartEnhancement(WeaponID,Ore,Station->WorkAnchorID,F.Bag,Job,Reason)))return false;
+                UI->OpenGemcraft();
+                auto* Host=CastChecked<UBorder>(UI->GetWidgetFromName(TEXT("EnhancementHost")));
+                auto* Gemcraft=Cast<UICEnhancementWidget>(Host->GetContent());
+                if(!TestTrue(TEXT("The dedicated gemcraft WBP has bag and ore slots"),Gemcraft&&Gemcraft->GetWidgetFromName(TEXT("EnhanceWeaponGrid"))&&
+                    Gemcraft->GetWidgetFromName(TEXT("EnhanceOreGrid"))))return false;
+                Gemcraft->SelectWeapon(WeaponID);
+                Gemcraft->SelectOre(Ore);
+                Gemcraft->Attempt();
+                const FGuid Job=UI->ActiveJob;
+                if(!TestTrue(TEXT("Inventory selection starts the enhancement and opens its progress"),Job.IsValid()))return false;
                 F.Time->AdvanceClock(Step.WorkSeconds+.01,false);FString Message;
-                TestTrue(TEXT("Enhancement returns the weapon after its timer"),Production->CompleteJob(Job,F.Bag,Message));
+                UI->MakeRecipe();
+                TestFalse(TEXT("Enhancement returns the weapon after its timer"),UI->ActiveJob.IsValid());
                 TestTrue(TEXT("Returned weapon retains its identity"),F.Bag->GetSnapshot().Bag.Slots.ContainsByPredicate([WeaponID](const auto& Item){return Item.InstanceID==WeaponID;}));
                 TestFalse(TEXT("Enhancement cannot be collected twice"),Production->CompleteJob(Job,F.Bag,Message));
             }
             else
             {
+                if (Station->StationType==TEXT("CRAFT"))
+                {
+                    const auto* GemcraftButton=UI->GetWidgetFromName(TEXT("BTN_Gemcraft"));
+                    TestTrue(TEXT("The workbench also has an inventory gemcraft entry"),GemcraftButton&&GemcraftButton->GetVisibility()==ESlateVisibility::Visible);
+                }
                 const FName RecipeID = LearnedRecipes.FindRef(Station->StationType);
                 const auto* Recipe = F.PC->GetCrafting()->Find(RecipeID);
                 if(!TestNotNull(*FString::Printf(TEXT("%s has an accessible current recipe"),*Station->StationType.ToString()),Recipe))return false;

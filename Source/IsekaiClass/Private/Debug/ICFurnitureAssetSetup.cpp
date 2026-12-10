@@ -15,14 +15,28 @@
 #include "Life/Crafting/ICCraftingStation.h"
 #endif
 
-int32 UICBlueprintMaintenanceLibrary::CopyFurnitureAppearance(UBlueprint* Destination,UBlueprint* Source)
+int32 UICBlueprintMaintenanceLibrary::CopyFurnitureAppearance(UBlueprint* Destination,UBlueprint* Source,float MaxFootprint)
 {
 #if WITH_EDITOR
     if(!Destination||!Source||!Destination->SimpleConstructionScript||!Source->GeneratedClass||!GEditor)return 0;
     auto* Station=Cast<AICCraftingStation>(Destination->GeneratedClass->GetDefaultObject());
     auto* World=GEditor->GetEditorWorldContext().World();if(!Station||!World)return 0;
+    UStaticMesh* PlacementMesh=MaxFootprint>0.f?Station->Shape->GetStaticMesh().Get():nullptr;
     FActorSpawnParameters Params;Params.ObjectFlags|=RF_Transient;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     auto* Preview=World->SpawnActor<AActor>(Source->GeneratedClass,FTransform::Identity,Params);if(!Preview)return 0;
+    FTransform Fit = FTransform::Identity;
+    if (MaxFootprint > 0.f)
+    {
+        const FBox Bounds=Preview->GetComponentsBoundingBox(true,true);
+        const FVector Size=Bounds.GetSize();
+        const double Width=FMath::Max(Size.X,Size.Y);
+        if (Bounds.IsValid && Width>UE_SMALL_NUMBER)
+        {
+            FVector Origin=Bounds.GetCenter();Origin.Z=Bounds.Min.Z;
+            const double Scale=FMath::Min(1.,MaxFootprint/Width);
+            Fit=FTransform(FQuat::Identity,-Origin*Scale,FVector(Scale));
+        }
+    }
     auto* SCS=Destination->SimpleConstructionScript.Get();Destination->Modify();SCS->Modify();
     const auto Previous=SCS->GetAllNodes();for(auto* Node:Previous)
         if(Node&&(Node->ComponentTemplate->IsA<UStaticMeshComponent>()||Node->GetVariableName().ToString().StartsWith(TEXT("IC_Presentation_"))))SCS->RemoveNodeAndPromoteChildren(Node);
@@ -44,7 +58,7 @@ int32 UICBlueprintMaintenanceLibrary::CopyFurnitureAppearance(UBlueprint* Destin
             Template->SetupAttachment(nullptr);
             Template->SetAbsolute(false,false,false);
             Template->SetMobility(Station->Shape->Mobility);
-            Template->SetRelativeTransform(Part->GetComponentTransform().GetRelativeTransform(Preview->GetActorTransform()));
+            Template->SetRelativeTransform(Part->GetComponentTransform().GetRelativeTransform(Preview->GetActorTransform())*Fit);
             SCS->AddNode(Node);Node->SetParent(Station->Shape);++Count;
         }
     }
@@ -52,9 +66,11 @@ int32 UICBlueprintMaintenanceLibrary::CopyFurnitureAppearance(UBlueprint* Destin
     FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Destination);
     FKismetEditorUtilities::CompileBlueprint(Destination);
     Station=CastChecked<AICCraftingStation>(Destination->GeneratedClass->GetDefaultObject());
-    Station->Shape->SetStaticMesh(nullptr);Station->Shape->SetVisibility(false,false);
+    Station->Shape->SetStaticMesh(PlacementMesh);Station->Shape->SetVisibility(false,false);
     Station->Shape->SetCollisionEnabled(ECollisionEnabled::NoCollision);Station->Shape->SetRelativeScale3D(FVector::OneVector);
-    Station->Label->SetVisibility(false);Destination->MarkPackageDirty();return Count;
+    Station->Label->SetVisibility(false);
+    if (MaxFootprint>0.f) Station->VisualBlueprint.Reset();
+    Destination->MarkPackageDirty();return Count;
 #else
     return 0;
 #endif

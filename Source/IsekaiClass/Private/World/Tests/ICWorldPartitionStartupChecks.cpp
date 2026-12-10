@@ -60,6 +60,7 @@
 #include "Character/Animation/ICFacialAnimationComponent.h"
 #include "Components/VerticalBox.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimInstance.h"
 #include "Engine/SkeletalMesh.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
@@ -315,6 +316,8 @@ public:
         auto* Partition=World->GetSubsystem<UWorldPartitionSubsystem>();
         if(Stage==3)
         {
+            if (FParse::Param(FCommandLine::Get(), TEXT("ICWPWorkGripReview")))
+                return ReviewWorkGrip(*World,*PC,*Player,Now,Partition);
             if (FParse::Param(FCommandLine::Get(), TEXT("ICWPLifeUIPreview")))
             {
                 if (Now-StageAt<7. || !Partition || !Partition->IsAllStreamingCompleted()) return false;
@@ -823,7 +826,7 @@ public:
             PC->CloseSessionMenu();
             Start=P;Test->TestTrue(TEXT("Capture actual R01 play window"),CaptureGameWindow(World,TEXT("02_R01_Play.png")));Next(4);return false;
         }
-        if (Stage >= 69 && Stage <= 82) return CheckLifePresentation(*World,*PC,*Player,Now);
+        if (Stage >= 69 && Stage <= 86) return CheckLifePresentation(*World,*PC,*Player,Now);
         if (Stage >= 49 && Stage <= 53)
         {
             if (Stage == 49)
@@ -1231,6 +1234,112 @@ public:
         return false;
     }
 private:
+    bool ReviewWorkGrip(UWorld& World,AICPlayerController& PC,AICPlayerCharacter& Player,double Now,
+        UWorldPartitionSubsystem* Partition)
+    {
+        if (Now-StageAt<3. || !Partition || !Partition->IsAllStreamingCompleted()) return false;
+        auto* Gather=PC.GetGameInstance()->GetSubsystem<UICGatheringSubsystem>();
+        const FName Resources[]={TEXT("RES_NEW_TREE_R01"),TEXT("RES_NEW_R01_M01")};
+        const int32 ToolIndex=WorkReviewIndex%UE_ARRAY_COUNT(Resources);
+        const bool bFemale=WorkReviewIndex>=UE_ARRAY_COUNT(Resources);
+        const FString Folder=FString(ToolIndex==0?TEXT("Axe"):TEXT("Pickaxe"))+(bFemale?TEXT("_Female"):TEXT(""));
+        if (WorkReviewStarted<0.)
+        {
+            auto* Definitions=PC.GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
+            FICDefinitionResult Lookup;
+            const auto* Resource=Definitions->Find<FICResourceRow>(Resources[ToolIndex],Lookup);
+            const auto* Production=Resource?Definitions->Find<FICProductionRow>(Resource->ProductionID,Lookup):nullptr;
+            if (!Test->TestTrue(TEXT("Load the live woodcutting or mining definition"),Resource&&Production)) return Finish();
+            auto* NodeClass=Resource->ResourceActorClass.LoadSynchronous();
+            WorkReviewToolClass=Production->WorkToolClass.LoadSynchronous();
+            if (!Test->TestTrue(TEXT("Load the authored resource and tool actors"),NodeClass&&WorkReviewToolClass.IsValid())) return Finish();
+
+            const auto Location=Player.GetActorLocation();
+            const auto Target=Location+FVector(152,0,0);
+            FHitResult Ground;
+            FCollisionQueryParams Trace(SCENE_QUERY_STAT(WorkGripReviewGround),false,&Player);
+            const auto GroundPoint=World.LineTraceSingleByChannel(Ground,Target+FVector(0,0,150),Target-FVector(0,0,350),ECC_Visibility,Trace)
+                ? Ground.ImpactPoint+FVector(0,0,2) : Target-FVector(0,0,Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+            const FTransform NodePosition(GroundPoint);
+            auto* Node=World.SpawnActorDeferred<AICLifeActor>(NodeClass,NodePosition,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+            if (!Test->TestNotNull(TEXT("Spawn the real resource actor in the test world"),Node)) return Finish();
+            Node->LifeType=EICDefinitionType::Resource;
+            Node->DefinitionID=Resources[ToolIndex];
+            Node->PointID=FName(*FString::Printf(TEXT("IC_REVIEW_%s"),*Folder));
+            Node->FinishSpawning(NodePosition);
+            WorkReviewNode=Node;
+
+            const auto Eye=Location+FVector(90,360,132);
+            const auto LookAt=Location+FVector(42,0,40);
+            auto* Camera=World.SpawnActor<ACameraActor>(Eye,(LookAt-Eye).Rotation());
+            Camera->GetCameraComponent()->SetFieldOfView(47.f);
+            PC.SetViewTarget(Camera);
+            WorkReviewCamera=Camera;
+            WorkReviewExpected=Resource->Yields[0].ItemID;
+            WorkReviewInitialCount=PC.GetInventory()->CountItem(WorkReviewExpected);
+            WorkReviewRequiredCount=Resource->Yields[0].Count;
+            if (!Test->TestTrue(TEXT("Interact with the actual ore or tree"),Node->TryInteract(&PC)&&Gather->IsGathering())) return Finish();
+            WorkReviewStarted=World.GetTimeSeconds();
+            WorkReviewSamples=TEXT("Seconds,MontagePosition,GripDistanceCm,RotationStepDegrees,RollStepDegrees\n");
+            return false;
+        }
+
+        if (Gather->IsGathering())
+        {
+            const double Elapsed=World.GetTimeSeconds()-WorkReviewStarted;
+            if (!WorkReviewFrames.IsEmpty() && Elapsed-WorkReviewFrames.Last().At<.047) return false;
+            TArray<AActor*> Attached;
+            Player.GetAttachedActors(Attached);
+            auto** Held=Attached.FindByPredicate([this](auto* Actor){return Actor->IsA(WorkReviewToolClass.Get())&&!Actor->IsHidden();});
+            auto* Anim=Player.GetMesh()->GetAnimInstance();
+            const auto* Montage=Anim?Anim->GetCurrentActiveMontage():nullptr;
+            if (Held&&Montage)
+            {
+                const FName Socket=(*Held)->GetAttachParentSocketName();
+                const double Grip=FVector::Dist((*Held)->GetActorLocation(),Player.GetMesh()->GetSocketLocation(Socket));
+                const auto Rotation=(*Held)->GetActorQuat();
+                const bool bFirst=WorkReviewFrames.IsEmpty();
+                const auto Turn=bFirst?0.:FMath::RadiansToDegrees(WorkReviewRotation.AngularDistance(Rotation));
+                const auto Aligned=FQuat::FindBetweenNormals(WorkReviewRotation.GetAxisZ(),Rotation.GetAxisZ())*WorkReviewRotation;
+                const auto Roll=bFirst?0.:FMath::RadiansToDegrees(Aligned.AngularDistance(Rotation));
+                const double Step=bFirst?0.:Elapsed-WorkReviewFrames.Last().At;
+                FGameFrame Frame;
+                Frame.At=Elapsed;
+                Frame.Angle=Anim->Montage_GetPosition(Montage);
+                if (ReadGameWindow(&World,Frame))
+                {
+                    WorkReviewSamples+=FString::Printf(TEXT("%.4f,%.4f,%.4f,%.3f,%.3f\n"),Elapsed,Frame.Angle,Grip,Turn,Roll);
+                    WorkReviewRotation=Rotation;
+                    WorkReviewFrames.Add(MoveTemp(Frame));
+                    Test->TestTrue(TEXT("The tool's grip follows the hand during this frame"),Grip<1.);
+                    if (Elapsed>.16 && Step<.11)
+                        Test->TestTrue(TEXT("The tool does not flip around its shaft during the swing"),Roll<105.);
+                }
+            }
+            return false;
+        }
+
+        Test->TestTrue(TEXT("Record the playable swing at multiple animation phases"),WorkReviewFrames.Num()>=20);
+        Test->TestTrue(TEXT("The real gathering animation advances through at least half a second"),
+            WorkReviewFrames.ContainsByPredicate([](const FGameFrame& Frame){return Frame.Angle>.5f;}));
+        Test->TestTrue(TEXT("The normal gathering loop awards its material"),
+            PC.GetInventory()->CountItem(WorkReviewExpected)>=WorkReviewInitialCount+WorkReviewRequiredCount);
+        IFileManager::Get().MakeDirectory(*(Output/Folder),true);
+        for (int32 Index=0;Index<WorkReviewFrames.Num();++Index)
+            Test->TestTrue(TEXT("Save the actual gameplay frame"),WriteGameFrame(WorkReviewFrames[Index],
+                Folder/FString::Printf(TEXT("Frame%03d.png"),Index)));
+        Test->TestTrue(TEXT("Save animation and grip measurements"),FFileHelper::SaveStringToFile(WorkReviewSamples,*(Output/Folder/TEXT("Timing.csv"))));
+        WorkReviewFrames.Reset();
+        PC.SetViewTarget(&Player);
+        WorkReviewCamera->Destroy();
+        WorkReviewNode->Destroy();
+        WorkReviewStarted=-1.;
+        StageAt=Now;
+        ++WorkReviewIndex;
+        if (WorkReviewIndex==UE_ARRAY_COUNT(Resources)) Player.ApplyPreset(1);
+        return WorkReviewIndex==UE_ARRAY_COUNT(Resources)*2?Finish():false;
+    }
+
     bool CheckLifePresentation(UWorld& World, AICPlayerController& PC, AICPlayerCharacter& Player, double Now)
     {
         if (Now-StageAt<.55) return false;
@@ -1368,6 +1477,10 @@ private:
         {
         case 71:
             if (!Test->TestEqual(TEXT("First ranch screen has ten cells"),Grid->GetChildrenCount(),10)) return Finish();
+            Test->TestEqual(TEXT("The ranch has its own combine button"),
+                CastChecked<UTextBlock>(Ranch->GetWidgetFromName(TEXT("PetCareLabel")))->GetText().ToString(),FString(TEXT("조합하기")));
+            Test->TestEqual(TEXT("The ranch has a separate scout button"),
+                CastChecked<UTextBlock>(Ranch->GetWidgetFromName(TEXT("PetFarmLabel")))->GetText().ToString(),FString(TEXT("정찰하기")));
             {
                 auto* Cell=Cast<UUserWidget>(Grid->GetChildAt(2));
                 if (!Test->TestTrue(TEXT("Click an actual pet card"),Cell&&ClickWidget(World,Cell->GetWidgetFromName(TEXT("BTN_Cell"))))) return Finish();
@@ -1379,6 +1492,7 @@ private:
             if (!Click(TEXT("PetCare"))) return Finish();
             break;
         case 72:
+            Test->TestTrue(TEXT("Capture the parent cards before starting"),CaptureGameWindow(&World,TEXT("10_BreedSelection.png")));
             if (!Click(TEXT("PetPrimary"))) return Finish();
             break;
         case 73:
@@ -1390,10 +1504,17 @@ private:
             if (!Click(TEXT("PetFarm"))) return Finish();
             break;
         case 75:
-            if (!Click(TEXT("PetPrimary"))) return Finish();
+            Test->TestTrue(TEXT("Capture the scout selector before dispatch"),CaptureGameWindow(&World,TEXT("11_ScoutSelection.png")));
+            if (!Click(TEXT("RanchScoutDispatch"))) return Finish();
             break;
         case 76:
             if (!Test->TestTrue(TEXT("The clicked scout workflow dispatches a free pet"),Status.Tracking.ID.IsValid())) return Finish();
+            {
+                const auto* Breeding=Status.Breeding.Find(Fence);
+                Test->TestTrue(TEXT("The dispatched dragon is neither a parent nor equipped"),Breeding &&
+                    Status.Tracking.Pet!=Breeding->ParentA&&Status.Tracking.Pet!=Breeding->ParentB&&
+                    !Status.CharacterPets.FindKey(Status.Tracking.Pet));
+            }
             Test->TestTrue(TEXT("Capture the active scouting screen"),CaptureGameWindow(&World,TEXT("06_Scouting.png")));
             if (!Click(TEXT("PetClose"))) return Finish();
             break;
@@ -1462,6 +1583,36 @@ private:
                 };
                 Test->TestTrue(TEXT("Both dragon portraits fill the frame with room for the silhouette"),FillsPortrait(BaseBrush)&&FillsPortrait(Brush));
                 Test->TestTrue(TEXT("Capture the larger portraits and detail in the ranch"),CaptureGameWindow(&World,TEXT("09_DragonPortraits.png")));
+                break;
+            }
+        case 83:
+            if (!Click(TEXT("PetFarm"))) return Finish();
+            break;
+        case 84:
+            {
+                auto* State=PC.GetWorldState();
+                auto Snapshot=State->ExportState();
+                auto& Job=Snapshot.Codex.Tracking;
+                if (!Test->TestTrue(TEXT("The saved scout is still on assignment"),Job.ID.IsValid()&&!Job.Item.IsNone())) return Finish();
+                ScoutRewardItem=Job.Item;
+                ExpectedScoutRewardCount=PC.GetInventory()->CountItem(Job.Item)+Job.Count;
+                Job.ReadyAtSecond=PC.GetTime()->GetClock().PlaySecond;
+                if (!Test->TestTrue(TEXT("Finish the assignment in this isolated playthrough"),State->CommitGameplayTransaction(Snapshot,FGuid::NewGuid()))) return Finish();
+                CastChecked<UICPetActivitiesWidget>(Ranch)->RefreshChoices();
+                break;
+            }
+        case 85:
+            {
+                auto* Reward=Cast<UTextBlock>(Ranch->GetWidgetFromName(TEXT("RanchResultName")));
+                if (!Test->TestTrue(TEXT("The returned item appears in the result panel"),Reward&&Reward->IsVisible()&&!Reward->GetText().IsEmpty())) return Finish();
+                Test->TestTrue(TEXT("Capture the returned scout reward"),CaptureGameWindow(&World,TEXT("12_ScoutReward.png")));
+                if (!Click(TEXT("PetPrimary"))) return Finish();
+                break;
+            }
+        case 86:
+            {
+                if (!Test->TestTrue(TEXT("One click collects the saved scout job"),!Status.Tracking.ID.IsValid())) return Finish();
+                Test->TestEqual(TEXT("The actual inventory receives the scout reward once"),PC.GetInventory()->CountItem(ScoutRewardItem),ExpectedScoutRewardCount);
                 if (!Click(TEXT("PetClose"))) return Finish();
                 PC.SetMenu(TEXT("Settings"));
                 Next(78);return false;
@@ -1860,6 +2011,8 @@ private:
     FAutomationTestBase* Test;int32 Stage=0,WarpIndex=0,SavedGold=0;double Started,StageAt=0;FVector Start,SavedPosition;bool bCapturedTitle=false;
     bool bFirstQuestOnly = false;
     bool bStarterRanchOnly = false;
+    FName ScoutRewardItem;
+    int32 ExpectedScoutRewardCount=0;
     bool bBagOnly = false;
     bool bSessionOnly = false;
     bool bMinimapOnly = false;
@@ -1869,6 +2022,17 @@ private:
     FVector HungerStartLocation = FVector::ZeroVector;
     int32 HungerMovingFrames = 0;
     TArray<FGameFrame> HungerFrames;
+    int32 WorkReviewIndex=0;
+    double WorkReviewStarted=-1.;
+    int32 WorkReviewInitialCount=0;
+    int32 WorkReviewRequiredCount=0;
+    FName WorkReviewExpected;
+    FQuat WorkReviewRotation=FQuat::Identity;
+    FString WorkReviewSamples;
+    TArray<FGameFrame> WorkReviewFrames;
+    TWeakObjectPtr<UClass> WorkReviewToolClass;
+    TWeakObjectPtr<AActor> WorkReviewCamera;
+    TWeakObjectPtr<AICLifeActor> WorkReviewNode;
     double UnstuckCoverAt = 0.0;
     bool bCapturedUnstuckCover = false;
     bool bOpenedFirstDialogue = false;
@@ -1898,7 +2062,7 @@ bool FICWorldPartitionStartupCheck::RunTest(const FString&)
     if (FParse::Param(FCommandLine::Get(), TEXT("ICWPMinimapOnly"))||FParse::Param(FCommandLine::Get(), TEXT("ICWPBagOnly"))||
         FParse::Param(FCommandLine::Get(), TEXT("ICWPStoragePreview"))||FParse::Param(FCommandLine::Get(), TEXT("ICWPMonsterHUDPreview"))||
         FParse::Param(FCommandLine::Get(), TEXT("ICWPSleepPreview"))||FParse::Param(FCommandLine::Get(), TEXT("ICWPTravelMenuPreview"))||
-        FParse::Param(FCommandLine::Get(), TEXT("ICWPLifeUIPreview")))
+        FParse::Param(FCommandLine::Get(), TEXT("ICWPLifeUIPreview"))||FParse::Param(FCommandLine::Get(), TEXT("ICWPWorkGripReview")))
         GEditor->RequestPlaySession(Params);
     else
         ADD_LATENT_AUTOMATION_COMMAND(FStartPIEForAutomationCommand(Params));

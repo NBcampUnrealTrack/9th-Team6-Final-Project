@@ -308,6 +308,21 @@ void UICPlayerHouseWidget::BuildLayout(UWidgetTree& Tree, bool bPastelDraft)
         BackSlot->SetAlignment({1,0});
         BackSlot->SetPosition({-53,41});
         BackSlot->SetSize({159,58});
+
+        auto* Toggle = Tree.ConstructWidget<UButton>(UButton::StaticClass(), TEXT("GardenToggleUI"));
+        UsePointerFocus(*Toggle, TEXT("IsFocusable"));
+        Toggle->SetCursor(EMouseCursor::Default);
+        StylePastelButton(*Toggle, FLinearColor(FColor::FromHex(TEXT("EFE6FA"))), 17.f);
+        auto* ToggleLabel = Label(Tree, TEXT("GardenToggleUILabel"), TEXT(""), 19, Body);
+        ToggleLabel->SetText(BuildHint(TEXT("GardenHideUI")));
+        ToggleLabel->SetAutoWrapText(false);
+        ToggleLabel->SetJustification(ETextJustify::Center);
+        Toggle->SetContent(ToggleLabel);
+        auto* ToggleSlot = Root->AddChildToCanvas(Toggle);
+        ToggleSlot->SetAnchors(FAnchors(1,0));
+        ToggleSlot->SetAlignment({1,0});
+        ToggleSlot->SetPosition({-224,41});
+        ToggleSlot->SetSize({179,58});
     }
 
     auto* Panel = Tree.ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HousePanel"));
@@ -524,6 +539,8 @@ void UICPlayerHouseWidget::NativeOnInitialized()
     PiecePicker->SetSelectedIndex(0);
     RotateButton->OnClicked.AddDynamic(this, &ThisClass::Rotate);
     CloseButton->OnClicked.AddDynamic(this, &ThisClass::GoBack);
+    if (auto* Toggle = Cast<UButton>(GetWidgetFromName(TEXT("GardenToggleUI"))))
+        Toggle->OnClicked.AddUniqueDynamic(this, &ThisClass::ToggleGardenUI);
 #if UE_BUILD_SHIPPING
     for (const FName Name : {FName(TEXT("PlotPreviewLabel")), FName(TEXT("PlotPreviewRow"))})
         if (auto* PreviewControl = GetWidgetFromName(Name)) PreviewControl->SetVisibility(ESlateVisibility::Collapsed);
@@ -1018,7 +1035,7 @@ void UICPlayerHouseWidget::RefreshCatalog()
     if (!CatalogPanel) return;
     const int32 CatalogPageSize = CatalogButtons.Num();
     const bool bPastelDraft = GetWidgetFromName(TEXT("HouseDraftDetail")) != nullptr;
-    CatalogPanel->SetVisibility(ESlateVisibility::Visible);
+    CatalogPanel->SetVisibility(bGardenUIHidden ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
     FilteredCatalog.Reset();
     int32 Selected = INDEX_NONE;
     int32 DefaultForKind = INDEX_NONE;
@@ -1497,15 +1514,28 @@ void UICPlayerHouseWidget::Rotate()
 
 bool UICPlayerHouseWidget::IsOverTools(const FVector2D& ScreenPoint)
 {
-    const auto* Panel = GetWidgetFromName(TEXT("HousePanel"));
-    const auto* Actions = GetWidgetFromName(TEXT("GardenToolRow"));
+    const auto IsOverVisible = [&ScreenPoint](const UWidget* Widget)
+    {
+        return Widget && Widget->IsVisible() && Widget->GetCachedGeometry().IsUnderLocation(ScreenPoint);
+    };
     return ToolPicker->IsOpen() || BedPicker->IsOpen() || (ThemePicker && ThemePicker->IsOpen()) ||
         (StoreyPicker && StoreyPicker->IsOpen()) ||
-        (CatalogPanel && CatalogPanel->GetVisibility() == ESlateVisibility::Visible &&
-            CatalogPanel->GetCachedGeometry().IsUnderLocation(ScreenPoint)) ||
-        (Panel && Panel->GetCachedGeometry().IsUnderLocation(ScreenPoint)) ||
-        (Actions && Actions->GetCachedGeometry().IsUnderLocation(ScreenPoint)) ||
-        (CloseButton && CloseButton->GetCachedGeometry().IsUnderLocation(ScreenPoint));
+        IsOverVisible(CatalogPanel) || IsOverVisible(GetWidgetFromName(TEXT("HousePanel"))) ||
+        IsOverVisible(GetWidgetFromName(TEXT("GardenToolRow"))) ||
+        IsOverVisible(GetWidgetFromName(TEXT("GardenToggleUI"))) || IsOverVisible(CloseButton);
+}
+
+void UICPlayerHouseWidget::ToggleGardenUI()
+{
+    auto* ToggleLabel = Cast<UTextBlock>(GetWidgetFromName(TEXT("GardenToggleUILabel")));
+    if (!ToggleLabel) return;
+    bGardenUIHidden = !bGardenUIHidden;
+    for (const auto* Name : {TEXT("HousePanel"), TEXT("HouseCatalog"), TEXT("GardenToolRow"), TEXT("HousePlacementFeedback")})
+        if (auto* Widget = GetWidgetFromName(Name))
+            Widget->SetVisibility(bGardenUIHidden ? ESlateVisibility::Collapsed :
+                FCString::Strcmp(Name, TEXT("HousePanel")) == 0 ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Visible);
+    ToggleLabel->SetText(BuildHint(bGardenUIHidden ? TEXT("GardenShowUI") : TEXT("GardenHideUI")));
+    SetKeyboardFocus();
 }
 
 bool UICPlayerHouseWidget::HandleBuildKey(const FKey& Key)

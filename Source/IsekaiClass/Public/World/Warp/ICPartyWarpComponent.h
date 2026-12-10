@@ -31,6 +31,11 @@ public:
     TSharedPtr<FICDestinationStreaming> PrepareDestination(FName DestinationWarpID) const;
     bool WarpPartyPrepared(FName DestinationWarpID, int32 CostGold, FString& OutReason);
 
+#if !UE_BUILD_SHIPPING
+    /** Uses the normal arrival and party placement for a locked or unlocked destination. */
+    bool DebugWarpParty(FName DestinationWarpID, FString& OutReason);
+#endif
+
     /** Returns the player to the village home. Companions can catch up if their placement is unavailable. */
     bool GetHomeRecoveryLocation(FVector& Location) const;
     bool RecoverToHome(FString& OutReason, bool bDestinationReady = false);
@@ -47,5 +52,7 @@ private:
     class AICPlayerCharacter* GetPlayerCharacter() const;
     class UICWorldStateSubsystem* GetWorldState() const;
     bool ResolveWarp(FName WarpID, struct FICWarpRow& OutWarp, FString& OutReason) const;
-    bool WarpPartyInternal(FName DestinationWarpID, int32 CostGold, FString& OutReason, bool bRecoveringHome, bool bDestinationReady = false);
+    bool CanWarpInternal(FName DestinationWarpID, int32 CostGold, FString& OutReason, bool bRequireUnlock) const;
+    bool WarpPartyInternal(FName DestinationWarpID, int32 CostGold, FString& OutReason, bool bRecoveringHome,
+        bool bDestinationReady = false, bool bRequireUnlock = true);
 };

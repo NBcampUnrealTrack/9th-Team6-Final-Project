@@ -24,6 +24,16 @@ public:
     /** Assign unlocked pets to the player and current companions for a follow preview. */
     UFUNCTION(Exec) void ICEquipTestPets();
     UFUNCTION(Exec) void ICGiveGold();
+    UFUNCTION(Exec) void ICDepositGold();
+    UFUNCTION(Exec) void ICGiveRanchPets();
+    UFUNCTION(Exec) void ICGiveRanchPet(const FString& Number);
+    UFUNCTION(Exec) void ICRanchPets();
+    UFUNCTION(Exec) void ICWarp(const FString& Region);
+    UFUNCTION(Exec) void ICMaxAffinity(const FString& Region);
+    UFUNCTION(Exec) void ICGiveRegionRecipes(const FString& Region);
+    UFUNCTION(Exec) void ICGiveRegionItems(const FString& Region);
+    UFUNCTION(Exec) void ICSetStat(FName Stat, const FString& Value);
+    UFUNCTION(Exec) void ICStats();
     UFUNCTION(Exec) void ICSetAffinity(FName NpcId, int32 Value);
     /** Increase a registered NPC's current affinity, capped at five hearts (500). */
     UFUNCTION(Exec) void ICAddAffinity(FName NpcId, int32 Amount);
@@ -47,5 +57,6 @@ public:
     /** 가장 가까운 NPC 액터를 제거한다(제거 후 점유가 남지 않는지 확인용). */
     UFUNCTION(Exec) void ICDestroyNearestNPC();
 private:
+    void GrantGold(int32 Amount);
     TWeakObjectPtr<class AICNPCBase> DebugInteractingNPC;
 };

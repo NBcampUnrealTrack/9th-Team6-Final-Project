@@ -15,4 +15,5 @@ namespace ICGameplayLayout
     bool EnsureGameplayNotice(UWidgetTree* Tree);
     UButton* AddMenuClose(UWidgetTree& Tree, UCanvasPanel& Canvas, FName Name);
     bool StyleSharedMenu(UWidgetTree& Tree);
+    bool UpdateSharedMenuLayout(UWidgetTree& Tree);
 }

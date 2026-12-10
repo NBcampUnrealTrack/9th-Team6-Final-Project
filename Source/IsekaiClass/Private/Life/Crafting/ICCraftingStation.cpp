@@ -54,6 +54,11 @@ int32 AICCraftingStation::ExperimentIngredientLimit() const
     return RecipeType==EPlayerRecipeType::Cook&&(StationType.IsNone()||StationType==TEXT("COOK"))?5:1;
 }
 
+bool AICCraftingStation::SupportsGemcraft() const
+{
+    return StationType == TEXT("CRAFT") || StationType == TEXT("ENHANCE");
+}
+
 bool AICCraftingStation::TryInteract_Implementation(AICPlayerController* Controller)
 {
     if(!Controller||!Controller->bCreated||Controller->IsDead()||Controller->bInCombat||Controller->bInDialogue||Controller->bInEvent||!Controller->Menu.IsEmpty()||WorkAnchorID.IsNone())return false;

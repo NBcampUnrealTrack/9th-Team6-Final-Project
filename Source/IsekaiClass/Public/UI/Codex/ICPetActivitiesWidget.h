@@ -44,6 +44,11 @@ private:
     void OpenRanchPage(EICPetPanel Page);
     void RefreshRanchRoster(const FICCodexState& CodexState, int32 Selection);
     void ChangeRanchMember(int32 Direction);
+    void ChangeRanchActivityPet(bool bSecond, int32 Direction);
+    UFUNCTION() void PreviousActivityFirst();
+    UFUNCTION() void NextActivityFirst();
+    UFUNCTION() void PreviousActivitySecond();
+    UFUNCTION() void NextActivitySecond();
     UFUNCTION() void PreviousRanchMember();
     UFUNCTION() void NextRanchMember();
     void PresentPetPortrait(UImage& Image, const FICMonsterRow* Pet, const FICCodexState& CodexState, bool bRanch);
@@ -88,6 +93,9 @@ private:
     EICPetPanel Mode = EICPetPanel::Tracking;
     FGuid Fence;
     FName Member;
+    int32 LastHatchedPet = INDEX_NONE;
+    FName LastScoutItem;
+    int32 LastScoutCount = 0;
     TArray<int32> Pets;
     TArray<FName> IDs;
     double NextRefresh = 0;

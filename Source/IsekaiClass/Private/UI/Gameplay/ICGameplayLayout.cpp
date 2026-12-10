@@ -34,6 +34,8 @@
 #include "Components/GridPanel.h"
 #include "Components/GridSlot.h"
 #include "Components/TextBlock.h"
+#include "Components/UniformGridPanel.h"
+#include "Components/UniformGridSlot.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/WidgetSwitcher.h"
@@ -87,6 +89,35 @@ void Row(UVerticalBox* Parent, UWidget* Child, float Bottom = 8)
     auto* Slot = Parent->AddChildToVerticalBox(Child);
     Slot->SetPadding(FMargin(0, 0, 0, Bottom));
     Slot->SetHorizontalAlignment(HAlign_Fill);
+}
+
+void StyleSettingsAction(UButton& Button)
+{
+    ICUITheme::PaintWatercolorButton(Button, false);
+    if (auto* Caption = Cast<UTextBlock>(Button.GetContent()))
+    {
+        Caption->SetFont(ICFrontendLayout::StoryFont(24, true));
+        Caption->SetColorAndOpacity(FLinearColor(.045f, .032f, .10f));
+        Caption->SetJustification(ETextJustify::Center);
+    }
+}
+
+UUniformGridPanel* AddSettingsActionGrid(UWidgetTree& Tree, UVerticalBox& Content)
+{
+    if (auto* Width = Cast<USizeBox>(Content.GetParent())) Width->SetWidthOverride(760.f);
+    auto* Grid = Tree.ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(), TEXT("SettingsActionGrid"));
+    Grid->SetSlotPadding(FMargin(18, 10));
+    Grid->SetMinDesiredSlotHeight(80.f);
+    Row(&Content, Grid, 0);
+    return Grid;
+}
+
+void PlaceSettingsAction(UUniformGridPanel& Grid, UButton& Button, int32 Index)
+{
+    StyleSettingsAction(Button);
+    auto* Slot = Grid.AddChildToUniformGrid(&Button, Index % UICGameMenuWidget::SettingsRows, Index / UICGameMenuWidget::SettingsRows);
+    Slot->SetHorizontalAlignment(HAlign_Fill);
+    Slot->SetVerticalAlignment(VAlign_Fill);
 }
 
 UCanvasPanelSlot* Place(UCanvasPanel* Canvas, UWidget* Widget, FVector2D Anchor, FVector2D Alignment,
@@ -295,7 +326,7 @@ void GameMenu(UWidgetTree* Tree)
     CardSlot->SetAnchors(FAnchors(.065f, .075f, .935f, .925f));
     CardSlot->SetOffsets(FMargin(0));
     CardSlot->SetZOrder(1);
-    Card->SetBrushFromTexture(MenuArt(TEXT("T_IC_PartyMenuSheet")));
+    Card->SetBrush(ICUITheme::MenuPaperBrush());
     Card->SetBrushColor(FLinearColor::White);
 
     AddMenuClose(*Tree, *Root, TEXT("PartyMenuClose"));
@@ -378,17 +409,22 @@ void GameMenu(UWidgetTree* Tree)
         {
             auto* Content = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SettingsContent"));
             auto* Width = Tree->ConstructWidget<USizeBox>();
-            Width->SetWidthOverride(620);
             Width->SetContent(Content);
             Place(Page, Width, {.5f, .5f}, {.5f, .5f}, {0, 0}, {620, 400})->SetAutoSize(true);
             auto* Message = Label(Tree, TEXT("TXT_SessionMessage"), FText::GetEmpty(), 22);
             Message->SetAutoWrapText(true);
+            Message->SetColorAndOpacity(Ink);
+            Message->SetJustification(ETextJustify::Center);
             Message->SetVisibility(ESlateVisibility::Collapsed);
             Row(Content, Message, 16);
-            auto* Actions = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MenuActions"));
-            for (const auto* Key : {TEXT("Resume"), TEXT("Save"), TEXT("Load"), TEXT("GameSettings"), TEXT("ReturnToTitle"), TEXT("Quit")})
-                Row(Actions, Size(Tree,Button(Tree, FName(*FString::Printf(TEXT("BTN_%s"), Key)), ICFrontendLayout::Text(Key)),620,62), 14);
-            Row(Content, Actions, 0);
+            auto* Grid = AddSettingsActionGrid(*Tree, *Content);
+            const auto& Actions = UICGameMenuWidget::SettingsActions();
+            for (int32 Index = 0; Index < Actions.Num(); ++Index)
+            {
+                const FString LabelKey = Actions[Index].ToString().RightChop(4);
+                auto* Action = Button(Tree, Actions[Index], ICFrontendLayout::Text(*LabelKey));
+                PlaceSettingsAction(*Grid, *Action, Index);
+            }
         }
     }
 }
@@ -773,6 +809,53 @@ UButton* AddMenuClose(UWidgetTree& Tree, UCanvasPanel& Canvas, FName Name)
     return Close;
 }
 
+bool UpdateSharedMenuLayout(UWidgetTree& Tree)
+{
+    auto* Card = Cast<UBorder>(Tree.FindWidget(TEXT("MenuCard")));
+    auto* Body = Cast<UBorder>(Tree.FindWidget(TEXT("MenuContent")));
+    auto* Content = Cast<UVerticalBox>(Tree.FindWidget(TEXT("SettingsContent")));
+    const auto PaperBrush = ICUITheme::MenuPaperBrush();
+    if (!Card || !Body || !Content || !PaperBrush.GetResourceObject()) return false;
+
+    auto* Grid = Cast<UUniformGridPanel>(Tree.FindWidget(TEXT("SettingsActionGrid")));
+    auto* OldActions = FindObject<UWidget>(&Tree, TEXT("MenuActions"));
+    if (!Grid)
+    {
+        if (!OldActions) return false;
+        TArray<UButton*> Actions;
+        for (const FName Name : UICGameMenuWidget::SettingsActions())
+        {
+            auto* Action = Cast<UButton>(Tree.FindWidget(Name));
+            if (!Action) return false;
+            Actions.Add(Action);
+        }
+        Grid = AddSettingsActionGrid(Tree, *Content);
+        for (int32 Index = 0; Index < Actions.Num(); ++Index)
+        {
+            Actions[Index]->RemoveFromParent();
+            PlaceSettingsAction(*Grid, *Actions[Index], Index);
+        }
+    }
+    if (OldActions)
+    {
+        OldActions->RemoveFromParent();
+        TArray<UWidget*> RetiredWidgets;
+        UWidgetTree::GetChildWidgets(OldActions, RetiredWidgets);
+        RetiredWidgets.Add(OldActions);
+        for (auto* Widget : RetiredWidgets) Widget->Rename(nullptr, GetTransientPackage());
+    }
+
+    Card->SetBrush(PaperBrush);
+    Card->SetBrushColor(FLinearColor::White);
+    Body->SetBrushColor(FLinearColor::Transparent);
+    if (auto* Message = Cast<UTextBlock>(Tree.FindWidget(TEXT("TXT_SessionMessage"))))
+    {
+        Message->SetColorAndOpacity(Ink);
+        Message->SetJustification(ETextJustify::Center);
+    }
+    return true;
+}
+
 bool StyleSharedMenu(UWidgetTree& Tree)
 {
     if (!Tree.FindWidget(TEXT("MenuCard")) || !Tree.FindWidget(TEXT("PartyMenuClose"))) return false;
@@ -795,17 +878,9 @@ bool StyleSharedMenu(UWidgetTree& Tree)
                 CastChecked<UButtonSlot>(Contents->Slot)->SetHorizontalAlignment(HAlign_Center);
             }
         }
-    for (const auto* Name : {TEXT("BTN_Resume"), TEXT("BTN_Save"), TEXT("BTN_Load"), TEXT("BTN_GameSettings"), TEXT("BTN_ReturnToTitle"), TEXT("BTN_Quit")})
+    for (const FName Name : UICGameMenuWidget::SettingsActions())
         if (auto* Button = Cast<UButton>(Tree.FindWidget(Name)))
-        {
-            ICUITheme::PaintWatercolorButton(*Button, Button->GetFName() == TEXT("BTN_GameSettings"));
-            if (auto* Text = Cast<UTextBlock>(Button->GetContent()))
-            {
-                Text->SetFont(ICFrontendLayout::StoryFont(20, true));
-                Text->SetColorAndOpacity(FLinearColor(.045f, .032f, .10f));
-                Text->SetJustification(ETextJustify::Center);
-            }
-        }
+            StyleSettingsAction(*Button);
     return true;
 }
 

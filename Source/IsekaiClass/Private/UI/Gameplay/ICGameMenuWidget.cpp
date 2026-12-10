@@ -10,10 +10,10 @@
 #include "UI/Codex/ICCodexMenuWidget.h"
 #include "UI/Codex/ICNPCDirectoryWidget.h"
 #include "UI/Framework/ICText.h"
-#include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/HorizontalBox.h"
 #include "Components/TextBlock.h"
+#include "Components/UniformGridSlot.h"
 #include "Components/WidgetSwitcher.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -37,6 +37,13 @@ UTextBlock* TabCaption(UWidget* Widget)
 const TArray<FName>& UICGameMenuWidget::Tabs()
 {
     static const TArray<FName> Names = {TEXT("Party"), TEXT("Inventory"), TEXT("Quest"), TEXT("Codex"), TEXT("NPC"), TEXT("Mastery"), TEXT("Settings")};
+    return Names;
+}
+
+const TArray<FName>& UICGameMenuWidget::SettingsActions()
+{
+    static const TArray<FName> Names = {TEXT("BTN_Resume"), TEXT("BTN_Save"), TEXT("BTN_Load"),
+        TEXT("BTN_GameSettings"), TEXT("BTN_ReturnToTitle"), TEXT("BTN_Quit")};
     return Names;
 }
 
@@ -123,9 +130,20 @@ void UICGameMenuWidget::SetSessionPresentation(const FString& Menu, const FText&
         if (auto* Caption = Cast<UTextBlock>(Button->GetContent()))
             Caption->SetText(ICFrontendLayout::Text(Confirm ? TEXT("Accept") : Exit ? TEXT("Back") : TEXT("Resume")));
     if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_Quit"))))
+    {
         if (auto* Caption = Cast<UTextBlock>(Button->GetContent()))
             Caption->SetText(ICFrontendLayout::Text(Confirm ? TEXT("Back") : Exit ? TEXT("QuitWithoutSave") : TEXT("Quit")));
+        if (auto* QuitPlacement = Cast<UUniformGridSlot>(Button->Slot))
+            QuitPlacement->SetRow(Confirm ? 0 : SettingsRows - 1);
+    }
     RefreshNavigation();
+}
+
+UButton* UICGameMenuWidget::GetAvailableSettingsAction(int32 Index) const
+{
+    if (!SettingsActions().IsValidIndex(Index)) return nullptr;
+    auto* Button = Cast<UButton>(GetWidgetFromName(SettingsActions()[Index]));
+    return Button && Button->IsVisible() && Button->GetIsEnabled() ? Button : nullptr;
 }
 
 void UICGameMenuWidget::RefreshNavigation()
@@ -134,16 +152,11 @@ void UICGameMenuWidget::RefreshNavigation()
     auto* CodexContent=SelectedTab==TEXT("Codex")?Cast<UICCodexMenuWidget>(GetWidgetFromName(TEXT("CodexContent"))):nullptr;
     auto* NPCContent=SelectedTab==TEXT("NPC")?Cast<UICNPCDirectoryWidget>(GetWidgetFromName(TEXT("NPCContent"))):nullptr;
     if(auto* TabsWidget=GetWidgetFromName(TEXT("MenuTabs")))TabsWidget->SetIsEnabled((!Inventory||!Inventory->IsBusy())&&(!CodexContent||!CodexContent->IsModalOpen())&&(!NPCContent||!NPCContent->IsModalOpen()));
-    TArray<UButton*> Actions;
-    for(const auto* Name:{TEXT("BTN_Resume"),TEXT("BTN_Save"),TEXT("BTN_Load"),TEXT("BTN_GameSettings"),TEXT("BTN_ReturnToTitle"),TEXT("BTN_Quit")})
-        if(auto* Button=Cast<UButton>(GetWidgetFromName(Name));Button&&Button->IsVisible()&&Button->GetIsEnabled())Actions.Add(Button);
-    SettingsActionIndex=FMath::Clamp(SettingsActionIndex,0,FMath::Max(0,Actions.Num()-1));
-    for(int32 Index=0;Index<Actions.Num();++Index)ICUITheme::SetSelected(Actions[Index],SelectedTab==TEXT("Settings")&&NavigationArea==1&&Index==SettingsActionIndex);
-    if (auto* Body = Cast<UBorder>(GetWidgetFromName(TEXT("MenuContent"))))
-    {
-        const bool bNeedsContrast = SelectedTab == TEXT("Quest") || SelectedTab == TEXT("Mastery");
-        Body->SetBrushColor(bNeedsContrast ? FLinearColor(.075f, .057f, .15f, .94f) : FLinearColor::Transparent);
-    }
+    if (!GetAvailableSettingsAction(SettingsActionIndex))
+        for (int32 Index = 0; Index < SettingsActions().Num(); ++Index)
+            if (GetAvailableSettingsAction(Index)) { SettingsActionIndex = Index; break; }
+    for (int32 Index = 0; Index < SettingsActions().Num(); ++Index)
+        ICUITheme::SetSelected(GetAvailableSettingsAction(Index), SelectedTab == TEXT("Settings") && NavigationArea == 1 && Index == SettingsActionIndex);
     if (auto* Close = GetWidgetFromName(TEXT("PartyMenuClose")))
         Close->SetIsEnabled((!Inventory || !Inventory->IsBusy()) && (!CodexContent || !CodexContent->IsModalOpen()) &&
             (!NPCContent || !NPCContent->IsModalOpen()));
@@ -224,12 +237,43 @@ bool UICGameMenuWidget::HandleMenuKey(FKey Key,bool bRepeat)
     }
     else if(SelectedTab==TEXT("Settings"))
     {
-        TArray<UButton*> Actions;
-        for(const auto* Name:{TEXT("BTN_Resume"),TEXT("BTN_Save"),TEXT("BTN_Load"),TEXT("BTN_GameSettings"),TEXT("BTN_ReturnToTitle"),TEXT("BTN_Quit")})
-            if(auto* Button=Cast<UButton>(GetWidgetFromName(Name));Button&&Button->IsVisible()&&Button->GetIsEnabled())Actions.Add(Button);
-        if(TabsVisible&&(Left||Right||(Up&&SettingsActionIndex==0)))NavigationArea=0;
-        else if(Up||Down)SettingsActionIndex=FMath::Clamp(SettingsActionIndex+(Down?1:-1),0,FMath::Max(0,Actions.Num()-1));
-        else if(Accept&&!bRepeat&&Actions.IsValidIndex(SettingsActionIndex))Actions[SettingsActionIndex]->OnClicked.Broadcast();
+        const int32 Column = SettingsActionIndex / SettingsRows;
+        const int32 Row = SettingsActionIndex % SettingsRows;
+        if (Accept)
+        {
+            if (auto* Button = GetAvailableSettingsAction(SettingsActionIndex); Button && !bRepeat)
+                Button->OnClicked.Broadcast();
+        }
+        else if (LastSessionMenu == TEXT("Confirm"))
+        {
+            SettingsActionIndex = (Right || Down) ? SettingsActions().Num() - 1 : 0;
+        }
+        else if (Left || Right)
+        {
+            const int32 OtherColumn = Column + (Right ? 1 : -1);
+            if (OtherColumn >= 0 && OtherColumn < 2)
+            {
+                int32 Closest = INDEX_NONE;
+                for (int32 OtherRow = 0; OtherRow < SettingsRows; ++OtherRow)
+                {
+                    const int32 Index = OtherColumn * SettingsRows + OtherRow;
+                    if (GetAvailableSettingsAction(Index) && (Closest == INDEX_NONE || FMath::Abs(OtherRow - Row) < FMath::Abs(Closest % SettingsRows - Row)))
+                        Closest = Index;
+                }
+                if (Closest != INDEX_NONE) SettingsActionIndex = Closest;
+            }
+        }
+        else
+        {
+            const int32 Step = Down ? 1 : -1;
+            int32 NextRow = Row + Step;
+            for (; NextRow >= 0 && NextRow < SettingsRows; NextRow += Step)
+            {
+                const int32 Index = Column * SettingsRows + NextRow;
+                if (GetAvailableSettingsAction(Index)) { SettingsActionIndex = Index; break; }
+            }
+            if (NextRow < 0 && TabsVisible) NavigationArea = 0;
+        }
     }
     else if(SelectedTab==TEXT("Mastery"))
     {

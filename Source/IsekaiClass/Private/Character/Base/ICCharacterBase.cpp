@@ -91,11 +91,16 @@ void AICCharacterBase::RefreshWeaponAppearance()
         EquippedWeaponActor = GetWorld()->SpawnActor<AICWeaponActor>(Type, GetActorTransform(), Params);
         if (!EquippedWeaponActor) return;
         FName Socket=Gear->AttachSocket;
-        if(State.Kind==EICCharacterKind::Player&&(Socket==TEXT("weapon_r")||Socket==TEXT("weapon_l")))
-        {const FName Reviewed=ICHandGrip::Socket(Gear->WeaponFamily);if(!Reviewed.IsNone()&&GetMesh()->DoesSocketExist(Reviewed))Socket=Reviewed;}
+        const bool bPlayer=State.Kind==EICCharacterKind::Player;
+        const FName Reviewed=ICHandGrip::Socket(Gear->WeaponFamily);
+        const bool bReviewedGrip=(bPlayer||Gear->WeaponFamily==EICWeaponFamily::Sword)
+            &&(Socket==TEXT("weapon_r")||Socket==TEXT("weapon_l"))&&!Reviewed.IsNone()&&GetMesh()->DoesSocketExist(Reviewed);
+        if (bReviewedGrip) Socket=Reviewed;
         EquippedWeaponActor->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, Socket);
         EquippedWeaponActor->SetActorRelativeTransform(Gear->AttachmentTransform);
-        EquippedWeaponActor->Configure(*Gear);
+        // Keep the arming sword's authored hilt pivot when an NPC opts into the calibrated grip.
+        const bool bUseAuthoredSword=bReviewedGrip&&!bPlayer&&Gear->ID==TEXT("EQU_WPN_SWORD_001");
+        EquippedWeaponActor->Configure(*Gear,bUseAuthoredSword);
         EquippedWeaponActor->SetActorHiddenInGame(bSleepPresentation||bWeaponSheathed||HideForLife);
     }
 }

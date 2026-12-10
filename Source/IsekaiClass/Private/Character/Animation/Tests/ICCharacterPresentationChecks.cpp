@@ -3,6 +3,7 @@
 #include "Combat/Actors/ICWeaponActor.h"
 #include "Character/Animation/ICCharacterAnimationProfile.h"
 #include "Character/Animation/ICCharacterAnimInstance.h"
+#include "Character/Animation/ICHandGrip.h"
 #include "NPC/Character/ICNPCBase.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -76,6 +77,54 @@ bool FICGiftTransactionCheck::RunTest(const FString&)
     TestFalse(TEXT("Insufficient gift rejected"),NPC->TryGiveGift(Controller,TEXT("ITM_R01_FOOD_15")));
     TestEqual(TEXT("Failed gift preserves affinity"),State->GetSnapshot(TEXT("NPC_R01_004")).Affinity,100);
     Player->ReleaseForLoad();NPC->ReleaseForLoad();GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICHeroSwordGripCheck,"IC.Characters.HeroSwordGrip",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICHeroSwordGripCheck::RunTest(const FString&)
+{
+    auto* GI=NewObject<UGameInstance>(GEngine);
+    GI->InitializeStandalone();
+    auto* World=GI->GetWorld();
+    World->InitializeActorsForPlay(FURL(),false);
+    auto* Hero=World->SpawnActor<AICNPCBase>();
+    Hero->AIControllerClass=nullptr;
+    if (TestTrue(TEXT("The regional hero initializes from the NPC definition"),Hero->InitializeNPC(TEXT("NPC_R01_008"))))
+    {
+        auto* Weapon=Hero->EquippedWeaponActor.Get();
+        if (TestNotNull(TEXT("The hero has his starting sword equipped"),Weapon))
+        {
+            const auto* AuthoredSword=Weapon->GetClass()->GetDefaultObject<AICWeaponActor>();
+            const FName Socket(TEXT("weapon_grip_sword"));
+            auto* Mesh=Hero->GetMesh();
+            TestEqual(TEXT("Equipped sword follows the calibrated right hand"),Weapon->GetAttachParentSocketName(),Socket);
+            TestTrue(TEXT("Sword uses the authored position, rotation and scale"),
+                Weapon->Visual->GetRelativeTransform().Equals(AuthoredSword->Visual->GetRelativeTransform(),.01));
+            TestTrue(TEXT("Sword preserves the authored blade axis"),Weapon->LengthAxis.Equals(AuthoredSword->LengthAxis));
+
+            for (int32 Frame=0;Frame<12;++Frame)
+            {
+                Mesh->TickAnimation(.05f,false);
+                Mesh->RefreshBoneTransforms();
+            }
+            const int32 Finger=Mesh->GetBoneIndex(TEXT("J_Bip_R_Middle2"));
+            const auto GripFingers=ICHandGrip::Fingers(Mesh->GetSkeletalMeshAsset()->GetRefSkeleton());
+            const auto* Joint=GripFingers.FindByPredicate([&](const auto& Bone){return Bone.MeshIndex==Finger;});
+            if (TestNotNull(TEXT("The right hand rig has its middle finger grip"),Joint))
+                TestTrue(TEXT("The fingers curl around the visible sword"),
+                    Mesh->GetBoneSpaceTransforms()[Finger].GetRotation().AngularDistance(Joint->Closed)<.15);
+            const FVector Grip=Mesh->GetSocketLocation(Socket);
+            TestTrue(TEXT("The hilt stays inside the hand"),FVector::Dist(Grip,Mesh->GetSocketLocation(TEXT("J_Bip_R_Middle2")))<4.5);
+            const FVector BladeDirection=Weapon->Visual->GetComponentTransform().TransformVectorNoScale(Weapon->LengthAxis).GetSafeNormal();
+            const FVector GripAxis=Mesh->GetSocketTransform(Socket).GetUnitAxis(EAxis::Z);
+            TestTrue(TEXT("The blade points along the grip axis toward the index finger"),
+                FVector::DotProduct(BladeDirection,GripAxis)>.9);
+        }
+    }
+    Hero->ReleaseForLoad();
+    GI->Shutdown();
+    GEngine->DestroyWorldContext(World);
+    World->DestroyWorld(false);
+    return !HasAnyErrors();
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICCharacterPoseCheck,"IC.Characters.NativeGraphAndProfiles",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)

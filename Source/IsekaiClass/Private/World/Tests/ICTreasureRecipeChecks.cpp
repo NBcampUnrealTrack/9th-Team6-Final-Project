@@ -3,6 +3,7 @@
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Inventory/Rewards/ICRewardService.h"
@@ -11,13 +12,19 @@
 #include "World/ICTreasureChest.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Time/ICTimeSubsystem.h"
+#include "UI/Gameplay/ICCombatFeedbackWidget.h"
 #include "UI/Map/ICMapWidget.h"
 #include "UI/Map/ICMapTextureImage.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Save/ICSaveSubsystem.h"
+#include "Components/CanvasPanel.h"
+#include "Components/Image.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Widgets/SOverlay.h"
 #include "Engine/StaticMesh.h"
 #include "NiagaraComponent.h"
 
@@ -60,6 +67,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICTreasureRecipesCheck,"IC.Treasure.PublishedR
 bool FICTreasureRecipesCheck::RunTest(const FString&)
 {
     auto* GI=NewObject<UGameInstance>(GEngine);GI->InitializeStandalone();auto* World=GI->GetWorld();
+    auto& Context=*GEngine->GetWorldContextFromWorld(World);
+    auto* Viewport=NewObject<UGameViewportClient>(GEngine);
+    Context.GameViewport=Viewport;
+    Viewport->Init(Context,GI,false);
+    PRAGMA_DISABLE_DEPRECATION_WARNINGS
+    Viewport->SetViewportOverlayWidget(nullptr,SNew(SOverlay));
+    PRAGMA_ENABLE_DEPRECATION_WARNINGS
     World->InitializeActorsForPlay(FURL(),false);
     auto* D=GI->GetSubsystem<UICDefinitionSubsystem>();
     D->ConfigureCatalog(LoadObject<UICDefinitionCatalog>(nullptr,TEXT("/Game/IsekaiClass/Data/DataAsset/DA_IC_DefinitionCatalog.DA_IC_DefinitionCatalog")));
@@ -149,7 +163,37 @@ bool FICTreasureRecipesCheck::RunTest(const FString&)
     TestTrue(TEXT("Isolated test save namespace"),GI->GetSubsystem<UICSaveSubsystem>()->ConfigureServices(State,GI->GetSubsystem<UICTimeSubsystem>(),TEXT("IC_Test_Treasure_")+FGuid::NewGuid().ToString(EGuidFormats::Digits)));
     TestTrue(TEXT("Fresh interaction state"),State->RestoreState(Initial));
     auto* PC=World->SpawnActor<AICPlayerController>();auto* Pawn=World->SpawnActor<AICPlayerCharacter>();
+    FString LocalPlayerError;
+    PC->SetPlayer(GI->CreateLocalPlayer(0,LocalPlayerError,false));
     PC->Possess(Pawn);Pawn->Inventory->BindWorldState(State);PC->bCreated=true;PC->Menu.Empty();
+    auto* FeedbackClass=LoadClass<UICCombatFeedbackWidget>(nullptr,
+        TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_CombatFeedback.WBP_IC_CombatFeedback_C"));
+    auto* Feedback=FeedbackClass?CreateWidget<UICCombatFeedbackWidget>(PC,FeedbackClass):nullptr;
+    if (!TestNotNull(TEXT("Chest uses the live reward HUD"),Feedback))
+    {
+        GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);return false;
+    }
+    const auto FeedbackSlate=Feedback->TakeWidget();
+    const auto* RewardCanvas=CastChecked<UCanvasPanel>(Feedback->GetWidgetFromName(TEXT("FeedbackCanvas")));
+    const auto NoticeCount=[&]()
+    {
+        return RewardCanvas->GetAllChildren().FilterByPredicate([](const auto* Child)
+        {
+            return Child->IsA<UICRewardNoticeWidget>();
+        }).Num();
+    };
+    const auto CheckLastReward=[&](const TCHAR* IconName,int32 Count)
+    {
+        const auto* Notice=Cast<UICRewardNoticeWidget>(RewardCanvas->GetChildAt(RewardCanvas->GetChildrenCount()-1));
+        const auto* Rows=Notice?Cast<UVerticalBox>(Notice->GetWidgetFromName(TEXT("RewardRows"))):nullptr;
+        const auto* Entry=Rows?Cast<UUserWidget>(Rows->GetChildAt(0)):nullptr;
+        const auto* Icon=Entry?Cast<UImage>(Entry->GetWidgetFromName(TEXT("IMG_RewardIcon"))):nullptr;
+        const auto* Amount=Entry?Cast<UTextBlock>(Entry->GetWidgetFromName(TEXT("TXT_RewardCount"))):nullptr;
+        const auto* Texture=Icon?Icon->GetBrush().GetResourceObject():nullptr;
+        TestTrue(TEXT("The chest shows one reward row with the correct icon and count"),
+            Rows&&Rows->GetChildrenCount()==1&&Texture&&Texture->GetName()==IconName&&Amount&&
+            Amount->GetText().ToString()==FString::Printf(TEXT("+%d"),Count));
+    };
     auto* Animated=World->SpawnActor<AICTreasureChest>();Animated->ChestID=TEXT("CH_R01_001");
     auto* Duplicate=World->SpawnActor<AICTreasureChest>();Duplicate->ChestID=Animated->ChestID;
     if(!Duplicate->HasActorBegunPlay())Duplicate->DispatchBeginPlay();
@@ -157,6 +201,7 @@ bool FICTreasureRecipesCheck::RunTest(const FString&)
     Pawn->SetActorLocation(Animated->GetActorLocation()+FVector(180,0,0));
     TestTrue(TEXT("Interaction starts actual lid animation"),Animated->TryInteract(PC));
     TestFalse(TEXT("No reward at the start"),Animated->IsOpened());
+    TestEqual(TEXT("No reward icon until the chest is opened"),NoticeCount(),0);
     TestFalse(TEXT("Repeated interaction cannot start twice"),Animated->TryInteract(PC));
     Animated->Tick(.3f);
     TestTrue(TEXT("Lid actually rotates during opening"),!Animated->LidHinge->GetRelativeRotation().IsNearlyZero());
@@ -166,7 +211,18 @@ bool FICTreasureRecipesCheck::RunTest(const FString&)
     TestTrue(TEXT("Collected actor disappears and no longer blocks"),Animated->IsHidden()&&!Animated->GetActorEnableCollision());
     TestTrue(TEXT("A duplicate ID also disappears after the single award"),Duplicate->IsHidden()&&!Duplicate->GetActorEnableCollision());
     const auto Awarded=State->ExportState();
+    const auto* RecipeReward=ICAtlas::ChestReward(ICAtlas::Chest(Animated->ChestID)->RewardID);
+    int32 LearnedCount=0;
+    for (FName ID : RecipeReward->UnlockRecipeIDs)
+    {
+        const auto* ChestRecipe=D->Find<FICRecipeRow>(ID,Result);
+        if (ChestRecipe&&!ChestRecipe->bUnlockedByDefault&&!FICHouseBuildState::IsRetiredConstructionRecipe(*ChestRecipe)
+            && Awarded.UnlockedRecipeIDs.Contains(ID)&&!Initial.UnlockedRecipeIDs.Contains(ID)) ++LearnedCount;
+    }
+    TestEqual(TEXT("All learned recipes appear in one notice"),NoticeCount(),1);
+    CheckLastReward(TEXT("T_IC_RewardRecipe"),LearnedCount);
     TestFalse(TEXT("Cannot collect the same ID twice"),Animated->TryInteract(PC));
+    TestEqual(TEXT("Reopening pays no second recipe notice"),NoticeCount(),1);
     TestEqual(TEXT("No second transaction"),State->ExportState().CompletedTransactionIDs.Num(),Awarded.CompletedTransactionIDs.Num());
     auto* Cancel=World->SpawnActor<AICTreasureChest>();Cancel->ChestID=TEXT("CH_R01_002");
     TestTrue(TEXT("Second chest can begin"),Cancel->TryInteract(PC));Cancel->Tick(.2f);
@@ -187,14 +243,30 @@ bool FICTreasureRecipesCheck::RunTest(const FString&)
             TestTrue(TEXT("Bag changes during the reveal without cancelling it"),Pawn->Inventory->ApplySnapshot(FullBag->GetSnapshot()));
             const auto BeforeFull=State->ExportState();ItemChest->Tick(1.1f);
             TestFalse(TEXT("Full bag never consumes the chest"),ItemChest->IsOpened());
+            TestEqual(TEXT("Failed collection adds no item notice"),NoticeCount(),1);
             TestEqual(TEXT("Full bag pays no partial gold"),State->ExportState().Gold,BeforeFull.Gold);
             TestEqual(TEXT("Full bag does not commit a reward transaction"),State->ExportState().CompletedTransactionIDs.Num(),BeforeFull.CompletedTransactionIDs.Num());
             TestEqual(TEXT("Full bag closes the lid for a later retry"),ItemChest->GetOpenAmount(),0.f);
             TestTrue(TEXT("Free bag space"),Pawn->Inventory->ApplySnapshot(Initial.Inventory));
             TestTrue(TEXT("The same chest can be retried"),ItemChest->TryInteract(PC));ItemChest->Tick(.7f);ItemChest->Tick(1.1f);
             TestTrue(TEXT("Retry grants the reward normally"),ItemChest->IsOpened());
+            if (auto* Texture=Definition->Icon.LoadSynchronous())
+                CheckLastReward(*Texture->GetName(),ItemReward->Items[0].Count);
         }
     }
+    auto* GoldChest=World->SpawnActor<AICTreasureChest>();GoldChest->ChestID=TEXT("CH_R01_014");
+    Pawn->SetActorLocation(GoldChest->GetActorLocation()+FVector(180,0,0));
+    const int32 BeforeGold=State->ExportState().Gold;
+    TestTrue(TEXT("Gold chest opens"),GoldChest->TryInteract(PC));
+    GoldChest->Tick(.7f);GoldChest->Tick(1.1f);
+    TestEqual(TEXT("Gold appears only once"),NoticeCount(),3);
+    CheckLastReward(TEXT("T_IC_RewardGold"),State->ExportState().Gold-BeforeGold);
+    auto* BookChest=World->SpawnActor<AICTreasureChest>();BookChest->ChestID=TEXT("CH_R01_016");
+    Pawn->SetActorLocation(BookChest->GetActorLocation()+FVector(180,0,0));
+    TestTrue(TEXT("Growth book chest opens"),BookChest->TryInteract(PC));
+    BookChest->Tick(.7f);BookChest->Tick(1.1f);
+    TestEqual(TEXT("Growth book appears only once"),NoticeCount(),4);
+    CheckLastReward(TEXT("T_IC_RewardGrowthBook"),ICAtlas::ChestReward(ICAtlas::Chest(BookChest->ChestID)->RewardID)->Items[0].Count);
     GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);return !HasAnyErrors();
 }
 #endif

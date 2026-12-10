@@ -708,7 +708,9 @@ void AICPlayerController::Interact()
             bAny=true;const FVector Offset=It->GetActorLocation()-GetPawn()->GetActorLocation();
             if(Offset.Size()<=250.f){bNear=true;bFront|=FVector::DotProduct(FRotator(0,GetControlRotation().Yaw,0).Vector(),Offset.GetSafeNormal2D())>=0.35f;}
         }
-        ShowLocalized(ICText::Get(!bAny?TEXT("Interaction_NoBox"):!bNear?TEXT("Interaction_BoxTooFar"):!bFront?TEXT("Interaction_BoxBehind"):TEXT("Interaction_BoxOccluded")));return;
+        if (!bAny || bNear)
+            ShowLocalized(ICText::Get(!bAny?TEXT("Interaction_NoBox"):!bFront?TEXT("Interaction_BoxBehind"):TEXT("Interaction_BoxOccluded")));
+        return;
     }
     UE_LOG(LogICInteraction, Verbose, TEXT("[Interaction.Request] Object=%s"),*GetPathNameSafe(Object));
     if (!Object->TryInteract(this))

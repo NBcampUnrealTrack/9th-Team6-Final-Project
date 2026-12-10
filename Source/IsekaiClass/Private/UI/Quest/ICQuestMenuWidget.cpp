@@ -4,6 +4,7 @@
 #include "UI/Quest/ICQuestDisplay.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Framework/ICText.h"
+#include "../Framework/ICJournalPresentation.h"
 #include "Quest/ICQuestSubsystem.h"
 #include "Quest/ICQuestGuideComponent.h"
 #include "GameFramework/Pawn.h"
@@ -12,6 +13,8 @@
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/Image.h"
 #include "Components/SizeBoxSlot.h"
 #include "Engine/Texture2D.h"
@@ -31,24 +34,22 @@
 
 namespace
 {
-const FLinearColor QuestGlowColor(1,.77f,.32f), QuestButtonColor(.18f,.23f,.32f);
+namespace QuestDiary = ICJournalPresentation;
 UTextBlock* QuestMenuLabel(UWidgetTree* T,FName Name,FText Value,int32 Font=17,bool Wrap=false)
 {
     auto* W=T->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),Name);W->SetText(Value);W->SetAutoWrapText(Wrap);
-    W->SetFont(ICFrontendLayout::Font(Font,Font>=24));W->SetColorAndOpacity(FLinearColor(.92f,.94f,.98f));
+    W->SetFont(ICFrontendLayout::StoryFont(Font,Font>=20));W->SetColorAndOpacity(QuestDiary::Ink);
     W->SetVisibility(ESlateVisibility::HitTestInvisible);return W;
 }
 void QuestMenuRow(UVerticalBox* P,UWidget* W,float Gap=10){P->AddChildToVerticalBox(W)->SetPadding(FMargin(0,0,0,Gap));}
 UButton* QuestMenuButton(UWidgetTree* T,FName Name,FText Text,bool Caption=true)
 {
-    auto* B=T->ConstructWidget<UButton>(UButton::StaticClass(),Name);auto Style=B->GetStyle();
-    for(auto* Brush:{&Style.Normal,&Style.Hovered,&Style.Pressed})
-    {Brush->DrawAs=ESlateBrushDrawType::Box;Brush->Margin=FMargin(0);Brush->TintColor=FLinearColor::White;}
-    B->SetStyle(Style);B->SetBackgroundColor(QuestButtonColor);
+    auto* B=T->ConstructWidget<UButton>(UButton::StaticClass(),Name);
+    QuestDiary::Style(*B);
     if(Caption)
     {
         auto* TextWidget=QuestMenuLabel(T,FName(*(Name.ToString()+TEXT("_Text"))),Text,18);TextWidget->SetJustification(ETextJustify::Center);
-        auto* S=CastChecked<UButtonSlot>(B->SetContent(TextWidget));S->SetPadding(FMargin(12,10));
+        auto* S=CastChecked<UButtonSlot>(B->SetContent(TextWidget));S->SetPadding(FMargin(10,6));
     }
     return B;
 }
@@ -91,10 +92,11 @@ void PresentRewards(UICQuestDetailWidget* Widget,const FICQuestRow& Quest,UICDef
         auto* Image=CastChecked<UImage>(Card->GetWidgetFromName(TEXT("IMG_Icon")));auto* Texture=Icon.LoadSynchronous();
         Image->SetBrushFromTexture(Texture);Image->SetVisibility(Texture?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
         auto* BadgeText=CastChecked<UTextBlock>(Card->GetWidgetFromName(TEXT("TXT_Badge")));BadgeText->SetText(Badge);BadgeText->SetColorAndOpacity(Color);BadgeText->SetVisibility(Texture?ESlateVisibility::Collapsed:ESlateVisibility::HitTestInvisible);
-        auto* LabelText=CastChecked<UTextBlock>(Card->GetWidgetFromName(TEXT("TXT_Label")));LabelText->SetText(Label);LabelText->SetColorAndOpacity(Color);
+        if(auto* Frame=Cast<UBorder>(Card->GetRootWidget()))Frame->SetBrush(FSlateRoundedBoxBrush(QuestDiary::Cream,10.f,QuestDiary::LavenderEdge,1.f));
+        auto* LabelText=CastChecked<UTextBlock>(Card->GetWidgetFromName(TEXT("TXT_Label")));LabelText->SetText(Label);LabelText->SetColorAndOpacity(QuestDiary::Ink);
         QuestMenuRow(Entries,Card,6);
     };
-    const FLinearColor Normal(.92f,.94f,.98f);
+    const FLinearColor Normal=QuestDiary::Secondary;
     FICRewardRow Reward;
     if(!Quest.RewardID.IsNone()&&(!Definitions||!Definitions->GetReward(Quest.RewardID,Reward).bSuccess))
         AddReward(NSLOCTEXT("ICQuestMenu","RewardsUnavailable","보상 정보를 불러올 수 없습니다."),FText::GetEmpty(),{},FText::FromString(TEXT("?")),Normal);
@@ -102,7 +104,7 @@ void PresentRewards(UICQuestDetailWidget* Widget,const FICQuestRow& Quest,UICDef
     {
         if(Reward.Gold>0)
             AddReward(FText::Format(NSLOCTEXT("ICQuestMenu","GoldReward","{0} 골드"),FText::AsNumber(Reward.Gold)),FText::GetEmpty(),
-                TSoftObjectPtr<UTexture2D>(FSoftObjectPath(TEXT("/Game/IsekaiClass/UI/SampleUI/FantasyIconPack/Textures/Coin.Coin"))),FText::FromString(TEXT("G")),QuestGlowColor);
+                TSoftObjectPtr<UTexture2D>(FSoftObjectPath(TEXT("/Game/IsekaiClass/UI/SampleUI/FantasyIconPack/Textures/Coin.Coin"))),FText::FromString(TEXT("G")),QuestDiary::Gold);
         for(const auto& Item:Reward.Items)
         {
             FICItemRow Definition;const bool Found=Definitions&&Definitions->GetItem(Item.ItemID,Definition).bSuccess;
@@ -118,13 +120,13 @@ void PresentRewards(UICQuestDetailWidget* Widget,const FICQuestRow& Quest,UICDef
             const auto* NPC=Definitions?Definitions->Find<FICNPCRow>(Affinity.NPCID,Result):nullptr;
             const auto Amount=Affinity.Amount>0?FText::Format(NSLOCTEXT("ICQuestMenu","PositiveAffinity","+{0}"),FText::AsNumber(Affinity.Amount)):FText::AsNumber(Affinity.Amount);
             AddReward(FText::Format(NSLOCTEXT("ICQuestMenu","AffinityRewardPreview","{0} 호감도 {1}"),DefinitionName(NPC?NPC->NameKey:FString(),Affinity.NPCID),Amount),
-                FText::GetEmpty(),{},NSLOCTEXT("ICQuestMenu","AffinityBadge","호감"),FLinearColor(1,.65f,.72f));
+                FText::GetEmpty(),{},NSLOCTEXT("ICQuestMenu","AffinityBadge","호감"),FLinearColor(.62f,.23f,.39f));
         }
         for(FName ID:Reward.UnlockRecipeIDs)
         {
             FICRecipeRow Recipe;if(Definitions)Definitions->GetRecipe(ID,Recipe);
             AddReward(FText::Format(NSLOCTEXT("ICQuestMenu","RecipeRewardPreview","{0} 제작법 해금"),DefinitionName(Recipe.NameKey,ID)),
-                FText::GetEmpty(),{},NSLOCTEXT("ICQuestMenu","RecipeBadge","제작"),FLinearColor(.58f,.85f,1));
+                FText::GetEmpty(),{},NSLOCTEXT("ICQuestMenu","RecipeBadge","제작"),FLinearColor(.20f,.29f,.53f));
         }
     }
     if(Summary.IsEmpty())AddReward(NSLOCTEXT("ICQuestMenu","NoRewards","없음"),FText::GetEmpty(),{},FText::GetEmpty(),Normal);
@@ -136,11 +138,14 @@ void PresentRewards(UICQuestDetailWidget* Widget,const FICQuestRow& Quest,UICDef
 
 bool UICQuestMenuEntryWidget::BuildLayout(UWidgetTree* T)
 {
-    auto* Glow=T->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SelectionGlow"));Glow->SetPadding(FMargin(3));T->RootWidget=Glow;
+    auto* Glow=T->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SelectionGlow"));Glow->SetBrushColor(FLinearColor::Transparent);T->RootWidget=Glow;
     auto* B=QuestMenuButton(T,TEXT("BTN_Quest"),FText::GetEmpty(),false);Glow->SetContent(B);
-    auto* Column=T->ConstructWidget<UVerticalBox>();auto* BS=CastChecked<UButtonSlot>(B->SetContent(Column));BS->SetPadding(FMargin(18,12));BS->SetHorizontalAlignment(HAlign_Fill);
-    auto* Title=QuestMenuLabel(T,TEXT("TXT_Title"),FText::GetEmpty(),21);Title->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);QuestMenuRow(Column,Title,6);
-    auto* Summary=QuestMenuLabel(T,TEXT("TXT_Summary"),FText::GetEmpty(),16);Summary->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);QuestMenuRow(Column,Summary,0);
+    auto* Row=T->ConstructWidget<UHorizontalBox>();auto* BS=CastChecked<UButtonSlot>(B->SetContent(Row));BS->SetPadding(FMargin(11,8));BS->SetHorizontalAlignment(HAlign_Fill);
+    auto* Mark=QuestMenuLabel(T,TEXT("QuestMark"),INVTEXT("◇"),24); Mark->SetColorAndOpacity(QuestDiary::Gold);
+    auto* MarkSlot=Row->AddChildToHorizontalBox(Mark);MarkSlot->SetPadding(FMargin(3,0,12,0));MarkSlot->SetVerticalAlignment(VAlign_Center);
+    auto* Column=T->ConstructWidget<UVerticalBox>();Row->AddChildToHorizontalBox(Column)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    auto* Title=QuestMenuLabel(T,TEXT("TXT_Title"),FText::GetEmpty(),19);Title->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);QuestMenuRow(Column,Title,2);
+    auto* Summary=QuestMenuLabel(T,TEXT("TXT_Summary"),FText::GetEmpty(),14);Summary->SetColorAndOpacity(QuestDiary::Secondary);Summary->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);QuestMenuRow(Column,Summary,0);
     return true;
 }
 void UICQuestMenuEntryWidget::NativeOnInitialized()
@@ -151,39 +156,41 @@ void UICQuestMenuEntryWidget::NativeOnInitialized()
 void UICQuestMenuEntryWidget::Present(FName ID,FText Title,FText Summary,bool Selected)
 {
     QuestID=ID;bSelected=Selected;QuestMenuSetText(this,TEXT("TXT_Title"),Title);QuestMenuSetText(this,TEXT("TXT_Summary"),Summary);
-    CastChecked<UBorder>(GetWidgetFromName(TEXT("SelectionGlow")))->SetBrushColor(Selected?QuestGlowColor:FLinearColor(.08f,.12f,.19f));
-    CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Quest")))->SetBackgroundColor(Selected?FLinearColor(.26f,.29f,.34f):FLinearColor(.10f,.15f,.22f));
-}
-void UICQuestMenuEntryWidget::NativeTick(const FGeometry& Geometry,float Delta)
-{
-    Super::NativeTick(Geometry,Delta);if(!bSelected)return;Pulse+=Delta;
-    CastChecked<UBorder>(GetWidgetFromName(TEXT("SelectionGlow")))->SetBrushColor(QuestGlowColor*(.8f+.2f*FMath::Sin(Pulse*3.f)));
+    QuestDiary::Style(*CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Quest"))),Selected);
 }
 void UICQuestMenuEntryWidget::Pick(){OnPicked.Broadcast(QuestID);}
 
 bool UICQuestDetailWidget::BuildLayout(UWidgetTree* T)
 {
     auto* Column=T->ConstructWidget<UVerticalBox>();T->RootWidget=Column;
-    QuestMenuRow(Column,QuestMenuLabel(T,TEXT("TXT_Name"),FText::GetEmpty(),30,true),6);
-    auto* Status=QuestMenuLabel(T,TEXT("TXT_Status"),FText::GetEmpty(),16);Status->SetColorAndOpacity(QuestGlowColor);QuestMenuRow(Column,Status,12);
+    auto* Status=QuestMenuLabel(T,TEXT("TXT_Status"),FText::GetEmpty(),16);Status->SetColorAndOpacity(QuestDiary::Secondary);
+    Column->AddChildToVerticalBox(QuestDiary::Wash(*T,Status,FMargin(18,3),false))->SetHorizontalAlignment(HAlign_Left);
+    QuestMenuRow(Column,QuestMenuLabel(T,TEXT("TXT_Name"),FText::GetEmpty(),28,true),10);
     auto* Scroll=T->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("DetailScroll"));
     Column->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     auto* Content=T->ConstructWidget<UVerticalBox>();Scroll->AddChild(Content);
     QuestMenuRow(Content,QuestMenuLabel(T,TEXT("TXT_Description"),FText::GetEmpty(),18,true),12);
-    QuestMenuRow(Content,QuestMenuLabel(T,TEXT("ObjectivesHeading"),NSLOCTEXT("ICQuestMenu","Objectives","목표"),20),8);
-    QuestMenuRow(Content,QuestMenuLabel(T,TEXT("TXT_Objectives"),FText::GetEmpty(),17,true),12);
-    QuestMenuRow(Content,QuestMenuLabel(T,TEXT("RewardsHeading"),NSLOCTEXT("ICQuestMenu","Rewards","보상"),20),8);
+    Content->AddChildToVerticalBox(QuestDiary::Wash(*T,QuestMenuLabel(T,TEXT("ObjectivesHeading"),NSLOCTEXT("ICQuestMenu","Objectives","목표"),19),FMargin(20,3),false))
+        ->SetHorizontalAlignment(HAlign_Left);
+    auto* ObjectivesText=QuestMenuLabel(T,TEXT("TXT_Objectives"),FText::GetEmpty(),17,true);
+    ObjectivesText->SetVisibility(ESlateVisibility::Collapsed); QuestMenuRow(Content,ObjectivesText,0);
+    QuestMenuRow(Content,T->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("ObjectiveRows")),10);
+    Content->AddChildToVerticalBox(QuestDiary::Wash(*T,QuestMenuLabel(T,TEXT("RewardsHeading"),NSLOCTEXT("ICQuestMenu","Rewards","보상"),19),FMargin(20,3),false))
+        ->SetHorizontalAlignment(HAlign_Left);
     QuestMenuRow(Content,T->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("RewardEntries")),12);
     auto* Summary=QuestMenuLabel(T,TEXT("TXT_Rewards"),FText::GetEmpty(),17,true);Summary->SetVisibility(ESlateVisibility::Collapsed);QuestMenuRow(Content,Summary,0);
     QuestMenuRow(Column,QuestMenuLabel(T,TEXT("TXT_Message"),FText::GetEmpty(),15,true),8);
     T->FindWidget(TEXT("TXT_Message"))->SetVisibility(ESlateVisibility::Collapsed);
     auto* Warning=QuestMenuLabel(T,TEXT("SwitchNotice"),NSLOCTEXT("ICQuestMenu","SwitchNotice","다른 퀘스트를 시작하면 이전 퀘스트의 진행도가 초기화됩니다."),14,true);
-    Warning->SetColorAndOpacity(FLinearColor(.8f,.74f,.61f));QuestMenuRow(Column,Warning,10);
-    auto* Actions=T->ConstructWidget<UHorizontalBox>();QuestMenuRow(Column,Actions,10);
+    Warning->SetColorAndOpacity(QuestDiary::Secondary);QuestMenuRow(Column,Warning,5);
+    auto* Actions=T->ConstructWidget<UHorizontalBox>();QuestMenuRow(Column,Actions,6);
     auto* Abandon=Actions->AddChildToHorizontalBox(QuestMenuButton(T,TEXT("BTN_Abandon"),NSLOCTEXT("ICQuestMenu","Abandon","포기")));Abandon->SetSize(FSlateChildSize(ESlateSizeRule::Fill));Abandon->SetPadding(FMargin(0,0,8,0));
     Actions->AddChildToHorizontalBox(QuestMenuButton(T,TEXT("BTN_Start"),NSLOCTEXT("ICQuestMenu","Start","시작하기")))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    QuestMenuRow(Column,QuestMenuButton(T,TEXT("BTN_ToggleGuide"),NSLOCTEXT("ICQuestMenu","StopGuide","경로 안내 중지")),10);
-    QuestMenuRow(Column,QuestMenuButton(T,TEXT("BTN_Back"),NSLOCTEXT("ICQuestMenu","Back","뒤로가기")),0);return true;
+    auto* More=T->ConstructWidget<UHorizontalBox>();QuestMenuRow(Column,More,0);
+    auto* Guide=More->AddChildToHorizontalBox(QuestMenuButton(T,TEXT("BTN_ToggleGuide"),NSLOCTEXT("ICQuestMenu","StopGuide","경로 안내 중지")));
+    Guide->SetSize(FSlateChildSize(ESlateSizeRule::Fill));Guide->SetPadding(FMargin(0,0,8,0));
+    More->AddChildToHorizontalBox(QuestMenuButton(T,TEXT("BTN_Back"),NSLOCTEXT("ICQuestMenu","Back","뒤로가기")))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    return true;
 }
 void UICQuestDetailWidget::NativeOnInitialized()
 {
@@ -212,7 +219,18 @@ void UICQuestDetailWidget::Present(FName ID)
         {const auto Text=QuestText(Objective.DescriptionKey,FText::FromName(Objective.ObjectiveID));Lines.Add(FICQuestDisplay::FormatObjective(Text,Objective,Quest,World,Q));}
     }
     QuestMenuSetText(this,TEXT("ObjectivesHeading"),Definition.ObjectiveGroupPolicy==EICConditionPolicy::Any?NSLOCTEXT("ICQuestMenu","AnyGroup","목표 (그룹 중 하나 달성)"):NSLOCTEXT("ICQuestMenu","Objectives","목표"));
-    QuestMenuSetText(this,TEXT("TXT_Objectives"),FText::Join(FText::FromString(TEXT("\n")),Lines));PresentRewards(this,Definition,D);
+    QuestMenuSetText(this,TEXT("TXT_Objectives"),FText::Join(FText::FromString(TEXT("\n")),Lines));
+    if(auto* Rows=Cast<UVerticalBox>(GetWidgetFromName(TEXT("ObjectiveRows"))))
+    {
+        Rows->ClearChildren();
+        for(const FText& Line:Lines)
+        {
+            auto* Card=QuestDiary::Panel(*WidgetTree,NAME_None,FMargin(10,5));
+            Card->SetContent(QuestMenuLabel(WidgetTree,NAME_None,FText::Format(INVTEXT("◇  {0}"),Line),17,true));
+            QuestMenuRow(Rows,Card,4);
+        }
+    }
+    PresentRewards(this,Definition,D);
     if (auto* Button = Cast<UButton>(GetWidgetFromName(TEXT("BTN_ToggleGuide"))))
     {
         const auto* Pawn = GetOwningPlayerPawn();
@@ -223,13 +241,15 @@ void UICQuestDetailWidget::Present(FName ID)
             Caption->SetText(bEnabled ? NSLOCTEXT("ICQuestMenu","StopGuide","경로 안내 중지")
                                      : NSLOCTEXT("ICQuestMenu","StartGuide","경로 안내 시작"));
     }
-    GetWidgetFromName(TEXT("BTN_Start"))->SetIsEnabled(Quest.bAccepted&&!Quest.bStarted&&!Quest.bCompleted);
+    const bool bCanStart=Quest.bAccepted&&!Quest.bStarted&&!Quest.bCompleted;
+    GetWidgetFromName(TEXT("BTN_Start"))->SetIsEnabled(bCanStart);
+    GetWidgetFromName(TEXT("SwitchNotice"))->SetVisibility(bCanStart?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
     GetWidgetFromName(TEXT("BTN_Abandon"))->SetIsEnabled(Quest.bAccepted&&!Quest.bCompleted&&Definition.bAllowAbandon);
 }
 void UICQuestDetailWidget::HighlightAction(int32 Index)
 {
     const TCHAR* Names[]={TEXT("BTN_Abandon"),TEXT("BTN_Start"),TEXT("BTN_ToggleGuide"),TEXT("BTN_Back")};
-    for(int32 I=0;I<4;++I)if(auto* Button=Cast<UButton>(GetWidgetFromName(Names[I])))Button->SetBackgroundColor(I==Index?QuestGlowColor:QuestButtonColor);
+    for(int32 I=0;I<4;++I)if(auto* Button=Cast<UButton>(GetWidgetFromName(Names[I])))QuestDiary::Style(*Button,I==Index);
 }
 void UICQuestDetailWidget::Scroll(float Delta)
 {auto* W=CastChecked<UScrollBox>(GetWidgetFromName(TEXT("DetailScroll")));W->SetScrollOffset(FMath::Clamp(W->GetScrollOffset()+Delta,0.f,W->GetScrollOffsetOfEnd()));}
@@ -248,9 +268,15 @@ void UICQuestDetailWidget::Back(){OnBack.Broadcast();}
 
 bool UICQuestMenuWidget::BuildLayout(UWidgetTree* T)
 {
-    auto* Pages=T->ConstructWidget<UWidgetSwitcher>(UWidgetSwitcher::StaticClass(),TEXT("QuestPages"));T->RootWidget=Pages;
-    auto* List=T->ConstructWidget<UVerticalBox>();Pages->AddChild(List);
-    QuestMenuRow(List,QuestMenuLabel(T,TEXT("ListHeading"),NSLOCTEXT("ICQuestMenu","Journal","퀘스트 목록"),26),14);
+    auto* Root=T->ConstructWidget<UOverlay>();T->RootWidget=Root;
+    auto* Canvas=T->ConstructWidget<UCanvasPanel>();QuestDiary::Fill(*Root,Canvas);
+    auto* Pages=T->ConstructWidget<UWidgetSwitcher>(UWidgetSwitcher::StaticClass(),TEXT("QuestPages"));
+    auto* EmptyPage=T->ConstructWidget<UBorder>();EmptyPage->SetBrushColor(FLinearColor::Transparent);Pages->AddChild(EmptyPage);
+    auto* DetailSlot=Canvas->AddChildToCanvas(Pages); DetailSlot->SetAnchors(FAnchors(.38f,0,1,1));DetailSlot->SetOffsets(FMargin(30,27,51,29));
+    auto* List=T->ConstructWidget<UVerticalBox>();
+    auto* ListSlot=Canvas->AddChildToCanvas(List); ListSlot->SetAnchors(FAnchors(0,0,.38f,1));ListSlot->SetOffsets(FMargin(34,34,25,30));
+    auto* Title=QuestMenuLabel(T,TEXT("ListHeading"),ICText::Get(TEXT("JournalQuestTitle")),28); Title->SetColorAndOpacity(FLinearColor::White);Title->SetJustification(ETextJustify::Center);
+    QuestMenuRow(List,QuestDiary::Wash(*T,Title,FMargin(15,6),true),13);
     QuestMenuRow(List,QuestMenuLabel(T,TEXT("TXT_Empty"),NSLOCTEXT("ICQuestMenu","Empty","수락한 퀘스트가 없습니다."),18),0);
     auto* Scroll=T->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("QuestScroll"));
     List->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -306,13 +332,16 @@ void UICQuestMenuWidget::RefreshQuests()
         CastChecked<UICQuestMenuEntryWidget>(Entries->GetChildAt(I))->Present(QuestIDs[I],Title,FText::FromString(Summary),I==SelectedIndex);
     }
     GetWidgetFromName(TEXT("TXT_Empty"))->SetVisibility(QuestIDs.IsEmpty()?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
-    CastChecked<UWidgetSwitcher>(GetWidgetFromName(TEXT("QuestPages")))->SetActiveWidgetIndex(bShowingDetails?1:0);
-    if(bShowingDetails)CastChecked<UICQuestDetailWidget>(GetWidgetFromName(TEXT("QuestDetail")))->Present(SelectedQuest);
+    const bool bHasSelection=!SelectedQuest.IsNone();
+    CastChecked<UWidgetSwitcher>(GetWidgetFromName(TEXT("QuestPages")))->SetActiveWidgetIndex(bHasSelection?1:0);
+    auto* Detail=CastChecked<UICQuestDetailWidget>(GetWidgetFromName(TEXT("QuestDetail")));
+    Detail->GetWidgetFromName(TEXT("BTN_Back"))->SetVisibility(bShowingDetails?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+    if(bHasSelection)Detail->Present(SelectedQuest);
     RefreshSelection();
 }
 void UICQuestMenuWidget::RefreshSelection()
 {
-    CastChecked<UICQuestDetailWidget>(GetWidgetFromName(TEXT("QuestDetail")))->HighlightAction(bReadingDetails?INDEX_NONE:ActionIndex);
+    CastChecked<UICQuestDetailWidget>(GetWidgetFromName(TEXT("QuestDetail")))->HighlightAction(!bShowingDetails||bReadingDetails?INDEX_NONE:ActionIndex);
 }
 bool UICQuestMenuWidget::SelectQuest(int32 Index)
 {
@@ -337,7 +366,7 @@ bool UICQuestMenuWidget::StartSelectedQuest()
         return false;
     }
     const bool Done=Q&&Q->StartQuest(SelectedQuest);RefreshQuests();
-    if(bShowingDetails)SetMessage(CastChecked<UICQuestDetailWidget>(GetWidgetFromName(TEXT("QuestDetail"))),Done?FText::GetEmpty():NSLOCTEXT("ICQuestMenu","StartFailed","이 퀘스트를 시작할 수 없습니다."));return Done;
+    if(!SelectedQuest.IsNone())SetMessage(CastChecked<UICQuestDetailWidget>(GetWidgetFromName(TEXT("QuestDetail"))),Done?FText::GetEmpty():NSLOCTEXT("ICQuestMenu","StartFailed","이 퀘스트를 시작할 수 없습니다."));return Done;
 }
 bool UICQuestMenuWidget::AbandonSelectedQuest()
 {

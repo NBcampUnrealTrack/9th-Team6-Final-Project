@@ -89,7 +89,7 @@ bool FICSystemPanelCheck::RunTest(const FString&)
         const auto* Label=CastChecked<UTextBlock>(Tracker->GetWidgetFromName(TEXT("QuestText")));
         const auto* Title=CastChecked<UTextBlock>(Tracker->GetWidgetFromName(TEXT("QuestHeading")));
         const FString Display=Title->GetText().ToString()+Label->GetText().ToString();
-        TestTrue(TEXT("HUD renders the opening quest title and its goal"),Display.Contains(TEXT("대출금을 갚으러 가는 길"))&&Display.Contains(TEXT("헬몬")));
+        TestTrue(TEXT("HUD renders the opening quest title and its goal"),Display.Contains(TEXT("꺼져 있던 화면이 켜진 날"))&&Display.Contains(TEXT("헬몬")));
         TestFalse(TEXT("HUD does not show a raw quest ID"),Display.Contains(TEXT("QST_MAIN_001")));
     }
     else AddError(TEXT("Missing quest tracker WBP"));
@@ -161,16 +161,15 @@ bool FICSystemPanelCheck::RunTest(const FString&)
         auto* Regions=CastChecked<UComboBoxString>(Screen->GetWidgetFromName(TEXT("RecipeRegion")));
         TestEqual(TEXT("Seventeen regions plus the unfiltered choice"),Regions->GetOptionCount(),18);
         Regions->SetSelectedIndex(1);
-        Screen->OpenExperiment();
-        Screen->AddExperimentIngredient(Ingredient);Screen->AddExperimentIngredient(Ingredient);
-        const auto* Picked=CastChecked<UTextBlock>(Screen->GetWidgetFromName(TEXT("TXT_ExperimentIngredients")));
-        TestTrue(TEXT("Processing selection stays at one"),Picked->GetText().ToString().Contains(TEXT("1/1")));
+        TestNull(TEXT("Recipe stations no longer expose the experiment button"),Screen->GetWidgetFromName(TEXT("BTN_Experiment")));
+        TestNotNull(TEXT("Station title sits on its own cloud"),Screen->GetWidgetFromName(TEXT("StationTitleCloud")));
         FGuid RejectedJob;
         auto* Production=GI->GetSubsystem<UICProductionSubsystem>();
         TestFalse(TEXT("Backend rejects two processing inputs"),Production->StartExperiment({Ingredient,Ingredient},
             Station->RecipeType,Station->WorkAnchorID,Pawn->Inventory,RejectedJob,Reason));
-        Screen->SubmitExperiment();
-        if(TestTrue(TEXT("Single ingredient starts the unlocked recipe"),Screen->ActiveJob.IsValid()))
+        Screen->SelectRecipe(SmokedFish);
+        Screen->MakeRecipe();
+        if(TestTrue(TEXT("The unlocked processing recipe starts directly"),Screen->ActiveJob.IsValid()))
         {
             const auto Running=State->ExportState();
             const auto& Job=Running.ProductionJobs.FindChecked(Screen->ActiveJob);

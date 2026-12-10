@@ -58,6 +58,14 @@ void UICMonsterHealthWidget::NativeTick(const FGeometry& Geometry,float DeltaSec
 {Super::NativeTick(Geometry,DeltaSeconds);RefreshHealth();}
 void UICRewardNoticeWidget::SetReward(int32 Gold,const TArray<FICItemAmount>& Items,FName MonsterID,int32 Essence)
 {
+    PopulateReward(Gold, Items, MonsterID, Essence, 0);
+}
+void UICRewardNoticeWidget::SetRecipeReward(int32 Count)
+{
+    PopulateReward(0, {}, NAME_None, 0, Count);
+}
+void UICRewardNoticeWidget::PopulateReward(int32 Gold, const TArray<FICItemAmount>& Items, FName MonsterID, int32 Essence, int32 Recipes)
+{
     auto* Rows = Cast<UVerticalBox>(GetWidgetFromName(TEXT("RewardRows")));
     if (!Rows) return;
     Rows->ClearChildren();
@@ -81,8 +89,11 @@ void UICRewardNoticeWidget::SetReward(int32 Gold,const TArray<FICItemAmount>& It
     {
         FICDefinitionResult Result;
         const auto* Definition = Definitions ? Definitions->Find<FICItemRow>(Item.ItemID, Result) : nullptr;
-        Add(Definition ? Definition->Icon.LoadSynchronous() : nullptr, Item.Count);
+        auto* Icon = Definition && Definition->UseEffect == EICItemEffect::GrowthBook && GrowthBookIcon
+            ? GrowthBookIcon.Get() : (Definition ? Definition->Icon.LoadSynchronous() : nullptr);
+        Add(Icon, Item.Count);
     }
+    Add(RecipeIcon, Recipes);
     if (Essence > 0)
     {
         FICDefinitionResult Result;
@@ -108,6 +119,7 @@ void UICCombatFeedbackWidget::NativeConstruct()
         BoundState->OnMonsterRewardReceived.AddUniqueDynamic(this,&ThisClass::ShowReward);
         BoundState->OnItemsReceived.AddUniqueDynamic(this,&ThisClass::ShowItems);
         BoundState->OnGoldReceived.AddUniqueDynamic(this,&ThisClass::ShowGold);
+        BoundState->OnChestRecipesLearned.AddUniqueDynamic(this,&ThisClass::ShowChestRecipes);
         BoundState->OnWorldRestored.AddUniqueDynamic(this,&ThisClass::ClearEntries);
     }
 }
@@ -119,6 +131,7 @@ void UICCombatFeedbackWidget::NativeDestruct()
         BoundState->OnMonsterRewardReceived.RemoveDynamic(this,&ThisClass::ShowReward);
         BoundState->OnItemsReceived.RemoveDynamic(this,&ThisClass::ShowItems);
         BoundState->OnGoldReceived.RemoveDynamic(this,&ThisClass::ShowGold);
+        BoundState->OnChestRecipesLearned.RemoveDynamic(this,&ThisClass::ShowChestRecipes);
         BoundState->OnWorldRestored.RemoveDynamic(this,&ThisClass::ClearEntries);
     }
     ClearEntries();BoundState=nullptr;Super::NativeDestruct();
@@ -151,12 +164,22 @@ void UICCombatFeedbackWidget::ShowDamage(AActor* Victim,float Amount)
 }
 void UICCombatFeedbackWidget::ShowReward(int32 Gold,const TArray<FICItemAmount>& Items,FName MonsterID,int32 Essence)
 {
+    ShowRewardNotice(Gold, Items, MonsterID, Essence, 0);
+}
+void UICCombatFeedbackWidget::ShowChestRecipes(int32 Count)
+{
+    ShowRewardNotice(0, {}, NAME_None, 0, Count);
+}
+void UICCombatFeedbackWidget::ShowRewardNotice(int32 Gold, const TArray<FICItemAmount>& Items, FName MonsterID, int32 Essence, int32 Recipes)
+{
     auto* Canvas=Cast<UCanvasPanel>(GetWidgetFromName(TEXT("FeedbackCanvas")));
-    if(!Canvas||!GetOwningPlayer()||(Gold<=0&&Items.IsEmpty()&&Essence<=0))return;
+    if(!Canvas||!GetOwningPlayer()||(Gold<=0&&Items.IsEmpty()&&Essence<=0&&Recipes<=0))return;
     auto* Class=RewardNoticeClass.LoadSynchronous();
     auto* Notice=Class?CreateWidget<UICRewardNoticeWidget>(GetOwningPlayer(),Class):nullptr;
     if(!Notice)return;
-    Notice->SetReward(Gold,Items,MonsterID,Essence);Notice->SetVisibility(ESlateVisibility::HitTestInvisible);
+    if (Recipes > 0) Notice->SetRecipeReward(Recipes);
+    else Notice->SetReward(Gold,Items,MonsterID,Essence);
+    Notice->SetVisibility(ESlateVisibility::HitTestInvisible);
     auto* Placement=Canvas->AddChildToCanvas(Notice);
     Placement->SetAnchors(FAnchors(.68f,.63f));Placement->SetAlignment({0.f,1.f});Placement->SetAutoSize(true);
     auto& Entry=FloatingEntries.AddDefaulted_GetRef();Entry.Widget=Notice;Entry.bReward=true;

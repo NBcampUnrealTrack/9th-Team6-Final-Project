@@ -10,6 +10,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
 #include "UI/Framework/ICText.h"
+#include "UI/Gameplay/ICQuickSlotsWidget.h"
 #include "World/ICAtlasCatalog.h"
 #include "World/State/ICWorldStateSubsystem.h"
 
@@ -169,7 +170,16 @@ FICNPCDirectoryEntry UICNPCDirectorySubsystem::GetEntry(int32 Index) const
     Value.Portrait = C->CharacterPortrait(ID);
     Value.Affinity = C->NPCAffinity(ID);
     if (const auto* Job = D->Find<FICClassRow>(NPC->ClassID, Lookup))
-        Value.Job = C->DefinitionText(Job->NameKey, Job->ID);
+    {
+        switch(Job->CharacterClass)
+        {
+        case EICCharacterClass::Warrior:Value.Job=ICText::Get(TEXT("JournalJobWarrior"));break;
+        case EICCharacterClass::Archer:Value.Job=ICText::Get(TEXT("JournalJobArcher"));break;
+        case EICCharacterClass::Mage:Value.Job=ICText::Get(TEXT("JournalJobMage"));break;
+        case EICCharacterClass::Healer:Value.Job=ICText::Get(TEXT("JournalJobHealer"));break;
+        default:Value.Job=C->DefinitionText(Job->NameKey, Job->ID);break;
+        }
+    }
     else
         Value.Job = ICText::Get(ID == TEXT("NPC_R01_004") ? TEXT("SystemNPCMayor") : TEXT("SystemNPCResident"));
 
@@ -198,7 +208,7 @@ FICNPCDirectoryEntry UICNPCDirectorySubsystem::GetEntry(int32 Index) const
             Display.bDiscovered = Known && Known->Items.Contains(Gift.ItemID);
             Display.Name = Display.bDiscovered ? C->ItemName(Gift.ItemID) : FText::AsCultureInvariant(TEXT("??"));
             if (Display.bDiscovered)
-                if (const auto* Item = D->Find<FICItemRow>(Gift.ItemID, Lookup)) Display.Icon = Item->Icon.LoadSynchronous();
+                if (const auto* Item = D->Find<FICItemRow>(Gift.ItemID, Lookup)) Display.Icon=UICQuickSlotsWidget::ResolveHUDIcon(Item);
             Value.Gifts.Add(MoveTemp(Display));
         }
     return Value;

@@ -14,6 +14,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
+#include "UObject/UObjectIterator.h"
 #include "RenderingThread.h"
 #include "Slate/WidgetRenderer.h"
 #include "Styling/CoreStyle.h"
@@ -26,6 +27,7 @@
 #include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
+#include "Components/ScrollBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -38,15 +40,18 @@
 #include "Internationalization/StringTable.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "UI/Dialogue/ICNPCGiftWidget.h"
+#include "UI/Dialogue/ICNPCDialogueWidget.h"
+#include "Components/VerticalBoxSlot.h"
 #include "UI/Dialogue/ICDialogueEntryWidget.h"
 #include "UI/Dialogue/ICNPCVillagePaymentWidget.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Framework/ICText.h"
 #include "UI/Gameplay/ICInventoryMenuWidget.h"
+#include "UI/Life/ICLifeWidgets.h"
 
 namespace
 {
-bool CaptureGiftPicker(UWidget* Widget, const FString& File, bool bRequirePaper = true)
+bool CaptureModal(UWidget* Widget, const FString& File, bool bRequirePaper = true)
 {
 #if WITH_EDITOR
     FAssetCompilingManager::Get().FinishAllCompilation();
@@ -112,6 +117,30 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
     TestTrue(TEXT("NPC dialogue keeps the mouse visible"),PC->bShowMouseCursor);
     TestEqual(TEXT("NPC dialogue does not capture the mouse"),Viewport->GetMouseCaptureMode(),EMouseCaptureMode::NoCapture);
     TArray<TSharedPtr<SWidget>> HeldSlate;
+    auto* DialogueClass=LoadClass<UICNPCDialogueWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_NPCDialogue.WBP_IC_NPCDialogue_C"));
+    if (auto* Dialogue=DialogueClass?CreateWidget<UICNPCDialogueWidget>(PC,DialogueClass):nullptr)
+    {
+        HeldSlate.Add(Dialogue->TakeWidget());
+        Dialogue->OpenForNPC(NPC);
+        Dialogue->ShowInteractionOptions();
+        bool bFoundGift=false;
+        for (auto* Option : Dialogue->Entries->GetAllChildren())
+        {
+            auto* Entry=Cast<UICDialogueEntryWidget>(Option);
+            if (!Entry || Entry->GetEntryID()!=TEXT("IC.Dialogue.Gift")) continue;
+            bFoundGift=true;
+            TestTrue(TEXT("Gift ribbon keeps its own click area"),CastChecked<UVerticalBoxSlot>(Entry->Slot)->GetPadding().Bottom>=0);
+            auto* Button=CastChecked<UButton>(Entry->GetWidgetFromName(TEXT("EntryButton")));
+            const FLinearColor Idle=Button->GetBackgroundColor();
+            Button->OnPressed.Broadcast();
+            Button->OnClicked.Broadcast();
+            TestTrue(TEXT("One click on the conversation ribbon opens the picker"),IsValid(Dialogue->GiftPicker));
+            TestEqual(TEXT("Opening the picker clears the pressed ribbon"),Button->GetBackgroundColor(),Idle);
+            if (Dialogue->GiftPicker) Dialogue->GiftPicker->ClosePicker();
+            break;
+        }
+        TestTrue(TEXT("Gift ribbon is present in the NPC actions"),bFoundGift);
+    }
     auto Open=[&](){auto* Picker=CreateWidget<UICNPCGiftWidget>(PC,Class);HeldSlate.Add(Picker->TakeWidget());Picker->OpenForNPC(NPC);return Picker;};
     auto Key=[](UICNPCGiftWidget* Picker,FKey Pressed,bool Repeat=false)
     {return Picker->TakeWidget()->OnPreviewKeyDown(FGeometry(),FKeyEvent(Pressed,FModifierKeysState(),0,Repeat,0,0));};
@@ -147,7 +176,7 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
     auto* ConfirmIcon = CastChecked<UImage>(Confirm->GetWidgetFromName(TEXT("GiftModalItemIcon")));
     TestNotNull(TEXT("Missing item artwork falls back to a gift icon"),ConfirmIcon->GetBrush().GetResourceObject());
     if (!CaptureFolder.IsEmpty())
-        TestTrue(TEXT("Render the gift confirmation"),CaptureGiftPicker(Picker, CaptureFolder / TEXT("GiftConfirm.png")));
+        TestTrue(TEXT("Render the gift confirmation"),CaptureModal(Picker, CaptureFolder / TEXT("GiftConfirm.png")));
     Key(Picker,EKeys::Enter);TestFalse(TEXT("Default Cancel returns to the inventory"),Picker->bConfirming);
     TestEqual(TEXT("Cancel consumes nothing"),Pawn->Inventory->CountItem(TEXT("ITM_R01_PLANT_01")),2);
     Key(Picker,EKeys::Enter);Key(Picker,EKeys::Escape);TestFalse(TEXT("ESC dismisses only confirmation"),Picker->bConfirming);
@@ -177,7 +206,7 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
     Receipt = CastChecked<UICItemConfirmWidget>(Picker->GetWidgetFromName(TEXT("GiftReceipt")));
     TestTrue(TEXT("Receipt reports the actual positive change"),ModalText(Receipt,TEXT("TXT_Message")).Contains(TEXT("호감도 +20")));
     if (!CaptureFolder.IsEmpty())
-        TestTrue(TEXT("Render the gift receipt"),CaptureGiftPicker(Picker, CaptureFolder / TEXT("GiftReceipt.png")));
+        TestTrue(TEXT("Render the gift receipt"),CaptureModal(Picker, CaptureFolder / TEXT("GiftReceipt.png")));
     Key(Picker,EKeys::Enter);
     Picker=Open();Key(Picker,EKeys::Enter);TestTrue(TEXT("Pending gift opens confirmation"),Picker->bConfirming);
     const int32 PreferredIndex=Pawn->Inventory->GetSnapshot().Bag.Slots.IndexOfByPredicate([](const auto& Item){return Item.ItemID==TEXT("ITM_NEW_R04_G05");});
@@ -224,7 +253,7 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
     if (!CaptureFolder.IsEmpty())
     {
         IFileManager::Get().MakeDirectory(*CaptureFolder, true);
-        TestTrue(TEXT("Capture Unreal widget with ten items"),CaptureGiftPicker(Picker, CaptureFolder / TEXT("GiftPicker_Unreal_Page1.png")));
+        TestTrue(TEXT("Capture Unreal widget with ten items"),CaptureModal(Picker, CaptureFolder / TEXT("GiftPicker_Unreal_Page1.png")));
     }
     Next->OnClicked.Broadcast();
     TestEqual(TEXT("Next chooses the first item of page two"),Picker->GetSelectedItemID(),FName(PageItems[10]));
@@ -237,7 +266,7 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
         TestEqual(TEXT("Final page has seven items and three transparent slots"),List->GetChildAt(Index)->GetVisibility(),
             Index<7 ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Hidden);
     if (!CaptureFolder.IsEmpty())
-        TestTrue(TEXT("Capture Unreal widget with transparent slots"),CaptureGiftPicker(Picker, CaptureFolder / TEXT("GiftPicker_Unreal_Page2.png")));
+        TestTrue(TEXT("Capture Unreal widget with transparent slots"),CaptureModal(Picker, CaptureFolder / TEXT("GiftPicker_Unreal_Page2.png")));
     CastChecked<UButton>(CastChecked<UICInventorySlotWidget>(List->GetChildAt(1))->GetWidgetFromName(TEXT("BTN_Select")))->OnClicked.Broadcast();
     TestEqual(TEXT("Clicking a tile chooses the item"),Picker->GetSelectedItemID(),FName(PageItems[11]));
     TestFalse(TEXT("Choosing a tile does not open confirmation until Gift is pressed"),Picker->bConfirming);
@@ -264,7 +293,7 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
             auto* More = CastChecked<UButton>(Payment->GetWidgetFromName(TEXT("PaymentMore")));
             More->OnClicked.Broadcast();
             More->OnClicked.Broadcast();
-            TestTrue(TEXT("Render the village loan popup"),CaptureGiftPicker(Payment, CaptureFolder / TEXT("Loan.png")));
+            TestTrue(TEXT("Render the village loan popup"),CaptureModal(Payment, CaptureFolder / TEXT("Loan.png")));
             auto Paid = State->ExportState();
             Paid.Gold = 200000;
             Paid.ProgressionStages.Add(TEXT("VILLAGE_LOAN_PAYMENTS"), 10);
@@ -273,7 +302,7 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
                 Paid.PlayerHouse.PlotTier = Tier;
                 State->RestoreState(Paid);
                 Payment->Configure(false, Tier);
-                TestTrue(TEXT("Render the selected house expansion"),CaptureGiftPicker(Payment,
+                TestTrue(TEXT("Render the selected house expansion"),CaptureModal(Payment,
                     CaptureFolder / FString::Printf(TEXT("HouseExpansion%d.png"), Tier)));
             }
         }
@@ -317,7 +346,7 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
                 {TEXT("IC.Dialogue.Trade"), ICText::Get(TEXT("NPC_ShopUse")), TEXT("T_IC_DialogueShopButton")},
                 {TEXT("IC.Dialogue.Talk"), ICText::Get(TEXT("NPC_Talk")), TEXT("T_IC_DialogueTalkButton")},
                 {TEXT("IC.Dialogue.Gift"), ICText::Get(TEXT("NPC_Gift")), TEXT("T_IC_DialogueGiftButton")},
-                {TEXT("IC.Dialogue.QuestOption"), FText::FromString(TEXT("퀘스트 확인")), TEXT("T_IC_WatercolorButton")},
+                {TEXT("IC.Dialogue.Quests"), ICText::Get(TEXT("Quest")), TEXT("T_IC_DialogueTalkButton")},
             };
             const auto CreateRibbon = [&](const FExample& Row)
             {
@@ -353,11 +382,114 @@ bool FICNPCGiftPickerCheck::RunTest(const FString&)
                 Button->OnPressed.Broadcast();
             }
             TestEqual(TEXT("Each ribbon palette uses its own normal ink color"), NormalInkColors.Num(), static_cast<int32>(UE_ARRAY_COUNT(Rows)));
-            TestTrue(TEXT("Render normal and pressed conversation ribbon colors"),CaptureGiftPicker(Overlay,
+            TestTrue(TEXT("Render normal and pressed conversation ribbon colors"),CaptureModal(Overlay,
                 CaptureFolder / TEXT("DialogueButtonStates.png"), false));
         }
     }
     Pawn->ReleaseForLoad();NPC->ReleaseForLoad();GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICShopThemeCheck, "IC.UI.ShopWatercolor",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICShopThemeCheck::RunTest(const FString&)
+{
+    auto* GI = NewObject<UGameInstance>(GEngine);
+    GI->InitializeStandalone();
+    auto* World = GI->GetWorld();
+    auto& Context = *GEngine->GetWorldContextFromWorld(World);
+    auto* Viewport = NewObject<UGameViewportClient>(GEngine);
+    Context.GameViewport = Viewport;
+    Viewport->Init(Context, GI, false);
+    World->InitializeActorsForPlay(FURL(), false);
+    PRAGMA_DISABLE_DEPRECATION_WARNINGS
+    Viewport->SetViewportOverlayWidget(nullptr, SNew(SOverlay));
+    PRAGMA_ENABLE_DEPRECATION_WARNINGS
+
+    auto* State = GI->GetSubsystem<UICWorldStateSubsystem>();
+    const FName PlayerID = UICWorldStateSubsystem::PlayerId();
+    FICWorldState Initial;
+    Initial.bPlayerCreated = true;
+    Initial.PlayerName = TEXT("ShopTest");
+    Initial.FirstSkill = TEXT("SKL_NPC_R01_002");
+    auto& Player = Initial.Characters.Add(PlayerID);
+    Player.CharacterId = PlayerID;
+    Player.Kind = EICCharacterKind::Player;
+    TestTrue(TEXT("Shop test world restores"), State->RestoreState(Initial));
+    const FName MerchantID(TEXT("NPC_R01_006"));
+    TestTrue(TEXT("Current merchant state initializes"), State->EnsureCharacter(MerchantID, EICCharacterKind::Recruitable));
+
+    auto* PC = World->SpawnActor<AICPlayerController>();
+    FString Error;
+    PC->SetPlayer(GI->CreateLocalPlayer(0, Error, false));
+    auto* Pawn = World->SpawnActor<AICPlayerCharacter>();
+    Pawn->EnableCombat(true, true);
+    PC->Possess(Pawn);
+    PC->bCreated = true;
+    Pawn->Inventory->BindWorldState(State);
+    Pawn->InitializeState(PlayerID);
+    TestTrue(TEXT("Player has funds for checkout"), PC->SetGold(1000));
+    TestTrue(TEXT("Real NPC shop opens"), UICShopWidget::Open(PC, TEXT("SRV_R01_006_SHOP")));
+
+    UICShopWidget* Shop = nullptr;
+    for (TObjectIterator<UICShopWidget> It; It; ++It)
+        if (It->GetOwningPlayer() == PC && It->GetParent()) { Shop = *It; break; }
+    if (TestNotNull(TEXT("Shop uses the actual WBP"), Shop))
+    {
+        auto* Paper = Shop->GetWidgetFromName(TEXT("ShopPaper"));
+        auto* Items = Cast<UScrollBox>(Shop->GetWidgetFromName(TEXT("ShopItems")));
+        auto* Cart = Cast<UScrollBox>(Shop->GetWidgetFromName(TEXT("ShopCart")));
+        auto* Checkout = Cast<UButton>(Shop->GetWidgetFromName(TEXT("BTN_Checkout")));
+        auto* Wallet = Cast<UTextBlock>(Shop->GetWidgetFromName(TEXT("TXT_ShopGold")));
+        TestNotNull(TEXT("Shop has the watercolor paper"), Paper);
+        TestTrue(TEXT("Catalog and basket have independent lists"), Items && Cart && Items != Cart);
+        auto* First = Items ? Cast<UICLifeChoiceButton>(Items->GetChildAt(0)) : nullptr;
+        auto* FirstButton = First ? Cast<UButton>(First->GetWidgetFromName(TEXT("BTN_Select"))) : nullptr;
+        if (TestNotNull(TEXT("First offer has a clickable item row"), FirstButton) &&
+            TestNotNull(TEXT("Checkout button is present"), Checkout) &&
+            TestNotNull(TEXT("Wallet label is present"), Wallet) && Cart)
+        {
+            TestFalse(TEXT("Empty basket cannot check out"), Checkout->GetIsEnabled());
+            FirstButton->OnClicked.Broadcast();
+            if (TestEqual(TEXT("Click adds one basket line"), Shop->Cart.Num(), 1))
+            {
+                const FName ItemID = Shop->Cart[0].ItemID;
+                const int32 Owned = Pawn->Inventory->CountItem(ItemID);
+                const int32 Before = State->ExportState().Gold;
+                TestTrue(TEXT("Checkout becomes available"), Checkout->GetIsEnabled());
+                FString CaptureFolder;
+                FParse::Value(FCommandLine::Get(), TEXT("ICShopCapture="), CaptureFolder);
+                if (!CaptureFolder.IsEmpty())
+                {
+                    IFileManager::Get().MakeDirectory(*CaptureFolder, true);
+                    TestTrue(TEXT("Capture populated purchase screen"), CaptureModal(Shop, CaptureFolder / TEXT("ShopBuy.png"), false));
+                }
+                Checkout->OnClicked.Broadcast();
+                TestEqual(TEXT("Checkout adds the purchased item"), Pawn->Inventory->CountItem(ItemID), Owned + 1);
+                const int32 AfterPurchase = State->ExportState().Gold;
+                TestTrue(TEXT("Checkout charges the wallet"), AfterPurchase < Before);
+                TestTrue(TEXT("Wallet label shows the updated purchase balance"),
+                    Wallet->GetText().ToString().Contains(FText::AsNumber(AfterPurchase).ToString()));
+                TestEqual(TEXT("Successful checkout clears basket"), Cart->GetChildrenCount(), 0);
+                CastChecked<UButton>(Shop->GetWidgetFromName(TEXT("BTN_SellTab")))->OnClicked.Broadcast();
+                TestTrue(TEXT("Sell tab switches to owned items"), Shop->bSelling && Items->GetChildrenCount() > 0);
+                Shop->ItemPicked(0);
+                if (!CaptureFolder.IsEmpty())
+                    TestTrue(TEXT("Capture populated sale screen"), CaptureModal(Shop, CaptureFolder / TEXT("ShopSell.png"), false));
+                Checkout->OnClicked.Broadcast();
+                TestEqual(TEXT("Sale removes the item"), Pawn->Inventory->CountItem(ItemID), Owned);
+                const int32 AfterSale = State->ExportState().Gold;
+                TestTrue(TEXT("Sale credits the wallet"), AfterSale > AfterPurchase);
+                TestTrue(TEXT("Wallet label shows the updated sale balance"),
+                    Wallet->GetText().ToString().Contains(FText::AsNumber(AfterSale).ToString()));
+            }
+        }
+        Shop->CloseShop();
+    }
+    Pawn->ReleaseForLoad();
+    GI->Shutdown();
+    GEngine->DestroyWorldContext(World);
+    World->DestroyWorld(false);
     return !HasAnyErrors();
 }
 #endif

@@ -22,6 +22,7 @@
 #include "Save/ICSaveSubsystem.h"
 #include "Misc/PackageName.h"
 #include "TimerManager.h"
+#include "Debug/ICDebugCheatText.h"
 
 void UICDebugCheatManager::ICCreateTestPlayer()
 {
@@ -111,17 +112,34 @@ void UICDebugCheatManager::ICGiveStarterWeapons()
 
 void UICDebugCheatManager::ICGiveGold()
 {
-    IC_TRACE_FUNCTION();
+    GrantGold(10000);
+}
+
+void UICDebugCheatManager::ICDepositGold()
+{
+    GrantGold(100000);
+}
+
+void UICDebugCheatManager::GrantGold(int32 Amount)
+{
 #if !UE_BUILD_SHIPPING
-    auto* PC=Cast<AICPlayerController>(GetOuterAPlayerController());if(!PC)return;
-    auto* State=PC->GetWorldState();
-    if(!State||!State->ExportState().bPlayerCreated)
-    {PC->ShowLocalized(NSLOCTEXT("ICCheat","PlayerNotReady","플레이어를 생성한 뒤 사용하세요."));return;}
-    const int64 Total=static_cast<int64>(State->ExportState().Gold)+10000;
-    if(Total>MAX_int32||!PC->SetGold(static_cast<int32>(Total)))
-    {PC->ShowLocalized(NSLOCTEXT("ICCheat","GoldLimit","보유 골드 한도를 초과하여 지급할 수 없습니다."));return;}
-    PC->ShowLocalized(NSLOCTEXT("ICCheat","GoldGranted","10,000G 지급 완료"));
-    UE_LOG(LogICInventory,Log,TEXT("[Cheat.GiveGold] Added=10000 Total=%d"),PC->Gold);
+    auto* PC = Cast<AICPlayerController>(GetOuterAPlayerController());
+    if (!PC) return;
+    auto* State = PC->GetWorldState();
+    const FICWorldState Snapshot = State ? State->ExportState() : FICWorldState();
+    if (!Snapshot.bPlayerCreated)
+    {
+        PC->ShowLocalized(ICCheatText::Get(TEXT("CheatPlayerRequired")));
+        return;
+    }
+    const int64 Total = static_cast<int64>(Snapshot.Gold) + Amount;
+    if (Total > MAX_int32 || !PC->SetGold(static_cast<int32>(Total)))
+    {
+        PC->ShowLocalized(ICCheatText::Get(TEXT("CheatGoldLimit")));
+        return;
+    }
+    PC->ShowLocalized(ICCheatText::Format(TEXT("CheatGoldDeposited"), Amount, Total));
+    UE_LOG(LogICInventory, Log, TEXT("[Cheat.GiveGold] Added=%d Total=%d"), Amount, PC->Gold);
 #endif
 }
 

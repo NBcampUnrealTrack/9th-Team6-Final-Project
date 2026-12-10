@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
+#include "HAL/PlatformProcess.h"
 #include "UI/Life/ICCraftingStationWidget.h"
 #include "Life/Crafting/ICCraftingStation.h"
 #include "Life/Production/ICProductionSubsystem.h"
@@ -10,6 +11,8 @@
 #include "Core/Controller/ICPlayerController.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Save/ICSaveSubsystem.h"
+#include "World/ICTreasureChest.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Time/ICTimeSubsystem.h"
 #include "Components/ProgressBar.h"
@@ -42,9 +45,15 @@ bool FICCraftingStationCheck::RunTest(const FString&)
     auto* Staging=NewObject<UICInventoryComponent>();Staging->BeginStaging(D,0);
     for(const auto* ID:{TEXT("ITM_NEW_R01_M01"),TEXT("ITM_NEW_TREE_R01"),
         TEXT("ITM_NEW_CROP_R01_01"),TEXT("ITM_NEW_CROP_R01_03"),TEXT("ITM_PLAN_PROLOGUE_APPLE_TEA_01")})Staging->AddItem(ID,10,false);
+    const FName ChestRecipeID(TEXT("PLAN_REGION_DISH_001"));
+    FICDefinitionResult ChestRecipeLookup;
+    const auto* ChestRecipe=D->Find<FICRecipeRow>(ChestRecipeID,ChestRecipeLookup);
+    if (TestNotNull(TEXT("The cooking recipe from R01's recipe chest exists"),ChestRecipe))
+        for (const auto& Ingredient : ChestRecipe->Ingredients)
+            TestTrue(TEXT("Stock ingredients for the chest recipe"),Staging->AddItem(Ingredient.ItemID,Ingredient.Count,false));
     FICWorldState Initial;Initial.bPlayerCreated=true;Initial.PlayerName=TEXT("제작 UI 검증");Initial.FirstSkill=TEXT("SKL_NPC_R01_002");Initial.Inventory=Staging->GetSnapshot();
     for (const FName Recipe : {FName(TEXT("PLAN_WEAPON_SWORD_01")), FName(TEXT("PLAN_WEAPON_BOW_01")),
-        FName(TEXT("PLAN_PROLOGUE_APPLE_TEA_01")), FName(TEXT("PLAN_REGION_DISH_001"))})
+        FName(TEXT("PLAN_PROLOGUE_APPLE_TEA_01"))})
         Initial.UnlockedRecipeIDs.Add(Recipe);
     FICCharacterState P;P.CharacterId=UICWorldStateSubsystem::PlayerId();P.Kind=EICCharacterKind::Player;Initial.Characters.Add(P.CharacterId,P);
     TestTrue(TEXT("Crafting test state restores"),State->RestoreState(Initial));Player->InitializeState(P.CharacterId);Player->Inventory->BindWorldState(State);PC->bCreated=true;PC->Menu.Reset();Time->SetRunning(true);Time->SetMenuPaused(false);
@@ -62,7 +71,53 @@ bool FICCraftingStationCheck::RunTest(const FString&)
         Station->RecipeAnchorID=Cook?TEXT("ANC_ATLAS_COOK_01"):TEXT("ANC_ATLAS_CRAFT_01");
         Station->WorkAnchorID=Cook?TEXT("HOUSE_WORK_KITCHEN_A"):TEXT("HOUSE_WORK_BENCH_A");
         auto* UI=CreateWidget<UICCraftingStationWidget>(PC,Station->StationWidgetClass);if(!TestNotNull(TEXT("Editable station WBP loads"),UI))continue;
-        UI->OpenStation(Station);TestTrue(TEXT("Station UI opens"),UI->IsOpen());TestTrue(TEXT("Production clock runs while station UI is open"),Time->IsRunning());
+        UI->OpenStation(Station);const auto StationSlate=UI->TakeWidget();
+        TestTrue(TEXT("Station UI opens"),UI->IsOpen());TestTrue(TEXT("Production clock runs while station UI is open"),Time->IsRunning());
+        if (Cook && ChestRecipe)
+        {
+            const auto FindChestRecipeButton=[UI,ChestRecipeID]() -> UICRecipeChoiceButton*
+            {
+                const auto* List=CastChecked<UScrollBox>(UI->GetWidgetFromName(TEXT("RecipeScroll")));
+                for (auto* Child : List->GetAllChildren())
+                    if (auto* Choice=Cast<UICRecipeChoiceButton>(Child); Choice && Choice->RecipeID==ChestRecipeID)
+                        return Choice;
+                return nullptr;
+            };
+            TestNull(TEXT("The chest recipe stays hidden even with the right ingredients"),FindChestRecipeButton());
+            UI->CloseStation();
+
+            auto* Save=GI->GetSubsystem<UICSaveSubsystem>();
+            Save->SetAutoSaveSuspended(true);
+            if (TestTrue(TEXT("Chest autosaves are isolated from player slots"),Save->ConfigureServices(State,Time,
+                TEXT("IC_Test_CookingChest_")+FGuid::NewGuid().ToString(EGuidFormats::Digits))))
+            {
+                auto* Chest=World->SpawnActor<AICTreasureChest>(Player->GetActorLocation(),FRotator::ZeroRotator);
+                Chest->ChestID=TEXT("CH_R01_008");
+                TestTrue(TEXT("Interact with the R01 recipe chest"),Chest->TryInteract(PC));
+                Chest->Tick(.7f);
+                Chest->Tick(1.1f);
+                TestTrue(TEXT("The chest directly teaches the recipe"),State->ExportState().UnlockedRecipeIDs.Contains(ChestRecipeID));
+                Chest->Destroy();
+            }
+
+            UI->OpenStation(Station);
+            if (auto* Choice=FindChestRecipeButton(); TestNotNull(TEXT("The learned recipe appears in the regular kitchen list"),Choice))
+            {
+                Choice->Choose();
+                const auto Output=ChestRecipe->Results[0];
+                const auto Before=PC->GetInventory()->CountItem(Output.ItemID);
+                UI->MakeRecipe();
+                if (TestTrue(TEXT("The learned recipe starts a normal cooking job"),UI->ActiveJob.IsValid()))
+                {
+                    Time->AdvanceClock(ChestRecipe->WorkDurationPlaySeconds+.01,false);
+                    UI->NativeTick(FGeometry(),.01f);
+                    UI->MakeRecipe();
+                    TestEqual(TEXT("The unlocked recipe's dish is received from the kitchen"),
+                        PC->GetInventory()->CountItem(Output.ItemID),Before+Output.Count);
+                }
+                UI->ShowRecipeList();
+            }
+        }
         const auto First=UI->SelectedRecipe;UI->HandleStationKey(EKeys::S);TestTrue(TEXT("S selects a different recipe"),First!=UI->SelectedRecipe);UI->HandleStationKey(EKeys::W);TestEqual(TEXT("W returns to first recipe"),UI->SelectedRecipe,First);
         UI->HandleStationKey(EKeys::Enter);TestTrue(TEXT("Enter opens recipe details"),UI->bDetails);UI->HandleStationKey(EKeys::Escape);TestFalse(TEXT("Detail cancel returns to list"),UI->bDetails);TestTrue(TEXT("Detail cancel keeps UI open"),UI->IsOpen());
         const FName RecipeID=Cook?TEXT("PLAN_PROLOGUE_APPLE_TEA_01"):TEXT("PLAN_WEAPON_SWORD_01");FICDefinitionResult Result;const auto* Recipe=D->Find<FICRecipeRow>(RecipeID,Result);
@@ -78,6 +133,14 @@ bool FICCraftingStationCheck::RunTest(const FString&)
                 TestTrue(TEXT("The production transaction sees the player with zero SP"), State->SetCharacterState(Depleted));
                 UI->MakeRecipe();
                 TestFalse(TEXT("Cooking with insufficient SP cannot start a job"), UI->ActiveJob.IsValid());
+                const auto* Notice=UI->GetWidgetFromName(TEXT("StationErrorNotice"));
+                TestTrue(TEXT("A real failed recipe shows its watercolor notice"),Notice&&Notice->IsVisible());
+                if (Notice)
+                {
+                    FPlatformProcess::SleepNoStats(3.30f);
+                    UI->NativeTick(FGeometry(),.01f);
+                    TestEqual(TEXT("The recipe failure notice automatically hides"),Notice->GetVisibility(),ESlateVisibility::Collapsed);
+                }
                 TArray<UUserWidget*> Bubbles;
                 UWidgetBlueprintLibrary::GetAllWidgetsOfClass(PC, Bubbles, UICHungerBubble::StaticClass(), false);
                 TestTrue(TEXT("SP rejection creates a hunger bubble for the player"), Bubbles.ContainsByPredicate([PC](const UUserWidget* Bubble)
@@ -125,7 +188,9 @@ bool FICCraftingStationCheck::RunTest(const FString&)
             UI->SelectQueuedJob(Job);TestEqual(TEXT("Reopening allows resuming the same job"),UI->ActiveJob,Job);
             Time->AdvanceClock(Half+.01,false);UI->NativeTick(FGeometry(),.01f);
             UI->MakeRecipe();TestEqual(TEXT("Actual item granted once"),PC->GetInventory()->CountItem(Output.ItemID),Before+Output.Count);
-            TestTrue(TEXT("The result receipt opens only after collection"),Pages&&Pages->GetActiveWidgetIndex()==5);
+            auto* Receipt=UI->GetWidgetFromName(TEXT("TXT_Receipt"));
+            TestTrue(TEXT("The result receipt opens only after collection"),Pages&&Receipt&&
+                Pages->GetActiveWidget()&&Receipt->IsChildOf(Pages->GetActiveWidget()));
             TestTrue(TEXT("The second bench can collect independently"),Production->CompleteJob(OtherJob,PC->GetInventory(),Reason));
             Second->Destroy();
         }
