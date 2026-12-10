@@ -19,6 +19,8 @@
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/Character.h"
+#include "Components/CapsuleComponent.h"
 #include "GameFramework/Controller.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -527,7 +529,33 @@ void UICAbilitySystemComponent::AdvanceSkillMovement(double Now)
     const double Progress=FMath::Clamp((Now-SkillMovementStarted)/SkillMovementDuration,0.,1.);
     const double Alpha=Progress*Progress*(3.-2.*Progress);
     FHitResult Hit;
-    Actor->AddActorWorldOffset(SkillMovementDirection*SkillMovementDistance*(Alpha-SkillMovementAlpha),true,&Hit);
+    const FVector Step=SkillMovementDirection*SkillMovementDistance*(Alpha-SkillMovementAlpha);
+    auto* Character=Cast<ACharacter>(Actor);
+    auto* Movement=Character?Character->GetCharacterMovement():nullptr;
+    if(Movement&&Movement->IsMovingOnGround())
+    {
+        // 지면 돌진은 경사를 따라가게 한다. 수평으로만 밀면 내리막에서 공중에 떴다가 떨어지고,
+        // 오르막에서는 경사면에 막혀 멈춘다. 살짝 올린 뒤 밀고, 바닥으로 다시 붙인다.
+        const auto* Capsule=Character->GetCapsuleComponent();
+        const double HalfHeight=Capsule?Capsule->GetScaledCapsuleHalfHeight():88.;
+        const double StepUp=FMath::Max<double>(Movement->MaxStepHeight,Step.Size2D()*.6);
+        const double MaxSnapDown=StepUp+Step.Size2D()*1.2+50.;
+        FHitResult Lift;
+        Actor->AddActorWorldOffset(FVector(0,0,StepUp),true,&Lift);
+        const double Lifted=Actor->GetActorLocation().Z;
+        Actor->AddActorWorldOffset(Step,true,&Hit);
+        const FVector At=Actor->GetActorLocation();
+        FHitResult Floor;
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(ICSkillMovementFloor),false,Actor);
+        FCollisionObjectQueryParams Objects;Objects.AddObjectTypesToQuery(ECC_WorldStatic);Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+        if(GetWorld()->LineTraceSingleByObjectType(Floor,At,At-FVector(0,0,HalfHeight+MaxSnapDown),Objects,Query)
+            &&Floor.bBlockingHit&&Floor.ImpactNormal.Z>=Movement->GetWalkableFloorZ())
+            Actor->SetActorLocation(FVector(At.X,At.Y,Floor.ImpactPoint.Z+HalfHeight+2.),false);
+        else Actor->AddActorWorldOffset(FVector(0,0,-(Lifted-At.Z+StepUp)),true);
+        // 오르막 경사에 닿은 건 막힌 것으로 보지 않는다.
+        if(Hit.bBlockingHit&&Hit.ImpactNormal.Z>=Movement->GetWalkableFloorZ())Hit.Reset();
+    }
+    else Actor->AddActorWorldOffset(Step,true,&Hit);
     SkillMovementAlpha=Alpha;
     if(Hit.bBlockingHit||Progress>=1.)SkillMovementDuration=0;
 }

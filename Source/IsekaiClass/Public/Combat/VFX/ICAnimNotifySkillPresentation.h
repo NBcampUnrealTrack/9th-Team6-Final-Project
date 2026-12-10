@@ -22,6 +22,8 @@ struct FICSkillPresentationBeat
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TSoftClassPtr<AActor> PathEffectBlueprint;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) float PathLifetimeSeconds = 0.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0")) float PathMaximumDistance = 1800.f;
+    /** 같은 경로 이펙트를 정면 기준 여러 각도(도)로 뿌린다. 비어 있으면 정면 하나. 부채꼴 브레스용. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<float> PathYawOffsets;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TSoftObjectPtr<USoundBase> Sound;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float Volume = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float Pitch = 1.f;

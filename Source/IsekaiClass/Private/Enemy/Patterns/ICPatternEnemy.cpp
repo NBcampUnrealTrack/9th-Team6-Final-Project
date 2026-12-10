@@ -9,6 +9,8 @@
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/DecalComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Data/Rows/Combat/ICSkillRows.h"
 #include "Materials/MaterialInterface.h"
 #include "NiagaraSystem.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -34,6 +36,7 @@ AICPatternEnemy::AICPatternEnemy()
  TelegraphDecal->SetVisibility(false);
  TelegraphMaterial=TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/IsekaiClass/Enemy/Materials/M_AttackTelegraph.M_AttackTelegraph")));
  TelegraphConeMaterial=TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/IsekaiClass/Enemy/Materials/M_AttackTelegraphCone.M_AttackTelegraphCone")));
+ TelegraphRectMaterial=TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/IsekaiClass/Enemy/Materials/M_AttackTelegraphRect.M_AttackTelegraphRect")));
  // 범위 표시 데칼이 보스 자신의 몸에 투영되지 않게 한다.
  if (GetMesh()) GetMesh()->SetReceivesDecals(false);
 }
@@ -58,7 +61,13 @@ void AICPatternEnemy::Tick(float DeltaSeconds)
    if (!TelegraphCircleMaterial) TelegraphCircleMaterial=TelegraphMaterial.LoadSynchronous();
    // 부채꼴 기술이면 부채꼴 머티리얼(반각 파라미터), 아니면 원형.
    UMaterialInterface* Wanted=TelegraphCircleMaterial;
-   if (TelegraphConeHalfAngle>0)
+   const bool bRect=TelegraphRectLengthCm>0;
+   if (bRect)
+   {
+    if (!TelegraphRectLoaded) TelegraphRectLoaded=TelegraphRectMaterial.LoadSynchronous();
+    if (TelegraphRectLoaded) Wanted=TelegraphRectLoaded;
+   }
+   else if (TelegraphConeHalfAngle>0)
    {
     if (!TelegraphConeInstance)
      if (auto* Cone=TelegraphConeMaterial.LoadSynchronous()) TelegraphConeInstance=UMaterialInstanceDynamic::Create(Cone,this);
@@ -71,15 +80,18 @@ void AICPatternEnemy::Tick(float DeltaSeconds)
    if (TelegraphDecal->GetDecalMaterial()!=Wanted) TelegraphDecal->SetDecalMaterial(Wanted);
    FHitResult Floor;
    FCollisionQueryParams Query;Query.AddIgnoredActor(this);
-   const FVector Location=GetActorLocation();
+   // 직사각형은 보스 앞쪽 경로의 가운데에 놓는다.
+   const FVector Location=bRect?GetActorLocation()+GetActorForwardVector().GetSafeNormal2D()*TelegraphRectLengthCm*.5f:GetActorLocation();
    // 바닥(정적 지형)에 붙인다. 범위가 넓으면 경사 지형에서 가장자리가 땅속/공중으로 빠져 안 보이므로,
    // 투영 두께를 반경에 비례해 키운다(작은 범위는 기존처럼 얇게 해서 벽을 타고 오르지 않게).
    const bool bFloor=GetWorld()->LineTraceSingleByObjectType(Floor,Location+FVector(0,0,100),Location-FVector(0,0,2000),FCollisionObjectQueryParams(ECC_WorldStatic),Query);
    const float ProjectionDepth=FMath::Clamp(TelegraphRadiusCm*.35f,40.f,450.f);
-   TelegraphDecal->DecalSize=FVector(ProjectionDepth,TelegraphRadiusCm,TelegraphRadiusCm);
+   // 데칼을 아래로 눕히면(Pitch -90) 데칼 Z 축이 보스 정면, Y 축이 옆이 된다.
+   TelegraphDecal->DecalSize=bRect?FVector(FMath::Clamp(TelegraphRectLengthCm*.25f,80.f,450.f),TelegraphRectHalfWidthCm,TelegraphRectLengthCm*.5f)
+       :FVector(ProjectionDepth,TelegraphRadiusCm,TelegraphRadiusCm);
    TelegraphDecal->SetWorldLocation(bFloor?Floor.ImpactPoint:Location);
    // 부채꼴은 보스 정면을 향하게 돌린다(원형은 방향 무관).
-   TelegraphDecal->SetWorldRotation(FRotator(-90,TelegraphConeHalfAngle>0?GetActorRotation().Yaw:0.,0));
+   TelegraphDecal->SetWorldRotation(FRotator(-90,(TelegraphConeHalfAngle>0||bRect)?GetActorRotation().Yaw:0.,0));
    TelegraphDecal->SetVisibility(bFloor && TelegraphDecal->GetDecalMaterial()!=nullptr);
    if (TelegraphEndsAt<0 && TelegraphDecal->IsVisible())
    {
@@ -245,17 +257,44 @@ bool AICPatternEnemy::TryAttackPattern(AICCharacterBase* Target)
         if (TelegraphEndsAt<0 || Now<TelegraphEndsAt) return true;
         bAwaitingTelegraph=false;
         TelegraphDecal->SetVisibility(false);
+        TelegraphRectLengthCm=TelegraphRectHalfWidthCm=0;
         UE_LOG(LogTemp,Log,TEXT("[MonsterPattern.TelegraphRelease] Actor=%s Time=%.3f"),*GetName(),Now);
     }
     else if (!SkillID.IsNone())
     {
         FICDefinitionResult Lookup;
+        // 돌진(이동 효과 + 몸통 판정) 스킬은 지역 보스에서 직사각형 경로로 미리 보여준다.
+        if (const auto* Skill=ASC->Definitions()->Find<FICSkillRow>(SkillID,Lookup); Skill && bRegionalBossProfile && !TelegraphRectMaterial.IsNull())
+        {
+            double DashCm=0,BodyRadiusCm=0;
+            for (const auto& Hit : Skill->Hits)
+            {
+                FICDefinitionResult EffectLookup;
+                if (const auto* Effect=ASC->Definitions()->Find<FICSkillEffectRow>(Hit.EffectID,EffectLookup);
+                    Effect && Effect->Kind==EICSkillEffectKind::Movement) DashCm=FMath::Max(DashCm,Effect->MovementDistanceCm);
+                else if (Hit.Shape==EICHitShape::Sphere) BodyRadiusCm=FMath::Max(BodyRadiusCm,Hit.RadiusCm);
+            }
+            if (DashCm>0)
+            {
+                const double HalfWidth=FMath::Max(150.,BodyRadiusCm>0?BodyRadiusCm:GetCapsuleComponent()->GetScaledCapsuleRadius());
+                TelegraphRectLengthCm=static_cast<float>(DashCm+HalfWidth);
+                TelegraphRectHalfWidthCm=static_cast<float>(HalfWidth);
+                TelegraphRadiusCm=TelegraphRectLengthCm*.5f;
+                TelegraphConeHalfAngle=0;
+                TelegraphEndsAt=-1;
+                CommittedTarget=Target;
+                bTelegraphNeedsTarget=Skill->TargetRules.bRequiresTarget;
+                bAwaitingTelegraph=true;
+                return true;
+            }
+        }
         if (const auto* Skill=ASC->Definitions()->Find<FICSkillRow>(SkillID,Lookup); Skill && !Skill->Hits.IsEmpty()
             && (Skill->Hits[0].Shape==EICHitShape::Sphere
                 || (Skill->Hits[0].Shape==EICHitShape::Cone && bRegionalBossProfile && !TelegraphConeMaterial.IsNull())))
         {
             TelegraphRadiusCm=Skill->Hits[0].RadiusCm;
             TelegraphConeHalfAngle=Skill->Hits[0].Shape==EICHitShape::Cone?FMath::Clamp(Skill->Hits[0].ConeAngleDegrees*.5f,1.f,180.f):0.f;
+            TelegraphRectLengthCm=TelegraphRectHalfWidthCm=0;
             TelegraphEndsAt=-1;
             CommittedTarget=Target;
             bTelegraphNeedsTarget=Skill->TargetRules.bRequiresTarget;
