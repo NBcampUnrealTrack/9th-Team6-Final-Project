@@ -7,6 +7,14 @@ class AICGrowthDesk;
 class UWidgetTree;
 class UICGrowthDeskWidget;
 
+UCLASS()
+class UICGrowthBookButton : public UButton
+{
+    GENERATED_BODY()
+public:
+    explicit UICGrowthBookButton(const FObjectInitializer& Initializer) : Super(Initializer) { InitIsFocusable(false); }
+};
+
 UCLASS(Blueprintable)
 class ISEKAICLASS_API UICGrowthBookChoice : public UICActionButtonWidget
 {
@@ -16,6 +24,8 @@ public:
     TWeakObjectPtr<UICGrowthDeskWidget> DeskUI;
     UFUNCTION() void Choose();
     static void BuildLayout(UWidgetTree* Tree);
+protected:
+    virtual void NativeOnInitialized() override;
 };
 
 UCLASS(Blueprintable)

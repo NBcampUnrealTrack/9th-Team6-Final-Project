@@ -426,14 +426,12 @@ bool FICStarterInstalledUtilitiesCheck::RunTest(const FString&)
             if(!TestTrue(TEXT("Bed interaction opens the sleep duration picker without assignment"),Bed->TryInteract(F.PC)))return false;
             TArray<UUserWidget*> SleepScreens;
             UWidgetBlueprintLibrary::GetAllWidgetsOfClass(F.World, SleepScreens, UICSleepChoiceWidget::StaticClass(), false);
-            UICLifeChoiceButton* SleepChoice = nullptr;
+            UICSleepChoiceWidget* SleepChoice = nullptr;
             for (auto* Screen : SleepScreens)
-                Screen->WidgetTree->ForEachWidget([&SleepChoice](UWidget* Widget)
-                {
-                    if (auto* Button = Cast<UICLifeChoiceButton>(Widget); Button && Button->Choice == 480) SleepChoice = Button;
-                });
+                if (Screen->GetParent()) SleepChoice = CastChecked<UICSleepChoiceWidget>(Screen);
             if (!TestNotNull(TEXT("Eight-hour sleep is available"), SleepChoice)) return false;
-            SleepChoice->Choose();
+            SleepChoice->Choose(480);
+            SleepChoice->Confirm();
             TestTrue(TEXT("Player enters sleeping state"),F.Player->LifeActions->IsSleeping());
             for (int32 Tick = 0; Tick < 200 && F.Player->LifeActions->IsSleeping(); ++Tick)
                 F.Player->LifeActions->TickComponent(.1f,LEVELTICK_All,nullptr);

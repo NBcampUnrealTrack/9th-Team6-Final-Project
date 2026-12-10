@@ -42,7 +42,8 @@ bool FICDeathScreenCheck::RunTest(const FString& Parameters)
     {
         const auto Slate=Death->TakeWidget();
         auto* Background=Cast<UBorder>(Death->GetWidgetFromName(TEXT("DeathBackground")));
-        if(TestNotNull(TEXT("Opaque fullscreen background"),Background))TestEqual(TEXT("Background is solid black"),Background->GetBrushColor(),FLinearColor::Black);
+        if(TestNotNull(TEXT("Fullscreen background"),Background))
+            TestTrue(TEXT("Death backdrop remains nearly opaque"),Background->GetBrushColor().A>=.95f);
         auto* Title=Cast<UTextBlock>(Death->GetWidgetFromName(TEXT("TXT_Death")));
         if(TestNotNull(TEXT("Death message"),Title))TestEqual(TEXT("Requested death message"),Title->GetText().ToString(),FString(TEXT("사망하였습니다.")));
         int32 Buttons=0;Death->WidgetTree->ForEachWidget([&](UWidget* Widget){if(Widget->IsA<UButton>())++Buttons;});
@@ -51,7 +52,17 @@ bool FICDeathScreenCheck::RunTest(const FString& Parameters)
         const TCHAR* Labels[]={TEXT("불러오기"),TEXT("메인메뉴"),TEXT("그만하기")};
         for(int32 Index=0;Index<3;++Index)
             if(auto* Button=Cast<UButton>(Death->GetWidgetFromName(Names[Index])))
-            {TestTrue(TEXT("Death button is wired"),Button->OnClicked.IsBound());TestEqual(TEXT("Requested action label"),CastChecked<UTextBlock>(Button->GetContent())->GetText().ToString(),FString(Labels[Index]));}
+            {
+                TestTrue(TEXT("Death button is wired"),Button->OnClicked.IsBound());
+                TestEqual(TEXT("Requested action label"),CastChecked<UTextBlock>(Button->GetContent())->GetText().ToString(),FString(Labels[Index]));
+                const auto& Style=Button->GetStyle();
+                const auto* Wash=Style.Normal.GetResourceObject();
+                TestTrue(TEXT("Death action uses a watercolor texture with a distinct hover and pressed response"),
+                    Wash && Wash->GetName().StartsWith(TEXT("T_IC_GrowthBookWash")) &&
+                    Style.Hovered.GetResourceObject() && Style.Pressed.GetResourceObject() &&
+                    Style.Normal.TintColor.GetSpecifiedColor()!=Style.Hovered.TintColor.GetSpecifiedColor() &&
+                    Style.Hovered.TintColor.GetSpecifiedColor()!=Style.Pressed.TintColor.GetSpecifiedColor());
+            }
             else AddError(FString(TEXT("Missing death action: "))+Names[Index]);
         for(const auto& Key:{EKeys::Escape,EKeys::Equals,EKeys::Gamepad_FaceButton_Right})
         {

@@ -10,8 +10,6 @@
 #include "UI/Codex/ICCodexMenuWidget.h"
 #include "UI/Codex/ICNPCDirectoryWidget.h"
 #include "UI/Framework/ICText.h"
-#include "Brushes/SlateRoundedBoxBrush.h"
-#include "Brushes/SlateColorBrush.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/HorizontalBox.h"
@@ -47,26 +45,13 @@ void UICGameMenuWidget::NativeOnInitialized()
     Super::NativeOnInitialized();
 
     SetIsFocusable(true);
-    if (auto* Card = Cast<UBorder>(GetWidgetFromName(TEXT("MenuCard"))))
-    {
-        if (auto* CardSlot = Cast<UCanvasPanelSlot>(Card->Slot)) WatercolorCardLayout = CardSlot->GetLayout();
-        WatercolorCardPadding = Card->GetPadding();
-        WatercolorCardBrush = Card->Background;
-        WatercolorCardTint = Card->GetBrushColor();
-    }
-    if (auto* Dim = Cast<UBorder>(GetWidgetFromName(TEXT("MenuDim")))) WatercolorDimTint = Dim->GetBrushColor();
     if (auto* Close = Cast<UButton>(GetWidgetFromName(TEXT("PartyMenuClose"))))
-    {
-        AuthoredCloseTranslation = Close->GetRenderTransform().Translation;
         Close->OnClicked.AddUniqueDynamic(this, &ThisClass::Resume);
-    }
     if (auto* NPCButton = GetWidgetFromName(TEXT("TAB_NPC")))
         if (auto* Caption = TabCaption(NPCButton)) Caption->SetText(ICText::Get(TEXT("PartySkillsLabel")));
-    OriginalTabStyles.SetNum(Tabs().Num());
     for (int32 Index = 0; Index < Tabs().Num(); ++Index)
         if (auto* Button = Cast<UButton>(GetWidgetFromName(FName(*(TEXT("TAB_") + Tabs()[Index].ToString())))))
         {
-            OriginalTabStyles[Index] = Button->GetStyle();
             FScriptDelegate Click;
             Click.BindUFunction(this, Tabs()[Index]);
             Button->OnClicked.AddUnique(Click);
@@ -81,70 +66,6 @@ void UICGameMenuWidget::NativeOnInitialized()
     if(auto* Content=Cast<UICNPCDirectoryWidget>(GetWidgetFromName(TEXT("NPCContent"))))Content->OnNavigationChanged.AddUniqueDynamic(this,&ThisClass::NPCNavigationChanged);
     if(auto* Content=Cast<UICInventoryMenuWidget>(GetWidgetFromName(TEXT("InventoryContent"))))Content->OnNavigationChanged.AddUniqueDynamic(this,&ThisClass::InventoryNavigationChanged);
     SelectTab(SelectedTab);
-}
-
-void UICGameMenuWidget::ApplyPartyAppearance(bool bShow)
-{
-    auto* Card = Cast<UBorder>(GetWidgetFromName(TEXT("MenuCard")));
-    auto* Dim = Cast<UBorder>(GetWidgetFromName(TEXT("MenuDim")));
-    auto* CardSlot = Card ? Cast<UCanvasPanelSlot>(Card->Slot) : nullptr;
-    if (!Card || !Dim || !CardSlot) return;
-    bPartyAppearance = bShow;
-    if (auto* Blur = GetWidgetFromName(TEXT("PartyMenuBlur")))
-        Blur->SetVisibility(bShow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-    if (auto* Close = GetWidgetFromName(TEXT("PartyMenuClose")))
-        Close->SetVisibility(bShow ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-    if (auto* TabStrip = Cast<UBorder>(GetWidgetFromName(TEXT("MenuTabStrip"))))
-        TabStrip->SetBrushColor(bShow ? FLinearColor::White : FLinearColor::Transparent);
-    if (bShow)
-    {
-        Card->SetBrush(WatercolorCardBrush);
-        Card->SetBrushColor(WatercolorCardTint);
-        Card->SetPadding(WatercolorCardPadding);
-        CardSlot->SetLayout(WatercolorCardLayout);
-        Dim->SetBrushColor(WatercolorDimTint);
-    }
-    else
-    {
-        Card->SetBrush(FSlateColorBrush(FLinearColor::White));
-        Card->SetBrushColor(FLinearColor(.018f, .027f, .044f));
-        Card->SetPadding(FMargin(28));
-        CardSlot->SetAnchors(FAnchors(0, 0, 1, 1));
-        CardSlot->SetOffsets(FMargin(64, 40, 64, 40));
-        Dim->SetBrushColor(FLinearColor(0, 0, 0, .45f));
-    }
-    for (const auto* Name : {TEXT("TXT_MenuTitle"), TEXT("MenuHeaderRule")})
-        if (auto* Widget = GetWidgetFromName(Name)) Widget->SetVisibility(bShow ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-    for (int32 Index = 0; Index < Tabs().Num(); ++Index)
-        if (auto* Button = Cast<UButton>(GetWidgetFromName(FName(*(TEXT("TAB_") + Tabs()[Index].ToString())))))
-        {
-            const bool bSelected = Tabs()[Index] == SelectedTab;
-            if (bShow)
-            {
-                auto Style = Button->GetStyle();
-                const FLinearColor Fill = bSelected ? FLinearColor(.66f, .50f, .84f) : FLinearColor(.80f, .69f, .91f, .26f);
-                Style.Normal = FSlateRoundedBoxBrush(Fill);
-                Style.Hovered = FSlateRoundedBoxBrush(FLinearColor(.72f, .58f, .87f));
-                Style.Pressed = FSlateRoundedBoxBrush(FLinearColor(.61f, .46f, .80f));
-                Style.NormalPadding = FMargin(6, 7);
-                Style.PressedPadding = FMargin(6, 8, 6, 6);
-                Button->SetStyle(Style);
-            }
-            else if (OriginalTabStyles.IsValidIndex(Index))
-            {
-                Button->SetStyle(OriginalTabStyles[Index]);
-                ICUITheme::SetSelected(Button, bSelected);
-            }
-            if (auto* Contents = Cast<UHorizontalBox>(Button->GetContent()))
-                if (Contents->GetChildrenCount() > 1) Contents->GetChildAt(0)->SetVisibility(bShow ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
-            if (auto* Label = TabCaption(Button))
-            {
-                if (Tabs()[Index] == TEXT("Inventory")) Label->SetText(bShow ? ICText::Get(TEXT("PartyMenuBag")) : ICFrontendLayout::Text(TEXT("Inventory")));
-                if (Tabs()[Index] == TEXT("Settings")) Label->SetText(bShow ? ICText::Get(TEXT("PartyMenuMenu")) : ICFrontendLayout::Text(TEXT("Settings")));
-                Label->SetFont(ICFrontendLayout::Font(bShow && bSelected ? 24 : 16, bShow && bSelected));
-                Label->SetColorAndOpacity(bShow ? FLinearColor(.048f,.038f,.11f) : FLinearColor(.91f,.93f,.97f));
-            }
-        }
 }
 
 bool UICGameMenuWidget::SelectTab(FName Tab)
@@ -163,9 +84,6 @@ bool UICGameMenuWidget::SelectTab(FName Tab)
     for (const FName Name : Tabs())
         if (auto* Button = Cast<UButton>(GetWidgetFromName(FName(*(TEXT("TAB_") + Name.ToString())))))
             ICUITheme::SetSelected(Button,Name==Tab);
-    ApplyPartyAppearance(Tab==TEXT("Party")||Tab==TEXT("Inventory"));
-    if (auto* Close = GetWidgetFromName(TEXT("PartyMenuClose")))
-        Close->SetRenderTranslation(AuthoredCloseTranslation + (Tab == TEXT("Party") ? PartyCloseOffset : FVector2D::ZeroVector));
     if(auto* Party=Cast<UICPartyMenuWidget>(GetWidgetFromName(TEXT("PartyContent"))))Party->RefreshParty();
     if(Tab==TEXT("Inventory"))if(auto* Inventory=Cast<UICInventoryMenuWidget>(GetWidgetFromName(TEXT("InventoryContent"))))Inventory->Activate();
     if(Tab==TEXT("Quest"))if(auto* Quests=Cast<UICQuestMenuWidget>(GetWidgetFromName(TEXT("QuestContent"))))Quests->Activate();
@@ -221,8 +139,14 @@ void UICGameMenuWidget::RefreshNavigation()
         if(auto* Button=Cast<UButton>(GetWidgetFromName(Name));Button&&Button->IsVisible()&&Button->GetIsEnabled())Actions.Add(Button);
     SettingsActionIndex=FMath::Clamp(SettingsActionIndex,0,FMath::Max(0,Actions.Num()-1));
     for(int32 Index=0;Index<Actions.Num();++Index)ICUITheme::SetSelected(Actions[Index],SelectedTab==TEXT("Settings")&&NavigationArea==1&&Index==SettingsActionIndex);
-    if(auto* Body=Cast<UBorder>(GetWidgetFromName(TEXT("MenuContent"))))Body->SetBrushColor(
-        bPartyAppearance ? FLinearColor::Transparent : FLinearColor(.025f,.038f,.06f));
+    if (auto* Body = Cast<UBorder>(GetWidgetFromName(TEXT("MenuContent"))))
+    {
+        const bool bNeedsContrast = SelectedTab == TEXT("Quest") || SelectedTab == TEXT("Mastery");
+        Body->SetBrushColor(bNeedsContrast ? FLinearColor(.075f, .057f, .15f, .94f) : FLinearColor::Transparent);
+    }
+    if (auto* Close = GetWidgetFromName(TEXT("PartyMenuClose")))
+        Close->SetIsEnabled((!Inventory || !Inventory->IsBusy()) && (!CodexContent || !CodexContent->IsModalOpen()) &&
+            (!NPCContent || !NPCContent->IsModalOpen()));
 }
 
 void UICGameMenuWidget::CodexNavigationChanged()

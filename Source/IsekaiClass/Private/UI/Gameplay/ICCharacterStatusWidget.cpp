@@ -230,32 +230,53 @@ void UICCharacterStatusWidget::NativeTick(const FGeometry& Geometry,float DeltaS
 
 void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& State,const FICWorldState& World,UICDefinitionSubsystem* Definitions,double Now)
 {
+    if (Definitions) PresentStatusEffects(State, &World, *Definitions, Now);
+}
+
+void UICCharacterStatusWidget::UpdateEnemyStatusEffects(const FICCharacterState& State, UICDefinitionSubsystem* Definitions, double Now)
+{
+    if (!Definitions || (LastEnemyStatusOwner == State.CharacterId && LastEnemyEffectCount == State.Combat.Effects.Num() &&
+        Now >= LastEnemyStatusRefresh && Now < LastEnemyStatusRefresh + .12)) return;
+    LastEnemyStatusOwner = State.CharacterId;
+    LastEnemyStatusRefresh = Now;
+    LastEnemyEffectCount = State.Combat.Effects.Num();
+    PresentStatusEffects(State, nullptr, *Definitions, Now);
+}
+
+void UICCharacterStatusWidget::PresentStatusEffects(const FICCharacterState& State, const FICWorldState* World, UICDefinitionSubsystem& Definitions, double Now)
+{
     auto* Row=Cast<UPanelWidget>(GetWidgetFromName(TEXT("StatusEffects")));
     auto* Prototype=Cast<UImage>(GetWidgetFromName(TEXT("StatusEffectPrototype")));
-    if(!Row||!Prototype||!Definitions)return;
+    if(!Row||!Prototype)return;
     Row->SetFlowDirectionPreference(EFlowDirectionPreference::LeftToRight);
     struct FBadge { FName ID; FText Name; UTexture2D* Icon=nullptr; bool Harmful=false; int32 Stacks=1; double Remaining=-1; };
     TArray<FBadge> Badges;
     auto Name=[](const FICDefinitionRow& Rule){return Rule.NameKey.IsEmpty()?FText::FromName(Rule.ID):ICLocalization::Localize(FText::FromStringTable(TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Definitions.ST_IC_Definitions"),Rule.NameKey));};
     FICDefinitionResult Lookup;
-    if(!bDowned)
+    if(World ? !bDowned : !State.IsDowned())
     {
         // Exhaustion follows SP on load and on recovery, so it never needs a saved timer.
-        if (State.Kind == EICCharacterKind::Player && State.SP <= 0.f)
+        if (World && State.Kind == EICCharacterKind::Player && State.SP <= 0.f)
             Badges.Add({ICTags::Exhausted.GetTag().GetTagName(), ICText::Get(TEXT("StatusExhaustion")),
                         ExhaustionIcon.LoadSynchronous(), true});
         for(const auto& Effect:State.Combat.Effects)
             if(Effect.bInfinite||Effect.ExpiresAtPlaySecond>Now)
-                if(const auto* Rule=Definitions->Find<FICStatusEffectRow>(Effect.EffectID,Lookup))
-                    Badges.Add({FName(*Effect.InstanceID.ToString()),Name(*Rule),ResolveStatusSymbol(*Rule,*Definitions),Effect.bHarmful,Effect.Stacks,Effect.bInfinite?-1.:Effect.ExpiresAtPlaySecond-Now});
-        for(const auto* Rule:ICPartyStatus::ActiveSynergies(World,Definitions))
-            Badges.Add({Rule->ID,Name(*Rule)});
-        if(const auto* Pet=World.Codex.CharacterPets.Find(State.CharacterId);Pet&&(World.Codex.Individuals.Contains(*Pet)))
-            Badges.Add({FName(*FString::Printf(TEXT("PetBuff_%d"),*Pet)),NSLOCTEXT("ICStatus","PetBuff","펫 버프")});
+                if(const auto* Rule=Definitions.Find<FICStatusEffectRow>(Effect.EffectID,Lookup))
+                    Badges.Add({FName(*Effect.InstanceID.ToString()),Name(*Rule),ResolveStatusSymbol(*Rule,Definitions),Effect.bHarmful,Effect.Stacks,Effect.bInfinite?-1.:Effect.ExpiresAtPlaySecond-Now});
+        if (World)
+        {
+            for(const auto* Rule:ICPartyStatus::ActiveSynergies(*World,&Definitions))
+                Badges.Add({Rule->ID,Name(*Rule)});
+            if(const auto* Pet=World->Codex.CharacterPets.Find(State.CharacterId);Pet&&(World->Codex.Individuals.Contains(*Pet)))
+                Badges.Add({FName(*FString::Printf(TEXT("PetBuff_%d"),*Pet)),NSLOCTEXT("ICStatus","PetBuff","펫 버프")});
+        }
     }
     // A compact HUD card cannot grow forever. Show dangerous effects first,
     // keep a fixed number of cells, and summarize the rest with a +N badge.
-    Badges.StableSort([](const FBadge& A,const FBadge& B){return A.Harmful&&!B.Harmful;});
+    if (World)
+        Badges.StableSort([](const FBadge& A,const FBadge& B){return A.Harmful&&!B.Harmful;});
+    else
+        Badges.StableSort([](const FBadge& A,const FBadge& B){return !A.Harmful&&B.Harmful;});
     const int32 Capacity=StatusIconCapacity>0 ? StatusIconCapacity : GetWidgetFromName(TEXT("BAR_SP"))?4:3;
     const auto AddBadge = [Row](UWidget* Badge)
     {
@@ -280,6 +301,11 @@ void UICCharacterStatusWidget::UpdateStatusEffects(const FICCharacterState& Stat
             auto* Icon=CastChecked<UImage>(Cell->GetWidgetFromName(TEXT("IMG_Icon")));
             Icon->SetBrush(Prototype->GetBrush());
             if(Badge.Icon)Icon->SetBrushFromTexture(Badge.Icon);
+            if (!World)
+            {
+                Icon->SetColorAndOpacity(FLinearColor::White);
+                Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
+            }
             if (StatusEffectInkMaterial)
             {
                 auto* Symbol = Cast<UTexture2D>(Icon->GetBrush().GetResourceObject());

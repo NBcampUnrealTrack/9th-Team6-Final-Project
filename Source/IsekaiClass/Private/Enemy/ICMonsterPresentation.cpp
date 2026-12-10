@@ -2,6 +2,7 @@
 #include "Data/Rows/Combat/ICMonsterRows.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "GameFramework/Character.h"
 
 FBoxSphereBounds ICMonsterPresentation::VisualBounds(const USkeletalMeshComponent* Mesh)
 {
@@ -52,4 +53,24 @@ void ICMonsterPresentation::ApplyMaterialOverrides(USkeletalMeshComponent& Mesh,
             if (auto* Material = Definition.MaterialOverrides[MaterialIndex].LoadSynchronous())
                 Mesh.SetMaterial(SlotIndex, Material);
     }
+}
+
+bool ICMonsterPresentation::ConfigurePetMesh(USkeletalMeshComponent& Visual,const FICMonsterRow& Definition)
+{
+    const auto* PawnClass=Definition.PawnClass.LoadSynchronous();
+    const auto* Template=PawnClass?PawnClass->GetDefaultObject<ACharacter>():nullptr;
+    const auto* Source=Template?Template->GetMesh():nullptr;
+    auto* Mesh=Definition.Mesh.LoadSynchronous();
+    if (!Mesh && Source) Mesh=Source->GetSkeletalMeshAsset();
+    if (!Mesh) return false;
+
+    Visual.EmptyOverrideMaterials();
+    Visual.SetSkeletalMesh(Mesh);
+    Visual.SetRelativeLocation(FVector::ZeroVector);
+    Visual.SetRelativeScale3D(FVector::OneVector);
+    Visual.SetRelativeRotation(Source?Source->GetRelativeRotation():FRotator::ZeroRotator);
+    if (Source && (Definition.Kind==EICMonsterKind::Normal || Mesh==Source->GetSkeletalMeshAsset()))
+        for (int32 Slot=0;Slot<Source->GetNumMaterials();++Slot) Visual.SetMaterial(Slot,Source->GetMaterial(Slot));
+    if (Definition.Kind==EICMonsterKind::Normal) ApplyMaterialOverrides(Visual,Definition);
+    return true;
 }

@@ -296,8 +296,6 @@ void UICCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
                     if(bSleeping)BedAnchor=Destination;
                 }
     }
-    const bool PlayerInBed=Player&&Player->LifeActions&&Player->LifeActions->IsSleeping();
-    if(PlayerInBed){bSleeping=Player->LifeActions->IsSleepPoseActive();BedAnchor=Player->LifeActions->GetSleepAnchor();}
     Character->UpdatePresentationTransform(Set->GroundOffsetCm,bSleeping?&BedAnchor:nullptr);
     if (ASC)
     {

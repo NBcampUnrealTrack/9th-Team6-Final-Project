@@ -736,11 +736,11 @@ void UICPlayerHouseWidget::BuildCatalogLayout(UWidgetTree& Tree, bool bPastelDra
     Panel->SetPadding(FMargin(12));
     if (bPastelDraft)
     {
-        FSlateBrush Paper;
-        Paper.DrawAs = ESlateBrushDrawType::Image;
-        Paper.SetResourceObject(LoadObject<UTexture2D>(nullptr,
+        FSlateBrush CatalogPaperBrush;
+        CatalogPaperBrush.DrawAs = ESlateBrushDrawType::Image;
+        CatalogPaperBrush.SetResourceObject(LoadObject<UTexture2D>(nullptr,
             TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/Party/T_IC_PartyMenuSheet.T_IC_PartyMenuSheet")));
-        Panel->SetBrush(Paper);
+        Panel->SetBrush(CatalogPaperBrush);
         Panel->SetBrushColor(FLinearColor::White);
         Panel->SetPadding(FMargin(36,38,36,80));
         Panel->SetRenderTransformPivot({1,1});

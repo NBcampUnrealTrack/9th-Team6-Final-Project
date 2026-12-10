@@ -18,6 +18,8 @@
 #include "World/State/ICStateParticipant.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "World/Streaming/ICDestinationStreaming.h"
+#include "UI/Map/ICMapWidget.h"
+#include "Kismet/GameplayStatics.h"
 
 namespace
 {
@@ -65,7 +67,47 @@ bool ResolveArrival(const AICPlayerCharacter& Player, const FICWarpRow& Destinat
 
 UICPartyWarpComponent::UICPartyWarpComponent()
 {
-    PrimaryComponentTick.bCanEverTick = false;
+    PrimaryComponentTick.bCanEverTick = true;
+    PrimaryComponentTick.TickInterval = .5f;
+}
+
+void UICPartyWarpComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Function)
+{
+    Super::TickComponent(DeltaTime, TickType, Function);
+    const auto* Player = GetPlayerCharacter();
+    if (!Player || !Player->IsLocallyControlled() || !GetWorld()->IsPartitionedWorld())
+    {
+        BorderStreaming.Reset();
+        return;
+    }
+    const FVector Here = Player->GetActorLocation();
+    if (Player->GetVelocity().SizeSquared2D() < FMath::Square(80.f))
+    {
+        if (BorderStreaming && FVector::DistSquared2D(Here, BorderStreaming->GetLocation()) > FMath::Square(12500.))
+            BorderStreaming.Reset();
+        return;
+    }
+    const FName Level(UGameplayStatics::GetCurrentLevelName(this, true));
+    const FVector Ahead = Here + Player->GetVelocity().GetSafeNormal2D() * 10000.;
+    const FName Region = UICMapWidget::GetTerrainRegion(Level, FVector2D(Here));
+    const FName NextRegion = UICMapWidget::GetTerrainRegion(Level, FVector2D(Ahead));
+    if (NextRegion.IsNone() || Region == NextRegion)
+    {
+        BorderStreaming.Reset();
+        return;
+    }
+    if (!BorderStreaming || FVector::DistSquared2D(Ahead, BorderStreaming->GetLocation()) > FMath::Square(3500.))
+    {
+        BorderStreaming.Reset();
+        BorderStreaming = MakeShared<FICDestinationStreaming>(GetWorld(), Ahead, false, TEXT("IC_RegionAhead"),
+            EStreamingSourcePriority::Low, 16000.f);
+    }
+}
+
+void UICPartyWarpComponent::EndPlay(const EEndPlayReason::Type Reason)
+{
+    BorderStreaming.Reset();
+    Super::EndPlay(Reason);
 }
 
 AICPlayerCharacter* UICPartyWarpComponent::GetPlayerCharacter() const
@@ -154,7 +196,9 @@ bool UICPartyWarpComponent::IsWarpUnlocked(FName WarpID) const
 {
     const UICWorldStateSubsystem* State = GetWorldState();
     if(!State||WarpID.IsNone())return false;
-    if(State->ExportState().UnlockedWarps.Contains(WarpID))return true;
+    const FICWorldState Progress = State->ExportState();
+    if (const auto* Region = ICAtlas::RegionForWarp(WarpID)) return ICAtlas::IsWarpOpen(*Region, Progress);
+    if(Progress.UnlockedWarps.Contains(WarpID))return true;
     FICWarpRow Warp;FString Reason;
     return ResolveWarp(WarpID,Warp,Reason)&&Warp.bUnlockedByDefault;
 }
@@ -193,6 +237,23 @@ bool UICPartyWarpComponent::CanWarp(FName DestinationWarpID, int32 CostGold, FSt
 bool UICPartyWarpComponent::WarpParty(FName DestinationWarpID, int32 CostGold, FString& OutReason)
 {
     return WarpPartyInternal(DestinationWarpID, CostGold, OutReason, false);
+}
+
+TSharedPtr<FICDestinationStreaming> UICPartyWarpComponent::PrepareDestination(FName DestinationWarpID) const
+{
+    const auto* Player = GetPlayerCharacter();
+    FICWarpRow Destination;
+    FTransform Arrival;
+    FString Reason;
+    if (!Player || !GetWorld()->IsPartitionedWorld() || !ResolveWarp(DestinationWarpID, Destination, Reason) ||
+        !ResolveArrival(*Player, Destination, Arrival, false)) return nullptr;
+    return MakeShared<FICDestinationStreaming>(GetWorld(), Arrival.GetLocation(), false, TEXT("IC_WarpArrival"),
+        EStreamingSourcePriority::Highest, 16000.f);
+}
+
+bool UICPartyWarpComponent::WarpPartyPrepared(FName DestinationWarpID, int32 CostGold, FString& OutReason)
+{
+    return WarpPartyInternal(DestinationWarpID, CostGold, OutReason, false, true);
 }
 
 bool UICPartyWarpComponent::GetHomeRecoveryLocation(FVector& Location) const
@@ -316,7 +377,12 @@ TArray<FName> UICPartyWarpComponent::GetUnlockedWarpIDs() const
 {
     TArray<FName> WarpIDs;
     if (const UICWorldStateSubsystem* State = GetWorldState())
-        for (const FName& WarpID : State->ExportState().UnlockedWarps) WarpIDs.Add(WarpID);
+    {
+        const FICWorldState Progress = State->ExportState();
+        WarpIDs = Progress.UnlockedWarps.Array();
+        if (const auto* Village = ICAtlas::Region(TEXT("R01")); Village && ICAtlas::IsWarpOpen(*Village, Progress))
+            WarpIDs.AddUnique(Village->WarpID);
+    }
     const auto* Player=GetPlayerCharacter();
     const auto* Definitions=Player&&Player->GetGameInstance()?Player->GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>():nullptr;
     if(Definitions)

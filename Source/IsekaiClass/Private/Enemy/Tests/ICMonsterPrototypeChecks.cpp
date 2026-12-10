@@ -13,6 +13,8 @@
 #include "Components/CanvasPanel.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
+#include "Components/Image.h"
+#include "Components/VerticalBox.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Player/Character/ICPlayerCharacter.h"
@@ -170,10 +172,21 @@ bool FICMonsterPrototypeCheck::RunTest(const FString& Parameters)
         TestTrue(TEXT("Actual reward adds HUD toast"),Canvas->GetChildrenCount()>FeedBefore);
         bool FoundToast=false;for(auto* Child:Canvas->GetAllChildren())if(auto* Toast=Cast<UICRewardNoticeWidget>(Child))
         {
-            FoundToast=true;TestTrue(TEXT("Gold toast has localized unit"),CastChecked<UTextBlock>(Toast->GetWidgetFromName(TEXT("TXT_Gold")))->GetText().ToString().Contains(TEXT("골드")));
-            TestTrue(TEXT("Item toast has the real acquired item name"),CastChecked<UTextBlock>(Toast->GetWidgetFromName(TEXT("TXT_Items")))->GetText().ToString().Contains(TEXT("획득")));
-            const FString EssenceText=CastChecked<UTextBlock>(Toast->GetWidgetFromName(TEXT("TXT_Essence")))->GetText().ToString();
-            TestTrue(TEXT("Essence toast uses the actual monster name and acquisition text"),EssenceText.Contains(Enemy->GetMonsterDefinition().PetName.ToString())&&EssenceText.Contains(TEXT("정수 획득")));
+            FoundToast=true;
+            const auto* Rows=Cast<UVerticalBox>(Toast->GetWidgetFromName(TEXT("RewardRows")));
+            if (TestNotNull(TEXT("Reward toast contains its vertical icon list"),Rows))
+            {
+                TestEqual(TEXT("One row each for gold, loot and essence"),Rows->GetChildrenCount(),3);
+                const int32 Amounts[]={Gold,Count,Essence};
+                for (int32 Index=0;Index<UE_ARRAY_COUNT(Amounts);++Index)
+                {
+                    const auto* Entry=Cast<UUserWidget>(Rows->GetChildAt(Index));
+                    const auto* Amount=Entry?Cast<UTextBlock>(Entry->GetWidgetFromName(TEXT("TXT_RewardCount"))):nullptr;
+                    const auto* Art=Entry?Cast<UImage>(Entry->GetWidgetFromName(TEXT("IMG_RewardIcon"))):nullptr;
+                    TestTrue(TEXT("The reward shows an icon and the actual amount"),Art&&Art->GetBrush().GetResourceObject()&&Amount&&
+                        Amount->GetText().ToString()==FString::Printf(TEXT("+%d"),Amounts[Index]));
+                }
+            }
         }
         TestTrue(TEXT("Reward uses separate reusable WBP"),FoundToast);
         Enemy->HandleZeroHP();TestEqual(TEXT("Duplicate death cannot duplicate rewards"),State->ExportState().Gold,Awarded.Gold);

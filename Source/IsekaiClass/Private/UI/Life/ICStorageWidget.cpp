@@ -7,12 +7,18 @@
 #include "Core/Controller/ICPlayerController.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Data/Text/ICLocalization.h"
 #include "Data/Text/ICTextLibrary.h"
 #include "Internationalization/StringTable.h"
 #include "Blueprint/WidgetTree.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+#include "Components/BackgroundBlur.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
@@ -24,52 +30,260 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/UniformGridPanel.h"
+#include "Components/UniformGridSlot.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/GameInstance.h"
+#include "Engine/Texture2D.h"
 
 namespace ICStorageLayout
 {
-UTextBlock* Label(UWidgetTree* Tree,FName Name,FText Value,int32 Size=20)
+const FLinearColor Ink(FColor::FromHex(TEXT("36304D")));
+const FLinearColor Muted(FColor::FromHex(TEXT("635876")));
+const FLinearColor Paper(FColor::FromHex(TEXT("FFFAF3")));
+const FLinearColor Lilac(FColor::FromHex(TEXT("DED2F1")));
+const FLinearColor LilacEdge(FColor::FromHex(TEXT("BCA8D9")));
+
+FText Text(const TCHAR* Key) { return ICLocalization::Localize(ICFrontendLayout::Text(Key)); }
+
+UTextBlock* Label(UWidgetTree& Tree, FName Name, FText Value, int32 Size, bool bBold = false)
 {
-    auto* Text=Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),Name);Text->SetText(Value);
-    Text->SetFont(ICFrontendLayout::Font(Size));Text->SetColorAndOpacity(FLinearColor(.94f,.95f,.98f));Text->SetAutoWrapText(true);return Text;
+    auto* Label = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
+    Label->SetText(Value);
+    // The approved frame uses 96 DPI pixel sizes. Slate font sizes are points.
+    Label->SetFont(ICFrontendLayout::StoryFont(FMath::RoundToInt(Size * .75f), bBold));
+    Label->SetColorAndOpacity(Ink);
+    Label->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+    Label->SetVisibility(ESlateVisibility::HitTestInvisible);
+    return Label;
 }
-void Caption(UUserWidget* UI,FName Name,FText Value){if(auto* Text=Cast<UTextBlock>(UI->GetWidgetFromName(Name)))Text->SetText(Value);}
-void Row(UVerticalBox* Column,UWidget* Child,float Gap=12){Column->AddChildToVerticalBox(Child)->SetPadding(FMargin(0,0,0,Gap));}
-UButton* Button(UWidgetTree* Tree,FName Name,FText Value)
+
+void Caption(UUserWidget* UI, FName Name, const FText& Value)
 {
-    auto* Result=Tree->ConstructWidget<UButton>(UButton::StaticClass(),Name);Result->SetBackgroundColor(FLinearColor(.14f,.23f,.31f));
-    auto* Text=Label(Tree,FName(*(Name.ToString()+TEXT("_Text"))),Value);Text->SetAutoWrapText(false);Text->SetJustification(ETextJustify::Center);
-    Result->SetContent(Text);CastChecked<UButtonSlot>(Result->GetContent()->Slot)->SetPadding(FMargin(12,10));return Result;
+    if (auto* Label = Cast<UTextBlock>(UI->GetWidgetFromName(Name))) Label->SetText(Value);
 }
-void Fill(UOverlay* Root,UWidget* Child){auto* Placement=Root->AddChildToOverlay(Child);Placement->SetHorizontalAlignment(HAlign_Fill);Placement->SetVerticalAlignment(VAlign_Fill);}
-UVerticalBox* Panel(UWidgetTree* Tree,UOverlay* Root,float Width,float Height)
+
+UBorder* Panel(UWidgetTree& Tree, FName Name, FLinearColor Fill, float Radius, FLinearColor Edge = FLinearColor::Transparent)
 {
-    auto* Fit=Tree->ConstructWidget<UScaleBox>();Fit->SetStretch(EStretch::ScaleToFit);Fit->SetStretchDirection(EStretchDirection::DownOnly);Fill(Root,Fit);
-    auto* Box=Tree->ConstructWidget<USizeBox>();Box->SetWidthOverride(Width);Box->SetHeightOverride(Height);Fit->SetContent(Box);
-    auto* Frame=Tree->ConstructWidget<UBorder>();Frame->SetBrushColor(FLinearColor(.035f,.055f,.08f));Frame->SetPadding(FMargin(26));Box->SetContent(Frame);
-    auto* Column=Tree->ConstructWidget<UVerticalBox>();Frame->SetContent(Column);return Column;
+    auto* Panel = Tree.ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
+    Panel->SetBrush(FSlateRoundedBoxBrush(Fill, Radius, Edge, 1.f));
+    Panel->SetPadding(FMargin(0));
+    Panel->SetVisibility(ESlateVisibility::HitTestInvisible);
+    return Panel;
 }
-UICUIManagerSubsystem* Manager(UUserWidget* Widget){auto* Local=Widget->GetOwningLocalPlayer();return Local?Local->GetSubsystem<UICUIManagerSubsystem>():nullptr;}
-UClass* WidgetClass(const TCHAR* Name,UClass* Fallback)
-{auto* Type=LoadClass<UUserWidget>(nullptr,*FString::Printf(TEXT("/Game/IsekaiClass/UI/Widget/%s.%s_C"),Name,Name));return Type;}
+
+UTexture2D* Art(const TCHAR* Folder, const TCHAR* Name)
+{
+    return LoadObject<UTexture2D>(nullptr, *FString::Printf(
+        TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/%s/%s.%s"), Folder, Name, Name));
+}
+
+UImage* Image(UWidgetTree& Tree, FName Name, UTexture2D* Texture = nullptr)
+{
+    auto* Image = Tree.ConstructWidget<UImage>(UImage::StaticClass(), Name);
+    Image->SetBrushFromTexture(Texture);
+    Image->SetVisibility(ESlateVisibility::HitTestInvisible);
+    return Image;
+}
+
+void Fill(UOverlay& Root, UWidget* Child)
+{
+    auto* Slot = Root.AddChildToOverlay(Child);
+    Slot->SetHorizontalAlignment(HAlign_Fill);
+    Slot->SetVerticalAlignment(VAlign_Fill);
+}
+
+void Place(UCanvasPanel& Canvas, UWidget* Child, FVector2D Position, FVector2D Size)
+{
+    auto* Slot = Canvas.AddChildToCanvas(Child);
+    Slot->SetPosition(Position);
+    Slot->SetSize(Size);
+}
+
+UCanvasPanel* Screen(UWidgetTree& Tree, bool bPopup)
+{
+    auto* Root = Tree.ConstructWidget<UOverlay>(UOverlay::StaticClass(), bPopup ? TEXT("QuantityRoot") : TEXT("StorageRoot"));
+    Tree.RootWidget = Root;
+    auto* Blur = Tree.ConstructWidget<UBackgroundBlur>(UBackgroundBlur::StaticClass(), TEXT("StorageBackdropBlur"));
+    Blur->SetBlurStrength(bPopup ? 2.4f : 7.f);
+    Blur->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Fill(*Root, Blur);
+    Fill(*Root, Panel(Tree, TEXT("StorageBackdropTint"), FLinearColor(FColor::FromHex(bPopup ? TEXT("241D3E77") : TEXT("332B4D9D"))), 0));
+    auto* Scale = Tree.ConstructWidget<UScaleBox>();
+    Scale->SetStretch(EStretch::ScaleToFit);
+    Fill(*Root, Scale);
+    auto* Size = Tree.ConstructWidget<USizeBox>();
+    Size->SetWidthOverride(1600);
+    Size->SetHeightOverride(900);
+    Scale->SetContent(Size);
+    auto* Canvas = Tree.ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("StorageCanvas"));
+    Size->SetContent(Canvas);
+    return Canvas;
+}
+
+UButton* Button(UWidgetTree& Tree, FName Name, FText Value, const FLinearColor& FillColor, bool bBold = true)
+{
+    auto* Button = Tree.ConstructWidget<UButton>(UButton::StaticClass(), Name);
+    auto Style = Button->GetStyle();
+    Style.Normal = FSlateRoundedBoxBrush(FillColor, 10.f, LilacEdge, 1.f);
+    Style.Hovered = FSlateRoundedBoxBrush(Lilac, 10.f, LilacEdge, 1.f);
+    Style.Pressed = FSlateRoundedBoxBrush(FLinearColor(FColor::FromHex(TEXT("D6C6ED"))), 10.f, LilacEdge, 1.f);
+    Style.Disabled = FSlateRoundedBoxBrush(Paper, 10.f, LilacEdge, 1.f);
+    Style.NormalPadding = Style.PressedPadding = FMargin(0);
+    Button->SetStyle(Style);
+    auto* Caption = Label(Tree, *FString::Printf(TEXT("%s_Text"), *Name.ToString()), Value, 17, bBold);
+    Caption->SetJustification(ETextJustify::Center);
+    auto* Slot = CastChecked<UButtonSlot>(Button->SetContent(Caption));
+    Slot->SetPadding(FMargin(4,0));
+    Slot->SetHorizontalAlignment(HAlign_Fill);
+    Slot->SetVerticalAlignment(VAlign_Center);
+    return Button;
+}
+
+UBorder* Badge(UWidgetTree& Tree, FName Name, FText Value)
+{
+    auto* Badge = Panel(Tree, Name, FLinearColor(FColor::FromHex(TEXT("E9E0F2"))), 6.f);
+    Badge->SetPadding(FMargin(7,2));
+    auto* Caption = Label(Tree, *FString::Printf(TEXT("%s_Text"), *Name.ToString()), Value, 13, true);
+    Caption->SetJustification(ETextJustify::Center);
+    Badge->SetContent(Caption);
+    return Badge;
+}
+
+void ItemTile(UWidgetTree& Tree, UCanvasPanel& Canvas, FVector2D Position, FVector2D Size, const TCHAR* IconName)
+{
+    Place(Canvas, Panel(Tree, NAME_None, Lilac, 11.f, LilacEdge), Position, Size);
+    Place(Canvas, Image(Tree, TEXT("IMG_StorageSelectedPaint"), Art(TEXT("Storage"), TEXT("T_IC_StorageLilac"))), Position + FVector2D(1,1), Size - FVector2D(2,2));
+    auto* Scale = Tree.ConstructWidget<UScaleBox>();
+    Scale->SetStretch(EStretch::ScaleToFit);
+    Scale->SetContent(Image(Tree, IconName));
+    Scale->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Place(Canvas, Scale, Position + FVector2D(5,5), Size - FVector2D(10,10));
+}
+
+void SetIcon(UUserWidget& Widget, const TCHAR* Name, UTexture2D* Texture)
+{
+    if (auto* Icon = Cast<UImage>(Widget.GetWidgetFromName(Name)))
+    {
+        Icon->SetBrushFromTexture(Texture, true);
+        Icon->SetVisibility(Texture ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+    }
+}
+
+UICUIManagerSubsystem* Manager(UUserWidget* Widget)
+{
+    auto* Local = Widget->GetOwningLocalPlayer();
+    return Local ? Local->GetSubsystem<UICUIManagerSubsystem>() : nullptr;
+}
+
+UClass* WidgetClass(const TCHAR* Name)
+{
+    return LoadClass<UUserWidget>(nullptr, *FString::Printf(TEXT("/Game/IsekaiClass/UI/Widget/%s.%s_C"), Name, Name));
+}
+
+FText ItemKind(const FICItemRow& Definition)
+{
+    if (Definition.bAtlasFood) return Text(TEXT("StorageFood"));
+    switch (Definition.Kind)
+    {
+        case EPlayerItemKind::Material: return Text(TEXT("StorageMaterial"));
+        case EPlayerItemKind::Equipment: return Text(TEXT("StorageEquipment"));
+        case EPlayerItemKind::Quest: return Text(TEXT("StorageQuestItem"));
+        case EPlayerItemKind::Consumable: return Text(TEXT("StorageConsumable"));
+        default: return FText::GetEmpty();
+    }
+}
+
+void StyleCell(UICInventorySlotWidget& Cell, bool bChest, bool bOccupied, bool bSelected, UTexture2D* Wash)
+{
+    auto& Button = *CastChecked<UButton>(Cell.GetWidgetFromName(TEXT("BTN_Select")));
+    const FLinearColor Edge(FColor::FromHex(bChest ? TEXT("A0A88A78") : TEXT("9A81B666")));
+    const FLinearColor Base(FColor::FromHex(bOccupied ? TEXT("FFFCF8") : TEXT("FFFAF3A0")));
+    auto Style = Button.GetStyle();
+    Style.Normal = FSlateRoundedBoxBrush(Base, 9.f, Edge, 1.f);
+    Style.Hovered = FSlateRoundedBoxBrush(FLinearColor(FColor::FromHex(TEXT("F3ECFA"))), 9.f, LilacEdge, 1.f);
+    Style.Pressed = Style.Hovered;
+    Style.NormalPadding = Style.PressedPadding = FMargin(0);
+    if (bSelected)
+    {
+        Style.Normal = FSlateRoundedBoxBrush(Lilac, 9.f, LilacEdge, 1.f);
+        if (Wash) Style.Normal.SetResourceObject(Wash);
+        Style.Hovered = Style.Pressed = Style.Normal;
+    }
+    Button.SetStyle(Style);
+    Button.SetBackgroundColor(FLinearColor::White);
+}
+
+void PrepareCell(UICInventorySlotWidget& Cell)
+{
+    Cell.UseBagStyle(61,55,false);
+    if (auto* Icon = Cast<UImage>(Cell.GetWidgetFromName(TEXT("IMG_Icon"))))
+        if (auto* IconSlot = Cast<UOverlaySlot>(Icon->Slot))
+        {
+            IconSlot->SetHorizontalAlignment(HAlign_Center);
+            IconSlot->SetVerticalAlignment(VAlign_Center);
+        }
+    if (auto* Count = Cast<UTextBlock>(Cell.GetWidgetFromName(TEXT("TXT_Count"))))
+        Count->SetFont(ICFrontendLayout::StoryFont(10, true));
+}
+
+void SizeCellIcon(UICInventorySlotWidget& Cell, UTexture2D* Texture)
+{
+    if (!Texture) return;
+    if (auto* Icon = Cast<UImage>(Cell.GetWidgetFromName(TEXT("IMG_Icon"))))
+    {
+        const FVector2D Size(FMath::Max(1, Texture->GetSizeX()), FMath::Max(1, Texture->GetSizeY()));
+        Icon->SetDesiredSizeOverride(Size * FMath::Min(49.0 / Size.X, 46.0 / Size.Y));
+    }
+}
 }
 
 bool UICStorageTransferPopup::BuildLayout(UWidgetTree* Tree)
 {
-    auto* Root=Tree->ConstructWidget<UOverlay>();Tree->RootWidget=Root;
-    auto* Shade=Tree->ConstructWidget<UBorder>();Shade->SetBrushColor(FLinearColor(0,0,0,.8f));ICStorageLayout::Fill(Root,Shade);
-    auto* Body=ICStorageLayout::Panel(Tree,Root,620,480);
-    ICStorageLayout::Row(Body,ICStorageLayout::Label(Tree,TEXT("TXT_ItemName"),FText::GetEmpty(),28));
-    auto* Description=Tree->ConstructWidget<UScrollBox>();Description->AddChild(ICStorageLayout::Label(Tree,TEXT("TXT_Description"),FText::GetEmpty()));Body->AddChildToVerticalBox(Description)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    auto* QuantityRow=Tree->ConstructWidget<UHorizontalBox>();ICStorageLayout::Row(Body,QuantityRow);
-    QuantityRow->AddChildToHorizontalBox(ICStorageLayout::Button(Tree,TEXT("BTN_Less"),FText::FromString(TEXT("<"))));
-    auto* QuantityText=ICStorageLayout::Label(Tree,TEXT("TXT_Quantity"),FText::GetEmpty(),24);QuantityText->SetJustification(ETextJustify::Center);
-    auto* NumberPlacement=QuantityRow->AddChildToHorizontalBox(QuantityText);NumberPlacement->SetSize(FSlateChildSize(ESlateSizeRule::Fill));NumberPlacement->SetVerticalAlignment(VAlign_Center);
-    QuantityRow->AddChildToHorizontalBox(ICStorageLayout::Button(Tree,TEXT("BTN_More"),FText::FromString(TEXT(">"))));
-    ICStorageLayout::Row(Body,ICStorageLayout::Label(Tree,TEXT("TXT_TransferNotice"),FText::GetEmpty(),17),6);
-    ICStorageLayout::Row(Body,ICStorageLayout::Button(Tree,TEXT("BTN_Transfer"),NSLOCTEXT("ICStorage","Deposit","창고로 이동")),8);
-    ICStorageLayout::Row(Body,ICStorageLayout::Button(Tree,TEXT("BTN_TransferBack"),NSLOCTEXT("ICStorage","Back","뒤로")),0);return true;
+    auto& Canvas = *ICStorageLayout::Screen(*Tree, true);
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Image(*Tree, TEXT("IMG_QuantityPaper"), ICStorageLayout::Art(TEXT("Party"), TEXT("T_IC_PartyMenuSheet"))), {558,239}, {484,422});
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Label(*Tree, TEXT("TXT_QuantityTitle"), ICStorageLayout::Text(TEXT("StorageDepositAmount")), 26, true), {640,289}, {318,41});
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Panel(*Tree, TEXT("QuantityItemCard"), ICStorageLayout::Paper, 13, ICStorageLayout::LilacEdge), {610,343}, {380,107});
+    ICStorageLayout::ItemTile(*Tree, Canvas, {621,359}, {83,76}, TEXT("IMG_QuantityItem"));
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Label(*Tree, TEXT("TXT_ItemName"), FText::GetEmpty(), 21, true), {718,355}, {262,28});
+    auto* Source = ICStorageLayout::Label(*Tree, TEXT("TXT_ItemSource"), FText::GetEmpty(), 15);
+    Source->SetColorAndOpacity(ICStorageLayout::Muted);
+    ICStorageLayout::Place(Canvas, Source, {718,385}, {262,25});
+    auto* Effects = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("QuantityEffects"));
+    for (const auto* Name : {TEXT("HPBadge"), TEXT("MPBadge"), TEXT("SPBadge")})
+        Effects->AddChildToHorizontalBox(ICStorageLayout::Badge(*Tree, Name, FText::GetEmpty()))->SetPadding(FMargin(0,0,5,0));
+    ICStorageLayout::Place(Canvas, Effects, {718,415}, {262,23});
+    auto* Details = Tree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("QuantityDescription"));
+    auto* Description = ICStorageLayout::Label(*Tree, TEXT("TXT_Description"), FText::GetEmpty(), 13);
+    Description->SetAutoWrapText(true);
+    Description->SetColorAndOpacity(ICStorageLayout::Muted);
+    Details->AddChild(Description);
+    ICStorageLayout::Place(Canvas, Details, {718,412}, {260,31});
+
+    const FLinearColor StepTint(FColor::FromHex(TEXT("F2E9F7")));
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Button(*Tree, TEXT("BTN_Less"), FText::AsCultureInvariant(TEXT("-")), StepTint), {610,467}, {47,44});
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Button(*Tree, TEXT("BTN_More"), FText::AsCultureInvariant(TEXT("+")), StepTint), {943,467}, {47,44});
+    auto* NumberField = ICStorageLayout::Panel(*Tree, TEXT("QuantityNumberField"), ICStorageLayout::Paper, 9, ICStorageLayout::LilacEdge);
+    auto* NumberRow = Tree->ConstructWidget<UHorizontalBox>();
+    const auto AddNumberPart = [NumberRow](UTextBlock* Part)
+    {
+        auto* PartSlot = NumberRow->AddChildToHorizontalBox(Part);
+        PartSlot->SetPadding(FMargin(2,0));
+        PartSlot->SetVerticalAlignment(VAlign_Center);
+    };
+    AddNumberPart(ICStorageLayout::Label(*Tree, TEXT("TXT_Quantity"), FText::AsNumber(1), 24, true));
+    AddNumberPart(ICStorageLayout::Label(*Tree, TEXT("TXT_QuantityUnit"), ICStorageLayout::Text(TEXT("StorageUnit")), 15));
+    NumberField->SetHorizontalAlignment(HAlign_Center);
+    NumberField->SetVerticalAlignment(VAlign_Center);
+    NumberField->SetContent(NumberRow);
+    ICStorageLayout::Place(Canvas, NumberField, {665,467}, {270,44});
+    auto* Notice = ICStorageLayout::Label(*Tree, TEXT("TXT_TransferNotice"), FText::GetEmpty(), 14);
+    Notice->SetJustification(ETextJustify::Center);
+    Notice->SetAutoWrapText(true);
+    Notice->SetColorAndOpacity(ICStorageLayout::Muted);
+    ICStorageLayout::Place(Canvas, Notice, {610,520}, {380,36});
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Button(*Tree, TEXT("BTN_TransferBack"), ICStorageLayout::Text(TEXT("StorageBack")), ICStorageLayout::Paper, false), {610,560}, {132,51});
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Button(*Tree, TEXT("BTN_Transfer"), ICStorageLayout::Text(TEXT("StorageDeposit")), ICStorageLayout::Lilac), {751,560}, {239,51});
+    return true;
 }
 void UICStorageTransferPopup::NativeOnInitialized()
 {
@@ -81,18 +295,46 @@ void UICStorageTransferPopup::NativeOnInitialized()
     for(const auto* Name:{TEXT("BTN_Less_Text"),TEXT("BTN_More_Text"),TEXT("BTN_Transfer_Text"),TEXT("BTN_TransferBack_Text")})
         if(auto* Text=Cast<UTextBlock>(GetWidgetFromName(Name))){Text->SetAutoWrapText(false);Text->SetJustification(ETextJustify::Center);}
 }
-void UICStorageTransferPopup::Present(FText Name,FText Description,int32 Count,int32 Maximum,bool ToStorage,FText Notice)
+void UICStorageTransferPopup::Present(const FICItemRow& Definition,int32 Owned,int32 Count,int32 Maximum,bool bToStorage,FText Description,FText Notice)
 {
-    ICStorageLayout::Caption(this,TEXT("TXT_ItemName"),Name);ICStorageLayout::Caption(this,TEXT("TXT_Description"),Description);
-    ICStorageLayout::Caption(this,TEXT("TXT_Quantity"),FText::Format(NSLOCTEXT("ICStorage","Amount","{0} / {1}개"),FText::AsNumber(Count),FText::AsNumber(Maximum)));
-    ICStorageLayout::Caption(this,TEXT("TXT_TransferNotice"),Notice);ICStorageLayout::Caption(this,TEXT("BTN_Transfer_Text"),ToStorage?NSLOCTEXT("ICStorage","Deposit","창고로 이동"):NSLOCTEXT("ICStorage","Withdraw","인벤토리로 이동"));
+    ICStorageLayout::Caption(this, TEXT("TXT_QuantityTitle"), ICStorageLayout::Text(bToStorage ? TEXT("StorageDepositAmount") : TEXT("StorageWithdrawAmount")));
+    ICStorageLayout::Caption(this, TEXT("TXT_ItemName"), Definition.GetLabel());
+    ICStorageLayout::Caption(this, TEXT("TXT_ItemSource"), FText::Format(ICStorageLayout::Text(bToStorage ? TEXT("StorageFromBag") : TEXT("StorageFromChest")), FText::AsNumber(Owned)));
+    ICStorageLayout::Caption(this, TEXT("TXT_Description"), Description);
+    ICStorageLayout::SetIcon(*this, TEXT("IMG_QuantityItem"), Definition.Icon.LoadSynchronous());
+    const auto Effect = [this](const TCHAR* BadgeName, double Value, const TCHAR* Key)
+    {
+        if (auto* Badge = GetWidgetFromName(BadgeName))
+        {
+            Badge->SetVisibility(Value > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+            ICStorageLayout::Caption(this, *FString::Printf(TEXT("%s_Text"), BadgeName), FText::Format(ICStorageLayout::Text(Key), FText::AsNumber(Value)));
+        }
+    };
+    Effect(TEXT("HPBadge"), Definition.RestoreHP, TEXT("StorageEffectHP"));
+    Effect(TEXT("MPBadge"), Definition.RestoreMP, TEXT("StorageEffectMP"));
+    Effect(TEXT("SPBadge"), Definition.RestoreSP, TEXT("StorageEffectSP"));
+    const bool bHasEffects = Definition.RestoreHP > 0 || Definition.RestoreMP > 0 || Definition.RestoreSP > 0;
+    if (auto* Details = GetWidgetFromName(TEXT("QuantityDescription")))
+    {
+        Details->SetVisibility(bHasEffects ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+        Details->SetToolTipText(Description);
+        if (auto* Scroll = Cast<UScrollBox>(Details)) Scroll->ScrollToStart();
+    }
+    if (auto* Item = GetWidgetFromName(TEXT("QuantityItemCard")))
+    {
+        Item->SetVisibility(ESlateVisibility::Visible);
+        Item->SetToolTipText(Description);
+    }
+    ICStorageLayout::Caption(this, TEXT("TXT_Quantity"), FText::AsNumber(Count));
+    ICStorageLayout::Caption(this, TEXT("TXT_TransferNotice"), Notice.IsEmpty() ? FText::Format(ICStorageLayout::Text(TEXT("StorageTransferLimit")), FText::AsNumber(Maximum)) : Notice);
+    ICStorageLayout::Caption(this, TEXT("BTN_Transfer_Text"), ICStorageLayout::Text(bToStorage ? TEXT("StorageDeposit") : TEXT("StorageWithdraw")));
     CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Less")))->SetIsEnabled(Count>1);CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_More")))->SetIsEnabled(Count<Maximum);
     CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Transfer")))->SetIsEnabled(Maximum>0);Highlight();
 }
 void UICStorageTransferPopup::Highlight()
 {
-    CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Transfer")))->SetBackgroundColor(Action==0?FLinearColor(.55f,.4f,.13f):FLinearColor(.14f,.23f,.31f));
-    CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_TransferBack")))->SetBackgroundColor(Action==1?FLinearColor(.55f,.4f,.13f):FLinearColor(.14f,.23f,.31f));
+    CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Transfer")))->SetBackgroundColor(Action == 0 ? FLinearColor::White : FLinearColor(.93f,.93f,.93f));
+    CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_TransferBack")))->SetBackgroundColor(Action == 1 ? ICStorageLayout::Lilac : FLinearColor::White);
 }
 bool UICStorageTransferPopup::HandleKey(FKey Key,bool Repeat)
 {
@@ -104,28 +346,77 @@ bool UICStorageTransferPopup::HandleKey(FKey Key,bool Repeat)
 
 bool UICStorageWidget::BuildLayout(UWidgetTree* Tree)
 {
-    auto* Root=Tree->ConstructWidget<UOverlay>();Tree->RootWidget=Root;auto* Body=ICStorageLayout::Panel(Tree,Root,1360,790);
-    auto* Heading=Tree->ConstructWidget<UHorizontalBox>();ICStorageLayout::Row(Body,Heading);
-    Heading->AddChildToHorizontalBox(ICStorageLayout::Label(Tree,NAME_None,NSLOCTEXT("ICStorage","Title","개인 창고"),30))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    Heading->AddChildToHorizontalBox(ICStorageLayout::Button(Tree,TEXT("BTN_StorageClose"),NSLOCTEXT("ICStorage","Close","닫기")));
-    auto* Columns=Tree->ConstructWidget<UHorizontalBox>();Body->AddChildToVerticalBox(Columns)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    for(int32 Side=0;Side<2;++Side)
+    auto& Canvas = *ICStorageLayout::Screen(*Tree, false);
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Image(*Tree, TEXT("IMG_StoragePaper"), ICStorageLayout::Art(TEXT("Party"), TEXT("T_IC_PartyMenuSheet"))), {147,89}, {1306,723});
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Label(*Tree, TEXT("TXT_StorageTitle"), ICStorageLayout::Text(TEXT("StorageTitle")), 37, true), {347,160}, {375,53});
+    auto* Close = Tree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("BTN_StorageClose"));
+    auto CloseStyle = Close->GetStyle();
+    CloseStyle.NormalPadding = CloseStyle.PressedPadding = FMargin(0);
+    CloseStyle.Normal.DrawAs = CloseStyle.Hovered.DrawAs = CloseStyle.Pressed.DrawAs = ESlateBrushDrawType::NoDrawType;
+    Close->SetStyle(CloseStyle);
+    Close->SetToolTipText(ICStorageLayout::Text(TEXT("GrowthDesk_Close")));
+    auto* CloseArt = Tree->ConstructWidget<UOverlay>();
+    for (const auto* Name : {TEXT("T_IC_PartyMenuClosePaint"), TEXT("T_IC_PartyMenuCloseGlyph")})
+        ICStorageLayout::Fill(*CloseArt, ICStorageLayout::Image(*Tree, NAME_None, ICStorageLayout::Art(TEXT("Party"), Name)));
+    auto* CloseContent = CastChecked<UButtonSlot>(Close->SetContent(CloseArt));
+    CloseContent->SetHorizontalAlignment(HAlign_Fill);
+    CloseContent->SetVerticalAlignment(VAlign_Fill);
+    CloseContent->SetPadding(FMargin(0));
+    ICStorageLayout::Place(Canvas, Close, {1382,88}, {68,68});
+
+    for (int32 Side = 0; Side < 2; ++Side)
     {
-        auto* Frame=Tree->ConstructWidget<UBorder>();Frame->SetBrushColor(FLinearColor(.06f,.09f,.13f));Frame->SetPadding(FMargin(12));
-        auto* Placement=Columns->AddChildToHorizontalBox(Frame);Placement->SetSize(FSlateChildSize(ESlateSizeRule::Fill));Placement->SetPadding(Side==0?FMargin(0,0,12,0):FMargin(12,0,0,0));
-        auto* Column=Tree->ConstructWidget<UVerticalBox>();Frame->SetContent(Column);
-        ICStorageLayout::Row(Column,ICStorageLayout::Label(Tree,Side==0?TEXT("TXT_ChestTitle"):TEXT("TXT_BagTitle"),FText::GetEmpty(),23));
-        auto* Scroll=Tree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),Side==0?TEXT("ChestScroll"):TEXT("StorageBagScroll"));Column->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-        auto* Grid=Tree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(),Side==0?TEXT("ChestGrid"):TEXT("StorageBagGrid"));Grid->SetSlotPadding(FMargin(2));Scroll->AddChild(Grid);
+        const bool bChest = Side == 0;
+        const double X = bChest ? 226 : 810;
+        const FLinearColor Edge(FColor::FromHex(bChest ? TEXT("A0A88A78") : TEXT("9A81B666")));
+        const FLinearColor HeadingInk(FColor::FromHex(bChest ? TEXT("536344") : TEXT("57456F")));
+        const FLinearColor Tint(FColor::FromHex(bChest ? TEXT("F9F8EFEF") : TEXT("F9F3FAEF")));
+        const FLinearColor HeadingTint(FColor::FromHex(bChest ? TEXT("E9EEE1") : TEXT("EFE5F6")));
+        ICStorageLayout::Place(Canvas, ICStorageLayout::Panel(*Tree, bChest ? TEXT("ChestPane") : TEXT("BagPane"), Tint, 19, Edge), {X,240}, {564,387});
+        ICStorageLayout::Place(Canvas, ICStorageLayout::Panel(*Tree, bChest ? TEXT("ChestHeading") : TEXT("BagHeading"), HeadingTint, 12, Edge), {X+15,255}, {535,48});
+        auto* Heading = ICStorageLayout::Label(*Tree, bChest ? TEXT("TXT_ChestTitle") : TEXT("TXT_BagTitle"), ICStorageLayout::Text(bChest ? TEXT("StorageChestTitle") : TEXT("PartyMenuBag")), 24, true);
+        Heading->SetColorAndOpacity(HeadingInk);
+        ICStorageLayout::Place(Canvas, Heading, {X+30,263}, {385,38});
+        auto* Capacity = ICStorageLayout::Label(*Tree, bChest ? TEXT("TXT_ChestCapacity") : TEXT("TXT_BagCapacity"), FText::AsCultureInvariant(TEXT("0 / 40")), 16, true);
+        Capacity->SetColorAndOpacity(HeadingInk);
+        Capacity->SetJustification(ETextJustify::Right);
+        ICStorageLayout::Place(Canvas, Capacity, {X+410,268}, {125,28});
+        auto* Scroll = Tree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), bChest ? TEXT("ChestScroll") : TEXT("StorageBagScroll"));
+        Scroll->SetScrollBarVisibility(ESlateVisibility::Collapsed);
+        auto* Grid = Tree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(), bChest ? TEXT("ChestGrid") : TEXT("StorageBagGrid"));
+        Grid->SetSlotPadding(FMargin(3));
+        Scroll->AddChild(Grid);
+        ICStorageLayout::Place(Canvas, Scroll, {X+12,311}, {541,304});
     }
-    ICStorageLayout::Row(Body,ICStorageLayout::Label(Tree,TEXT("TXT_StorageNotice"),FText::GetEmpty(),18),5);
-    ICStorageLayout::Row(Body,ICStorageLayout::Label(Tree,NAME_None,NSLOCTEXT("ICStorage","Keys","클릭 · Enter 정보/이동  |  WASD 이동  |  Tab 양쪽 전환  |  ESC 닫기"),17),0);
-    auto* Popup=Tree->ConstructWidget<UICStorageTransferPopup>(ICStorageLayout::WidgetClass(TEXT("WBP_IC_StorageTransferPopup"),UICStorageTransferPopup::StaticClass()),TEXT("TransferPopup"));ICStorageLayout::Fill(Root,Popup);Popup->SetVisibility(ESlateVisibility::Collapsed);return true;
+
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Panel(*Tree, TEXT("StorageSelectionStrip"), FLinearColor(FColor::FromHex(TEXT("FAF5F5EF"))), 14, ICStorageLayout::LilacEdge), {226,640}, {1148,81});
+    ICStorageLayout::ItemTile(*Tree, Canvas, {237,650}, {62,62}, TEXT("IMG_SelectedStorageItem"));
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Label(*Tree, TEXT("TXT_SelectedStorageItem"), ICStorageLayout::Text(TEXT("BagPickItem")), 21, true), {312,652}, {690,31});
+    auto* Source = ICStorageLayout::Label(*Tree, TEXT("TXT_SelectedStorageSource"), FText::GetEmpty(), 15);
+    Source->SetColorAndOpacity(ICStorageLayout::Muted);
+    ICStorageLayout::Place(Canvas, Source, {312,684}, {690,28});
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Button(*Tree, TEXT("BTN_OpenStorageQuantity"), ICStorageLayout::Text(TEXT("StorageDeposit")), ICStorageLayout::Lilac), {1195,658}, {165,46});
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Badge(*Tree, TEXT("StorageTabKey"), FText::AsCultureInvariant(TEXT("Tab"))), {226,736}, {38,27});
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Label(*Tree, TEXT("TXT_StorageSwitchHint"), ICStorageLayout::Text(TEXT("StorageSwitchHint")), 14), {273,738}, {300,25});
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Badge(*Tree, TEXT("StorageEscapeKey"), FText::AsCultureInvariant(TEXT("ESC"))), {1301,736}, {40,27});
+    ICStorageLayout::Place(Canvas, ICStorageLayout::Label(*Tree, TEXT("TXT_StorageCloseHint"), ICStorageLayout::Text(TEXT("GrowthDesk_Close")), 14), {1348,738}, {75,25});
+    auto* Notice = ICStorageLayout::Label(*Tree, TEXT("TXT_StorageNotice"), FText::GetEmpty(), 14);
+    Notice->SetJustification(ETextJustify::Center);
+    ICStorageLayout::Place(Canvas, Notice, {573,738}, {630,25});
+
+    auto* PopupClass = ICStorageLayout::WidgetClass(TEXT("WBP_IC_StorageTransferPopup"));
+    if (!PopupClass) return false;
+    auto* Popup = Tree->ConstructWidget<UICStorageTransferPopup>(PopupClass, TEXT("TransferPopup"));
+    ICStorageLayout::Fill(*CastChecked<UOverlay>(Tree->RootWidget), Popup);
+    Popup->SetVisibility(ESlateVisibility::Collapsed);
+    return true;
 }
 void UICStorageWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();SetIsFocusable(true);
     CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_StorageClose")))->OnClicked.AddUniqueDynamic(this,&ThisClass::CloseStorage);
+    if (auto* Select = Cast<UButton>(GetWidgetFromName(TEXT("BTN_OpenStorageQuantity"))))
+        Select->OnClicked.AddUniqueDynamic(this, &ThisClass::OpenSelectedItem);
     auto* Popup=CastChecked<UICStorageTransferPopup>(GetWidgetFromName(TEXT("TransferPopup")));Popup->OnQuantity.AddUniqueDynamic(this,&ThisClass::AdjustQuantity);Popup->OnMove.AddUniqueDynamic(this,&ThisClass::MovePressed);Popup->OnBack.AddUniqueDynamic(this,&ThisClass::CloseItem);
 }
 bool UICStorageWidget::OpenStorage(FName ID)
@@ -134,6 +425,10 @@ bool UICStorageWidget::OpenStorage(FName ID)
     if(!Inventory||!State)return false;const auto Snapshot=Inventory->GetSnapshot();const auto* Chest=Snapshot.Storage.Find(ID);if(!Chest||Chest->Slots.Num()!=40)return false;
     ContainerID=ID;bOpen=true;Inventory->OnChanged.AddUniqueDynamic(this,&ThisClass::RefreshStorage);State->OnWorldRestored.AddUniqueDynamic(this,&ThisClass::CloseStorage);
     auto* UI=ICStorageLayout::Manager(this);if(!UI||!UI->OpenScreen(this,true,190)){bOpen=false;return false;}
+    const auto Occupied = [](const FPlayerItemInstance& Item) { return !Item.IsEmpty(); };
+    Selected = Snapshot.Bag.Slots.IndexOfByPredicate(Occupied);
+    bStorageSide = Selected == INDEX_NONE;
+    if (bStorageSide) Selected = FMath::Max(0, Chest->Slots.IndexOfByPredicate(Occupied));
     RefreshStorage();SetKeyboardFocus();return true;
 }
 void UICStorageWidget::CloseStorage()
@@ -164,20 +459,67 @@ void UICStorageWidget::RefreshStorage()
 {
     if(!bOpen||!Inventory||bRefreshing||bSubmitting)return;TGuardValue<bool> Guard(bRefreshing,true);
     const auto Snapshot=Inventory->GetSnapshot();const auto* Chest=Snapshot.Storage.Find(ContainerID);if(!Chest){CloseStorage();return;}
-    ICStorageLayout::Caption(this,TEXT("TXT_ChestTitle"),NSLOCTEXT("ICStorage","FortySlots","창고 · 40칸 고정"));
-    ICStorageLayout::Caption(this,TEXT("TXT_BagTitle"),FText::Format(NSLOCTEXT("ICStorage","BagCapacity","인벤토리 · {0}칸"),FText::AsNumber(Snapshot.Bag.Slots.Num())));
+    const bool bWatercolor = GetWidgetFromName(TEXT("StorageSelectionStrip")) != nullptr;
+    const auto Capacity = [](const TArray<FPlayerItemInstance>& Slots)
+    {
+        int32 Used = 0;
+        for (const auto& Item : Slots) Used += !Item.IsEmpty();
+        return FText::Format(ICStorageLayout::Text(TEXT("BagFraction")), Used, Slots.Num());
+    };
+    ICStorageLayout::Caption(this, TEXT("TXT_ChestCapacity"), Capacity(Chest->Slots));
+    ICStorageLayout::Caption(this, TEXT("TXT_BagCapacity"), Capacity(Snapshot.Bag.Slots));
+    const auto* WashArt = Cast<UImage>(GetWidgetFromName(TEXT("IMG_StorageSelectedPaint")));
+    auto* Wash = WashArt ? Cast<UTexture2D>(WashArt->GetBrush().GetResourceObject()) : nullptr;
     for(int32 Side=0;Side<2;++Side)
     {
-        auto* Grid=CastChecked<UUniformGridPanel>(GetWidgetFromName(Side==0?TEXT("ChestGrid"):TEXT("StorageBagGrid")));const auto& Slots=Side==0?Chest->Slots:Snapshot.Bag.Slots;
+        const bool bChest = Side == 0;
+        auto* Grid=CastChecked<UUniformGridPanel>(GetWidgetFromName(bChest?TEXT("ChestGrid"):TEXT("StorageBagGrid")));const auto& Slots=bChest?Chest->Slots:Snapshot.Bag.Slots;
         if(Grid->GetChildrenCount()!=Slots.Num())
         {
-            Grid->ClearChildren();for(int32 Index=0;Index<Slots.Num();++Index){auto* Cell=WidgetTree->ConstructWidget<UICInventorySlotWidget>(ICStorageLayout::WidgetClass(TEXT("WBP_IC_InventorySlot"),UICInventorySlotWidget::StaticClass()));Cell->OnPicked.AddUniqueDynamic(this,&ThisClass::CellPicked);Grid->AddChildToUniformGrid(Cell,Index/8,Index%8);}
+            auto* CellClass = ICStorageLayout::WidgetClass(TEXT("WBP_IC_InventorySlot"));
+            if (!CellClass) return;
+            Grid->ClearChildren();
+            for (int32 Index = 0; Index < Slots.Num(); ++Index)
+            {
+                auto* Cell = WidgetTree->ConstructWidget<UICInventorySlotWidget>(CellClass);
+                if (bWatercolor) ICStorageLayout::PrepareCell(*Cell);
+                Cell->OnPicked.AddUniqueDynamic(this, &ThisClass::CellPicked);
+                auto* CellSlot = Grid->AddChildToUniformGrid(Cell, Index/8, Index%8);
+                CellSlot->SetHorizontalAlignment(HAlign_Fill);
+                CellSlot->SetVerticalAlignment(VAlign_Fill);
+            }
         }
         for(int32 Index=0;Index<Slots.Num();++Index)
         {
             const auto& Item=Slots[Index];const auto* Definition=Inventory->Find(Item.ItemID);
-            auto* Cell=CastChecked<UICInventorySlotWidget>(Grid->GetChildAt(Index));Cell->Present(Side*1000+Index,Definition?Definition->GetLabel():FText::GetEmpty(),Definition?Definition->Icon.LoadSynchronous():nullptr,Item.Count,bStorageSide==(Side==0)&&Selected==Index);
+            auto* Cell = CastChecked<UICInventorySlotWidget>(Grid->GetChildAt(Index));
+            const bool bSelected = bStorageSide == bChest && Selected == Index;
+            auto* Icon = Definition ? Definition->Icon.LoadSynchronous() : nullptr;
+            Cell->Present(Side*1000+Index,Definition?Definition->GetLabel():FText::GetEmpty(),Icon,Item.Count,bSelected);
+            if (bWatercolor)
+            {
+                ICStorageLayout::SizeCellIcon(*Cell, Icon);
+                ICStorageLayout::StyleCell(*Cell, bChest, !Item.IsEmpty(), bSelected, Wash);
+            }
         }
+    }
+    if (auto* Action = Cast<UButton>(GetWidgetFromName(TEXT("BTN_OpenStorageQuantity"))))
+    {
+        const auto& Slots = bStorageSide ? Chest->Slots : Snapshot.Bag.Slots;
+        const auto* Item = Slots.IsValidIndex(Selected) && !Slots[Selected].IsEmpty() ? &Slots[Selected] : nullptr;
+        const auto* Definition = Item ? Inventory->Find(Item->ItemID) : nullptr;
+        Action->SetIsEnabled(Definition != nullptr);
+        ICStorageLayout::SetIcon(*this, TEXT("IMG_SelectedStorageItem"), Definition ? Definition->Icon.LoadSynchronous() : nullptr);
+        ICStorageLayout::Caption(this, TEXT("TXT_SelectedStorageItem"), Definition ? Definition->GetLabel() : ICStorageLayout::Text(TEXT("BagPickItem")));
+        FText Source;
+        if (Definition)
+        {
+            const FText Stock = FText::Format(ICStorageLayout::Text(bStorageSide ? TEXT("StorageFromChest") : TEXT("StorageFromBag")), Item->Count);
+            const FText Category = ICStorageLayout::ItemKind(*Definition);
+            Source = Category.IsEmpty() ? Stock : FText::Format(ICStorageLayout::Text(TEXT("StorageItemSource")), Category, Stock);
+        }
+        ICStorageLayout::Caption(this, TEXT("TXT_SelectedStorageSource"), Source);
+        ICStorageLayout::Caption(this, TEXT("BTN_OpenStorageQuantity_Text"), ICStorageLayout::Text(bStorageSide ? TEXT("StorageWithdrawArrow") : TEXT("StorageDepositArrow")));
     }
     if(bPopupOpen){const auto Item=CurrentItem();if(Item.IsEmpty()||Item.InstanceID!=DetailInstance)CloseItem();else RefreshPopup();}
 }
@@ -203,7 +545,7 @@ void UICStorageWidget::RefreshPopup()
         {double Attack=0;for(const auto& M:Gear->BaseModifiers)if(M.Stat==EICStat::PhysicalAttack||M.Stat==EICStat::MagicAttack)Attack+=M.Flat;Description=FText::Format(NSLOCTEXT("ICStorage","EquipmentInfo","{0}\n기본 공격력 {1} · 강화 +{2}"),Description,FText::AsNumber(Attack),FText::AsNumber(Item.Upgrade));}
     }
     if(MaximumQuantity==0&&PopupNotice.IsEmpty())PopupNotice=NSLOCTEXT("ICStorage","ReservedItem","잠금·제작 예약된 아이템은 이동할 수 없습니다.");
-    CastChecked<UICStorageTransferPopup>(GetWidgetFromName(TEXT("TransferPopup")))->Present(Definition->GetLabel(),Description,Quantity,MaximumQuantity,!bDetailFromStorage,PopupNotice);
+    CastChecked<UICStorageTransferPopup>(GetWidgetFromName(TEXT("TransferPopup")))->Present(*Definition,Item.Count,Quantity,MaximumQuantity,!bDetailFromStorage,Description,PopupNotice);
 }
 void UICStorageWidget::CloseItem(){bPopupOpen=false;DetailInstance.Invalidate();DetailSlot=INDEX_NONE;GetWidgetFromName(TEXT("TransferPopup"))->SetVisibility(ESlateVisibility::Collapsed);SetKeyboardFocus();}
 void UICStorageWidget::AdjustQuantity(int32 Delta){if(!bPopupOpen||bSubmitting)return;Quantity=FMath::Clamp<int64>(int64(Quantity)+Delta,1,FMath::Max(1,MaximumQuantity));PopupNotice=FText::GetEmpty();RefreshPopup();}
@@ -215,7 +557,20 @@ bool UICStorageWidget::TransferSelected()
     if(Success){CloseItem();ICStorageLayout::Caption(this,TEXT("TXT_StorageNotice"),NSLOCTEXT("ICStorage","Moved","선택한 수량을 이동했습니다."));}
     RefreshStorage();if(!Success)RefreshPopup();SetKeyboardFocus();return Success;
 }
-void UICStorageWidget::CellPicked(int32 Cell){OpenItem(Cell<1000,Cell%1000);}
+void UICStorageWidget::CellPicked(int32 Cell)
+{
+    if (!bOpen || bSubmitting || bPopupOpen) return;
+    if (!GetWidgetFromName(TEXT("BTN_OpenStorageQuantity")))
+    {
+        OpenItem(Cell < 1000, Cell % 1000);
+        return;
+    }
+    bStorageSide = Cell < 1000;
+    Selected = Cell % 1000;
+    ICStorageLayout::Caption(this, TEXT("TXT_StorageNotice"), FText::GetEmpty());
+    RefreshStorage();
+    SetKeyboardFocus();
+}
 FReply UICStorageWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event)
 {
     const auto Key=Event.GetKey();if(bPopupOpen){if(CastChecked<UICStorageTransferPopup>(GetWidgetFromName(TEXT("TransferPopup")))->HandleKey(Key,Event.IsRepeat()))return FReply::Handled();return FReply::Handled();}

@@ -45,6 +45,8 @@ public:
     bool IsHitStaggered() const;
     UFUNCTION(BlueprintPure,Category="IC|UI") virtual bool ShouldShowHealthBar() const;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="IC|UI") TObjectPtr<class UWidgetComponent> HealthBar;
+protected:
+    void InitializeOverheadHealthBar();
 private:
     FICMonsterRow Definition;
     FICSpawnSlotDefinition SlotDefinition;

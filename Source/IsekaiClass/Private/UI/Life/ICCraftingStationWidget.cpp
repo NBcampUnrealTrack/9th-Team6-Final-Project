@@ -4,6 +4,9 @@
 #include "UI/Framework/ICText.h"
 #include "Components/Border.h"
 #include "UI/Framework/ICWidgetTemplates.h"
+#include "UI/Framework/ICUITheme.h"
+#include "UI/Gameplay/ICGameplayLayout.h"
+#include "Life/Production/ICBuiltInTools.h"
 #include "Settings/ICGameUserSettings.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
@@ -27,7 +30,8 @@
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Blueprint/WidgetTree.h"
-#include "Components/Border.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/ButtonSlot.h"
 #include "Components/ComboBoxString.h"
 #include "Components/Overlay.h"
@@ -40,6 +44,7 @@
 #include "Components/WidgetSwitcher.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "InputCoreTypes.h"
 #include "Engine/Texture2D.h"
 
@@ -47,26 +52,52 @@ namespace ICCraftingLayout
 {
 UTextBlock* Caption(UWidgetTree* T,FName Name,const FText& Text,int32 Size=22)
 {
-    auto* C=T->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),Name);C->SetText(Text);C->SetFont(ICFrontendLayout::Font(Size));
-    C->SetColorAndOpacity(FLinearColor(.09f,.13f,.29f));C->SetAutoWrapText(true);return C;
+    auto* C=T->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),Name);C->SetText(Text);C->SetFont(ICFrontendLayout::StoryFont(Size,Size>=23));
+    C->SetColorAndOpacity(FLinearColor(.058f,.036f,.118f));C->SetAutoWrapText(true);return C;
 }
 void Add(UVerticalBox* Box,UWidget* Child,float Bottom=16)
 {auto* S=Box->AddChildToVerticalBox(Child);S->SetPadding(FMargin(0,0,0,Bottom));}
-UButton* ActionButton(UWidgetTree* T,FName Name,const FText& Text,FName LabelName=NAME_None)
+UButton* ActionButton(UWidgetTree* T,FName Name,const FText& Text,FName LabelName=NAME_None,bool bPrimary=false)
 {
-    auto* B=T->ConstructWidget<UButton>(UButton::StaticClass(),Name);auto* C=Caption(T,LabelName,Text);C->SetAutoWrapText(false);
-    auto* Slot=Cast<UButtonSlot>(B->SetContent(C));Slot->SetPadding(FMargin(14,8));
-    if(auto* Texture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorButton.T_IC_WatercolorButton")))
-    {
-        FSlateBrush Brush;Brush.SetResourceObject(Texture);Brush.DrawAs=ESlateBrushDrawType::Image;
-        auto Style=B->GetStyle();Style.Normal=Brush;Style.Hovered=Brush;Style.Pressed=Brush;Style.Disabled=Brush;
-        Style.Hovered.TintColor=FLinearColor(1.f,.91f,.75f);Style.Pressed.TintColor=FLinearColor(.81f,.78f,.94f);
-        Style.Disabled.TintColor=FLinearColor(.72f,.72f,.72f,.7f);B->SetStyle(Style);
-    }
-    B->SetBackgroundColor(FLinearColor::White);return B;
+    auto* B=T->ConstructWidget<UButton>(UButton::StaticClass(),Name);
+    auto* C=Caption(T,LabelName,Text,bPrimary?24:19);C->SetAutoWrapText(false);
+    C->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+    auto* Slot=CastChecked<UButtonSlot>(B->SetContent(C));
+    Slot->SetPadding(bPrimary?FMargin(18,9):FMargin(14,6));
+    Slot->SetHorizontalAlignment(LabelName.IsNone()?HAlign_Center:HAlign_Fill);
+    ICUITheme::PaintWashButton(*B,bPrimary);
+    return B;
+}
+UBorder* PaperPanel(UWidgetTree* T,FName Name,FLinearColor Color)
+{
+    auto* Panel=T->ConstructWidget<UBorder>(UBorder::StaticClass(),Name);
+    Panel->SetBrush(FSlateRoundedBoxBrush(Color,16.f,FLinearColor(.30f,.21f,.45f,.22f),1.f));
+    Panel->SetPadding(FMargin(20,16));
+    return Panel;
+}
+UBorder* TimeWash(UWidgetTree* T,FName Name,UWidget* Child)
+{
+    auto* Wash=T->ConstructWidget<UBorder>(UBorder::StaticClass(),Name);
+    Wash->SetBrush(ICUITheme::WatercolorWash(true));
+    Wash->SetBrushColor(FLinearColor(.92f,.84f,1.f,.88f));
+    Wash->SetPadding(FMargin(18,10));
+    Wash->SetContent(Child);
+    return Wash;
+}
+FText WorkDuration(double Seconds)
+{
+    const int64 WholeSeconds=FMath::CeilToInt64(FMath::Max(0.,Seconds));
+    return WholeSeconds>=60 ? ICText::FormatText(TEXT("CraftWorkMinutesSeconds"),WholeSeconds/60,WholeSeconds%60)
+        : ICText::FormatText(TEXT("CraftWorkSeconds"),WholeSeconds);
 }
 void Text(UUserWidget* UI,FName Name,const FText& Value)
-{if(auto* W=Cast<UTextBlock>(UI->GetWidgetFromName(Name)))W->SetText(Value);}
+{
+    if(auto* W=Cast<UTextBlock>(UI->GetWidgetFromName(Name)))
+    {
+        W->SetText(Value);
+        if (Name==TEXT("TXT_Error")) W->SetVisibility(Value.IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::HitTestInvisible);
+    }
+}
 FText ItemName(AICPlayerController* PC,FName ID)
 {const auto* D=PC&&PC->GetInventory()?PC->GetInventory()->Find(ID):nullptr;return D&&!D->DisplayName.IsEmpty()?D->DisplayName:FText::FromName(ID);}
 
@@ -166,55 +197,74 @@ void UICCraftingStationWidget::BuildLayout(UWidgetTree* T,FName Processing)
     auto* Scale=T->ConstructWidget<UScaleBox>();Scale->SetStretch(EStretch::ScaleToFit);Scale->SetStretchDirection(EStretchDirection::DownOnly);
     auto* Slot=Root->AddChildToOverlay(Scale);Slot->SetHorizontalAlignment(HAlign_Center);Slot->SetVerticalAlignment(VAlign_Center);Slot->SetPadding(FMargin(20));
     auto* Size=T->ConstructWidget<USizeBox>();Size->SetWidthOverride(1400);Size->SetHeightOverride(790);Scale->SetContent(Size);
-    auto* Card=T->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("WatercolorStationPanel"));Card->SetPadding(FMargin(92,94,92,68));
+    auto* CardLayers=T->ConstructWidget<UOverlay>();Size->SetContent(CardLayers);
+    auto* Card=T->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("WatercolorStationPanel"));Card->SetPadding(FMargin(105,91,105,88));
     const TCHAR* Image=Processing==TEXT("CookingStation")?TEXT("Kitchen"):Processing==TEXT("SmokeStation")?TEXT("Smoke"):
         Processing==TEXT("FermentStation")?TEXT("Ferment"):Processing==TEXT("DryStation")?TEXT("Dry"):TEXT("Craft");
     const FString TexturePath=FString::Printf(TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/Stations/T_IC_Station_%s.T_IC_Station_%s"),Image,Image);
     if(auto* Texture=LoadObject<UTexture2D>(nullptr,*TexturePath)){FSlateBrush Brush;Brush.SetResourceObject(Texture);Brush.DrawAs=ESlateBrushDrawType::Image;Card->SetBrush(Brush);}
-    Card->SetBrushColor(FLinearColor::White);Size->SetContent(Card);
+    Card->SetBrushColor(FLinearColor::White);
+    auto* CardSlot=CardLayers->AddChildToOverlay(Card);CardSlot->SetHorizontalAlignment(HAlign_Fill);CardSlot->SetVerticalAlignment(VAlign_Fill);
+    auto* CloseCanvas=T->ConstructWidget<UCanvasPanel>();CloseCanvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    auto* CloseLayer=CardLayers->AddChildToOverlay(CloseCanvas);CloseLayer->SetHorizontalAlignment(HAlign_Fill);CloseLayer->SetVerticalAlignment(VAlign_Fill);
+    auto* Close=ICGameplayLayout::AddMenuClose(*T,*CloseCanvas,TEXT("BTN_CloseStation"));
+    auto* CloseSlot=CastChecked<UCanvasPanelSlot>(Close->Slot);
+    CloseSlot->SetAnchors(FAnchors(1.f,0.f));CloseSlot->SetAlignment({1.,0.});
+    CloseSlot->SetPosition({-76.,65.});CloseSlot->SetSize({58.,58.});
     auto* Body=T->ConstructWidget<UVerticalBox>();Card->SetContent(Body);
     const auto* Title=ProcessingTitle(Processing);
-    Add(Body,Caption(T,TEXT("TXT_StationTitle"),Title?ICText::Get(Title):NSLOCTEXT("ICCraft","Recipes","만들 수 있는 레시피"),30));
-    if(Title)Add(Body,Caption(T,TEXT("TXT_SingleIngredient"),ICText::Get(TEXT("SystemOneIngredient")),16),12);
+    Add(Body,Caption(T,TEXT("TXT_StationTitle"),Title?ICText::Get(Title):NSLOCTEXT("ICCraft","Recipes","만들 수 있는 레시피"),35),16);
+    if(Title)Add(Body,Caption(T,TEXT("TXT_SingleIngredient"),ICText::Get(TEXT("SystemOneIngredient")),16),10);
     auto* Columns=T->ConstructWidget<UHorizontalBox>();Body->AddChildToVerticalBox(Columns)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    auto* ListPanel=T->ConstructWidget<UBorder>();ListPanel->SetPadding(FMargin(18));ListPanel->SetBrushColor(FLinearColor(.94f,.92f,.96f,.68f));
-    auto* ListSlot=Columns->AddChildToHorizontalBox(ListPanel);ListSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));ListSlot->SetPadding(FMargin(0,0,12,0));
+    auto* ListPanel=PaperPanel(T,TEXT("StationRecipePaper"),FLinearColor(.96f,.93f,1.f,.84f));
+    auto* ListSlot=Columns->AddChildToHorizontalBox(ListPanel);ListSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));ListSlot->SetPadding(FMargin(0,0,16,0));
     auto* List=T->ConstructWidget<UVerticalBox>();ListPanel->SetContent(List);
     auto* Regions=T->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass(),TEXT("RecipeRegion"));
+    auto RegionStyle=Regions->GetWidgetStyle();RegionStyle.ComboButtonStyle.SetButtonStyle(ICUITheme::WashButtonStyle(false));
+    RegionStyle.ComboButtonStyle.MenuBorderBrush=FSlateRoundedBoxBrush(FLinearColor(.97f,.95f,1.f),10.f);
+    Regions->SetWidgetStyle(RegionStyle);
     Add(List,Regions,12);
-    auto* Scroll=T->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("RecipeScroll"));Scroll->SetAlwaysShowScrollbar(true);
+    auto* Scroll=T->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("RecipeScroll"));
     auto* ScrollSlot=List->AddChildToVerticalBox(Scroll);ScrollSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     Add(List,Caption(T,TEXT("TXT_Empty"),FText::GetEmpty(),18),8);
     Add(List,ActionButton(T,TEXT("BTN_Experiment"),Title?ICText::Get(TEXT("SystemSelectIngredient")):NSLOCTEXT("ICCraft","Experiment","재료 실험")),8);
     Add(List,Caption(T,NAME_None,NSLOCTEXT("ICCraft","Keys","W / S · ↑ / ↓ 선택     Enter 상세 보기     Esc 닫기"),16),0);
-    auto* DetailsPanel=T->ConstructWidget<UBorder>();DetailsPanel->SetPadding(FMargin(18));DetailsPanel->SetBrushColor(FLinearColor(.97f,.94f,.94f,.72f));
-    auto* DetailsSlot=Columns->AddChildToHorizontalBox(DetailsPanel);DetailsSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));DetailsSlot->SetPadding(FMargin(12,0,0,0));
+    auto* DetailsPanel=PaperPanel(T,TEXT("StationDetailPaper"),FLinearColor(1.f,.98f,.95f,.90f));
+    auto* DetailsSlot=Columns->AddChildToHorizontalBox(DetailsPanel);auto DetailsSize=FSlateChildSize(ESlateSizeRule::Fill);
+    DetailsSize.Value=1.45f;DetailsSlot->SetSize(DetailsSize);
     auto* Pages=T->ConstructWidget<UWidgetSwitcher>(UWidgetSwitcher::StaticClass(),TEXT("StationPages"));DetailsPanel->SetContent(Pages);
     auto* EmptyPage=T->ConstructWidget<UVerticalBox>();Pages->AddChild(EmptyPage);
-    Add(EmptyPage,Caption(T,NAME_None,NSLOCTEXT("ICCraft","Recipes","만들 수 있는 레시피"),26));
-    Add(EmptyPage,Caption(T,NAME_None,NSLOCTEXT("ICCraft","Keys","W / S · ↑ / ↓ 선택     Enter 상세 보기     Esc 닫기"),18));
+    Add(EmptyPage,Caption(T,NAME_None,ICText::Get(TEXT("CraftChooseRecipe")),21));
     auto* Detail=T->ConstructWidget<UVerticalBox>();Pages->AddChild(Detail);
     auto* DetailScroll=T->ConstructWidget<UScrollBox>();auto* DS=Detail->AddChildToVerticalBox(DetailScroll);DS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     auto* Content=T->ConstructWidget<UVerticalBox>();DetailScroll->AddChild(Content);
-    Add(Content,Caption(T,TEXT("TXT_RecipeName"),FText::GetEmpty(),27));
-    Add(Content,Caption(T,TEXT("TXT_RecipeInfo"),FText::GetEmpty(),19));
+    Add(Content,Caption(T,TEXT("TXT_RecipeName"),FText::GetEmpty(),28),10);
+    auto* Cost=Caption(T,TEXT("TXT_RecipeWorkCost"),FText::GetEmpty(),21);Cost->SetJustification(ETextJustify::Center);
+    Add(Content,TimeWash(T,TEXT("StationRecipeTimeWash"),Cost),12);
+    Add(Content,Caption(T,TEXT("TXT_RecipeInfo"),FText::GetEmpty(),18),10);
     Add(Content,Caption(T,TEXT("TXT_Ingredients"),FText::GetEmpty(),21));
     Add(Content,Caption(T,TEXT("TXT_Requirements"),FText::GetEmpty(),18));
-    Add(Detail,ActionButton(T,TEXT("BTN_Make"),NSLOCTEXT("ICCraft","Make","만들기")),10);
-    Add(Detail,ActionButton(T,TEXT("BTN_Back"),NSLOCTEXT("ICCraft","Cancel","취소 · 목록으로")),0);
+    Add(Detail,ActionButton(T,TEXT("BTN_Make"),ICText::Get(TEXT("Production_Started")),NAME_None,true),6);
+    Add(Detail,ActionButton(T,TEXT("BTN_Back"),NSLOCTEXT("ICCraft","QueueBack","제작 목록으로")),0);
     auto* Progress=T->ConstructWidget<UVerticalBox>();Pages->AddChild(Progress);
-    Add(Progress,Caption(T,TEXT("TXT_WorkName"),FText::GetEmpty(),27),30);
-    auto* Bar=T->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(),TEXT("BAR_Work"));Bar->SetFillColorAndOpacity(FLinearColor(.55f,.59f,.89f));
-    auto* BarSize=T->ConstructWidget<USizeBox>();BarSize->SetHeightOverride(30);BarSize->SetContent(Bar);Add(Progress,BarSize,20);
-    Add(Progress,Caption(T,TEXT("TXT_WorkTime"),FText::GetEmpty(),23));
+    Add(Progress,Caption(T,TEXT("TXT_WorkName"),FText::GetEmpty(),30),24);
+    auto* WorkTime=Caption(T,TEXT("TXT_WorkTime"),FText::GetEmpty(),30);WorkTime->SetJustification(ETextJustify::Center);
+    Add(Progress,TimeWash(T,TEXT("StationProgressWash"),WorkTime),15);
+    auto* Bar=T->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(),TEXT("BAR_Work"));
+    auto BarStyle=Bar->GetWidgetStyle();BarStyle.BackgroundImage=ICUITheme::WatercolorWash();BarStyle.FillImage=ICUITheme::WatercolorWash(true);
+    BarStyle.BackgroundImage.TintColor=FLinearColor(.77f,.72f,.86f);Bar->SetWidgetStyle(BarStyle);
+    Bar->SetFillColorAndOpacity(FLinearColor(.56f,.41f,.88f));Bar->SetBorderPadding(FVector2D::ZeroVector);
+    auto* BarSize=T->ConstructWidget<USizeBox>();BarSize->SetHeightOverride(22);BarSize->SetContent(Bar);Add(Progress,BarSize,10);
+    auto* WorkStatus=Caption(T,TEXT("TXT_WorkStatus"),FText::GetEmpty(),18);WorkStatus->SetJustification(ETextJustify::Center);
+    Add(Progress,WorkStatus,16);
     Add(Progress,Caption(T,NAME_None,NSLOCTEXT("ICCraft","Continue","창을 닫아도 제작은 계속됩니다."),17));
-    Add(Progress,ActionButton(T,TEXT("BTN_Collect"),ICText::Get(TEXT("SystemReceiveResults"))));
+    Add(Progress,ActionButton(T,TEXT("BTN_Collect"),ICText::Get(TEXT("SystemReceiveResults")),NAME_None,true));
     Add(Progress,ActionButton(T,TEXT("BTN_ProgressBack"),NSLOCTEXT("ICCraft","QueueBack","제작 목록으로")));
     auto* Experiment=T->ConstructWidget<UVerticalBox>();Pages->AddChild(Experiment);
     Add(Experiment,Caption(T,TEXT("TXT_ExperimentIngredients"),FText::GetEmpty(),18),8);
     auto* Supplies=T->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("ExperimentScroll"));
     Experiment->AddChildToVerticalBox(Supplies)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    Add(Experiment,ActionButton(T,TEXT("BTN_SubmitExperiment"),NSLOCTEXT("ICCraft","ExperimentSubmit","조합 시도")),6);
+    Add(Experiment,ActionButton(T,TEXT("BTN_SubmitExperiment"),NSLOCTEXT("ICCraft","ExperimentSubmit","조합 시도"),NAME_None,true),6);
     Add(Experiment,ActionButton(T,TEXT("BTN_ClearExperiment"),NSLOCTEXT("ICCraft","ExperimentClear","재료 비우기")),6);
     Add(Experiment,ActionButton(T,TEXT("BTN_ExperimentBack"),NSLOCTEXT("ICCraft","QueueBack","제작 목록으로")),6);
     Pages->AddChild(T->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("EnhancementHost")));
@@ -223,8 +273,8 @@ void UICCraftingStationWidget::BuildLayout(UWidgetTree* T,FName Processing)
     auto* ReceiptScroll=T->ConstructWidget<UScrollBox>();Receipt->AddChildToVerticalBox(ReceiptScroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     ReceiptScroll->AddChild(Caption(T,TEXT("TXT_Receipt"),FText::GetEmpty(),19));
     Add(Receipt,ActionButton(T,TEXT("BTN_ReceiptBack"),NSLOCTEXT("ICCraft","QueueBack","제작 목록으로")),0);
-    Add(Body,Caption(T,TEXT("TXT_Error"),FText::GetEmpty(),18),8);
-    Add(Body,ActionButton(T,TEXT("BTN_CloseStation"),NSLOCTEXT("ICCraft","Close","닫기")),0);
+    auto* Error=Caption(T,TEXT("TXT_Error"),FText::GetEmpty(),18);Error->SetColorAndOpacity(FLinearColor(.31f,.066f,.14f));
+    Add(Body,Error,0);
 }
 void UICCraftingStationWidget::NativeConstruct()
 {
@@ -364,8 +414,7 @@ void UICCraftingStationWidget::ShowRecipeList()
 {
     const auto* Processing=Workstation?ICCraftingLayout::ProcessingTitle(Workstation->StationType):nullptr;
     ICCraftingLayout::Text(this,TEXT("TXT_StationTitle"),Processing?ICText::Get(Processing):
-        Workstation&&Workstation->RecipeType==EPlayerRecipeType::Cook?NSLOCTEXT("ICCraft","CookingRecipes","주방 · 요리 레시피"):
-        NSLOCTEXT("ICCraft","CraftRecipes","제작대 · 만들 수 있는 레시피"));
+        Workstation?Workstation->GetInteractionText():NSLOCTEXT("ICCraft","Workbench","제작대"));
     ActiveJob.Invalidate();
     if(Workstation&&Workstation->StationType==TEXT("ENHANCE"))
     {
@@ -477,11 +526,14 @@ void UICCraftingStationWidget::RefreshDetails()
         if(const auto* Table=FICHouseStyleRow::GetTable())
             if(const auto* Part=Table->FindRow<FICHouseStyleRow>(R->HousingVariant,TEXT("Construction result"),false))
                 Output=FText::Format(NSLOCTEXT("ICCraft","ResultLine","{0} × {1}  "),Part->DisplayName,FText::AsNumber(R->HousingCount)).ToString();
-    Info=FText::Format(NSLOCTEXT("ICCraft","Info","{0}\n결과: {1}\n제작 시간 {2}초 · SP {3}"),Info,FText::FromString(Output),FText::AsNumber(R->WorkDurationPlaySeconds),FText::AsNumber(R->SPCost));
+    Info=ICText::FormatText(TEXT("CraftRecipeResult"),Info,FText::FromString(Output.TrimEnd()));
+    double CostSP,Duration;
+    GetGameInstance()->GetSubsystem<UICProductionSubsystem>()->PreviewRecipeWork(*R,CostSP,Duration);
+    Text(this,TEXT("TXT_RecipeWorkCost"),ICText::FormatText(TEXT("CraftEstimatedWork"),WorkDuration(Duration),FText::AsNumber(CostSP)));
     if(!WeaponPreviews.IsEmpty())
         Info=FText::Format(NSLOCTEXT("ICCraft","RecipeAndWeaponBonuses","{0}\n\n{1}\n장비 고정 수치 기준"),Info,FText::Join(FText::FromString(TEXT("\n")),WeaponPreviews));
     Text(this,TEXT("TXT_RecipeInfo"),Info);
-    FString Materials=TEXT("필요 재료\n");bool Ready=true;
+    FString Materials=ICText::Get(TEXT("CraftMaterialsHeading")).ToString()+TEXT("\n");bool Ready=true;
     if(R->RequiredMainStatValue>0){const int32 Have=PC->GetPlayerSnapshot().MainStats.Get(R->RequiredMainStat);Ready&=Have>=R->RequiredMainStatValue;Materials+=FText::Format(NSLOCTEXT("ICCraft","StatRequirement","요구 능력치 {0}  {1} / {2}\n"),FText::FromString(StaticEnum<EICMainStat>()->GetNameStringByValue(int64(R->RequiredMainStat))),FText::AsNumber(Have),FText::AsNumber(R->RequiredMainStatValue)).ToString();}
     for(const auto& I:R->Ingredients){const int32 Have=PC->GetInventory()->CountItem(I.ItemID);Ready&=Have>=I.Count;Materials+=FText::Format(NSLOCTEXT("ICCraft","MaterialLine","{0}  {1} / {2}\n"),ItemName(PC,I.ItemID),FText::AsNumber(Have),FText::AsNumber(I.Count)).ToString();}
     for(const auto& Group:R->IngredientGroups)
@@ -489,12 +541,12 @@ void UICCraftingStationWidget::RefreshDetails()
         int32 Have=0;for(FName ID:Group.ItemIDs)Have+=PC->GetInventory()->CountItem(ID);
         Ready&=Have>=Group.Count;Materials+=FText::Format(NSLOCTEXT("ICCraft","GroupLine","{0} (종류 혼합 가능)  {1} / {2}\n"),Group.DisplayName,FText::AsNumber(Have),FText::AsNumber(Group.Count)).ToString();
     }
-    for(const auto& I:R->Tools){const int32 Have=PC->GetInventory()->CountItem(I.ItemID);Ready&=Have>=I.Count;Materials+=FText::Format(NSLOCTEXT("ICCraft","ToolLine","도구: {0}  {1} / {2}\n"),ItemName(PC,I.ItemID),FText::AsNumber(Have),FText::AsNumber(I.Count)).ToString();}
-    Text(this,TEXT("TXT_Ingredients"),FText::FromString(Materials));
-    const bool bHasSP=PC->GetPlayerSnapshot().SP>=R->SPCost;
+    for(const auto& I:R->Tools){const int32 Have=ICBuiltInTools::IsTool(I.ItemID)?I.Count:PC->GetInventory()->CountItem(I.ItemID);Ready&=Have>=I.Count;Materials+=FText::Format(NSLOCTEXT("ICCraft","ToolLine","도구: {0}  {1} / {2}\n"),ItemName(PC,I.ItemID),FText::AsNumber(Have),FText::AsNumber(I.Count)).ToString();}
+    Text(this,TEXT("TXT_Ingredients"),FText::FromString(Materials.TrimEnd()));
+    const bool bHasSP=PC->GetPlayerSnapshot().SP>=CostSP;
     Text(this,TEXT("TXT_Requirements"),!Ready?NSLOCTEXT("ICCraft","Missing","재료, 도구 또는 SP가 부족합니다."):
         bHasSP?FText::GetEmpty():ICText::Get(TEXT("AtlasLifeNeedSP")));
-    if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Make"))))B->SetIsEnabled(Ready);
+    if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Make"))))B->SetIsEnabled(Ready&&bHasSP);
 }
 void UICCraftingStationWidget::MakeRecipe()
 {
@@ -554,9 +606,15 @@ void UICCraftingStationWidget::RefreshProgress()
     if(Job->Status==EICProductionJobStatus::Completed||Job->Status==EICProductionJobStatus::Cancelled){CloseStation();return;}
     const auto* R=PC->GetCrafting()->Find(Job->RecipeID);Text(this,TEXT("TXT_WorkName"),Job->bEnhancementJob?ICText::Get(TEXT("AtlasEnhanceWork")):R?R->DisplayName:FText::FromName(Job->RecipeID));
     const double Total=FMath::Max(.001,Job->CompletesAtPlaySecond-Job->StartedAtPlaySecond),Left=FMath::Max(0.,Job->CompletesAtPlaySecond-PC->GetTime()->GetClock().PlaySecond);
-    if(auto* Bar=Cast<UProgressBar>(GetWidgetFromName(TEXT("BAR_Work"))))Bar->SetPercent(FMath::Clamp(1.-Left/Total,0.,1.));
     const bool Pending=Job->Status==EICProductionJobStatus::Ready;
-    Text(this,TEXT("TXT_WorkTime"),Pending?NSLOCTEXT("ICCraft","Ready","완료 대기 · 가방 공간과 재료를 확인해 주세요."):FText::Format(NSLOCTEXT("ICCraft","Remaining","제작 중… {0} / {1}초"),FText::AsNumber(FMath::RoundToInt(Total-Left)),FText::AsNumber(Total)));
+    if(auto* Bar=Cast<UProgressBar>(GetWidgetFromName(TEXT("BAR_Work"))))
+    {
+        Bar->SetPercent(Pending?1.f:FMath::Clamp(1.-Left/Total,0.,1.));
+        Bar->SetFillColorAndOpacity(Pending?FLinearColor(.36f,.63f,.51f):FLinearColor(.56f,.41f,.88f));
+    }
+    Text(this,TEXT("TXT_WorkTime"),Pending?ICText::Get(TEXT("CraftReadyToCollect")):
+        ICText::FormatText(TEXT("CraftTimeRemaining"),WorkDuration(Left)));
+    Text(this,TEXT("TXT_WorkStatus"),Pending?FText::GetEmpty():ICText::Get(TEXT("CraftWorkInProgress")));
     if(auto* B=GetWidgetFromName(TEXT("BTN_Collect")))B->SetVisibility(Pending?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
 }
 void UICCraftingStationWidget::CloseStation()

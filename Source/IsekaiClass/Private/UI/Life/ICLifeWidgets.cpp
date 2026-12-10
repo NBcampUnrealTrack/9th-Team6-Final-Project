@@ -4,6 +4,7 @@
 #include "Settings/ICGameUserSettings.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
+#include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
@@ -27,6 +28,7 @@
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/Texture2D.h"
 #include "TimerManager.h"
 #include "HAL/PlatformTime.h"
 
@@ -55,36 +57,48 @@ void UICLifeChoiceButton::Configure(int32 Index,FText Caption)
 {
     Choice=Index;SetCaption(Caption);OnClicked.AddUniqueDynamic(this,&ThisClass::Choose);
 }
-bool UICSleepFadeWidget::BuildLayout(UWidgetTree* Tree)
-{auto* Black=Tree->ConstructWidget<UBorder>();Black->SetBrushColor(FLinearColor::Black);Tree->RootWidget=Black;return true;}
-void UICSleepFadeWidget::NativeOnInitialized(){Super::NativeOnInitialized();}
 
 void UICSleepSummaryWidget::BuildLayout(UWidgetTree* Tree)
 {
-    using namespace ICExpandedLifeUI;
     auto* Root = Tree->ConstructWidget<UOverlay>();
     Tree->RootWidget = Root;
-    auto* Card = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SleepSummaryCard"));
-    Card->SetPadding(FMargin(32, 15));
-    Card->SetBrushColor(FLinearColor(.026f, .04f, .062f, .96f));
-    auto* Placement = Root->AddChildToOverlay(Card);
+    Root->SetVisibility(ESlateVisibility::HitTestInvisible);
+    auto* Bounds = Tree->ConstructWidget<USizeBox>();
+    Bounds->SetMinDesiredWidth(390.f);
+    auto* Placement = Root->AddChildToOverlay(Bounds);
     Placement->SetHorizontalAlignment(HAlign_Center);
     Placement->SetVerticalAlignment(VAlign_Top);
-    Placement->SetPadding(FMargin(0, 56, 0, 0));
+    Placement->SetPadding(FMargin(0, 38, 0, 0));
+
+    auto* Card = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("SleepSummaryCard"));
+    Card->SetPadding(FMargin(44, 29, 40, 33));
+    Card->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr, TEXT(
+        "/Game/IsekaiClass/UI/Textures/Watercolor/Sleep/T_IC_SleepPaper.T_IC_SleepPaper")));
+    Bounds->SetContent(Card);
+    auto* Row = Tree->ConstructWidget<UHorizontalBox>();
+    Card->SetContent(Row);
+    auto* Moon = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("IMG_SleepSummaryMoon"));
+    Moon->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr, TEXT(
+        "/Game/IsekaiClass/UI/Textures/Watercolor/Sleep/T_IC_SleepMoon.T_IC_SleepMoon")));
+    auto* MoonSize = Tree->ConstructWidget<USizeBox>();
+    MoonSize->SetWidthOverride(54.f);
+    MoonSize->SetHeightOverride(54.f);
+    MoonSize->SetContent(Moon);
+    auto* MoonSlot = Row->AddChildToHorizontalBox(MoonSize);
+    MoonSlot->SetPadding(FMargin(0,0,18,0));
+    MoonSlot->SetVerticalAlignment(VAlign_Center);
     auto* Lines = Tree->ConstructWidget<UVerticalBox>();
-    Card->SetContent(Lines);
-    auto* Clock = LifeLabel(Tree, TEXT("TXT_SleepTimeRange"), FText::GetEmpty(), 30);
-    auto* Duration = LifeLabel(Tree, TEXT("TXT_SleepDuration"), FText::GetEmpty(), 16);
-    auto* Recovery = LifeLabel(Tree, TEXT("TXT_SleepRecovery"), FText::GetEmpty(), 18);
-    for (auto* Label : {Clock, Duration, Recovery})
+    Row->AddChildToHorizontalBox(Lines)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    auto AddLine = [&](FName Name, int32 Size, FColor Color, bool bBold, float Gap)
     {
-        Label->SetJustification(ETextJustify::Center);
-        Label->SetAutoWrapText(false);
-        LifeRow(Lines, Label, Label == Recovery ? 0 : 5);
-    }
-    Clock->SetFont(ICFrontendLayout::Font(30, true));
-    Duration->SetColorAndOpacity(FLinearColor(.74f, .82f, .90f));
-    Recovery->SetColorAndOpacity(FLinearColor(.56f, .89f, .74f));
+        auto* Label = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
+        Label->SetFont(ICFrontendLayout::StoryFont(Size, bBold));
+        Label->SetColorAndOpacity(FLinearColor::FromSRGBColor(Color));
+        ICExpandedLifeUI::LifeRow(Lines, Label, Gap);
+    };
+    AddLine(TEXT("TXT_SleepTimeRange"), 30, FColor(47,39,74), true, 5.f);
+    AddLine(TEXT("TXT_SleepDuration"), 17, FColor(88,69,119), false, 4.f);
+    AddLine(TEXT("TXT_SleepRecovery"), 18, FColor(51,83,71), true, 0.f);
 }
 
 void UICSleepSummaryWidget::NativeOnInitialized()
@@ -121,56 +135,6 @@ void UICSleepSummaryWidget::NativeTick(const FGeometry& Geometry, float DeltaSec
     if (DismissAt > 0 && FPlatformTime::Seconds() >= DismissAt) RemoveFromParent();
 }
 
-UICSleepChoiceWidget* UICSleepChoiceWidget::Open(AICPlayerController& Player, TFunction<void(int32)> Callback)
-{
-    using namespace ICExpandedLifeUI;
-    auto* Widget = CreateWidget<UICSleepChoiceWidget>(&Player, StaticClass());
-    auto* UI = Widget ? LifeUI(Widget) : nullptr;
-    if (!UI) return nullptr;
-    Widget->SetIsFocusable(true);
-    auto* Column = LifePanel(Widget->WidgetTree, 430, 336);
-    LifeRow(Column, LifeLabel(Widget->WidgetTree, NAME_None, ICText::Get(TEXT("Sleep_ChooseHours")), 26), 16);
-    for (const int32 Hours : {4, 6, 8, 0})
-    {
-        auto* Button = ICWidgetTemplates::Create<UICLifeChoiceButton>(Widget, TEXT("WBP_IC_LifeChoice"));
-        if (!Button) return nullptr;
-        Button->Configure(Hours * 60, Hours > 0 ? ICText::FormatText(TEXT("Sleep_Hours"), Hours) :
-            ICText::Get(TEXT("Save_Cancel")));
-        Button->OnChoice.AddUniqueDynamic(Widget, &ThisClass::Choose);
-        LifeRow(Column, Button, Hours > 0 ? 8 : 0);
-    }
-    if (!UI->OpenScreen(Widget, true, 180)) return nullptr;
-    Widget->OnFinished = MoveTemp(Callback);
-    return Widget;
-}
-
-void UICSleepChoiceWidget::Close()
-{
-    Choose(0);
-}
-
-void UICSleepChoiceWidget::Choose(int32 Minutes)
-{
-    auto Finished = MoveTemp(OnFinished);
-    if (auto* UI = ICExpandedLifeUI::LifeUI(this)) UI->CloseScreen(this);
-    if (Finished) Finished(Minutes);
-}
-
-void UICSleepChoiceWidget::NativeDestruct()
-{
-    if (auto Finished = MoveTemp(OnFinished)) Finished(0);
-    Super::NativeDestruct();
-}
-
-FReply UICSleepChoiceWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
-{
-    if (!Event.IsRepeat() && (Event.GetKey() == EKeys::Escape || UICGameUserSettings::IsGamepadBackKey(Event.GetKey())))
-    {
-        Close();
-        return FReply::Handled();
-    }
-    return Super::NativeOnPreviewKeyDown(Geometry, Event);
-}
 
 bool UICSeedPickerWidget::BuildLayout(UWidgetTree* Tree)
 {

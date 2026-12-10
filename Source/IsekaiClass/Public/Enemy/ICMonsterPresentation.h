@@ -17,4 +17,5 @@ namespace ICMonsterPresentation
     bool FitHeight(USkeletalMeshComponent* Mesh,double HeightCm);
     void SetFeetHeight(USkeletalMeshComponent* Mesh,double WorldZ);
     void ApplyMaterialOverrides(USkeletalMeshComponent& Mesh,const FICMonsterRow& Definition);
+    bool ConfigurePetMesh(USkeletalMeshComponent& Visual,const FICMonsterRow& Definition);
 }

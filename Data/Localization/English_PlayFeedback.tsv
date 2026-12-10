@@ -1,3 +1,13 @@
+자동저장 완료	Autosave complete
+레시피를 선택하면 재료와 작업 시간이 표시됩니다.	Select a recipe to see its materials and work time.
+{0}분 {1}초	{0} min {1} sec
+{0}초	{0} sec
+{0}\n결과물 · {1}	{0}\nOutput · {1}
+예상 작업 시간 {0} · SP {1}	Estimated work time {0} · SP {1}
+필요 재료	Required materials
+수령 가능	Ready to collect
+남은 시간 {0}	Time remaining {0}
+작업 중	In progress
 가축 수확 중 · 5초	Harvesting livestock · 5 seconds
 [H] 낚싯대 꺼내기 / 넣기 · [J] 찌 던지기 · 낚시	[H] Take out / put away rod · [J] Cast / fish
 상호작용: 낚싯대 꺼내기 → 다시 눌러 찌 던지기	Interact: take out rod → press again to cast

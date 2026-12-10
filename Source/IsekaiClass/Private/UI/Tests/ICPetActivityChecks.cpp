@@ -213,7 +213,25 @@ bool FICPetRosterMigrationCheck::RunTest(const FString&)
     }
     TestFalse(TEXT("Retired partial refund achievement cleared"),W.AchievementProgressJSON.Contains(TEXT("ACH_V3_BREED_35")));
     ICPetRosterMigration::Normalize(W,500);TestEqual(TEXT("Migration idempotent"),W.Codex.Individuals.Num(),1);
-    TestTrue(TEXT("Migrated state validates"),UICWorldStateSubsystem::ValidateState(W));return !HasAnyErrors();
+    TestTrue(TEXT("Migrated state validates"),UICWorldStateSubsystem::ValidateState(W));
+
+    auto& Codex = W.Codex;
+    Codex.PetRosterVersion = 2;
+    Codex.PetEssence.Add(25, 47);
+    Codex.UnlockedPets.Add(25);
+    FICPetIndividual Owned;
+    Owned.Monster = Owned.ColorSource = Owned.FaceSource = TEXT("MON_R04_001");
+    Owned.Name = TEXT("농사마을 펫");
+    Owned.Region = TEXT("R04");
+    Owned.bAtlasPermanent = true;
+    Codex.Individuals.Add(Codex.NextIndividualID++, Owned);
+    ICPetRosterMigration::Normalize(W, 500);
+    TestTrue(TEXT("A saved R04 individual restores discovery under its distinct species index"), Codex.UnlockedPets.Contains(29));
+    TestTrue(TEXT("The prior shared discovery remains under the original index"), Codex.UnlockedPets.Contains(25));
+    TestEqual(TEXT("Previous pooled essence remains available"), Codex.PetEssence.FindRef(25), 47);
+    TestFalse(TEXT("Migration never duplicates pooled essence"), Codex.PetEssence.Contains(29));
+    TestTrue(TEXT("Separated species still validate in an existing save"), UICWorldStateSubsystem::ValidateState(W));
+    return !HasAnyErrors();
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICPetRosterAssetsCheck,"IC.Pets.AssetsAndInteraction",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
@@ -266,6 +284,12 @@ bool FICPetRosterAssetsCheck::RunTest(const FString&)
     TestEqual(TEXT("Release asks confirmation first"),F.Pets->OwnedPets().Num(),10);
     CastChecked<UButton>(Manager->GetWidgetFromName(TEXT("PetConfirmRelease")))->OnClicked.Broadcast();
     TestEqual(TEXT("Release confirmation removes exactly one"),F.Pets->OwnedPets().Num(),9);
+    auto WithCompanion=F.State->ExportState();
+    FICCharacterState Companion;
+    Companion.CharacterId=TEXT("NPC_R01_002");Companion.Kind=EICCharacterKind::Recruitable;
+    Companion.Mode=EICCharacterMode::Companion;Companion.PartySlot=0;Companion.Affinity=300;
+    WithCompanion.Characters.Add(Companion.CharacterId,Companion);
+    TestTrue(TEXT("Restore the ranch selector's active companion"),F.State->RestoreState(WithCompanion));
     auto* Fence=F.World->SpawnActor<AICPetFence>(FVector(150,0,0),FRotator::ZeroRotator);
     const auto RanchID = AICPetFence::StarterRanchID();
     Fence->SetStarterRanchMesh(F.Pets->Rules(TEXT("R01"))->FenceMesh.LoadSynchronous());
@@ -274,11 +298,29 @@ bool FICPetRosterAssetsCheck::RunTest(const FString&)
     Screens.Reset(); UWidgetBlueprintLibrary::GetAllWidgetsOfClass(F.World,Screens,UICPetActivitiesWidget::StaticClass(),false);
     auto* Breeding = Screens.IsEmpty() ? nullptr : Cast<UICPetActivitiesWidget>(Screens.Last());
     if (!TestNotNull(TEXT("Ranch screen is attached"), Breeding)) return false;
+    const auto RanchSurface=Breeding->TakeWidget();
     const auto Caption = [Breeding](const TCHAR* Name){ return CastChecked<UTextBlock>(Breeding->GetWidgetFromName(Name))->GetText().ToString(); };
     const auto Click = [Breeding](const TCHAR* Name){ CastChecked<UButton>(Breeding->GetWidgetFromName(Name))->OnClicked.Broadcast(); };
-    TestEqual(TEXT("First screen is owned pets"), Caption(TEXT("PetHeading")), FString(TEXT("보유 펫 보기")));
+    TestTrue(TEXT("The compact first page uses only the ranch title"),Caption(TEXT("RanchTitle"))==TEXT("사육장")&&
+        !Breeding->GetWidgetFromName(TEXT("PetHeading"))->IsVisible());
+    const auto& BreedStyle=CastChecked<UButton>(Breeding->GetWidgetFromName(TEXT("PetCare")))->GetStyle();
+    const auto& ScoutStyle=CastChecked<UButton>(Breeding->GetWidgetFromName(TEXT("PetFarm")))->GetStyle();
+    TestTrue(TEXT("The two watercolor actions use distinct ribbons"),BreedStyle.Normal.GetResourceObject()&&
+        ScoutStyle.Normal.GetResourceObject()&&BreedStyle.Normal.GetResourceObject()!=ScoutStyle.Normal.GetResourceObject());
+    for (const auto* ActionStyle : {&BreedStyle,&ScoutStyle})
+        TestTrue(TEXT("The ribbon darkens on hover"),ActionStyle->Hovered.GetResourceObject()==ActionStyle->Normal.GetResourceObject()&&
+            ActionStyle->Hovered.TintColor.GetSpecifiedColor().GetLuminance()<ActionStyle->Normal.TintColor.GetSpecifiedColor().GetLuminance());
+    TestEqual(TEXT("The gift-style selector starts on the player"),Caption(TEXT("RanchMemberName")),F.Codex->CharacterName(UICWorldStateSubsystem::PlayerId()).ToString());
+    Click(TEXT("RanchNextMember"));
+    TestEqual(TEXT("The next arrow selects the player's companion"),Caption(TEXT("RanchMemberName")),F.Codex->CharacterName(Companion.CharacterId).ToString());
+    Click(TEXT("RanchEquip"));
+    TestTrue(TEXT("The selector equips the chosen pet to the selected companion"),F.Codex->GetEquippedPet(Companion.CharacterId)>=1000);
+    Click(TEXT("RanchUnequip"));
+    TestEqual(TEXT("Unequip clears the selected companion"),F.Codex->GetEquippedPet(Companion.CharacterId),INDEX_NONE);
+    Click(TEXT("RanchPreviousMember"));
+    TestEqual(TEXT("The previous arrow returns to the player"),Caption(TEXT("RanchMemberName")),F.Codex->CharacterName(UICWorldStateSubsystem::PlayerId()).ToString());
     Click(TEXT("PetFarm"));
-    TestEqual(TEXT("Scout action opens the existing tracking system"), Caption(TEXT("PetHeading")), FString(TEXT("드래곤 정찰")));
+    TestEqual(TEXT("Scout action opens the existing tracking system"), Caption(TEXT("PetHeading")), FString(TEXT("펫 정찰")));
     Click(TEXT("PetClose"));
     Click(TEXT("PetCare"));
     TestTrue(TEXT("Parent selectors visible"),Breeding->GetWidgetFromName(TEXT("PetSecond"))->GetVisibility()==ESlateVisibility::Visible);

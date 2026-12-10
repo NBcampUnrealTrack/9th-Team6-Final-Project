@@ -42,19 +42,32 @@ protected:
 private:
     double DismissAt = 0;
 };
-UCLASS()
-class UICSleepChoiceWidget : public UUserWidget
+UCLASS(Blueprintable)
+class ISEKAICLASS_API UICSleepChoiceWidget : public UUserWidget
 {
     GENERATED_BODY()
 public:
     static UICSleepChoiceWidget* Open(AICPlayerController& Player, TFunction<void(int32)> Callback);
+    static void BuildChoiceLayout(UWidgetTree& Tree);
+    static void BuildConfirmLayout(UWidgetTree& Tree);
     void Close();
+    UFUNCTION(BlueprintCallable, Category="Sleep") void Choose(int32 Minutes);
+    UFUNCTION(BlueprintCallable, Category="Sleep") void Confirm();
+    UFUNCTION(BlueprintCallable, Category="Sleep") void BackToChoices();
 protected:
+    virtual void NativeOnInitialized() override;
     virtual void NativeDestruct() override;
     virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event) override;
 private:
     TFunction<void(int32)> OnFinished;
-    UFUNCTION() void Choose(int32 Minutes);
+    int32 SelectedMinutes = 0;
+    void RefreshTimes();
+    void SetConfirmationVisible(bool bConfirm);
+    void Finish(int32 Minutes);
+    UFUNCTION() void ChooseFourHours() { Choose(240); }
+    UFUNCTION() void ChooseSixHours() { Choose(360); }
+    UFUNCTION() void ChooseEightHours() { Choose(480); }
+    UFUNCTION() void CancelChoice() { Close(); }
 };
 UCLASS(Blueprintable)
 class ISEKAICLASS_API UICSeedPickerWidget : public UUserWidget

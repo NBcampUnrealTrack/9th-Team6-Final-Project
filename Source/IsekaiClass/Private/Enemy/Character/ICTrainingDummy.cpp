@@ -49,13 +49,7 @@ void AICTrainingDummy::BeginPlay()
     Current.MaxSP = 1;
     AbilitySystem->Restore(Current);
     AbilitySystem->SetOrdinaryStaggerImmunity(true);
-    if (auto* WidgetClass = LoadClass<UICMonsterHealthWidget>(nullptr,
-        TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_MonsterHealthBar.WBP_IC_MonsterHealthBar_C")))
-    {
-        HealthBar->SetWidgetClass(WidgetClass);
-        HealthBar->InitWidget();
-        if (auto* Widget = Cast<UICMonsterHealthWidget>(HealthBar->GetUserWidgetObject())) Widget->SetEnemy(this);
-    }
+    InitializeOverheadHealthBar();
 }
 
 void AICTrainingDummy::Tick(float DeltaSeconds)

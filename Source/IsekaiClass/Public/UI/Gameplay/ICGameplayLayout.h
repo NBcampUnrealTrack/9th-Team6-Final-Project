@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 class UWidgetTree;
 class UButton;
+class UCanvasPanel;
 
 namespace ICGameplayLayout
 {
@@ -11,4 +12,7 @@ namespace ICGameplayLayout
     bool EnsureGiftReceipt(UWidgetTree* Tree);
     bool EnsureGameClock(UWidgetTree* Tree);
     bool EnsureAdventureHUD(UWidgetTree* Tree);
+    bool EnsureGameplayNotice(UWidgetTree* Tree);
+    UButton* AddMenuClose(UWidgetTree& Tree, UCanvasPanel& Canvas, FName Name);
+    bool StyleSharedMenu(UWidgetTree& Tree);
 }

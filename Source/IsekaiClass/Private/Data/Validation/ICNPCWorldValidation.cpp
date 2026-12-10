@@ -190,8 +190,8 @@ namespace ICDefinitionValidation
         {
             IC_TRACE_FUNCTION();
             const FRowChecks Check{Table, Name, bComplete, Issues};
-            if (Row.PreferredAffinityDelta < 0 || Row.DislikedAffinityDelta > 0 || Row.NeutralAffinityDelta != 0)
-                Check.Add(TEXT("AffinityDelta"), TEXT("Preferred gifts cannot reduce affinity, disliked gifts cannot raise it, and neutral gifts have zero change."));
+            if (Row.PreferredAffinityDelta < 0 || Row.OtherGiftAffinityMin < 0 || Row.OtherGiftAffinityMax < Row.OtherGiftAffinityMin)
+                Check.Add(TEXT("AffinityDelta"), TEXT("Gift affinity gains must be nonnegative and the ordinary gift range must be ordered."));
             TSet<FName> Items;
             for (int32 Index = 0; Index < Row.Items.Num(); ++Index)
             {

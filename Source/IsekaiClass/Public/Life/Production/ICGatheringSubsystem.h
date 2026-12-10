@@ -5,6 +5,7 @@
 #include "Tickable.h"
 #include "InputCoreTypes.h"
 #include "Life/World/ICFishingCatch.h"
+#include "Data/Rows/Life/ICProductionTypes.h"
 #include "ICGatheringSubsystem.generated.h"
 
 class AICLifeActor;
@@ -12,6 +13,7 @@ class AICRanchAnimal;
 class AICPlayerController;
 class APawn;
 class UICGatherProgressWidget;
+class USoundBase;
 
 /** A cancellable gathering action. Only its final reward changes saved world state. */
 UCLASS()
@@ -45,6 +47,10 @@ private:
     TWeakObjectPtr<APawn> GatheringPawn;
     UPROPERTY(Transient) TObjectPtr<UICGatherProgressWidget> ProgressWidget;
     UPROPERTY(Transient) TSubclassOf<UICGatherProgressWidget> ProgressWidgetClass;
+    UPROPERTY(Transient) TMap<EICLifeActivity, TObjectPtr<USoundBase>> WorkSounds;
+    UPROPERTY(Transient) TObjectPtr<USoundBase> ActiveWorkSound;
+    double NextWorkSoundAt = 0.;
+    double WorkSoundInterval = 0.;
     FVector StartLocation = FVector::ZeroVector;
     FName GatheringDefinition;
     FName GatheringPoint;

@@ -34,6 +34,58 @@ TMap<TWeakObjectPtr<UButton>,FButtonStyle> AuthoredStyles;
 namespace ICUITheme
 {
 FSlateBrush PanelBrush(){return MorpheusBrush(FLinearColor::White);}
+FSlateBrush WatercolorWash(bool bDeep)
+{
+    FSlateBrush Brush;
+    Brush.SetResourceObject(LoadObject<UTexture2D>(nullptr, bDeep
+        ? TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/Growth/T_IC_GrowthBookWashSelected.T_IC_GrowthBookWashSelected")
+        : TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/Growth/T_IC_GrowthBookWash.T_IC_GrowthBookWash")));
+    Brush.DrawAs = ESlateBrushDrawType::Image;
+    Brush.ImageSize = FVector2D(1.,1.);
+    Brush.SetUVRegion(FBox2f(FVector2f(0.f,.19f), FVector2f(1.f,.79f)));
+    return Brush;
+}
+
+FButtonStyle WashButtonStyle(bool bPrimary)
+{
+    FButtonStyle Style;
+    Style.Normal = WatercolorWash(bPrimary);
+    Style.Hovered = WatercolorWash(true);
+    Style.Hovered.TintColor = FLinearColor(.94f,.87f,1.f);
+    Style.Pressed = Style.Hovered;
+    Style.Pressed.TintColor = FLinearColor(.82f,.69f,.93f);
+    Style.Disabled = WatercolorWash();
+    Style.Disabled.TintColor = FLinearColor(1.f,1.f,1.f,.48f);
+    Style.SetNormalPadding(FMargin(8,5)).SetPressedPadding(FMargin(8,6,8,4));
+    return Style;
+}
+
+void PaintWashButton(UButton& Button, bool bPrimary)
+{
+    Button.SetStyle(WashButtonStyle(bPrimary));
+    Button.SetBackgroundColor(FLinearColor::White);
+    AuthoredStyles.Remove(&Button);
+}
+
+void PaintWatercolorButton(UButton& Button, bool bPrimary)
+{
+    auto* Paint = LoadObject<UTexture2D>(nullptr, TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorButton.T_IC_WatercolorButton"));
+    if (!Paint) return;
+    auto Style = Button.GetStyle();
+    for (auto* Brush : {&Style.Normal, &Style.Hovered, &Style.Pressed, &Style.Disabled})
+    {
+        Brush->SetResourceObject(Paint);
+        Brush->DrawAs = ESlateBrushDrawType::Image;
+    }
+    Style.Normal.TintColor = bPrimary ? FLinearColor(.77f, .67f, .90f) : FLinearColor(.97f, .92f, .99f);
+    Style.Hovered.TintColor = FLinearColor(.76f, .63f, .92f);
+    Style.Pressed.TintColor = FLinearColor(.62f, .52f, .79f);
+    Style.Disabled.TintColor = FLinearColor(.78f, .75f, .82f, .48f);
+    Style.SetNormalPadding(FMargin(8, 5)).SetPressedPadding(FMargin(8, 6, 8, 4));
+    Button.SetStyle(Style);
+    Button.SetBackgroundColor(FLinearColor::White);
+    AuthoredStyles.Remove(&Button);
+}
 void SetSelected(UButton* Button,bool Selected)
 {
     if(!Button)return;

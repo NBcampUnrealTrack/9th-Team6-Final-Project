@@ -53,11 +53,15 @@ const FICAtlasRegionRow* ICAtlas::RegionForWarp(FName WarpID)
     return nullptr;
 }
 
+bool ICAtlas::IsWarpOpen(const FICAtlasRegionRow& Region, const FICWorldState& State)
+{
+    return (Region.RegionID == TEXT("R01") && State.bPlayerCreated) || State.UnlockedWarps.Contains(Region.WarpID);
+}
+
 bool ICAtlas::IsRegionKnown(FName ID, const FICWorldState& State)
 {
     const auto* Row = Region(ID);
-    return Row && ((ID == TEXT("R01") && State.bPlayerCreated) || State.DiscoveredRegionIDs.Contains(ID) ||
-        State.UnlockedWarps.Contains(Row->WarpID));
+    return Row && (IsWarpOpen(*Row, State) || State.DiscoveredRegionIDs.Contains(ID));
 }
 
 TArray<FName> ICAtlas::ChestIDs(FName RegionID)

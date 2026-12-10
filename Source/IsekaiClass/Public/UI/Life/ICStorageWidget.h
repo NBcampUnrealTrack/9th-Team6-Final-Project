@@ -6,6 +6,7 @@
 class UWidgetTree;
 class UICInventoryComponent;
 class UICWorldStateSubsystem;
+struct FICItemRow;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FICStorageQuantity,int32,Delta);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FICStorageAction);
 
@@ -17,7 +18,7 @@ public:
     UPROPERTY(BlueprintAssignable) FICStorageQuantity OnQuantity;
     UPROPERTY(BlueprintAssignable) FICStorageAction OnMove;
     UPROPERTY(BlueprintAssignable) FICStorageAction OnBack;
-    void Present(FText Name,FText Description,int32 Count,int32 Maximum,bool ToStorage,FText Notice);
+    void Present(const FICItemRow& Definition,int32 Owned,int32 Count,int32 Maximum,bool bToStorage,FText Description,FText Notice);
     bool HandleKey(FKey Key,bool Repeat);
     void ResetSelection(){Action=0;}
     static bool BuildLayout(UWidgetTree* Tree);
@@ -67,5 +68,6 @@ private:
     FPlayerItemInstance CurrentItem() const;
     void RefreshPopup();
     UFUNCTION() void CellPicked(int32 Cell);
+    UFUNCTION() void OpenSelectedItem(){OpenItem(bStorageSide,Selected);}
     UFUNCTION() void MovePressed(){TransferSelected();}
 };

@@ -8,6 +8,7 @@
 #include "AI/ICAIController.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Combat/GAS/ICGameplayTags.h"
+#include "Core/Controller/ICPlayerController.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "World/Spawn/ICSpawnSubsystem.h"
@@ -22,6 +23,7 @@
 #include "Components/WidgetComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "UI/Gameplay/ICCombatFeedbackWidget.h"
+#include "UI/Gameplay/ICMonsterHUDLayout.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Kismet/GameplayStatics.h"
@@ -85,7 +87,9 @@ AICEnemyBase::AICEnemyBase()
     bUseControllerRotationYaw=false;
     HealthBar=CreateDefaultSubobject<UWidgetComponent>(TEXT("MonsterHealthBar"));
     HealthBar->SetupAttachment(GetRootComponent());HealthBar->SetWidgetSpace(EWidgetSpace::Screen);
-    HealthBar->SetDrawSize({180,16});HealthBar->SetRelativeLocation({0,0,140});
+    HealthBar->SetDrawSize({ICMonsterHUDLayout::OverheadWidth, ICMonsterHUDLayout::OverheadHeight});
+    HealthBar->SetPivot({.5f,1.f});
+    HealthBar->SetRelativeLocation({0,0,140});
     HealthBar->SetCollisionEnabled(ECollisionEnabled::NoCollision);HealthBar->SetCanEverAffectNavigation(false);
     HealthBar->SetVisibility(false);
 }
@@ -158,18 +162,32 @@ bool AICEnemyBase::InitializeEnemy(FName SpawnerID,const FICSpawnSlotDefinition&
     if(ICMonsterPresentation::FitHeight(GetMesh(),FieldHeight)&&Definition.Kind!=EICMonsterKind::Normal)
         ICMonsterPresentation::SetFeetHeight(GetMesh(),GetActorLocation().Z-GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
     PresentAnimation(Definition.IdleAnimation.LoadSynchronous(),true);
-    if(auto* WidgetClass=LoadClass<UICMonsterHealthWidget>(nullptr,TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_MonsterHealthBar.WBP_IC_MonsterHealthBar_C")))
+    if (Definition.Kind == EICMonsterKind::Normal)
     {
-        HealthBar->SetWidgetClass(WidgetClass);HealthBar->InitWidget();
-        if(auto* Widget=Cast<UICMonsterHealthWidget>(HealthBar->GetUserWidgetObject()))Widget->SetEnemy(this);
+        InitializeOverheadHealthBar();
         const auto Bounds=GetMesh()->CalcBounds(GetMesh()->GetComponentTransform());
-        HealthBar->SetWorldLocation(FVector(GetActorLocation().X,GetActorLocation().Y,Bounds.Origin.Z+Bounds.BoxExtent.Z+30));
+        HealthBar->SetWorldLocation(FVector(GetActorLocation().X,GetActorLocation().Y,Bounds.Origin.Z+Bounds.BoxExtent.Z+22));
     }
     auto Next=WorldState()->ExportState();auto& InitialSlot=Next.SpawnSlots.FindOrAdd(SpawnKey);InitialSlot.SpawnerID=SpawnerID;InitialSlot.SlotIndex=Slot.SpawnSlotIndex;InitialSlot.MonsterID=Definition.ID;InitialSlot.MaxHP=State.MaxHP;InitialSlot.HP=State.HP;InitialSlot.MaxMP=State.MaxMP;InitialSlot.MP=State.MP;InitialSlot.bDefeated=false;InitialSlot.bRewardPending=false;if(!bRestore){InitialSlot.bAtlasEncounterTracked=false;InitialSlot.EncounterCounters.Reset();}InitialSlot.IncarnationID=bRestore&&Saved->IncarnationID.IsValid()?Saved->IncarnationID:FGuid::NewGuid();InitialSlot.RespawnReadyAtPlaySecond=0;InitialSlot.RespawnReadyAtGameMinute=0;if(!WorldState()->ApplyWorldProgress(Next))return false;
     if(!FlushToWorldState_Implementation(WorldState()))return false;
     if(!GetController())SpawnDefaultController();if(auto* AI=Cast<AICAIController>(GetController()))AI->StartExecution(nullptr,Definition.BehaviorTree.LoadSynchronous());
     SetActorHiddenInGame(false);SetActorEnableCollision(true);
     return true;
+}
+void AICEnemyBase::InitializeOverheadHealthBar()
+{
+    const auto* Path = TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_MonsterHealthBar.WBP_IC_MonsterHealthBar_C");
+    if (auto* WidgetClass = LoadClass<UICMonsterHealthWidget>(nullptr, Path))
+    {
+        HealthBar->SetWidgetSpace(EWidgetSpace::Screen);
+        HealthBar->SetInitialSharedLayerName(TEXT("MonsterHealthScreen"));
+        HealthBar->SetInitialLayerZOrder(-1);
+        HealthBar->SetDrawSize({ICMonsterHUDLayout::OverheadWidth, ICMonsterHUDLayout::OverheadHeight});
+        HealthBar->SetPivot({.5f,1.f});
+        HealthBar->SetWidgetClass(WidgetClass);
+        HealthBar->InitWidget();
+        if (auto* Widget = Cast<UICMonsterHealthWidget>(HealthBar->GetUserWidgetObject())) Widget->SetEnemy(this);
+    }
 }
 bool AICEnemyBase::FlushToWorldState_Implementation(UICWorldStateSubsystem* State)
 {
@@ -358,7 +376,9 @@ bool AICEnemyBase::ShouldShowHealthBar() const
     const auto* AI=Cast<AICAIController>(GetController());
     const auto* Target=AI?AI->GetAttackTarget():nullptr;
     const bool Chasing=IsValid(Target)&&IsHostileTo(Target)&&Target->GetICAbilitySystem()&&Target->GetICAbilitySystem()->IsAlive();
-    return Chasing||AbilitySystem->PlaySecond()<HealthBarHitUntil;
+    if (Chasing || AbilitySystem->PlaySecond() < HealthBarHitUntil) return true;
+    const auto* Player = Cast<AICPlayerController>(UGameplayStatics::GetPlayerController(this, 0));
+    return Player && Player->GetHUDCombatTarget() == this;
 }
 void AICEnemyBase::Tick(float DeltaSeconds)
 {
@@ -368,7 +388,12 @@ void AICEnemyBase::Tick(float DeltaSeconds)
 #endif
     if(HealthBar)
     {
-        const bool Show=ShouldShowHealthBar();HealthBar->SetVisibility(Show);
+        const bool Show = ShouldShowHealthBar();
+        if (HealthBar->IsVisible() != Show)
+        {
+            HealthBar->SetVisibility(Show);
+            HealthBar->SetComponentTickEnabled(true);
+        }
         // A collapsed UUserWidget cannot tick itself back into view.
         if(Show)if(auto* Widget=Cast<UICMonsterHealthWidget>(HealthBar->GetUserWidgetObject()))Widget->RefreshHealth();
     }

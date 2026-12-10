@@ -356,8 +356,7 @@ bool AICPetFence::TryInteract_Implementation(AICPlayerController* Controller)
     if (!CanUse(Controller)) return false;
     auto* UI = Controller->GetLocalPlayer() ? Controller->GetLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>() : nullptr;
     if (!UI) return false;
-    const EICPetPanel Page = PieceID == StarterRanchID() ? EICPetPanel::Equipment : EICPetPanel::Breeding;
-    auto* Widget = UICPetActivitiesWidget::Create(Controller, Page);
+    auto* Widget = UICPetActivitiesWidget::Create(Controller, EICPetPanel::Equipment, true);
     if (!Widget) return false;
     Widget->SetFence(PieceID);
     return UI->OpenScreen(Widget, true, 250);

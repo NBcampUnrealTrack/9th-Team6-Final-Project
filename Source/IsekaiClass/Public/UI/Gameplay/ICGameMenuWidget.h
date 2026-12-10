@@ -33,16 +33,6 @@ protected:
 private:
     UPROPERTY(Transient) FName SelectedTab = TEXT("Party");
     FString LastSessionMenu;
-    FAnchorData WatercolorCardLayout;
-    FMargin WatercolorCardPadding;
-    UPROPERTY(Transient) FSlateBrush WatercolorCardBrush;
-    FLinearColor WatercolorCardTint = FLinearColor::White;
-    FLinearColor WatercolorDimTint = FLinearColor::Black;
-    UPROPERTY(Transient) TArray<FButtonStyle> OriginalTabStyles;
-    UPROPERTY(EditDefaultsOnly, Category="Menu Layout") FVector2D PartyCloseOffset = FVector2D(-16.f, 12.f);
-    FVector2D AuthoredCloseTranslation = FVector2D::ZeroVector;
-    bool bPartyAppearance = false;
-    void ApplyPartyAppearance(bool bShow);
     void RefreshNavigation();
     void MoveTab(int32 Direction);
     void RefreshMastery();

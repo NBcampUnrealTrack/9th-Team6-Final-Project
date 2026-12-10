@@ -49,11 +49,16 @@ public:
     UFUNCTION(BlueprintCallable, Category="Status") void UpdateSkillCooldown(bool bHasSkill, float Progress, double RemainingSeconds);
     void UpdateVitals(const FICCharacterState& State);
     void UpdateStatusEffects(const FICCharacterState& State, const FICWorldState& World, UICDefinitionSubsystem* Definitions, double Now);
+    void UpdateEnemyStatusEffects(const FICCharacterState& State, UICDefinitionSubsystem* Definitions, double Now);
 protected:
     virtual void NativePreConstruct() override;
     virtual void NativeTick(const FGeometry& Geometry,float DeltaSeconds) override;
 private:
     friend class UICBlueprintMaintenanceLibrary;
     float StatusRefreshAt=0;
+    FName LastEnemyStatusOwner;
+    double LastEnemyStatusRefresh = -1.0;
+    int32 LastEnemyEffectCount = INDEX_NONE;
+    void PresentStatusEffects(const FICCharacterState& State, const FICWorldState* World, UICDefinitionSubsystem& Definitions, double Now);
     UPROPERTY(Transient) TMap<FName, TObjectPtr<UUserWidget>> EffectWidgets;
 };

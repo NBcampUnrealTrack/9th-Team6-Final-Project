@@ -197,7 +197,7 @@ bool FICDialogueAffinityCheck::RunTest(const FString& Parameters)
         auto* GiftEntry = CastChecked<UICDialogueEntryWidget>(Entries->GetChildAt(1));
         TestEqual(TEXT("Gift follows the available recruit action"), GiftEntry->GetEntryText().ToString(), FString(TEXT("선물하기")));
         auto* EndEntry = CastChecked<UICDialogueEntryWidget>(Entries->GetChildAt(2));
-        TestEqual(TEXT("End dialogue is last"), EndEntry->GetEntryText().ToString(), FString(TEXT("대화 종료")));
+        TestEqual(TEXT("End dialogue is last"), EndEntry->GetEntryText().ToString(), FString(TEXT("대화종료")));
         const FPointerEvent StillMouse(0, FVector2D::ZeroVector, FVector2D::ZeroVector, TSet<FKey>{},
             EKeys::Invalid, 0, FModifierKeysState());
         const FPointerEvent MovingMouse(0, FVector2D(5, 0), FVector2D::ZeroVector, TSet<FKey>{},

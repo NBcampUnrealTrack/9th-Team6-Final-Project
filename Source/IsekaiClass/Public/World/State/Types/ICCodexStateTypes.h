@@ -64,7 +64,7 @@ struct FICCodexState
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) TSet<FName> OpenedTreasureIDs;
     UPROPERTY(SaveGame) TSet<FName> TalkedNPCs;
     UPROPERTY(SaveGame) TMap<FName, FICNPCGiftDiscovery> PreferredGifts;
-    /** Stable zero-based slots, 0..54, assigned explicitly in the monster DT. */
+    /** Stable species indices below 1000, assigned explicitly in the monster DT. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) TMap<int32,int32> PetEssence;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,SaveGame) TSet<int32> UnlockedPets;
     UPROPERTY(SaveGame) TSet<FName> UnlockedRarePets;
