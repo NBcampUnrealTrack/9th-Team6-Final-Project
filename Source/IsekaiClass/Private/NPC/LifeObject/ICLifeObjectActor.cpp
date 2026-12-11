@@ -30,6 +30,15 @@ AICLifeObjectActor::AICLifeObjectActor()
     Shape->SetupAttachment(PlacementRoot);
     Shape->SetMobility(EComponentMobility::Movable);
 
+    // This actor uses DebugLabel for development status; do not keep the
+    // interaction actor's generic Label attached to the visible Shape.
+    if (Label)
+    {
+        Label->SetupAttachment(nullptr);
+        Label->SetVisibility(false, true);
+        Label->SetHiddenInGame(true);
+    }
+
     SmartObject = CreateDefaultSubobject<USmartObjectComponent>(TEXT("SmartObject"));
     SmartObject->SetupAttachment(RootComponent);
 
