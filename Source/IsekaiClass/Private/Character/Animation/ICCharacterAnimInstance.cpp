@@ -4,6 +4,7 @@
 #include "Character/Base/ICCharacterBase.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
+#include "Combat/Actors/ICWeaponActor.h"
 #include "Combat/GAS/Attributes/ICAttributeSets.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "NPC/Character/ICNPCBase.h"
@@ -116,8 +117,13 @@ struct FICCharacterAnimProxy : FAnimInstanceProxy
     {
         FAnimInstanceProxy::PreUpdate(Instance, DeltaSeconds);
         const auto* IC = CastChecked<UICCharacterAnimInstance>(Instance);
-        auto* Player=Cast<AICPlayerCharacter>(IC->TryGetPawnOwner());
-        auto* Mesh=Player?Player->GetMesh()->GetSkeletalMeshAsset():nullptr;
+        auto* Character=Cast<AICCharacterBase>(IC->TryGetPawnOwner());
+        auto* Player=Cast<AICPlayerCharacter>(Character);
+        const FName SwordGrip=ICHandGrip::Socket(EICWeaponFamily::Sword);
+        const bool bNPCGrip=Character&&!Player&&Character->GetMesh()->DoesSocketExist(SwordGrip);
+        const auto* HeldWeapon=bNPCGrip?Character->EquippedWeaponActor.Get():nullptr;
+        const bool bNPCGripping=HeldWeapon&&!HeldWeapon->IsHidden()&&HeldWeapon->GetAttachParentSocketName()==SwordGrip;
+        auto* Mesh=Player||bNPCGrip?Character->GetMesh()->GetSkeletalMeshAsset():nullptr;
         if(GripMesh.Get()!=Mesh)
         {
             GripMesh=Mesh;GripFingers=Mesh?ICHandGrip::Fingers(Mesh->GetRefSkeleton()):TArray<ICHandGrip::FFinger>();
@@ -159,7 +165,8 @@ struct FICCharacterAnimProxy : FAnimInstanceProxy
         }
         const bool WorkRight=Working&&Player->LifeActions->HasWorkHandGrip(false);
         const bool WorkLeft=Working&&Player->LifeActions->HasWorkHandGrip(true);
-        const auto Family=Player&&Player->Inventory&&!Working?Player->Inventory->GetEquippedWeaponFamily():EICWeaponFamily::None;
+        const auto Family=Player&&Player->Inventory&&!Working?Player->Inventory->GetEquippedWeaponFamily():
+            bNPCGripping?EICWeaponFamily::Sword:EICWeaponFamily::None;
         RightGrip=FMath::FInterpTo(RightGrip,WorkRight||(Family!=EICWeaponFamily::None&&Family!=EICWeaponFamily::Bow)?1.f:0.f,DeltaSeconds,14.f);
         LeftGrip=FMath::FInterpTo(LeftGrip,WorkLeft||Family==EICWeaponFamily::Bow?1.f:0.f,DeltaSeconds,14.f);
         GripClosure=(WorkRight||Family==EICWeaponFamily::Sword||Family==EICWeaponFamily::Bow)?1.f:.9f;

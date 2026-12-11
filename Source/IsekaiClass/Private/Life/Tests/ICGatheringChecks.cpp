@@ -19,6 +19,8 @@
 #include "Core/Controller/ICPlayerController.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Life/Production/ICGatheringSubsystem.h"
+#include "Life/Production/ICPlayerLifeComponent.h"
+#include "Interaction/ICInteractionActor.h"
 #include "Life/World/ICLifeActor.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "UI/Gameplay/ICGatherProgressWidget.h"
@@ -110,6 +112,15 @@ bool FICGatheringCheck::RunTest(const FString&)
     PC->Show(ExistingNotice);
     PC->HandleInputCommand(EICInputCommand::Interact);
     TestEqual(TEXT("A rejected interaction leaves the HUD notice alone"), PC->Notice, ExistingNotice);
+    const FVector PreviousLocation=Pawn->GetActorLocation();
+    Pawn->SetActorLocation(PreviousLocation+FVector(2000,0,0));
+    auto* DistantChest=World->SpawnActor<AICInteractionActor>(Pawn->GetActorLocation()+FVector(600,0,0),FRotator::ZeroRotator);
+    DistantChest->Action=TEXT("Storage");
+    TestNull(TEXT("The test chest is outside the interaction range"),PC->FindInteractionTarget());
+    PC->HandleInputCommand(EICInputCommand::Interact);
+    TestEqual(TEXT("A distant chest leaves the HUD notice alone"),PC->Notice,ExistingNotice);
+    DistantChest->Destroy();
+    Pawn->SetActorLocation(PreviousLocation);
     Step(1);TestEqual(TEXT("Further ticks cannot duplicate rewards"),Count(),Resource->Yields[0].Count);
     TestEqual(TEXT("Further ticks cannot duplicate HUD notices"),NoticeCount(),1);
 
@@ -176,6 +187,20 @@ bool FICGatheringCheck::RunTest(const FString&)
     TestNull(TEXT("Destroying target removes the overlay"),Gather->GetProgressWidget());TestEqual(TEXT("Destroyed target grants no reward"),Count(),0);
     Reset();const auto* OreRow=D->Find<FICResourceRow>(TEXT("RES_NEW_R01_M01"),R);
     const auto* Mining=D->Find<FICProductionRow>(OreRow ? OreRow->ProductionID : NAME_None,R);
+    const auto CheckHeldGrip=[&](const FICProductionRow& Action)
+    {
+        const auto* ToolClass=Action.WorkToolClass.LoadSynchronous();
+        for (TActorIterator<AActor> It(World);It;++It)
+            if (ToolClass && It->GetOwner()==Pawn && It->IsA(ToolClass) && !It->IsActorBeingDestroyed())
+            {
+                const FName Socket=Pawn->GetMesh()->DoesSocketExist(TEXT("weapon_grip_sword"))?TEXT("weapon_grip_sword"):TEXT("weapon_r");
+                TestEqual(TEXT("The temporary tool attaches at the player's palm"),It->GetAttachParentSocketName(),Socket);
+                TestTrue(TEXT("The tool is seated at the palm while swinging"),
+                    It->GetActorLocation().Equals(Pawn->GetMesh()->GetSocketLocation(Socket),1.));
+                return;
+            }
+        AddError(TEXT("Expected the real held tool actor"));
+    };
     if(TestNotNull(TEXT("Current mining resource"),OreRow)&&TestNotNull(TEXT("Current mining action"),Mining))
     {
         auto* Ore=World->SpawnActor<AICLifeActor>(OreRow->ResourceActorClass.LoadSynchronous(),Pawn->GetActorLocation()+FVector(180,0,0),FRotator::ZeroRotator);
@@ -183,6 +208,7 @@ bool FICGatheringCheck::RunTest(const FString&)
         Ore->RefreshLife();
         CheckCombatInterrupt(Ore, OreRow->Yields[0].ItemID);
         TestTrue(TEXT("Real ore begins mining"),Ore->TryInteract(PC));
+        CheckHeldGrip(*Mining);
         Step(Mining->DurationPlaySeconds+.05);
         TestEqual(TEXT("Mining creates one HUD reward notice"),NoticeCount(),1);
         TestEqual(TEXT("Mining grants the active ore item once"),Pawn->Inventory->CountItem(OreRow->Yields[0].ItemID),OreRow->Yields[0].Count);
@@ -200,6 +226,13 @@ bool FICGatheringCheck::RunTest(const FString&)
             TestTrue(TEXT("Debris is simulated by Chaos"),Debris->IsSimulatingPhysics());
             TestEqual(TEXT("Debris does not block the player"),Debris->GetCollisionResponseToChannel(ECC_Pawn),ECR_Ignore);
         }
+    }
+    if (const auto* Woodcutting=D->Find<FICProductionRow>(TEXT("PRD_NEW_TREE_R01"),R))
+    {
+        Reset();
+        if (TestTrue(TEXT("Player starts the real axe animation"),Pawn->LifeActions->BeginWork(EICLifeActivity::Woodcutting,Woodcutting,nullptr)))
+            CheckHeldGrip(*Woodcutting);
+        Pawn->LifeActions->EndWork();
     }
     Feedback->RemoveFromParent();
     GI->Shutdown();GEngine->DestroyWorldContext(World);World->DestroyWorld(false);

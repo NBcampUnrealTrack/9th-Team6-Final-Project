@@ -86,6 +86,8 @@ private:
     void SelectPlotPreview(int32 Tier);
     void UpdateHint();
     void UpdatePlotLabel();
+    UFUNCTION() void ToggleGardenUI();
+    bool bGardenUIHidden = false;
 
     UPROPERTY() TObjectPtr<AICPlayerHouse> House;
     UPROPERTY(meta=(BindWidget)) TObjectPtr<UButton> RotateButton;

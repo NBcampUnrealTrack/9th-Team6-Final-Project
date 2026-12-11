@@ -6,6 +6,7 @@
 #include "ICGameMenuWidget.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FICMenuActionRequested);
+class UButton;
 
 UCLASS(Blueprintable)
 class ISEKAICLASS_API UICGameMenuWidget : public UUserWidget
@@ -25,6 +26,8 @@ public:
     UPROPERTY(BlueprintAssignable, Category="Menu") FICMenuActionRequested OnGameSettingsRequested;
     UPROPERTY(BlueprintAssignable, Category="Menu") FICMenuActionRequested OnReturnToTitleRequested;
     UPROPERTY(BlueprintAssignable, Category="Menu") FICMenuActionRequested OnQuitRequested;
+    static constexpr int32 SettingsRows = 3;
+    static const TArray<FName>& SettingsActions();
     static const TArray<FName>& Tabs();
 protected:
     virtual void NativeOnInitialized() override;
@@ -34,6 +37,7 @@ private:
     UPROPERTY(Transient) FName SelectedTab = TEXT("Party");
     FString LastSessionMenu;
     void RefreshNavigation();
+    UButton* GetAvailableSettingsAction(int32 Index) const;
     void MoveTab(int32 Direction);
     void RefreshMastery();
     UFUNCTION() void CodexNavigationChanged();

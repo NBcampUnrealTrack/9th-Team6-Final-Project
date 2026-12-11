@@ -36,7 +36,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weapon|Geometry", meta=(ClampMin="0",ClampMax="1")) float HandleFraction = .2f;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weapon|Geometry") bool bAutoMuzzleAtTip = true;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weapon|Geometry", meta=(ClampMin="0")) float MeleeReachAllowanceCm = 70.f;
-    void Configure(const FICEquipmentRow& Definition);
+    void Configure(const FICEquipmentRow& Definition, bool bUseBlueprintGeometry = false);
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weapon|Bow") TMap<TObjectPtr<UStaticMesh>, FICBowStringPresentation> BowStrings;
     /** Presentation only: called when an arrow is actually released. */
     void ReleaseBowString();

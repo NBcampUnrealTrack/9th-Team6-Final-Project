@@ -968,6 +968,9 @@ StorageEffectMP,MP +{0}
 StorageEffectSP,SP +{0}
 GardenDecorTitle,정원 꾸미기
 GardenQuit,그만두기
+GardenHideUI,UI 숨기기
+GardenShowUI,UI 보이기
+CraftStationExit,나가기
 GardenInstall,설치
 GardenRemove,철거
 GardenTierLabel,{0}단계 정원
@@ -1021,8 +1024,24 @@ PetRanchScoutingTitle,펫 정찰
 PetRanchClaimScout,정찰 보상 받기
 PetRanchScoutStart,정찰 보내기
 PetRanchBreedingTitle,펫 사육
-PetRanchBreedAction,사육하기
+PetRanchBreedAction,조합하기
 PetRanchScoutAction,정찰하기
 PetRanchScoutWorking,{0} 정찰중 · 약 {1}분 남음
 PetRanchScoutReturned,정찰이 끝났습니다.
 PetRanchScoutDestination,열어 둔 지역과 쉬고 있는 펫을 선택하세요.
+PetRanchCombineAction,조합하기
+PetRanchActivityProgress,진행과 결과
+JournalSkillSwap,스킬 교체
+JournalLearnedSkill,배운 NPC 스킬
+JournalCurrentSkill,현재 스킬
+JournalAffinity,호감도 {0} / {1}
+JournalSkillEquipped,장착 중
+JournalSkillNotLearned,아직 배우지 않은 스킬
+JournalSkillSwapSummary,플레이어의 {0} 계열 스킬을 배운 NPC 스킬로 교체합니다.
+JournalFavoriteGifts,좋아하는 선물
+JournalQuestTitle,퀘스트 일지
+JournalCodexSections,도감 분류
+JournalJobWarrior,전사
+JournalJobArcher,궁수
+JournalJobMage,마법사
+JournalJobHealer,치유사

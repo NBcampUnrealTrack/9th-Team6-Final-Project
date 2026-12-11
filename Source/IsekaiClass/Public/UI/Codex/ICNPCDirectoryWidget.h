@@ -29,16 +29,15 @@ protected:
     virtual void NativeOnInitialized() override;
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;
-    virtual void NativeTick(const FGeometry& Geometry, float DeltaSeconds) override;
 
 private:
     UPROPERTY(Transient) TObjectPtr<UICNPCDirectorySubsystem> Directory;
     bool bRefreshing = false;
     bool bConfirmSelected = true;
-    bool bSkillReady = false;
     int32 CardIndices[3] = { INDEX_NONE, INDEX_NONE, INDEX_NONE };
     void SelectCard(int32 Position);
     void RefreshGifts();
+    UFUNCTION() UWidget* RegionLabel(FString Value);
     UFUNCTION() void RegionChanged(FString Value, ESelectInfo::Type Type);
     UFUNCTION() void PreviousRegion();
     UFUNCTION() void NextRegion();

@@ -1,0 +1,21 @@
+Key,SourceString
+CheatPlayerRequired,플레이어를 생성한 뒤 사용하세요.
+CheatGoldLimit,보유 골드 한도를 초과하여 지급할 수 없습니다.
+CheatGoldDeposited,{0}G 입금 완료 · 잔액 {1}G
+CheatRanchCapacity,사육장에 빈자리가 {0}칸 필요합니다.
+CheatRanchGranted,사육장에 {0}마리를 추가했습니다.
+CheatRanchNumber,몬스터 번호 1~{0}을 입력하세요. 예시 ICGiveRanchPet 1
+CheatRegionInvalid,지역은 1부터 17까지 입력하세요. 예시 R4
+CheatWarpFailed,{0} 지역으로 이동할 수 없습니다. 출력 로그에서 원인을 확인하세요.
+CheatWarpDone,{0} 지역으로 이동했습니다.
+CheatAffinityFailed,지역 NPC 호감도를 변경할 수 없습니다.
+CheatAffinityEmpty,{0} 지역에 호감도를 올릴 수 있는 NPC가 없습니다.
+CheatAffinityDone,{0} 지역 NPC {1}명의 호감도를 {2}으로 설정했습니다.
+CheatStatUsage,"STR, DEX, INT, CON, LUK, HP, MP, SP 중 하나와 숫자 또는 MAX를 입력하세요."
+CheatStatRange,값은 {0}~{1} 범위로 입력하세요.
+CheatStatFailed,플레이어 스테이터스를 변경할 수 없습니다.
+CheatStatDone,{0} 값을 {1}로 설정했습니다.
+CheatRegionGrantFailed,선택한 지역의 지급을 완료할 수 없습니다.
+CheatRegionRecipes,{0} 지역 레시피 {1}종을 새로 해금했습니다.
+CheatRegionItems,{0} 지역 아이템 {1}종을 각각 {2}개 지급했습니다.
+CheatRegionItemsOverflow,{0} 지역 아이템 {1}종을 각각 {2}개 지급했습니다. 가방에 못 넣은 물품은 발밑 상자에 있습니다.

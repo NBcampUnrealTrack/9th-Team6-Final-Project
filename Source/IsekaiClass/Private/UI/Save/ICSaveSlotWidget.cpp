@@ -5,10 +5,33 @@
 #include "UI/Save/ICSavePreviewHelpers.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/ButtonSlot.h"
 #include "Components/WidgetSwitcher.h"
 #include "Engine/Texture2D.h"
+
+namespace
+{
+void SetRegionalPhoto(UImage* Image, UTexture2D* Texture)
+{
+    ICSavePreviewUI::SetImage(Image, Texture);
+    if (!Image || !Texture || Texture->GetSizeX() <= 0 || Texture->GetSizeY() <= 0) return;
+    const auto* Layout = Cast<UCanvasPanelSlot>(Image->Slot);
+    if (!Layout) return;
+    const FVector2D SlotSize = Layout->GetSize();
+    if (SlotSize.X <= 0.0 || SlotSize.Y <= 0.0) return;
+
+    const double ImageAspect = double(Texture->GetSizeX()) / Texture->GetSizeY();
+    const double SlotAspect = SlotSize.X / SlotSize.Y;
+    const FVector2f Insets(float((1.0 - FMath::Min(1.0, SlotAspect / ImageAspect)) * .5),
+                          float((1.0 - FMath::Min(1.0, ImageAspect / SlotAspect)) * .5));
+    auto Brush = Image->GetBrush();
+    Brush.SetUVRegion(FBox2f(Insets, FVector2f(1.f, 1.f) - Insets));
+    Image->SetBrush(Brush);
+}
+}
 
 void UICSaveSlotWidget::NativePreConstruct()
 {
@@ -82,7 +105,7 @@ void UICSaveSlotWidget::ApplyData()
     if (SaveCardLayout)
     {
         for (const TCHAR* Name : {TEXT("SaveCardThumbnail"), TEXT("SaveCardThumbnailSide")})
-            ICSavePreviewUI::SetImage(Cast<UImage>(GetWidgetFromName(Name)), Info.bValid ? Thumbnail.Get() : nullptr);
+            SetRegionalPhoto(Cast<UImage>(GetWidgetFromName(Name)), Info.bValid ? Thumbnail.Get() : nullptr);
         SetToolTipText(Label);
         UpdateCard();
         return;

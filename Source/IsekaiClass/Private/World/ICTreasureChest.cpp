@@ -218,14 +218,15 @@ bool AICTreasureChest::GrantTreasure(AICPlayerController* Controller)
     auto Next = State->ExportState();
     auto* Definitions = GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
     bool bHasActiveRecipe = false;
-    bool bLearned = false;
+    TSet<FName> NewRecipes;
     for (FName RecipeID : Reward->UnlockRecipeIDs)
     {
         FICDefinitionResult Result;
         const auto* Recipe = Definitions->Find<FICRecipeRow>(RecipeID, Result);
         if (!Recipe || FICHouseBuildState::IsRetiredConstructionRecipe(*Recipe)) continue;
         bHasActiveRecipe = true;
-        bLearned |= !Recipe->bUnlockedByDefault && !Next.UnlockedRecipeIDs.Contains(RecipeID);
+        if (!Recipe->bUnlockedByDefault && !Next.UnlockedRecipeIDs.Contains(RecipeID))
+            NewRecipes.Add(RecipeID);
     }
     if (!FICRewardService::ApplyFixedReward(Next, *Reward, Definitions))
     {
@@ -237,8 +238,9 @@ bool AICTreasureChest::GrantTreasure(AICPlayerController* Controller)
     if (!State->CommitGameplayTransaction(Next, FGuid::NewGuid())) return false;
 
     if (!Reward->Items.IsEmpty()) State->OnItemsReceived.Broadcast(Reward->Items);
+    if (!NewRecipes.IsEmpty()) State->OnChestRecipesLearned.Broadcast(NewRecipes.Num());
     if (bHasActiveRecipe)
-        Controller->ShowLocalized(ICText::Get(bLearned ? TEXT("TreasureLearned") : TEXT("TreasureKnown")));
+        Controller->ShowLocalized(ICText::Get(NewRecipes.IsEmpty() ? TEXT("TreasureKnown") : TEXT("TreasureLearned")));
     else Controller->ShowLocalized(ICText::Get(TEXT("TreasureCollected")));
     OnChestOpened();
     RefreshCollectedVisibility();

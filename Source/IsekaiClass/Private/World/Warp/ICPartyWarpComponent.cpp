@@ -205,6 +205,11 @@ bool UICPartyWarpComponent::IsWarpUnlocked(FName WarpID) const
 
 bool UICPartyWarpComponent::CanWarp(FName DestinationWarpID, int32 CostGold, FString& OutReason) const
 {
+    return CanWarpInternal(DestinationWarpID, CostGold, OutReason, true);
+}
+
+bool UICPartyWarpComponent::CanWarpInternal(FName DestinationWarpID, int32 CostGold, FString& OutReason, bool bRequireUnlock) const
+{
     if (GetWorld() && GetWorld()->GetGameInstance())
     if (auto* Trial = GetWorld()->GetGameInstance()->GetSubsystem<UICFinalTrialSubsystem>(); Trial && Trial->IsSaveForbidden())
     { OutReason = ICText::Get(TEXT("FinalTrialNoSave")).ToString(); return false; }
@@ -219,7 +224,7 @@ bool UICPartyWarpComponent::CanWarp(FName DestinationWarpID, int32 CostGold, FSt
     if (CostGold < 0) { OutReason = TEXT("워프 비용은 0 이상이어야 합니다."); return false; }
     FICWarpRow Destination;
     if (!ResolveWarp(DestinationWarpID, Destination, OutReason)) return false;
-    if (!IsWarpUnlocked(DestinationWarpID)) { OutReason = TEXT("아직 잠긴 목적지입니다. 현장의 워프돌과 먼저 상호작용하세요."); return false; }
+    if (bRequireUnlock && !IsWarpUnlocked(DestinationWarpID)) { OutReason = TEXT("아직 잠긴 목적지입니다. 현장의 워프돌과 먼저 상호작용하세요."); return false; }
 
     const UICWorldStateSubsystem* State = GetWorldState();
     if (!State || State->ExportState().Gold < CostGold) { OutReason = TEXT("골드가 부족합니다."); return false; }
@@ -238,6 +243,13 @@ bool UICPartyWarpComponent::WarpParty(FName DestinationWarpID, int32 CostGold, F
 {
     return WarpPartyInternal(DestinationWarpID, CostGold, OutReason, false);
 }
+
+#if !UE_BUILD_SHIPPING
+bool UICPartyWarpComponent::DebugWarpParty(FName DestinationWarpID, FString& OutReason)
+{
+    return WarpPartyInternal(DestinationWarpID, 0, OutReason, false, false, false);
+}
+#endif
 
 TSharedPtr<FICDestinationStreaming> UICPartyWarpComponent::PrepareDestination(FName DestinationWarpID) const
 {
@@ -280,9 +292,10 @@ bool UICPartyWarpComponent::RecoverToHome(FString& OutReason, bool bDestinationR
     return WarpPartyInternal(TEXT("WRP_OW_01_HOME"), 0, OutReason, true, bDestinationReady);
 }
 
-bool UICPartyWarpComponent::WarpPartyInternal(FName DestinationWarpID, int32 CostGold, FString& OutReason, bool bRecoveringHome, bool bDestinationReady)
+bool UICPartyWarpComponent::WarpPartyInternal(FName DestinationWarpID, int32 CostGold, FString& OutReason,
+    bool bRecoveringHome, bool bDestinationReady, bool bRequireUnlock)
 {
-    if (!CanWarp(DestinationWarpID, CostGold, OutReason)) return false;
+    if (!CanWarpInternal(DestinationWarpID, CostGold, OutReason, bRequireUnlock)) return false;
 
     FICWarpRow Destination;
     if (!ResolveWarp(DestinationWarpID, Destination, OutReason)) return false;

@@ -20,9 +20,7 @@ public:
     static bool BuildLayout(UWidgetTree* Tree);
 protected:
     virtual void NativeOnInitialized() override;
-    virtual void NativeTick(const FGeometry& Geometry,float DeltaTime) override;
 private:
-    float Pulse=0;
     UFUNCTION() void Pick();
 };
 

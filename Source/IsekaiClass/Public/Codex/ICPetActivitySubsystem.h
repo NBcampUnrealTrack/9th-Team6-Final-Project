@@ -23,6 +23,9 @@ public:
     static constexpr int32 OwnedLimit = 10;
     TArray<int32> OwnedPets() const;
     bool Synthesize(int32 Species, FText& Reason);
+#if !UE_BUILD_SHIPPING
+    bool DebugGrantRanchPets(const TArray<const FICMonsterRow*>& Monsters, FText& Reason);
+#endif
     bool ReleasePet(int32 Pet, FText& Reason);
     FText LastFailure;
     TArray<FName> TrackingRegions() const;
@@ -49,6 +52,7 @@ private:
     UFUNCTION() void OnRestore();
 
     FICPetIndividual Parent(int32 Index, const FICWorldState& World) const;
+    void StageOwnedPet(const FICMonsterRow& Monster, FICWorldState& World) const;
     FICPetIndividual Generate(const FICPetIndividual& A, const FICPetIndividual& B, const FICPetActivityRow& Rule, FName Region) const;
     void AnnounceReadiness();
     void TendFarm();

@@ -109,15 +109,15 @@ void UICPlayerLifeComponent::RefreshHeldTool(const AICPlayerCharacter& Player)
 {
     if (!HasWorkHandGrip(false)) return;
     const auto* Mesh=Player.GetMesh();
-    const FTransform Hand=Mesh->GetSocketTransform(TEXT("weapon_r"));
+    const FTransform Hand=Mesh->GetSocketTransform(WorkGripSocket);
     const FVector Forward=Player.GetActorForwardVector();
     FQuat Orientation;
-    if (WorkActivity==EICLifeActivity::Mining || FishingDrawRemaining>0.f)
+    if (FishingDrawRemaining>0.f)
     {
         // The tool follows the animated wrist during the pick swing / rod draw.
         Orientation=Hand.GetRotation();
     }
-    else if (WorkActivity==EICLifeActivity::Woodcutting)
+    else if (WorkActivity==EICLifeActivity::Woodcutting || WorkActivity==EICLifeActivity::Mining)
     {
         const FVector SocketAxis=Hand.GetUnitAxis(EAxis::Z);
         const FVector OtherHand=Mesh->GetSocketLocation(TEXT("weapon_l"))-Hand.GetLocation();
@@ -125,10 +125,20 @@ void UICPlayerLifeComponent::RefreshHeldTool(const AICPlayerCharacter& Player)
         const double Alignment=FVector::DotProduct(BetweenHands,SocketAxis);
         const FVector Shaft=BetweenHands*FMath::Sign(Alignment);
         // Keep the swing stable as the guiding hand slides in toward the grip.
-        const double GuideWeight=FMath::SmoothStep(5.,22.,OtherHand.Length())
-            * FMath::SmoothStep(.1,.6,FMath::Abs(Alignment));
-        const FVector Axis=FMath::Lerp(SocketAxis,Shaft,GuideWeight);
-        Orientation=FRotationMatrix::MakeFromZX(Axis,-Forward).ToQuat();
+        const double Span=OtherHand.Length();
+        const double GuideWeight=FMath::SmoothStep(5.,14.,Span)
+            * (1.-FMath::SmoothStep(37.,55.,Span)) * FMath::SmoothStep(.35,.85,FMath::Abs(Alignment));
+        const FVector Axis=FMath::Lerp(SocketAxis,Shaft,GuideWeight).GetSafeNormal();
+        Orientation=FQuat::FindBetweenNormals(SocketAxis,Axis)*Hand.GetRotation();
+        if (WorkActivity==EICLifeActivity::Woodcutting)
+        {
+            // Guide the edge toward the tree without redefining the roll when the shaft passes through the swing direction.
+            const double Turn=FVector::DotProduct(Axis,FVector::CrossProduct(Orientation.GetAxisX(),-Forward));
+            Orientation=FQuat(Axis,FMath::DegreesToRadians(40.)*Turn)*Orientation;
+        }
+        const FTransform Held=WorkToolOffset*FTransform(Orientation,Hand.GetLocation());
+        Tool->SetActorLocationAndRotation(Held.GetLocation(),Held.GetRotation());
+        return;
     }
     else
     {
@@ -183,9 +193,14 @@ bool UICPlayerLifeComponent::SpawnWorkTool(EICLifeActivity Activity,const FICPro
     Tool=GetWorld()->SpawnActor<AActor>(Type,Player->GetActorTransform(),Params);if(!Tool)return false;
     FName Socket=Production?Production->WorkToolSocket:NAME_None;
     if(Socket.IsNone() || !Player->GetMesh()->DoesSocketExist(Socket))Socket=TEXT("weapon_r");
+    if ((Activity==EICLifeActivity::Woodcutting || Activity==EICLifeActivity::Mining) &&
+        Socket==TEXT("weapon_r") && Player->GetMesh()->DoesSocketExist(TEXT("weapon_grip_sword")))
+        Socket=TEXT("weapon_grip_sword");
+    WorkGripSocket=Socket;
+    WorkToolOffset=Production?Production->WorkToolTransform:FTransform::Identity;
     Tool->SetActorEnableCollision(false);Tool->SetActorHiddenInGame(false);
     Tool->AttachToComponent(Player->GetMesh(),FAttachmentTransformRules::SnapToTargetNotIncludingScale,Socket);
-    Tool->SetActorRelativeTransform(Production?Production->WorkToolTransform:FTransform::Identity);
+    Tool->SetActorRelativeTransform(WorkToolOffset);
     RefreshHeldTool(*Player);return true;
 }
 bool UICPlayerLifeComponent::ToggleFishingRod()

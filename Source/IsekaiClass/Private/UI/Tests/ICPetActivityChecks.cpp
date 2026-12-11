@@ -320,10 +320,20 @@ bool FICPetRosterAssetsCheck::RunTest(const FString&)
     Click(TEXT("RanchPreviousMember"));
     TestEqual(TEXT("The previous arrow returns to the player"),Caption(TEXT("RanchMemberName")),F.Codex->CharacterName(UICWorldStateSubsystem::PlayerId()).ToString());
     Click(TEXT("PetFarm"));
-    TestEqual(TEXT("Scout action opens the existing tracking system"), Caption(TEXT("PetHeading")), FString(TEXT("펫 정찰")));
+    TestEqual(TEXT("Scout action opens the tracking page"), Caption(TEXT("RanchTitle")), FString(TEXT("정찰하기")));
+    TestTrue(TEXT("The scout card and results sit side by side"),Breeding->GetWidgetFromName(TEXT("RanchScoutSelector"))->IsVisible()&&
+        Breeding->GetWidgetFromName(TEXT("RanchActivityResult"))->IsVisible());
     Click(TEXT("PetClose"));
     Click(TEXT("PetCare"));
-    TestTrue(TEXT("Parent selectors visible"),Breeding->GetWidgetFromName(TEXT("PetSecond"))->GetVisibility()==ESlateVisibility::Visible);
+    const auto* FirstParent=CastChecked<UComboBoxString>(Breeding->GetWidgetFromName(TEXT("PetFirst")));
+    const auto* SecondParent=CastChecked<UComboBoxString>(Breeding->GetWidgetFromName(TEXT("PetSecond")));
+    TestTrue(TEXT("Parent selection uses the gift arrows"),Breeding->GetWidgetFromName(TEXT("RanchParentANext"))->IsVisible()&&
+        SecondParent->GetVisibility()==ESlateVisibility::Collapsed);
+    const FString OldParent=FirstParent->GetSelectedOption();
+    const FString OtherParent=SecondParent->GetSelectedOption();
+    Click(TEXT("RanchParentANext"));
+    TestTrue(TEXT("Next parent arrow skips the dragon in the other card"),FirstParent->GetSelectedOption()!=OldParent&&
+        FirstParent->GetSelectedOption()!=OtherParent&&SecondParent->GetSelectedOption()==OtherParent);
     for(int32 Index=0;Index<2;++Index)
     {
         auto* ParentImage=Cast<UImage>(Breeding->GetWidgetFromName(FName(*FString::Printf(TEXT("BreedParentImage%d"),Index))));
@@ -341,6 +351,8 @@ bool FICPetRosterAssetsCheck::RunTest(const FString&)
         CastChecked<UButton>(Breeding->GetWidgetFromName(TEXT("PetPrimary")))->OnClicked.Broadcast();
         TestEqual(TEXT("UI claims named child"),F.Pets->OwnedPets().Num(),10);
         TestEqual(TEXT("UI name is stored"),F.Codex->PetName(1010).ToString(),FString(TEXT("달빛")));
+        TestEqual(TEXT("The result panel displays the claimed hatchling"),Caption(TEXT("RanchResultName")),FString(TEXT("달빛")));
+        TestTrue(TEXT("Capture the hatchling result"),ICPetChecks::Capture(Breeding,TEXT("06-hatch-result.png")));
     }
     UI->CloseScreen(Breeding);
     if (!Fence->HasActorBegunPlay()) Fence->DispatchBeginPlay();
@@ -365,10 +377,22 @@ bool FICPetRosterAssetsCheck::RunTest(const FString&)
     Screens.Reset(); UWidgetBlueprintLibrary::GetAllWidgetsOfClass(F.World,Screens,UICPetActivitiesWidget::StaticClass(),false);
     auto* Scout = Screens.IsEmpty() ? nullptr : Cast<UICPetActivitiesWidget>(Screens.Last());
     if (!TestNotNull(TEXT("Scout starts from an attached ranch screen"), Scout)) return false;
+    const auto ScoutSurface=Scout->TakeWidget();
     CastChecked<UButton>(Scout->GetWidgetFromName(TEXT("PetFarm")))->OnClicked.Broadcast();
-    CastChecked<UButton>(Scout->GetWidgetFromName(TEXT("PetPrimary")))->OnClicked.Broadcast();
+    CastChecked<UButton>(Scout->GetWidgetFromName(TEXT("RanchScoutNext")))->OnClicked.Broadcast();
+    TestTrue(TEXT("Capture the scout selection"),ICPetChecks::Capture(Scout,TEXT("07-scout-selection.png")));
+    CastChecked<UButton>(Scout->GetWidgetFromName(TEXT("RanchScoutDispatch")))->OnClicked.Broadcast();
     TestTrue(TEXT("Ranch scout button starts a saved R01 tracking job"), F.State->GetCodexState().Tracking.ID.IsValid());
     TestEqual(TEXT("Scout uses the selected real region"), F.State->GetCodexState().Tracking.Region, FName(TEXT("R01")));
+    if (const auto Job=F.State->GetCodexState().Tracking; Job.ID.IsValid())
+    {
+        auto Clock=F.Time->GetClock();Clock.PlaySecond=Job.ReadyAtSecond;F.Time->RestoreClock(Clock);Scout->RefreshChoices();
+        TestTrue(TEXT("Scout reports the actual returned item and amount"),CastChecked<UTextBlock>(Scout->GetWidgetFromName(TEXT("RanchResultName")))
+            ->GetText().ToString().Contains(F.Codex->ItemName(Job.Item).ToString()));
+        TestTrue(TEXT("Capture the scout reward"),ICPetChecks::Capture(Scout,TEXT("08-scout-result.png")));
+        CastChecked<UButton>(Scout->GetWidgetFromName(TEXT("PetPrimary")))->OnClicked.Broadcast();
+        TestFalse(TEXT("The report's claim button collects the saved job"),F.State->GetCodexState().Tracking.ID.IsValid());
+    }
     UI->CloseScreen(Scout);
     Machine->SetActorLocation(FVector(10000,0,0));TestFalse(TEXT("Remote access blocked"),Machine->CanAccess(PC));
     TestTrue(TEXT("Imported seven-day rule"),F.Pets->Rules(TEXT("R01"))->BreedMinutes==10080);

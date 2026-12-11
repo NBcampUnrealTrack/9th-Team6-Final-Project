@@ -92,11 +92,13 @@ void UICDialogueEntryWidget::SetEntry(FName InEntryID, const FText& InLabel, boo
     EntryButton->SetIsEnabled(IsEnabled);
     const bool bGift = InEntryID == TEXT("IC.Dialogue.Gift");
     const bool bTalk = InEntryID == TEXT("IC.Dialogue.Talk") || InEntryID == TEXT("IC.Dialogue.Close");
+    const bool bQuestMenu = InEntryID == TEXT("IC.Dialogue.Quests");
     const FDialogueRibbonStyle* Service = FindServiceRibbon(InEntryID);
     static const FDialogueRibbonStyle Gift{TEXT("T_IC_DialogueGiftButton"), FColor(73, 51, 108), FColor(129, 109, 179)};
     static const FDialogueRibbonStyle Talk{TEXT("T_IC_DialogueTalkButton"), FColor(85, 57, 45), FColor(157, 121, 109)};
+    static const FDialogueRibbonStyle Quest{TEXT("T_IC_DialogueTalkButton"), FColor(73, 54, 87), FColor(135, 118, 161)};
     static const FDialogueRibbonStyle Default{nullptr, FColor(73, 54, 87), FColor(135, 118, 161)};
-    const FDialogueRibbonStyle& Look = Service ? *Service : bGift ? Gift : bTalk ? Talk : Default;
+    const FDialogueRibbonStyle& Look = Service ? *Service : bGift ? Gift : bTalk ? Talk : bQuestMenu ? Quest : Default;
     InkColor = FLinearColor::FromSRGBColor(Look.Ink);
     HighlightTint = FLinearColor::FromSRGBColor(Look.ActiveTint);
     if (Look.TextureName)
@@ -109,7 +111,7 @@ void UICDialogueEntryWidget::SetEntry(FName InEntryID, const FText& InLabel, boo
             FSlateBrush Art;
             Art.SetResourceObject(Texture);
             Art.DrawAs = ESlateBrushDrawType::Image;
-            Art.SetUVRegion(bTalk ? FBox2D(FVector2D(.045, .21), FVector2D(.96, .77))
+            Art.SetUVRegion((bTalk || bQuestMenu) ? FBox2D(FVector2D(.045, .21), FVector2D(.96, .77))
                 : FBox2D(FVector2D(.035, .18), FVector2D(.97, .76)));
             FButtonStyle Style = EntryButton->GetStyle();
             Style.SetNormal(Art).SetHovered(Art).SetPressed(Art).SetDisabled(Art);
@@ -148,7 +150,14 @@ void UICDialogueEntryWidget::SetEntry(FName InEntryID, const FText& InLabel, boo
 
 void UICDialogueEntryWidget::HandleClicked()
 {
-    if(CanSelectEntry())OnEntryPressed.Broadcast(EntryID);
+    if (!CanSelectEntry()) return;
+    if (EntryID==TEXT("IC.Dialogue.Gift"))
+    {
+        bButtonPressed=false;
+        bButtonHovered=false;
+        SetSelected(false);
+    }
+    OnEntryPressed.Broadcast(EntryID);
 }
 
 void UICDialogueEntryWidget::HandlePressed()

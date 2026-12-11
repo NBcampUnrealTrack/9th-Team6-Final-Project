@@ -20,7 +20,7 @@ bool UICProductionSubsystem::StartEnhancement(FGuid WeaponID,FName OreID,FName W
     auto* PC=Cast<AICPlayerController>(GetWorld()->GetFirstPlayerController());
     if(!PC||PC->GetInventory()!=Inventory||PC->Menu!=TEXT("Station")||PC->ActiveWorkAnchor!=WorkAnchorID||PC->IsDead()||PC->bInCombat||PC->bInDialogue||PC->bInEvent||!PC->GetPawn())return Fail(TEXT("AtlasEnhanceUnavailable"));
     AICCraftingStation* Bench=nullptr;
-    for(TActorIterator<AICCraftingStation> It(GetWorld());It;++It)if(It->WorkAnchorID==WorkAnchorID&&It->StationType==TEXT("ENHANCE")){Bench=*It;break;}
+    for(TActorIterator<AICCraftingStation> It(GetWorld());It;++It)if(It->WorkAnchorID==WorkAnchorID&&It->SupportsGemcraft()){Bench=*It;break;}
     if(!Bench||FVector::DistSquared(PC->GetPawn()->GetActorLocation(),Bench->GetActorLocation())>FMath::Square(350.f))return Fail(TEXT("AtlasEnhanceUnavailable"));
     if(!State->FlushParticipants())return false;
     auto Next=State->ExportState();

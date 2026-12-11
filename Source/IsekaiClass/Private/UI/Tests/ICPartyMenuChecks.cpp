@@ -14,6 +14,7 @@
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Components/Image.h"
 #include "Components/Button.h"
+#include "Components/UniformGridSlot.h"
 #include "Components/GridPanel.h"
 #include "Components/GridSlot.h"
 #include "Components/SizeBox.h"
@@ -133,7 +134,24 @@ bool FICPartyMenuCheck::RunTest(const FString& Parameters)
         TestEqual(TEXT("Companion uses its own actual portrait"),Picture(TEXT("IMG_PartyMember")),static_cast<UObject*>(NPC?NPC->Portrait.LoadSynchronous():nullptr));
         Menu->HandleMenuKey(EKeys::W);TestEqual(TEXT("W returns to top tabs"),Menu->NavigationArea,0);
         Menu->HandleMenuKey(EKeys::A);TestEqual(TEXT("A moves to Settings without a mouse"),Menu->GetSelectedTab(),FName(TEXT("Settings")));
+        for (int32 Action = 0; Action < UICGameMenuWidget::SettingsActions().Num(); ++Action)
+        {
+            auto* Button = Menu->GetWidgetFromName(UICGameMenuWidget::SettingsActions()[Action]);
+            const auto* Slot = Button ? Cast<UUniformGridSlot>(Button->Slot) : nullptr;
+            if (TestNotNull(TEXT("Each settings action has a slot in the WBP grid"), Slot))
+            {
+                TestEqual(TEXT("Settings action row"), Slot->GetRow(), Action % 3);
+                TestEqual(TEXT("Settings action column"), Slot->GetColumn(), Action / 3);
+            }
+        }
         Menu->HandleMenuKey(EKeys::S);Menu->HandleMenuKey(EKeys::S);TestEqual(TEXT("W/S selects Settings actions"),Menu->SettingsActionIndex,1);
+        Menu->HandleMenuKey(EKeys::D);
+        TestEqual(TEXT("Right selects the corresponding action in the second column"),Menu->SettingsActionIndex,4);
+        Menu->HandleMenuKey(EKeys::Gamepad_DPad_Down);
+        TestEqual(TEXT("D-pad moves down in the second column"),Menu->SettingsActionIndex,5);
+        Menu->HandleMenuKey(EKeys::Gamepad_DPad_Left);
+        TestEqual(TEXT("D-pad moves across within the same row"),Menu->SettingsActionIndex,2);
+        Menu->HandleMenuKey(EKeys::W);
         PC->Screen=nullptr;Menu->HandleMenuKey(EKeys::Enter);TestEqual(TEXT("Keyboard activates the actual Save button"),PC->Menu,FString(TEXT("Save")));PC->CloseSessionMenu();
         Menu->SelectTab(TEXT("Party"));Party->SelectMember(2);State->SetPartySlot(IDs[1],INDEX_NONE);Party->RefreshParty();
         TestEqual(TEXT("Dismissed member is removed immediately"),Party->Members.Num(),3);TestFalse(TEXT("Selection cannot retain a dismissed character"),Party->SelectedCharacter==IDs[1]);

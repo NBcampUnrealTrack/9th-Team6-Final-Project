@@ -18,7 +18,6 @@ class ISEKAICLASS_API UICRecipeChoiceButton : public UICActionButtonWidget
 public:
     static void BuildLayout(UWidgetTree* Tree);
     FName RecipeID;
-    FName IngredientID;
     FGuid QueuedJobID;
     TWeakObjectPtr<UICCraftingStationWidget> StationUI;
     UFUNCTION() void Choose();
@@ -37,10 +36,8 @@ public:
     UFUNCTION(BlueprintCallable) void ShowRecipeList();
     UFUNCTION(BlueprintCallable) void MakeRecipe();
     void SelectQueuedJob(FGuid JobID);
-    void AddExperimentIngredient(FName IngredientID);
-    UFUNCTION() void OpenExperiment();
-    UFUNCTION() void ResetExperiment();
-    UFUNCTION() void SubmitExperiment();
+    void ShowError(const FText& Message);
+    UFUNCTION() void OpenGemcraft();
     UFUNCTION(BlueprintCallable) void CloseStation();
     UFUNCTION(BlueprintCallable) void CraftTab();
     UFUNCTION(BlueprintCallable) void EnhanceTab();
@@ -57,17 +54,17 @@ private:
     UPROPERTY(Transient) TObjectPtr<AICCraftingStation> Workstation;
     UPROPERTY(Transient) TObjectPtr<class UICEnhancementWidget> EnhancementScreen;
     TArray<FName> Recipes;
-    TArray<FName> ExperimentIngredients;
     TArray<FName> RegionOptions;
     FName SelectedRegion;
-    bool bExperimentPage=false;
+    bool bGemcraftPage=false;
     bool bReceiptPage=false;
     bool bOpen=false;
     float RefreshAt=0;
+    double NoticeShownAt=0;
     void RefreshList();
     void RefreshDetails();
     void RefreshProgress();
-    void RefreshExperiment();
+    FGuid PendingEnhancement() const;
     void ShowReceipt(const FICProductionJobState& Job,const TArray<FICItemAmount>& Rewards);
     UFUNCTION() void RegionChanged(FString Option,ESelectInfo::Type Selection);
     UFUNCTION() UWidget* RegionOptionWidget(FString Option);

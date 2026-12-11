@@ -18397,3 +18397,42 @@ Cooking time: 5 seconds / SP: 5
 힘센 사람도 쉴 때 보상,Reward for the hard man.,厳しい人への報酬。,ST_IC_Definitions
 힘센 사람이 더 먹는 관행 대신 일한 몫과 필요한 몫을 구분하려 한다.,Strong people try to differentiate the part they have worked and the part they need instead of eating more.,強い人々は、彼らが働いた部分と、より多く食べる代わりに必要な部分を区別しようとします。,ST_IC_Dialogue
 힘으로 문제를 끝내려던 버릇을 고치고 함께 해결하는 법을 배우려 한다.,They learn to fix the problem with strength and to solve the problem together.,彼らは力で問題を解決し、問題を一緒に解決することを学びます。,ST_IC_Dialogue
+UI 숨기기,Hide UI,UIを隠す,ST_IC_UI
+UI 보이기,Show UI,UIを表示,ST_IC_UI
+나가기,Exit,退出,ST_IC_UI
+조합하기,Breed dragons,交配する,ST_IC_UI
+진행과 결과,Progress and results,進行と結果,ST_IC_UI
+스킬 교체,Swap skill,スキルの入れ替え,ST_IC_UI
+배운 NPC 스킬,Learned NPC skill,習得したNPCスキル,ST_IC_UI
+현재 스킬,Current skill,現在のスキル,ST_IC_UI
+호감도 {0} / {1},Affinity {0} / {1},好感度 {0} / {1},ST_IC_UI
+장착 중,Equipped,装備中,ST_IC_UI
+아직 배우지 않은 스킬,Skill not yet learned,未習得のスキル,ST_IC_UI
+플레이어의 {0} 계열 스킬을 배운 NPC 스킬로 교체합니다.,Replace your {0} skill with the skill learned from this NPC.,プレイヤーの{0}系統のスキルを、NPCから習得したスキルに入れ替えます。,ST_IC_UI
+좋아하는 선물,Favorite gifts,好きな贈り物,ST_IC_UI
+퀘스트 일지,Quest journal,クエスト日誌,ST_IC_UI
+도감 분류,Codex categories,図鑑の分類,ST_IC_UI
+전사,Warrior,戦士,ST_IC_UI
+궁수,Archer,弓使い,ST_IC_UI
+마법사,Mage,魔法使い,ST_IC_UI
+치유사,Healer,治癒師,ST_IC_UI
+플레이어를 생성한 뒤 사용하세요.,Create a player before using this command.,プレイヤーを作成してから使用してください。,ST_IC_Cheats
+보유 골드 한도를 초과하여 지급할 수 없습니다.,This deposit would exceed the gold limit.,所持ゴールドの上限を超えるため入金できません。,ST_IC_Cheats
+{0}G 입금 완료 · 잔액 {1}G,Deposited {0}G · Balance {1}G,{0}Gを入金しました · 残高 {1}G,ST_IC_Cheats
+사육장에 빈자리가 {0}칸 필요합니다.,The ranch needs {0} free slots.,飼育場に空きが{0}枠必要です。,ST_IC_Cheats
+사육장에 {0}마리를 추가했습니다.,Added {0} to the ranch.,飼育場に{0}匹追加しました。,ST_IC_Cheats
+몬스터 번호 1~{0}을 입력하세요. 예시 ICGiveRanchPet 1,Enter a monster number from 1 to {0}. Try ICGiveRanchPet 1.,モンスター番号1～{0}を入力してください。例 ICGiveRanchPet 1,ST_IC_Cheats
+지역은 1부터 17까지 입력하세요. 예시 R4,Enter a region from 1 to 17. Try R4.,地域番号1～17を入力してください。例 R4,ST_IC_Cheats
+{0} 지역으로 이동할 수 없습니다. 출력 로그에서 원인을 확인하세요.,Could not warp to {0}. Check the output log for details.,{0}へ移動できません。詳細は出力ログを確認してください。,ST_IC_Cheats
+{0} 지역으로 이동했습니다.,Warped to {0}.,{0}へ移動しました。,ST_IC_Cheats
+지역 NPC 호감도를 변경할 수 없습니다.,Could not update affinity for this region.,この地域のNPCの好感度を変更できません。,ST_IC_Cheats
+{0} 지역에 호감도를 올릴 수 있는 NPC가 없습니다.,There are no NPCs with affinity in {0}.,{0}には好感度を変更できるNPCがいません。,ST_IC_Cheats
+{0} 지역 NPC {1}명의 호감도를 {2}으로 설정했습니다.,Set affinity to {2} for {1} NPCs in {0}.,{0}のNPC{1}人の好感度を{2}に設定しました。,ST_IC_Cheats
+"STR, DEX, INT, CON, LUK, HP, MP, SP 중 하나와 숫자 또는 MAX를 입력하세요.","Enter STR, DEX, INT, CON, LUK, HP, MP, or SP followed by a number or MAX.",STR、DEX、INT、CON、LUK、HP、MP、SPのいずれかと、数値またはMAXを入力してください。,ST_IC_Cheats
+값은 {0}~{1} 범위로 입력하세요.,Enter a value between {0} and {1}.,{0}～{1}の範囲で入力してください。,ST_IC_Cheats
+플레이어 스테이터스를 변경할 수 없습니다.,Could not update player stats.,プレイヤーのステータスを変更できません。,ST_IC_Cheats
+{0} 값을 {1}로 설정했습니다.,Set {0} to {1}.,{0}を{1}に設定しました。,ST_IC_Cheats
+선택한 지역의 지급을 완료할 수 없습니다.,Could not complete the grant for this region.,選択した地域のアイテムまたはレシピを付与できません。,ST_IC_Cheats
+{0} 지역 레시피 {1}종을 새로 해금했습니다.,Unlocked {1} new recipes for {0}.,{0}のレシピを{1}種類解放しました。,ST_IC_Cheats
+{0} 지역 아이템 {1}종을 각각 {2}개 지급했습니다.,Granted {2} of each of {1} item types for {0}.,{0}のアイテム{1}種類をそれぞれ{2}個付与しました。,ST_IC_Cheats
+{0} 지역 아이템 {1}종을 각각 {2}개 지급했습니다. 가방에 못 넣은 물품은 발밑 상자에 있습니다.,Granted {2} of each of {1} item types for {0}. Items that did not fit are in a chest at your feet.,{0}のアイテム{1}種類をそれぞれ{2}個付与しました。バッグに入らなかった分は足元の箱にあります。,ST_IC_Cheats

@@ -34,6 +34,13 @@ TMap<TWeakObjectPtr<UButton>,FButtonStyle> AuthoredStyles;
 namespace ICUITheme
 {
 FSlateBrush PanelBrush(){return MorpheusBrush(FLinearColor::White);}
+FSlateBrush MenuPaperBrush()
+{
+    FSlateBrush Brush;
+    Brush.SetResourceObject(LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorAchievements.T_IC_WatercolorAchievements")));
+    Brush.DrawAs = ESlateBrushDrawType::Image;
+    return Brush;
+}
 FSlateBrush WatercolorWash(bool bDeep)
 {
     FSlateBrush Brush;

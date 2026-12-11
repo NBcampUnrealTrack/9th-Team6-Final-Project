@@ -438,12 +438,17 @@ void Build(UWidgetTree* Tree, FName Kind)
         auto* Root=Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("MasteryRowLayout"));
         Tree->RootWidget=Root;
         auto* Name=Label(Tree,TEXT("MasteryName"),FText::GetEmpty(),20);
+        Name->SetColorAndOpacity(FLinearColor(.08f,.06f,.15f));
         Row(Root,Name,5);
         auto* Bar=Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(),TEXT("MasteryProgress"));
-        Bar->SetFillColorAndOpacity(FLinearColor(.24f,.75f,.62f));
+        auto ProgressStyle=Bar->GetWidgetStyle();
+        ProgressStyle.SetBackgroundImage(FSlateRoundedBoxBrush(FLinearColor(.67f,.57f,.76f,.39f),5.f));
+        ProgressStyle.SetFillImage(FSlateRoundedBoxBrush(FLinearColor::White,5.f));
+        Bar->SetWidgetStyle(ProgressStyle);
+        Bar->SetFillColorAndOpacity(FLinearColor(.43f,.32f,.68f));
         Row(Root,Bar,5);
         auto* Detail=Label(Tree,TEXT("MasteryDetail"),FText::GetEmpty(),15);
-        Detail->SetColorAndOpacity(FLinearColor(.75f,.79f,.67f));
+        Detail->SetColorAndOpacity(FLinearColor(.21f,.17f,.31f));
         Row(Root,Detail,0);
         return;
     }
@@ -520,6 +525,7 @@ void Build(UWidgetTree* Tree, FName Kind)
     if(Kind==TEXT("SmokeStation")||Kind==TEXT("FermentStation")||Kind==TEXT("DryStation"))
     {UICCraftingStationWidget::BuildLayout(Tree,Kind);return;}
     if(Kind==TEXT("Enhancement")){UICEnhancementWidget::BuildLayout(Tree);return;}
+    if(Kind==TEXT("EnhancementChoice")){UICEnhancementChoiceButton::BuildLayout(Tree);return;}
     if(Kind==TEXT("Shop")){UICShopWidget::BuildLayout(Tree);return;}
     if(Kind==TEXT("Storage")){UICStorageWidget::BuildLayout(Tree);return;}
     if(Kind==TEXT("Map")||Kind==TEXT("Minimap")){UICMapWidget::BuildLayout(Tree,Kind==TEXT("Minimap"));return;}

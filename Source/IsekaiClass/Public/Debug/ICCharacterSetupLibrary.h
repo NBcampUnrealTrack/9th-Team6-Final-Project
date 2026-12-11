@@ -21,6 +21,7 @@ class ISEKAICLASS_API UICCharacterSetupLibrary : public UBlueprintFunctionLibrar
 public:
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool SetUIReviewAnalog(UWorld* World,FKey Key,float Value);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool PrepareCharacterMesh(USkeletalMesh* Mesh);
+    UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool PrepareCharacterSwordGrip(USkeletalMesh* Mesh);
     UFUNCTION(BlueprintPure, Category="IC|Editor") static TArray<FName> GetCharacterBones(USkeletalMesh* Mesh);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UBlendSpace1D* CreateLocomotion(const FString& Path, UAnimSequence* Idle, UAnimSequence* Walk, UAnimSequence* Run);
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static UBlendSpace* CreateCombatLocomotion(const FString& Path,UAnimSequence* Idle,const TArray<UAnimSequence*>& Directions);

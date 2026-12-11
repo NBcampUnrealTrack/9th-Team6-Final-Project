@@ -228,6 +228,43 @@ TArray<FName> UICCharacterSetupLibrary::GetCharacterBones(USkeletalMesh* Mesh)
     if(Mesh)for(const auto& Bone:Mesh->GetRefSkeleton().GetRefBoneInfo())Names.Add(Bone.Name);
     return Names;
 }
+#if WITH_EDITOR
+namespace
+{
+bool PrepareFamilyGrip(USkeletalMesh& Mesh, const TArray<FTransform>& Reference, EICWeaponFamily Family)
+{
+    const FName Name=ICHandGrip::Socket(Family);
+    if (Mesh.FindSocket(Name)) return true;
+    const bool bLeft=Family==EICWeaponFamily::Bow;
+    const auto Palm=ICHandGrip::Palm(Mesh.GetRefSkeleton(),Reference,bLeft);
+    const auto* Original=Mesh.FindSocket(bLeft?TEXT("weapon_l"):TEXT("weapon_r"));
+    if (!Palm.bValid||!Original) return false;
+
+    Mesh.Modify();
+    auto* Socket=NewObject<USkeletalMeshSocket>(&Mesh,NAME_None,RF_Transactional);
+    Socket->SocketName=Name;
+    Socket->BoneName=Original->BoneName;
+    Socket->RelativeRotation=Original->RelativeRotation;
+    const double PalmDepth=bLeft?.95:Family==EICWeaponFamily::Sword?1.15:1.;
+    Socket->RelativeLocation=Original->RelativeLocation
+        +Palm.Hand.InverseTransformVectorNoScale(Palm.Normal*PalmDepth+Palm.Forward*.65);
+    if (Family==EICWeaponFamily::Staff) Socket->RelativeLocation+=Socket->RelativeRotation.RotateVector(FVector(0,0,12));
+    Mesh.GetMeshOnlySocketList().Add(Socket);
+    Mesh.MarkPackageDirty();
+    return true;
+}
+}
+#endif
+
+bool UICCharacterSetupLibrary::PrepareCharacterSwordGrip(USkeletalMesh* Mesh)
+{
+#if WITH_EDITOR
+    return Mesh&&PrepareFamilyGrip(*Mesh,ICHandGrip::ReferenceComponentPose(Mesh->GetRefSkeleton()),EICWeaponFamily::Sword);
+#else
+    return false;
+#endif
+}
+
 bool UICCharacterSetupLibrary::PrepareCharacterMesh(USkeletalMesh* Mesh)
 {
 #if WITH_EDITOR
@@ -261,18 +298,8 @@ bool UICCharacterSetupLibrary::PrepareCharacterMesh(USkeletalMesh* Mesh)
     }
     if(Mesh->GetPathName().Contains(TEXT("/Player/SamplePlayer/")))
     {
-        const auto Pose=ICHandGrip::ReferenceComponentPose(Ref);
         for(const auto Family:{EICWeaponFamily::Sword,EICWeaponFamily::Bow,EICWeaponFamily::Staff,EICWeaponFamily::Wand})
-        {
-            const FName Name=ICHandGrip::Socket(Family);if(Mesh->FindSocket(Name))continue;
-            const bool Left=Family==EICWeaponFamily::Bow;const auto Basis=ICHandGrip::Palm(Ref,Pose,Left);if(!Basis.bValid)continue;
-            const auto* Original=Mesh->FindSocket(Left?TEXT("weapon_l"):TEXT("weapon_r"));if(!Original)continue;
-            auto* Socket=NewObject<USkeletalMeshSocket>(Mesh);Socket->SocketName=Name;Socket->BoneName=Original->BoneName;
-            Socket->RelativeRotation=Original->RelativeRotation;
-            Socket->RelativeLocation=Original->RelativeLocation+Basis.Hand.InverseTransformVectorNoScale(Basis.Normal*(Left?.95:Family==EICWeaponFamily::Sword?1.15:1.)+Basis.Forward*.65);
-            if(Family==EICWeaponFamily::Staff)Socket->RelativeLocation+=Socket->RelativeRotation.RotateVector(FVector(0,0,12));
-            Mesh->GetMeshOnlySocketList().Add(Socket);
-        }
+            PrepareFamilyGrip(*Mesh,Reference,Family);
     }
     Mesh->MarkPackageDirty();return true;
 #else

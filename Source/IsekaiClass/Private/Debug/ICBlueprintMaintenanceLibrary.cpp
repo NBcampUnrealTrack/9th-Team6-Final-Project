@@ -732,13 +732,15 @@ bool UICBlueprintMaintenanceLibrary::BuildFrontendWidget(UBlueprint* Blueprint,F
     const bool bAddPrompts = Kind == TEXT("InteractionPromptHUD");
     const bool bSettingsWatercolor = Kind == TEXT("SettingsWatercolorMenu");
     const bool bSharedMenu = Kind == TEXT("SharedWatercolorMenu");
-    const bool bExistingWidgetTree = Kind == TEXT("ExistingWidgetTree") || bMoveHouseTitle || bBuildBossBar || bAddPrompts || bSettingsWatercolor || bSharedMenu;
+    const bool bSharedMenuLayout = Kind == TEXT("SharedMenuLayout");
+    const bool bExistingWidgetTree = Kind == TEXT("ExistingWidgetTree") || bMoveHouseTitle || bBuildBossBar || bAddPrompts || bSettingsWatercolor || bSharedMenu || bSharedMenuLayout;
     const bool bRefreshWidgetGuids = Kind == TEXT("RefreshWidgetGuids");
     if (bMoveHouseTitle && !UICPlayerHouseWidget::MoveTitleToCatalog(*Widget->WidgetTree)) return false;
     if (bBuildBossBar && !ICMonsterHUDLayout::BuildBoss(*Widget->WidgetTree)) return false;
     if (bAddPrompts && !ICInteractionPromptHUD::AddToHUD(*Widget->WidgetTree)) return false;
     if (bSettingsWatercolor && !ICSettingsLayout::ApplyWatercolorMenu(*Widget->WidgetTree)) return false;
     if (bSharedMenu && !ICGameplayLayout::StyleSharedMenu(*Widget->WidgetTree)) return false;
+    if (bSharedMenuLayout && !ICGameplayLayout::UpdateSharedMenuLayout(*Widget->WidgetTree)) return false;
     if (!bExistingWidgetTree && !bRefreshWidgetGuids)
     {
         Widget->WidgetTree=NewObject<UWidgetTree>(Widget,NAME_None,RF_Transactional);

@@ -114,7 +114,7 @@ void UICNPCDialogueWidget::ShowInteractionOptions()
             bDismissEntryShown = Dismiss;
             bRecruitEntryShown = !Dismiss;
         }
-    if (!GetQuestEntries().IsEmpty()) AddEntry(DialogueQuestsEntry, QuestsText);
+    if (!GetQuestEntries().IsEmpty()) AddEntry(DialogueQuestsEntry, ICText::Get(TEXT("Quest")));
     if (NPC->GetNPCDefinition().ID == VillageHeadID && BoundState)
     {
         const int32 Balance = UICQuestSubsystem::GetVillageLoanBalance(BoundState->ExportState());
@@ -319,8 +319,9 @@ void UICNPCDialogueWidget::AddEntry(FName EntryID, const FText& Label, bool IsEn
     Entry->OnEntryFocused.AddUniqueDynamic(this, &ThisClass::HandleEntryFocused);
     auto* EntrySlot = Entries->AddChildToVerticalBox(Entry);
     if (bShowingInteractionOptions && EntryID == DialogueGiftEntry)
-        EntrySlot->SetPadding(FMargin(0, 0, 0, -18));
-    if(!SelectedEntry.IsValid()&&Entry->CanSelectEntry())SelectEntry(Entry);
+        EntrySlot->SetPadding(FMargin(0, 0, 0, 4));
+    const bool bLeaveUnselected=bShowingInteractionOptions && (EntryID==DialogueGiftEntry || EntryID==DialogueCloseEntry);
+    if(!bLeaveUnselected&&!SelectedEntry.IsValid()&&Entry->CanSelectEntry())SelectEntry(Entry);
 }
 
 void UICNPCDialogueWidget::PositionEntries(bool bBottomAction)
@@ -349,10 +350,13 @@ void UICNPCDialogueWidget::ShowGiftPicker()
     if(!GiftPicker)return;
     StopSpeaking();
     GiftPicker->OnClosed.AddUniqueDynamic(this,&ThisClass::GiftPickerClosed);
-    GiftPicker->OpenForNPC(NPC);
     if(!GetOwningLocalPlayer()->GetSubsystem<UICUIManagerSubsystem>()->OpenScreen(GiftPicker,true,200))
     {GiftPicker->OnClosed.RemoveDynamic(this,&ThisClass::GiftPickerClosed);GiftPicker=nullptr;}
-    else SetInteractionPopupBackdrop(true);
+    else
+    {
+        GiftPicker->OpenForNPC(NPC);
+        SetInteractionPopupBackdrop(true);
+    }
 }
 
 void UICNPCDialogueWidget::ShowVillagePayment(bool bRepayLoan)
@@ -410,9 +414,6 @@ void UICNPCDialogueWidget::GiftPickerClosed(const FText& Message)
     if(!IsValid(NPC))return;
     ShowInteractionOptions();
     if(!Message.IsEmpty())DialogueText->SetText(Message);
-    for(auto* Child:Entries->GetAllChildren())
-        if(auto* Entry=Cast<UICDialogueEntryWidget>(Child);Entry&&Entry->GetEntryID()==DialogueGiftEntry)
-        {SelectEntry(Entry);break;}
 }
 
 void UICNPCDialogueWidget::ClearEntries()
@@ -738,7 +739,7 @@ bool UICNPCDialogueWidget::TryShowNode(FName DialogueID, FName NodeID)
 
 void UICNPCDialogueWidget::HandleEntry(FName EntryID)
 {
-    if (bCinematicPending || VillagePaymentPopup) return;
+    if (bCinematicPending || GiftPicker || VillagePaymentPopup) return;
     if ((EntryID == DialogueLoanEntry || EntryID == DialoguePlotEntry) && NPC && NPC->GetNPCDefinition().ID == VillageHeadID)
     {
         ShowVillagePayment(EntryID == DialogueLoanEntry);

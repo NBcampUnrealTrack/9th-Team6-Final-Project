@@ -81,6 +81,8 @@ private:
     EICLifeActivity WorkActivity = EICLifeActivity::Gathering;
     void RefreshHeldTool(const AICPlayerCharacter& Player);
     UPROPERTY(Transient) TObjectPtr<AActor> Tool;
+    FName WorkGripSocket = NAME_None;
+    FTransform WorkToolOffset = FTransform::Identity;
     UPROPERTY(Transient) TObjectPtr<UUserWidget> Fade;
     UPROPERTY(Transient) TObjectPtr<AICFishingLine> FishingLine;
 };

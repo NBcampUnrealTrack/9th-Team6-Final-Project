@@ -38,6 +38,7 @@ protected:
     virtual FReply NativeOnKeyUp(const FGeometry& Geometry,const FKeyEvent& KeyEvent) override;
 
 private:
+    friend class FICNPCGiftPickerCheck;
     friend class FICCampaignTextStoryCheck;
     friend class FICFirstDialogueExpressionCheck;
     friend class FICNPCDialogueFaceCheck;

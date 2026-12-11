@@ -12,12 +12,15 @@
 #include "World/State/ICWorldStateSubsystem.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Framework/ICText.h"
+#include "../Framework/ICJournalPresentation.h"
 #include "UI/Map/ICAtlasMapView.h"
 #include "Blueprint/WidgetTree.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
@@ -36,7 +39,7 @@
 
 namespace
 {
-const FLinearColor CodexGold(.95f,.73f,.35f), CodexButton(.09f,.17f,.13f), CodexSelected(.33f,.29f,.14f);
+namespace CodexDiary = ICJournalPresentation;
 const TCHAR* AchievementTracks[]={TEXT("채집"),TEXT("채광"),TEXT("벌목"),TEXT("농사"),TEXT("낚시"),TEXT("요리"),
     TEXT("제작"),TEXT("무기"),TEXT("건축"),TEXT("목축"),TEXT("사육"),TEXT("전투")};
 const TCHAR* AchievementTabKeys[]={TEXT("SystemTrackGather"),TEXT("SystemTrackMine"),TEXT("SystemTrackLog"),
@@ -55,7 +58,7 @@ FText CellCaption(FText Value,float Width)
 UTextBlock* Label(UWidgetTree* T,FName Name,FText Text,int32 Font=17)
 {
     auto* W=T->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),Name);W->SetText(Text);
-    W->SetFont(ICFrontendLayout::Font(Font,Font>=24));W->SetColorAndOpacity(FLinearColor(.93f,.95f,.98f));
+    W->SetFont(ICFrontendLayout::StoryFont(Font,Font>=19));W->SetColorAndOpacity(CodexDiary::Ink);
     W->SetVisibility(ESlateVisibility::HitTestInvisible);return W;
 }
 void Text(UUserWidget* W,const TCHAR* Name,FText Value)
@@ -64,11 +67,8 @@ void Row(UVerticalBox* P,UWidget* W,float Gap=8)
 {auto* Placement=P->AddChildToVerticalBox(W);Placement->SetPadding(FMargin(0,0,0,Gap));Placement->SetHorizontalAlignment(HAlign_Fill);}
 UButton* Button(UWidgetTree* T,FName Name,FText Caption,bool WithCaption=true)
 {
-    auto* B=T->ConstructWidget<UButton>(UButton::StaticClass(),Name);auto Style=B->GetStyle();
-    for(auto* Brush:{&Style.Normal,&Style.Hovered,&Style.Pressed})
-    {Brush->DrawAs=ESlateBrushDrawType::Box;Brush->Margin=FMargin(0);Brush->TintColor=FLinearColor::White;}
-    B->SetStyle(Style);B->SetBackgroundColor(CodexButton);
-    if(WithCaption){auto* L=Label(T,FName(*(Name.ToString()+TEXT("_Text"))),Caption);L->SetJustification(ETextJustify::Center);CastChecked<UButtonSlot>(B->SetContent(L))->SetPadding(FMargin(10));}
+    auto* B=T->ConstructWidget<UButton>(UButton::StaticClass(),Name);CodexDiary::Style(*B);
+    if(WithCaption){auto* L=Label(T,FName(*(Name.ToString()+TEXT("_Text"))),Caption);L->SetJustification(ETextJustify::Center);CastChecked<UButtonSlot>(B->SetContent(L))->SetPadding(FMargin(8,5));}
     return B;
 }
 void Fill(UOverlay* P,UWidget* W)
@@ -76,8 +76,8 @@ void Fill(UOverlay* P,UWidget* W)
 UVerticalBox* Modal(UWidgetTree* T,float Width)
 {
     auto* Root=T->ConstructWidget<UOverlay>();T->RootWidget=Root;
-    auto* Shade=T->ConstructWidget<UBorder>();Shade->SetBrushColor(FLinearColor(0,0,0,.88f));Fill(Root,Shade);
-    auto* Frame=T->ConstructWidget<UBorder>();Frame->SetBrushColor(FLinearColor(.055f,.08f,.12f));Frame->SetPadding(FMargin(22));
+    auto* Shade=T->ConstructWidget<UBorder>();Shade->SetBrushColor(FLinearColor(.040f,.024f,.088f,.57f));Fill(Root,Shade);
+    auto* Frame=CodexDiary::Panel(*T,TEXT("CodexPopupPaper"),FMargin(29,24),CodexDiary::Cream);
     auto* S=T->ConstructWidget<USizeBox>();S->SetWidthOverride(Width);S->SetContent(Frame);
     auto* Placement=Root->AddChildToOverlay(S);Placement->SetHorizontalAlignment(HAlign_Center);Placement->SetVerticalAlignment(VAlign_Center);
     auto* Column=T->ConstructWidget<UVerticalBox>();Frame->SetContent(Column);return Column;
@@ -137,9 +137,9 @@ bool UICCodexCellWidget::BuildLayout(UWidgetTree* T)
     auto* B=Button(T,TEXT("BTN_Cell"),FText::GetEmpty(),false);S->SetContent(B);
     auto* Column=T->ConstructWidget<UVerticalBox>();auto* Placement=CastChecked<UButtonSlot>(B->SetContent(Column));Placement->SetPadding(FMargin(4));Placement->SetHorizontalAlignment(HAlign_Fill);Placement->SetVerticalAlignment(VAlign_Fill);
     auto* IconBox=T->ConstructWidget<UOverlay>();Column->AddChildToVerticalBox(IconBox)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    auto* Icon=T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Icon"));Fill(IconBox,Icon);Icon->SetVisibility(ESlateVisibility::Hidden);
+    auto* Icon=T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Icon"));Fill(IconBox,CodexDiary::Fit(*T,Icon));Icon->SetVisibility(ESlateVisibility::Hidden);
     auto* Unknown=Label(T,TEXT("TXT_Unknown"),Txt(TEXT("?")),30);auto* Center=IconBox->AddChildToOverlay(Unknown);Center->SetHorizontalAlignment(HAlign_Center);Center->SetVerticalAlignment(VAlign_Center);
-    auto* Name=Label(T,TEXT("TXT_Name"),FText::GetEmpty(),12);Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+    auto* Name=Label(T,TEXT("TXT_Name"),FText::GetEmpty(),12);Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);Name->SetJustification(ETextJustify::Center);
     auto* NameBounds=T->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("NameBounds"));NameBounds->SetContent(Name);NameBounds->SetClipping(EWidgetClipping::ClipToBounds);Row(Column,NameBounds,1);
     auto* Progress=Label(T,TEXT("TXT_Progress"),FText::GetEmpty(),12);Progress->SetJustification(ETextJustify::Center);Progress->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
     auto* ProgressBounds=T->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("ProgressBounds"));ProgressBounds->SetContent(Progress);ProgressBounds->SetClipping(EWidgetClipping::ClipToBounds);Row(Column,ProgressBounds,0);return true;
@@ -153,20 +153,17 @@ void UICCodexCellWidget::Present(int32 Index,FText Name,FText Progress,UTexture2
     auto* NameBounds=CastChecked<USizeBox>(GetWidgetFromName(TEXT("NameBounds")));NameBounds->SetWidthOverride(Width-20);NameBounds->SetVisibility(Unknown||Name.IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::HitTestInvisible);
     auto* ProgressBounds=CastChecked<USizeBox>(GetWidgetFromName(TEXT("ProgressBounds")));ProgressBounds->SetWidthOverride(Width-20);ProgressBounds->SetVisibility(Progress.IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::HitTestInvisible);
     GetWidgetFromName(TEXT("TXT_Unknown"))->SetVisibility(Unknown?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
-    auto* Image=CastChecked<UImage>(GetWidgetFromName(TEXT("IMG_Icon")));Image->SetBrushFromTexture(Unknown?nullptr:Icon);Image->SetVisibility(!Unknown&&Icon?ESlateVisibility::HitTestInvisible:ESlateVisibility::Hidden);
+    auto* Image=CastChecked<UImage>(GetWidgetFromName(TEXT("IMG_Icon")));Image->SetBrushFromTexture(Unknown?nullptr:Icon,true);Image->SetVisibility(!Unknown&&Icon?ESlateVisibility::HitTestInvisible:ESlateVisibility::Hidden);
     auto* Cell=CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Cell")));
-    auto Style=Cell->GetStyle();
-    const FLinearColor Outline=Selected||RewardState==1?CodexGold:bAchievement?FLinearColor(.65f,.64f,.77f):FLinearColor(.16f,.28f,.21f);
-    const FLinearColor FillColor=bAchievement?(RewardState==1?FLinearColor(.98f,.90f,.75f):RewardState==2?FLinearColor(.76f,.84f,.79f):FLinearColor(.90f,.88f,.92f)):
-        RewardState==1?FLinearColor(.31f,.23f,.08f):RewardState==2?FLinearColor(.10f,.23f,.15f):Selected?FLinearColor(.19f,.17f,.075f):FLinearColor(.045f,.095f,.067f);
-    Style.Normal=FSlateRoundedBoxBrush(FillColor,7.f,Outline,1.f);
-    Style.Hovered=FSlateRoundedBoxBrush(bAchievement?FLinearColor(.99f,.94f,.85f):FLinearColor(.083f,.16f,.11f),7.f,CodexGold,1.f);
-    Style.Pressed=FSlateRoundedBoxBrush(bAchievement?FLinearColor(.94f,.87f,.75f):FLinearColor(.15f,.14f,.075f),7.f,CodexGold,1.f);
+    CodexDiary::Style(*Cell,Selected||RewardState==1);
+    auto CellStyle=Cell->GetStyle();
+    const FLinearColor Paper=RewardState==2?FLinearColor(.77f,.85f,.80f)
+        :Selected||RewardState==1?CodexDiary::Cream:Unknown?FLinearColor(.80f,.75f,.87f,.8f):FLinearColor(.99f,.95f,.91f,.86f);
+    CellStyle.Normal=FSlateRoundedBoxBrush(Paper,12.f,Selected||RewardState==1?CodexDiary::Gold:CodexDiary::LavenderEdge,Selected?2.f:1.f);
     for(const TCHAR* LabelName:{TEXT("TXT_Name"),TEXT("TXT_Progress"),TEXT("TXT_Unknown")})
         if(auto* Caption=Cast<UTextBlock>(GetWidgetFromName(LabelName)))
-        {Caption->SetColorAndOpacity(bAchievement?FLinearColor(.16f,.20f,.35f):FLinearColor(.93f,.95f,.98f));Caption->SetFont(ICFrontendLayout::Font(bAchievement?15:FCString::Strcmp(LabelName,TEXT("TXT_Unknown"))==0?30:12));}
-    Cell->SetStyle(Style);
-    Cell->SetBackgroundColor(FLinearColor::White);
+        {Caption->SetColorAndOpacity(Unknown?CodexDiary::Secondary:CodexDiary::Ink);Caption->SetFont(ICFrontendLayout::StoryFont(bAchievement?15:FCString::Strcmp(LabelName,TEXT("TXT_Unknown"))==0?30:12));}
+    Cell->SetStyle(CellStyle);
 }
 void UICCodexCellWidget::Pick(){OnPicked.Broadcast(CellIndex);}
 
@@ -213,7 +210,7 @@ void UICCodexPopupWidget::PresentNPCSkill(FText Name,UTexture2D* Icon)
     }
 }
 void UICCodexPopupWidget::RefreshChoice()
-{for(int32 I=0;I<2;++I)CastChecked<UButton>(GetWidgetFromName(I==0?TEXT("BTN_Primary"):TEXT("BTN_Back")))->SetBackgroundColor(I==Choice?FLinearColor(.51f,.39f,.17f):CodexButton);}
+{for(int32 I=0;I<2;++I)CodexDiary::Style(*CastChecked<UButton>(GetWidgetFromName(I==0?TEXT("BTN_Primary"):TEXT("BTN_Back"))),I==Choice);}
 bool UICCodexPopupWidget::HandleKey(FKey K,bool Repeat)
 {
     if(BackKey(K)){if(!Repeat){if(GetWidgetFromName(TEXT("BTN_Back"))->IsVisible())BackAction();else PrimaryAction();}return true;}
@@ -238,7 +235,7 @@ void UICCodexTargetsWidget::Present(UICCodexSubsystem* C)
     auto* List=CastChecked<UHorizontalBox>(GetWidgetFromName(TEXT("MemberCards")));
     if(List->GetChildrenCount()!=Members.Num()){List->ClearChildren();for(int32 I=0;I<Members.Num();++I){auto* W=WidgetTree->ConstructWidget<UICCodexCellWidget>(WClass(TEXT("WBP_IC_CodexCell"),UICCodexCellWidget::StaticClass()));W->OnPicked.AddUniqueDynamic(this,&ThisClass::Pick);List->AddChildToHorizontalBox(W)->SetPadding(FMargin(4));}}
     for(int32 I=0;I<Members.Num();++I)CastChecked<UICCodexCellWidget>(List->GetChildAt(I))->Present(I,C->CharacterName(Members[I]),FText::GetEmpty(),C->CharacterPortrait(Members[I]),false,I==SelectedIndex,105,130);
-    CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Back")))->SetBackgroundColor(SelectedIndex==Members.Num()?FLinearColor(.51f,.39f,.17f):CodexButton);
+    CodexDiary::Style(*CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Back"))),SelectedIndex==Members.Num());
 }
 bool UICCodexTargetsWidget::HandleKey(FKey K,bool Repeat)
 {
@@ -252,20 +249,13 @@ void UICCodexTargetsWidget::Back(){OnBack.Broadcast();}
 bool UICCodexMenuWidget::BuildLayout(UWidgetTree* T)
 {
     auto* Root=T->ConstructWidget<UOverlay>();T->RootWidget=Root;
-    auto* Backdrop=T->ConstructWidget<UBorder>();
-    Backdrop->SetBrushColor(FLinearColor(.028f,.056f,.039f));
-    Fill(Root,Backdrop);
-    auto* AchievementBackdrop=T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("AchievementWatercolorBackdrop"));
-    if(auto* Texture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorAchievements.T_IC_WatercolorAchievements")))AchievementBackdrop->SetBrushFromTexture(Texture);
-    AchievementBackdrop->SetVisibility(ESlateVisibility::Collapsed);Fill(Root,AchievementBackdrop);
-    auto* Body=T->ConstructWidget<UHorizontalBox>();Fill(Root,Body);
+    auto* Body=T->ConstructWidget<UCanvasPanel>();Fill(Root,Body);
     auto* Column=T->ConstructWidget<UVerticalBox>();
-    auto* ContentPlacement=Body->AddChildToHorizontalBox(Column);
-    ContentPlacement->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    ContentPlacement->SetPadding(FMargin(18,14,14,12));
+    auto* ContentPlacement=Body->AddChildToCanvas(Column);
+    ContentPlacement->SetAnchors(FAnchors(0,0,.62f,1));ContentPlacement->SetOffsets(FMargin(43,30,28,29));
     auto* Heading=Label(T,TEXT("TXT_Heading"),Txt(TEXT("도감")),26);
-    Heading->SetColorAndOpacity(CodexGold);
-    Row(Column,Heading,10);
+    Heading->SetColorAndOpacity(FLinearColor::White);Heading->SetJustification(ETextJustify::Center);
+    Row(Column,CodexDiary::Wash(*T,Heading,FMargin(23,5),true),10);
     Row(Column,Label(T,TEXT("TXT_Home"),Txt(TEXT("오른쪽에서 분류를 선택하세요."))),0);
     auto* Equipment=T->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("EquippedSkills"));Row(Column,Equipment,8);
     for(int32 I=0;I<4;++I){auto* W=T->ConstructWidget<UICCodexCellWidget>(WClass(TEXT("WBP_IC_CodexCell"),UICCodexCellWidget::StaticClass()),FName(*FString::Printf(TEXT("Equipped%d"),I)));Equipment->AddChildToHorizontalBox(W)->SetPadding(FMargin(2));}
@@ -295,10 +285,12 @@ bool UICCodexMenuWidget::BuildLayout(UWidgetTree* T)
     auto* AtlasHost=T->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("AtlasHost"));
     AtlasHost->SetClipping(EWidgetClipping::ClipToBoundsAlways);
     Column->AddChildToVerticalBox(AtlasHost)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    auto* CategoriesColumn=T->ConstructWidget<UVerticalBox>();auto* RightSize=T->ConstructWidget<USizeBox>();RightSize->SetWidthOverride(154);
-    auto* CategoryScroll=T->ConstructWidget<UScrollBox>();CategoryScroll->AddChild(CategoriesColumn);RightSize->SetContent(CategoryScroll);
-    Body->AddChildToHorizontalBox(RightSize)->SetPadding(FMargin(0,14,12,12));
-    for(int32 I=0;I<UE_ARRAY_COUNT(Categories);++I){auto* S=T->ConstructWidget<USizeBox>();S->SetHeightOverride(49);S->SetContent(Button(T,FName(*FString::Printf(TEXT("BTN_Category%d"),I)),Txt(Categories[I])));Row(CategoriesColumn,S,6);}
+    auto* CategoriesColumn=T->ConstructWidget<UVerticalBox>();
+    auto* CategoryScroll=T->ConstructWidget<UScrollBox>();CategoryScroll->AddChild(CategoriesColumn);
+    auto* RailSlot=Body->AddChildToCanvas(CategoryScroll);RailSlot->SetAnchors(FAnchors(.62f,0,1,1));RailSlot->SetOffsets(FMargin(27,33,42,34));
+    auto* CategoryHeading=Label(T,TEXT("CodexPageHeading"),ICText::Get(TEXT("JournalCodexSections")),27);
+    CategoryHeading->SetJustification(ETextJustify::Center);Row(CategoriesColumn,CodexDiary::Wash(*T,CategoryHeading,FMargin(10,4),false),10);
+    for(int32 I=0;I<UE_ARRAY_COUNT(Categories);++I){auto* S=T->ConstructWidget<USizeBox>();S->SetHeightOverride(31);S->SetContent(Button(T,FName(*FString::Printf(TEXT("BTN_Category%d"),I)),Txt(Categories[I])));Row(CategoriesColumn,S,4);}
     auto* Detail=T->ConstructWidget<UICCodexPopupWidget>(WClass(TEXT("WBP_IC_CodexPopup"),UICCodexPopupWidget::StaticClass()),TEXT("DetailPopup"));Fill(Root,Detail);Detail->SetVisibility(ESlateVisibility::Collapsed);
     auto* Targets=T->ConstructWidget<UICCodexTargetsWidget>(WClass(TEXT("WBP_IC_CodexTargets"),UICCodexTargetsWidget::StaticClass()),TEXT("TargetPopup"));Fill(Root,Targets);Targets->SetVisibility(ESlateVisibility::Collapsed);
     for(const TCHAR* Name:{TEXT("ConfirmPopup"),TEXT("NoticePopup")}){auto* W=T->ConstructWidget<UICCodexPopupWidget>(WClass(TEXT("WBP_IC_CodexPopup"),UICCodexPopupWidget::StaticClass()),Name);Fill(Root,W);W->SetVisibility(ESlateVisibility::Collapsed);}return true;
@@ -337,7 +329,12 @@ void UICCodexMenuWidget::NativeDestruct()
     if(BoundState){BoundState->OnWorldRestored.RemoveDynamic(this,&ThisClass::RefreshCodex);BoundState->OnInventoryChanged.RemoveDynamic(this,&ThisClass::RefreshCodex);BoundState->OnCharacterChanged.RemoveDynamic(this,&ThisClass::CharacterChanged);BoundState=nullptr;}Super::NativeDestruct();
 }
 void UICCodexMenuWidget::CharacterChanged(FName){RefreshCodex();if(Category==4&&Popup==1)RefreshDetail();}
-void UICCodexMenuWidget::Activate(){Popup=0;bNoticeOpen=false;NavigationArea=0;RefreshCodex();}
+void UICCodexMenuWidget::Activate()
+{
+    Popup=0;bNoticeOpen=false;NavigationArea=0;
+    if(Category<0)Category=CategoryFocus=0;
+    RefreshCodex();
+}
 void UICCodexMenuWidget::SelectCategory(int32 Index)
 {if(IsModalOpen()||Index<0||Index>=UE_ARRAY_COUNT(Categories))return;Category=CategoryFocus=Index;SubTab=0;SelectedCell=0;NavigationArea=Category==0||Category==2||Category==8?1:2;RefreshCodex();CastChecked<UScrollBox>(GetWidgetFromName(TEXT("GridScroll")))->SetScrollOffset(0);NotifyNavigation();}
 void UICCodexMenuWidget::SelectSubTab(int32 Index)
@@ -377,11 +374,10 @@ int32 UICCodexMenuWidget::Columns() const{return Category==8?3:Category==6?3:Cat
 void UICCodexMenuWidget::RefreshCodex()
 {
     if(bRefreshing)return;TGuardValue<bool> Guard(bRefreshing,true);auto* C=Codex();if(!C)return;
-    if(auto* Background=GetWidgetFromName(TEXT("AchievementWatercolorBackdrop")))Background->SetVisibility(Category==8?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
-    for(int32 I=0;I<UE_ARRAY_COUNT(Categories);++I)if(auto* Button=Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Category%d"),I)))))Button->SetBackgroundColor((NavigationArea==0?CategoryFocus:Category)==I?CodexSelected:CodexButton);
+    for(int32 I=0;I<UE_ARRAY_COUNT(Categories);++I)
+        if(auto* Button=Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Category%d"),I)))))
+            CodexDiary::Style(*Button,(NavigationArea==0?CategoryFocus:Category)==I);
     Text(this,TEXT("TXT_Heading"),Txt(Category>=0?Categories[Category]:TEXT("도감")));
-    if(auto* Heading=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Heading"))))Heading->SetColorAndOpacity(Category==8?FLinearColor(.18f,.22f,.38f):CodexGold);
-    if(auto* Empty=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Empty"))))Empty->SetColorAndOpacity(Category==8?FLinearColor(.18f,.22f,.38f):FLinearColor(.93f,.95f,.98f));
     GetWidgetFromName(TEXT("TXT_Home"))->SetVisibility(Category<0?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
     GetWidgetFromName(TEXT("EquippedSkills"))->SetVisibility(Category==0?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
     GetWidgetFromName(TEXT("SkillFamilies"))->SetVisibility(ESlateVisibility::Collapsed);
@@ -411,21 +407,22 @@ void UICCodexMenuWidget::RefreshCodex()
     if(Category==0)
     {
         const auto Equipped=C->EquippedSkills();auto* D=GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();FICDefinitionResult R;
-        for(int32 I=0;I<4;++I){const auto* S=D->Find<FICSkillRow>(Equipped[I],R);CastChecked<UICCodexCellWidget>(GetWidgetFromName(FName(*FString::Printf(TEXT("Equipped%d"),I))))->Present(1000+I,FText::Format(Txt(TEXT("스킬 {0}")),FText::AsNumber(I+1)),S?C->DefinitionText(S->NameKey,S->ID):Txt(TEXT("미설정")),S?S->Presentation.Icon.LoadSynchronous():nullptr,false,NavigationArea==1&&EquippedIndex==I,165,64);}
+        const TCHAR* Families[]={TEXT("WeaponSlot_Sword"),TEXT("WeaponSlot_Bow"),TEXT("WeaponSlot_Staff"),TEXT("WeaponSlot_Wand")};
+        for(int32 I=0;I<4;++I){const auto* S=D->Find<FICSkillRow>(Equipped[I],R);CastChecked<UICCodexCellWidget>(GetWidgetFromName(FName(*FString::Printf(TEXT("Equipped%d"),I))))->Present(1000+I,ICText::Get(Families[I]),S?C->DefinitionText(S->NameKey,S->ID):Txt(TEXT("미설정")),S?S->Presentation.Icon.LoadSynchronous():nullptr,false,NavigationArea==1&&EquippedIndex==I,124,77);}
     }
     if(Category==2)for(int32 I=0;I<ProductTabCount();++I)
     {
         auto* B=CastChecked<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Tab%d"),I))));
         B->SetVisibility(ESlateVisibility::Visible);
         Text(this,*FString::Printf(TEXT("BTN_Tab%d_Text"),I),I<UE_ARRAY_COUNT(Products)?Txt(Products[I]):ICText::Get(TEXT("AtlasCodexTimber")));
-        B->SetBackgroundColor(I==SubTab?CodexSelected:CodexButton);
+        CodexDiary::Style(*B,I==SubTab);
     }
     Cells=Category==0?C->SkillCells():Category==1?C->GetPetIDs():Category==2?C->ProductItems(SubTab):Category==3?C->Recipes(0):Category==4?C->GetNPCIDs():Category==5?C->Recipes(1):Category==6?ICAtlas::RegionIDs():TArray<FName>();
     if (Category==8)
     {
         for(int32 I=0;I<UE_ARRAY_COUNT(AchievementTracks);++I)
             if(auto* B=Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("BTN_Achievement%d"),I)))))
-                B->SetBackgroundColor(I==SubTab?FLinearColor(.52f,.45f,.37f):FLinearColor(.31f,.35f,.52f));
+                CodexDiary::Style(*B,I==SubTab);
         if (const auto* Table = AchievementTable())
         {
             for(const auto& Pair:Table->GetRowMap())
@@ -484,7 +481,7 @@ void UICCodexMenuWidget::RefreshGrid()
             if(!RecipeFallback)RecipeFallback=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/SampleUI/MorpheusGUI/textures/Icons/64/t_Scroll_64.t_Scroll_64"));
             Icon=RecipeFallback;
         }
-        const int32 Width=Category==8?260:Category==6?195:Category==3||Category==5?140:Category==0?105:Category==1||Category==4?125:91;
+        const int32 Width=Category==8?184:Category==6?177:Category==3||Category==5?108:Category==0?89:Category==1||Category==4?112:76;
         CastChecked<UICCodexCellWidget>(Grid->GetChildAt(I))->Present(I,Name,Progress,Icon,Unknown,NavigationArea==2&&I==SelectedCell,Width,Category==8?82:Category==6?68:Category==0?78:Category==1||Category==4?114:98,RewardState,Category==8);
     }
 }

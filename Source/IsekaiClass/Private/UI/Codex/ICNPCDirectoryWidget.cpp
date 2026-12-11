@@ -2,6 +2,8 @@
 #include "UI/Codex/ICNPCDirectorySubsystem.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Framework/ICText.h"
+#include "UI/Gameplay/ICGameplayLayout.h"
+#include "../Framework/ICJournalPresentation.h"
 #include "Settings/ICGameUserSettings.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -15,6 +17,8 @@
 #include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
+#include "Components/ProgressBar.h"
+#include "Components/ScrollBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -32,13 +36,13 @@
 
 namespace
 {
-const FLinearColor DirectoryInk(.10f,.12f,.25f), DirectorySelected(1.f,.75f,.35f), DirectoryDefault(.80f,.81f,.94f);
+namespace SkillDiary = ICJournalPresentation;
 FName WName(const TCHAR* Prefix, int32 Index) { return FName(*FString::Printf(TEXT("%s%d"), Prefix, Index)); }
 
 UTextBlock* DirectoryLabel(UWidgetTree* Tree, FName Name, FText Text, int32 Size=20)
 {
     auto* W=Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),Name);
-    W->SetText(Text); W->SetFont(ICFrontendLayout::Font(Size,Size>=24)); W->SetColorAndOpacity(DirectoryInk);
+    W->SetText(Text); W->SetFont(ICFrontendLayout::StoryFont(Size,Size>=24)); W->SetColorAndOpacity(SkillDiary::Ink);
     W->SetVisibility(ESlateVisibility::HitTestInvisible); W->SetAutoWrapText(true); return W;
 }
 void SetText(UUserWidget* Owner,const TCHAR* Name,FText Value)
@@ -49,31 +53,17 @@ void FillDirectoryOverlay(UOverlay* Parent,UWidget* Child)
 { auto* Slot=Parent->AddChildToOverlay(Child); Slot->SetHorizontalAlignment(HAlign_Fill); Slot->SetVerticalAlignment(VAlign_Fill); }
 USizeBox* NPCDirectorySizeBox(UWidgetTree* T,UWidget* Child,float Width,float Height)
 { auto* Box=T->ConstructWidget<USizeBox>(); if(Width>0)Box->SetWidthOverride(Width); if(Height>0)Box->SetHeightOverride(Height); Box->SetContent(Child); return Box; }
-UButton* DirectoryButton(UWidgetTree* T,FName Name,FText Caption)
+UButton* DirectoryButton(UWidgetTree* T,FName Name,FText Caption,bool bWithCaption=true)
 {
     auto* B=T->ConstructWidget<UButton>(UButton::StaticClass(),Name);
-    auto Style=B->GetStyle();
-    if(auto* Texture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorButton.T_IC_WatercolorButton")))
+    SkillDiary::Style(*B);
+    if(bWithCaption)
     {
-        FSlateBrush Brush; Brush.SetResourceObject(Texture); Brush.DrawAs=ESlateBrushDrawType::Image;
-        Style.Normal=Style.Hovered=Style.Pressed=Style.Disabled=Brush;
-        Style.Hovered.TintColor=FLinearColor(1.f,.88f,.7f,1.f);
-        Style.Pressed.TintColor=FLinearColor(.85f,.77f,.94f,1.f);
-        Style.Disabled.TintColor=FLinearColor(.6f,.6f,.6f,.5f);
-        B->SetStyle(Style);
+        auto* Text=DirectoryLabel(T,FName(*(Name.ToString()+TEXT("_Text"))),Caption,18);
+        Text->SetJustification(ETextJustify::Center);
+        auto* Slot=CastChecked<UButtonSlot>(B->SetContent(Text));Slot->SetPadding(FMargin(8,5));
     }
-    auto* Text=DirectoryLabel(T,FName(*(Name.ToString()+TEXT("_Text"))),Caption,18);
-    Text->SetJustification(ETextJustify::Center);
-    auto* Slot=CastChecked<UButtonSlot>(B->SetContent(Text)); Slot->SetPadding(FMargin(8));
     return B;
-}
-UBorder* Paper(UWidgetTree* T,FName Name,FMargin Padding)
-{
-    auto* B=T->ConstructWidget<UBorder>(UBorder::StaticClass(),Name);
-    if(auto* Texture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/T_IC_WatercolorPanel.T_IC_WatercolorPanel")))
-    {FSlateBrush Brush;Brush.SetResourceObject(Texture);Brush.DrawAs=ESlateBrushDrawType::Image;B->SetBrush(Brush);B->SetBrushColor(FLinearColor::White);}
-    else B->SetBrushColor(FLinearColor(.91f,.89f,.96f));
-    B->SetPadding(Padding);return B;
 }
 void Bind(UUserWidget* W,const TCHAR* Name,const FName Function)
 {
@@ -83,7 +73,7 @@ void Bind(UUserWidget* W,const TCHAR* Name,const FName Function)
 void SetImage(UUserWidget* W,FName Name,UTexture2D* Texture)
 {
     if(auto* Image=Cast<UImage>(W->GetWidgetFromName(Name)))
-    { if(Texture)Image->SetBrushFromTexture(Texture);Image->SetVisibility(Texture?ESlateVisibility::HitTestInvisible:ESlateVisibility::Hidden); }
+    { if(Texture)Image->SetBrushFromTexture(Texture,true);Image->SetVisibility(Texture?ESlateVisibility::HitTestInvisible:ESlateVisibility::Hidden); }
 }
 FText Family(EICWeaponFamily Value)
 {
@@ -97,79 +87,160 @@ FText Family(EICWeaponFamily Value)
 bool UICNPCDirectoryWidget::BuildLayout(UWidgetTree* T)
 {
     if(!T)return false;
-    auto* Root=T->ConstructWidget<UOverlay>();T->RootWidget=Root;
-    auto* Column=T->ConstructWidget<UVerticalBox>();FillDirectoryOverlay(Root,Column);
-    auto* Header=T->ConstructWidget<UHorizontalBox>();
-    Header->AddChildToHorizontalBox(NPCDirectorySizeBox(T,DirectoryButton(T,TEXT("BTN_RegionPrev"),FText::AsCultureInvariant(TEXT("‹"))),64,54));
-    auto* Region=T->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass(),TEXT("RegionChoice"));
-    auto* RegionSlot=Header->AddChildToHorizontalBox(Region);RegionSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));RegionSlot->SetPadding(FMargin(10,0));
-    Header->AddChildToHorizontalBox(NPCDirectorySizeBox(T,DirectoryButton(T,TEXT("BTN_RegionNext"),FText::AsCultureInvariant(TEXT("›"))),64,54));
-    Header->AddChildToHorizontalBox(NPCDirectorySizeBox(T,DirectoryLabel(T,TEXT("TXT_Count"),FText::GetEmpty(),20),110,54))->SetPadding(FMargin(14,10,0,0));
-    AddDirectoryRow(Column,Header,12);
-
-    auto* Body=T->ConstructWidget<UHorizontalBox>();Column->AddChildToVerticalBox(Body)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    auto* Browse=Paper(T,TEXT("BrowsePanel"),FMargin(36,40));
-    auto* BrowseSlot=Body->AddChildToHorizontalBox(Browse);BrowseSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));BrowseSlot->SetPadding(FMargin(0,0,10,0));
-    auto* BrowseColumn=T->ConstructWidget<UVerticalBox>();Browse->SetContent(BrowseColumn);
-    auto* Cards=T->ConstructWidget<UHorizontalBox>();BrowseColumn->AddChildToVerticalBox(Cards)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    for(int32 I=0;I<3;++I)
+    auto* Root=T->ConstructWidget<UOverlay>(); T->RootWidget=Root;
+    auto* Canvas=T->ConstructWidget<UCanvasPanel>(); FillDirectoryOverlay(Root,Canvas);
+    const auto PlacePage=[Canvas](UWidget* Page,float Left,float Right,FMargin Inset)
     {
-        auto* Card=T->ConstructWidget<UButton>(UButton::StaticClass(),WName(TEXT("BTN_Card"),I));
-        auto* CardSlot=Cards->AddChildToHorizontalBox(Card);CardSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));CardSlot->SetPadding(FMargin(5));
-        auto* Inner=T->ConstructWidget<UVerticalBox>();auto* ButtonSlot=CastChecked<UButtonSlot>(Card->SetContent(Inner));ButtonSlot->SetPadding(FMargin(4));
-        auto* Portrait=T->ConstructWidget<UOverlay>();Inner->AddChildToVerticalBox(Portrait)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-        FillDirectoryOverlay(Portrait,T->ConstructWidget<UImage>(UImage::StaticClass(),WName(TEXT("IMG_Card"),I)));
-        auto* Unknown=DirectoryLabel(T,WName(TEXT("TXT_CardUnknown"),I),FText::AsCultureInvariant(TEXT("?")),52);
-        auto* UnknownSlot=Portrait->AddChildToOverlay(Unknown);UnknownSlot->SetHorizontalAlignment(HAlign_Center);UnknownSlot->SetVerticalAlignment(VAlign_Center);
-        auto* Name=DirectoryLabel(T,WName(TEXT("TXT_CardName"),I),FText::GetEmpty(),18);Name->SetJustification(ETextJustify::Center);AddDirectoryRow(Inner,Name,0);
+        auto* Slot=Canvas->AddChildToCanvas(Page);
+        Slot->SetAnchors(FAnchors(Left,0,Right,1)); Slot->SetOffsets(Inset);
+    };
+
+    auto* Left=T->ConstructWidget<UOverlay>();
+    PlacePage(Left,0,.62f,FMargin(49,30,28,31));
+    auto* Browse=T->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("BrowsePanel"));
+    FillDirectoryOverlay(Left,Browse);
+    auto* Title=DirectoryLabel(T,TEXT("SkillsHeading"),ICText::Get(TEXT("PartySkillsLabel")),32);
+    Title->SetColorAndOpacity(FLinearColor::White); Title->SetJustification(ETextJustify::Center);
+    Title->SetMinDesiredWidth(240);
+    auto* TitleSlot=Browse->AddChildToVerticalBox(SkillDiary::Wash(*T,Title,FMargin(30,5),true));
+    TitleSlot->SetHorizontalAlignment(HAlign_Center);TitleSlot->SetPadding(FMargin(0,0,0,12));
+    auto* RegionRow=T->ConstructWidget<UHorizontalBox>();
+    RegionRow->AddChildToHorizontalBox(NPCDirectorySizeBox(T,ICGameplayLayout::CreateGiftPageArrow(T,TEXT("BTN_RegionPrev"),false),44,36));
+    auto* Region=T->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass(),TEXT("RegionChoice"));
+    auto RegionStyle=Region->GetWidgetStyle();
+    RegionStyle.ComboButtonStyle.ButtonStyle.Normal=FSlateRoundedBoxBrush(SkillDiary::Cream,12.f,SkillDiary::LavenderEdge,1.f);
+    RegionStyle.ComboButtonStyle.ButtonStyle.Hovered=FSlateRoundedBoxBrush(SkillDiary::Lilac,12.f,SkillDiary::Gold,1.f);
+    RegionStyle.ComboButtonStyle.ButtonStyle.Pressed=RegionStyle.ComboButtonStyle.ButtonStyle.Hovered;
+    RegionStyle.ComboButtonStyle.MenuBorderBrush=FSlateRoundedBoxBrush(SkillDiary::Cream,8.f,SkillDiary::LavenderEdge,1.f);
+    Region->SetWidgetStyle(RegionStyle);
+    Region->SetContentPadding(FMargin(12,4));
+    auto* RegionSlot=RegionRow->AddChildToHorizontalBox(Region);
+    RegionSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); RegionSlot->SetPadding(FMargin(8,0));
+    RegionRow->AddChildToHorizontalBox(NPCDirectorySizeBox(T,ICGameplayLayout::CreateGiftPageArrow(T,TEXT("BTN_RegionNext"),true),44,36));
+    AddDirectoryRow(Browse,RegionRow,12);
+
+    auto* Cards=T->ConstructWidget<UHorizontalBox>();
+    Browse->AddChildToVerticalBox(Cards)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    for(int32 Index=0;Index<3;++Index)
+    {
+        auto* Card=DirectoryButton(T,WName(TEXT("BTN_Card"),Index),FText::GetEmpty(),false);
+        auto* Slot=Cards->AddChildToHorizontalBox(Card); Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); Slot->SetPadding(FMargin(4,0));
+        auto* Column=T->ConstructWidget<UVerticalBox>();
+        auto* Content=CastChecked<UButtonSlot>(Card->SetContent(Column)); Content->SetPadding(FMargin(6)); Content->SetHorizontalAlignment(HAlign_Fill); Content->SetVerticalAlignment(VAlign_Fill);
+        auto* Portrait=T->ConstructWidget<UOverlay>(); Column->AddChildToVerticalBox(Portrait)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        auto* Image=T->ConstructWidget<UImage>(UImage::StaticClass(),WName(TEXT("IMG_Card"),Index));
+        FillDirectoryOverlay(Portrait,SkillDiary::Fit(*T,Image));
+        auto* Unknown=DirectoryLabel(T,WName(TEXT("TXT_CardUnknown"),Index),INVTEXT("?"),48);
+        auto* Center=Portrait->AddChildToOverlay(Unknown); Center->SetHorizontalAlignment(HAlign_Center); Center->SetVerticalAlignment(VAlign_Center);
+        auto* Name=DirectoryLabel(T,WName(TEXT("TXT_CardName"),Index),FText::GetEmpty(),18);
+        Name->SetJustification(ETextJustify::Center); Name->SetAutoWrapText(false); Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+        AddDirectoryRow(Column,Name,2);
+        auto* Job=DirectoryLabel(T,WName(TEXT("TXT_CardJob"),Index),FText::GetEmpty(),14);
+        Job->SetJustification(ETextJustify::Center); Job->SetColorAndOpacity(SkillDiary::Secondary); AddDirectoryRow(Column,Job,3);
     }
-    auto* Arrows=T->ConstructWidget<UHorizontalBox>();
-    Arrows->AddChildToHorizontalBox(DirectoryButton(T,TEXT("BTN_NPCPrev"),FText::AsCultureInvariant(TEXT("‹"))))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    Arrows->AddChildToHorizontalBox(DirectoryButton(T,TEXT("BTN_NPCNext"),FText::AsCultureInvariant(TEXT("›"))))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    AddDirectoryRow(BrowseColumn,Arrows,0);
+    auto* Paging=T->ConstructWidget<UHorizontalBox>();
+    Paging->AddChildToHorizontalBox(NPCDirectorySizeBox(T,ICGameplayLayout::CreateGiftPageArrow(T,TEXT("BTN_NPCPrev"),false),54,34))->SetPadding(FMargin(48,0,0,0));
+    auto* Count=DirectoryLabel(T,TEXT("TXT_Count"),FText::GetEmpty(),17); Count->SetJustification(ETextJustify::Center);
+    auto* CountSlot=Paging->AddChildToHorizontalBox(Count); CountSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); CountSlot->SetVerticalAlignment(VAlign_Center);
+    Paging->AddChildToHorizontalBox(NPCDirectorySizeBox(T,ICGameplayLayout::CreateGiftPageArrow(T,TEXT("BTN_NPCNext"),true),54,34))->SetPadding(FMargin(0,0,48,0));
+    Browse->AddChildToVerticalBox(Paging)->SetPadding(FMargin(0,12,0,0));
 
-    auto* Detail=Paper(T,TEXT("DetailPanel"),FMargin(45,40));auto* DetailSlot=Body->AddChildToHorizontalBox(Detail);DetailSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    auto* Details=T->ConstructWidget<UVerticalBox>();Detail->SetContent(Details);
-    auto* DetailTop=T->ConstructWidget<UHorizontalBox>();
-    auto* Portrait=T->ConstructWidget<UOverlay>();FillDirectoryOverlay(Portrait,T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Portrait")));
-    auto* Unknown=DirectoryLabel(T,TEXT("TXT_PortraitUnknown"),FText::AsCultureInvariant(TEXT("?")),68);
-    auto* UnknownSlot=Portrait->AddChildToOverlay(Unknown);UnknownSlot->SetHorizontalAlignment(HAlign_Center);UnknownSlot->SetVerticalAlignment(VAlign_Center);
-    DetailTop->AddChildToHorizontalBox(NPCDirectorySizeBox(T,Portrait,210,230))->SetPadding(FMargin(0,0,18,0));
-    auto* Info=T->ConstructWidget<UVerticalBox>();DetailTop->AddChildToHorizontalBox(Info)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    AddDirectoryRow(Info,DirectoryLabel(T,TEXT("TXT_Name"),FText::GetEmpty(),28));AddDirectoryRow(Info,DirectoryLabel(T,TEXT("TXT_Job"),FText::GetEmpty(),19));
-    AddDirectoryRow(Info,DirectoryLabel(T,TEXT("TXT_Affinity"),FText::GetEmpty(),19),0);AddDirectoryRow(Details,DetailTop,20);
-    auto* Skill=T->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("BTN_Skill"));
-    auto* SkillContent=T->ConstructWidget<UHorizontalBox>();auto* SkillButtonSlot=CastChecked<UButtonSlot>(Skill->SetContent(SkillContent));SkillButtonSlot->SetPadding(FMargin(8));
-    SkillContent->AddChildToHorizontalBox(NPCDirectorySizeBox(T,T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Skill")),56,56))->SetPadding(FMargin(0,0,12,0));
-    SkillContent->AddChildToHorizontalBox(DirectoryLabel(T,TEXT("TXT_Skill"),FText::GetEmpty(),19))->SetVerticalAlignment(VAlign_Center);AddDirectoryRow(Details,Skill,18);
-    AddDirectoryRow(Details,DirectoryLabel(T,TEXT("TXT_Gifts"),FText::GetEmpty(),18),8);
-    auto* Gifts=T->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("GiftList"));AddDirectoryRow(Details,Gifts,0);
+    auto* Details=T->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("DetailPanel"));
+    PlacePage(Details,.62f,1,FMargin(24,28,40,24));
+    auto* Identity=T->ConstructWidget<UHorizontalBox>();
+    Details->AddChildToVerticalBox(Identity)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    auto* Portrait=T->ConstructWidget<UOverlay>(); Identity->AddChildToHorizontalBox(Portrait)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    auto* Face=T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Portrait"));
+    FillDirectoryOverlay(Portrait,SkillDiary::Fit(*T,Face));
+    auto* Unknown=DirectoryLabel(T,TEXT("TXT_PortraitUnknown"),INVTEXT("?"),64);
+    auto* Center=Portrait->AddChildToOverlay(Unknown); Center->SetHorizontalAlignment(HAlign_Center); Center->SetVerticalAlignment(VAlign_Center);
+    auto* Info=T->ConstructWidget<UVerticalBox>();
+    auto* InfoSlot=Identity->AddChildToHorizontalBox(Info); InfoSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); InfoSlot->SetPadding(FMargin(6,0,0,0)); InfoSlot->SetVerticalAlignment(VAlign_Center);
+    auto* NameValue=DirectoryLabel(T,TEXT("TXT_Name"),FText::GetEmpty(),27);
+    NameValue->SetAutoWrapText(false);NameValue->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);AddDirectoryRow(Info,NameValue,8);
+    auto* JobValue=DirectoryLabel(T,TEXT("TXT_Job"),FText::GetEmpty(),16);
+    JobValue->SetAutoWrapText(false);JobValue->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);AddDirectoryRow(Info,JobValue,8);
+    AddDirectoryRow(Info,DirectoryLabel(T,TEXT("TXT_Affinity"),FText::GetEmpty(),16),3);
+    auto* Hearts=T->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("AffinityHearts"));
+    for(int32 I=0;I<5;++I)
+        Hearts->AddChildToHorizontalBox(DirectoryLabel(T,WName(TEXT("TXT_Heart"),I),INVTEXT("♡"),19))->SetPadding(FMargin(1,0));
+    AddDirectoryRow(Info,Hearts,4);
+    auto* Gauge=T->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(),TEXT("AffinityGauge"));
+    FProgressBarStyle GaugeStyle;
+    GaugeStyle.SetBackgroundImage(FSlateRoundedBoxBrush(FLinearColor(.66f,.57f,.74f,.42f),5));
+    GaugeStyle.SetFillImage(FSlateRoundedBoxBrush(FLinearColor::White,5));
+    Gauge->SetWidgetStyle(GaugeStyle); Gauge->SetFillColorAndOpacity(FLinearColor(.78f,.27f,.43f));
+    AddDirectoryRow(Info,NPCDirectorySizeBox(T,Gauge,0,8),0);
 
-    auto* Modal=T->ConstructWidget<UOverlay>(UOverlay::StaticClass(),TEXT("TransferModal"));FillDirectoryOverlay(Root,Modal);Modal->SetVisibility(ESlateVisibility::Collapsed);
-    auto* Shade=T->ConstructWidget<UBorder>();Shade->SetBrushColor(FLinearColor(0,0,0,.72f));FillDirectoryOverlay(Modal,Shade);
-    auto* Popup=Paper(T,TEXT("TransferPanel"),FMargin(90,65));auto* PopupSize=NPCDirectorySizeBox(T,Popup,900,480);
-    auto* PopupSlot=Modal->AddChildToOverlay(PopupSize);PopupSlot->SetHorizontalAlignment(HAlign_Center);PopupSlot->SetVerticalAlignment(VAlign_Center);
-    auto* PopupColumn=T->ConstructWidget<UVerticalBox>();Popup->SetContent(PopupColumn);
-    auto* TransferHeading=T->ConstructWidget<UHorizontalBox>();
-    TransferHeading->AddChildToHorizontalBox(NPCDirectorySizeBox(T,T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_TransferSkill")),56,56))->SetPadding(FMargin(0,0,12,0));
-    auto* NewSkill=DirectoryLabel(T,TEXT("TXT_TransferSkill"),FText::GetEmpty(),26);
-    TransferHeading->AddChildToHorizontalBox(NewSkill)->SetVerticalAlignment(VAlign_Center);
-    AddDirectoryRow(PopupColumn,TransferHeading,15);
-    auto* Slots=T->ConstructWidget<UHorizontalBox>();
+    auto* Skill=DirectoryButton(T,TEXT("BTN_Skill"),FText::GetEmpty(),false);
+    auto* SkillRow=T->ConstructWidget<UHorizontalBox>();
+    auto* SkillSlot=CastChecked<UButtonSlot>(Skill->SetContent(SkillRow)); SkillSlot->SetPadding(FMargin(10,5)); SkillSlot->SetHorizontalAlignment(HAlign_Fill);
+    SkillRow->AddChildToHorizontalBox(NPCDirectorySizeBox(T,SkillDiary::Fit(*T,T->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("IMG_Skill"))),54,54))->SetPadding(FMargin(0,0,9,0));
+    auto* SkillLabels=T->ConstructWidget<UVerticalBox>(); auto* SkillLabelSlot=SkillRow->AddChildToHorizontalBox(SkillLabels);
+    SkillLabelSlot->SetVerticalAlignment(VAlign_Center); SkillLabelSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    AddDirectoryRow(SkillLabels,DirectoryLabel(T,TEXT("TXT_Skill"),FText::GetEmpty(),19),3);
+    AddDirectoryRow(SkillLabels,DirectoryLabel(T,TEXT("TXT_SkillState"),FText::GetEmpty(),14),0);
+    AddDirectoryRow(Details,Skill,8);
+
+    auto* GiftPanel=SkillDiary::Panel(*T,TEXT("GiftsPanel"),FMargin(10,6),FLinearColor(.995f,.947f,.90f,.79f));
+    auto* GiftColumn=T->ConstructWidget<UVerticalBox>(); GiftPanel->SetContent(GiftColumn);
+    AddDirectoryRow(GiftColumn,DirectoryLabel(T,TEXT("TXT_Gifts"),FText::GetEmpty(),17),5);
+    auto* GiftScroll=T->ConstructWidget<UScrollBox>(); GiftScroll->SetOrientation(Orient_Horizontal);
+    GiftScroll->AddChild(T->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("GiftList")));
+    AddDirectoryRow(GiftColumn,GiftScroll,0); AddDirectoryRow(Details,GiftPanel,0);
+
+    auto* Transfer=T->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("TransferModal"));
+    Transfer->SetVisibility(ESlateVisibility::Collapsed); FillDirectoryOverlay(Left,Transfer);
+    auto* TransferTitle=DirectoryLabel(T,NAME_None,ICText::Get(TEXT("JournalSkillSwap")),34); TransferTitle->SetColorAndOpacity(FLinearColor::White); TransferTitle->SetJustification(ETextJustify::Center);
+    TransferTitle->SetMinDesiredWidth(240);
+    auto* TransferTitleSlot=Transfer->AddChildToVerticalBox(SkillDiary::Wash(*T,TransferTitle,FMargin(30,5),true));
+    TransferTitleSlot->SetHorizontalAlignment(HAlign_Center);TransferTitleSlot->SetPadding(FMargin(0,0,0,10));
+    auto* Lead=DirectoryLabel(T,TEXT("TXT_TransferLead"),FText::GetEmpty(),19); Lead->SetJustification(ETextJustify::Center); AddDirectoryRow(Transfer,Lead,14);
+    auto* Families=T->ConstructWidget<UHorizontalBox>();
+    const TCHAR* WeaponArt[]={TEXT("SWORD"),TEXT("BOW"),TEXT("STAFF"),TEXT("WAND")};
     for(int32 I=0;I<4;++I)
     {
-        auto* Frame=T->ConstructWidget<UBorder>(UBorder::StaticClass(),WName(TEXT("SlotFrame"),I));Frame->SetPadding(FMargin(8));
-        auto* FramePlacement=Slots->AddChildToHorizontalBox(Frame);FramePlacement->SetSize(FSlateChildSize(ESlateSizeRule::Fill));FramePlacement->SetPadding(FMargin(3));
-        auto* SlotColumn=T->ConstructWidget<UVerticalBox>();Frame->SetContent(SlotColumn);
-        AddDirectoryRow(SlotColumn,DirectoryLabel(T,WName(TEXT("TXT_Family"),I),FText::GetEmpty(),16),5);
-        AddDirectoryRow(SlotColumn,NPCDirectorySizeBox(T,T->ConstructWidget<UImage>(UImage::StaticClass(),WName(TEXT("IMG_Slot"),I)),52,52),5);
-        AddDirectoryRow(SlotColumn,DirectoryLabel(T,WName(TEXT("TXT_Slot"),I),FText::GetEmpty(),16),0);
+        auto* Frame=SkillDiary::Panel(*T,WName(TEXT("SlotFrame"),I),FMargin(6)); auto* Slot=Families->AddChildToHorizontalBox(Frame);
+        Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); Slot->SetPadding(FMargin(3,0));
+        auto* Contents=T->ConstructWidget<UHorizontalBox>();
+        Frame->SetContent(Contents); Frame->SetHorizontalAlignment(HAlign_Center);
+        const FString Path=FString::Printf(TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/Icons/T_IC_WC_EQP_WPN_%s_001.T_IC_WC_EQP_WPN_%s_001"),WeaponArt[I],WeaponArt[I]);
+        auto* Icon=T->ConstructWidget<UImage>(); Icon->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,*Path));
+        Contents->AddChildToHorizontalBox(NPCDirectorySizeBox(T,SkillDiary::Fit(*T,Icon),25,25))->SetPadding(FMargin(0,0,5,0));
+        auto* Label=DirectoryLabel(T,WName(TEXT("TXT_Family"),I),FText::GetEmpty(),16);
+        Label->SetJustification(ETextJustify::Center); Contents->AddChildToHorizontalBox(Label)->SetVerticalAlignment(VAlign_Center);
     }
-    AddDirectoryRow(PopupColumn,Slots,12);
-    auto* Error=DirectoryLabel(T,TEXT("TXT_TransferError"),FText::GetEmpty(),16);Error->SetColorAndOpacity(FLinearColor(.6f,.08f,.12f));AddDirectoryRow(PopupColumn,Error,8);
+    AddDirectoryRow(Transfer,Families,12);
+
+    auto* Compare=SkillDiary::Panel(*T,TEXT("SkillComparison"),FMargin(12,8));
+    auto* CompareRow=T->ConstructWidget<UHorizontalBox>(); Compare->SetContent(CompareRow);
+    for(int32 Index=0;Index<2;++Index)
+    {
+        auto* SkillColumn=T->ConstructWidget<UVerticalBox>(); CompareRow->AddChildToHorizontalBox(SkillColumn)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        const bool bLearned=Index==1;
+        auto* Heading=DirectoryLabel(T,NAME_None,ICText::Get(bLearned?TEXT("JournalLearnedSkill"):TEXT("JournalCurrentSkill")),18);
+        Heading->SetJustification(ETextJustify::Center); AddDirectoryRow(SkillColumn,SkillDiary::Wash(*T,Heading,FMargin(6,2),false),7);
+        auto* Icon=T->ConstructWidget<UImage>(UImage::StaticClass(),bLearned?TEXT("IMG_TransferSkill"):TEXT("IMG_CurrentSkill"));
+        auto* IconBase=SkillDiary::Panel(*T,NAME_None,FMargin(5),FLinearColor(.82f,.76f,.93f,.54f)); IconBase->SetContent(SkillDiary::Fit(*T,Icon));
+        SkillColumn->AddChildToVerticalBox(NPCDirectorySizeBox(T,IconBase,64,64))->SetHorizontalAlignment(HAlign_Center);
+        auto* Name=DirectoryLabel(T,bLearned?TEXT("TXT_TransferSkill"):TEXT("TXT_CurrentSkill"),FText::GetEmpty(),19);
+        Name->SetJustification(ETextJustify::Center); SkillColumn->AddChildToVerticalBox(Name)->SetPadding(FMargin(1,6,1,0));
+        if(!bLearned)
+        {
+            auto* Arrow=DirectoryLabel(T,NAME_None,INVTEXT("→"),30); Arrow->SetColorAndOpacity(SkillDiary::Gold);
+            auto* ArrowSlot=CompareRow->AddChildToHorizontalBox(Arrow); ArrowSlot->SetVerticalAlignment(VAlign_Center); ArrowSlot->SetPadding(FMargin(8,0));
+        }
+    }
+    Transfer->AddChildToVerticalBox(Compare)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    auto* Error=DirectoryLabel(T,TEXT("TXT_TransferError"),FText::GetEmpty(),15); Error->SetColorAndOpacity(FLinearColor(.52f,.09f,.15f)); AddDirectoryRow(Transfer,Error,4);
     auto* Actions=T->ConstructWidget<UHorizontalBox>();
-    Actions->AddChildToHorizontalBox(DirectoryButton(T,TEXT("BTN_Cancel"),ICText::Get(TEXT("Save_Cancel"))))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    Actions->AddChildToHorizontalBox(DirectoryButton(T,TEXT("BTN_Confirm"),ICText::Get(TEXT("Menu_Confirm"))))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));AddDirectoryRow(PopupColumn,Actions,0);
+    for(const TCHAR* Name:{TEXT("BTN_Cancel"),TEXT("BTN_Confirm")})
+    {
+        const bool bConfirm=FCString::Strcmp(Name,TEXT("BTN_Confirm"))==0;
+        auto* B=DirectoryButton(T,Name,ICText::Get(bConfirm?TEXT("Menu_Confirm"):TEXT("Save_Cancel")));
+        auto* Slot=Actions->AddChildToHorizontalBox(NPCDirectorySizeBox(T,B,0,41)); Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); Slot->SetPadding(FMargin(4,0));
+    }
+    AddDirectoryRow(Transfer,Actions,0);
     return true;
 }
 
@@ -182,7 +253,10 @@ void UICNPCDirectoryWidget::NativeOnInitialized()
     Bind(this,TEXT("BTN_Card0"),TEXT("Card0")); Bind(this,TEXT("BTN_Card1"),TEXT("Card1")); Bind(this,TEXT("BTN_Card2"),TEXT("Card2"));
     Bind(this,TEXT("BTN_Skill"),TEXT("OpenTransfer")); Bind(this,TEXT("BTN_Confirm"),TEXT("ConfirmTransfer")); Bind(this,TEXT("BTN_Cancel"),TEXT("CancelTransfer"));
     if(auto* Choice=Cast<UComboBoxString>(GetWidgetFromName(TEXT("RegionChoice"))))
+    {
+        Choice->OnGenerateWidgetEvent.BindDynamic(this,&ThisClass::RegionLabel);
         Choice->OnSelectionChanged.AddUniqueDynamic(this,&ThisClass::RegionChanged);
+    }
 }
 
 void UICNPCDirectoryWidget::NativeConstruct()
@@ -230,39 +304,65 @@ void UICNPCDirectoryWidget::Refresh()
     {
         auto* Card=Cast<UButton>(GetWidgetFromName(WName(TEXT("BTN_Card"),I)));if(!Card)continue;
         const auto Entry=Directory->GetEntry(CardIndices[I]);Card->SetVisibility(Entry.bExists?ESlateVisibility::Visible:ESlateVisibility::Hidden);
-        Card->SetBackgroundColor(I==1?DirectorySelected:DirectoryDefault);
+        SkillDiary::Style(*Card,I==1);
         SetImage(this,WName(TEXT("IMG_Card"),I),Entry.bDiscovered?Entry.Portrait.Get():nullptr);
         if(auto* Unknown=GetWidgetFromName(WName(TEXT("TXT_CardUnknown"),I)))Unknown->SetVisibility(Entry.bDiscovered?ESlateVisibility::Collapsed:ESlateVisibility::HitTestInvisible);
         SetText(this,*WName(TEXT("TXT_CardName"),I).ToString(),Entry.Name);
+        SetText(this,*WName(TEXT("TXT_CardJob"),I).ToString(),Entry.Job);
     }
     const auto Entry=Directory->GetSelectedEntry();
-    bSkillReady=Entry.bCanTransfer;
     SetText(this,TEXT("TXT_Name"),Entry.Name);
     SetImage(this,TEXT("IMG_Portrait"),Entry.bDiscovered?Entry.Portrait.Get():nullptr);
     if(auto* Unknown=GetWidgetFromName(TEXT("TXT_PortraitUnknown")))Unknown->SetVisibility(Entry.bExists&&!Entry.bDiscovered?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
     SetText(this,TEXT("TXT_Job"),Entry.bDiscovered?ICText::FormatText(TEXT("SystemNPCJob"),Entry.Job):FText::GetEmpty());
-    SetText(this,TEXT("TXT_Affinity"),Entry.bDiscovered?FText::Format(FText::AsCultureInvariant(TEXT("♥ {0} / {1}")),FText::AsNumber(Entry.Affinity),FText::AsNumber(Entry.MaximumAffinity)):FText::GetEmpty());
-    SetText(this,TEXT("TXT_Skill"),Entry.bDiscovered?ICText::FormatText(TEXT("SystemNPCSkill"),Entry.SkillName):FText::GetEmpty());
+    const float Affinity=FMath::Clamp(float(Entry.Affinity)/FMath::Max(1,Entry.MaximumAffinity),0.f,1.f);
+    SetText(this,TEXT("TXT_Affinity"),Entry.bDiscovered?ICText::FormatText(TEXT("JournalAffinity"),FText::AsNumber(Entry.Affinity),FText::AsNumber(Entry.MaximumAffinity)):FText::GetEmpty());
+    GetWidgetFromName(TEXT("AffinityHearts"))->SetVisibility(Entry.bDiscovered?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
+    auto* Gauge=CastChecked<UProgressBar>(GetWidgetFromName(TEXT("AffinityGauge")));
+    Gauge->SetVisibility(Entry.bDiscovered?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
+    Gauge->SetPercent(Affinity);
+    for(int32 I=0;I<5;++I)
+    {
+        auto* Heart=CastChecked<UTextBlock>(GetWidgetFromName(WName(TEXT("TXT_Heart"),I)));
+        const bool bFilled=I< FMath::CeilToInt(Affinity*5);
+        Heart->SetText(bFilled?INVTEXT("♥"):INVTEXT("♡"));
+        Heart->SetColorAndOpacity(bFilled?FLinearColor(.75f,.25f,.40f):FLinearColor(.47f,.38f,.59f));
+    }
+    SetText(this,TEXT("TXT_Skill"),Entry.bDiscovered?Entry.SkillName:FText::GetEmpty());
+    SetText(this,TEXT("TXT_SkillState"),Entry.SkillIcon||Entry.SkillFamily!=EICWeaponFamily::None?
+        ICText::Get(Entry.bSkillEquipped?TEXT("JournalSkillEquipped"):Entry.bCanTransfer?TEXT("JournalSkillSwap"):TEXT("JournalSkillNotLearned")):FText::GetEmpty());
     SetImage(this,TEXT("IMG_Skill"),Entry.bDiscovered?Entry.SkillIcon.Get():nullptr);
-    if(auto* Skill=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Skill"))))Skill->SetIsEnabled(Entry.bCanTransfer);
     RefreshGifts();
     const bool Modal=Directory->IsTransferOpen();
+    GetWidgetFromName(TEXT("BrowsePanel"))->SetVisibility(Modal?ESlateVisibility::Collapsed:ESlateVisibility::SelfHitTestInvisible);
+    if(auto* Skill=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Skill"))))
+    {
+        Skill->SetVisibility(!Entry.bDiscovered?ESlateVisibility::Collapsed:Modal?ESlateVisibility::HitTestInvisible:ESlateVisibility::Visible);
+        Skill->SetIsEnabled(Entry.bCanTransfer);
+        SkillDiary::Style(*Skill,Entry.bCanTransfer&&!Modal);
+    }
     if(auto* W=GetWidgetFromName(TEXT("TransferModal")))W->SetVisibility(Modal?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
     if(Modal)
     {
-        SetText(this,TEXT("TXT_TransferSkill"),ICText::FormatText(TEXT("SystemNPCSkill"),Entry.SkillName));
+        SetText(this,TEXT("TXT_TransferLead"),ICText::FormatText(TEXT("JournalSkillSwapSummary"),Family(Entry.SkillFamily)));
+        SetText(this,TEXT("TXT_TransferSkill"),Entry.SkillName);
         SetImage(this,TEXT("IMG_TransferSkill"),Entry.SkillIcon.Get());
         const auto Slots=Directory->GetSkillSlots();
         for(int32 I=0;I<4;++I)if(Slots.IsValidIndex(I))
         {
             const auto& SkillSlot=Slots[I];
             SetText(this,*WName(TEXT("TXT_Family"),I).ToString(),Family(SkillSlot.Family));
-            SetText(this,*WName(TEXT("TXT_Slot"),I).ToString(),SkillSlot.CurrentSkill);
-            SetImage(this,WName(TEXT("IMG_Slot"),I),SkillSlot.CurrentIcon.Get());
-            if(auto* Frame=Cast<UBorder>(GetWidgetFromName(WName(TEXT("SlotFrame"),I))))Frame->SetBrushColor(SkillSlot.bMatchesTransfer?FLinearColor(1.f,.78f,.38f,.85f):FLinearColor(.70f,.72f,.83f,.55f));
+            if(SkillSlot.bMatchesTransfer)
+            {
+                SetText(this,TEXT("TXT_CurrentSkill"),SkillSlot.CurrentSkill);
+                SetImage(this,TEXT("IMG_CurrentSkill"),SkillSlot.CurrentIcon.Get());
+            }
+            if(auto* Frame=Cast<UBorder>(GetWidgetFromName(WName(TEXT("SlotFrame"),I))))
+                Frame->SetBrush(FSlateRoundedBoxBrush(SkillSlot.bMatchesTransfer?SkillDiary::Cream:SkillDiary::Lilac,14.f,SkillSlot.bMatchesTransfer?SkillDiary::Gold:SkillDiary::LavenderEdge,SkillSlot.bMatchesTransfer?2.f:1.f));
         }
-        if(auto* Confirm=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Confirm"))))Confirm->SetBackgroundColor(bConfirmSelected?DirectorySelected:FLinearColor::White);
-        if(auto* Cancel=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Cancel"))))Cancel->SetBackgroundColor(!bConfirmSelected?DirectorySelected:FLinearColor::White);
+        SkillDiary::Style(*CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Confirm"))),bConfirmSelected,true);
+        SkillDiary::Style(*CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Cancel"))),!bConfirmSelected);
+        CastChecked<UTextBlock>(GetWidgetFromName(TEXT("BTN_Confirm_Text")))->SetColorAndOpacity(FLinearColor::White);
     }
     OnNavigationChanged.Broadcast();
 }
@@ -271,32 +371,31 @@ void UICNPCDirectoryWidget::RefreshGifts()
 {
     auto* List=Cast<UHorizontalBox>(GetWidgetFromName(TEXT("GiftList")));if(!List || !WidgetTree || !Directory)return;
     List->ClearChildren();const auto Entry=Directory->GetSelectedEntry();
-    if(!Entry.bDiscovered){SetText(this,TEXT("TXT_Gifts"),FText::GetEmpty());return;}
-    TArray<FText> Names;int32 Count=0;
+    GetWidgetFromName(TEXT("GiftsPanel"))->SetVisibility(Entry.bDiscovered?ESlateVisibility::SelfHitTestInvisible:ESlateVisibility::Collapsed);
+    if(!Entry.bDiscovered)return;
+    SetText(this,TEXT("TXT_Gifts"),ICText::Get(TEXT("JournalFavoriteGifts")));
     for(const auto& Gift:Entry.Gifts)
     {
-        Names.Add(Gift.Name);Count+=Gift.bDiscovered?1:0;
         auto* Column=WidgetTree->ConstructWidget<UVerticalBox>();
         auto* Box=WidgetTree->ConstructWidget<UOverlay>();
-        if(Gift.Icon){auto* Icon=WidgetTree->ConstructWidget<UImage>();Icon->SetBrushFromTexture(Gift.Icon);FillDirectoryOverlay(Box,Icon);}
+        if(Gift.Icon){auto* Icon=WidgetTree->ConstructWidget<UImage>();Icon->SetBrushFromTexture(Gift.Icon,true);FillDirectoryOverlay(Box,SkillDiary::Fit(*WidgetTree,Icon));}
         else {auto* Unknown=DirectoryLabel(WidgetTree,NAME_None,FText::AsCultureInvariant(TEXT("?")),30);auto* UnknownPlacement=Box->AddChildToOverlay(Unknown);UnknownPlacement->SetHorizontalAlignment(HAlign_Center);UnknownPlacement->SetVerticalAlignment(VAlign_Center);}
-        AddDirectoryRow(Column,NPCDirectorySizeBox(WidgetTree,Box,70,70),3);AddDirectoryRow(Column,DirectoryLabel(WidgetTree,NAME_None,Gift.Name,15),0);
-        List->AddChildToHorizontalBox(NPCDirectorySizeBox(WidgetTree,Column,100,110))->SetPadding(FMargin(0,0,10,0));
+        AddDirectoryRow(Column,NPCDirectorySizeBox(WidgetTree,Box,58,58),3);
+        if(Gift.bDiscovered)
+        {
+            auto* Caption=DirectoryLabel(WidgetTree,NAME_None,Gift.Name,13);
+            Caption->SetJustification(ETextJustify::Center);Caption->SetAutoWrapText(false);Caption->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+            AddDirectoryRow(Column,Caption,0);
+        }
+        auto* Card=SkillDiary::Panel(*WidgetTree,NAME_None,FMargin(5,3),Gift.bDiscovered?SkillDiary::Cream:SkillDiary::Lilac); Card->SetContent(Column); Card->SetToolTipText(Gift.Name);
+        List->AddChildToHorizontalBox(NPCDirectorySizeBox(WidgetTree,Card,105,86))->SetPadding(FMargin(0,0,6,0));
     }
-    const FText Joined=Names.IsEmpty()?ICText::Get(TEXT("SystemNone")):FText::Join(FText::AsCultureInvariant(TEXT(", ")),Names);
-    SetText(this,TEXT("TXT_Gifts"),ICText::FormatText(TEXT("SystemNPCGifts"),Count,Entry.Gifts.Num(),Joined));
+    if(Entry.Gifts.IsEmpty())List->AddChildToHorizontalBox(DirectoryLabel(WidgetTree,NAME_None,ICText::Get(TEXT("SystemNone")),15));
 }
 
-void UICNPCDirectoryWidget::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
+UWidget* UICNPCDirectoryWidget::RegionLabel(FString Value)
 {
-    Super::NativeTick(Geometry,DeltaSeconds);
-    if(auto* Skill=Cast<UButton>(GetWidgetFromName(TEXT("BTN_Skill")));Skill&&Directory)
-    {
-        const bool Ready=bSkillReady && !IsModalOpen();
-        const double Time=GetWorld()?GetWorld()->GetRealTimeSeconds():0.0;
-        const float Pulse=.5f+.5f*FMath::Sin(float(Time*4.0));
-        Skill->SetBackgroundColor(Ready?FLinearColor(1.f,.72f+.18f*Pulse,.30f+.2f*Pulse,1.f):FLinearColor::White);
-    }
+    return DirectoryLabel(WidgetTree,NAME_None,FText::AsCultureInvariant(MoveTemp(Value)),18);
 }
 
 void UICNPCDirectoryWidget::RegionChanged(FString Value,ESelectInfo::Type)
