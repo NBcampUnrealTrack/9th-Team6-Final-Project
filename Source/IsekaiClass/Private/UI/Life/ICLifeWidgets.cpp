@@ -81,7 +81,7 @@ UButton* ShopButton(UWidgetTree& Tree, FName Name, FText Text, bool bPrimary = f
 }
 
 UICLifeChoiceButton* ShopItemRow(UUserWidget& Owner, int32 Index, const FICItemRow* Item, const FText& Name,
-    const FText& Quantity, int64 Gold)
+    const FText& Quantity, int64 PriceGold)
 {
     auto* Entry = ICWidgetTemplates::Create<UICLifeChoiceButton>(&Owner, TEXT("WBP_IC_LifeChoice"));
     if (!Entry || !Entry->WidgetTree) return nullptr;
@@ -121,7 +121,7 @@ UICLifeChoiceButton* ShopItemRow(UUserWidget& Owner, int32 Index, const FICItemR
         Details->AddChildToVerticalBox(Count);
     }
     auto* Price = ShopText(Tree, NAME_None,
-        FText::Format(FText::AsCultureInvariant(TEXT("{0} G")), FText::AsNumber(Gold)), 18, true);
+        FText::Format(FText::AsCultureInvariant(TEXT("{0} G")), FText::AsNumber(PriceGold)), 18, true);
     Price->SetJustification(ETextJustify::Right);
     Price->SetAutoWrapText(false);
     auto* PriceSlot = Row->AddChildToHorizontalBox(Price);
@@ -280,12 +280,12 @@ bool UICShopWidget::BuildLayout(UWidgetTree* Tree)
     Bounds->SetWidthOverride(1120);
     Bounds->SetHeightOverride(674);
     Fit->SetContent(Bounds);
-    auto* Paper = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ShopPaper"));
-    Paper->SetBrush(ICUITheme::MenuPaperBrush());
-    Paper->SetPadding(FMargin(88, 67, 88, 62));
-    Bounds->SetContent(Paper);
+    auto* ShopPaperBorder = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ShopPaper"));
+    ShopPaperBorder->SetBrush(ICUITheme::MenuPaperBrush());
+    ShopPaperBorder->SetPadding(FMargin(88, 67, 88, 62));
+    Bounds->SetContent(ShopPaperBorder);
     auto* Body = Tree->ConstructWidget<UVerticalBox>();
-    Paper->SetContent(Body);
+    ShopPaperBorder->SetContent(Body);
 
     auto* Header = Tree->ConstructWidget<UHorizontalBox>();
     LifeRow(Body, Header, 16);
@@ -402,10 +402,10 @@ void UICShopWidget::Refresh()
         Button->OnChoice.AddUniqueDynamic(this, &ThisClass::ItemPicked);
         CastChecked<UScrollBoxSlot>(CartList->AddChild(Button))->SetPadding(FMargin(0, 0, 5, 5));
     }
-    const int32 Gold = PC->GetWorldState()->ExportState().Gold;
-    LifeCaption(this,TEXT("TXT_ShopGold"),FText::Format(ICLocalization::Localize(NSLOCTEXT("ICShop","Gold","보유 골드 {0} G")),FText::AsNumber(Gold)));
+    const int32 WalletBalance = PC->GetWorldState()->ExportState().Gold;
+    LifeCaption(this,TEXT("TXT_ShopGold"),FText::Format(ICLocalization::Localize(NSLOCTEXT("ICShop","Gold","보유 골드 {0} G")),FText::AsNumber(WalletBalance)));
     LifeCaption(this,TEXT("TXT_ShopTotal"),FText::Format(ICLocalization::Localize(NSLOCTEXT("ICShop","Total","합계 {0} G")),FText::AsNumber(Total)));
-    auto* Submit=CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Checkout")));Submit->SetIsEnabled(!Cart.IsEmpty()&&(bSelling||Total<=Gold));
+    auto* Submit=CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Checkout")));Submit->SetIsEnabled(!Cart.IsEmpty()&&(bSelling||Total<=WalletBalance));
     if(auto* Caption=Cast<UTextBlock>(Submit->GetContent()))Caption->SetText(ICLocalization::Localize(
         bSelling?NSLOCTEXT("ICShop","CheckoutSell","판매하기"):NSLOCTEXT("ICShop","CheckoutBuy","구매하기")));
     ICUITheme::PaintWashButton(*CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_BuyTab"))), !bSelling);
