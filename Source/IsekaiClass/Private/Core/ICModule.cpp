@@ -165,7 +165,12 @@ public:
         for(int32 I=0; I<32 && Pending.Num() && FPlatformTime::Seconds()<End; ++I)
         {
             auto Resource=FShaderCodeLibrary::LoadResource(Pending.Pop(EAllowShrinking::No),nullptr);
-            if(Resource)Loaded.Add(MoveTemp(Resource));
+            if (Resource)
+            {
+                // 일반 셰이더 맵처럼 초기화해야 미사용 리소스도 종료 시 ReleaseRHI를 거친다.
+                BeginInitResource(Resource.GetReference());
+                Loaded.Add(MoveTemp(Resource));
+            }
         }
         if(Pending.Num())return true;
         UE_LOG(LogICCore,Log,TEXT("ShaderWarmup requested=%d"),Loaded.Num());

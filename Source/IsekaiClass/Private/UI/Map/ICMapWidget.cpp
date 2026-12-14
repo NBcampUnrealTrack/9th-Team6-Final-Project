@@ -146,10 +146,10 @@ void BuildWarpListLayout(UWidgetTree* Tree)
         Slot->SetZOrder(ZOrder);
     };
 
-    auto* Paper = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("IMG_PortalPaper"));
-    Paper->SetBrushFromTexture(PortalPaper());
-    Paper->SetVisibility(ESlateVisibility::HitTestInvisible);
-    Place(Paper, FVector2D::ZeroVector, PanelSize);
+    auto* PortalPaperImage = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("IMG_PortalPaper"));
+    PortalPaperImage->SetBrushFromTexture(PortalPaper());
+    PortalPaperImage->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Place(PortalPaperImage, FVector2D::ZeroVector, PanelSize);
     auto* Title = PortalLabel(Tree, TEXT("TXT_MapTitle"), 36, true);
     Title->SetJustification(ETextJustify::Center);
     Place(Title, {MapStart.X, 24.}, {MapSize.X, 49.});

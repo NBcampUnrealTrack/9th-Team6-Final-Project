@@ -209,7 +209,15 @@ public:
         {
             TArray<UUserWidget*> Widgets;UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World,Widgets,UICPrologueWidget::StaticClass(),false);
             for(auto* W:Widgets)if(auto* P=Cast<UICPrologueWidget>(W);P&&P->IsVisible())P->HandleProgressKey(FKeyEvent(EKeys::H,FModifierKeysState(),0,false,0,0));
-            if(Flow->Phase==EICGameFlowPhase::Playing&&PC->bCreated&&PC->Menu.IsEmpty())Next(3);
+            if(Flow->Phase==EICGameFlowPhase::Playing&&PC->bCreated&&PC->Menu.IsEmpty())
+            {
+                auto* Avatar = Cast<AICPlayerCharacter>(PC->GetPawn());
+                if (!Avatar || !Avatar->GetICAbilitySystem()) return false;
+                const auto Stats = Avatar->GetICAbilitySystem()->Capture();
+                UE_LOG(LogTemp, Display, TEXT("NewGameHP %.1f/%.1f"), Stats.HP, Stats.MaxHP);
+                Test->TestTrue(TEXT("New game starts at full health"), Stats.HP > 0 && Stats.HP == Stats.MaxHP);
+                Next(3);
+            }
             return false;
         }
         auto* Player=Cast<AICPlayerCharacter>(PC->GetPawn());if(!Player)return false;

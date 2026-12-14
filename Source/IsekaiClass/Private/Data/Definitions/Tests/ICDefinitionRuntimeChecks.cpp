@@ -242,7 +242,8 @@ bool FICRealDefinitionAssetsCheck::RunTest(const FString& Parameters)
             TestTrue(TEXT("Other quick slots start empty"), Rules.StartingQuickSlots[Index].IsNone());
     }
     TestEqual(TEXT("Starting gold preserved"),Rules.InitialGold,200);TestEqual(TEXT("Starting time preserved"),Rules.InitialGameMinute,480.0);
-    TestEqual(TEXT("Initial HP preserved"),Rules.InitialHP,60.0);TestEqual(TEXT("Initial SP preserved"),Rules.InitialSP,70.0);
+    TestEqual(TEXT("New games start with full HP"),Rules.InitialHP,Rules.InitialMaxHP);
+    TestEqual(TEXT("Initial SP preserved"),Rules.InitialSP,300.0);
     for(int32 Class=0;Class<4;++Class)
     {
         UICInventoryComponent* Inventory=NewObject<UICInventoryComponent>();Inventory->BeginStaging(Service,Class);
