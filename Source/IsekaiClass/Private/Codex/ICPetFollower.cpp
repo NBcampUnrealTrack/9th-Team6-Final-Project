@@ -1,3 +1,6 @@
+// 플레이어를 따라다니는 펫 한 마리의 외형과 이동을 담당합니다.
+// 플레이어와 거리를 보면서 위치를 갱신하고 펫 데이터에 맞는 모습을 표시합니다.
+
 #include "Codex/ICPetFollower.h"
 #include "Codex/ICPetActivitySubsystem.h"
 #include "Enemy/ICMonsterPresentation.h"
@@ -15,7 +18,9 @@ AICPetFollower::AICPetFollower()
     RootComponent=CreateDefaultSubobject<USceneComponent>(TEXT("FollowAnchor"));
     Visual=CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("PetVisual"));Visual->SetupAttachment(RootComponent);
     Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);Visual->SetGenerateOverlapEvents(false);
-    Visual->SetCanEverAffectNavigation(false);Visual->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+    Visual->SetCanEverAffectNavigation(false);
+    // 따라오기와 애니메이션 시간은 계속 진행하고, 화면 밖 뼈 재계산만 건너뜁니다.
+    Visual->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPose;
     SetActorEnableCollision(false);Tags.Add(TEXT("IC.Pet"));
 }
 bool AICPetFollower::InitializePet(AICCharacterBase* Character,const FICMonsterRow& Definition)

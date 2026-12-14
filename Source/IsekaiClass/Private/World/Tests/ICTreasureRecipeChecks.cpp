@@ -1,3 +1,6 @@
+// 보물상자에서 배우는 레시피와 실제 제작 정의가 맞는지 확인합니다.
+// 출처와 결과가 연결되지 않거나 옛 레시피를 가리키는 경우를 찾습니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"

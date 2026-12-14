@@ -1,9 +1,12 @@
+// 게임 내 그래픽, 소리, 조작 등의 설정을 화면에서 변경합니다.
+// 선택한 값을 실제 게임 설정 객체에 적용하고 화면 표시를 갱신합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Framework/Commands/InputChord.h"
 #include "Types/SlateEnums.h"
-#include "Settings/ICDisplaySettings.h"
+#include "World/Warp/Settings/ICDisplaySettings.h"
 #include "ICSettingsWidget.generated.h"
 
 class UICSettingsWidget;

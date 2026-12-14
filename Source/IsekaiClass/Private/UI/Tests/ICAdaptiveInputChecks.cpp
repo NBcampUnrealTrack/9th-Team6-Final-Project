@@ -1,3 +1,6 @@
+// 최근 사용한 입력 장치에 따라 안내와 화면 조작이 바뀌는지 검사합니다.
+// 키보드·마우스와 패드를 바꿔 가며 공통 UI 반응을 비교합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Tests/AutomationEditorCommon.h"
@@ -24,7 +27,7 @@
 #include "Core/Controller/ICPlayerController.h"
 #include "NPC/Character/ICNPCBase.h"
 #include "Save/ICSaveSubsystem.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Time/ICTimeSubsystem.h"
 #include "UI/MainMenu/ICMainMenuWidget.h"
 #include "UI/CharacterCreate/ICCharacterCreateWidget.h"

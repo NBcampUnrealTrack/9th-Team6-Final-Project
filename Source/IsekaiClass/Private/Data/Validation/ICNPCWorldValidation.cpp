@@ -1,3 +1,6 @@
+// NPC의 집, 일정, 월드 앵커가 서로 올바른 ID를 가리키는지 검사합니다.
+// 지역이 달라졌는데 이전 집을 찾는 식의 데이터 오류를 발견하는 데 쓰입니다.
+
 #include "Data/Validation/ICDefinitionLibrary.h"
 #include "Debug/ICLog.h"
 #include "Data/Rows/NPC/ICDialogueRow.h"

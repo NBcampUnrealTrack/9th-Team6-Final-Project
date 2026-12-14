@@ -1,3 +1,6 @@
+// 진행 중인 퀘스트로 갈 수 있도록 월드 안내를 표시합니다.
+// 목표 위치를 찾아 경로 계산에 넘기고 결과를 지도나 빛 안내와 연결합니다.
+
 #include "Quest/ICQuestGuideComponent.h"
 
 #include "Character/Base/ICCharacterBase.h"

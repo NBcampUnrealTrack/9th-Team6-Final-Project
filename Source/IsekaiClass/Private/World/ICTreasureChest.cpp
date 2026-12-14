@@ -1,3 +1,6 @@
+// 보물상자를 열 수 있는 조건과 보상 지급을 처리합니다.
+// 상자 ID로 받을 품목이나 레시피를 찾고 열린 상태를 보존해 중복 수령을 막습니다.
+
 #include "World/ICTreasureChest.h"
 
 #include "Core/Controller/ICPlayerController.h"
@@ -65,6 +68,9 @@ void AICTreasureChest::OnConstruction(const FTransform& Transform)
 void AICTreasureChest::BeginPlay()
 {
     Super::BeginPlay();
+    // 낮은 보물상자는 보행 경로에 반영되지 않아 주민이 벽과 상자 사이에 갇힐 수 있습니다.
+    // 주민 전용 채널만 통과시킵니다. 플레이어의 물리 충돌, 탐색 및 상호작용은 유지합니다.
+    if (Shape) Shape->SetCollisionResponseToChannel(ECC_GameTraceChannel1, ECR_Ignore);
     if (auto* State = GetGameInstance() ? GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>() : nullptr)
     {
         State->OnWorldRestored.AddUniqueDynamic(this, &ThisClass::RefreshCollectedVisibility);
@@ -177,7 +183,7 @@ bool AICTreasureChest::TryInteract_Implementation(AICPlayerController* Controlle
         return true;
     }
 
-    State->FlushParticipants();
+    if (!State->FlushParticipants()) return false;
     auto Preview = State->ExportState();
     auto* Definitions = GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
     if (!FICRewardService::ApplyFixedReward(Preview, *Reward, Definitions))
@@ -214,7 +220,7 @@ bool AICTreasureChest::GrantTreasure(AICPlayerController* Controller)
     const auto* Reward = Row ? ICAtlas::ChestReward(Row->RewardID) : nullptr;
     if (!State || !Row || !Reward || State->HasOpenedTreasure(ChestID)
         || (bRestrictChestType && Row->Type != ChestType)) return false;
-    State->FlushParticipants();
+    if (!State->FlushParticipants()) return false;
     auto Next = State->ExportState();
     auto* Definitions = GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
     bool bHasActiveRecipe = false;

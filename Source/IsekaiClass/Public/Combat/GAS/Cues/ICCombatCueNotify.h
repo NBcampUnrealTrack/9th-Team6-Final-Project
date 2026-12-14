@@ -1,3 +1,6 @@
+// 전투 사건이 발생했을 때 연결된 화면 효과나 소리를 실행합니다.
+// 발동 알림에 담긴 위치와 대상에 따라 플레이어에게 사건을 보여 줍니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "GameplayCueNotify_Static.h"

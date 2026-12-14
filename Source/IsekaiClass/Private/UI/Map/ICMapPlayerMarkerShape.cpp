@@ -1,3 +1,6 @@
+// 지도에 보이는 플레이어 표식의 모양과 방향을 그립니다.
+// 지도 좌표와 방향을 읽어 카메라나 캐릭터의 현재 방향을 표시합니다.
+
 #include "UI/Map/ICMapPlayerMarkerShape.h"
 #include "Widgets/SLeafWidget.h"
 #include "Rendering/DrawElementTypes.h"

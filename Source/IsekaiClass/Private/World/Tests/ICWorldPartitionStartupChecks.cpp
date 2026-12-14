@@ -1,3 +1,6 @@
+// 타이틀에서 월드 파티션 맵으로 들어가는 실제 플레이를 검증합니다.
+// 새 게임, 지역 워프, 저장과 이어하기처럼 구역이 로드되어야 하는 흐름을 테스트합니다.
+
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Editor.h"
@@ -28,7 +31,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Audio/ICBGMSubsystem.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"
 #include "UI/MainMenu/ICMainMenuWidget.h"
@@ -54,6 +57,8 @@
 #include "UI/Settings/ICUnstuckWidget.h"
 #include "InputMappingContext.h"
 #include "InputKeyEventArgs.h"
+#include "EnhancedInputSubsystems.h"
+#include "NavigationPath.h"
 #include "UI/Dialogue/ICDialogueEntryWidget.h"
 #include "UI/Dialogue/ICNPCDialogueWidget.h"
 #include "UI/Dialogue/ICNPCGiftWidget.h"
@@ -64,6 +69,9 @@
 #include "Engine/SkeletalMesh.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
+#include "Combat/VFX/ICCombatVFX.h"
+#include "Combat/VFX/ICCombatAssetCache.h"
+#include "NiagaraSystem.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/WidgetComponent.h"
 #include "AI/ICAIController.h"
@@ -100,6 +108,10 @@
 #include "Misc/Parse.h"
 #include "HAL/FileManager.h"
 #include "ImageUtils.h"
+#include "ProfilingDebugging/CsvProfiler.h"
+#include "HAL/PlatformMemory.h"
+#include "HAL/IConsoleManager.h"
+#include "World/Streaming/ICDestinationStreaming.h"
 
 namespace ICWPCheck
 {
@@ -316,6 +328,12 @@ public:
         auto* Partition=World->GetSubsystem<UWorldPartitionSubsystem>();
         if(Stage==3)
         {
+            if (FParse::Param(FCommandLine::Get(), TEXT("ICWPPerformanceCapture")))
+                return CapturePerformance(*World, *PC, *Player, Now, Partition);
+            if (FParse::Param(FCommandLine::Get(), TEXT("ICWPWalkCapture")))
+                return CaptureWalkPerformance(*World, *PC, *Player, Now, Partition);
+            if (FParse::Param(FCommandLine::Get(), TEXT("ICWPRouteCapture")))
+                return CapturePerformanceRoute(*World, *PC, *Player, Now, Partition);
             if (FParse::Param(FCommandLine::Get(), TEXT("ICWPWorkGripReview")))
                 return ReviewWorkGrip(*World,*PC,*Player,Now,Partition);
             if (FParse::Param(FCommandLine::Get(), TEXT("ICWPLifeUIPreview")))
@@ -363,6 +381,28 @@ public:
             if (FParse::Param(FCommandLine::Get(), TEXT("ICWPSleepPreview")))
             {
                 if (Now - StageAt < 7 || !Partition || !Partition->IsAllStreamingCompleted()) return false;
+                const bool bShadowReview = FParse::Param(FCommandLine::Get(), TEXT("ICWPVSMReview"));
+                if (bShadowReview)
+                {
+                    // 두 조건에서 해상도와 그림자 품질을 고정하고 임시 테스트 슬롯만 사용합니다.
+                    PC->GetSaves()->SetAutoSaveSuspended(true);
+                    for (const TCHAR* Command : {TEXT("sg.ShadowQuality 3"), TEXT("r.ScreenPercentage 100"),
+                        TEXT("r.SecondaryScreenPercentage.GameViewport 100"), TEXT("r.DynamicRes.OperationMode 0"),
+                        TEXT("r.AntiAliasingMethod 4"), TEXT("r.VSync 0"), TEXT("t.MaxFPS 60"),
+                        TEXT("r.Editor.Viewport.OverridePIEScreenPercentage 0")})
+                        PC->ConsoleCommand(Command);
+                    const auto* CoarsePages = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.Virtual.NonNanite.IncludeInCoarsePages"));
+                    const auto* VSM = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.Virtual.Enable"));
+                    Test->TestTrue(TEXT("Virtual Shadow Maps are enabled for the sleep comparison"), VSM && VSM->GetInt() == 1);
+                    UE_LOG(LogTemp, Display, TEXT("IC VSM sleep review coarse pages %d"), CoarsePages ? CoarsePages->GetInt() : -1);
+                    // 침대 쪽으로 카메라를 옮기는 첫 프레임부터 수면 종료까지 기록합니다.
+                    ShadowCaptureStart = GFrameCounter;
+                    PC->ConsoleCommand(TEXT("r.Shadow.Virtual.AccumulateStats 421"));
+                    PC->ConsoleCommand(TEXT("r.Shadow.Virtual.NonNanite.NumPageAreaDiagSlots 8"));
+#if CSV_PROFILER
+                    FCsvProfiler::Get()->BeginCapture(420, Output, TEXT("SleepFrames.csv"));
+#endif
+                }
                 TActorIterator<AICPlayerHouse> Sign(World);
                 if (!Test->TestTrue(TEXT("The player's cottage is loaded"), bool(Sign))) return Finish();
                 for (TActorIterator<AICLifeObjectActor> It(World); It; ++It)
@@ -385,7 +425,7 @@ public:
                 Player->SetActorRotation(Facing.Yaw == 0. ? FRotator::ZeroRotator : FRotator(0., Facing.Yaw, 0.));
                 PC->SetControlRotation(Facing);
                 auto Clock = PC->GetTime()->GetClock();
-                Clock.GameMinute = 1350.;
+                Clock.GameMinute = bShadowReview ? 484. : 1350.;
                 PC->GetTime()->RestoreClock(Clock);
                 Next(49);
                 return false;
@@ -794,7 +834,7 @@ public:
                                   TEXT("ITM_NEW_R01_M01"),TEXT("ITM_NEW_TREE_R01"),TEXT("ITM_NEW_R01_RANCH_01"),TEXT("ITM_PLAN_REGION_DISH_003")})
                     Bag->AddItem(ID,4,false);
                 const auto FindSlot=[Bag](FName ItemID){return Bag->GetSnapshot().Bag.Slots.IndexOfByPredicate([ItemID](const auto& Item){return !Item.IsEmpty()&&Item.ItemID==ItemID;});};
-                const FName Weapons[]={TEXT("EQP_WPN_SWORD_001"),TEXT("EQP_WPN_BOW_001"),TEXT("EQP_WPN_STAFF_001"),TEXT("EQP_WPN_WAND_001")};
+                const FName Weapons[]={TEXT("EQP_WPN_SWORD_001"),TEXT("EQP_WPN_BOW_001"),TEXT("EQP_WPN_STAFF_001"),TEXT("EQP_NEW_WAND_01")};
                 for(FName Weapon:Weapons){Bag->AddItem(Weapon,1,false);Bag->Equip(FindSlot(Weapon));}
                 Bag->AddItem(Weapons[0],1,false);
                 Bag->BindQuickSlot(1,FindSlot(TEXT("ITM_PLAN_PROLOGUE_APPLE_TEA_01")));
@@ -902,6 +942,12 @@ public:
         }
         if (Stage == 67)
         {
+            if (ShadowCaptureStart)
+            {
+                // 통계가 GPU에서 CPU로 돌아와 CSV에 기록될 시간도 포함합니다.
+                if (GFrameCounter - ShadowCaptureStart < 545) return false;
+                return Finish();
+            }
             if (Now - StageAt < 2.9) return false;
             if (!Test->TestTrue(TEXT("Add a real growth book for the desk presentation"),
                 PC->GetInventory()->AddItem(TEXT("ITM_GROWTH_STR_01"),1,false))) return Finish();
@@ -2006,8 +2052,320 @@ private:
         return Finish();
     }
 
+    bool CapturePerformance(UWorld& World, AICPlayerController& PC, AICPlayerCharacter& Player,
+        double Now, UWorldPartitionSubsystem* Partition)
+    {
+#if CSV_PROFILER
+        constexpr int32 CaptureFrames = 600;
+        constexpr int32 Captures = 2;
+        if (!PerformanceCaptureStart)
+        {
+            if (Now - StageAt < 8. || !Partition || !Partition->IsAllStreamingCompleted()) return false;
+            PC.GetSaves()->SetAutoSaveSuspended(true);
+            for (const TCHAR* Command : {TEXT("r.VSync 0"), TEXT("r.VSyncEditor 0"), TEXT("t.MaxFPS 0"),
+                TEXT("r.DynamicRes.OperationMode 0"), TEXT("r.Editor.Viewport.OverridePIEScreenPercentage 0"),
+                TEXT("r.SecondaryScreenPercentage.GameViewport 100"), TEXT("r.ScreenPercentage 100"), TEXT("r.AntiAliasingMethod 4")})
+                PC.ConsoleCommand(Command);
+            int32 NPCs = 0, Monsters = 0, Life = 0;
+            for (TActorIterator<AICNPCBase> It(&World); It; ++It) ++NPCs;
+            for (TActorIterator<AICEnemyBase> It(&World); It; ++It) ++Monsters;
+            for (TActorIterator<AICLifeActor> It(&World); It; ++It) ++Life;
+            const FVector Position = Player.GetActorLocation();
+            const FString Setup = FString::Printf(TEXT("loaded_levels,npcs,monsters,life_actors,x,y,z,game_minute\n%d,%d,%d,%d,%.2f,%.2f,%.2f,%.2f\n"),
+                World.GetLevels().Num(), NPCs, Monsters, Life, Position.X, Position.Y, Position.Z, PC.GetTime()->GetClock().GameMinute);
+            FFileHelper::SaveStringToFile(Setup, *(Output / TEXT("PerformanceSetup.csv")));
+            PerformancePosition = Position;
+            PerformanceCaptureStart = GFrameCounter;
+            FCsvProfiler::Get()->BeginCapture(CaptureFrames, Output, TEXT("Performance_00.csv"));
+            return false;
+        }
+        if (GFrameCounter - PerformanceCaptureStart < CaptureFrames + 5 || FCsvProfiler::IsCapturing()) return false;
+        Test->TestTrue(TEXT("Performance capture stays at the same camera and position"),
+            Player.GetActorLocation().Equals(PerformancePosition, 35.));
+        if (++PerformanceTrial == Captures)
+        {
+            CaptureGameWindow(&World, TEXT("02_PerformanceR01.png"));
+            return Finish();
+        }
+        PerformanceCaptureStart = GFrameCounter;
+        FCsvProfiler::Get()->BeginCapture(CaptureFrames, Output, TEXT("Performance_01.csv"));
+        return false;
+#else
+        Test->AddError(TEXT("Performance capture requires CSV profiling"));
+        return Finish();
+#endif
+    }
+
+    bool CaptureWalkPerformance(UWorld& World, AICPlayerController& PC, AICPlayerCharacter& Player,
+        double Now, UWorldPartitionSubsystem* Partition)
+    {
+#if CSV_PROFILER
+        constexpr int32 CaptureFrames = 1800;
+        auto* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC.GetLocalPlayer());
+        if (!Test->TestTrue(TEXT("The live player has the gameplay movement input"), Input && PC.MoveAction)) return Finish();
+        const FVector Position = Player.GetActorLocation();
+        if (!PerformanceCaptureStart)
+        {
+            if (Now - StageAt < 5. || !Partition || !Partition->IsAllStreamingCompleted()) return false;
+            PC.GetSaves()->SetAutoSaveSuspended(true);
+            for (const TCHAR* Command : {TEXT("r.VSync 0"), TEXT("t.MaxFPS 60"), TEXT("r.DynamicRes.OperationMode 0"),
+                TEXT("r.Editor.Viewport.OverridePIEScreenPercentage 0"), TEXT("r.ScreenPercentage 100"),
+                TEXT("r.SecondaryScreenPercentage.GameViewport 100"), TEXT("r.AntiAliasingMethod 4")})
+                PC.ConsoleCommand(Command);
+
+            // 마을 길을 따라갈 좌표만 내비게이션에서 얻습니다. 이동은 실제 플레이어 입력으로 처리합니다.
+            FVector From = Position;
+            for (const FVector& Goal : {FVector(-49820., 620390., -5400.), FVector(-53620., 616710., -6270.),
+                FVector(-55550., 609150., -5710.)})
+            {
+                FNavLocation Projected;
+                const auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(&World);
+                if (!Nav || !Nav->ProjectPointToNavigation(Goal, Projected, FVector(450, 450, 550))) continue;
+                const auto* Path = UNavigationSystemV1::FindPathToLocationSynchronously(&World, From, Projected.Location, &Player);
+                if (!Path || !Path->IsValid() || Path->IsPartial() || Path->PathPoints.Num() < 2) continue;
+                WalkWaypoints.Append(Path->PathPoints.GetData() + 1, Path->PathPoints.Num() - 1);
+                From = Projected.Location;
+            }
+            if (!Test->TestTrue(TEXT("A connected route leads from the R01 spawn toward the village"), !WalkWaypoints.IsEmpty())) return Finish();
+            // 화면 읽기는 렌더 스레드 대기를 유발하므로 별도 사진 실행에서만 수행합니다.
+            if (FParse::Param(FCommandLine::Get(), TEXT("ICWalkPhotoOnly")))
+            {
+                FGameFrame Image;
+                Test->TestTrue(TEXT("Capture a dedicated start photo"),
+                    ReadGameWindow(&World, Image) && WriteGameFrame(Image, TEXT("02_WalkStart.png")));
+                return Finish();
+            }
+            PerformancePosition = Position;
+            WalkLastPosition = Position;
+            PerformanceCaptureStart = GFrameCounter;
+            UE_LOG(LogTemp, Display, TEXT("IC R01 walk capture start: %s, %d route points"), *Position.ToString(), WalkWaypoints.Num());
+            FCsvProfiler::Get()->BeginCapture(CaptureFrames, Output, TEXT("Walk.csv"));
+            return false;
+        }
+
+        const int32 Frame = static_cast<int32>(GFrameCounter - PerformanceCaptureStart);
+        // 사용자의 실제 세이브와 분리한 R01 자동화에서만 실행합니다.
+        // 같은 지점에서 상태 저장 준비와 변경 없는 거래, 최초 타격 연출의 호출 비용을 비교합니다.
+        if (FParse::Param(FCommandLine::Get(),TEXT("ICLiveCostProbe")))
+        {
+            if (Frame==100 && FParse::Param(FCommandLine::Get(),TEXT("ICPreloadPartyProbe")))
+            {
+                FICDefinitionResult Lookup;
+                const auto* Row = PC.GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>()->Find<FICSkillRow>(TEXT("SKL_NPC_R01_007"), Lookup);
+                if (Test->TestNotNull(TEXT("Recorded companion skill exists"), Row))
+                {
+                    const double WarmAt = FPlatformTime::Seconds();
+                    UICCombatAssetCache::PrepareSkill(&World, *Row);
+                    UE_LOG(LogTemp, Display, TEXT("LiveCost Warmup Frame=%d RequestMs=%.3f"),Frame,(FPlatformTime::Seconds()-WarmAt)*1000.);
+                }
+            }
+            if (Frame >= 450 && Frame <= 1250 && Frame % 200 == 50)
+            {
+                auto* State = PC.GetWorldState();
+                const double ProbeStart = FPlatformTime::Seconds();
+                const bool Flushed = State && State->FlushParticipants();
+                const double Middle = FPlatformTime::Seconds();
+                const bool Committed = Flushed && State->CommitGameplayTransaction(State->GetStateView(), FGuid::NewGuid());
+                const double End = FPlatformTime::Seconds();
+                Test->TestTrue(TEXT("Live cost transaction succeeded"), Committed);
+                UE_LOG(LogTemp, Display, TEXT("LiveCost Frame=%d Flush=%.3f Commit=%.3f"), Frame, (Middle-ProbeStart)*1000., (End-Middle)*1000.);
+            }
+            if (FirstEffectRequest>0 && ProbeEffects.Num()==3 && !ProbeEffects.ContainsByPredicate([](const auto& Asset){return !Asset.IsValid() || !Asset->IsReadyToRun();}))
+            {
+                UE_LOG(LogTemp, Display, TEXT("LiveCost Ready Frame=%d ElapsedMs=%.3f"),Frame,(FPlatformTime::Seconds()-FirstEffectRequest)*1000.);
+                FirstEffectRequest=0.;
+            }
+            if (Frame == 700 || Frame == 1000 || Frame == 1300)
+            {
+                const double ProbeStart = FPlatformTime::Seconds();
+                if (Frame==700) FirstEffectRequest=ProbeStart;
+                int32 Loaded = 0;
+                for (const TCHAR* Name : {TEXT("NS_S10_e0d37740_Impact"), TEXT("NS_S10_ce000e97_Finish"), TEXT("NS_S10_802e46a1_Accent")})
+                {
+                    FICNiagaraEffect Effect;
+                    Effect.bUseComponentScale = true;
+                    Effect.System = TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(FString::Printf(TEXT("/Game/IsekaiClass/VFX/CombatEffect/New_Skill/Library/Signature/S10/SampleVFX/%s.%s"), Name, Name)));
+                    if (Frame==700) ProbeEffects.Add(Effect.System);
+                    if (Effect.System.IsValid()) ++Loaded;
+                    if (Frame != 1300) ICCombatVFX::Spawn(&World, Player.GetActorTransform(), Effect);
+                }
+                UE_LOG(LogTemp, Display, TEXT("LiveCost Frame=%d S10=%.3f AlreadyLoaded=%d"), Frame, (FPlatformTime::Seconds()-ProbeStart)*1000., Loaded);
+                if (Frame == 1000) Test->TestEqual(TEXT("S10 effects loaded after first request"), Loaded, 3);
+            }
+        }
+        const double Step = FVector::Dist2D(Position, WalkLastPosition);
+        WalkDistance += Step;
+        WalkLargestStep = FMath::Max(WalkLargestStep, Step);
+        WalkLastPosition = Position;
+        CSV_CUSTOM_STAT_GLOBAL(ICWalkFrame, Frame, ECsvCustomStatOp::Set);
+        CSV_CUSTOM_STAT_GLOBAL(ICWalkSpeed, Player.GetVelocity().Size2D(), ECsvCustomStatOp::Set);
+        CSV_CUSTOM_STAT_GLOBAL(ICWalkDistance, WalkDistance, ECsvCustomStatOp::Set);
+        CSV_CUSTOM_STAT_GLOBAL(ICWalkLevels, World.GetLevels().Num(), ECsvCustomStatOp::Set);
+
+        if (Frame >= CaptureFrames)
+        {
+            if (FCsvProfiler::IsCapturing()) return false;
+            Test->TestTrue(TEXT("The pawn walked at least 20 metres through character movement"), WalkDistance >= 2000.);
+            Test->TestTrue(TEXT("The pawn reached the village side of the walking route"), FVector::Dist2D(PerformancePosition, Position) > 1500.);
+            UE_LOG(LogTemp, Display, TEXT("IC R01 walk capture end: %s, distance %.1fm, largest step %.1fcm, route points %d/%d"),
+                *Position.ToString(), WalkDistance / 100., WalkLargestStep, WalkWaypoint, WalkWaypoints.Num());
+            CaptureGameWindow(&World, TEXT("03_WalkEnd.png"));
+            return Finish();
+        }
+
+        while (WalkWaypoints.IsValidIndex(WalkWaypoint) && FVector::DistSquared2D(Position, WalkWaypoints[WalkWaypoint]) < FMath::Square(65.))
+            ++WalkWaypoint;
+        if (Frame < 30 || Frame >= CaptureFrames - 20 || !WalkWaypoints.IsValidIndex(WalkWaypoint)) return false;
+        const FVector Direction = (WalkWaypoints[WalkWaypoint] - Position).GetSafeNormal2D();
+        const FRotator Facing(-12., Direction.Rotation().Yaw, 0.);
+        const FRotator Camera = FMath::RInterpTo(PC.GetControlRotation(), Facing, World.GetDeltaSeconds(), 7.f);
+        PC.SetControlRotation(Camera);
+        const FRotationMatrix CameraAxes(FRotator(0., Camera.Yaw, 0.));
+        const FVector2D Movement(FVector::DotProduct(Direction, CameraAxes.GetUnitAxis(EAxis::Y)),
+            FVector::DotProduct(Direction, CameraAxes.GetUnitAxis(EAxis::X)));
+        Input->InjectInputForAction(PC.MoveAction, FInputActionValue(Movement), {}, {});
+        return false;
+#else
+        Test->AddError(TEXT("Walking capture requires CSV profiling"));
+        return Finish();
+#endif
+    }
+
+    bool CapturePerformanceRoute(UWorld& World, AICPlayerController& PC, AICPlayerCharacter& Player,
+        double Now, UWorldPartitionSubsystem* Partition)
+    {
+#if CSV_PROFILER
+        // 측정용 좌표를 따로 관리하면 워프 수정 뒤 지면 검사가 엉뚱한 높이에서 실행됩니다.
+        static const FName ArrivalIDs[] = { TEXT("ANC_WRP_OW_ARRIVAL_01_HOME"), TEXT("ANC_WRP_OW_ARRIVAL_02_INN"),
+            TEXT("ANC_WRP_OW_ARRIVAL_03_BRIDGE"), TEXT("ANC_WRP_OW_ARRIVAL_04_RUINS") };
+        const bool bWaitForArrival = FParse::Param(FCommandLine::Get(), TEXT("ICWPWaitForArrival"));
+        const int32 RouteFrames = bWaitForArrival ? 1350 : 700;
+        const int32 StartVisit = bWaitForArrival ? 80 : 40;
+        const int32 VisitSpacing = bWaitForArrival ? 322 : 160;
+        const int32 PreparationLead = bWaitForArrival ? 72 : 36;
+        const bool bPrepare = FParse::Param(FCommandLine::Get(), TEXT("ICWPPrepareRoute"));
+        const bool bFullArrivalRange = FParse::Param(FCommandLine::Get(), TEXT("ICWPFullArrivalRange"));
+        if (!PerformanceCaptureStart)
+        {
+            if (Now - StageAt < 8. || !Partition || !Partition->IsAllStreamingCompleted()) return false;
+            PC.GetSaves()->SetAutoSaveSuspended(true);
+            for (const TCHAR* Command : {TEXT("r.VSync 0"), TEXT("r.VSyncEditor 0"), TEXT("t.MaxFPS 0"),
+                TEXT("r.DynamicRes.OperationMode 0"), TEXT("r.Editor.Viewport.OverridePIEScreenPercentage 0"),
+                TEXT("r.SecondaryScreenPercentage.GameViewport 100"), TEXT("r.ScreenPercentage 100"), TEXT("r.AntiAliasingMethod 4")})
+                PC.ConsoleCommand(Command);
+            const auto* ReuseLevels = IConsoleManager::Get().FindConsoleVariable(TEXT("LevelStreaming.ShouldReuseUnloadedButStillAroundLevels"));
+            if (ReuseLevels)
+                UE_LOG(LogTemp, Display, TEXT("IC route unloaded level reuse: %d"), ReuseLevels->GetInt());
+            if (FParse::Param(FCommandLine::Get(), TEXT("ICWPRouteNoReuse")))
+                Test->TestTrue(TEXT("The read-only level reuse option was set at startup"), ReuseLevels && ReuseLevels->GetInt() == 0);
+            PerformanceCaptureStart = GFrameCounter;
+            auto* Definitions = PC.GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>();
+            for (FName ID : ArrivalIDs)
+            {
+                FICDefinitionResult Lookup;
+                const auto* Anchor = Definitions ? Definitions->Find<FICAnchorRow>(ID, Lookup) : nullptr;
+                if (!Test->TestNotNull(*ID.ToString(), Anchor)) return Finish();
+                RouteSites.Add(Anchor->WorldTransform.GetLocation());
+            }
+            RouteStatus = TEXT("site,visit_frame,prepared,levels,streaming_ready,ground,nav,rss_mib,prepare_frames,prepare_seconds\n");
+            FCsvProfiler::Get()->BeginCapture(RouteFrames, Output, TEXT("Route.csv"));
+            return false;
+        }
+        const int32 Frame = static_cast<int32>(GFrameCounter - PerformanceCaptureStart);
+        CSV_CUSTOM_STAT_GLOBAL(ICPerformanceRouteFrame, Frame, ECsvCustomStatOp::Set);
+        if (Frame >= RouteFrames + 5 && !FCsvProfiler::IsCapturing())
+        {
+            RouteDestination.Reset();
+            FFileHelper::SaveStringToFile(RouteStatus, *(Output / TEXT("RouteChecks.csv")));
+            Test->TestEqual(TEXT("All route destinations visited"), PerformanceTrial, int32(UE_ARRAY_COUNT(ArrivalIDs)));
+            CaptureGameWindow(&World, TEXT("02_RouteRuins.png"));
+            return Finish();
+        }
+        if (PerformanceTrial >= UE_ARRAY_COUNT(ArrivalIDs)) return false;
+        const int32 TargetFrame = StartVisit + PerformanceTrial * VisitSpacing;
+        const FVector Site = RouteSites[PerformanceTrial];
+        if (bPrepare && !RouteDestination && Frame >= TargetFrame - PreparationLead && !RouteVisitFrame)
+        {
+            RouteDestination = MakeShared<FICDestinationStreaming>(&World, Site, false, TEXT("IC_RouteTest"),
+                EStreamingSourcePriority::Highest, 16000.f);
+            RoutePrepareFrame = Frame;
+            RoutePrepareAt = Now;
+            if (bFullArrivalRange) RouteDestination->ActivateForArrival();
+        }
+        if (bWaitForArrival && RouteDestination && !RouteVisitFrame && Frame >= TargetFrame + 170 && !RouteDestination->IsReady())
+        {
+            Test->AddError(TEXT("Destination did not finish preparing before the next route sample"));
+            return Finish();
+        }
+        if (!RouteVisitFrame && Frame >= TargetFrame &&
+            (!RouteDestination || RouteDestination->IsReady() || (!bWaitForArrival && Frame >= TargetFrame + 56)))
+        {
+            bRouteReadyBeforeVisit = RouteDestination && RouteDestination->IsReady();
+            RouteVisitFrame = Frame;
+            RoutePrepareSeconds = RoutePrepareFrame ? Now - RoutePrepareAt : 0.;
+            Test->TestTrue(TEXT("Test pawn arrives at route coordinate"),
+                Player.TeleportTo(Site, Player.GetActorRotation(), false, true));
+            return false;
+        }
+        if (!RouteVisitFrame || Frame < RouteVisitFrame + 75) return false;
+        FCollisionQueryParams GroundParams(SCENE_QUERY_STAT(ICPerformanceRouteGround), false, &Player);
+        FHitResult Hit;
+        const bool bGround = World.LineTraceSingleByObjectType(Hit, Site + FVector(0, 0, 200), Site - FVector(0, 0, 400),
+            FCollisionObjectQueryParams(ECC_WorldStatic), GroundParams);
+        auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(&World);
+        FNavLocation Projected;
+        const bool bNav = Nav && Nav->ProjectPointToNavigation(Site, Projected, FVector(500, 500, 500));
+        if (bWaitForArrival)
+        {
+            Test->TestTrue(*FString::Printf(TEXT("%s has ground"), *ArrivalIDs[PerformanceTrial].ToString()), bGround);
+            Test->TestTrue(*FString::Printf(TEXT("%s has navigation"), *ArrivalIDs[PerformanceTrial].ToString()), bNav);
+        }
+        if (!bGround || !bNav)
+        {
+            FHitResult Deep;
+            FNavLocation Nearby;
+            const bool Floor = World.LineTraceSingleByObjectType(Deep, Site+FVector(0,0,2000), Site-FVector(0,0,6000),
+                FCollisionObjectQueryParams(ECC_WorldStatic), GroundParams);
+            const bool Path = Nav && Nav->ProjectPointToNavigation(Site, Nearby, FVector(1800,1800,4000));
+            UE_LOG(LogTemp, Warning, TEXT("RouteDiagnosis Site=%s Player=%s Floor=%d %s On=%s Nav=%d %s"),
+                *Site.ToString(), *Player.GetActorLocation().ToString(), Floor, *Deep.ImpactPoint.ToString(),
+                *GetNameSafe(Deep.GetActor()), Path, *Nearby.Location.ToString());
+        }
+        RouteStatus += FString::Printf(TEXT("%d,%d,%d,%d,%d,%d,%d,%.2f,%d,%.3f\n"), PerformanceTrial + 1, RouteVisitFrame,
+            bRouteReadyBeforeVisit, World.GetLevels().Num(), Partition->IsAllStreamingCompleted(), bGround, bNav,
+            FPlatformMemory::GetStats().UsedPhysical / (1024. * 1024.), RoutePrepareFrame ? RouteVisitFrame - RoutePrepareFrame : 0,
+            RoutePrepareSeconds);
+        RouteDestination.Reset();
+        RouteVisitFrame = 0;
+        RoutePrepareFrame = 0;
+        ++PerformanceTrial;
+        return false;
+#else
+        Test->AddError(TEXT("Route capture requires CSV profiling"));
+        return Finish();
+#endif
+    }
+
+    uint64 PerformanceCaptureStart = 0;
+    uint64 ShadowCaptureStart = 0;
+    int32 PerformanceTrial = 0;
+    FVector PerformancePosition = FVector::ZeroVector;
+    TArray<FVector> WalkWaypoints;
+    FVector WalkLastPosition = FVector::ZeroVector;
+    double WalkDistance = 0., WalkLargestStep = 0.;
+    double FirstEffectRequest = 0.;
+    TArray<TSoftObjectPtr<UNiagaraSystem>> ProbeEffects;
+    int32 WalkWaypoint = 0;
+    TSharedPtr<FICDestinationStreaming> RouteDestination;
+    FString RouteStatus;
+    TArray<FVector> RouteSites;
+    int32 RouteVisitFrame = 0;
+    int32 RoutePrepareFrame = 0;
+    double RoutePrepareAt = 0., RoutePrepareSeconds = 0.;
+    bool bRouteReadyBeforeVisit = false;
+
     void Next(int32 Value){Stage=Value;StageAt=FPlatformTime::Seconds();if(bFirstQuestOnly)return;IFileManager::Get().MakeDirectory(*Output,true);FFileHelper::SaveStringToFile(FString::Printf(TEXT("Stage=%d\nElapsed=%.1f\n"),Stage,StageAt-Started),*(Output/TEXT("Progress.txt")));}
-    bool Finish(){if(!bFirstQuestOnly){IFileManager::Get().MakeDirectory(*Output,true);FFileHelper::SaveStringToFile(Test->HasAnyErrors()?TEXT("FAILED\n"):TEXT("PASSED\n"),*(Output/TEXT("Result.txt")));}return true;}
+    bool Finish(){RouteDestination.Reset();if(!bFirstQuestOnly){IFileManager::Get().MakeDirectory(*Output,true);FFileHelper::SaveStringToFile(Test->HasAnyErrors()?TEXT("FAILED\n"):TEXT("PASSED\n"),*(Output/TEXT("Result.txt")));}return true;}
     FAutomationTestBase* Test;int32 Stage=0,WarpIndex=0,SavedGold=0;double Started,StageAt=0;FVector Start,SavedPosition;bool bCapturedTitle=false;
     bool bFirstQuestOnly = false;
     bool bStarterRanchOnly = false;
@@ -2051,12 +2409,16 @@ private:
     double SleepEntryMinute = 0.;
 };
 }
+// 타이틀부터 월드 파티션 맵의 플레이까지 실제 게임 흐름으로 검증하는 에디터 자동 테스트입니다.
+// 지역 이동과 저장을 검증할 때 실제 플레이어 저장을 대신 테스트용 조건을 사용합니다.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICWorldPartitionStartupCheck,"IC.WorldPartition.TitleToR01",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICWorldPartitionStartupCheck::RunTest(const FString&)
 {
     if(GEditor->PlayWorld){AddError(TEXT("An existing play session must not be interrupted."));return false;}
     if(!FEditorFileUtils::LoadMap(TEXT("/Game/IsekaiClass/World/Maps/L_Title"),false,true))return false;
-    auto Window=SNew(SWindow).ClientSize(FVector2D(1280,720)).UseOSWindowBorder(false).CreateTitleBar(false);
+    const FVector2D WindowSize = FParse::Param(FCommandLine::Get(), TEXT("ICWPVSMReview"))
+        ? FVector2D(1707,1067) : FVector2D(1280,720);
+    auto Window=SNew(SWindow).ClientSize(WindowSize).UseOSWindowBorder(false).CreateTitleBar(false);
     FSlateApplication::Get().AddWindow(Window);
     FRequestPlaySessionParams Params;Params.CustomPIEWindow=Window;Params.bAllowOnlineSubsystem=false;
     if (FParse::Param(FCommandLine::Get(), TEXT("ICWPMinimapOnly"))||FParse::Param(FCommandLine::Get(), TEXT("ICWPBagOnly"))||

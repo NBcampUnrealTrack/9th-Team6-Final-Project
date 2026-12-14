@@ -1,3 +1,6 @@
+// 게임 전체 상태의 저장과 복원이 올바른지 검증합니다.
+// 여러 시스템에서 기록한 값이 모순 없이 저장되고 복원되는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Debug/ICLog.h"
@@ -225,17 +228,19 @@ bool FICElixirSaveMigrationCheck::RunTest(const FString&)
     State.Inventory.QuickSlots.SetNum(4);State.Inventory.QuickSlots[0]=Item.ItemID;State.Codex.AcquiredItemIDs.Add(Item.ItemID);
     auto& Slots=State.Inventory.Storage.FindOrAdd(TEXT("CNT_ELIXIR_TEST")).Slots;Slots.SetNum(40);
     Slots[0]=Item;Slots[0].ItemID=TEXT("ITM_BOOK_018");Slots[0].InstanceID=FGuid::NewGuid();
+    Slots[1]=Item;Slots[1].ItemID=TEXT("ITM_ELIXIR_010");Slots[1].InstanceID=FGuid::NewGuid();
     TArray<uint8> Bytes;
     if(!TestTrue(TEXT("Old growth-item save encodes"),UICSaveGame::EncodeForFile(Save,Bytes)))return false;
     auto* Loaded=UICSaveGame::DecodeFile(Bytes);
-    if(!TestNotNull(TEXT("Old growth items load as elixirs"),Loaded))return false;
+    if(!TestNotNull(TEXT("Legacy books load as active growth books"),Loaded))return false;
     const auto& Migrated=Loaded->WorldState.Inventory.Bag.Slots[0];
-    TestEqual(TEXT("Constitution item ID migrates"),Migrated.ItemID,FName(TEXT("ITM_ELIXIR_010")));
+    TestEqual(TEXT("Constitution item ID migrates"),Migrated.ItemID,FName(TEXT("ITM_GROWTH_CON_01")));
     TestEqual(TEXT("Stack amount is preserved"),Migrated.Count,3);TestEqual(TEXT("Item identity is preserved"),Migrated.InstanceID,Item.InstanceID);
     TestTrue(TEXT("Locked flag is preserved"),Migrated.bLocked);
     TestEqual(TEXT("Quick-slot references migrate"),Loaded->WorldState.Inventory.QuickSlots[0],Migrated.ItemID);
     TestTrue(TEXT("Discovered codex items migrate"),Loaded->WorldState.Codex.AcquiredItemIDs.Contains(Migrated.ItemID));
-    TestEqual(TEXT("Storage items migrate"),Loaded->WorldState.Inventory.Storage.FindChecked(TEXT("CNT_ELIXIR_TEST")).Slots[0].ItemID,FName(TEXT("ITM_ELIXIR_018")));
+    TestEqual(TEXT("Intermediate elixir saves converge to the same growth book"),Loaded->WorldState.Inventory.Storage.FindChecked(TEXT("CNT_ELIXIR_TEST")).Slots[1].ItemID,Migrated.ItemID);
+    TestEqual(TEXT("Storage items migrate"),Loaded->WorldState.Inventory.Storage.FindChecked(TEXT("CNT_ELIXIR_TEST")).Slots[0].ItemID,FName(TEXT("ITM_GROWTH_LUK_05")));
     return !HasAnyErrors();
 }
 
@@ -384,5 +389,16 @@ bool FICAsyncSlotCheck::RunTest(const FString& Parameters)
     TestTrue(TEXT("Write remains pending until game-thread completion"),Saves->bSaving);
     Clock.PlaySecond=1000;Time->RestoreClock(Clock);State->SetPlayerGold(123);
     ADD_LATENT_AUTOMATION_COMMAND(FICAwaitAsyncSlot(this,Saves,State,Time));return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICCharacterIDRangeCheck,"IC.WorldState.CharacterIDRange",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FICCharacterIDRangeCheck::RunTest(const FString&)
+{
+    for (const TCHAR* ID : {TEXT("CHR_PLAYER"), TEXT("NPC_R01_001"), TEXT("NPC_R09_010"), TEXT("NPC_R17_999")})
+        TestTrue(ID, UICWorldStateSubsystem::IsCharacterIdValid(FName(ID)));
+    for (const TCHAR* ID : {TEXT("NPC_R00_001"), TEXT("NPC_R18_001"), TEXT("NPC_R01_000"), TEXT("NPC_R01_01"),
+        TEXT("NPC_R01_0010"), TEXT("NPC_R1A_001"), TEXT("NPC_R01_0X1"), TEXT("NPC_R01-123"), TEXT("OTHER")})
+        TestFalse(ID, UICWorldStateSubsystem::IsCharacterIdValid(FName(ID)));
+    return true;
 }
 #endif

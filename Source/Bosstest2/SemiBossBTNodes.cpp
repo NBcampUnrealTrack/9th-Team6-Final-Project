@@ -1,3 +1,6 @@
+// 중간 보스 행동 트리의 조건과 실행 작업을 정의합니다.
+// 행동 트리가 맡은 판단과 실제 캐릭터의 공격 실행을 이어 줍니다.
+
 #include "SemiBossBTNodes.h"
 #include "SemiBossCharacter.h"
 #include "FinalBossCharacter.h"

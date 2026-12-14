@@ -1,3 +1,6 @@
+// 아이템, 장비, 강화와 옵션을 게임에서 읽는 데이터 형식입니다.
+// 아이콘·모델·착용 조건·수치와 같은 입력값을 게임 실행 코드에 전달합니다.
+
 #pragma once
 #include "Data/Rows/Common/ICDefinitionTypes.h"
 #include "Inventory/Types/ICInventoryTypes.h"
@@ -68,6 +71,8 @@ struct ISEKAICLASS_API FICEquipmentRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FICStatModifier> BaseModifiers;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TSoftObjectPtr<UStaticMesh> WeaponMesh;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Weapon") TSoftClassPtr<AICWeaponActor> WeaponActorClass;
+    // 무기를 어느 손 지점에 붙일지 지정합니다.
+    // 바로 아래의 부착 보정값은 손 지점 기준이고, 무기 모델 보정은 모델 자체의 손잡이 기준입니다.
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FName AttachSocket;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FTransform AttachmentTransform;
     /** Leave false for existing weapon BPs; new meshes can calibrate their grip entirely in this DT. */
@@ -80,6 +85,10 @@ struct ISEKAICLASS_API FICEquipmentRow : public FICDefinitionRow
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bAtlasBalance = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 WeaponTier = 1;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) double HealingDoneMultiplier = 1;
+    /** Centre of the resting bowstring in mesh space. When set, the visual transform must place the handle at the grip origin. */
+    // 활 모델 안에서 시위가 평소에 놓이는 기준 위치입니다.
+    // 실제 모델 좌표를 사용하므로 같은 애니메이션에서도 활 종류에 맞는 방향을 계산할 수 있습니다.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Weapon|Geometry") FVector BowStringAnchor = FVector::ZeroVector;
 };
 
 USTRUCT(BlueprintType)

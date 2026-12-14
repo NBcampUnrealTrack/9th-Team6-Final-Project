@@ -1,3 +1,6 @@
+// 최종 보스 캐릭터의 공격 패턴과 상태 전환을 실행합니다.
+// 등장, 전투 진행, 사망 시 연출을 실제 보스 액터와 연결합니다.
+
 #include "FinalBossCharacter.h"
 #include "FinalBossAIController.h"
 #include "CombatMotionLibrary.h"

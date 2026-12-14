@@ -1,3 +1,6 @@
+// 플레이어의 위치와 상태를 저장하거나 다시 불러오는 경로를 처리합니다.
+// 불러온 상태와 현재 캐릭터·월드가 서로 맞도록 복원 순서를 조정합니다.
+
 #include "Core/Controller/ICPlayerController.h"
 #include "UI/Framework/ICText.h"
 #include "Debug/ICLog.h"

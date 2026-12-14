@@ -1,3 +1,6 @@
+// 가방·장비·보관함처럼 저장해야 하는 아이템 상태를 한 묶음으로 정의합니다.
+// 획득, 거래, 불러오기 때 동일한 구조로 아이템 정보를 전달합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Debug/ICLog.h"

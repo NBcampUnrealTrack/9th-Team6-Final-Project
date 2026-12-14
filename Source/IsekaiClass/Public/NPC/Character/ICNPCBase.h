@@ -1,3 +1,6 @@
+// NPC의 외형, 대화, 전투와 생활 상태를 초기화하는 공통 클래스입니다.
+// NPC ID로 정의를 읽고 시작 장비·스케줄 등의 실제 동작을 연결합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Engine/EngineTypes.h"

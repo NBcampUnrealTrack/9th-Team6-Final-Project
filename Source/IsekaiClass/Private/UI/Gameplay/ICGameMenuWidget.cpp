@@ -1,5 +1,8 @@
+// 플레이 중 열리는 게임 메뉴의 항목과 이동을 관리합니다.
+// 선택된 항목을 가방, 저장, 설정 등 담당 화면을 여는 요청으로 바꿉니다.
+
 #include "UI/Gameplay/ICGameMenuWidget.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Framework/ICWidgetTemplates.h"
 #include "Core/Controller/ICPlayerController.h"

@@ -1,3 +1,6 @@
+// 플레이어와 동료의 파티 상태 및 함께 있을 때 적용되는 효과를 계산합니다.
+// 동료가 바뀌면 효과 재계산에 필요한 정보를 전투 코드에 제공합니다.
+
 #include "Combat/Party/ICPartyStatus.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"

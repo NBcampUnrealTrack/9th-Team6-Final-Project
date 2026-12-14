@@ -1,3 +1,6 @@
+// 퀘스트 안내가 필요한 목표와 위치를 제대로 찾는지 검사합니다.
+// 지역이나 현재 목표를 바꿨을 때 표시가 올바르게 갱신되는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"

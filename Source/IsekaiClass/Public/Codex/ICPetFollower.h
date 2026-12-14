@@ -1,3 +1,6 @@
+// 플레이어를 따라다니는 펫 한 마리의 외형과 이동을 담당합니다.
+// 플레이어와 거리를 보면서 위치를 갱신하고 펫 데이터에 맞는 모습을 표시합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"

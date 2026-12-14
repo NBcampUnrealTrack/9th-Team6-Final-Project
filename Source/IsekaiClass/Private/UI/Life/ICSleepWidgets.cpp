@@ -1,3 +1,6 @@
+// 수면 시간 선택과 결과 알림을 보여 주는 위젯을 구현합니다.
+// 시간을 선택한 뒤 생활 시스템으로 요청을 보내고 회복 결과 등을 표시합니다.
+
 #include "UI/Life/ICLifeWidgets.h"
 
 #include "Blueprint/WidgetTree.h"
@@ -20,7 +23,7 @@
 #include "Core/Controller/ICPlayerController.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/Texture2D.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Time/ICTimeSubsystem.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Framework/ICText.h"

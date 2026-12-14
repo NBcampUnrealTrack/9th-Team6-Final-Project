@@ -1,3 +1,6 @@
+// 저장 슬롯에 들어가는 게임 상태와 미리보기 정보를 정의합니다.
+// Unreal의 SaveGame 형식과 프로젝트 저장 데이터가 만나는 자료 구조입니다.
+
 #include "Save/ICSaveGame.h"
 #include "Save/Compatibility/ICPetRosterMigration.h"
 #include "Debug/ICLog.h"

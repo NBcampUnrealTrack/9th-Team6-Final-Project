@@ -1,3 +1,6 @@
+// 동료와 파티를 구성하고 관련 상태가 반영되는지 검사합니다.
+// 파티를 만드는 과정과 전투 데이터가 연결되는 방식을 확인하는 테스트입니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

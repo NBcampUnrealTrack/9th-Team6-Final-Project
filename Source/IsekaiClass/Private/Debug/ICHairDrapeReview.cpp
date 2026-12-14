@@ -1,3 +1,6 @@
+// 캐릭터의 머리 배치와 흔들림을 확인하는 에디터 검토 도구입니다.
+// 시험 자세를 준비해 머리카락 연출을 살펴볼 수 있게 합니다.
+
 #include "Debug/ICCharacterSetupLibrary.h"
 
 #if WITH_EDITOR

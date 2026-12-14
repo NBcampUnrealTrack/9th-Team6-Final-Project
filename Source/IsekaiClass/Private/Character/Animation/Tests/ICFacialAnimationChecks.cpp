@@ -1,3 +1,6 @@
+// 캐릭터 표정이 장면과 상태에 맞게 반영되는지 자동으로 검사합니다.
+// 표정 데이터를 바꿨을 때 얼굴에 적용되고 상태가 끝난 뒤 정리되는 흐름을 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "AssetCompilingManager.h"

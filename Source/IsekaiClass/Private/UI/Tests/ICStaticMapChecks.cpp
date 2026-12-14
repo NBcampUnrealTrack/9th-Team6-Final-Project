@@ -1,3 +1,6 @@
+// 정적 지도 이미지와 지역 표식이 실제 위치에 맞게 표시되는지 검사합니다.
+// 지도에 사용하는 데이터와 화면 출력이 일치하는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "UI/Map/ICMapWidget.h"

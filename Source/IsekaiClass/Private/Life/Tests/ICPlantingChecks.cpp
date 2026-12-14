@@ -1,3 +1,6 @@
+// 씨앗을 심고 작물을 수확하는 흐름이 실제 게임 상태에 반영되는지 검사합니다.
+// 텃밭에 심을 조건, 시간 진행과 산출물 지급을 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

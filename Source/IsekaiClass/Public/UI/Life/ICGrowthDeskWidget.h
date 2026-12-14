@@ -1,3 +1,6 @@
+// 성장 작업대에서 사용할 성장책과 효과를 보여 줍니다.
+// 선택한 항목과 수치를 확인한 뒤 사용 요청을 성장 시스템에 넘깁니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"

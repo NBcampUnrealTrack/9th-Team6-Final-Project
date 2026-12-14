@@ -1,3 +1,6 @@
+// 플레이어가 지형에 끼었을 때 복귀 위치를 선택하고 요청하는 화면입니다.
+// 이동이 준비될 때 로딩 표시를 갱신하고 완료 후 플레이 화면으로 돌아갑니다.
+
 #include "UI/Settings/ICUnstuckWidget.h"
 
 #include "Blueprint/WidgetTree.h"
@@ -16,7 +19,7 @@
 #include "Engine/LocalPlayer.h"
 #include "HAL/PlatformTime.h"
 #include "Player/Character/ICPlayerCharacter.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Framework/ICUITheme.h"
 #include "UI/Management/ICUIManagerSubsystem.h"

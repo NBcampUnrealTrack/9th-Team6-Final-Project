@@ -1,3 +1,6 @@
+// 집 내부의 이동과 구성을 검토하기 위한 테스트 도구입니다.
+// 지정한 위치와 시점에서 집 안을 확인하는 데 사용됩니다.
+
 #include "Debug/ICCharacterSetupLibrary.h"
 
 #include "Components/StaticMeshComponent.h"

@@ -1,3 +1,6 @@
+// NPC나 진행 상태에 맞는 대화 항목을 골라 줍니다.
+// 대화 ID와 조건을 검사해 UI가 표시할 대사나 선택지를 찾을 때 사용합니다.
+
 #include "NPC/Dialogue/ICDialogueLibrary.h"
 #include "Debug/ICLog.h"
 #include "Data/Text/ICTextLibrary.h"

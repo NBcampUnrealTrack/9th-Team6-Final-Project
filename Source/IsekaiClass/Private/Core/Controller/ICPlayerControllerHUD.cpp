@@ -1,3 +1,6 @@
+// 플레이 화면에 표시되는 HUD의 상태와 데이터 갱신을 조정합니다.
+// HUD는 체력, 입력 안내처럼 게임 화면 위에 바로 보이는 정보입니다.
+
 #include "Core/Controller/ICPlayerController.h"
 #include "Enemy/Character/ICEnemyBase.h"
 #include "AI/ICAIController.h"
@@ -23,12 +26,19 @@ constexpr int32 HungerHUDZOrder = 800;
 void AICPlayerController::ShowHungerBubble()
 {
     if (!GetLocalPlayer() || !GetPawn() || bDead) return;
-    if (!HungerBubble) HungerBubble = CreateWidget<UICHungerBubble>(this);
+    if (!HungerBubble)
+    {
+        const auto* WidgetPath = TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_HungerBubble.WBP_IC_HungerBubble_C");
+        auto* BubbleClass = LoadClass<UICHungerBubble>(nullptr, WidgetPath);
+        if (ensureMsgf(BubbleClass, TEXT("Required WBP is missing: %s"), WidgetPath))
+            HungerBubble = CreateWidget<UICHungerBubble>(this, BubbleClass);
+    }
     if (!HungerBubble) return;
     HungerBubblePawn = GetPawn();
     HungerBubbleExpiresAt = FPlatformTime::Seconds() + HungerBubbleSeconds;
     HungerBubble->SetAlignmentInViewport(FVector2D(.5, 1));
-    HungerBubble->SetDesiredSizeInViewport(UICHungerBubble::DisplaySize());
+    // 이미지 크기는 WBP 브러시를 따른다. 위치와 흔들림은 아래의 월드 투영에서 처리한다.
+    HungerBubble->SetDesiredSizeInViewport(HungerBubble->GetBubbleSize());
     HungerBubble->SetRenderTransformPivot(FVector2D(.48, .98));
     if (!HungerBubble->IsInViewport()) HungerBubble->AddToPlayerScreen(HungerHUDZOrder);
     UpdateHungerBubble();
@@ -103,6 +113,10 @@ AICEnemyBase* AICPlayerController::GetHUDBossTarget() const
     if(auto* Target=Cast<AICEnemyBase>(GetHUDCombatTarget());Eligible(Target)){StickyHUDBoss=Target;return Target;}
     if(auto* Sticky=StickyHUDBoss.Get();Eligible(Sticky))return Sticky;
     StickyHUDBoss.Reset();
+    // 조준 대상과 표시 중인 보스는 위에서 즉시 처리합니다. 전체 검색만 잠시 쉽니다.
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (NextHUDBossScanAt > Now && NextHUDBossScanAt - Now <= .15) return nullptr;
+    NextHUDBossScanAt = Now + .15;
     AICEnemyBase* Best=nullptr;float Distance=MAX_flt;
     for(TActorIterator<AICEnemyBase> It(GetWorld());It;++It)
         if(Eligible(*It)&&(It->GetICAbilitySystem()->HasRecentCombat()||IsEngaged(*It)))

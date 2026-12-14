@@ -1,3 +1,6 @@
+// 현재 월드의 보물상자가 정의에 맞는 장소와 보상을 사용하는지 검사합니다.
+// 게임 플레이에 사용할 맵을 열어 배치, ID와 상호작용 결과를 비교합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"

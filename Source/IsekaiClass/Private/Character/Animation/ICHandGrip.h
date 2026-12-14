@@ -1,3 +1,6 @@
+// 캐릭터 뼈대에서 무기를 잡는 손의 기준을 계산합니다.
+// 손과 손가락 마디 위치로 손바닥 방향을 구하고, 펼친 손에서 쥔 손으로 바꿀 회전값을 만듭니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "ReferenceSkeleton.h"

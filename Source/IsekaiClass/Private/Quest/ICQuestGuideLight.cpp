@@ -1,3 +1,6 @@
+// 퀘스트 목표나 안내 경로에 보이는 빛 연출을 관리합니다.
+// 이동 안내가 끝났거나 목표가 달라졌을 때 이전 표시를 정리합니다.
+
 #include "Quest/ICQuestGuideLight.h"
 
 #include "Components/SceneComponent.h"

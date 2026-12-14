@@ -1,3 +1,6 @@
+// Unreal의 전투 능력과 이 프로젝트의 스킬 실행 규칙을 연결합니다.
+// 능력을 시작하고 종료하는 시점에 프로젝트 전투 컴포넌트와 상태를 주고받습니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbility.h"

@@ -1,3 +1,6 @@
+// 저장 슬롯에 표시할 요약 정보와 미리보기를 만들거나 조회합니다.
+// 게임 진행 데이터에서 읽기 좋은 정보를 골라 UI에 제공할 때 사용합니다.
+
 #pragma once
 #include "UI/Framework/ICText.h"
 #include "CoreMinimal.h"

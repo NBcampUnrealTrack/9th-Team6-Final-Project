@@ -1,3 +1,6 @@
+// 게임 시간에 따라 환경 연출이 진행되는지 검증합니다.
+// 시간을 바꿔가며 낮과 밤의 설정 및 적용 조건을 자동으로 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Time/ICDayNightController.h"

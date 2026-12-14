@@ -1,3 +1,6 @@
+// 몬스터의 외형과 자세를 실제 스폰 상태 및 전투 상태에 맞춥니다.
+// 연출용 메시와 애니메이션을 선택해 몬스터가 플레이에서 올바르게 표시되도록 합니다.
+
 #include "Enemy/ICMonsterPresentation.h"
 #include "Data/Rows/Combat/ICMonsterRows.h"
 #include "Components/SkeletalMeshComponent.h"

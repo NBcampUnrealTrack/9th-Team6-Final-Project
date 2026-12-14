@@ -1,10 +1,14 @@
+// 주민 목록과 선택한 NPC의 상세 정보를 보여 줍니다.
+// 지역이나 검색 조건에 따라 표시 대상을 바꾸고 호감도·정보를 갱신합니다.
+
 #include "UI/Codex/ICNPCDirectoryWidget.h"
 #include "UI/Codex/ICNPCDirectorySubsystem.h"
 #include "UI/Framework/ICFrontendLayout.h"
+#include "UI/Framework/ICWidgetTemplates.h"
 #include "UI/Framework/ICText.h"
 #include "UI/Gameplay/ICGameplayLayout.h"
 #include "../Framework/ICJournalPresentation.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
@@ -367,35 +371,73 @@ void UICNPCDirectoryWidget::Refresh()
     OnNavigationChanged.Broadcast();
 }
 
+#if WITH_EDITOR
+bool UICNPCDirectoryWidget::BuildGiftCardLayout(UWidgetTree& Tree)
+{
+    auto* Column = Tree.ConstructWidget<UVerticalBox>();
+    auto* Box = Tree.ConstructWidget<UOverlay>();
+    auto* Icon = Tree.ConstructWidget<UImage>(UImage::StaticClass(), TEXT("IMG_GiftIcon"));
+    FillDirectoryOverlay(Box, SkillDiary::Fit(Tree, Icon));
+    auto* Unknown = DirectoryLabel(&Tree, TEXT("TXT_Unknown"), INVTEXT("?"), 30);
+    auto* UnknownSlot = Box->AddChildToOverlay(Unknown);
+    UnknownSlot->SetHorizontalAlignment(HAlign_Center);
+    UnknownSlot->SetVerticalAlignment(VAlign_Center);
+    AddDirectoryRow(Column, NPCDirectorySizeBox(&Tree, Box, 58, 58), 3);
+    auto* Caption = DirectoryLabel(&Tree, TEXT("TXT_GiftName"), FText::GetEmpty(), 13);
+    Caption->SetJustification(ETextJustify::Center);
+    Caption->SetAutoWrapText(false);
+    Caption->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+    AddDirectoryRow(Column, Caption, 0);
+    auto* Card = SkillDiary::Panel(Tree, TEXT("GiftCard"), FMargin(5, 3), SkillDiary::Cream);
+    Card->SetContent(Column);
+    Tree.RootWidget = NPCDirectorySizeBox(&Tree, Card, 105, 86);
+    return true;
+}
+
+void UICNPCDirectoryWidget::BuildListLabel(UWidgetTree& Tree, bool bEmptyGiftList)
+{
+    Tree.RootWidget = DirectoryLabel(&Tree, TEXT("TXT_Label"),
+        bEmptyGiftList ? ICText::Get(TEXT("SystemNone")) : FText::GetEmpty(), bEmptyGiftList ? 15 : 18);
+}
+#endif
+
 void UICNPCDirectoryWidget::RefreshGifts()
 {
-    auto* List=Cast<UHorizontalBox>(GetWidgetFromName(TEXT("GiftList")));if(!List || !WidgetTree || !Directory)return;
+    auto* List=Cast<UHorizontalBox>(GetWidgetFromName(TEXT("GiftList")));if(!List || !Directory)return;
     List->ClearChildren();const auto Entry=Directory->GetSelectedEntry();
     GetWidgetFromName(TEXT("GiftsPanel"))->SetVisibility(Entry.bDiscovered?ESlateVisibility::SelfHitTestInvisible:ESlateVisibility::Collapsed);
     if(!Entry.bDiscovered)return;
     SetText(this,TEXT("TXT_Gifts"),ICText::Get(TEXT("JournalFavoriteGifts")));
     for(const auto& Gift:Entry.Gifts)
     {
-        auto* Column=WidgetTree->ConstructWidget<UVerticalBox>();
-        auto* Box=WidgetTree->ConstructWidget<UOverlay>();
-        if(Gift.Icon){auto* Icon=WidgetTree->ConstructWidget<UImage>();Icon->SetBrushFromTexture(Gift.Icon,true);FillDirectoryOverlay(Box,SkillDiary::Fit(*WidgetTree,Icon));}
-        else {auto* Unknown=DirectoryLabel(WidgetTree,NAME_None,FText::AsCultureInvariant(TEXT("?")),30);auto* UnknownPlacement=Box->AddChildToOverlay(Unknown);UnknownPlacement->SetHorizontalAlignment(HAlign_Center);UnknownPlacement->SetVerticalAlignment(VAlign_Center);}
-        AddDirectoryRow(Column,NPCDirectorySizeBox(WidgetTree,Box,58,58),3);
-        if(Gift.bDiscovered)
+        auto* Row = ICWidgetTemplates::Create(this, TEXT("WBP_IC_NPCFavoriteGift"));
+        if (!Row) continue;
+        // 크기와 글자 스타일은 위젯 디자이너에서 편집한다. 도감에서 알아낸 정보만 표시한다.
+        auto* Icon = CastChecked<UImage>(Row->GetWidgetFromName(TEXT("IMG_GiftIcon")));
+        Icon->SetBrushFromTexture(Gift.Icon, true);
+        Icon->GetParent()->SetVisibility(Gift.Icon ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+        Row->GetWidgetFromName(TEXT("TXT_Unknown"))->SetVisibility(Gift.Icon
+            ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+        auto* Caption = CastChecked<UTextBlock>(Row->GetWidgetFromName(TEXT("TXT_GiftName")));
+        Caption->SetText(Gift.Name);
+        Caption->SetVisibility(Gift.bDiscovered ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+        auto* Card = CastChecked<UBorder>(Row->GetWidgetFromName(TEXT("GiftCard")));
+        if (!Gift.bDiscovered)
         {
-            auto* Caption=DirectoryLabel(WidgetTree,NAME_None,Gift.Name,13);
-            Caption->SetJustification(ETextJustify::Center);Caption->SetAutoWrapText(false);Caption->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
-            AddDirectoryRow(Column,Caption,0);
+            FSlateBrush Brush = Card->Background;
+            Brush.TintColor = SkillDiary::Lilac;
+            Card->SetBrush(Brush);
         }
-        auto* Card=SkillDiary::Panel(*WidgetTree,NAME_None,FMargin(5,3),Gift.bDiscovered?SkillDiary::Cream:SkillDiary::Lilac); Card->SetContent(Column); Card->SetToolTipText(Gift.Name);
-        List->AddChildToHorizontalBox(NPCDirectorySizeBox(WidgetTree,Card,105,86))->SetPadding(FMargin(0,0,6,0));
+        List->AddChildToHorizontalBox(Row)->SetPadding(FMargin(0,0,6,0));
     }
-    if(Entry.Gifts.IsEmpty())List->AddChildToHorizontalBox(DirectoryLabel(WidgetTree,NAME_None,ICText::Get(TEXT("SystemNone")),15));
+    if (Entry.Gifts.IsEmpty())
+        if (auto* Empty = ICWidgetTemplates::Text(this, ICText::Get(TEXT("SystemNone")), TEXT("WBP_IC_NPCNoFavorites")))
+            List->AddChildToHorizontalBox(Empty);
 }
 
 UWidget* UICNPCDirectoryWidget::RegionLabel(FString Value)
 {
-    return DirectoryLabel(WidgetTree,NAME_None,FText::AsCultureInvariant(MoveTemp(Value)),18);
+    return ICWidgetTemplates::Text(this, FText::AsCultureInvariant(MoveTemp(Value)), TEXT("WBP_IC_NPCDirectoryRegion"));
 }
 
 void UICNPCDirectoryWidget::RegionChanged(FString Value,ESelectInfo::Type)

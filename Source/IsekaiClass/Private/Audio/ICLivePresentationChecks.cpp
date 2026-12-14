@@ -1,3 +1,6 @@
+// 실행 중에 사용하는 연출이 프로젝트 에셋과 연결됐는지 검사합니다.
+// 설정값이 존재하는지만 보는 대신 실제 오브젝트를 만들어 화면·소리 연출의 연결을 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Audio/ICBGMSubsystem.h"

@@ -1,3 +1,6 @@
+// 퀘스트 수락, 진행, 완료와 보상 지급을 관리합니다.
+// 현재 상태에 맞는 행동만 적용하고 저장된 진행 정보와 화면을 갱신합니다.
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -43,6 +46,7 @@ public:
 
     /** 0: none, 1: available quest, 2: current quest objective/turn-in. */
     UFUNCTION(BlueprintPure, Category="IC|Quest") int32 GetNPCQuestMarker(FName NPCID) const;
+    int32 GetNPCQuestMarkerForHUD(FName NPCID, bool bInOfferRange) const;
 
     /** Resolve one tracked quest consistently, including saves with multiple started quests. */
     static FName GetTrackedQuestID(const FICWorldState& World);

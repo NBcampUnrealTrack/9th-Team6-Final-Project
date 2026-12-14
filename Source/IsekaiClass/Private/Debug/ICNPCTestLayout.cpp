@@ -1,3 +1,6 @@
+// NPC의 실제 모습과 이동을 비교할 수 있는 배치 테스트 환경을 준비합니다.
+// 거주민마다 다른 모델·초기 위치 및 행동을 확인하는 데 사용됩니다.
+
 #include "Debug/ICNPCTestLayout.h"
 #include "Components/SceneComponent.h"
 #include "Components/PrimitiveComponent.h"

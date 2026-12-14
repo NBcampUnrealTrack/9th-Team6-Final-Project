@@ -1,3 +1,6 @@
+// 보스 설정과 테스트 배치에 필요한 연결을 에디터에서 검사합니다.
+// 패턴이나 에셋 참조가 있을 것으로 기대하는 항목을 확인하는 검증 도구입니다.
+
 #include "Team6BossValidation.h"
 #include "Character/Base/ICCharacterBase.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"

@@ -1,3 +1,6 @@
+// 사육장에서 펫 활동과 연결되는 울타리 오브젝트입니다.
+// 맵에서 접근하는 위치와 실제 사육 시스템의 동작을 이어 줍니다.
+
 #pragma once
 
 #include "Interaction/ICInteractionActor.h"

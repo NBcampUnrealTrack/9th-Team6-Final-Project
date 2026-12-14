@@ -1,3 +1,6 @@
+// 월드 상태의 필드와 시스템 간 연결을 안전하게 검사합니다.
+// 깨진 ID, 잘못된 시간 또는 서로 맞지 않는 기록이 저장 상태로 확정되는 것을 막습니다.
+
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Codex/ICPetFence.h"
 #include "Debug/ICLog.h"

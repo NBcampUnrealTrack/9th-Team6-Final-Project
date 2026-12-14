@@ -1,3 +1,6 @@
+// 설정 화면 안의 항목과 공통 배치를 구성합니다.
+// 설정 기능과 별도로 버튼, 목록, 텍스트가 배치되는 구조를 준비합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 class UWidgetTree;

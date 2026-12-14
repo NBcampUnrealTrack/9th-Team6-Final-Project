@@ -1,3 +1,6 @@
+// 집에 배치할 가구의 에셋을 에디터에서 준비하는 도구입니다.
+// 모델, 충돌이나 상호작용 표시처럼 가구가 맵에서 동작하는 데 필요한 설정을 구성합니다.
+
 #include "Debug/ICBlueprintMaintenanceLibrary.h"
 #if WITH_EDITOR
 #include "Editor.h"

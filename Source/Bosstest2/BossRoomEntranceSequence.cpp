@@ -1,3 +1,6 @@
+// 보스 방에 들어갈 때 보여 주는 등장 연출을 진행합니다.
+// 연출 전 보스의 공격·피격을 잠시 막고, 연출이 끝난 뒤 전투를 활성화합니다.
+
 #include "BossRoomEntranceSequence.h"
 #include "SemiBossCharacter.h"
 #include "FinalBossCharacter.h"

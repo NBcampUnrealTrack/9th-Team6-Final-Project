@@ -1,3 +1,6 @@
+// NPC에게 줄 선물을 고르는 화면과 실제 지급 동작을 검사합니다.
+// 선택, 취소, 사용 제한이 가방과 호감도에 일관되게 반영되는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #if WITH_EDITOR
 #include "AssetCompilingManager.h"

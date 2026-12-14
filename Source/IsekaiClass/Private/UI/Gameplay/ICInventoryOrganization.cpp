@@ -1,3 +1,6 @@
+// 가방 항목을 화면에서 읽기 좋게 분류·정렬하는 역할입니다.
+// 아이템 종류 및 정렬 조건을 적용해 목록의 표시 순서를 결정합니다.
+
 #include "UI/Gameplay/ICInventoryMenuWidget.h"
 #include "UI/Framework/ICText.h"
 #include "Inventory/Components/ICInventoryComponent.h"

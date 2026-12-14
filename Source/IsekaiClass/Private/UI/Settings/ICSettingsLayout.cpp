@@ -1,3 +1,6 @@
+// 설정 화면 안의 항목과 공통 배치를 구성합니다.
+// 설정 기능과 별도로 버튼, 목록, 텍스트가 배치되는 구조를 준비합니다.
+
 #include "UI/Settings/ICSettingsLayout.h"
 #include "Components/EditableTextBox.h"
 #include "UI/Framework/ICFrontendLayout.h"
@@ -233,7 +236,6 @@ void ICSettingsLayout::Build(UWidgetTree* Tree)
         auto* Button=SettingsButton(Tree,Names[I],Labels[I]);S->SetContent(Button);
         if(Names[I]==TEXT("BTN_Unstuck"))
         {
-            Button->SetToolTipText(ICFrontendLayout::Text(TEXT("UnstuckHelp")));
             S->SetVisibility(ESlateVisibility::Collapsed);
         }
         Footer->AddChildToHorizontalBox(S)->SetPadding(FMargin(0,0,12,0));

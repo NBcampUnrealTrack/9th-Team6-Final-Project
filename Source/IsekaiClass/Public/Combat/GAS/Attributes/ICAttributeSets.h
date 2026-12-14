@@ -1,3 +1,6 @@
+// Unreal 전투 시스템이 관리하는 스탯 항목을 정의합니다.
+// 체력처럼 즉시 바뀌는 값과 그 상한을 전투·UI가 같은 항목으로 볼 수 있게 합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "AttributeSet.h"

@@ -1,3 +1,6 @@
+// 공격 타이밍과 무기나 발사체의 위치에서 타격 효과를 연결합니다.
+// 공격에 사용한 무기와 방향 등 공간 정보를 이용해 화면 연출을 맞춥니다.
+
 #include "Combat/Actors/ICAttackEffect.h"
 #include "Character/Base/ICCharacterBase.h"
 #include "Components/CapsuleComponent.h"

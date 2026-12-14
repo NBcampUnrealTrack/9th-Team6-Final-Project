@@ -1,3 +1,6 @@
+// 주민의 생산 활동과 보관함에 물품이 생기는 기록을 관리합니다.
+// 시간과 생산 규칙에 따라 NPC 저장 상태에 반영합니다.
+
 #include "NPC/World/ICNPCStorageProductionSubsystem.h"
 
 #include "Data/Definitions/ICDefinitionSubsystem.h"

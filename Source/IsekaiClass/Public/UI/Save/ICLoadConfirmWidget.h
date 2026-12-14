@@ -1,3 +1,6 @@
+// 플레이 중 저장을 불러오기 전에 보여 주는 확인 창입니다.
+// 확인과 취소 입력을 받아 다음 화면이나 불러오기 요청으로 연결합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"

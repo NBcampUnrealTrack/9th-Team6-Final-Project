@@ -1,3 +1,6 @@
+// 에디터에서 플레이를 시험한 뒤 창 관련 설정을 복원하는 보조 코드입니다.
+// 임시로 적용한 창 상태가 다른 작업에 이어지지 않도록 정리합니다.
+
 #pragma once
 #include "Misc/AutomationTest.h"
 #include "Settings/LevelEditorPlaySettings.h"

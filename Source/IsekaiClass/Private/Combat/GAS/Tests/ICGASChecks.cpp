@@ -1,3 +1,6 @@
+// Unreal 전투 시스템의 스탯·스킬·행동이 함께 작동하는지 검사합니다.
+// 실제 전투 컴포넌트와 입력을 준비한 뒤 상태 전이와 계산 결과를 비교합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"
@@ -30,7 +33,7 @@
 #include "Combat/Actors/ICAttackEffect.h"
 #include "NiagaraComponent.h"
 #include "Camera/CameraComponent.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/BoxComponent.h"

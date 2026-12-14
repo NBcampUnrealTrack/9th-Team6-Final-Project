@@ -1,3 +1,6 @@
+// 개발·검증용 콘솔 치트의 요청을 처리합니다.
+// 돈, 이름이나 ID, 아이템 등 입력을 읽어 캐릭터와 월드 상태가 검사 가능한 형태로 바뀌게 합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/CheatManager.h"

@@ -1,3 +1,6 @@
+// 공격과 스킬에서 사용하는 시각 효과를 찾아 재생합니다.
+// 연출 데이터가 지정한 위치·방향과 캐릭터 실제 위치를 연결합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Data/Rows/Combat/ICCombatTypes.h"

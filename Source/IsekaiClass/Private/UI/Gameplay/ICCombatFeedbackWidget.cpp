@@ -1,3 +1,6 @@
+// 피해, 회복, 상태와 전투 대상 등 전투 중 화면 피드백을 표시합니다.
+// 전투 시스템에서 받은 결과를 화면의 숫자·표식·알림으로 바꿉니다.
+
 #include "UI/Gameplay/ICCombatFeedbackWidget.h"
 #include "Enemy/Character/ICEnemyBase.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
@@ -15,7 +18,7 @@
 #include "Engine/GameInstance.h"
 #include "Data/Text/ICTextLibrary.h"
 #include "Internationalization/StringTable.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Character/Base/ICCharacterBase.h"
 #include "UI/Framework/ICFrontendLayout.h"

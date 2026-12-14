@@ -1,3 +1,6 @@
+// 캐릭터의 능력치와 상태를 메뉴에서 보여 주는 위젯입니다.
+// 게임 상태에서 실제 스탯을 읽어 표시를 갱신합니다.
+
 #include "UI/Gameplay/ICCharacterStatusWidget.h"
 #include "UI/Framework/ICWidgetTemplates.h"
 #include "UI/Framework/ICFrontendLayout.h"
@@ -169,19 +172,32 @@ void UICCharacterStatusWidget::UpdateSkillCooldown(bool bHasSkill, float Progres
 
     if (auto* Image = Cast<UImage>(GetWidgetFromName(TEXT("IMG_Portrait"))))
     {
-        Image->SetRenderOpacity(Brightness);
+        if (Image->GetRenderOpacity() != Brightness) Image->SetRenderOpacity(Brightness);
     }
     if (auto* Remaining = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_SkillCooldown"))))
     {
-        FNumberFormattingOptions Digits;
-        Digits.SetMinimumFractionalDigits(1).SetMaximumFractionalDigits(1).SetRoundingMode(ERoundingMode::ToPositiveInfinity);
-        Remaining->SetText(FText::AsNumber(SafeRemaining, &Digits));
-        Remaining->SetVisibility(bCoolingDown&&!bDowned ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+        const int64 DisplayTenths = FMath::CeilToInt64(SafeRemaining * 10.);
+        if (LastCooldownText.Get() != Remaining || LastCooldownTenths != DisplayTenths)
+        {
+            // 0.1초 단위로 표시되는 값이 같은 동안에는 텍스트를 다시 만들지 않습니다.
+            FNumberFormattingOptions Digits;
+            Digits.SetMinimumFractionalDigits(1).SetMaximumFractionalDigits(1).SetRoundingMode(ERoundingMode::ToPositiveInfinity);
+            Remaining->SetText(FText::AsNumber(SafeRemaining, &Digits));
+            LastCooldownText = Remaining;
+            LastCooldownTenths = DisplayTenths;
+        }
+        const auto CooldownVisibility = bCoolingDown&&!bDowned ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden;
+        if (Remaining->GetVisibility() != CooldownVisibility) Remaining->SetVisibility(CooldownVisibility);
     }
     if (auto* Key = Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_SkillKey"))))
     {
-        Key->SetText(ICInputPresentation::CommandLabel(Cast<AICPlayerController>(GetOwningPlayer()),EICInputCommand::Skill));
-        Key->SetVisibility(bHasSkill&&(CharacterID.IsNone()||CharacterID==UICWorldStateSubsystem::PlayerId()) ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+        const auto KeyVisibility = bHasSkill&&(CharacterID.IsNone()||CharacterID==UICWorldStateSubsystem::PlayerId()) ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed;
+        if (KeyVisibility != ESlateVisibility::Collapsed)
+        {
+            const FText KeyLabel = ICInputPresentation::CommandLabel(Cast<AICPlayerController>(GetOwningPlayer()),EICInputCommand::Skill);
+            if (!Key->GetText().EqualTo(KeyLabel)) Key->SetText(KeyLabel);
+        }
+        if (Key->GetVisibility() != KeyVisibility) Key->SetVisibility(KeyVisibility);
     }
 }
 
@@ -249,26 +265,24 @@ void UICCharacterStatusWidget::PresentStatusEffects(const FICCharacterState& Sta
     auto* Prototype=Cast<UImage>(GetWidgetFromName(TEXT("StatusEffectPrototype")));
     if(!Row||!Prototype)return;
     Row->SetFlowDirectionPreference(EFlowDirectionPreference::LeftToRight);
-    struct FBadge { FName ID; FText Name; UTexture2D* Icon=nullptr; bool Harmful=false; int32 Stacks=1; double Remaining=-1; };
+    struct FBadge { FName ID; UTexture2D* Icon=nullptr; bool Harmful=false; int32 Stacks=1; };
     TArray<FBadge> Badges;
-    auto Name=[](const FICDefinitionRow& Rule){return Rule.NameKey.IsEmpty()?FText::FromName(Rule.ID):ICLocalization::Localize(FText::FromStringTable(TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Definitions.ST_IC_Definitions"),Rule.NameKey));};
     FICDefinitionResult Lookup;
     if(World ? !bDowned : !State.IsDowned())
     {
         // Exhaustion follows SP on load and on recovery, so it never needs a saved timer.
         if (World && State.Kind == EICCharacterKind::Player && State.SP <= 0.f)
-            Badges.Add({ICTags::Exhausted.GetTag().GetTagName(), ICText::Get(TEXT("StatusExhaustion")),
-                        ExhaustionIcon.LoadSynchronous(), true});
+            Badges.Add({ICTags::Exhausted.GetTag().GetTagName(), ExhaustionIcon.LoadSynchronous(), true});
         for(const auto& Effect:State.Combat.Effects)
             if(Effect.bInfinite||Effect.ExpiresAtPlaySecond>Now)
                 if(const auto* Rule=Definitions.Find<FICStatusEffectRow>(Effect.EffectID,Lookup))
-                    Badges.Add({FName(*Effect.InstanceID.ToString()),Name(*Rule),ResolveStatusSymbol(*Rule,Definitions),Effect.bHarmful,Effect.Stacks,Effect.bInfinite?-1.:Effect.ExpiresAtPlaySecond-Now});
+                    Badges.Add({FName(*Effect.InstanceID.ToString()),ResolveStatusSymbol(*Rule,Definitions),Effect.bHarmful,Effect.Stacks});
         if (World)
         {
             for(const auto* Rule:ICPartyStatus::ActiveSynergies(*World,&Definitions))
-                Badges.Add({Rule->ID,Name(*Rule)});
+                Badges.Add({Rule->ID});
             if(const auto* Pet=World->Codex.CharacterPets.Find(State.CharacterId);Pet&&(World->Codex.Individuals.Contains(*Pet)))
-                Badges.Add({FName(*FString::Printf(TEXT("PetBuff_%d"),*Pet)),NSLOCTEXT("ICStatus","PetBuff","펫 버프")});
+                Badges.Add({FName(*FString::Printf(TEXT("PetBuff_%d"),*Pet))});
         }
     }
     // A compact HUD card cannot grow forever. Show dangerous effects first,
@@ -334,12 +348,10 @@ void UICCharacterStatusWidget::PresentStatusEffects(const FICCharacterState& Sta
         }
         Frame->SetBrushColor(Badge.Harmful ? DebuffFrameTint : BuffFrameTint);
         CastChecked<UTextBlock>(Cell->GetWidgetFromName(TEXT("TXT_Count")))->SetText(Badge.Stacks>1?FText::AsNumber(Badge.Stacks):FText::GetEmpty());
-        Cell->SetToolTipText(Badge.Remaining>=0?FText::Format(NSLOCTEXT("ICStatus","EffectTime","{0} · {1}초"),Badge.Name,FText::AsNumber(FMath::CeilToInt(Badge.Remaining))):Badge.Name);
     }
     if(Overflow&&OverflowText&&HiddenCount>0)
     {
         OverflowText->SetText(FText::Format(NSLOCTEXT("ICStatus","MoreEffects","+{0}"),FText::AsNumber(HiddenCount)));
-        Overflow->SetToolTipText(FText::Format(NSLOCTEXT("ICStatus","HiddenEffects","숨겨진 상태 효과 {0}개"),FText::AsNumber(HiddenCount)));
         Overflow->SetVisibility(ESlateVisibility::HitTestInvisible);
         AddBadge(Overflow);
     }

@@ -1,3 +1,6 @@
+// 퀘스트 메뉴의 목록과 상세 내용이 실제 진행과 맞는지 확인합니다.
+// 진행 중·완료 상태를 준비해 실제 표시와 선택을 검증합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "UI/Quest/ICQuestMenuWidget.h"
@@ -148,7 +151,7 @@ bool FICQuestMenuCheck::RunTest(const FString&)
                 auto* GoldRow=CastChecked<UHorizontalBox>(CastChecked<UBorder>(RewardEntries->GetChildAt(0))->GetContent());
                 auto* GoldIcon=Cast<UImage>(CastChecked<USizeBox>(GoldRow->GetChildAt(0))->GetContent());
                 TestTrue(TEXT("Gold uses an actual coin icon"),GoldIcon&&GoldIcon->GetBrush().GetResourceObject());
-                TestTrue(TEXT("Item card exposes a hover tooltip"),!RewardEntries->GetChildAt(1)->GetToolTipText().IsEmpty());
+                TestTrue(TEXT("Item card has no tooltip"),RewardEntries->GetChildAt(1)->GetToolTipText().IsEmpty());
                 Detail->Present(Talk);
                 TestEqual(TEXT("Refresh replaces cards without duplicates"),RewardEntries->GetChildrenCount(),4);
                 TestEqual(TEXT("Preview does not grant gold"),State->ExportState().Gold,GoldBeforePreview);

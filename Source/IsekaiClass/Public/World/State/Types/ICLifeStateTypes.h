@@ -1,3 +1,6 @@
+// 생산 작업이나 작물처럼 지속적으로 보관할 생활 상태를 정의합니다.
+// 맵에서 대상이 잠시 사라져도 시간과 작업 결과를 이어갈 수 있게 합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Data/Rows/Life/ICProductionTypes.h"

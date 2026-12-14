@@ -1,3 +1,6 @@
+// 뽑기에서 비용 차감과 보상 지급이 올바르게 처리되는지 검사합니다.
+// 테스트용 정의와 가방을 준비해 정상 처리와 진행할 수 없는 조건을 비교합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

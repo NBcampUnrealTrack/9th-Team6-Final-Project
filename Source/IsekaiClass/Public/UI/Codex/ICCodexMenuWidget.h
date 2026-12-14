@@ -1,3 +1,6 @@
+// 게임 도감을 탭과 항목 목록으로 보여 줍니다.
+// 도감 기록과 정의를 읽어 아이콘·이름·세부 설명을 화면에 연결합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"

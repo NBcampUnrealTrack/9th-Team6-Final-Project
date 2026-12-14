@@ -1,3 +1,6 @@
+// 전투 HUD에 필요한 위젯 배치와 표시 영역을 구성합니다.
+// 전투 정보가 화면에서 서로 겹치지 않도록 공통 배치값을 정합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 class UWidgetTree;

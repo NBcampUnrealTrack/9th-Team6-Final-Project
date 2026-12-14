@@ -1,3 +1,6 @@
+// 왕도에 배치한 문 오브젝트와 열고 닫는 상호작용을 구현합니다.
+// 플레이어가 가까이 왔을 때 문 상태와 이동·충돌에 필요한 부분을 함께 관리합니다.
+
 #include "World/Structures/ICRoyalCityDoor.h"
 
 #include "Components/BoxComponent.h"

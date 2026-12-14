@@ -1,3 +1,6 @@
+// NPC 대사와 선택지를 화면에 표시합니다.
+// 선택을 대화 시스템에 전달하고 다음 문장이나 다른 상호작용 화면으로 연결합니다.
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -65,6 +68,10 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category="IC|Dialogue")
     TSubclassOf<UICDialogueEntryWidget> EntryWidgetClass;
+
+    /** 상점, 동료, 주택 등 긴 서비스 메뉴용 버튼. 디자이너에서 EntryLabelScale을 편집한다. */
+    UPROPERTY(EditDefaultsOnly, Category="IC|Dialogue")
+    TSoftClassPtr<UICDialogueEntryWidget> ServiceEntryWidgetClass;
 
     UPROPERTY(EditDefaultsOnly, Category="IC|Dialogue|Text")
     TObjectPtr<UStringTable> NPCStringTable;

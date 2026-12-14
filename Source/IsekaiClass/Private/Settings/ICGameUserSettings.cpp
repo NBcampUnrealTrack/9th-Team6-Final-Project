@@ -1,6 +1,9 @@
-#include "Settings/ICGameUserSettings.h"
+// 사용자가 선택한 영상·조작 등 사용자 설정을 가져와 적용합니다.
+// 엔진 기본값과 저장된 사용자 옵션이 실제 실행에 반영되는 통로입니다.
+
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Data/Text/ICLocalization.h"
-#include "Settings/ICDisplaySettings.h"
+#include "World/Warp/Settings/ICDisplaySettings.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Camera/CameraComponent.h"

@@ -1,3 +1,6 @@
+// 플레이어와 NPC가 공통으로 사용하는 캐릭터 기반입니다.
+// 전투 상태를 복원하고, 장비 슬롯의 무기를 손 위치에 붙이며, 수면·생활 행동 중 보이는 외형을 관리합니다.
+
 #include "Character/Base/ICCharacterBase.h"
 #include "Character/Animation/ICCharacterAnimInstance.h"
 #include "Character/Animation/ICFacialAnimationComponent.h"
@@ -13,6 +16,7 @@
 #include "Combat/Actors/ICWeaponActor.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Inventory/Components/ICInventoryComponent.h"
+#include "Player/Character/ICPlayerCharacter.h"
 #include "Character/Animation/ICHandGrip.h"
 #include "Animation/AnimMontage.h"
 #include "Combat/Party/ICPartyStatus.h"
@@ -59,6 +63,8 @@ void AICCharacterBase::RefreshFacialAnimation()
     }
     FacialAnimation->InitializeFace(GetMesh());
 }
+// 장비 목록의 첫 번째 무기와 이미 화면에 붙어 있는 무기를 비교합니다.
+// 무기가 달라진 경우에만 이전 모델을 치우고 새 모델을 만들며, 플레이어와 NPC가 쓰는 손 기준점을 선택합니다.
 void AICCharacterBase::RefreshWeaponAppearance()
 {
     if (!AbilitySystem || !GetGameInstance() || !GetMesh()->GetSkeletalMeshAsset()) return;
@@ -91,8 +97,11 @@ void AICCharacterBase::RefreshWeaponAppearance()
         EquippedWeaponActor = GetWorld()->SpawnActor<AICWeaponActor>(Type, GetActorTransform(), Params);
         if (!EquippedWeaponActor) return;
         FName Socket=Gear->AttachSocket;
-        const bool bPlayer=State.Kind==EICCharacterKind::Player;
-        const FName Reviewed=ICHandGrip::Socket(Gear->WeaponFamily);
+        const bool bPlayer=IsA<AICPlayerCharacter>();
+        // The legacy staff and wand sockets carry offsets for specific old models.
+        // Current weapons locate each handle in its mesh transform and share the calibrated right palm.
+        const bool bSharesRightPalm=bPlayer && (Gear->WeaponFamily==EICWeaponFamily::Staff || Gear->WeaponFamily==EICWeaponFamily::Wand);
+        const FName Reviewed=ICHandGrip::Socket(bSharesRightPalm ? EICWeaponFamily::Sword : Gear->WeaponFamily);
         const bool bReviewedGrip=(bPlayer||Gear->WeaponFamily==EICWeaponFamily::Sword)
             &&(Socket==TEXT("weapon_r")||Socket==TEXT("weapon_l"))&&!Reviewed.IsNone()&&GetMesh()->DoesSocketExist(Reviewed);
         if (bReviewedGrip) Socket=Reviewed;
@@ -137,6 +146,8 @@ void AICCharacterBase::BeginPlay()
     IC_TRACE_FUNCTION(); Super::BeginPlay();
     if (AbilitySystem) AbilitySystem->InitializeForCharacter(this, bUsePrimaryStats, bUsePlayerSP);
 }
+// 캐릭터 ID로 기존 상태를 찾아 전투와 장비를 준비하는 단계입니다.
+// 플레이어와 NPC는 저장 시스템에 등록되는 방식이 다르므로 각각의 상태 복원 경로를 사용합니다.
 bool AICCharacterBase::InitializeState(FName ID)
 {
     IC_TRACE_FUNCTION(); auto* State = WorldState();
@@ -189,7 +200,7 @@ void AICCharacterBase::StoredCharacterChanged(FName ID)
 void AICCharacterBase::PartyBuffsChanged()
 {
     if(!WorldState()||!AbilitySystem)return;
-    const uint32 Key=ICPartyStatus::CompositionKey(WorldState()->ExportState());
+    const uint32 Key=ICPartyStatus::CompositionKey(WorldState()->GetStateView());
     if(Key!=LastPartyBuffKey){LastPartyBuffKey=Key;AbilitySystem->RebuildDerivedStats();}
 }
 void AICCharacterBase::HandleZeroHP()
@@ -210,6 +221,8 @@ void AICCharacterBase::EndPlay(const EEndPlayReason::Type Reason)
     if (AbilitySystem) AbilitySystem->Shutdown();
     Super::EndPlay(Reason);
 }
+// 맵을 바꾸거나 저장을 다시 읽기 전에 이 캐릭터의 연결을 정리합니다.
+// 예전 캐릭터가 늦게 자신의 상태를 저장해 새로 불러온 상태를 덮는 일도 막습니다.
 void AICCharacterBase::ReleaseForLoad()
 {
     IC_TRACE_FUNCTION();bSuppressPersistence=true;

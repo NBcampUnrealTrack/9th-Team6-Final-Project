@@ -1,8 +1,11 @@
+// 이름 입력 가상 키보드와 글자 조합이 제대로 작동하는지 검사합니다.
+// 패드 이동과 입력, 삭제, 이름 확정 같은 흐름을 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "UI/CharacterCreate/ICNameComposer.h"
 #include "UI/Framework/ICPrologueWidget.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICNameKeyboardChecks,"IC.Frontend.NameKeyboard",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICNameKeyboardChecks::RunTest(const FString& Parameters)

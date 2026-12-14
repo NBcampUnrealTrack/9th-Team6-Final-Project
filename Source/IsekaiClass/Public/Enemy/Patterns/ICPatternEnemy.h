@@ -1,3 +1,6 @@
+// 행동 패턴을 가진 적이 공격을 선택하고 실행하도록 합니다.
+// 개별 패턴의 데이터와 실제 공격 진행 상태를 적 캐릭터에 연결합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Enemy/Character/ICEnemyBase.h"

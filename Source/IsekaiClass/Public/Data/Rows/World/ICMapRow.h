@@ -1,3 +1,6 @@
+// 지도에 들어갈 내용과 데이터 연결을 정하는 행을 정의합니다.
+// 지역과 지도 ID로 관련 표를 찾는 데 사용됩니다.
+
 #pragma once
 
 #include "CoreMinimal.h"

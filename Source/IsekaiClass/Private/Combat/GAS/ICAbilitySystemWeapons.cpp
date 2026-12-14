@@ -1,9 +1,13 @@
+// 장착한 무기를 찾고 그 무기로 사용할 스킬과 전투 설정을 결정합니다.
+// 플레이어의 가방 장비와 NPC의 캐릭터 상태에서 각각 장착 정보를 조회합니다.
+
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Combat/VFX/ICCombatAssetCache.h"
 #include "GameFramework/Actor.h"
 
 EICWeaponFamily UICAbilitySystemComponent::GetEquippedWeaponFamily() const
@@ -40,7 +44,7 @@ FName UICAbilitySystemComponent::GetCurrentWeaponSkill() const
         return Runtime.UnlockedSkillIDs.Contains(*Equipped) && GetSkillWeaponFamily(*Equipped) == Family ? *Equipped : NAME_None;
     if(const auto* WorldState=GetWorld()&&GetWorld()->GetGameInstance()?GetWorld()->GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>():nullptr)
     {
-        const FName Initial=WorldState->ExportState().FirstSkill;
+        const FName Initial=WorldState->GetStateView().FirstSkill;
         if(!Initial.IsNone()&&Runtime.UnlockedSkillIDs.Contains(Initial)&&GetSkillWeaponFamily(Initial)==Family)return Initial;
     }
     TArray<FName> Skills = Runtime.UnlockedSkillIDs.Array();
@@ -54,6 +58,10 @@ bool UICAbilitySystemComponent::EquipWeaponSkill(EICWeaponFamily Family, FName S
     if (Runtime.Kind != EICCharacterKind::Player || Family == EICWeaponFamily::None || Family > EICWeaponFamily::Wand) return false;
     if (!SkillID.IsNone() && (!Runtime.UnlockedSkillIDs.Contains(SkillID) || GetSkillWeaponFamily(SkillID) != Family)) return false;
     Runtime.EquippedWeaponSkills.Add(Family, SkillID);
+    FICDefinitionResult Result;
+    if (!SkillID.IsNone() && Definitions())
+        if (const auto* Row = Definitions()->Find<FICSkillRow>(SkillID,Result))
+            UICCombatAssetCache::PrepareSkill(GetWorld(), *Row);
     OnStateChanged.Broadcast();
     return true;
 }

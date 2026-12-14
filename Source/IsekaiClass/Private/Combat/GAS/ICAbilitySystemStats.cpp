@@ -1,3 +1,6 @@
+// 캐릭터의 기본 스탯과 장비·효과 보너스를 실제 전투 수치로 합칩니다.
+// 원본 스탯과 계산된 값을 구분해 장비가 바뀌어도 같은 보너스를 중복 계산하지 않도록 합니다.
+
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
@@ -55,6 +58,8 @@ bool UICAbilitySystemComponent::Conditions(const FICConditionGroup& Group, const
     }
     return Result;
 }
+// 장비나 버프가 바뀌면 기본 능력치부터 최종 능력치를 다시 계산합니다.
+// 이미 계산한 값에 같은 장비 보너스를 계속 더하지 않도록 원본과 결과를 분리합니다.
 void UICAbilitySystemComponent::RebuildDerivedStats()
 {
     IC_TRACE_FUNCTION(); if (!Combat || !bReady) return;

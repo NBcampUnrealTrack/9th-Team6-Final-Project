@@ -1,3 +1,6 @@
+// 월드에 배치된 생활 오브젝트의 상호작용을 연결합니다.
+// 자원이나 낚시 지점의 ID를 읽어 해당 생활 작업을 시작하거나 조건에 맞는 안내를 반환합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Interaction/ICInteractionActor.h"
@@ -65,6 +68,9 @@ private:
     void StartTreeFall(const FVector& PlayerLocation);
     void AnimateTreeFall();
     int32 PresentedStage=INDEX_NONE;
+    TOptional<bool> PresentedResourceAvailability;
+    FName PresentedResourceID;
+    void RefreshScheduledLife();
     UFUNCTION() void GameTimeJumped(double From,double To);
     void EnsureNaturalCrop();
 protected:

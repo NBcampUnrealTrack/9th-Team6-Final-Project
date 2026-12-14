@@ -1,3 +1,6 @@
+// 정해진 화면 비율에서 게임과 UI가 올바르게 배치되는지 확인합니다.
+// 창 크기를 바꿨을 때 여백과 실제 그리는 영역을 비교합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Tests/AutomationEditorCommon.h"

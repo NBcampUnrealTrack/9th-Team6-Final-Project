@@ -1,3 +1,6 @@
+// 지역 지도와 지도 위의 오브젝트 표시를 관리합니다.
+// 월드 좌표를 지도 좌표로 바꾸어 표식이나 경로를 화면의 맞는 위치에 보여 줍니다.
+
 #pragma once
 
 #include "Blueprint/UserWidget.h"

@@ -1,3 +1,6 @@
+// 스토리 진행 단계에 따라 NPC의 등장과 대화 조건이 바뀌는지 검사합니다.
+// 같은 NPC를 서로 다른 퀘스트 상태에서 조회해 결과를 비교합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "NPC/World/ICNPCStoryGate.h"

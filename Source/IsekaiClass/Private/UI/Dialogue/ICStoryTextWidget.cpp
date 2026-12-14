@@ -1,7 +1,10 @@
+// 스크립트 순서대로 스토리 문장과 진행 안내를 보여 주는 위젯입니다.
+// 입력에 따라 다음 페이지로 넘기거나 화면을 닫는 흐름을 구성합니다.
+
 #include "UI/Dialogue/ICStoryTextWidget.h"
 #include "UI/Framework/ICText.h"
 #include "UI/Framework/ICFrontendLayout.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"

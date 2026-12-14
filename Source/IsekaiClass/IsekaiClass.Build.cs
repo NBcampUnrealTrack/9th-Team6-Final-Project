@@ -1,9 +1,13 @@
+// Unreal 빌드 도구에 게임 모듈의 의존성을 알려 줍니다.
+// 이 목록으로 게임 코드가 사용할 엔진 모듈과 편집기 전용 라이브러리를 구분합니다.
+
 using UnrealBuildTool;
 
 public class IsekaiClass : ModuleRules
 {
     public IsekaiClass(ReadOnlyTargetRules Target) : base(Target)
     {
+        PrivateDependencyModuleNames.AddRange(new string[] { "RHI", "AssetRegistry", "RenderCore" });
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
         PublicDependencyModuleNames.AddRange(new string[]
@@ -42,11 +46,9 @@ public class IsekaiClass : ModuleRules
         {
             PrivateDependencyModuleNames.Add("UnrealEd");
             PrivateDependencyModuleNames.Add("UMGEditor");
-            PrivateDependencyModuleNames.Add("AssetRegistry");
             PrivateDependencyModuleNames.Add("AnimationBlueprintLibrary");
             PrivateDependencyModuleNames.Add("NiagaraEditor");
-            PrivateDependencyModuleNames.Add("RenderCore");
-            PrivateDependencyModuleNames.Add("RHI");
+
             PrivateDependencyModuleNames.Add("VRM4U");
             PrivateDependencyModuleNames.AddRange(new string[] {"KawaiiPhysics", "KawaiiPhysicsEd", "AnimGraph", "BlueprintGraph", "KismetCompiler"});
         }

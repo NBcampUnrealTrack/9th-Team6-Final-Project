@@ -1,5 +1,8 @@
+// 보관함과 가방 양쪽의 물품을 보여 주고 이동 요청을 받습니다.
+// 선택한 아이템과 수량을 실제 가방·보관 기능에 전달합니다.
+
 #include "UI/Life/ICStorageWidget.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "UI/Gameplay/ICInventoryMenuWidget.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
@@ -317,13 +320,11 @@ void UICStorageTransferPopup::Present(const FICItemRow& Definition,int32 Owned,i
     if (auto* Details = GetWidgetFromName(TEXT("QuantityDescription")))
     {
         Details->SetVisibility(bHasEffects ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
-        Details->SetToolTipText(Description);
         if (auto* Scroll = Cast<UScrollBox>(Details)) Scroll->ScrollToStart();
     }
     if (auto* Item = GetWidgetFromName(TEXT("QuantityItemCard")))
     {
         Item->SetVisibility(ESlateVisibility::Visible);
-        Item->SetToolTipText(Description);
     }
     ICStorageLayout::Caption(this, TEXT("TXT_Quantity"), FText::AsNumber(Count));
     ICStorageLayout::Caption(this, TEXT("TXT_TransferNotice"), Notice.IsEmpty() ? FText::Format(ICStorageLayout::Text(TEXT("StorageTransferLimit")), FText::AsNumber(Maximum)) : Notice);
@@ -354,7 +355,6 @@ bool UICStorageWidget::BuildLayout(UWidgetTree* Tree)
     CloseStyle.NormalPadding = CloseStyle.PressedPadding = FMargin(0);
     CloseStyle.Normal.DrawAs = CloseStyle.Hovered.DrawAs = CloseStyle.Pressed.DrawAs = ESlateBrushDrawType::NoDrawType;
     Close->SetStyle(CloseStyle);
-    Close->SetToolTipText(ICStorageLayout::Text(TEXT("GrowthDesk_Close")));
     auto* CloseArt = Tree->ConstructWidget<UOverlay>();
     for (const auto* Name : {TEXT("T_IC_PartyMenuClosePaint"), TEXT("T_IC_PartyMenuCloseGlyph")})
         ICStorageLayout::Fill(*CloseArt, ICStorageLayout::Image(*Tree, NAME_None, ICStorageLayout::Art(TEXT("Party"), Name)));

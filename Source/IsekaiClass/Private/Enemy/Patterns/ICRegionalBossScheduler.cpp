@@ -1,3 +1,6 @@
+// 지역 보스가 등장할 조건과 시간을 관리합니다.
+// 보스 상태를 월드 시간 및 저장 데이터와 비교해 등장 예약을 판단합니다.
+
 #include "Enemy/Patterns/ICRegionalBossScheduler.h"
 
 bool FICRegionalBossScheduler::Begin(double Now, const TArray<FICRegionalBossSkillTiming>& InSkills)

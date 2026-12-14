@@ -1,3 +1,6 @@
+// 스킬 애니메이션의 지정 프레임에서 보여 줄 연출을 요청합니다.
+// 애니메이션 알림은 제작자가 타임라인에 찍어 두는 표시로, 효과가 재생되는 시점을 알려 줍니다.
+
 #pragma once
 
 #include "Animation/AnimNotifies/AnimNotify.h"
@@ -44,4 +47,6 @@ public:
 #endif
     virtual void Notify(USkeletalMeshComponent* Mesh, UAnimSequenceBase* Animation,
         const FAnimNotifyEventReference& EventReference) override;
+private:
+    void PlayLoadedBeat(USkeletalMeshComponent* Mesh, bool bPreview);
 };

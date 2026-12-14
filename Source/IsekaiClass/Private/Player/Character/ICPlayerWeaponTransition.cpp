@@ -1,3 +1,6 @@
+// 무기를 꺼내거나 교체할 때 표시와 장착 상태의 전환을 관리합니다.
+// 애니메이션 도중 교체 요청이 중단되더라도 다음 입력과 실제 장비가 서로 어긋나지 않게 처리합니다.
+
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Character/Animation/ICCharacterAnimationProfile.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"

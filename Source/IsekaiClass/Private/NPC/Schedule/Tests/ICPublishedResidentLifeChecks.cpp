@@ -1,3 +1,6 @@
+// 현행 맵에서 주민들이 실제 일정대로 생활하는지 확인합니다.
+// 정해진 시간 동안 주민의 이동과 행동을 기록해 정의만 있는 상태와 구분합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"

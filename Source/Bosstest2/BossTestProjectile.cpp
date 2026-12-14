@@ -1,3 +1,6 @@
+// 보스 시험 전투에서 발사하는 투사체를 구현합니다.
+// 발사된 물체가 이동하고 충돌했을 때 효과를 처리하는 경로입니다.
+
 #include "BossTestProjectile.h"
 
 #include "Components/SphereComponent.h"

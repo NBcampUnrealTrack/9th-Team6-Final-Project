@@ -1,3 +1,6 @@
+// 프로젝트의 세부 설정 항목이 화면과 실제 설정에 연결되는지 검사합니다.
+// 고른 값이 적용되고 필요하면 저장되는 경로를 검증합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Components/CheckBox.h"
@@ -6,7 +9,7 @@
 #include "Components/EditableTextBox.h"
 #include "Components/TextBlock.h"
 #include "Components/ScrollBox.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "UI/Settings/ICSettingsWidget.h"
 #include "UI/Settings/ICSettingsLayout.h"
 #include "Core/Controller/ICPlayerController.h"

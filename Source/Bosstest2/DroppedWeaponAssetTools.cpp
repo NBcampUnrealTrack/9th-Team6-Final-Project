@@ -1,3 +1,6 @@
+// 월드에 떨어지는 무기 모델을 에디터에서 준비합니다.
+// 무기가 캐릭터 손에 붙었을 때와 바닥에 떨어졌을 때 사용할 표현을 다룹니다.
+
 #include "AnimationPolishTools.h"
 #if WITH_EDITOR
 #include "FinalBossPhaseSet.h"

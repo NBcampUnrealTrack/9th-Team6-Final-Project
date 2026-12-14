@@ -1,3 +1,6 @@
+// 지역이나 장면에 맞는 배경음악을 골라 재생합니다.
+// 재생 중인 곡과 새로 요청된 곡을 비교해 전환하고, 이동이나 화면 전환 때 음량 변화를 관리합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"

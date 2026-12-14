@@ -1,3 +1,6 @@
+// 월드에 등록된 생활 오브젝트를 관리하고 사용할 대상을 찾습니다.
+// 같은 오브젝트를 여러 NPC가 동시에 예약하지 않도록 사용 상태를 추적합니다.
+
 #include "NPC/LifeObject/ICLifeObjectSubsystem.h"
 
 #include "NPC/LifeObject/ICLifeObjectActor.h"

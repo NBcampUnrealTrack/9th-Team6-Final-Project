@@ -1,3 +1,6 @@
+// 시간을 바꿨을 때 NPC가 올바른 일정을 선택하는지 검사합니다.
+// 일과 변경 시각과 목적지 연결에 문제가 없는지 확인합니다.
+
 #include "Misc/AutomationTest.h"
 #include "NPC/Schedule/ICNPCScheduleLibrary.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"

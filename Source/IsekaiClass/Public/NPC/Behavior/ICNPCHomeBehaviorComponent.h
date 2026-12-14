@@ -1,3 +1,6 @@
+// NPC의 귀가와 집 안에서 하는 행동을 관리합니다.
+// 시간대와 집의 설정을 읽어 사용할 위치나 오브젝트를 찾아갑니다.
+
 #pragma once
 
 #include "CoreMinimal.h"

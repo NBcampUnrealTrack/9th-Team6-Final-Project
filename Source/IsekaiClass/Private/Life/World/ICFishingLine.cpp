@@ -1,3 +1,6 @@
+// 낚싯줄과 찌가 시전되어 물에 닿고 회수되는 움직임을 담당합니다.
+// 낚싯대 끝과 착수 지점을 연결하고 감아들이는 애니메이션에 맞게 표시합니다.
+
 #include "Life/World/ICFishingLine.h"
 #include "Combat/Actors/ICWeaponActor.h"
 #include "Life/World/ICLifeActor.h"

@@ -1,3 +1,6 @@
+// 가방 아이템, 장비 슬롯과 선택한 아이템의 설명을 표시합니다.
+// 이동·사용·착용 요청은 가방 시스템에 넘겨 화면과 실제 아이템 기록을 맞춥니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
@@ -24,8 +27,11 @@ public:
     UPROPERTY(BlueprintReadOnly) int32 CellIndex=0;
     UPROPERTY(BlueprintAssignable) FICInventoryCellPicked OnPicked;
     void Present(int32 Index,FText Name,UTexture2D* Icon,int32 Count,bool bSelected,int32 SeedGrade=INDEX_NONE);
-    void UseBagStyle(int32 Width,int32 Height,bool bShowName,bool bOverlayLongNames=false);
+    void UseBagStyle(int32 Width,int32 Height,bool bShowName);
     static bool BuildLayout(UWidgetTree* Tree);
+#if WITH_EDITOR
+    static bool BuildBagLayout(UWidgetTree& Tree);
+#endif
 protected:
     virtual void NativeOnInitialized() override;
 private:

@@ -1,3 +1,6 @@
+// 플레이어와 NPC의 상태를 뼈대 자세에 반영합니다.
+// 이동과 공격·생활 애니메이션을 섞고, 들고 있는 무기에 맞춰 손가락을 쥐는 정도를 조절합니다.
+
 #include "Character/Animation/ICCharacterAnimInstance.h"
 #include "NPC/Schedule/ICNPCScheduleLibrary.h"
 #include "Character/Animation/ICCharacterAnimationProfile.h"
@@ -51,7 +54,7 @@ struct FICCharacterAnimProxy : FAnimInstanceProxy
     TWeakObjectPtr<UAnimMontage> LastWeaponMontage;
     bool bUpperBodyWeapon=false;
     TWeakObjectPtr<USkeletalMesh> GripMesh;
-    float RightGrip=0,LeftGrip=0,GripClosure=1;
+    float RightGrip=0,LeftGrip=0;
     int32 SpineIndex=INDEX_NONE;
     FVector ReelBendAxis=FVector::RightVector;
     float ReelBendRadians=0.f;
@@ -108,28 +111,30 @@ struct FICCharacterAnimProxy : FAnimInstanceProxy
         {
             const float Weight=Finger.Left?LeftGrip:RightGrip;if(Weight<UE_SMALL_NUMBER)continue;
             const auto Index=Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Finger.MeshIndex));if(Index==INDEX_NONE)continue;
-            const FQuat Target=FQuat::Slerp(Finger.Reference,Finger.Closed,GripClosure);
-            auto& Transform=Output.Pose[Index];Transform.SetRotation(FQuat::Slerp(Transform.GetRotation(),Target,Weight).GetNormalized());
+            auto& Transform=Output.Pose[Index];Transform.SetRotation(FQuat::Slerp(Transform.GetRotation(),Finger.Closed,Weight).GetNormalized());
         }
         return true;
     }
+    // 애니메이션을 계산하기 전에 몸의 상태, 장착한 무기, 생활 작업을 한 번 읽습니다.
+    // 이 정보로 이동 자세와 어느 손을 쥘지 정해 화면에 보이는 포즈와 실제 상태를 맞춥니다.
     virtual void PreUpdate(UAnimInstance* Instance, float DeltaSeconds) override
     {
         FAnimInstanceProxy::PreUpdate(Instance, DeltaSeconds);
         const auto* IC = CastChecked<UICCharacterAnimInstance>(Instance);
         auto* Character=Cast<AICCharacterBase>(IC->TryGetPawnOwner());
         auto* Player=Cast<AICPlayerCharacter>(Character);
-        const FName SwordGrip=ICHandGrip::Socket(EICWeaponFamily::Sword);
-        const bool bNPCGrip=Character&&!Player&&Character->GetMesh()->DoesSocketExist(SwordGrip);
-        const auto* HeldWeapon=bNPCGrip?Character->EquippedWeaponActor.Get():nullptr;
-        const bool bNPCGripping=HeldWeapon&&!HeldWeapon->IsHidden()&&HeldWeapon->GetAttachParentSocketName()==SwordGrip;
-        auto* Mesh=Player||bNPCGrip?Character->GetMesh()->GetSkeletalMeshAsset():nullptr;
+        const auto* HeldWeapon=Character&&!Player?Character->EquippedWeaponActor.Get():nullptr;
+        const FName NPCGrip=HeldWeapon&&!HeldWeapon->IsHidden()?HeldWeapon->GetAttachParentSocketName():NAME_None;
+        const bool NPCLeft=NPCGrip==TEXT("weapon_l")||NPCGrip==ICHandGrip::Socket(EICWeaponFamily::Bow);
+        const bool NPCRight=NPCGrip==TEXT("weapon_r")||NPCGrip==ICHandGrip::Socket(EICWeaponFamily::Sword)
+            ||NPCGrip==ICHandGrip::Socket(EICWeaponFamily::Staff)||NPCGrip==ICHandGrip::Socket(EICWeaponFamily::Wand);
+        auto* Mesh=Player||HeldWeapon?Character->GetMesh()->GetSkeletalMeshAsset():nullptr;
         if(GripMesh.Get()!=Mesh)
         {
             GripMesh=Mesh;GripFingers=Mesh?ICHandGrip::Fingers(Mesh->GetRefSkeleton()):TArray<ICHandGrip::FFinger>();
             LocomotionLowerBody.Reset();LastWeaponMontage.Reset();
             SpineIndex=INDEX_NONE;
-            if(Mesh)
+            if(Mesh&&Player)
             {
                 const auto& Ref=Mesh->GetRefSkeleton();
                 int32 Spine=Ref.FindBoneIndex(TEXT("J_Bip_C_Spine"));
@@ -165,11 +170,9 @@ struct FICCharacterAnimProxy : FAnimInstanceProxy
         }
         const bool WorkRight=Working&&Player->LifeActions->HasWorkHandGrip(false);
         const bool WorkLeft=Working&&Player->LifeActions->HasWorkHandGrip(true);
-        const auto Family=Player&&Player->Inventory&&!Working?Player->Inventory->GetEquippedWeaponFamily():
-            bNPCGripping?EICWeaponFamily::Sword:EICWeaponFamily::None;
-        RightGrip=FMath::FInterpTo(RightGrip,WorkRight||(Family!=EICWeaponFamily::None&&Family!=EICWeaponFamily::Bow)?1.f:0.f,DeltaSeconds,14.f);
-        LeftGrip=FMath::FInterpTo(LeftGrip,WorkLeft||Family==EICWeaponFamily::Bow?1.f:0.f,DeltaSeconds,14.f);
-        GripClosure=(WorkRight||Family==EICWeaponFamily::Sword||Family==EICWeaponFamily::Bow)?1.f:.9f;
+        const auto Family=Player&&Player->Inventory&&!Working?Player->Inventory->GetEquippedWeaponFamily():EICWeaponFamily::None;
+        RightGrip=FMath::FInterpTo(RightGrip,WorkRight||NPCRight||(Family!=EICWeaponFamily::None&&Family!=EICWeaponFamily::Bow)?1.f:0.f,DeltaSeconds,14.f);
+        LeftGrip=FMath::FInterpTo(LeftGrip,WorkLeft||NPCLeft||Family==EICWeaponFamily::Bow?1.f:0.f,DeltaSeconds,14.f);
         Ground.SetBlendSpace(IC->Locomotion); Ground.SetPosition(FVector(IC->Speed,0,0));
         CombatGround.SetBlendSpace(IC->CombatLocomotion?IC->CombatLocomotion:IC->Locomotion);
         CombatGround.SetPosition(IC->LocalMoveVelocity);

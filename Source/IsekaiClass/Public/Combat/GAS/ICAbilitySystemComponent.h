@@ -1,3 +1,6 @@
+// 캐릭터별 전투 기능을 묶는 중심 컴포넌트입니다.
+// 스탯·장비·스킬·실행 중인 행동을 다른 전투 코드가 조회하고 바꿀 수 있는 창구입니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "AbilitySystemComponent.h"

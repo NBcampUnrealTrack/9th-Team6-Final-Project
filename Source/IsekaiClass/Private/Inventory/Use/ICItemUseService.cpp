@@ -1,3 +1,6 @@
+// 플레이어가 소모품이나 다른 사용 아이템을 쓸 때 실제 효과를 처리합니다.
+// 유효한 대상과 사용 조건을 먼저 확인한 뒤 소비와 효과를 연결합니다.
+
 #include "Inventory/Use/ICItemUseService.h"
 #include "UI/Framework/ICText.h"
 #include "Combat/GAS/Simulation/ICCombatSimulation.h"

@@ -1,3 +1,6 @@
+// 현재 플레이 중인 게임의 공통 상태를 캐릭터와 화면에 제공합니다.
+// 플레이어 한 명의 장비 대신 게임 전체에서 필요한 상태를 다룹니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"

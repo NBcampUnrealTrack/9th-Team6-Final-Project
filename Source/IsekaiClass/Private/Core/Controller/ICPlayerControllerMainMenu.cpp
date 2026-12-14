@@ -1,3 +1,6 @@
+// 타이틀 메뉴의 선택을 게임 시작·이어하기·설정 경로로 연결합니다.
+// 플레이 중인 화면과 구분하여 타이틀에서 필요한 요청을 처리합니다.
+
 #include "Core/Controller/ICPlayerController.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "Engine/LocalPlayer.h"

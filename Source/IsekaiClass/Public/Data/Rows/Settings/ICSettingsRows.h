@@ -1,4 +1,7 @@
-﻿#pragma once
+﻿// 게임을 새로 시작할 때와 캐릭터 생성에 필요한 설정 행을 정의합니다.
+// 화면에서 받은 선택이 시작 스탯·아이템·스킬 등으로 이어지는 기준입니다.
+
+#pragma once
 #include "Data/Rows/Common/ICDefinitionTypes.h"
 #include "ICSettingsRows.generated.h"
 

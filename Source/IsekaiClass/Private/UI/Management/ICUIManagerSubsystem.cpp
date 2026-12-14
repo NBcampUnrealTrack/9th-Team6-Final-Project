@@ -1,3 +1,6 @@
+// 게임에서 어떤 UI가 활성화되어 있는지 관리합니다.
+// 메뉴, 대화, HUD의 열기와 닫기를 조정하며 화면에 맞는 입력 모드를 설정합니다.
+
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "Blueprint/UserWidget.h"
 #include "GameFramework/PlayerController.h"
@@ -25,7 +28,7 @@
 #include "Components/PanelWidget.h"
 #include "Components/WidgetSwitcher.h"
 #include "Components/TextBlock.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Data/Text/ICLocalization.h"
 #include "HAL/IConsoleManager.h"
 
@@ -358,6 +361,8 @@ void UICUIManagerSubsystem::CloseAllScreens()
     RefreshContext();
     MenuController.Reset();
 }
+// 지금 보이는 화면과 입력 상태가 서로 맞는지 필요한 프레임에 갱신합니다.
+// 메뉴가 입력을 받거나 플레이어 조작으로 돌아오는 타이밍을 공통으로 조정합니다.
 void UICUIManagerSubsystem::Tick(float DeltaTime)
 {
     IC_TRACE_FUNCTION();

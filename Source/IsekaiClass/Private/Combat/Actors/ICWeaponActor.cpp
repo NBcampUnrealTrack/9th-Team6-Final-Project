@@ -1,3 +1,6 @@
+// 손에 붙는 무기 모델과 그 무기에서 시작하는 공격 위치를 관리합니다.
+// 장착 데이터로 외형과 길이를 정하고, 활은 손잡이 중심·활시위·화살이 출발할 위치를 계산합니다.
+
 #include "Combat/Actors/ICWeaponActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -20,32 +23,45 @@ AICWeaponActor::AICWeaponActor()
     Muzzle = CreateDefaultSubobject<USceneComponent>(TEXT("Muzzle")); Muzzle->SetupAttachment(Grip);
 }
 void AICWeaponActor::OnConstruction(const FTransform& Transform) { Super::OnConstruction(Transform); RefreshGeometry(); }
+// 장비 데이터에 적힌 모델과 크기·각도·손잡이 위치를 무기 오브젝트에 적용합니다.
+// 활시위가 움직이는 재질과 활의 손잡이를 따라가는 기능을 따로 준비합니다.
 void AICWeaponActor::Configure(const FICEquipmentRow& Definition, bool bUseBlueprintGeometry)
 {
     if (auto* Mesh = Definition.WeaponMesh.LoadSynchronous()) Visual->SetStaticMesh(Mesh);
     if(Definition.bOverrideWeaponGeometry&&!bUseBlueprintGeometry){Visual->SetRelativeTransform(Definition.WeaponVisualTransform);LengthAxis=Definition.WeaponLengthAxis;}
     BowStringMaterial = nullptr;
+    bTrackBowGrip = false;
     BowStringOffset = FVector::ZeroVector;
     ReleasedBowMontage = INDEX_NONE;
     SetActorTickEnabled(false);
     if (auto* Player = Cast<AICPlayerCharacter>(GetOwner()); Player && Definition.WeaponFamily == EICWeaponFamily::Bow)
     {
         const auto* String = BowStrings.Find(Visual->GetStaticMesh());
-        if (String && String->Material)
+        const bool bAuthoredGrip = !Definition.BowStringAnchor.IsNearlyZero();
+        if (bAuthoredGrip || String)
         {
-            BowStringRestCenter = String->RestCenter;
-            BowStringMaterial = Visual->CreateDynamicMaterialInstance(0, String->Material);
-            Visual->SetEvaluateWorldPositionOffset(true);
-            Visual->SetBoundsScale(3.f);
-            const FVector Axis = Visual->GetRelativeTransform().TransformVectorNoScale(LengthAxis).GetSafeNormal();
+            const FTransform VisualInGrip = Visual->GetRelativeTransform();
+            BowHandleCenter = bAuthoredGrip ? VisualInGrip.InverseTransformPosition(FVector::ZeroVector) : String->HandleCenter;
+            BowStringRestCenter = bAuthoredGrip ? Definition.BowStringAnchor : String->RestCenter;
             FTransform Attachment = Definition.AttachmentTransform;
-            Attachment.SetRotation((Attachment.GetRotation() * FQuat(Axis, FMath::DegreesToRadians(String->GripRollDegrees))).GetNormalized());
-            // Seat the visible handle in the hand socket after applying the mesh scale and grip roll.
-            const FVector HandleInGrip = Visual->GetRelativeTransform().TransformPosition(String->HandleCenter);
-            Attachment.AddToTranslation(-Attachment.TransformVector(HandleInGrip));
+            if (!bAuthoredGrip)
+            {
+                // Older bow Blueprints store grip roll and handle centre separately from the visual transform.
+                const FVector Axis = VisualInGrip.TransformVectorNoScale(LengthAxis).GetSafeNormal();
+                Attachment.SetRotation((Attachment.GetRotation() * FQuat(Axis, FMath::DegreesToRadians(String->GripRollDegrees))).GetNormalized());
+                Attachment.AddToTranslation(-Attachment.TransformVector(VisualInGrip.TransformPosition(BowHandleCenter)));
+            }
             SetActorRelativeTransform(Attachment);
+            if (String && String->Material)
+            {
+                BowStringMaterial = Visual->CreateDynamicMaterialInstance(0, String->Material);
+                Visual->SetEvaluateWorldPositionOffset(true);
+                Visual->SetBoundsScale(3.f);
+            }
+            // Grip tracking uses the mesh anchors. The optional material only bends the string.
+            bTrackBowGrip = true;
             AddTickPrerequisiteComponent(Player->GetMesh());
-            SetActorTickEnabled(BowStringMaterial != nullptr);
+            SetActorTickEnabled(true);
         }
     }
     RefreshGeometry();
@@ -56,13 +72,14 @@ FVector AICWeaponActor::GetBowStringCenter() const
     return Visual->GetComponentTransform().TransformPosition(BowStringRestCenter) + BowStringOffset;
 }
 
+// 활을 쏠 때 화살이 시작할 지점을 요청받는 함수입니다.
+// 조절된 손잡이 중심과 활의 긴 방향으로 실제 장착 위치에 맞는 점을 반환합니다.
 bool AICWeaponActor::TryGetArrowRest(FVector& OutLocation) const
 {
-    const auto* Calibration = BowStrings.Find(Visual->GetStaticMesh());
-    if (!BowStringMaterial || !Calibration) return false;
+    if (!bTrackBowGrip) return false;
     const FTransform& Pose = Visual->GetComponentTransform();
     // The shaft leaves the bow just above the gripping fingers.
-    OutLocation = Pose.TransformPosition(Calibration->HandleCenter)
+    OutLocation = Pose.TransformPosition(BowHandleCenter)
         + Pose.TransformVector(LengthAxis).GetSafeNormal() * 3.;
     return true;
 }
@@ -76,10 +93,12 @@ void AICWeaponActor::ReleaseBowString()
     if (Instance) ReleasedBowMontage = Instance->GetInstanceID();
 }
 
+// 손과 활의 자세를 프레임마다 맞추는 경로입니다.
+// 조준 중에는 쏘는 방향을 따르고, 평소에는 손에 든 자세를 따르며, 지원되는 활은 오른손 방향으로 시위를 당깁니다.
 void AICWeaponActor::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (!BowStringMaterial) return;
+    if (!bTrackBowGrip) return;
     auto* Player = Cast<AICPlayerCharacter>(GetOwner());
     auto* Mesh = Player ? Player->GetMesh() : nullptr;
     auto* Anim = Mesh ? Mesh->GetAnimInstance() : nullptr;
@@ -93,8 +112,8 @@ void AICWeaponActor::Tick(float DeltaSeconds)
     // turn the bow sideways, so orient the limbs and string about that grip.
     if (Mesh && !IsHidden())
     {
-        const auto* Calibration = BowStrings.Find(Visual->GetStaticMesh());
-        if (Calibration)
+        const FVector StringOffset = BowStringRestCenter - BowHandleCenter;
+        if (!StringOffset.IsNearlyZero())
         {
             FVector GripPosition = Mesh->GetSocketLocation(TEXT("weapon_grip_bow"));
             const FVector Up = Player->GetActorUpVector();
@@ -122,7 +141,7 @@ void AICWeaponActor::Tick(float DeltaSeconds)
             }
             const FTransform VisualInGrip = Visual->GetRelativeTransform();
             const FVector Limb = VisualInGrip.TransformVector(LengthAxis);
-            const FVector StringSide = VisualInGrip.TransformVector(Calibration->RestCenter - Calibration->HandleCenter);
+            const FVector StringSide = VisualInGrip.TransformVector(StringOffset);
             const FQuat LocalAxes = FRotationMatrix::MakeFromZX(Limb, StringSide).ToQuat();
             const FQuat AimAxes = FRotationMatrix::MakeFromZX(GripUp, Inward).ToQuat();
             // Across the knuckles is the axis of a shaft held in the fist.
@@ -136,10 +155,11 @@ void AICWeaponActor::Tick(float DeltaSeconds)
             const FQuat HandAxes = FRotationMatrix::MakeFromZX(HandAxis, InnerSide).ToQuat();
             const float Raise = Drawing ? FMath::SmoothStep(0.f, .15f, Anim->Montage_GetPosition(Montage)) : 0.f;
             const FQuat Rotation = FQuat::Slerp(HandAxes, AimAxes, Raise) * LocalAxes.Inverse();
-            const FVector Handle = VisualInGrip.TransformPosition(Calibration->HandleCenter) * GetActorScale3D();
+            const FVector Handle = VisualInGrip.TransformPosition(BowHandleCenter) * GetActorScale3D();
             SetActorLocationAndRotation(GripPosition - Rotation.RotateVector(Handle), Rotation);
         }
     }
+    if (!BowStringMaterial) return;
     FVector Offset = FVector::ZeroVector;
     if (Drawing && Mesh->DoesSocketExist(TEXT("J_Bip_R_Index2")) && Mesh->DoesSocketExist(TEXT("J_Bip_R_Middle2")))
     {
@@ -151,6 +171,8 @@ void AICWeaponActor::Tick(float DeltaSeconds)
     BowStringOffset = Drawing ? Offset : FMath::VInterpTo(BowStringOffset, FVector::ZeroVector, DeltaSeconds, 60.f);
     BowStringMaterial->SetVectorParameterValue(TEXT("BowDrawOffset"), FLinearColor(BowStringOffset.X, BowStringOffset.Y, BowStringOffset.Z, 0));
 }
+// 검의 어느 부분을 타격 판정에 사용할지 시작점과 끝점으로 계산합니다.
+// 모델 크기와 방향을 적용하며 손잡이 부분은 칼날 판정 범위에서 제외합니다.
 void AICWeaponActor::GetBladeTrace(FVector& Start, FVector& End) const
 {
     const UStaticMesh* Mesh = Visual->GetStaticMesh();

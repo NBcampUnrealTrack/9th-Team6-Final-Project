@@ -1,7 +1,10 @@
+// 제작과 생활 기능에 쓰는 여러 위젯·버튼의 화면 동작을 구현합니다.
+// 생활 시스템의 상태를 화면에 반영하고 사용자의 선택을 실제 요청으로 연결합니다.
+
 #include "UI/Life/ICLifeWidgets.h"
 #include "UI/Framework/ICWidgetTemplates.h"
 #include "UI/Framework/ICText.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/ButtonSlot.h"
@@ -83,13 +86,29 @@ UButton* ShopButton(UWidgetTree& Tree, FName Name, FText Text, bool bPrimary = f
 UICLifeChoiceButton* ShopItemRow(UUserWidget& Owner, int32 Index, const FICItemRow* Item, const FText& Name,
     const FText& Quantity, int64 PriceGold)
 {
-    auto* Entry = ICWidgetTemplates::Create<UICLifeChoiceButton>(&Owner, TEXT("WBP_IC_LifeChoice"));
-    if (!Entry || !Entry->WidgetTree) return nullptr;
-    auto* Button = Cast<UButton>(Entry->GetWidgetFromName(TEXT("BTN_Select")));
-    if (!Button) return nullptr;
-    Entry->Configure(Index, Name);
-    auto& Tree = *Entry->WidgetTree;
-    auto* Row = Tree.ConstructWidget<UHorizontalBox>();
+    // WBP_IC_ShopItemRow에서 상품·장바구니 행의 모양을 공통 수정한다.
+    // 아래 코드는 버튼 이벤트와 거래에 필요한 이름·아이콘·수량·가격만 채운다.
+    auto* Entry = ICWidgetTemplates::Create<UICLifeChoiceButton>(&Owner, TEXT("WBP_IC_ShopItemRow"));
+    if (!Entry) return nullptr;
+    Entry->Configure(Index, ICLocalization::Localize(Name));
+    CastChecked<UImage>(Entry->GetWidgetFromName(TEXT("IMG_Item")))->SetBrushFromTexture(Item ? Item->Icon.LoadSynchronous() : nullptr);
+    auto* Count = CastChecked<UTextBlock>(Entry->GetWidgetFromName(TEXT("TXT_Quantity")));
+    Count->SetText(ICLocalization::Localize(Quantity));
+    Count->SetVisibility(Quantity.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    auto* Price = CastChecked<UTextBlock>(Entry->GetWidgetFromName(TEXT("TXT_Price")));
+    Price->SetText(FText::Format(FText::AsCultureInvariant(TEXT("{0} G")), FText::AsNumber(PriceGold)));
+    return Entry;
+}
+}
+
+bool UICShopWidget::BuildItemRowLayout(UWidgetTree& Tree)
+{
+    // 기존 LifeChoice WBP의 루트와 버튼 바인딩을 복제한 뒤, 기존 상점 런타임 배치를 에셋에 저장한다.
+    auto* Button = Cast<UButton>(Tree.FindWidget(TEXT("BTN_Select")));
+    auto* Label = Cast<UTextBlock>(Tree.FindWidget(TEXT("TXT_Label")));
+    if (!Button || !Label) return false;
+    Label->RemoveFromParent();
+    auto* Row = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("ShopItemRow"));
     auto* RowSlot = CastChecked<UButtonSlot>(Button->SetContent(Row));
     RowSlot->SetHorizontalAlignment(HAlign_Fill);
     RowSlot->SetVerticalAlignment(VAlign_Center);
@@ -98,37 +117,40 @@ UICLifeChoiceButton* ShopItemRow(UUserWidget& Owner, int32 Index, const FICItemR
     Style.SetNormalPadding(FMargin(12, 6)).SetPressedPadding(FMargin(12, 7, 12, 5));
     Button->SetStyle(Style);
 
-    auto* IconBox = Tree.ConstructWidget<USizeBox>();
+    auto* IconBox = Tree.ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("IconBounds"));
     IconBox->SetWidthOverride(40);
     IconBox->SetHeightOverride(40);
-    auto* Icon = Tree.ConstructWidget<UImage>();
-    Icon->SetBrushFromTexture(Item ? Item->Icon.LoadSynchronous() : nullptr);
+    auto* Icon = Tree.ConstructWidget<UImage>(UImage::StaticClass(), TEXT("IMG_Item"));
     Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
     IconBox->SetContent(Icon);
     auto* IconSlot = Row->AddChildToHorizontalBox(IconBox);
     IconSlot->SetVerticalAlignment(VAlign_Center);
     IconSlot->SetPadding(FMargin(0, 0, 12, 0));
 
-    auto* Details = Tree.ConstructWidget<UVerticalBox>();
+    auto* Details = Tree.ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("ItemDetails"));
     auto* DetailsSlot = Row->AddChildToHorizontalBox(Details);
     DetailsSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     DetailsSlot->SetVerticalAlignment(VAlign_Center);
-    Details->AddChildToVerticalBox(ShopText(Tree, NAME_None, Name, 18, true));
-    if (!Quantity.IsEmpty())
-    {
-        auto* Count = ShopText(Tree, NAME_None, Quantity, 15);
-        Count->SetColorAndOpacity(ICJournalPresentation::Secondary);
-        Details->AddChildToVerticalBox(Count);
-    }
-    auto* Price = ShopText(Tree, NAME_None,
-        FText::Format(FText::AsCultureInvariant(TEXT("{0} G")), FText::AsNumber(PriceGold)), 18, true);
+
+    // 기존 공용 라벨의 바인딩 이름을 유지하고 상점에 쓰던 글꼴과 색을 적용한다.
+    Label->SetText(FText::GetEmpty());
+    Label->SetFont(ICFrontendLayout::StoryFont(18, true));
+    Label->SetColorAndOpacity(ICJournalPresentation::Ink);
+    Label->SetJustification(ETextJustify::Left);
+    Label->SetAutoWrapText(true);
+    Details->AddChildToVerticalBox(Label);
+
+    auto* Count = ShopText(Tree, TEXT("TXT_Quantity"), FText::GetEmpty(), 15);
+    Count->SetColorAndOpacity(ICJournalPresentation::Secondary);
+    Details->AddChildToVerticalBox(Count);
+
+    auto* Price = ShopText(Tree, TEXT("TXT_Price"), FText::GetEmpty(), 18, true);
     Price->SetJustification(ETextJustify::Right);
     Price->SetAutoWrapText(false);
     auto* PriceSlot = Row->AddChildToHorizontalBox(Price);
     PriceSlot->SetVerticalAlignment(VAlign_Center);
     PriceSlot->SetPadding(FMargin(10, 0, 0, 0));
-    return Entry;
-}
+    return true;
 }
 
 void UICLifeChoiceButton::Configure(int32 Index,FText Caption)
@@ -387,7 +409,7 @@ void UICShopWidget::Refresh()
             ICText::FormatText(TEXT("HouseStockCount"), Inventory->CountItem(ID)), Prices.FindRef(ID));
         if (!Button) continue;
         Button->OnChoice.AddUniqueDynamic(this, &ThisClass::ItemPicked);
-        CastChecked<UScrollBoxSlot>(List->AddChild(Button))->SetPadding(FMargin(0, 0, 5, 5));
+        CastChecked<UScrollBoxSlot>(List->AddChild(Button))->SetPadding(EntryPadding);
     }
     List->SetScrollOffset(ItemOffset);
     auto* CartList=CastChecked<UScrollBox>(GetWidgetFromName(TEXT("ShopCart")));CartList->ClearChildren();int64 Total=0;
@@ -400,7 +422,7 @@ void UICShopWidget::Refresh()
             FText::Format(FText::AsCultureInvariant(TEXT("×{0}")), FText::AsNumber(Entry.Count)), LineTotal);
         if (!Button) continue;
         Button->OnChoice.AddUniqueDynamic(this, &ThisClass::ItemPicked);
-        CastChecked<UScrollBoxSlot>(CartList->AddChild(Button))->SetPadding(FMargin(0, 0, 5, 5));
+        CastChecked<UScrollBoxSlot>(CartList->AddChild(Button))->SetPadding(EntryPadding);
     }
     const int32 WalletBalance = PC->GetWorldState()->ExportState().Gold;
     LifeCaption(this,TEXT("TXT_ShopGold"),FText::Format(ICLocalization::Localize(NSLOCTEXT("ICShop","Gold","보유 골드 {0} G")),FText::AsNumber(WalletBalance)));

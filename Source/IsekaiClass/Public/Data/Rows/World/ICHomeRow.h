@@ -1,3 +1,6 @@
+// NPC나 플레이어 집을 구분하고 집에 관련된 위치를 연결합니다.
+// 일과나 귀가 동작이 집을 찾을 때 사용하는 표 형식입니다.
+
 #pragma once
 
 #include "CoreMinimal.h"

@@ -1,3 +1,6 @@
+// 보물상자를 열 수 있는 조건과 보상 지급을 처리합니다.
+// 상자 ID로 받을 품목이나 레시피를 찾고 열린 상태를 보존해 중복 수령을 막습니다.
+
 #pragma once
 
 #include "Interaction/ICInteractionActor.h"

@@ -1,3 +1,6 @@
+// 스크립트 순서대로 스토리 문장과 진행 안내를 보여 주는 위젯입니다.
+// 입력에 따라 다음 페이지로 넘기거나 화면을 닫는 흐름을 구성합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"

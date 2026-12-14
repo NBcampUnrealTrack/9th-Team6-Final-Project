@@ -1,3 +1,6 @@
+// 저장할 게임 상태의 기준이 되는 곳입니다.
+// 가방이나 캐릭터 정보가 바뀌면 후보 상태를 검사해 확정하고 필요한 시스템에 변경을 알립니다.
+
 #include "World/State/ICWorldStateSubsystem.h"
 #include "World/ICAtlasCatalog.h"
 #include "Codex/ICPetActivitySubsystem.h"
@@ -12,7 +15,6 @@
 #include "Engine/World.h"
 #include "Debug/ICLog.h"
 #include "World/State/ICStateParticipant.h"
-#include "Internationalization/Regex.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Data/Rows/Character/ICCharacterRows.h"
 #include "Data/Rows/World/ICAnchorRow.h"
@@ -95,8 +97,14 @@ bool UICWorldStateSubsystem::IsCharacterIdValid(FName ID)
     IC_TRACE_FUNCTION();
     if (ID == PlayerId()) return true;
     const FString Text = ID.ToString();
-    FRegexMatcher Match(FRegexPattern(TEXT("^NPC_R(?:0[1-9]|1[0-7])_[0-9]{3}$")), Text);
-    return Match.FindNext() && !Text.EndsWith(TEXT("_000"));
+    // 저장과 거래 때 모든 캐릭터를 검사합니다. NPC_R01_001 형식은 길이가 고정되어
+    // 매번 정규식을 컴파일하지 않고 지역 01~17과 일련번호 001~999를 직접 확인합니다.
+    if (Text.Len() != 11 || !Text.StartsWith(TEXT("NPC_R"), ESearchCase::CaseSensitive) || Text[7] != TEXT('_'))
+        return false;
+    for (int32 Index : {5, 6, 8, 9, 10})
+        if (Text[Index] < TEXT('0') || Text[Index] > TEXT('9')) return false;
+    const int32 Region = (Text[5] - TEXT('0')) * 10 + (Text[6] - TEXT('0'));
+    return Region >= 1 && Region <= 17 && !Text.EndsWith(TEXT("_000"));
 }
 
 FICCharacterState UICWorldStateSubsystem::GetSnapshot(FName ID) const
@@ -187,6 +195,15 @@ bool UICWorldStateSubsystem::SetCharacterState(const FICCharacterState& Characte
 {
     IC_TRACE_FUNCTION();
     if (!ValidCharacter(Character)){UE_LOG(LogICWorldState, Verbose, TEXT("[State.Character.Rejected] ID=%s Kind=%d Mode=%d Slot=%d HP=%.2f MP=%.2f SP=%.2f: 캐릭터 규격 위반"),*Character.CharacterId.ToString(),static_cast<int32>(Character.Kind),static_cast<int32>(Character.Mode),Character.PartySlot,Character.HP,Character.MP,Character.SP);return false;}
+    if (bCollectingSnapshots)
+    {
+        FICCharacterState Snapshot = Character;
+        if (Character.CharacterId == PlayerId())
+            if (const auto* Previous = State.Characters.Find(PlayerId()))
+                Snapshot.UnlockedSkillIDs.Append(Previous->UnlockedSkillIDs);
+        State.Characters.Add(Character.CharacterId, MoveTemp(Snapshot));
+        return true;
+    }
     FICWorldState Next = State;
     Next.Characters.Add(Character.CharacterId, Character);
     // Runtime actor snapshots may predate a gift/quest unlock. Learning is permanent.
@@ -278,6 +295,8 @@ bool UICWorldStateSubsystem::ValidateInventoryShape(const FICInventoryState& I, 
     return true;
 }
 
+// 저장하거나 적용할 게임 상태가 내부 규칙을 지키는지 확인합니다.
+// 예를 들어 같은 개별 아이템 ID가 두 곳에 있거나 장비 칸이 잘못된 상태를 거릅니다.
 bool UICWorldStateSubsystem::ValidateState(const FICWorldState& Candidate)
 {
     IC_TRACE_FUNCTION();
@@ -333,6 +352,8 @@ bool UICWorldStateSubsystem::ValidateState(const FICWorldState& Candidate)
     return ValidateAdditionalState(Candidate, Reason);
 }
 
+// 현재 상태를 먼저 바꾸지 않고, 가방이 변경된 후보를 복사본으로 만듭니다.
+// 후보가 유효할 때만 게임 상태로 확정하고 가방 화면에 변경 알림을 보냅니다.
 bool UICWorldStateSubsystem::CommitInventoryState(const FICInventoryState& Inventory)
 {
     IC_TRACE_FUNCTION();
@@ -365,6 +386,8 @@ bool UICWorldStateSubsystem::CommitCharacterAndInventory(const FICCharacterState
     return true;
 }
 
+// 보상과 비용 등이 한 작업으로 함께 처리되도록 변경 전체를 검증합니다.
+// 같은 작업 ID가 이미 기록되어 있으면 다시 지급하지 않고, 유효한 상태에서만 적용합니다.
 bool UICWorldStateSubsystem::CommitGameplayTransaction(const FICWorldState& Candidate, FGuid TransactionID)
 {
     IC_TRACE_FUNCTION();
@@ -394,10 +417,27 @@ bool UICWorldStateSubsystem::CommitGameplayTransaction(const FICWorldState& Cand
         for(const auto& Item:State.Inventory.Bag.Slots)if(!Item.IsEmpty())Counts.FindOrAdd(Item.ItemID)-=Item.Count;
         for(const auto& Pair:Counts)if(Pair.Value>0){auto& Item=ReceivedItems.AddDefaulted_GetRef();Item.ItemID=Pair.Key;Item.Count=Pair.Value;}
     }
+    // 가방만 바뀐 거래에서 모든 NPC의 능력치와 장비를 다시 복원하지 않습니다.
+    // 골드는 플레이어 컨트롤러가 캐릭터 알림에서 읽으므로 반드시 포함합니다.
+    const bool bEquipmentChanged = State.Inventory.Equipment.Num() != Next.Inventory.Equipment.Num()
+        || [&]()
+        {
+            for (int32 Index=0; Index<State.Inventory.Equipment.Num(); ++Index)
+                if (!FPlayerItemInstance::StaticStruct()->CompareScriptStruct(
+                    &State.Inventory.Equipment[Index], &Next.Inventory.Equipment[Index], 0)) return true;
+            return false;
+        }();
+    TArray<FName> CharacterIDs;
+    for (const auto& Pair : Next.Characters)
+    {
+        const auto* Old = State.Characters.Find(Pair.Key);
+        if (!Old || (Pair.Key==PlayerId() && (ReceivedGold!=0 || bEquipmentChanged))
+            || !FICCharacterState::StaticStruct()->CompareScriptStruct(Old, &Pair.Value, 0))
+            CharacterIDs.Add(Pair.Key);
+    }
     State=MoveTemp(Next);
     UE_LOG(LogICWorldState, Verbose, TEXT("[State.Transaction.Committed] Transaction=%s Gold=%d Characters=%d Jobs=%d Drops=%d"),*TransactionID.ToString(),State.Gold,State.Characters.Num(),State.ProductionJobs.Num(),State.Drops.Num());
 
-    TArray<FName> CharacterIDs;State.Characters.GetKeys(CharacterIDs);
     for(FName ID:CharacterIDs)OnCharacterChanged.Broadcast(ID);
     OnInventoryChanged.Broadcast();OnPlayerGoldChanged.Broadcast();OnDropsChanged.Broadcast();
     if(MonsterReward&&(ReceivedGold>0||!ReceivedItems.IsEmpty()||ReceivedEssence>0))OnMonsterRewardReceived.Broadcast(ReceivedGold,ReceivedItems,RewardMonsterID,ReceivedEssence);
@@ -458,7 +498,9 @@ void UICWorldStateSubsystem::UnregisterStateParticipant(FName ID, UObject* Parti
 bool UICWorldStateSubsystem::FlushParticipants()
 {
     IC_TRACE_FUNCTION();
-    const FICWorldState Before = State;
+    if (bCollectingSnapshots) return false;
+    FICWorldState Before = State;
+    TGuardValue<bool> Gathering(bCollectingSnapshots, true);
     TArray<FName> OfflineIDs;State.Characters.GetKeys(OfflineIDs);for(FName ID:OfflineIDs)if(!AdvanceOfflineCharacter(ID)){State=Before;return false;}
     for (const auto& Entry : Participants)
     {
@@ -466,12 +508,38 @@ bool UICWorldStateSubsystem::FlushParticipants()
         {
             UE_LOG(LogICWorldState, Warning, TEXT("[State.Flush.Rollback] ID=%s Object=%s: 활성 상태 반영 실패, 이전 원본 복원"),*Entry.Key.ToString(),*GetNameSafe(Entry.Value.Get()));
             State = Before;
+            bCollectingSnapshots = false;
             OnWorldRestored.Broadcast();
             return false;
         }
     }
     if(GetWorld())if(auto* Spawn=GetWorld()->GetSubsystem<UICSpawnSubsystem>())if(!Spawn->FlushActors()){State=Before;return false;}
-    if (ValidateState(State)) return true;
+    // 모든 참가자와 적을 같은 시점에 검증하고, 성공한 뒤에만 변경을 알립니다.
+    ICNPCSkillLearning::Apply(State, GetGameInstance()?GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>():nullptr);
+    bCollectingSnapshots = false;
+    if (ValidateState(State))
+    {
+        TArray<FName> Changed;
+        const bool bGoldChanged = Before.Gold != State.Gold;
+        for (const auto& Pair : State.Characters)
+        {
+            auto* Old = Before.Characters.Find(Pair.Key);
+            if (!Old) { Changed.Add(Pair.Key); continue; }
+            // 저장용 시각과 좌표는 기록하되 이동만으로 장비나 능력치를 복원하지 않습니다.
+            // 검증을 통과해 롤백이 끝난 뒤에만 이전 사본을 비교용으로 재사용합니다.
+            FICCharacterState& Prior = *Old;
+            Prior.Position = Pair.Value.Position;
+            Prior.Rotation = Pair.Value.Rotation;
+            Prior.LastSimGameMinute = Pair.Value.LastSimGameMinute;
+            Prior.LastSimPlaySecond = Pair.Value.LastSimPlaySecond;
+            Prior.Combat.LastCapturedPlaySecond = Pair.Value.Combat.LastCapturedPlaySecond;
+            if (!FICCharacterState::StaticStruct()->CompareScriptStruct(&Prior, &Pair.Value, 0))
+                Changed.Add(Pair.Key);
+        }
+        for (FName ID : Changed) OnCharacterChanged.Broadcast(ID);
+        if (bGoldChanged) OnPlayerGoldChanged.Broadcast();
+        return true;
+    }
     UE_LOG(LogICWorldState, Warning, TEXT("[State.Flush.Rollback] 반영 후 WorldState 검증 실패, 이전 원본 복원"));
     State = Before;
     OnWorldRestored.Broadcast();
@@ -488,6 +556,8 @@ bool UICWorldStateSubsystem::CanRestoreState(const FICWorldState& Candidate) con
     return true;
 }
 
+// 저장 파일의 진행 상황을 실제로 플레이할 월드 상태에 다시 반영합니다.
+// 상태와 참여 오브젝트를 확인해 가방과 캐릭터 등의 정보가 같은 저장 시점을 가리키도록 합니다.
 bool UICWorldStateSubsystem::RestoreState(const FICWorldState& Candidate)
 {
     IC_TRACE_FUNCTION();
@@ -563,6 +633,21 @@ void UICWorldStateSubsystem::RecordAcquiredItems(FICWorldState& World)
     if(const auto* Home=World.Inventory.Storage.Find(TEXT("PlayerHome")))Add(Home->Slots);
 }
 
+bool UICWorldStateSubsystem::StoreSpawnSnapshot(FName Key, const FICSpawnSlotState& Snapshot)
+{
+    if (Key.IsNone()) return false;
+    if (bCollectingSnapshots)
+    {
+        State.SpawnSlots.Add(Key, Snapshot);
+        return true;
+    }
+    FICWorldState Next = State;
+    Next.SpawnSlots.Add(Key, Snapshot);
+    if (!ValidateState(Next)) return false;
+    State = MoveTemp(Next);
+    return true;
+}
+
 bool UICWorldStateSubsystem::ApplyWorldProgress(const FICWorldState& Candidate)
 {
     IC_TRACE_FUNCTION();
@@ -588,6 +673,7 @@ bool UICWorldStateSubsystem::ApplyWorldProgress(const FICWorldState& Candidate)
 bool UICWorldStateSubsystem::SetPlayerGold(int32 Value)
 {
     IC_TRACE_FUNCTION();
+    if (bCollectingSnapshots) { if (Value < 0) return false; State.Gold=Value; return true; }
     FICWorldState Next=State; Next.Gold=Value;
     if(!ValidateState(Next))return false;
     if(State.Gold!=Value){UE_LOG(LogICWorldState, Verbose, TEXT("[State.Gold] Before=%d After=%d"),State.Gold,Value);State.Gold=Value;OnPlayerGoldChanged.Broadcast();}
@@ -600,6 +686,7 @@ bool UICWorldStateSubsystem::AdvanceOfflineCharacter(FName ID)
     const auto* Stored=State.Characters.Find(ID);if(!Stored)return true;auto* T=GetGameInstance()?GetGameInstance()->GetSubsystem<UICTimeSubsystem>():nullptr;auto* D=GetGameInstance()?GetGameInstance()->GetSubsystem<UICDefinitionSubsystem>():nullptr;if(!T||!D)return true;
     const auto Clock=T->GetClock();if(Clock.PlaySecond<=Stored->LastSimPlaySecond&&Clock.GameMinute<=Stored->LastSimGameMinute)return true;
     auto C=*Stored;if(!ICCombatSimulation::Advance(C,State,D,Clock.PlaySecond,Clock.GameMinute))return false;
+    if (bCollectingSnapshots) { State.Characters.Add(ID, MoveTemp(C)); return true; }
     auto Next=State;Next.Characters.Add(ID,C);if(!ValidateState(Next))return false;State=MoveTemp(Next);return true;
 }
 

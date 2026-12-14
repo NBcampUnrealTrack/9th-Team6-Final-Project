@@ -1,3 +1,6 @@
+// 키보드·패드 조작이 실제 이동과 취소 흐름에 전달되는지 검사합니다.
+// 다른 화면이 열리거나 입력을 멈췄을 때도 이동 상태가 올바른지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

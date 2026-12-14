@@ -1,3 +1,6 @@
+// 플레이어의 생존 수치와 시간에 따른 변화에 대응합니다.
+// 허기 등 현재 상태를 계산하고 필요하면 전투나 화면 시스템에 알립니다.
+
 #include "Life/Survival/ICPlayerSurvival.h"
 #include "Debug/ICLog.h"
 

@@ -1,3 +1,6 @@
+// 맵에 배치하는 작업대를 나타냅니다.
+// 플레이어가 접근했을 때 작업대 종류와 제작에 사용할 위치를 알려 줍니다.
+
 #include "Life/Crafting/ICCraftingStation.h"
 #include "UI/Life/ICCraftingStationWidget.h"
 #include "Core/Controller/ICPlayerController.h"

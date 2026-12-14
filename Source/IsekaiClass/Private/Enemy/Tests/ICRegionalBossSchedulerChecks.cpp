@@ -1,3 +1,6 @@
+// 지역 보스가 설정된 조건에서 맞는 시간에 등장하는지 검증합니다.
+// 월드 시간을 진행시켜 일정이 충족되거나 되돌아왔을 때의 상태를 확인합니다.
+
 #include "Enemy/Patterns/ICRegionalBossScheduler.h"
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"

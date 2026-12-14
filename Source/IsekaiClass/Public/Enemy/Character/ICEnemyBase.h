@@ -1,3 +1,6 @@
+// 몬스터가 공통으로 사용하는 공격·피격·상태 관리 코드입니다.
+// 공격 대상과 스폰 상태를 게임 월드 및 전투 컴포넌트와 맞추며, 사망과 정리도 처리합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Character/Base/ICCharacterBase.h"
@@ -18,6 +21,10 @@ public:
 #endif
     virtual bool InitializeEnemy(FName SpawnerID,const FICSpawnSlotDefinition& Slot,const FTransform& Origin,bool bRestoreSavedSlot=false);
     bool HasInitializedEnemy() const { return bEnemyInitialized; }
+    static constexpr float DistantIdleAIInterval = 0.75f;
+    void UpdateIdleUpdateRate(double ClosestPlayerDistanceSquared);
+    void SetReducedIdleUpdate(bool bReduce);
+    bool UsesReducedIdleUpdate() const { return bReducedIdleUpdate; }
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="IC|Monster") FName MonsterID;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="IC|Monster|Placement") bool bInitializeWhenPlaced=true;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="IC|Monster|Placement",meta=(ClampMin="50",Units="cm")) double PlacedLeashRadiusCm=1000.;
@@ -54,6 +61,8 @@ private:
     FTransform OriginTransform;
     bool bReturning=false,bDefeatCommitted=false;
     bool bEnemyInitialized=false;
+    bool bReducedIdleUpdate = false;
+    float FullUpdateTickInterval = 0.0f;
     bool bPreserveSavedSlot=false;
     double OutsideReturnBoundarySince=-1.0;
     double NoTargetReturnSince=-1.0;

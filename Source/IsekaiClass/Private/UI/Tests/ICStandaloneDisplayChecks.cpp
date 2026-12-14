@@ -1,3 +1,6 @@
+// 독립 실행 창에서 UI와 렌더링 관련 기본값이 올바른지 검사합니다.
+// 에디터 화면과 독립 실행 화면의 설정 적용 경로를 각각 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

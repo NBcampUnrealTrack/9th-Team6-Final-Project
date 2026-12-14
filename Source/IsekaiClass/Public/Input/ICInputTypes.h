@@ -1,3 +1,6 @@
+// 플레이 입력을 표현하는 공통 이름과 자료 구조입니다.
+// 키보드와 패드 등의 입력을 설정과 UI가 동일하게 구분할 수 있게 합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "InputAction.h"

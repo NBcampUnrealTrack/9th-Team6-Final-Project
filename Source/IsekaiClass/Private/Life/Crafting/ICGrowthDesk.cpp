@@ -1,3 +1,6 @@
+// 성장책 등 성장 관련 기능을 여는 작업 오브젝트입니다.
+// 플레이어의 상호작용을 성장 화면과 실제 적용 규칙에 연결합니다.
+
 #include "Life/Crafting/ICGrowthDesk.h"
 #include "UI/Life/ICGrowthDeskWidget.h"
 #include "UI/Framework/ICText.h"

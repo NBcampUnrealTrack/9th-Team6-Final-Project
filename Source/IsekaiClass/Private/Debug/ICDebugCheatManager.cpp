@@ -1,3 +1,6 @@
+// 개발·검증용 콘솔 치트의 요청을 처리합니다.
+// 돈, 이름이나 ID, 아이템 등 입력을 읽어 캐릭터와 월드 상태가 검사 가능한 형태로 바뀌게 합니다.
+
 #include "Debug/ICDebugCheatManager.h"
 #include "Debug/ICLog.h"
 #include "Core/Controller/ICPlayerController.h"
@@ -94,7 +97,7 @@ void UICDebugCheatManager::ICGiveStarterWeapons()
     Staging->BeginStaging(Inventory->GetDefinitions(), Inventory->CurrentClass);
     if (!Staging->ApplySnapshot(Inventory->GetSnapshot())) return;
     TArray<FICItemAmount> Weapons;
-    for (const auto* ID : {TEXT("EQP_WPN_SWORD_001"), TEXT("EQP_WPN_BOW_001"), TEXT("EQP_WPN_STAFF_001"), TEXT("EQP_WPN_WAND_001")})
+    for (const auto* ID : {TEXT("EQP_WPN_SWORD_001"), TEXT("EQP_WPN_BOW_001"), TEXT("EQP_WPN_STAFF_001"), TEXT("EQP_NEW_WAND_01")})
     {
         if (!Staging->AddItem(ID, 1, false))
         {
@@ -151,7 +154,7 @@ void UICDebugCheatManager::ICEquipStarterWeapons()
     if(!Inventory||!State||!State->ExportState().bPlayerCreated)return;
     auto* Staging=NewObject<UICInventoryComponent>(this);Staging->BeginStaging(Inventory->GetDefinitions(),Inventory->CurrentClass);
     if(!Staging->ApplySnapshot(Inventory->GetSnapshot()))return;TArray<FICItemAmount> Received;
-    for(const TCHAR* ID:{TEXT("EQP_WPN_SWORD_001"),TEXT("EQP_WPN_BOW_001"),TEXT("EQP_WPN_STAFF_001"),TEXT("EQP_WPN_WAND_001")})
+    for(const TCHAR* ID:{TEXT("EQP_WPN_SWORD_001"),TEXT("EQP_WPN_BOW_001"),TEXT("EQP_WPN_STAFF_001"),TEXT("EQP_NEW_WAND_01")})
     {
         if(!Staging->AddItem(ID,1,false)){PC->Show(TEXT("초보 무기 4종을 지급할 가방 공간이 부족합니다."));return;}
         FICItemAmount Amount;Amount.ItemID=ID;Amount.Count=1;Received.Add(Amount);

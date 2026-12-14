@@ -1,3 +1,6 @@
+// 현재 데리고 다니는 펫을 월드에서 생성하고 유지합니다.
+// 선택이나 월드 상태가 달라질 때 필요한 펫만 표시하고 기존 오브젝트를 정리합니다.
+
 #include "Codex/ICPetFollowerSubsystem.h"
 #include "Codex/ICPetFollower.h"
 #include "Codex/ICCodexSubsystem.h"
@@ -25,7 +28,10 @@ void UICPetFollowerSubsystem::RefreshFollowers()
     if(bRefreshing||!GetWorld())return;TGuardValue<bool> Guard(bRefreshing,true);
     auto* GI=GetWorld()->GetGameInstance();auto* State=GI?GI->GetSubsystem<UICWorldStateSubsystem>():nullptr;
     auto* Codex=GI?GI->GetSubsystem<UICCodexSubsystem>():nullptr;auto* Spawns=GetWorld()->GetSubsystem<UICSpawnSubsystem>();
-    if(!State||!Codex)return;const auto Snapshot=State->ExportState();TSet<FName> Active;
+    if(!State||!Codex)return;
+    // 동행이 없는 동안에는 0.25초마다 월드 전체 저장 상태를 복제할 이유가 없습니다.
+    if(Followers.IsEmpty()&&State->GetCodexState().CharacterPets.IsEmpty())return;
+    const auto Snapshot=State->ExportState();TSet<FName> Active;
     if(Snapshot.bPlayerCreated)for(FName ID:Codex->GetPartyMembers())
     {
         const auto* Member=Snapshot.Characters.Find(ID);const auto* PetIndex=Snapshot.Codex.CharacterPets.Find(ID);

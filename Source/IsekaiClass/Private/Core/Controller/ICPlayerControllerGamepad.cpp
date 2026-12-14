@@ -1,5 +1,8 @@
+// 게임패드 입력을 플레이 동작과 UI 이동에 연결합니다.
+// 스틱·버튼의 입력 상태를 읽고 현재 화면에서 누가 입력을 받아야 하는지 판단합니다.
+
 #include "Core/Controller/ICPlayerController.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "InputKeyEventArgs.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
@@ -105,6 +108,7 @@ bool AICPlayerController::InputKey(const FInputKeyEventArgs& Args)
             Index = (Index + (Args.AmountDepressed < 0 ? 1 : -1) + Choices.Num()) % Choices.Num();
             SelectedInteraction = Choices[Index];
             bInteractionPinned = true;
+            NextInteractionPromptUpdate = 0.0;
             bLastInputGamepad = false;
             return true;
         }

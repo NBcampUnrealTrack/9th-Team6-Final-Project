@@ -1,6 +1,9 @@
+// NPC 대사와 선택지를 화면에 표시합니다.
+// 선택을 대화 시스템에 전달하고 다음 문장이나 다른 상호작용 화면으로 연결합니다.
+
 #include "UI/Dialogue/ICNPCDialogueWidget.h"
 #include "UI/Dialogue/ICStoryTextWidget.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 
 #include "UI/Dialogue/ICDialogueEntryWidget.h"
 #include "UI/Dialogue/ICNPCGiftWidget.h"
@@ -311,8 +314,15 @@ void UICNPCDialogueWidget::RefreshAffinity()
 
 void UICNPCDialogueWidget::AddEntry(FName EntryID, const FText& Label, bool IsEnabled)
 {
-    if (!EntryWidgetClass) return;
-    UICDialogueEntryWidget* Entry = CreateWidget<UICDialogueEntryWidget>(GetOwningPlayer(), EntryWidgetClass);
+    TSubclassOf<UICDialogueEntryWidget> WidgetClass = EntryWidgetClass;
+    if (bShowingInteractionOptions && UICDialogueEntryWidget::IsServiceEntry(EntryID))
+    {
+        static const TSoftClassPtr<UICDialogueEntryWidget> DefaultService(FSoftObjectPath(
+            TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_DialogueEntryService.WBP_IC_DialogueEntryService_C")));
+        WidgetClass = (ServiceEntryWidgetClass.IsNull() ? DefaultService : ServiceEntryWidgetClass).LoadSynchronous();
+    }
+    if (!ensure(WidgetClass)) return;
+    UICDialogueEntryWidget* Entry = CreateWidget<UICDialogueEntryWidget>(GetOwningPlayer(), WidgetClass);
     if (!Entry) return;
     Entry->SetEntry(EntryID, Label, IsEnabled, bShowingInteractionOptions);
     Entry->OnEntryPressed.AddUniqueDynamic(this, &ThisClass::HandleEntry);

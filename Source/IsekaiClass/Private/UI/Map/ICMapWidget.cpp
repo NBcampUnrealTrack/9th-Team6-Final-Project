@@ -1,3 +1,6 @@
+// 플레이어가 보는 전체 지도와 지역 사이의 표시·입력을 연결합니다.
+// 현재 선택한 지역과 목표·워프 표식을 지도 화면에 반영합니다.
+
 #include "UI/Map/ICMapWidget.h"
 #include "World/ICTreasureChest.h"
 #include "World/Streaming/ICDestinationStreaming.h"
@@ -48,7 +51,7 @@
 #include "Engine/GameViewportClient.h"
 #include "UnrealClient.h"
 #include "Rendering/SlateRenderer.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Styling/CoreStyle.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "World/State/ICWorldStateSubsystem.h"
@@ -706,6 +709,8 @@ bool UICMapWidget::BeginTravel(FName ID)
     FString Reason;if(!Player->PartyWarp->CanWarp(ID,Rules.TravelCostGold,Reason)){Status=Local(FText::FromString(Reason));RefreshLabels();return false;}
     if (!TravelDestination) TravelDestination = Player->PartyWarp->PrepareDestination(ID);
     if (GetWorld()->IsPartitionedWorld() && !TravelDestination) return false;
+    // 확인 중에는 패키지를 준비하고, 확정 후에만 도착지의 충돌과 액터를 활성화합니다.
+    if (TravelDestination) TravelDestination->ActivateForArrival();
     PendingWarp=ID;bTraveling=true;bMoved=false;TravelElapsed=0;PC->bInEvent=true;Player->GetCharacterMovement()->StopMovementImmediately();
     TravelStartedAt = FPlatformTime::Seconds();
     if (TravelDestination)

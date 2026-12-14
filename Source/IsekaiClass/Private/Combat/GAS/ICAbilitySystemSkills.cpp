@@ -1,3 +1,6 @@
+// 스킬의 등록, 조회, 사용 조건과 실행에 필요한 데이터를 연결합니다.
+// 무기와 현재 캐릭터 상태를 바탕으로 사용할 수 있는 스킬을 판정하는 전투 경로입니다.
+
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Combat/GAS/Abilities/ICGameplayAbility.h"
 #include "Combat/GAS/Effects/ICGameplayEffects.h"

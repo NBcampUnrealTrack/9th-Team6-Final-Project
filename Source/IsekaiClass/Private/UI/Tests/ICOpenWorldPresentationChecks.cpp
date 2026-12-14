@@ -1,3 +1,6 @@
+// 오픈월드 플레이에서 UI·캐릭터 외형·생활 연출이 이어지는지 확인합니다.
+// 실제 에셋과 월드의 오브젝트를 읽어 화면에 필요한 표현이 맞는지 검사합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"
@@ -27,7 +30,7 @@
 #include "InputKeyEventArgs.h"
 #include "AI/ICAIController.h"
 #include "Time/ICTimeSubsystem.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "UI/Map/ICMapWidget.h"
 #include "UI/Map/ICAtlasMapView.h"
 #include "UI/Map/ICMapTextureImage.h"
@@ -185,7 +188,7 @@ bool FICHUDVisibilityKeyCheck::RunTest(const FString&)
     HUD->NativeTick(FGeometry(), 0.f);
     auto Inventory = F.State->GetInventorySnapshot();
     auto& Equipped = Inventory.Equipment[0];
-    Equipped.ItemID = TEXT("EQP_NEW_BOW_01");
+    Equipped.ItemID = TEXT("EQP_WPN_BOW_001");
     Equipped.InstanceID = FGuid::NewGuid();
     Equipped.Count = 1;
     Inventory.bWeaponSheathed = false;
@@ -196,13 +199,21 @@ bool FICHUDVisibilityKeyCheck::RunTest(const FString&)
     UI->SetHUD(HUD);
     auto* Layer = HUD->GetParent();
     if (!TestNotNull(TEXT("HUD is mounted in its layer"), Layer)) return false;
+    const auto* Vitals = HUD->GetWidgetFromName(TEXT("HUD_PlayerStatus"));
+    if (!TestNotNull(TEXT("The HUD has the player status card"), Vitals)) return false;
+    const auto IsStatusHidden = [Vitals, HUD]()
+    {
+        for (const UWidget* Part=Vitals; Part && Part!=HUD; Part=Part->GetParent())
+            if (Part->GetVisibility()==ESlateVisibility::Collapsed || Part->GetRenderOpacity()<=0.f) return true;
+        return false;
+    };
     auto Key = [&F](EInputEvent Event) {
         return F.PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), EKeys::Z, Event, 0));
     };
     TestTrue(TEXT("HUD starts visible"), UI->IsHUDVisible());
     TestTrue(TEXT("Z hides HUD"), Key(IE_Pressed));
     TestFalse(TEXT("Player preference becomes hidden"), UI->IsHUDVisible());
-    TestEqual(TEXT("HUD layer is collapsed"), Layer->GetVisibility(), ESlateVisibility::Collapsed);
+    TestTrue(TEXT("Player status is hidden while the boss bar layer remains available"), IsStatusHidden());
     Key(IE_Repeat);
     TestFalse(TEXT("Holding Z does not toggle repeatedly"), UI->IsHUDVisible());
     F.PC->Menu = TEXT("Pause");
@@ -212,7 +223,7 @@ bool FICHUDVisibilityKeyCheck::RunTest(const FString&)
     TestFalse(TEXT("Z does not toggle while a menu is open"), UI->IsHUDVisible());
     F.PC->Menu.Empty();
     UI->SetMenuContext(F.PC, nullptr, false);
-    TestEqual(TEXT("Hidden HUD stays hidden after closing menu"), Layer->GetVisibility(), ESlateVisibility::Collapsed);
+    TestTrue(TEXT("Player status stays hidden after closing the menu"), IsStatusHidden());
     TestTrue(TEXT("Z restores HUD"), Key(IE_Pressed));
     TestTrue(TEXT("Player preference becomes visible"), UI->IsHUDVisible());
     TestEqual(TEXT("HUD layer is restored"), Layer->GetVisibility(), ESlateVisibility::SelfHitTestInvisible);

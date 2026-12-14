@@ -1,3 +1,6 @@
+// 게임이 읽을 여러 데이터 표를 한 묶음으로 등록합니다.
+// 아이템이나 NPC 같은 정의 종류를 실제 Unreal 표와 연결하는 목록입니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"

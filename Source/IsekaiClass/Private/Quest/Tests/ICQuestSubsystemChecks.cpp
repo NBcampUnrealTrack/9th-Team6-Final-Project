@@ -1,3 +1,6 @@
+// 퀘스트가 열리고 목표를 진행한 뒤 보상이 지급되는지 검사합니다.
+// 중복 지급이나 올바르지 않은 상태에서의 실행도 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
@@ -470,6 +473,7 @@ bool FICQuestObjectiveDialogueCheck::RunTest(const FString& Parameters)
     FICQuestFixture Fixture;
     FICQuestRow Quest;
     Quest.ID = TEXT("QST_TALK_998");
+    Quest.OfferNPCID = TEXT("NPC_R01_997");
     Quest.CompletionMode = EICQuestCompletionMode::NPCInteraction;
     Quest.TurnInNPCID = TEXT("NPC_R01_998");
     FICQuestObjectiveDefinition Objective;
@@ -497,6 +501,9 @@ bool FICQuestObjectiveDialogueCheck::RunTest(const FString& Parameters)
 
     FICWorldState World = Fixture.State->ExportState();
     World.Quests.Reset();
+    Fixture.State->RestoreState(World);
+    TestEqual(TEXT("Nearby quest giver shows an available marker"), Fixture.Quests->GetNPCQuestMarkerForHUD(Quest.OfferNPCID, true), 1);
+    TestEqual(TEXT("Distant quest giver skips the available marker"), Fixture.Quests->GetNPCQuestMarkerForHUD(Quest.OfferNPCID, false), 0);
     FICQuestState& Progress = World.Quests.Add(Quest.ID);
     Progress.bAccepted = true;
     Fixture.State->RestoreState(World);
@@ -506,6 +513,7 @@ bool FICQuestObjectiveDialogueCheck::RunTest(const FString& Parameters)
     Fixture.State->RestoreState(World);
     TestEqual(TEXT("Started objective selects its dedicated dialogue"),
         Fixture.Quests->GetNPCObjectiveDialogue(Dialogue.NPCID), Dialogue.ID);
+    TestEqual(TEXT("Distant NPC still shows the tracked objective marker"), Fixture.Quests->GetNPCQuestMarkerForHUD(Dialogue.NPCID, false), 2);
     TestTrue(TEXT("Other NPCs use ordinary dialogue"),
         Fixture.Quests->GetNPCObjectiveDialogue(TEXT("NPC_R01_997")).IsNone());
     TestFalse(TEXT("A generic conversation cannot satisfy the dedicated objective"),
@@ -520,6 +528,7 @@ bool FICQuestObjectiveDialogueCheck::RunTest(const FString& Parameters)
             FGuid::NewGuid(), EICLifeActivity::Gathering, NAME_None, Dialogue.ID));
     TestTrue(TEXT("Satisfied objective no longer overrides ordinary dialogue"),
         Fixture.Quests->GetNPCObjectiveDialogue(Dialogue.NPCID).IsNone());
+    TestEqual(TEXT("Distant NPC still shows the quest turn-in marker"), Fixture.Quests->GetNPCQuestMarkerForHUD(Dialogue.NPCID, false), 2);
     Progress.bAbandoned = true;
     Fixture.State->RestoreState(World);
     TestTrue(TEXT("Abandoned quest cannot select its dialogue"),

@@ -1,3 +1,6 @@
+// 대화를 보여 줄 때 사용할 화면·카메라 연출 설정을 지정합니다.
+// 대사 원문과 별도로, 대화를 어떤 모습으로 재생할지 표에서 정할 수 있게 합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"

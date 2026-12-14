@@ -1,3 +1,6 @@
+// 강화 화면에서 대상 장비, 재료와 결과 정보를 보여 줍니다.
+// 선택한 항목을 실제 강화 시스템에 요청하고 돌아온 상태를 표시합니다.
+
 #include "UI/Life/ICEnhancementWidget.h"
 #include "UI/Life/ICCraftingStationWidget.h"
 #include "UI/Framework/ICText.h"
@@ -64,7 +67,6 @@ void UICEnhancementChoiceButton::BuildLayout(UWidgetTree* T)
 void UICEnhancementChoiceButton::SetItem(UICInventoryComponent* Inventory,FName ItemID,const FText& Caption,int32 Count)
 {
     SetCaption(Caption);
-    SetToolTipText(Caption);
     if (auto* Icon=Cast<UImage>(GetWidgetFromName(TEXT("EnhanceItemIcon"))))
         Icon->SetBrushFromTexture(UICQuickSlotsWidget::ResolveHUDIcon(Inventory->Find(ItemID)));
     ICEnhanceLayout::Set(this,TEXT("EnhanceItemCount"),Count>1?FText::AsNumber(Count):FText::GetEmpty());

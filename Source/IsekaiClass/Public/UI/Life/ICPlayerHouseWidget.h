@@ -1,3 +1,6 @@
+// 집 건축과 가구 배치 화면에서 품목 선택 및 배치 조작을 관리합니다.
+// 플레이어가 고른 부품·위치를 실제 집 건축 시스템에 요청하고 미리보기를 표시합니다.
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -15,6 +18,7 @@ class UWidgetTree;
 class UImage;
 class USceneCaptureComponent2D;
 class UStaticMeshComponent;
+class UTexture2D;
 class UTextureRenderTarget2D;
 class FICHouseMovementInput;
 
@@ -46,6 +50,11 @@ public:
     static bool MoveTitleToCatalog(UWidgetTree& Tree);
     void Configure(AICPlayerHouse* InHouse);
     bool HandleBuildKey(const FKey& Key);
+
+    // Keys are House Style row names. Built-in furniture uses the piece name (Bed or StorageChest).
+    // The same illustration is used in the construction grid and its selection details.
+    UPROPERTY(EditDefaultsOnly, Category="Construction", meta=(DisplayName="Construction Catalog Icons"))
+    TMap<FName, TSoftObjectPtr<UTexture2D>> CatalogIcons;
 
 protected:
     virtual void NativeOnInitialized() override;

@@ -1,3 +1,6 @@
+// 공격할 대상을 찾고 몬스터에게 이동과 공격을 요청하는 AI 조종기입니다.
+// 대상이 멀어지거나 이동 요청이 실패하면 현재 행동을 정리하고 다시 판단합니다.
+
 #include "AI/ICAIController.h"
 #include "AI/ICMonsterBTNodes.h"
 #include "StateTree.h"
@@ -30,6 +33,15 @@
 namespace
 {
     constexpr float MonsterWanderWaitDeviationSeconds = 1.0f;
+
+    bool HasActivePathTo(const AAIController& Controller, const FVector& Goal)
+    {
+        const auto* Following = Controller.GetPathFollowingComponent();
+        if (!Following || Following->GetStatus() != EPathFollowingStatus::Moving) return false;
+        const auto Path = Following->GetPath();
+        // 부분 경로나 로드가 풀린 경로는 재사용하지 않아 새로 열린 길을 다시 찾을 수 있습니다.
+        return Path.IsValid() && Path->IsValid() && !Path->IsPartial() && Path->GetGoalLocation().Equals(Goal, 50.);
+    }
 
     bool ContainsWanderPicker(const UBTCompositeNode* Composite)
     {
@@ -85,7 +97,8 @@ bool AICAIController::StartExecution(UStateTree* Tree,UBehaviorTree* Behavior)
     if(Behavior)
     {
         UBehaviorTree* BehaviorToRun = Behavior;
-        if (Cast<AICEnemyBase>(GetPawn()))
+        auto* Enemy = Cast<AICEnemyBase>(GetPawn());
+        if (Enemy)
         {
             RuntimeMonsterBehaviorTree = DuplicateObject<UBehaviorTree>(Behavior, this);
             if (RuntimeMonsterBehaviorTree)
@@ -94,7 +107,17 @@ bool AICAIController::StartExecution(UStateTree* Tree,UBehaviorTree* Behavior)
                 BehaviorToRun = RuntimeMonsterBehaviorTree;
             }
         }
-        bUsesAuthoredTree=RunBehaviorTree(BehaviorToRun);if(!bUsesAuthoredTree)UE_LOG(LogICCore,Warning,TEXT("[AI.BehaviorFailed] %s"),*GetPathNameSafe(BehaviorToRun));
+        UBlackboardComponent* MonsterBlackboard = nullptr;
+        const bool bBlackboardReady = !Enemy || !BehaviorToRun->BlackboardAsset
+            || UseBlackboard(BehaviorToRun->BlackboardAsset, MonsterBlackboard);
+        if (MonsterBlackboard)
+        {
+            // The first wander task can run before the state service ticks.
+            MonsterBlackboard->SetValueAsVector(TEXT("HomeLocation"), Enemy->GetOrigin());
+            MonsterBlackboard->SetValueAsObject(TEXT("SelfActor"), Enemy);
+        }
+        bUsesAuthoredTree = bBlackboardReady && RunBehaviorTree(BehaviorToRun);
+        if (!bUsesAuthoredTree) UE_LOG(LogICCore, Warning, TEXT("[AI.BehaviorFailed] %s"), *GetPathNameSafe(BehaviorToRun));
     }
     else if(Tree){ScheduleRunner->SetStateTree(Tree);ScheduleRunner->StartLogic();bUsesAuthoredTree=ScheduleRunner->IsRunning();if(!bUsesAuthoredTree)UE_LOG(LogICCore,Warning,TEXT("[AI.StateTreeFailed] %s"),*GetPathNameSafe(Tree));}
     if (bInteractionHold && ScheduleRunner->IsRunning()) ScheduleRunner->PauseLogic(TEXT("Dialogue"));
@@ -108,6 +131,14 @@ void AICAIController::StopExecution()
     bPendingHitInvestigation=bHitInvestigationMemory=bCachedAggroPathAvailable=false;MonsterAggroDebugText.Reset();
     ScheduleRunner->StopLogic(TEXT("상태 전환"));if(ScheduleRunner->IsPaused())ScheduleRunner->ResumeLogic(TEXT("상태 전환"));if(BrainComponent&&BrainComponent!=ScheduleRunner)BrainComponent->StopLogic(TEXT("상태 전환"));
 }
+
+void AICAIController::SetMonsterBehaviorTarget(AICCharacterBase* NewTarget)
+{
+    Target = NewTarget;
+    if (NewTarget)
+        if (auto* Enemy = Cast<AICEnemyBase>(GetPawn())) Enemy->SetReducedIdleUpdate(false);
+}
+
 void AICAIController::NotifyMonsterAttacked(AICCharacterBase* Attacker, const bool bWithinDamageRange)
 {
     auto* Enemy = Cast<AICEnemyBase>(GetPawn());
@@ -116,6 +147,7 @@ void AICAIController::NotifyMonsterAttacked(AICCharacterBase* Attacker, const bo
         || !Enemy->IsHostileTo(Attacker) || !Attacker->GetICAbilitySystem()
         || !Attacker->GetICAbilitySystem()->IsAlive()) return;
 
+    Enemy->SetReducedIdleUpdate(false);
     const FICMonsterRow& Definition = Enemy->GetMonsterDefinition();
     const auto* PatternEnemy = Cast<AICPatternEnemy>(Enemy);
     const bool bPreserveCommittedPattern = PatternEnemy && PatternEnemy->IsHeavyAttackCommitted();
@@ -518,7 +550,7 @@ bool AICAIController::RequestHomeBehaviorMove(const FVector& Goal, float Accepta
     if (!GetPawn() || bInteractionHold) return false;
     if (AICCharacterBase* ControlledCharacter = Cast<AICCharacterBase>(GetPawn()))
         ControlledCharacter->GetCharacterMovement()->bOrientRotationToMovement = true;
-    return MoveToLocation(Goal, FMath::Max(10.f, AcceptanceRadiusCm), true, true, true, false, GetNonCompanionNavigationFilter()) != EPathFollowingRequestResult::Failed;
+    return HasActivePathTo(*this, Goal) || MoveToLocation(Goal, FMath::Max(10.f, AcceptanceRadiusCm), true, true, true, false, GetNonCompanionNavigationFilter()) != EPathFollowingRequestResult::Failed;
 }
 void AICAIController::StopHomeBehaviorMove()
 {
@@ -565,6 +597,8 @@ bool AICAIController::TryRecoverCompanion(bool bPathFailure)
     return true;
 }
 
+// 매 프레임 호출될 수 있는 AI 진입점이지만 여기서 항상 같은 판단을 반복하지는 않습니다.
+// 몹의 활동 여부와 다음 판단 시각을 확인하고 이동과 전투를 필요한 때에만 갱신합니다.
 void AICAIController::Tick(float DeltaSeconds)
 {
     IC_TRACE_FUNCTION();Super::Tick(DeltaSeconds);if(!bExecutionReady)return;auto* T=GetGameInstance()?GetGameInstance()->GetSubsystem<UICTimeSubsystem>():nullptr;
@@ -573,7 +607,12 @@ void AICAIController::Tick(float DeltaSeconds)
     {
         auto* NPC=Cast<AICNPCBase>(GetPawn());auto* State=GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>();
         const auto* Member=State&&NPC?State->GetStoredCharacter(NPC->GetCharacterID()):nullptr;
-        NextDecisionAt=T->GetClock().PlaySecond+(Member&&Member->Mode==EICCharacterMode::Companion?.1:.25);Decide();
+        const auto* Enemy = Cast<AICEnemyBase>(GetPawn());
+        const double DecisionInterval = Enemy && Enemy->UsesReducedIdleUpdate()
+            ? AICEnemyBase::DistantIdleAIInterval
+            : (Member && Member->Mode == EICCharacterMode::Companion ? .1 : .25);
+        NextDecisionAt = T->GetClock().PlaySecond + DecisionInterval;
+        Decide();
     }
     if(T->IsRunning())
         if(auto* Enemy=Cast<AICEnemyBase>(GetPawn());Enemy&&!Enemy->IsReturning()&&Enemy->GetICAbilitySystem()&&Enemy->GetICAbilitySystem()->IsAlive()&&Target.IsValid()&&Enemy->IsHostileTo(Target.Get()))
@@ -614,7 +653,8 @@ void AICAIController::Decide()
         {
 
             C->GetCharacterMovement()->bOrientRotationToMovement=true;
-            MoveToLocation(Goal, 100.f, true, true, true, false, GetNonCompanionNavigationFilter());
+            if (!HasActivePathTo(*this, Goal))
+                MoveToLocation(Goal, 100.f, true, true, true, false, GetNonCompanionNavigationFilter());
         }
         else
         {
@@ -637,7 +677,7 @@ void AICAIController::Decide()
     if(Enemy->IsReturning())
     {Target.Reset();ClearFocus(EAIFocusPriority::Gameplay);if(FVector::DistSquared(C->GetActorLocation(),Enemy->GetOrigin())<=FMath::Square(FMath::Max(50.,M.ReturnAcceptanceRadiusCm))){StopMovement();Enemy->FinishReturn();}else MoveToLocation(Enemy->GetOrigin(),FMath::Max(20.,M.ReturnAcceptanceRadiusCm*.6),false,true,true,false,GetNonCompanionNavigationFilter());return;}
     bool bCanSeeTarget = false;
-    Target = SelectMonsterAggroTarget(Target.Get(), bCanSeeTarget, true);
+    SetMonsterBehaviorTarget(SelectMonsterAggroTarget(Target.Get(), bCanSeeTarget, true));
     if(!Target.IsValid())
     {
         StopMovement();ClearFocus(EAIFocusPriority::Gameplay);

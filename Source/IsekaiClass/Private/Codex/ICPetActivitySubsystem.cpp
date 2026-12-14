@@ -1,3 +1,6 @@
+// 사육과 펫 활동의 규칙을 실행하고 결과를 기록합니다.
+// 유효한 대상과 슬롯인지 확인한 다음 펫 상태와 관련 보상을 갱신합니다.
+
 #include "Codex/ICPetActivitySubsystem.h"
 #include "Codex/ICPetFence.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"

@@ -1,3 +1,6 @@
+// 여러 Unreal 블루프린트와 관련 에셋의 설정을 에디터에서 정비합니다.
+// 각 도구의 실행 조건에 지정된 프로젝트 에셋을 읽거나 업데이트합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"

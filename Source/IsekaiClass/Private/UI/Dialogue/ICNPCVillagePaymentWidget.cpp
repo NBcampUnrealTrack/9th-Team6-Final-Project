@@ -1,3 +1,6 @@
+// NPC 관련 마을 납부 요청과 비용을 보여 주는 화면입니다.
+// 사용자가 확정하면 실제 거래 처리에 요청을 전달합니다.
+
 #include "UI/Dialogue/ICNPCVillagePaymentWidget.h"
 
 #include "Components/Button.h"
@@ -8,7 +11,7 @@
 #include "InputCoreTypes.h"
 #include "Life/World/ICPlayerHouse.h"
 #include "Quest/ICQuestSubsystem.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "UI/Framework/ICText.h"
 #include "World/State/ICWorldStateSubsystem.h"
 

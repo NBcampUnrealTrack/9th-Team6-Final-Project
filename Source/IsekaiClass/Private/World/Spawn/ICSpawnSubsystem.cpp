@@ -1,4 +1,8 @@
+// 현재 로드된 지역의 몬스터 출현, 재생과 제거를 관리합니다.
+// 지역과 스폰 슬롯의 상태를 비교해 필요한 오브젝트만 만들거나 정리합니다.
+
 #include "World/Spawn/ICSpawnSubsystem.h"
+#include "Debug/ICMonsterLayoutIDs.h"
 #include "UI/Framework/ICText.h"
 #include "Inventory/Rewards/ICRewardService.h"
 #include "World/Anchors/ICWorldAnchor.h"
@@ -13,6 +17,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/Level.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
 #include "Components/CapsuleComponent.h"
@@ -33,7 +38,8 @@ namespace ICSpawnNPC
 
     // 앵커를 막고 있는 것이 침대(생활 오브젝트)뿐인지 확인한다.
     // NPC 캡슐은 원래 침대를 무시하고 움직이므로(AICNPCBase::BeginPlay) 침대와 겹쳐 생성해도 된다.
-    bool IsBlockedOnlyByBeds(UWorld* World, UClass* Type, const FVector& Location)
+    enum class ESpace { Free, Bed, Blocked };
+    ESpace CheckSpace(UWorld* World, UClass* Type, const FVector& Location)
     {
         float Radius, HalfHeight; GetCapsuleSize(Type, Radius, HalfHeight);
         TArray<FOverlapResult> Overlaps;
@@ -43,10 +49,10 @@ namespace ICSpawnNPC
         {
             if (!Overlap.bBlockingHit) continue;
             const AICLifeObjectActor* Object = Cast<AICLifeObjectActor>(Overlap.GetActor());
-            if (!Object || Object->ObjectType != EICLifeObjectType::Bed) return false;
+            if (!Object || Object->ObjectType != EICLifeObjectType::Bed) return ESpace::Blocked;
             bAnyBed = true;
         }
-        return bAnyBed;
+        return bAnyBed ? ESpace::Bed : ESpace::Free;
     }
 
     // 앵커 주변(1~3m) 빈 바닥을 찾는다. 침대는 NPC가 통과하므로 막힘으로 보지 않는다.
@@ -55,8 +61,8 @@ namespace ICSpawnNPC
         float Radius, HalfHeight; GetCapsuleSize(Type, Radius, HalfHeight);
         auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
         const bool bHasNav = Nav && Nav->GetDefaultNavDataInstance(FNavigationSystem::DontCreate);
-        for (const float Ring : {100.f, 200.f, 300.f})
-        for (int32 I = 0; I < 8; ++I)
+        for (const float Ring : {0.f, 100.f, 200.f, 300.f})
+        for (int32 I = 0; I < (Ring == 0.f ? 1 : 8); ++I)
         {
             const double Angle = I * PI / 4.;
             FVector Position = Anchor.GetLocation() + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.) * Ring;
@@ -110,6 +116,11 @@ bool UICSpawnSubsystem::RegisterPlacedMonster(AICEnemyBase* Monster)
 {
     if(!IsValid(Monster)||bTearingDown||!Monster->PlacementGuid.IsValid())return false;
     auto* GI=GetWorld()->GetGameInstance();auto* D=GI?GI->GetSubsystem<UICDefinitionSubsystem>():nullptr;FICDefinitionResult R;
+    // 폐기된 BP 기본값만 바꿉니다. 제작자가 배치한 클래스와 현행 행이 다르면 교체하지 않습니다.
+    const FName Active = ICMonsterLayout::ActiveID(Monster->MonsterID);
+    if (D && Active != Monster->MonsterID)
+        if (const auto* Current = D->Find<FICMonsterRow>(Active, R); Current && Current->PawnClass.Get()==Monster->GetClass())
+            Monster->MonsterID = Active;
     if(!D||!D->Find<FICMonsterRow>(Monster->MonsterID,R))
     {UE_LOG(LogICData,Warning,TEXT("[Spawn.PlacedMonsterMissingDefinition] Actor=%s MonsterID=%s"),*Monster->GetPathName(),*Monster->MonsterID.ToString());return false;}
     // Runtime WP cells have generated package names. Retain the source world's
@@ -172,9 +183,11 @@ bool UICSpawnSubsystem::FindSafePartyPlacement(FName ID,FTransform& Transform) c
     }
     return false;
 }
+// 로드된 월드에서 어떤 몬스터가 있어야 하는지 스폰 지점과 저장 상태로 결정합니다.
+// 이미 살아 있는 몬스터를 매번 새로 만들지 않고, 출현과 제거가 필요한 경우를 구분합니다.
 void UICSpawnSubsystem::RefreshSpawns()
 {
-    IC_TRACE_FUNCTION();if(!bReady||bRefreshing||bTearingDown)return;TGuardValue<bool> Guard(bRefreshing,true);auto* GI=GetWorld()->GetGameInstance();auto* S=GI?GI->GetSubsystem<UICWorldStateSubsystem>():nullptr;auto* D=GI?GI->GetSubsystem<UICDefinitionSubsystem>():nullptr;auto* T=GI?GI->GetSubsystem<UICTimeSubsystem>():nullptr;if(!S||!D||!T||!S->ExportState().bPlayerCreated)return;
+    IC_TRACE_FUNCTION();if(!bReady||bRefreshing||bTearingDown)return;TGuardValue<bool> Guard(bRefreshing,true);auto* GI=GetWorld()->GetGameInstance();auto* S=GI?GI->GetSubsystem<UICWorldStateSubsystem>():nullptr;auto* D=GI?GI->GetSubsystem<UICDefinitionSubsystem>():nullptr;auto* T=GI?GI->GetSubsystem<UICTimeSubsystem>():nullptr;if(!S||!D||!T||!S->HasCreatedPlayer())return;
     // Keep the current party, but leave village schedules and pending rewards outside.
     const auto* Trial=GI->GetSubsystem<UICFinalTrialSubsystem>();
     const bool bFinalArena=Trial && Trial->IsArena();
@@ -235,34 +248,35 @@ void UICSpawnSubsystem::RefreshSpawns()
             Wanted=ResolveLoadedAnchor(RequiredAnchor,Position);
             if(!Wanted)
             {
-                if(!NPCsWaitingForAnchor.Contains(ID))UE_LOG(LogICWorldState,Warning,TEXT("[Spawn.NPCWaitingForAnchor] NPC=%s Anchor=%s"),*ID.ToString(),*RequiredAnchor.ToString());
+                // 월드 파티션에서 먼 지역의 앵커는 아직 메모리에 없을 수 있습니다.
+                // 정의 자체가 없을 때만 경고하고, 정상적인 셀 대기는 등록 시 재시도합니다.
+                if(!NPCsWaitingForAnchor.Contains(ID) && !D->Find<FICAnchorRow>(RequiredAnchor,R))
+                    UE_LOG(LogICWorldState,Warning,TEXT("[Spawn.NPCMissingAnchor] NPC=%s Anchor=%s"),*ID.ToString(),*RequiredAnchor.ToString());
                 NPCsWaitingForAnchor.Add(ID);
             }
             else NPCsWaitingForAnchor.Remove(ID);
         }
         auto* Existing=Cast<AICNPCBase>(FindCharacter(ID));if(Existing){NPCs.Add(ID,Existing);if(!Wanted&&!Existing->IsActorBeingDestroyed())Existing->Destroy();continue;}if(!Wanted)continue;
         UClass* Type=Row->ActorClass.IsNull()?AICNPCBase::StaticClass():Row->ActorClass.LoadSynchronous();if(!Type||!Type->IsChildOf(AICNPCBase::StaticClass())){UE_LOG(LogICData,Warning,TEXT("[Spawn.NPCClassInvalid] %s"),*ID.ToString());continue;}
-        // 앵커가 바닥·벽에 살짝 겹쳐 있어도 근처 빈 자리로 옮겨 생성한다(완전히 막혀 있으면 생성하지 않는다).
-        FActorSpawnParameters SpawnParams;
-        SpawnParams.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButDontSpawnIfColliding;
-        auto* Actor=GetWorld()->SpawnActor<AICNPCBase>(Type,Position,SpawnParams);
-        if(!Actor)
+        // 실패한 액터를 생성했다가 없애지 않도록 먼저 NPC 캡슐을 검사합니다.
+        // 바닥에 파묻힌 경우 같은 자리의 높이를 먼저 맞추고, 이후 반경 3m까지 탐색합니다.
+        auto Space=ICSpawnNPC::CheckSpace(GetWorld(),Type,Position.GetLocation());
+        if(Space==ICSpawnNPC::ESpace::Blocked)
         {
-            // 침대 위 앵커(누울 자리)는 침대와 겹쳐도 생성한다. 그 밖에 막혀 있으면 앵커 주변 빈 바닥에 생성한다.
-            FActorSpawnParameters ForceParams;
-            ForceParams.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
             FTransform Nearby;
-            if(ICSpawnNPC::IsBlockedOnlyByBeds(GetWorld(),Type,Position.GetLocation()))
+            if(ICSpawnNPC::FindClearSpotNear(GetWorld(),Type,Position,Nearby))
             {
-                Actor=GetWorld()->SpawnActor<AICNPCBase>(Type,Position,ForceParams);
-                if(Actor)UE_LOG(LogICWorldState,Log,TEXT("[Spawn.NPCOnBed] NPC=%s 앵커가 침대와 겹쳐 있어 침대 위에 생성"),*ID.ToString());
-            }
-            else if(ICSpawnNPC::FindClearSpotNear(GetWorld(),Type,Position,Nearby))
-            {
-                Actor=GetWorld()->SpawnActor<AICNPCBase>(Type,Nearby,ForceParams);
-                if(Actor)UE_LOG(LogICWorldState,Warning,TEXT("[Spawn.NPCMovedNearAnchor] NPC=%s Anchor=%s → %s (앵커가 막혀 있어 주변 빈 자리에 생성)"),*ID.ToString(),*Position.GetLocation().ToCompactString(),*Nearby.GetLocation().ToCompactString());
+                UE_LOG(LogICWorldState,Log,TEXT("[Spawn.NPCMovedNearAnchor] NPC=%s Anchor=%s -> %s"),*ID.ToString(),*Position.GetLocation().ToCompactString(),*Nearby.GetLocation().ToCompactString());
+                Position=Nearby;
+                Space=ICSpawnNPC::CheckSpace(GetWorld(),Type,Position.GetLocation());
             }
         }
+        FActorSpawnParameters SpawnParams;
+        // 침대만 겹친 경우에 한해 기존 취침 위치를 허용합니다. 벽이나 다른 NPC는 무시하지 않습니다.
+        SpawnParams.SpawnCollisionHandlingOverride=Space==ICSpawnNPC::ESpace::Bed
+            ? ESpawnActorCollisionHandlingMethod::AlwaysSpawn
+            : ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButDontSpawnIfColliding;
+        auto* Actor=GetWorld()->SpawnActor<AICNPCBase>(Type,Position,SpawnParams);
         if(!Actor)
         {
             UE_LOG(LogICWorldState,Warning,TEXT("[Spawn.NPCCreateFailed] NPC=%s Class=%s Location=%s 앵커 위치가 바닥/벽/다른 오브젝트에 막혀 있습니다. 앵커를 바닥에서 약 100cm 위, 빈 공간으로 옮겨 주세요."),*ID.ToString(),*GetNameSafe(Type),*Position.GetLocation().ToCompactString());
@@ -301,22 +315,50 @@ void UICSpawnSubsystem::RefreshSpawns()
         WantedKeys.Add(FName(*(Point->SpawnerID.ToString()+TEXT(":0"))));
         RefreshEnemySlot(Point->SpawnerID,Point->Slot,Point->GetActorTransform(),Point->MonsterClass,true);
     }
-    for(auto It=Enemies.CreateIterator();It;++It)if(!WantedKeys.Contains(It.Key())){if(It.Value().IsValid())It.Value()->Destroy();It.RemoveCurrent();}
+    TArray<FVector, TInlineAllocator<4>> PlayerLocations;
+    for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+        if (const APlayerController* Controller = It->Get())
+            if (const APawn* Pawn = Controller->GetPawn()) PlayerLocations.Add(Pawn->GetActorLocation());
+
+    for (auto It = Enemies.CreateIterator(); It; ++It)
+    {
+        AICEnemyBase* Enemy = It.Value().Get();
+        if (!WantedKeys.Contains(It.Key()))
+        {
+            if (Enemy) Enemy->Destroy();
+            It.RemoveCurrent();
+            continue;
+        }
+        if (!Enemy) continue;
+
+        double ClosestDistanceSquared = PlayerLocations.IsEmpty() ? 0.0 : TNumericLimits<double>::Max();
+        const FVector EnemyLocation = Enemy->GetActorLocation();
+        for (const FVector& PlayerLocation : PlayerLocations)
+            ClosestDistanceSquared = FMath::Min(ClosestDistanceSquared, FVector::DistSquared(EnemyLocation, PlayerLocation));
+        Enemy->UpdateIdleUpdateRate(ClosestDistanceSquared);
+    }
 }
 void UICSpawnSubsystem::RefreshEnemySlot(FName ID,const FICSpawnSlotDefinition& Slot,const FTransform& Origin,UClass* Class,bool bPlaced,bool bRestoreOnActivation)
 {
     auto* GI=GetWorld()->GetGameInstance();auto* S=GI->GetSubsystem<UICWorldStateSubsystem>();auto* D=GI->GetSubsystem<UICDefinitionSubsystem>();auto* T=GI->GetSubsystem<UICTimeSubsystem>();FICDefinitionResult R;
     const auto* Monster=D->Find<FICMonsterRow>(Slot.MonsterID,R);if(!Monster||!Class||!Class->IsChildOf(AICEnemyBase::StaticClass()))return;
     const FName Key(*(ID.ToString()+TEXT(":")+FString::FromInt(Slot.SpawnSlotIndex)));
-    auto World=S->ExportState();auto* Saved=World.SpawnSlots.Find(Key);
+    const FICSpawnSlotState* Saved = S->GetStoredSpawnSlot(Key);
     AICEnemyBase* Existing=Enemies.FindRef(Key).Get();
     if(Saved&&Saved->bDefeated)
     {
-        if(Saved->RespawnReadyAtGameMinute<0)
-        {Saved->RespawnReadyAtGameMinute=T->GetClock().GameMinute+FMath::Max(0.,Monster->RespawnGameMinutes);S->ApplyWorldProgress(World);}
+        double RespawnReadyAt = Saved->RespawnReadyAtGameMinute;
+        const bool bRewardPending = Saved->bRewardPending;
+        if (RespawnReadyAt < 0)
+        {
+            RespawnReadyAt = T->GetClock().GameMinute + FMath::Max(0., Monster->RespawnGameMinutes);
+            auto World = S->ExportState();
+            World.SpawnSlots.FindChecked(Key).RespawnReadyAtGameMinute = RespawnReadyAt;
+            if (!S->ApplyWorldProgress(World)) return;
+        }
         // A placed copy loaded during its cooldown must not resurrect the enemy.
         if(Existing&&!Existing->HasInitializedEnemy()){Existing->ReleaseForLoad();Existing->Destroy();Enemies.Remove(Key);Existing=nullptr;}
-        if(Saved->bRewardPending||T->GetClock().GameMinute<Saved->RespawnReadyAtGameMinute)return;
+        if (bRewardPending || T->GetClock().GameMinute < RespawnReadyAt) return;
         if(Existing){Existing->Destroy();Enemies.Remove(Key);Existing=nullptr;}
     }
     if(Existing&&Existing->HasInitializedEnemy())return;

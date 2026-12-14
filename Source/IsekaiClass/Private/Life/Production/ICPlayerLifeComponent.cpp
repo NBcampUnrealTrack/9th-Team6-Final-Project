@@ -1,3 +1,6 @@
+// 플레이어가 생활 작업을 할 때 몸 자세와 손에 든 도구를 제어합니다.
+// 벌목·채광·낚시의 도구 방향과 수면·앉기 전환을 다루며, 보상 지급은 각 활동 시스템에 맡깁니다.
+
 #include "Life/Production/ICPlayerLifeComponent.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Core/Controller/ICPlayerController.h"
@@ -30,6 +33,8 @@ UICPlayerLifeComponent::UICPlayerLifeComponent()
     FishingLineClass=TSoftClassPtr<AICFishingLine>(FSoftObjectPath(TEXT("/Game/IsekaiClass/Life/Fishing/Blueprints/FishingPole/BP_IC_FishingLine.BP_IC_FishingLine_C")));
     SleepPresentationTable=TSoftObjectPtr<UDataTable>(FSoftObjectPath(TEXT("/Game/IsekaiClass/Data/DataTable/Life/DT_IC_SleepPresentation.DT_IC_SleepPresentation")));
 }
+// 카메라와 수면이 만나는 지점을 찾아 낚싯줄이 닿을 수역을 고릅니다.
+// 가려졌거나 범위를 벗어난 수역은 제외하고, 착수점을 호출한 곳에 함께 전달합니다.
 AICLifeActor* UICPlayerLifeComponent::ResolveFishingCast(FVector& Landing) const
 {
     Landing=FVector::ZeroVector;
@@ -105,6 +110,8 @@ float UICPlayerLifeComponent::BeginFishingReel(const FICFishRow* Fish)
     return Duration;
 }
 
+// 애니메이션에서 먼저 구한 손 위치를 읽어 도끼·곡괭이·낚싯대를 손에 맞춥니다.
+// 벌목 도끼는 손잡이 중심을 유지한 채 자루를 축으로 회전해 타격 때 날이 나무를 향하게 합니다.
 void UICPlayerLifeComponent::RefreshHeldTool(const AICPlayerCharacter& Player)
 {
     if (!HasWorkHandGrip(false)) return;
@@ -132,7 +139,12 @@ void UICPlayerLifeComponent::RefreshHeldTool(const AICPlayerCharacter& Player)
         Orientation=FQuat::FindBetweenNormals(SocketAxis,Axis)*Hand.GetRotation();
         if (WorkActivity==EICLifeActivity::Woodcutting)
         {
-            // Guide the edge toward the tree without redefining the roll when the shaft passes through the swing direction.
+            // The axe's cutting edge is on local -X. The chopping pose presents
+            // that side to the player at impact, so roll it half a turn about
+            // the shaft. The palm pivot and the two-hand shaft alignment stay put.
+            Orientation=FQuat(Axis, UE_PI)*Orientation;
+            // A small roll assist keeps the edge toward the target without a
+            // discontinuous look-at when the shaft approaches that direction.
             const double Turn=FVector::DotProduct(Axis,FVector::CrossProduct(Orientation.GetAxisX(),-Forward));
             Orientation=FQuat(Axis,FMath::DegreesToRadians(40.)*Turn)*Orientation;
         }
@@ -160,6 +172,8 @@ void UICPlayerLifeComponent::RefreshHeldTool(const AICPlayerCharacter& Player)
     Tool->SetActorLocationAndRotation(Hand.GetLocation(),Orientation);
 }
 
+// 작업을 시작할 수 있을 때만 이전 전투 행동을 정리하고 대상을 향하게 합니다.
+// 작업 자세와 도구가 함께 준비되어야 시작 성공이며, 준비에 실패하면 작업 상태를 정리합니다.
 bool UICPlayerLifeComponent::BeginWork(EICLifeActivity Activity,const FICProductionRow* Production,AActor* Focus,UAnimMontage* SpecificMontage)
 {
     auto* Player=Cast<AICPlayerCharacter>(GetOwner());if(!Player||bWorking||bSleeping||IsSeated())return false;
@@ -181,6 +195,8 @@ bool UICPlayerLifeComponent::BeginWork(EICLifeActivity Activity,const FICProduct
     if(Player->EquippedWeaponActor)Player->EquippedWeaponActor->SetActorHiddenInGame(true);
     return true;
 }
+// 현재 작업에 필요한 임시 도구를 생성하고 캐릭터의 손에 붙입니다.
+// 도구를 잡는 기준 위치는 소켓이라는 이름표로 뼈대에서 찾습니다.
 bool UICPlayerLifeComponent::SpawnWorkTool(EICLifeActivity Activity,const FICProductionRow* Production)
 {
     auto* Player=Cast<AICPlayerCharacter>(GetOwner());if(!Player)return false;
@@ -224,6 +240,8 @@ bool UICPlayerLifeComponent::ToggleFishingRod()
     if(Player->EquippedWeaponActor)Player->EquippedWeaponActor->SetActorHiddenInGame(true);
     return true;
 }
+// 작업을 끝내며 재생 중인 동작과 임시 도구를 정리합니다.
+// 낚시처럼 작업 종료 뒤에도 낚싯대를 계속 들 수 있는 경우에는 해당 장비를 보존합니다.
 void UICPlayerLifeComponent::EndWork(bool bKeepFishingRod)
 {
     auto* Player=Cast<AICPlayerCharacter>(GetOwner());

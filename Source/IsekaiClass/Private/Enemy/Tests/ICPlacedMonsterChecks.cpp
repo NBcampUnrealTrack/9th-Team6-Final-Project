@@ -1,3 +1,6 @@
+// 월드에 배치한 몬스터의 스폰 정보와 적용 상태를 검증합니다.
+// 배치된 스폰 지점이 정의된 몬스터를 실제로 만들 수 있는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Editor.h"
@@ -13,6 +16,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "BehaviorTree/BehaviorTree.h"
+#include "BehaviorTree/BTCompositeNode.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "BehaviorTree/BlackboardData.h"
@@ -67,7 +71,7 @@ public:
         }
         if(Stage==2)
         {
-            if(Now-StageAt<1)return false;
+            if(Now-StageAt<3)return false;
             TSet<FName> Keys;int32 Count=0,DTSpawns=0,Moved=0;
             for(TActorIterator<AICEnemyBase> It(World);It;++It)
             {
@@ -82,7 +86,14 @@ public:
                 Test->TestTrue(TEXT("DT health initializes GAS"),FMath::IsNearlyEqual(Enemy->GetICAbilitySystem()->Capture().HP,float(Enemy->GetMonsterDefinition().CombatStats.MaxHP)));
                 Test->TestTrue(TEXT("DT mesh initializes presentation"),Enemy->GetMesh()->GetSkeletalMeshAsset()==Enemy->GetMonsterDefinition().Mesh.LoadSynchronous());
                 auto* AI=Cast<AICAIController>(Enemy->GetController());auto* BT=AI?Cast<UBehaviorTreeComponent>(AI->GetBrainComponent()):nullptr;auto* BB=AI?AI->GetBlackboardComponent():nullptr;
-                Test->TestTrue(TEXT("Every placed BP runs the existing team tree"),BT&&BT->IsRunning()&&BT->GetRootTree()==Enemy->GetMonsterDefinition().BehaviorTree.LoadSynchronous());
+                // AI가 대기 시간 편차를 설정하기 위해 트리를 복제하므로 실행 중인 복제본의 구조도 확인합니다.
+                const auto* Template = Enemy->GetMonsterDefinition().BehaviorTree.LoadSynchronous();
+                const auto* Running = BT ? BT->GetRootTree() : nullptr;
+                Test->TestTrue(TEXT("Every placed BP runs its controller copy of the team tree"),
+                    BT && BT->IsRunning() && Running && Template && Running->GetOuter()==AI &&
+                    Running->RootNode && Template->RootNode && Running->RootNode->GetClass()==Template->RootNode->GetClass() &&
+                    Running->RootNode->GetChildrenNum()==Template->RootNode->GetChildrenNum() &&
+                    Running->BlackboardAsset==Template->BlackboardAsset);
                 Test->TestTrue(TEXT("Every placed BP uses the existing team blackboard"),BB&&BB->GetBlackboardAsset()==Enemy->GetMonsterDefinition().Blackboard.LoadSynchronous());
                 Test->TestTrue(TEXT("Placed monsters generate reachable wander destinations"),BB&&BB->IsVectorValueSet(TEXT("WanderLocation")));
                 if(FVector::Dist2D(Enemy->GetActorLocation(),Enemy->GetOrigin())>10)++Moved;
@@ -91,7 +102,7 @@ public:
             }
             Test->TestEqual(TEXT("All eleven BPs and two duplicate copies initialize"),Count,13);
             Test->TestEqual(TEXT("Copies of the same BP receive independent save keys"),Keys.Num(),13);
-            Test->TestEqual(TEXT("Original DT test spawner still produces eleven monsters"),DTSpawns,11);
+            Test->TestEqual(TEXT("All eleven active DT layout slots spawn"),DTSpawns,11);
             Test->TestTrue(TEXT("Placed monsters actually move through the NavMesh"),Moved>0);
             int32 Points=0;for(TActorIterator<AICPlacedMonsterSpawnPoint> It(World);It;++It)++Points;
             Test->TestEqual(TEXT("One persistent runtime point per placed BP"),Points,13);
@@ -189,7 +200,13 @@ bool FICPlacedMonsterCheck::RunTest(const FString&)
         auto* Enemy=World->SpawnActor<AICEnemyBase>(Class,Origin,FRotator::ZeroRotator,Params);
         if(!TestNotNull(TEXT("Place BP into editor level without a spawner"),Enemy))continue;
         TestTrue(TEXT("Editor placement receives a persistent GUID"),Enemy->PlacementGuid.IsValid());
-        Placements.Add({Enemy,Enemy->PlacementGuid,ID,Origin});
+        static const FName ActiveIDs[] = {TEXT("MON_R01_001"),TEXT("MON_R01_002"),TEXT("MON_R01_003"),
+            TEXT("MON_R07_002"),TEXT("MON_R07_003"),TEXT("MON_R08_001"),TEXT("MON_R05_001"),TEXT("MON_R02_001"),
+            TEXT("MON_R02_002"),TEXT("MON_R02_003"),TEXT("MON_R01_BOSS_001")};
+        const FName Expected = ActiveIDs[Index < 11 ? Index : 0];
+        const auto* Active = Table->FindRow<FICMonsterRow>(Expected,TEXT("Active placement"));
+        TestTrue(TEXT("Replacement uses the same BP and is active"),Active && !Active->bDeprecated && !Active->bTestOnly && Active->PawnClass.Get()==Class);
+        Placements.Add({Enemy,Enemy->PlacementGuid,Expected,Origin});
     }
     ADD_LATENT_AUTOMATION_COMMAND(FStartPIECommand(false));
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<ICPlacedMonsterChecks::FPlacedCommand>(this,Placements));

@@ -1,3 +1,6 @@
+// 가구·건축을 배치할 수 있는 수량이나 공간 조건을 계산합니다.
+// 새 배치를 시작하거나 확정하기 전에 집에 남은 여유를 판단합니다.
+
 #include "Life/Production/ICConstructionCapacity.h"
 #include "World/State/ICWorldStateTypes.h"
 #include "Data/Rows/Life/ICRecipeRow.h"

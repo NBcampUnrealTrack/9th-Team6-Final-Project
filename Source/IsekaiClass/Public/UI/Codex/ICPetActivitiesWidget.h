@@ -1,3 +1,6 @@
+// 펫 사육과 활동의 목록 및 동작을 보여 주는 화면입니다.
+// 선택한 펫이나 슬롯에 관한 동작을 실제 펫 활동 시스템에 전달합니다.
+
 #pragma once
 
 #include "Blueprint/UserWidget.h"

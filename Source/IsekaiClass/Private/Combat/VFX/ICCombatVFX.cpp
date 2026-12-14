@@ -1,7 +1,10 @@
+// 공격과 스킬에서 사용하는 시각 효과를 찾아 재생합니다.
+// 연출 데이터가 지정한 위치·방향과 캐릭터 실제 위치를 연결합니다.
+
 #include "Combat/VFX/ICCombatVFX.h"
 #include "NiagaraComponent.h"
+#include "Combat/VFX/ICCombatAssetCache.h"
 #include "NiagaraSystem.h"
-#include "Combat/Actors/ICAttackEffect.h"
 #include "Components/SplineComponent.h"
 #include "Engine/World.h"
 #include "Misc/App.h"
@@ -59,7 +62,22 @@ UNiagaraComponent* ICCombatVFX::Attach(AActor* Owner,USceneComponent* Parent,con
 void ICCombatVFX::Spawn(UWorld* World,const FTransform& Transform,const FICNiagaraEffect& Style,float DefaultDuration,USceneComponent* Follow)
 {
     if(!IsValid(World)||World->bIsTearingDown||World->IsCleanedUp()||!Style.bEnabled||Style.System.IsNull()||World->GetNetMode()==NM_DedicatedServer)return;
-    if(UsesAuthoredSpline(Style.System.LoadSynchronous()))
+    // 적중 판정은 이미 끝났습니다. 첫 표시만 로딩 완료 뒤로 미루고 게임 스레드는 즉시 돌려줍니다.
+    if (!Style.System.IsValid() && World->IsGameWorld())
+    {
+        const TWeakObjectPtr<USceneComponent> Target(Follow);
+        const FTransform Relative = Follow ? Transform.GetRelativeTransform(Follow->GetComponentTransform()) : Transform;
+        UICCombatAssetCache::Request(World, {Style.System.ToSoftObjectPath()},
+            [World, Style, Relative, DefaultDuration, Target, bFollowing=Follow!=nullptr]()
+            {
+                auto* Live = Target.Get();
+                if (!Style.System.IsValid() || (bFollowing && (!Live || Live->GetWorld()!=World))) return;
+                Spawn(World, Live ? Relative * Live->GetComponentTransform() : Relative, Style, DefaultDuration, Live);
+            });
+        return;
+    }
+    // 순수 Niagara 연출은 위치를 보관할 루트만 필요합니다. 궤적용 메시가 달린 액터를 만들지 않습니다.
+    const bool bSpline = UsesAuthoredSpline(Style.System.Get());
     {
         auto* Actor=World->SpawnActor<AActor>();
         if(!Actor)return;
@@ -69,13 +87,7 @@ void ICCombatVFX::Spawn(UWorld* World,const FTransform& Transform,const FICNiaga
         Root->RegisterComponent();
         Actor->SetActorTransform(Transform);
         if(Follow) Actor->AttachToComponent(Follow,FAttachmentTransformRules::KeepWorldTransform);
-        Actor->SetLifeSpan(FMath::Max(.05f,Style.Duration>0?Style.Duration:DefaultDuration)+.05f);
+        Actor->SetLifeSpan(FMath::Max(bSpline ? .05f : .01f,Style.Duration>0?Style.Duration:DefaultDuration)+.05f);
         if(!Attach(Actor,Root,Style,DefaultDuration))Actor->Destroy();
-        return;
     }
-    auto* Effect=World->SpawnActor<AICAttackEffect>(AICAttackEffect::StaticClass(),Transform);
-    if(!Effect)return;
-    if(Follow)Effect->AttachToComponent(Follow,FAttachmentTransformRules::KeepWorldTransform);
-    Effect->UseNiagaraLifetime(Style.Duration>0?Style.Duration:DefaultDuration);
-    if(!Attach(Effect,Effect->GetRootComponent(),Style,DefaultDuration))Effect->Destroy();
 }

@@ -1,3 +1,6 @@
+// 하루 동안 NPC가 어느 시각에 어디서 무슨 일을 하는지 정의합니다.
+// 게임 시간과 비교하여 NPC의 현재 목적지와 행동을 결정할 때 사용합니다.
+
 #pragma once
 
 #include "CoreMinimal.h"

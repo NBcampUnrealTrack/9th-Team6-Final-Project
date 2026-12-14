@@ -1,3 +1,6 @@
+// 아이템·레시피·NPC 등 프로젝트 데이터 정의를 불러오고 찾아 줍니다.
+// 호출자는 정의의 종류와 ID로 값을 요청하고, 시스템은 맞는 행과 찾기 결과를 반환합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Debug/ICLog.h"

@@ -1,3 +1,6 @@
+// 최종 시련의 맵 진입부터 보스·완료 상태까지 진행을 관리합니다.
+// 최종전이 어디까지 진행됐는지 기록해 다음 연출이나 보상과 연결합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"

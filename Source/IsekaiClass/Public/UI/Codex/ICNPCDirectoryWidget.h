@@ -1,3 +1,6 @@
+// 주민 목록과 선택한 NPC의 상세 정보를 보여 줍니다.
+// 지역이나 검색 조건에 따라 표시 대상을 바꾸고 호감도·정보를 갱신합니다.
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -18,6 +21,10 @@ class ISEKAICLASS_API UICNPCDirectoryWidget : public UUserWidget
 public:
     UPROPERTY(BlueprintAssignable) FICNPCDirectoryNavigationChanged OnNavigationChanged;
     static bool BuildLayout(UWidgetTree* Tree);
+#if WITH_EDITOR
+    static bool BuildGiftCardLayout(UWidgetTree& Tree);
+    static void BuildListLabel(UWidgetTree& Tree, bool bEmptyGiftList);
+#endif
     UFUNCTION(BlueprintCallable, Category="IC|Editor") static bool EnsureMenuTab(UBlueprint* Blueprint);
     UFUNCTION(BlueprintCallable, Category="NPC Directory") void Activate();
     UFUNCTION(BlueprintCallable, Category="NPC Directory") void Refresh();

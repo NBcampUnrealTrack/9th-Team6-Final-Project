@@ -1,3 +1,6 @@
+// 현재 바라보거나 선택한 대상의 이름과 상태를 HUD에 반영합니다.
+// 대상이 달라지거나 사라지면 이전 대상 정보가 남지 않게 갱신합니다.
+
 #include "UI/Gameplay/ICGameplayWidget.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Enemy/Character/ICEnemyBase.h"
@@ -14,7 +17,10 @@ void UICGameplayWidget::RefreshTargetInfo()
     auto* PC=GetICPlayerController();
     auto* Boss=PC?PC->GetHUDBossTarget():nullptr;
     if(auto* BossPanel=GetWidgetFromName(TEXT("HUD_BossBar")))
-        BossPanel->SetVisibility(Boss&&PC->Menu.IsEmpty()?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
+    {
+        const auto DesiredVisibility = Boss && PC->Menu.IsEmpty() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed;
+        if (BossPanel->GetVisibility() != DesiredVisibility) BossPanel->SetVisibility(DesiredVisibility);
+    }
     if (Boss && PC->Menu.IsEmpty())
     {
         auto* ASC = Boss->GetICAbilitySystem();
@@ -35,11 +41,13 @@ void UICGameplayWidget::RefreshTargetInfo()
     if(!Panel)return;
     if (GetWidgetFromName(TEXT("IMG_BossCombatPaper")))
     {
-        Panel->SetVisibility(ESlateVisibility::Collapsed);
+        if (Panel->GetVisibility() != ESlateVisibility::Collapsed) Panel->SetVisibility(ESlateVisibility::Collapsed);
         return;
     }
     auto* Enemy=PC?Cast<AICEnemyBase>(PC->GetHUDCombatTarget()):nullptr;
-    Panel->SetVisibility(Enemy&&Enemy->GetMonsterDefinition().Kind==EICMonsterKind::Normal&&PC->Menu.IsEmpty()?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
+    const auto DesiredVisibility = Enemy && Enemy->GetMonsterDefinition().Kind == EICMonsterKind::Normal && PC->Menu.IsEmpty()
+        ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed;
+    if (Panel->GetVisibility() != DesiredVisibility) Panel->SetVisibility(DesiredVisibility);
     if(!Enemy)return;
     if(auto* Name=Cast<UTextBlock>(GetWidgetFromName(TEXT("TextBlock_49"))))
         Name->SetText(ICMonsterHUDLayout::ResolveName(*Enemy));

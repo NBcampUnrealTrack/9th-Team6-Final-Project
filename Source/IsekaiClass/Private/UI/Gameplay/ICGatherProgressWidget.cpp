@@ -1,3 +1,6 @@
+// 채집·벌목·채광 작업의 남은 진행을 화면에 표시합니다.
+// 실제 작업 시스템에서 받은 진행률을 바꾸고 작업이 끝나면 화면에서 정리됩니다.
+
 #include "UI/Gameplay/ICGatherProgressWidget.h"
 #include "UI/Gameplay/ICGameplayLayout.h"
 #include "Blueprint/WidgetTree.h"

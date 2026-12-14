@@ -1,3 +1,6 @@
+// 집의 배치, 저장 및 사용 동작을 실제 오브젝트로 검사합니다.
+// 배치 제한과 생활 가구의 연결이 변경 후에도 작동하는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"

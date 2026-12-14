@@ -1,3 +1,6 @@
+// 플레이어 집 안에서 사용하는 생활 오브젝트를 구현합니다.
+// 가구나 설비를 누르면 수면, 보관 등 각 기능의 담당 시스템으로 요청을 전달합니다.
+
 #include "Life/World/ICPlayerHomeActors.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"

@@ -1,3 +1,6 @@
+// 중간 보스의 공격 실행, 피격과 전투 연출을 담당합니다.
+// 패턴별 실행 상태와 재사용 시간 등을 저장해 다음 행동과 연결합니다.
+
 #include "SemiBossCharacter.h"
 #include "SemiBossAIController.h"
 #include "CombatMotionLibrary.h"

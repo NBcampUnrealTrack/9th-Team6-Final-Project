@@ -1,3 +1,6 @@
+// 기존 도로나 경로의 연결 정보를 퀘스트 안내에 사용합니다.
+// 도로를 통해 어느 지점으로 이어지는지 정리해 경로 판단을 도와줍니다.
+
 #include "ICQuestGuideRoads.h"
 
 #include "Engine/World.h"

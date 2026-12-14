@@ -1,3 +1,6 @@
+// 플레이어 스탯과 저장 상태를 사용하는 형식 사이에서 변환합니다.
+// 동일한 플레이어 정보를 화면용·실행용 구조체에서 일관되게 읽을 수 있게 합니다.
+
 #pragma once
 #include "Player/Stats/ICPlayerStats.h"
 #include "Debug/ICLog.h"

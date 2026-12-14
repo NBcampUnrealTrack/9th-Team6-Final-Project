@@ -1,3 +1,6 @@
+// 캐릭터의 머리나 장식이 자연스럽게 흔들리도록 연출 설정을 준비합니다.
+// 에디터에서 KawaiiPhysics를 적용할 뼈와 관련 옵션을 구성합니다.
+
 #include "Debug/ICCharacterSetupLibrary.h"
 #if WITH_EDITOR
 #include "AnimGraphNode_KawaiiPhysics.h"

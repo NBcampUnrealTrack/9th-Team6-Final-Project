@@ -1,3 +1,6 @@
+// 퀘스트 수락, 진행, 완료와 보상 지급을 관리합니다.
+// 현재 상태에 맞는 행동만 적용하고 저장된 진행 정보와 화면을 갱신합니다.
+
 #include "Quest/ICQuestSubsystem.h"
 #include "ICQuestObjectiveEvaluator.h"
 
@@ -885,39 +888,60 @@ FName UICQuestSubsystem::GetTrackedQuestID(const FICWorldState& World)
 
 int32 UICQuestSubsystem::GetNPCQuestMarker(FName NPCID) const
 {
+    return GetNPCQuestMarkerForHUD(NPCID, true);
+}
+
+int32 UICQuestSubsystem::GetNPCQuestMarkerForHUD(FName NPCID, bool bInOfferRange) const
+{
+    IC_TRACE_FUNCTION();
     if (!Definitions || !State || NPCID.IsNone()) return 0;
-    const auto World = State->ExportState();
-    const FName TrackedQuest = GetTrackedQuestID(World);
-    if(const auto* NPC=World.Characters.Find(NPCID);NPC&&NPC->IsDowned())return 0;
-    FICDefinitionResult NPCResult;const auto* NPCDefinition=Definitions->Find<FICNPCRow>(NPCID,NPCResult);
-    TArray<FName> IDs; Definitions->GetDefinitionIDs(EICDefinitionType::Quest, IDs);
-    bool Available = false;
+    const FICWorldState& World = State->GetStateView();
+    if (const auto* NPC = World.Characters.Find(NPCID); NPC && NPC->IsDowned()) return 0;
+
+    // 진행 중인 목표·완료 표식은 거리와 상관없이 검색합니다. 등록된 진행 퀘스트 ID를 바로 찾습니다.
+    const FName TrackedID = GetTrackedQuestID(World);
+    FICDefinitionResult Result;
+    const auto* Tracked = TrackedID.IsNone() ? nullptr : Definitions->Find<FICQuestRow>(TrackedID, Result);
+    if (Tracked)
+    {
+        const FICQuestState& Progress = World.Quests.FindChecked(TrackedID);
+        const auto* NPCDefinition = Definitions->Find<FICNPCRow>(NPCID, Result);
+        const FName Anchor = NPCDefinition ? NPCDefinition->InitialAnchorID : NAME_None;
+        const bool bTurnInNPC = Tracked->TurnInNPCID == NPCID;
+        const auto MatchesObjective = [NPCID, Anchor](const FICQuestObjectiveDefinition& Entry)
+        {
+            return (Entry.Target.Type == EICDefinitionType::NPC && Entry.Target.ID == NPCID)
+                || (!Anchor.IsNone() && (Entry.GuidanceAnchorID == Anchor
+                    || (Entry.Target.Type == EICDefinitionType::Anchor && Entry.Target.ID == Anchor)));
+        };
+        bool bHasObjectiveHere = false;
+        for (const auto& Group : Tracked->ObjectiveGroups)
+        {
+            if (!Group.Objectives.ContainsByPredicate(MatchesObjective) || IsObjectiveGroupComplete(Group, Progress, World)) continue;
+            bHasObjectiveHere = Group.Objectives.ContainsByPredicate([&](const FICQuestObjectiveDefinition& Entry)
+                { return MatchesObjective(Entry) && !IsObjectiveComplete(Entry, Progress, World); });
+            if (bHasObjectiveHere) break;
+        }
+        if (bTurnInNPC || bHasObjectiveHere)
+        {
+            const bool bReady = AreQuestObjectivesReady(TrackedID);
+            if (bReady ? bTurnInNPC : bHasObjectiveHere) return 2;
+        }
+    }
+
+    // 새 퀘스트 표시는 가까이 있을 때만 빌드합니다. 수락 가능 여부는 항상 현재 상태에서 계산합니다.
+    if (!bInOfferRange) return 0;
+    TArray<FName> IDs;
+    Definitions->GetDefinitionIDs(EICDefinitionType::Quest, IDs);
     for (FName ID : IDs)
     {
-        FICDefinitionResult Result; const auto* Quest = Definitions->Find<FICQuestRow>(ID, Result);
-        if (!Quest) continue;
-        const auto* Progress = World.Quests.Find(ID);
-        if (ID == TrackedQuest && Progress)
+        const auto* Quest = Definitions->Find<FICQuestRow>(ID, Result);
+        if (Quest && Quest->OfferNPCID == NPCID && !Quest->IsAutoAccept && CanAccept(*Quest, World))
         {
-            const bool Ready=AreQuestObjectivesReady(ID);
-            if (Quest->TurnInNPCID == NPCID && Ready) return 2;
-            if(Ready)continue;
-            for (const auto& Group : Quest->ObjectiveGroups)
-            {
-                if (IsObjectiveGroupComplete(Group, *Progress, World)) continue;
-                for (const auto& Objective : Group.Objectives)
-                    if ((Objective.Target.Type == EICDefinitionType::NPC && Objective.Target.ID == NPCID)
-                        ||(NPCDefinition&&!NPCDefinition->InitialAnchorID.IsNone()
-                            &&(Objective.GuidanceAnchorID==NPCDefinition->InitialAnchorID
-                                ||(Objective.Target.Type==EICDefinitionType::Anchor&&Objective.Target.ID==NPCDefinition->InitialAnchorID))))
-                    {
-                        if (!IsObjectiveComplete(Objective, *Progress, World)) return 2;
-                    }
-            }
+            return 1;
         }
-        if (Quest->OfferNPCID == NPCID && CanOfferQuest(ID)) Available = true;
     }
-    return Available ? 1 : 0;
+    return 0;
 }
 
 FName UICQuestSubsystem::GetNPCObjectiveDialogue(FName NPCID) const

@@ -1,3 +1,6 @@
+// 펫 사육과 활동의 목록 및 동작을 보여 주는 화면입니다.
+// 선택한 펫이나 슬롯에 관한 동작을 실제 펫 활동 시스템에 전달합니다.
+
 #include "UI/Codex/ICPetActivitiesWidget.h"
 #include "Life/Crafting/ICPetEssenceCombiner.h"
 #include "Core/Controller/ICPlayerController.h"
@@ -46,7 +49,7 @@
 #include "UI/Gameplay/ICQuickSlotsWidget.h"
 #include "Data/Text/ICLocalization.h"
 #include "Engine/LocalPlayer.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Time/ICTimeSubsystem.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Framework/ICText.h"
@@ -668,11 +671,9 @@ void UICPetActivitiesWidget::RefreshRanchRoster(const FICCodexState& CodexState,
 
 UWidget* UICPetActivitiesWidget::ChoiceLabel(FString Value)
 {
-    auto* Label = NewObject<UTextBlock>(this);
-    Label->SetFont(ICFrontendLayout::Font(16));
-    if (GetWidgetFromName(TEXT("RanchActivityColumns"))) Label->SetColorAndOpacity(FLinearColor(.05f,.035f,.10f));
-    Label->SetText(FText::AsCultureInvariant(Value));
-    return Label;
+    const TCHAR* Asset = GetWidgetFromName(TEXT("RanchActivityColumns"))
+        ? TEXT("WBP_IC_RanchOption") : TEXT("WBP_IC_PetOption");
+    return ICWidgetTemplates::Text(this, FText::AsCultureInvariant(MoveTemp(Value)), Asset);
 }
 
 void UICPetActivitiesWidget::SetFence(FGuid ID)

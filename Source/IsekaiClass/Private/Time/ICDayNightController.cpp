@@ -1,3 +1,6 @@
+// 게임 시간에 맞춰 하늘, 태양 및 환경 조명을 갱신합니다.
+// 하루의 시각을 읽어 맵에서 보이는 낮과 밤의 연출에 연결합니다.
+
 #include "Time/ICDayNightController.h"
 
 #include "Time/ICTimeSubsystem.h"

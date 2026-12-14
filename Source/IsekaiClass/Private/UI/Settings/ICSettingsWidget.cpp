@@ -1,3 +1,6 @@
+// 게임 내 그래픽, 소리, 조작 등의 설정을 화면에서 변경합니다.
+// 선택한 값을 실제 게임 설정 객체에 적용하고 화면 표시를 갱신합니다.
+
 #include "UI/Settings/ICSettingsWidget.h"
 #include "UI/Framework/ICInputPresentation.h"
 #include "UI/Framework/ICWidgetTemplates.h"
@@ -9,7 +12,7 @@
 #include "UI/Framework/ICText.h"
 #include "Components/Border.h"
 #include "Components/ScrollBox.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Data/Text/ICLocalization.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Blueprint/WidgetTree.h"

@@ -1,4 +1,7 @@
-﻿#include "Life/Production/ICProductionSubsystem.h"
+﻿// 제작·강화 등 시간이 걸리는 작업을 등록하고 완료합니다.
+// 재료·조건 검증과 작업 상태를 관리하며 완료된 결과만 가방에 지급합니다.
+
+#include "Life/Production/ICProductionSubsystem.h"
 #include "Life/Production/ICBuiltInTools.h"
 #include "Life/Production/ICConstructionCapacity.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"
@@ -300,6 +303,8 @@ bool UICProductionSubsystem::StartExperiment(const TArray<FName>& Ingredients,EP
     return false;
 }
 
+// 등록된 작업 ID가 실제로 완료될 조건인지 확인한 뒤 결과를 가방에 보냅니다.
+// 진행 중으로 남은 작업이나 잘못된 대상은 완료 요청만으로 결과를 받지 않습니다.
 bool UICProductionSubsystem::CompleteJob(FGuid JobID,UICInventoryComponent* Inventory,FString& Reason)
 {
     return CompleteJobInternal(JobID,Inventory,Reason,nullptr);

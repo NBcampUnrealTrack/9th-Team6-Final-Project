@@ -1,3 +1,6 @@
+// 지역 지도와 지도 위의 오브젝트 표시를 관리합니다.
+// 월드 좌표를 지도 좌표로 바꾸어 표식이나 경로를 화면의 맞는 위치에 보여 줍니다.
+
 #include "UI/Map/ICAtlasMapView.h"
 #include "UI/Map/ICAtlasMapMask.h"
 
@@ -14,7 +17,7 @@
 #include "Rendering/SlateRenderer.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Fonts/FontMeasure.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Styling/CoreStyle.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "UI/Framework/ICFrontendLayout.h"
@@ -161,6 +164,8 @@ void UICAtlasMapView::NativeOnInitialized()
         if (const auto* Region = ICAtlas::Region(ID)) Regions.Add(*Region);
 }
 
+// 현재 지역의 출발점과 지도에 표시할 워프 정보를 교체합니다.
+// 지도에서 새 지역이나 발견한 지점을 표시할 때 이 진입점을 사용합니다.
 void UICAtlasMapView::Configure(FName CurrentWarp, const TArray<FName>& LoadedWarps, bool bRevealDiscovery)
 {
     SourceWarp = CurrentWarp;

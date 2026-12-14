@@ -1,3 +1,6 @@
+// 캐릭터의 스킬에 따라 생활 작업에 적용될 보너스를 계산합니다.
+// 생활 행동별 규칙이 사용 가능한 스킬과 수치를 일관되게 읽도록 합니다.
+
 #include "Life/Production/ICLifeSkillBonuses.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Data/Rows/Combat/ICStatusEffectRow.h"

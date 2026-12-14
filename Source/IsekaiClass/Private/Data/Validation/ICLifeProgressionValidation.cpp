@@ -1,3 +1,6 @@
+// 생활 활동·레시피·업적 표의 연결이 유효한지 확인합니다.
+// 채집 대상이나 제작 결과가 빠져 실행 중에 막히는 문제를 데이터에서 찾는 검사입니다.
+
 #include "Data/Validation/ICDefinitionLibrary.h"
 #include "Debug/ICLog.h"
 #include "Data/Rows/Life/ICCropRow.h"

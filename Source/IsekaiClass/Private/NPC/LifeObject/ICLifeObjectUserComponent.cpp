@@ -1,3 +1,6 @@
+// NPC가 생활 오브젝트를 찾아가 실제로 사용하는 과정을 맡습니다.
+// 사용 위치에 도착하면 자세나 애니메이션을 맞추고, 사용이 끝나면 예약을 정리합니다.
+
 #include "NPC/LifeObject/ICLifeObjectUserComponent.h"
 
 #include "NPC/LifeObject/ICLifeObjectActor.h"
@@ -22,6 +25,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Debug/ICLog.h"
 
 UICLifeObjectUserComponent::UICLifeObjectUserComponent()
@@ -164,11 +168,41 @@ bool UICLifeObjectUserComponent::RefreshRoutine(bool bForce)
     return bChanged;
 }
 
+void UICLifeObjectUserComponent::StartApproach(const FVector& At, double Now)
+{
+    ApproachSample = At;
+    ApproachSampleAt = Now;
+    LocalReplans = 0;
+    bTakingSideStep = false;
+}
+
+int32 UICLifeObjectUserComponent::NextApproachAttempt(const FVector& At, double Now, bool bStopped)
+{
+    // 길찾기 자체는 성공했어도 가구 모서리에 걸릴 수 있다. 한 번의 이동 중 최대 두 번만 재계산한다.
+    if (LocalReplans >= 2 || (!bStopped && Now - ApproachSampleAt < 1.25)) return 0;
+    const bool bStuck = bStopped || FVector::DistSquared2D(At, ApproachSample) < FMath::Square(15.);
+    ApproachSample = At;
+    ApproachSampleAt = Now;
+    return bStuck ? ++LocalReplans : 0;
+}
+
 bool UICLifeObjectUserComponent::ShouldHoldLife() const
 {
     const AICNPCBase* NPC = GetNPC();
     if (!NPC || !NPC->IsRoutineUnlocked()) return true;
     if (NPC->IsInteracting()) return true;
+    // 장거리 워프 후 출발지의 가구·경로·주민이 서로 다른 프레임에 해제된다.
+    // 500m 밖의 화면에 없는 주민은 실시간 이동만 멈추고, 다시 가까워지면 일과를 재평가한다.
+    if (GetWorld() && GetWorld()->IsPartitionedWorld())
+    {
+        // 플레이어가 가까이 돌아오거나 주민이 다시 보이는 경우에는 곧바로 일과를 재개한다.
+        const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+        const APawn* Player = PC ? PC->GetPawn() : nullptr;
+        const double HoldRadius = GetWorld()->GetTimeSeconds() < DeferAfterUnloadUntil ? SearchRadiusCm : 50000.;
+        if (Player && FVector::DistSquared2D(Player->GetActorLocation(), NPC->GetActorLocation()) > FMath::Square(HoldRadius)
+            && !NPC->WasRecentlyRendered(.25f))
+            return true;
+    }
     if (const AICAIController* AI = Cast<AICAIController>(NPC->GetController()); AI && AI->IsInteractionHeld()) return true;
     const UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     const UICWorldStateSubsystem* State = GI ? GI->GetSubsystem<UICWorldStateSubsystem>() : nullptr;
@@ -236,6 +270,30 @@ bool UICLifeObjectUserComponent::ClaimBestCandidate()
     if (HasClaim()) return true;
     UICLifeObjectSubsystem* Life = UICLifeObjectSubsystem::Get(this);
     if (!Life) return false;
+#if WITH_DEV_AUTOMATION_TESTS
+    // 재현 실험에서는 이미 사용 허가를 받은 후보 중 지정한 장소부터 시도합니다.
+    // 예약 검사, 경로 탐색과 도착 판정은 일반 게임과 같은 코드를 사용합니다.
+    if (FParse::Param(FCommandLine::Get(), TEXT("ICWPWalkCapture")))
+    {
+        FString Preferred;
+        FParse::Value(FCommandLine::Get(), TEXT("ICPreferredLifeObject="), Preferred);
+        // 회귀 검사에서 처음 실패한 실제 자리로 안내한다. 후보 필터와 점유 조건은 일반 플레이와 같다.
+        if (FParse::Param(FCommandLine::Get(),TEXT("ICLifeRouteQA")))
+        {
+            const FName ID=GetUserID();
+            if(ID==TEXT("NPC_R01_005")) Preferred=TEXT("LO_DuoSit_R01_001");
+            if(ID==TEXT("NPC_R01_006")) Preferred=TEXT("LO_DuoSit_R01_005_03");
+            if(ID==TEXT("NPC_R09_201")) Preferred=TEXT("LO_R09_SUNBED_04");
+            if(ID==TEXT("NPC_R09_206")) Preferred=TEXT("LO_R09_SUNBED_05");
+        }
+        if (!Preferred.IsEmpty())
+        {
+            const int32 Index = Candidates.IndexOfByPredicate([ID=FName(*Preferred)](const FICLifeObjectCandidate& Entry)
+            { return Entry.Object.IsValid() && Entry.Object->GetDebugID()==ID; });
+            if (Index > 0) Candidates.Swap(0,Index);
+        }
+    }
+#endif
     for (const FICLifeObjectCandidate& Candidate : Candidates)
     {
         AICLifeObjectActor* Object = Candidate.Object.Get();
@@ -386,7 +444,11 @@ bool UICLifeObjectUserComponent::PlayPresentation()
     }
     UAnimMontage* Montage = Presentation->Montage.LoadSynchronous();
     if (!Montage) return false;
-    if (Character->PlayAnimMontage(Montage, Presentation->PlayRate, Presentation->StartSection) <= 0.f)
+    // 경비 동작처럼 구간이 없는 몽타주는 첫 프레임부터 재생합니다.
+    // 의자에 앉기처럼 별도 시작 구간이 있는 동작은 지정된 구간을 사용합니다.
+    const FName StartSection = Montage->IsValidSectionName(Presentation->StartSection)
+        ? Presentation->StartSection : NAME_None;
+    if (Character->PlayAnimMontage(Montage, Presentation->PlayRate, StartSection) <= 0.f)
         return false;
     PlayingMontage = Montage;
     Say(FString::Printf(TEXT("[생활] %s : %s 재생"), *GetUserID().ToString(), *Montage->GetName()), FColor::Green);
@@ -452,5 +514,10 @@ void UICLifeObjectUserComponent::HandleSlotInvalidated(const FSmartObjectClaimHa
 void UICLifeObjectUserComponent::NotifyClaimRevoked(FName Reason)
 {
     ReleaseAll(Reason);
+    if (Reason == TEXT("ObjectUnloaded") && GetWorld() && GetWorld()->IsPartitionedWorld())
+    {
+        // 예약은 즉시 반납한다. 셀이 순차 해제되는 동안 새 예약만 보류하고 무한 대기는 피한다.
+        DeferAfterUnloadUntil = GetWorld()->GetTimeSeconds() + 5.0;
+    }
     RequestReschedule(Reason);
 }

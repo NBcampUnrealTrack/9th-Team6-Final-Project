@@ -1,3 +1,6 @@
+// 생활 활동에서 얻는 숙련 경험치와 품질 보너스를 관리합니다.
+// 작업에 성공한 기록과 현재 숙련도를 읽어 적용할 혜택을 계산합니다.
+
 #include "Life/Production/ICLifeMasterySubsystem.h"
 
 #include "Engine/GameInstance.h"

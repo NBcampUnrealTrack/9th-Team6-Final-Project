@@ -1,3 +1,6 @@
+// 확장된 생활 활동을 실제 실행했을 때 동작하는지 확인합니다.
+// 관련 아이템과 작업의 연결을 준비해 플레이에서 사용할 수 있는지 검사합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 

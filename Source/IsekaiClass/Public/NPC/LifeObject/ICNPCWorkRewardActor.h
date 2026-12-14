@@ -1,3 +1,6 @@
+// 맵에서 NPC 작업 보상과 상호작용할 수 있는 오브젝트입니다.
+// 플레이어가 보상을 확인할 때 NPC의 작업 결과와 가방 지급 상태를 연결합니다.
+
 #pragma once
 
 #include "CoreMinimal.h"

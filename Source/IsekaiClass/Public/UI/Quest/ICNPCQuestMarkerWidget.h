@@ -1,3 +1,6 @@
+// NPC 위에 보이는 퀘스트 상태 표식을 그립니다.
+// 수락하거나 완료 가능한 상태 등 현재 진행 정보를 보고 표시를 바꿉니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
@@ -17,5 +20,7 @@ protected:
     float AvailableQuestDisplayDistance = 1000.f;
 private:
     TWeakObjectPtr<class AICNPCBase> NPC;
+    TWeakObjectPtr<class UTextBlock> DisplayedText;
+    int32 DisplayedMarker = INDEX_NONE;
     float RefreshRemaining=0;
 };

@@ -1,3 +1,6 @@
+// 발견한 항목과 펫 기록 등 도감에 쌓이는 상태의 형식을 정의합니다.
+// 도감을 열 때 플레이어가 실제로 확인한 항목을 다시 표시할 수 있게 합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Data/Rows/Common/ICDefinitionTypes.h"

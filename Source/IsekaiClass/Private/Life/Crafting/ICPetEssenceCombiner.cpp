@@ -1,3 +1,6 @@
+// 펫 정수 조합을 시작하고 필요한 재료와 결과를 처리합니다.
+// 조합 데이터의 조건을 확인하고 가방과 펫 시스템에 결과를 반영하는 경로입니다.
+
 #include "Life/Crafting/ICPetEssenceCombiner.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Components/StaticMeshComponent.h"

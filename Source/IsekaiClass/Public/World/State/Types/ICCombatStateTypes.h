@@ -1,3 +1,6 @@
+// 전투에서 기록해야 하는 재사용 시간, 효과와 상태를 표현합니다.
+// 캐릭터를 다시 불러오거나 전투 수치를 검사할 때 같은 형식을 씁니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "ICCombatStateTypes.generated.h"

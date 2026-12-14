@@ -1,3 +1,6 @@
+// 캠페인 스토리에서 쓰는 문구가 데이터와 화면에 잘 연결되는지 확인합니다.
+// 퀘스트와 대화에서 필요한 문구 키나 서식이 누락됐는지 검사합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "UI/Dialogue/ICNPCDialogueWidget.h"

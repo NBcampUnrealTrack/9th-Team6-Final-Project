@@ -1,3 +1,6 @@
+// 플레이어가 작업대에서 제작을 요청하는 흐름을 연결합니다.
+// 레시피를 선택하면 재료와 도구 조건을 확인하고 생산 시스템에 실제 작업을 맡깁니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"

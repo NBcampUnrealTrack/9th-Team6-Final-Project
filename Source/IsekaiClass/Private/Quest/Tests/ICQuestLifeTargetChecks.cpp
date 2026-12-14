@@ -1,4 +1,8 @@
-#if WITH_DEV_AUTOMATION_TESTS
+// 퀘스트의 생활 목표가 올바른 오브젝트에 연결되는지 검사합니다.
+// 목표 정의와 실제 월드 후보를 비교하는 테스트입니다.
+
+// 이 파일의 모든 테스트는 EditorContext 전용이며, 저장된 월드를 여는 GEditor를 사용합니다.
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
 #include "Quest/ICQuestLifeTarget.h"

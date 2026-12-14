@@ -1,3 +1,6 @@
+// 스킬의 설정된 타격 시간과 실제 애니메이션 알림이 맞는지 검사합니다.
+// 타이밍 오류로 공격 연출과 판정이 어긋나는 문제를 찾는 자동 테스트입니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Data/Rows/Combat/ICSkillRows.h"

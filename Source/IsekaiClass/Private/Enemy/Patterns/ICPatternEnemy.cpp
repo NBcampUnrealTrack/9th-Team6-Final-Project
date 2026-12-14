@@ -1,7 +1,11 @@
+// 행동 패턴을 가진 적이 공격을 선택하고 실행하도록 합니다.
+// 개별 패턴의 데이터와 실제 공격 진행 상태를 적 캐릭터에 연결합니다.
+
 #include "Enemy/Patterns/ICPatternEnemy.h"
 #include "Enemy/Patterns/ICPatternBT.h"
 #include "AI/ICAIController.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
+#include "Combat/GAS/ICGameplayTags.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "BehaviorTree/BTCompositeNode.h"
 #include "Engine/Engine.h"
@@ -120,6 +124,8 @@ void AICPatternEnemy::Tick(float DeltaSeconds)
    // An absent optional table must not be loaded again every tick.
    bRegionalProfileChecked = true;
    if (auto* RegionalTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/IsekaiClass/Data/DataTable/Combat/DT_IC_RegionalBossPatterns.DT_IC_RegionalBossPatterns")))
+    // 지역별 별도 패턴은 선택 사항입니다. 미등록 보스는 원래 단계별 전투를 유지합니다.
+    if (RegionalTable->GetRowMap().Contains(GetMonsterDefinition().ID))
     if (const auto* Regional = RegionalTable->FindRow<FICMonsterPatternProfileRow>(GetMonsterDefinition().ID, TEXT("Regional boss profile"));
         Regional && Regional->Patterns.Num() == FICRegionalBossScheduler::SkillCount)
     {
@@ -209,6 +215,9 @@ bool AICPatternEnemy::TryAttackPattern(AICCharacterBase* Target)
         AI->StopMovement();
         return true;
     }
+    // GAS가 경직 중 거절할 요청은 보내지 않는다. 진행 중인 일반 연속기는 같은 단계에서 대기한다.
+    // 위의 지역 보스 경직 취소 규칙은 먼저 실행해야 예고 표시가 남지 않는다.
+    if (ASC->HasMatchingGameplayTag(ICTags::Staggered)) return true;
     if (ASC->GetActionID().IsValid() || Now < NextStepAt) return true;
     const auto Snapshot = ASC->Capture();
     const float HP = Snapshot.MaxHP > 0 ? Snapshot.HP / Snapshot.MaxHP : 0.f;
@@ -317,7 +326,9 @@ bool AICPatternEnemy::TryAttackPattern(AICCharacterBase* Target)
                 FString::Printf(TEXT("[%s] 공격 요청 실패 | 패턴: %s | 단계: %d | 공격: %s"),
                     *GetName(), *Pattern.PatternID.ToString(), StepIndex + 1,
                     SkillID.IsNone() ? TEXT("일반공격") : *SkillID.ToString()));
-        UE_LOG(LogTemp,Warning,TEXT("[MonsterPattern.Rejected] Pattern=%s Skill=%s"),*Pattern.PatternID.ToString(),*Pattern.SkillSequence[StepIndex].ToString());
+        UE_LOG(LogTemp,Warning,TEXT("[MonsterPattern.Rejected] Actor=%s Pattern=%s Step=%d Action=%s Skill=%s Target=%s DistanceCm=%.1f Reason=%s"),
+            *GetName(), *Pattern.PatternID.ToString(), StepIndex + 1, SkillID.IsNone() ? TEXT("Attack") : TEXT("Skill"),
+            *SkillID.ToString(), *GetNameSafe(ActionTarget), Distance, *Result.Reason);
         ReadyAt.Add(ActivePattern,Now+FMath::Max(1.f,Pattern.CooldownSeconds));
         ActivePattern=INDEX_NONE;
         return true;

@@ -1,3 +1,6 @@
+// NPC 목록과 세부 정보를 화면에서 조회할 수 있게 정리합니다.
+// 등록된 주민 정의와 플레이 중 알게 된 정보를 함께 제공하는 경로입니다.
+
 #include "UI/Codex/ICNPCDirectorySubsystem.h"
 
 #include "Codex/ICCodexSubsystem.h"

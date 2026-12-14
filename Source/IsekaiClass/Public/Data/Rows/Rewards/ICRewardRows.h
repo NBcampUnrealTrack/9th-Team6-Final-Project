@@ -1,3 +1,6 @@
+// 아이템, 골드 등 여러 종류의 보상 정보를 표에 담는 공통 형식입니다.
+// 퀘스트나 보물상자처럼 출처가 달라도 같은 방식으로 보상을 처리할 수 있게 합니다.
+
 #pragma once
 #include "Data/Rows/Common/ICDefinitionTypes.h"
 #include "Inventory/Types/ICInventoryTypes.h"

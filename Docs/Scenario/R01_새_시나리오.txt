@@ -1,3 +1,0 @@
-이 R01 검토 원고는 전면 개편으로 폐기되었습니다.
-최신 기준: Docs/Scenario/메인스토리_전면개편_기준.md
-NPC 기준: Docs/Scenario/NPC_최종명단.md

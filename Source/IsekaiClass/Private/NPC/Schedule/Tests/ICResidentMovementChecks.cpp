@@ -1,3 +1,6 @@
+// NPC가 정해진 지점까지 움직이고 멈추는지 검사합니다.
+// 이동 경로와 도착 상태를 추적해 목적지나 길찾기 문제를 찾습니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"

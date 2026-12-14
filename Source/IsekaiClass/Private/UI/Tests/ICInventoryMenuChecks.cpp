@@ -1,3 +1,6 @@
+// 가방과 장비 화면의 목록, 입력, 실제 장착 결과를 검사합니다.
+// 가방 데이터와 메뉴가 같은 아이템을 보여 주고 각 기능으로 이어지는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "UI/Gameplay/ICInventoryMenuWidget.h"
@@ -64,7 +67,7 @@ bool FICInventoryMenuCheck::RunTest(const FString&)
             return false;
         };
         const FName Potion=TEXT("ITM_CONS_001"),Tea=TEXT("ITM_PLAN_PROLOGUE_APPLE_TEA_01"),Quest=TEXT("ITM_QST_001");
-        const FName Weapons[]={TEXT("EQP_WPN_SWORD_001"),TEXT("EQP_WPN_BOW_001"),TEXT("EQP_WPN_STAFF_001"),TEXT("EQP_WPN_WAND_001")};
+        const FName Weapons[]={TEXT("EQP_WPN_SWORD_001"),TEXT("EQP_WPN_BOW_001"),TEXT("EQP_WPN_STAFF_001"),TEXT("EQP_NEW_WAND_01")};
         TestEqual(TEXT("The displayed page always has ten cells"),CastChecked<UGridPanel>(UI->GetWidgetFromName(TEXT("ItemGrid")))->GetChildrenCount(),10);
         TestEqual(TEXT("Forty physical bag slots"),Inv->GetSnapshot().Bag.Slots.Num(),40);
         TestNull(TEXT("The quest-only tab is removed"),UI->GetWidgetFromName(TEXT("TAB_Quest")));
@@ -82,13 +85,24 @@ bool FICInventoryMenuCheck::RunTest(const FString&)
         TestTrue(TEXT("Add real quest and consumable stacks"),Inv->AddItem(Quest,2,false)&&Inv->AddItem(Potion,7,false)&&Inv->AddItem(Tea,4,false));
         TestTrue(TEXT("Quest items appear under All"),OpenVisible(Quest));
         TestFalse(TEXT("Quest items cannot be discarded"),Detail->GetWidgetFromName(TEXT("BTN_Trash"))->GetIsEnabled());
+        const FName IllustratedDish = TEXT("ITM_PLAN_REGION_DISH_015");
+        if (TestTrue(TEXT("An illustrated dish can enter and be selected in the ordinary bag"), Inv->AddItem(IllustratedDish, 1, false) && OpenVisible(IllustratedDish)))
+        {
+            const auto* Icon = CastChecked<UImage>(Cell(UI->SelectedItem % 10)->GetWidgetFromName(TEXT("IMG_Icon")));
+            const auto* Texture = Icon->GetBrush().GetResourceObject();
+            TestTrue(TEXT("The bag displays the imported finished dish texture"), Texture &&
+                Texture->GetFName() == TEXT("T_IC_WC_Production_ITM_PLAN_REGION_DISH_015"));
+        }
         TestTrue(TEXT("Potion visible under All"),OpenVisible(Potion));
         TestNotNull(TEXT("Right-hand bag cells keep their item icons"),
             CastChecked<UImage>(Cell(UI->SelectedItem%10)->GetWidgetFromName(TEXT("IMG_Icon")))->GetBrush().GetResourceObject());
         auto* NameCell=Cell(UI->SelectedItem%10);
-        auto* Backing=CastChecked<UBorder>(NameCell->GetWidgetFromName(TEXT("BagNameBacking")));
-        NameCell->Present(NameCell->CellIndex,FText::FromString(TEXT("아주 긴 아이템 이름이 필요한 가방 카드 검증용 이름")),nullptr,1,true);
-        TestTrue(TEXT("A long name gets a readable background above the icon"),Backing->GetBrushColor().A>.8f);
+        auto* Backing=Cast<UBorder>(NameCell->GetWidgetFromName(TEXT("BagNamePanel")));
+        if (TestNotNull(TEXT("The bag slot's designer supplies the name panel"), Backing))
+        {
+            NameCell->Present(NameCell->CellIndex,FText::FromString(TEXT("아주 긴 아이템 이름이 필요한 가방 카드 검증용 이름")),nullptr,1,true);
+            TestTrue(TEXT("A long name gets a readable background above the icon"),Backing->GetBrushColor().A>.8f);
+        }
         UI->RefreshInventory();
         TestTrue(TEXT("All has the direct discard action"),Detail->GetWidgetFromName(TEXT("BTN_Trash"))->IsVisible());
         Click(Detail,TEXT("BTN_Trash"));TestEqual(TEXT("One click removes precisely one item"),Inv->CountItem(Potion),6);
@@ -103,6 +117,14 @@ bool FICInventoryMenuCheck::RunTest(const FString&)
             auto* SeedCell=Cell(UI->SelectedItem%10);
             TestEqual(TEXT("Seed grade still appears in the bag"),Caption(SeedCell,TEXT("TXT_SeedGrade")),FString(TEXT("S")));
             TestEqual(TEXT("Seed detail has the same grade"),Caption(Detail,TEXT("TXT_SeedGrade")),FString(TEXT("S")));
+        }
+        const FName SunflowerSeed = TEXT("ITM_R01_SEED_05");
+        if (TestTrue(TEXT("The gathered sunflower seed is visible in the bag"), Inv->AddItem(SunflowerSeed, 1, false) && OpenVisible(SunflowerSeed)))
+        {
+            const auto* Icon = CastChecked<UImage>(Cell(UI->SelectedItem % 10)->GetWidgetFromName(TEXT("IMG_Icon")));
+            const auto* Texture = Icon->GetBrush().GetResourceObject();
+            TestTrue(TEXT("The sunflower seed uses its own watercolor texture"), Texture &&
+                Texture->GetFName() == TEXT("T_IC_WC_Production_ITM_R01_SEED_05"));
         }
 
         Click(UI,TEXT("TAB_Use"));

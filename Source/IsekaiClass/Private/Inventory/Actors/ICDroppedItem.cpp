@@ -1,3 +1,6 @@
+// 맵 위에 떨어진 아이템의 외형과 획득 상호작용을 다룹니다.
+// 플레이어가 주운 아이템이 가방에 들어가면 월드에 보이던 오브젝트를 정리합니다.
+
 #include "Inventory/Actors/ICDroppedItem.h"
 #include "UI/Framework/ICText.h"
 #include "Debug/ICLog.h"

@@ -1,3 +1,6 @@
+// 타이틀·새 게임·플레이 진입 사이의 흐름을 조정합니다.
+// 화면 입력과 맵 전환·저장 상태 준비 사이의 순서를 관리합니다.
+
 #include "Core/Flow/ICGameFlowSubsystem.h"
 #include "Audio/ICBGMSubsystem.h"
 #include "UI/Framework/ICText.h"

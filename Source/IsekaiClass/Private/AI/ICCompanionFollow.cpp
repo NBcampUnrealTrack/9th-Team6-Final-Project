@@ -1,3 +1,6 @@
+// 동료가 플레이어와 간격을 유지하며 따라오도록 합니다.
+// 일정 거리까지는 기다리고, 길을 찾다가 멈춘 동료는 조건을 확인해 따라오기를 다시 시도합니다.
+
 #include "AI/ICAIController.h"
 #include "NPC/Character/ICNPCBase.h"
 #include "Character/Base/ICCharacterBase.h"

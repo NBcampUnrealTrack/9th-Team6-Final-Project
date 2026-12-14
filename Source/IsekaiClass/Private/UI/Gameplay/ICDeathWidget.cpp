@@ -1,5 +1,8 @@
+// 플레이어가 쓰러졌을 때 표시되는 화면과 선택 버튼입니다.
+// 복귀, 이어하기 등 사용자가 고른 요청을 컨트롤러에 전달합니다.
+
 #include "UI/Gameplay/ICDeathWidget.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"

@@ -1,3 +1,6 @@
+// 호감도나 동료 상태에 따라 플레이어가 NPC 스킬을 얻는 조건을 처리합니다.
+// 요구 조건을 충족했을 때 획득한 스킬을 저장 상태에 기록합니다.
+
 #include "NPC/World/ICNPCSkillLearning.h"
 #include "NPC/World/ICNPCStoryGate.h"
 #include "World/State/ICWorldStateSubsystem.h"

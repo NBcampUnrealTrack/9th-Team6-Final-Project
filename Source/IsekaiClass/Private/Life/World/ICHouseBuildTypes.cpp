@@ -1,3 +1,6 @@
+// 집의 건축 품목과 배치 요청에 사용하는 공통 형식입니다.
+// 편집 화면과 저장 시스템이 구조물·가구·텃밭 등의 배치를 같은 정보로 읽습니다.
+
 #include "Life/World/ICHouseBuildTypes.h"
 #include "Data/Rows/Life/ICRecipeRow.h"
 #include "Life/World/ICHouseStyleRow.h"

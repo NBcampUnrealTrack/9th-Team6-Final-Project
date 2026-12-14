@@ -1,3 +1,6 @@
+// 이름 입력 화면에서 입력 문자를 조합하고 수정합니다.
+// 키보드 방식과 화면 내 키 선택을 통해 받은 입력을 실제 이름 문자열로 정리합니다.
+
 #include "UI/CharacterCreate/ICNameComposer.h"
 
 namespace

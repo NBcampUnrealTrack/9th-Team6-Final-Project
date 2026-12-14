@@ -1,3 +1,6 @@
+// 지역 스폰과 탐험 진행처럼 월드에서 저장할 상태의 형식을 정의합니다.
+// 몬스터가 쓰러졌거나 보상 수령을 기다리는 시점을 이어서 읽을 때 씁니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Inventory/Types/ICInventoryTypes.h"

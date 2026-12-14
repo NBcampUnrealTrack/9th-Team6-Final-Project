@@ -1,3 +1,6 @@
+// 게임 도입부에 보여 줄 장면과 진행 순서를 입력하는 행입니다.
+// 새 게임에서 어떤 도입 연출과 문구를 읽을지 연결합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"

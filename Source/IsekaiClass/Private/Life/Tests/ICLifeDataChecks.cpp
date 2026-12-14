@@ -1,3 +1,6 @@
+// 생활 콘텐츠의 데이터 표가 올바르게 등록돼 있는지 검사합니다.
+// 채집·제작 등에서 사용하는 참조를 따라가 누락이나 불일치를 찾습니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

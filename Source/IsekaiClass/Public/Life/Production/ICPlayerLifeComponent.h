@@ -1,3 +1,6 @@
+// 플레이어가 생활 작업을 할 때 몸 자세와 손에 든 도구를 제어합니다.
+// 벌목·채광·낚시의 도구 방향과 수면·앉기 전환을 다루며, 보상 지급은 각 활동 시스템에 맡깁니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
@@ -48,6 +51,8 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Sleep") TSoftObjectPtr<UDataTable> SleepPresentationTable;
     UFUNCTION(BlueprintPure,Category="Fishing") AICLifeActor* ResolveFishingCast(FVector& Landing) const;
     UFUNCTION(BlueprintPure,Category="Fishing") AICFishingLine* GetFishingLine() const {return FishingLine;}
+    // 낚싯줄이 도달할 수 있는 최대 거리이며 단위는 센티미터입니다.
+    // 에디터 속성에서 값을 조정할 수 있고 캐스팅 후보를 거를 때 사용합니다.
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Fishing",meta=(ClampMin="100")) float FishingCastRangeCm=1200.f;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Fishing") TSoftClassPtr<AICFishingLine> FishingLineClass;
     bool AttachFishingLine(AICLifeActor* Zone,const FVector& Landing);
@@ -81,6 +86,8 @@ private:
     EICLifeActivity WorkActivity = EICLifeActivity::Gathering;
     void RefreshHeldTool(const AICPlayerCharacter& Player);
     UPROPERTY(Transient) TObjectPtr<AActor> Tool;
+    // 이름으로 구분한 손의 장착 지점과 그 위치에 적용할 도구 보정값을 보관합니다.
+    // 생활 작업이 바뀌면 새 작업 데이터의 도구와 손잡이 설정으로 교체합니다.
     FName WorkGripSocket = NAME_None;
     FTransform WorkToolOffset = FTransform::Identity;
     UPROPERTY(Transient) TObjectPtr<UUserWidget> Fade;

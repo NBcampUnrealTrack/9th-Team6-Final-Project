@@ -1,3 +1,6 @@
+// 가방, 장비, 단축 슬롯과 아이템 입출고를 관리합니다.
+// 새 가방 상태가 유효한지 먼저 확인하고 성공한 상태만 저장 시스템에 전달합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Inventory/Enhancement/ICEnhancementTypes.h"

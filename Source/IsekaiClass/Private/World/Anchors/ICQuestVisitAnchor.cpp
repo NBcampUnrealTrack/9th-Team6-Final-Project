@@ -1,3 +1,6 @@
+// 퀘스트에서 방문해야 하는 실제 위치를 표시하는 월드 오브젝트입니다.
+// 목표에서 지정한 방문 지점 ID를 맵 안의 좌표와 연결합니다.
+
 #include "World/Anchors/ICQuestVisitAnchor.h"
 
 #include "Components/CapsuleComponent.h"

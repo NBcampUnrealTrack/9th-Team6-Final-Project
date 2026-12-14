@@ -1,3 +1,6 @@
+// 집 안의 수족관과 물고기 표시를 관리합니다.
+// 저장된 배치 정보를 읽어 수족관을 플레이 화면에 보여 주는 역할입니다.
+
 #include "Life/World/ICAquarium.h"
 
 #include "Components/SkeletalMeshComponent.h"

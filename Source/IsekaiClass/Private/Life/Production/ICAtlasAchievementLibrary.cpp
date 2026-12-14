@@ -1,3 +1,6 @@
+// 생활 콘텐츠의 진행 기록을 보고 업적 조건을 평가합니다.
+// 작업 전과 후의 상태를 비교해 새로 달성한 업적을 찾는 데 쓰입니다.
+
 #include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "Data/Rows/Life/ICLifeAchievementRow.h"
 #include "World/State/ICWorldStateSubsystem.h"

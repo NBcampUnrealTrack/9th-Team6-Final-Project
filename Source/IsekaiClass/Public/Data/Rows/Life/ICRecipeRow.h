@@ -1,3 +1,6 @@
+// 필요한 재료와 작업대, 제작 결과 및 배울 조건을 지정합니다.
+// 제작 화면과 실제 제작 처리에서 같은 레시피의 재료·결과를 사용합니다.
+
 #pragma once
 #include "Life/Crafting/ICCraftingComponent.h"
 #include "Data/Rows/Life/ICProductionTypes.h"
