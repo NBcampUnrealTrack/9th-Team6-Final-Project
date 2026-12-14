@@ -1,6 +1,9 @@
+// 퀘스트 목록과 현재 선택한 퀘스트의 상세 정보를 보여 줍니다.
+// 퀘스트 선택이나 추적 변경 요청을 실제 퀘스트 상태에 연결합니다.
+
 #include "UI/Quest/ICQuestMenuWidget.h"
 #include "UI/Framework/ICWidgetTemplates.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "UI/Quest/ICQuestDisplay.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Framework/ICText.h"
@@ -83,12 +86,11 @@ void PresentRewards(UICQuestDetailWidget* Widget,const FICQuestRow& Quest,UICDef
     auto* Entries=Cast<UVerticalBox>(Widget->GetWidgetFromName(TEXT("RewardEntries")));
     if(Entries)Entries->ClearChildren();
     TArray<FText> Summary;
-    auto AddReward=[&](FText Label,FText Tooltip,TSoftObjectPtr<UTexture2D> Icon,FText Badge,FLinearColor Color)
+    auto AddReward=[&](FText Label,TSoftObjectPtr<UTexture2D> Icon,FText Badge,FLinearColor Color)
     {
         Summary.Add(Label);
         if(!Entries)return;
         auto* Card=ICWidgetTemplates::Create(Widget,TEXT("WBP_IC_QuestReward"));if(!Card)return;
-        Card->SetToolTipText(Tooltip.IsEmpty()?Label:Tooltip);
         auto* Image=CastChecked<UImage>(Card->GetWidgetFromName(TEXT("IMG_Icon")));auto* Texture=Icon.LoadSynchronous();
         Image->SetBrushFromTexture(Texture);Image->SetVisibility(Texture?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
         auto* BadgeText=CastChecked<UTextBlock>(Card->GetWidgetFromName(TEXT("TXT_Badge")));BadgeText->SetText(Badge);BadgeText->SetColorAndOpacity(Color);BadgeText->SetVisibility(Texture?ESlateVisibility::Collapsed:ESlateVisibility::HitTestInvisible);
@@ -99,20 +101,18 @@ void PresentRewards(UICQuestDetailWidget* Widget,const FICQuestRow& Quest,UICDef
     const FLinearColor Normal=QuestDiary::Secondary;
     FICRewardRow Reward;
     if(!Quest.RewardID.IsNone()&&(!Definitions||!Definitions->GetReward(Quest.RewardID,Reward).bSuccess))
-        AddReward(NSLOCTEXT("ICQuestMenu","RewardsUnavailable","보상 정보를 불러올 수 없습니다."),FText::GetEmpty(),{},FText::FromString(TEXT("?")),Normal);
+        AddReward(NSLOCTEXT("ICQuestMenu","RewardsUnavailable","보상 정보를 불러올 수 없습니다."),{},FText::FromString(TEXT("?")),Normal);
     else
     {
         if(Reward.Gold>0)
-            AddReward(FText::Format(NSLOCTEXT("ICQuestMenu","GoldReward","{0} 골드"),FText::AsNumber(Reward.Gold)),FText::GetEmpty(),
+            AddReward(FText::Format(NSLOCTEXT("ICQuestMenu","GoldReward","{0} 골드"),FText::AsNumber(Reward.Gold)),
                 TSoftObjectPtr<UTexture2D>(FSoftObjectPath(TEXT("/Game/IsekaiClass/UI/SampleUI/FantasyIconPack/Textures/Coin.Coin"))),FText::FromString(TEXT("G")),QuestDiary::Gold);
         for(const auto& Item:Reward.Items)
         {
             FICItemRow Definition;const bool Found=Definitions&&Definitions->GetItem(Item.ItemID,Definition).bSuccess;
             const auto Name=Found&&!Definition.DisplayName.IsEmpty()?Definition.DisplayName:DefinitionName(Found?Definition.NameKey:FString(),Item.ItemID);
             const auto Label=FText::Format(NSLOCTEXT("ICQuestMenu","ItemReward","{0} × {1}"),Name,FText::AsNumber(Item.Count));
-            const auto Description=Found?DefinitionName(Definition.DescriptionKey,NAME_None):FText::GetEmpty();
-            AddReward(Label,Description.IsEmpty()?Label:FText::Format(NSLOCTEXT("ICQuestMenu","RewardItemTooltip","{0}\n{1}"),Label,Description),
-                Definition.Icon,NSLOCTEXT("ICQuestMenu","ItemBadge","물품"),Normal);
+            AddReward(Label,Definition.Icon,NSLOCTEXT("ICQuestMenu","ItemBadge","물품"),Normal);
         }
         FICDefinitionResult Result;
         for(const auto& Affinity:Reward.Affinity)
@@ -120,16 +120,16 @@ void PresentRewards(UICQuestDetailWidget* Widget,const FICQuestRow& Quest,UICDef
             const auto* NPC=Definitions?Definitions->Find<FICNPCRow>(Affinity.NPCID,Result):nullptr;
             const auto Amount=Affinity.Amount>0?FText::Format(NSLOCTEXT("ICQuestMenu","PositiveAffinity","+{0}"),FText::AsNumber(Affinity.Amount)):FText::AsNumber(Affinity.Amount);
             AddReward(FText::Format(NSLOCTEXT("ICQuestMenu","AffinityRewardPreview","{0} 호감도 {1}"),DefinitionName(NPC?NPC->NameKey:FString(),Affinity.NPCID),Amount),
-                FText::GetEmpty(),{},NSLOCTEXT("ICQuestMenu","AffinityBadge","호감"),FLinearColor(.62f,.23f,.39f));
+                {},NSLOCTEXT("ICQuestMenu","AffinityBadge","호감"),FLinearColor(.62f,.23f,.39f));
         }
         for(FName ID:Reward.UnlockRecipeIDs)
         {
             FICRecipeRow Recipe;if(Definitions)Definitions->GetRecipe(ID,Recipe);
             AddReward(FText::Format(NSLOCTEXT("ICQuestMenu","RecipeRewardPreview","{0} 제작법 해금"),DefinitionName(Recipe.NameKey,ID)),
-                FText::GetEmpty(),{},NSLOCTEXT("ICQuestMenu","RecipeBadge","제작"),FLinearColor(.20f,.29f,.53f));
+                {},NSLOCTEXT("ICQuestMenu","RecipeBadge","제작"),FLinearColor(.20f,.29f,.53f));
         }
     }
-    if(Summary.IsEmpty())AddReward(NSLOCTEXT("ICQuestMenu","NoRewards","없음"),FText::GetEmpty(),{},FText::GetEmpty(),Normal);
+    if(Summary.IsEmpty())AddReward(NSLOCTEXT("ICQuestMenu","NoRewards","없음"),{},FText::GetEmpty(),Normal);
     // Preserve the text summary for older layouts and accessibility/integration consumers.
     QuestMenuSetText(Widget,TEXT("TXT_Rewards"),FText::Join(FText::FromString(TEXT("\n")),Summary));
     if(auto* Text=Widget->GetWidgetFromName(TEXT("TXT_Rewards")))Text->SetVisibility(Entries?ESlateVisibility::Collapsed:ESlateVisibility::HitTestInvisible);

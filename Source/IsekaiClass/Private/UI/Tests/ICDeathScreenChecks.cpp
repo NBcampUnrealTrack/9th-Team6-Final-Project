@@ -1,3 +1,6 @@
+// 캐릭터가 쓰러졌을 때 사망 화면과 후속 조작이 이어지는지 검사합니다.
+// 화면 표시와 복귀 등의 처리가 필요한 시점에 발생하는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

@@ -1,3 +1,6 @@
+// 저장할 게임 상태의 기준이 되는 곳입니다.
+// 가방이나 캐릭터 정보가 바뀌면 후보 상태를 검사해 확정하고 필요한 시스템에 변경을 알립니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Debug/ICLog.h"
@@ -34,7 +37,10 @@ public:
     UFUNCTION(BlueprintPure, Category="IC|State") FICCharacterState GetSnapshot(FName CharacterId) const;
     UFUNCTION(BlueprintPure, Category="IC|State") FICInventoryState GetInventorySnapshot() const { IC_TRACE_FUNCTION(); return State.Inventory; }
     UFUNCTION(BlueprintPure, Category="IC|State") FICWorldState ExportState() const { IC_TRACE_FUNCTION(); return State; }
+    /** 읽기 전용 표시 계산이 현재 상태를 복제하지 않고 바로 조회할 때 씁니다. */
+    const FICWorldState& GetStateView() const { return State; }
     const FICCharacterState* GetStoredCharacter(FName ID) const { IC_TRACE_FUNCTION(); return State.Characters.Find(ID); }
+    const FICSpawnSlotState* GetStoredSpawnSlot(FName Key) const { return State.SpawnSlots.Find(Key); }
     void RecordNPCConversation(FName ID);
     UFUNCTION(BlueprintCallable, Category="IC|State") bool EnsureCharacter(FName ID, EICCharacterKind Kind);
     /** Build an unspawned NPC state for atomic rewards and streaming-safe initialization. */
@@ -65,6 +71,8 @@ public:
     static bool ValidateStateClock(const FICWorldState& Candidate, const FICClockState& Clock);
     UFUNCTION(BlueprintPure, Category="IC|State") double GetProductionRemainingSeconds(FGuid JobID, double PlaySecond) const;
     static bool ValidateInventoryShape(const FICInventoryState& Inventory, TSet<FGuid>* ExistingIDs = nullptr);
+    // 일괄 수집 중에만 이전 월드 사본으로 되돌릴 수 있습니다.
+    bool StoreSpawnSnapshot(FName Key, const FICSpawnSlotState& Snapshot);
     bool ApplyWorldProgress(const FICWorldState& Candidate);
     const FICHouseBuildState& GetPlayerHouse() const { return State.PlayerHouse; }
     const TMap<FName, FICQuestState>& GetQuestStates() const { return State.Quests; }
@@ -73,6 +81,7 @@ public:
     const double* GetResourceReadyAtGameMinute(FName Point) const { return State.ResourceReadyAtGameMinute.Find(Point); }
     double GetResourceReadyAtPlaySecond(FName Point) const { return State.ResourceReadyAt.FindRef(Point); }
     const FICCropState* GetCropRecord(FName Point) const { return State.Crops.Find(Point); }
+    const FICNPCFarmPlotState* GetNPCFarmPlotRecord(FName PlotID) const { return State.NPCFarmPlots.Find(PlotID); }
     bool HasCropAt(FName Point) const { return GetCropAt(Point) != nullptr; }
     const FICCropState* GetCropAt(FName Point) const
     {
@@ -81,6 +90,7 @@ public:
     }
     bool SetPlayerHouse(const FICHouseBuildState& House);
 private:
+    bool bCollectingSnapshots=false;
     bool bRestoringState=false;
     static void RecordAcquiredItems(FICWorldState& World);
     bool AdvanceOfflineCharacter(FName ID);

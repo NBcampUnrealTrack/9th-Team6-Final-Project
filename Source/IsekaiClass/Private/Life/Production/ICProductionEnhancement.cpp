@@ -1,3 +1,6 @@
+// 생산 작업 형태로 진행되는 무기 강화의 시작과 완료를 다룹니다.
+// 장비와 광석·작업대를 확인한 뒤 진행을 등록하고 결과를 장비에 반영합니다.
+
 #include "Life/Production/ICProductionSubsystem.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"
 #include "Life/Production/ICAtlasAchievementLibrary.h"
@@ -12,6 +15,8 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 
+// 강화할 장비와 광석, 작업대가 맞는지 확인하고 시간 경과가 필요한 작업을 등록합니다.
+// 강화 성공 여부와 결과 적용은 작업 진행 기록과 연결됩니다.
 bool UICProductionSubsystem::StartEnhancement(FGuid WeaponID,FName OreID,FName WorkAnchorID,UICInventoryComponent* Inventory,FGuid& JobID,FText& Reason)
 {
     JobID.Invalidate();

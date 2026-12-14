@@ -1,5 +1,8 @@
+// 타이틀의 새 게임, 이어하기, 설정 등 주요 버튼을 구성합니다.
+// 시작 화면에서 누른 버튼을 플레이 시작이나 다른 메뉴 요청으로 전달합니다.
+
 #include "UI/MainMenu/ICMainMenuWidget.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"
 #include "Components/Button.h"

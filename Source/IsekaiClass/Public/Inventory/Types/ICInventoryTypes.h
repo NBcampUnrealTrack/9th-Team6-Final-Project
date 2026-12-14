@@ -1,3 +1,6 @@
+// 가방, 장비, 개별 아이템, 아이템 종류를 어떻게 기록할지 정의합니다.
+// 같은 아이템 종류라도 강화나 등급이 다른 장비를 인스턴스 ID로 구분할 수 있습니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Debug/ICLog.h"

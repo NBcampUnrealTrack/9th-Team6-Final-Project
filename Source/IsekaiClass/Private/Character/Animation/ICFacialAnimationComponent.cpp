@@ -1,4 +1,9 @@
+// 캐릭터 얼굴의 눈 깜빡임과 표정 값을 처리합니다.
+// 표정에 필요한 얼굴 변형을 찾고 현재 상태에 맞게 값을 갱신하거나 초기화합니다.
+
 #include "Character/Animation/ICFacialAnimationComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/Pawn.h"
 #include "Algo/AllOf.h"
 #include "Character/Animation/ICCharacterAnimInstance.h"
 #include "Character/Base/ICCharacterBase.h"
@@ -278,7 +283,16 @@ void UICFacialAnimationComponent::UpdateFace(float DeltaSeconds)
 {
     if (!FaceMesh) return;
     if (BoundMesh.Get() != FaceMesh->GetSkeletalMeshAsset()) { InitializeFace(FaceMesh); return; }
-    UpdateVroidFaceLightDirection(*FaceMesh);
+    // 눈과 입의 시간은 계속 진행합니다. 얼굴 조명 방향만 화면에 보이거나 대화 중일 때 계산합니다.
+    const bool bTalking = IsSpeaking();
+    if (bTalking || FaceMesh->WasRecentlyRendered(.25f))
+    {
+        // 멀리 보이는 인물의 얼굴 조명만 네 프레임에 나눕니다. 대화와 눈·입 애니메이션은 그대로 진행합니다.
+        const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+        if (bTalking || !Player || ((GFrameCounter + GetUniqueID()) % 4) == 0 ||
+            FVector::DistSquared(Player->GetActorLocation(), FaceMesh->GetComponentLocation()) <= FMath::Square(3000.))
+            UpdateVroidFaceLightDirection(*FaceMesh);
+    }
     const auto* NPC = Cast<AICNPCBase>(GetOwner());
     const auto* Character = Cast<AICCharacterBase>(GetOwner());
     const auto* Ability = Character ? Character->GetICAbilitySystem() : nullptr;

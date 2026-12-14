@@ -1,6 +1,9 @@
+// 가방 아이템, 장비 슬롯과 선택한 아이템의 설명을 표시합니다.
+// 이동·사용·착용 요청은 가방 시스템에 넘겨 화면과 실제 아이템 기록을 맞춥니다.
+
 #include "UI/Gameplay/ICInventoryMenuWidget.h"
 #include "UI/Gameplay/ICGameplayLayout.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "UI/Gameplay/ICPartyMenuWidget.h"
 #include "UI/Codex/ICCodexMenuWidget.h"
 #include "Codex/ICCodexSubsystem.h"
@@ -160,12 +163,24 @@ void UICInventorySlotWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
     auto* Name=CastChecked<UTextBlock>(GetWidgetFromName(TEXT("TXT_Name")));
-    Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);Name->SetClipping(EWidgetClipping::ClipToBounds);
+    BagNameBacking = Cast<UBorder>(GetWidgetFromName(TEXT("BagNamePanel")));
+    bBagStyle = BagNameBacking != nullptr;
+    if (BagNameBacking)
+    {
+        // WBP_IC_InventoryBagSlot의 TXT_Name에서 줄바꿈 폭을 조정한다.
+        // 긴 이름의 배경을 표시할 때 디자이너에 저장한 폭으로 텍스트를 측정한다.
+        BagNameWidth = Name->GetWrapTextAt();
+    }
+    else
+    {
+        Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+        Name->SetClipping(EWidgetClipping::ClipToBounds);
+    }
     CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Select")))->OnClicked.AddUniqueDynamic(this,&ThisClass::Pick);
 }
 void UICInventorySlotWidget::Present(int32 Index,FText Name,UTexture2D* Icon,int32 Count,bool Selected,int32 SeedGrade)
 {
-    CellIndex=Index;SetToolTipText(Name);Caption(this,TEXT("TXT_Name"),Name);ShowSeedBadge(this,SeedGrade);
+    CellIndex=Index;Caption(this,TEXT("TXT_Name"),Name);ShowSeedBadge(this,SeedGrade);
     if(BagNameBacking)
     {
         const auto* Label=CastChecked<UTextBlock>(GetWidgetFromName(TEXT("TXT_Name")));
@@ -181,7 +196,66 @@ void UICInventorySlotWidget::Present(int32 Index,FText Name,UTexture2D* Icon,int
     Image->SetVisibility(Icon?ESlateVisibility::HitTestInvisible:ESlateVisibility::Hidden);
     CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Select")))->SetBackgroundColor(bBagStyle?(Selected?BagLilac:BagPaper):(Selected?Gold:InventoryButtonColor));
 }
-void UICInventorySlotWidget::UseBagStyle(int32 Width,int32 Height,bool bShowName,bool bOverlayLongNames)
+#if WITH_EDITOR
+bool UICInventorySlotWidget::BuildBagLayout(UWidgetTree& Tree)
+{
+    auto* Root = Cast<USizeBox>(Tree.RootWidget);
+    auto* Button = Cast<UButton>(Tree.FindWidget(TEXT("BTN_Select")));
+    auto* Name = Cast<UTextBlock>(Tree.FindWidget(TEXT("TXT_Name")));
+    auto* Count = Cast<UTextBlock>(Tree.FindWidget(TEXT("TXT_Count")));
+    auto* Image = Cast<UImage>(Tree.FindWidget(TEXT("IMG_Icon")));
+    auto* NameFrame = Name ? Cast<USizeBox>(Name->GetParent()) : nullptr;
+    auto* IconFrame = Image && Image->GetParent() ? Cast<USizeBox>(Image->GetParent()->GetParent()) : nullptr;
+    auto* IconColumn = Button ? Button->GetContent() : nullptr;
+    if (!Root || !Button || !NameFrame || !Count || !IconFrame || !IconColumn) return false;
+
+    StyleBagButton(Button);
+    Root->SetWidthOverride(122.f);
+    Root->SetHeightOverride(117.f);
+    IconFrame->SetWidthOverride(116.f);
+    IconFrame->SetHeightOverride(91.f);
+    NameFrame->SetWidthOverride(116.f);
+    NameFrame->ClearHeightOverride();
+    NameFrame->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Name->SetColorAndOpacity(BagInk);
+    Name->SetFont(ICFrontendLayout::Font(12, true));
+    Name->SetAutoWrapText(true);
+    Name->SetWrapTextAt(106.f);
+    Name->SetTextOverflowPolicy(ETextOverflowPolicy::Clip);
+    Name->SetWrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping);
+    Name->SetClipping(EWidgetClipping::ClipToBounds);
+    Count->SetFont(ICFrontendLayout::Font(13, true));
+    Count->SetColorAndOpacity(BagInk);
+    Count->SetShadowColorAndOpacity(FLinearColor::White);
+    if (auto* CountSlot = Cast<UOverlaySlot>(Count->Slot))
+    {
+        CountSlot->SetVerticalAlignment(VAlign_Top);
+        CountSlot->SetPadding(FMargin(0, 1, 3, 0));
+    }
+
+    NameFrame->RemoveFromParent();
+    IconColumn->RemoveFromParent();
+    auto* Layers = Tree.ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("BagCellLayers"));
+    auto* IconSlot = Layers->AddChildToOverlay(IconColumn);
+    IconSlot->SetHorizontalAlignment(HAlign_Center);
+    IconSlot->SetVerticalAlignment(VAlign_Top);
+    auto* Backing = BagPanel(&Tree, TEXT("BagNamePanel"), NameFrame, FMargin(2, 3));
+    Backing->SetBrush(FSlateRoundedBoxBrush(FLinearColor::White, 8.f));
+    Backing->SetBrushColor(FLinearColor::Transparent);
+    Backing->SetVisibility(ESlateVisibility::HitTestInvisible);
+    auto* NameSlot = Layers->AddChildToOverlay(Backing);
+    NameSlot->SetHorizontalAlignment(HAlign_Fill);
+    NameSlot->SetVerticalAlignment(VAlign_Bottom);
+    auto* LayerSlot = CastChecked<UButtonSlot>(Button->SetContent(Layers));
+    LayerSlot->SetHorizontalAlignment(HAlign_Fill);
+    LayerSlot->SetVerticalAlignment(VAlign_Fill);
+    LayerSlot->SetPadding(FMargin(3));
+    Layers->SetClipping(EWidgetClipping::ClipToBoundsAlways);
+    return true;
+}
+#endif
+
+void UICInventorySlotWidget::UseBagStyle(int32 Width,int32 Height,bool bShowName)
 {
     bBagStyle=true;
     auto* Button=CastChecked<UButton>(GetWidgetFromName(TEXT("BTN_Select")));
@@ -196,27 +270,6 @@ void UICInventorySlotWidget::UseBagStyle(int32 Width,int32 Height,bool bShowName
         {
             NameFrame->SetWidthOverride(FMath::Max(Width-6,12));NameFrame->SetHeightOverride(36);
             NameFrame->SetVisibility(bShowName?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
-            if(bOverlayLongNames&&!BagNameBacking)
-            {
-                auto* IconColumn=Button->GetContent();
-                NameFrame->RemoveFromParent();IconColumn->RemoveFromParent();
-                auto* Layers=WidgetTree->ConstructWidget<UOverlay>();
-                auto* IconSlot=Layers->AddChildToOverlay(IconColumn);
-                IconSlot->SetHorizontalAlignment(HAlign_Center);IconSlot->SetVerticalAlignment(VAlign_Top);
-                NameFrame->ClearHeightOverride();
-                Name->SetTextOverflowPolicy(ETextOverflowPolicy::Clip);
-                Name->SetWrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping);
-                BagNameWidth=FMath::Max(Width-16,12);Name->SetWrapTextAt(BagNameWidth);
-                BagNameBacking=BagPanel(WidgetTree,TEXT("BagNameBacking"),NameFrame,FMargin(2,3));
-                BagNameBacking->SetBrush(FSlateRoundedBoxBrush(FLinearColor::White,8.f));
-                BagNameBacking->SetBrushColor(FLinearColor::Transparent);
-                BagNameBacking->SetVisibility(ESlateVisibility::HitTestInvisible);
-                auto* NameSlot=Layers->AddChildToOverlay(BagNameBacking);
-                NameSlot->SetHorizontalAlignment(HAlign_Fill);NameSlot->SetVerticalAlignment(VAlign_Bottom);
-                auto* LayerSlot=CastChecked<UButtonSlot>(Button->SetContent(Layers));
-                LayerSlot->SetHorizontalAlignment(HAlign_Fill);LayerSlot->SetVerticalAlignment(VAlign_Fill);LayerSlot->SetPadding(FMargin(3));
-                Layers->SetClipping(EWidgetClipping::ClipToBoundsAlways);
-            }
         }
     }
     if(auto* Count=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_Count"))))
@@ -229,7 +282,7 @@ void UICInventorySlotWidget::UseBagStyle(int32 Width,int32 Height,bool bShowName
     if(auto* Image=GetWidgetFromName(TEXT("IMG_Icon")))
         if(auto* Overlay=Image->GetParent())
             if(auto* Frame=Cast<USizeBox>(Overlay->GetParent()))
-            {Frame->SetWidthOverride(FMath::Max(Width-6,12));Frame->SetHeightOverride(FMath::Max(Height-(bOverlayLongNames?26:bShowName?46:9),12));}
+            {Frame->SetWidthOverride(FMath::Max(Width-6,12));Frame->SetHeightOverride(FMath::Max(Height-(bShowName?46:9),12));}
 }
 void UICInventorySlotWidget::Pick(){OnPicked.Broadcast(CellIndex);}
 
@@ -490,10 +543,11 @@ bool UICInventoryMenuWidget::BuildLayout(UWidgetTree* T)
     for(int32 Index=0;Index<5;++Index)Grid->SetColumnFill(Index,1);
     Grid->SetRowFill(0,1);Grid->SetRowFill(1,1);
     Inventory->AddChildToVerticalBox(Grid)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    auto* BagCellClass=WidgetClass(TEXT("WBP_IC_InventoryBagSlot"),UICInventorySlotWidget::StaticClass());
     for(int32 Index=0;Index<BagPageSize;++Index)
     {
         auto* CellOverlay=T->ConstructWidget<UOverlay>();
-        auto* Card=Cell(Indexed(TEXT("VisibleSlot"),Index));
+        auto* Card=T->ConstructWidget<UICInventorySlotWidget>(BagCellClass,Indexed(TEXT("VisibleSlot"),Index));
         auto* Base=CellOverlay->AddChildToOverlay(Card);Base->SetHorizontalAlignment(HAlign_Fill);Base->SetVerticalAlignment(VAlign_Fill);
         auto* Gray=BagPanel(T,Indexed(TEXT("Cooldown"),Index),BagLabel(T,Indexed(TEXT("CooldownText"),Index),FText::GetEmpty(),19),FMargin(0));
         Gray->SetBrush(FSlateRoundedBoxBrush(FLinearColor(.29f,.27f,.32f,.62f),9.f));Gray->SetHorizontalAlignment(HAlign_Center);Gray->SetVerticalAlignment(VAlign_Center);
@@ -574,7 +628,6 @@ void UICInventoryMenuWidget::NativeOnInitialized()
     for(int32 Index=0;Index<BagPageSize;++Index)
     {
         auto* Cell=CastChecked<UICInventorySlotWidget>(GetWidgetFromName(Indexed(TEXT("VisibleSlot"),Index)));
-        Cell->UseBagStyle(122,117,true,true);
         Cell->OnPicked.AddUniqueDynamic(this,&ThisClass::ItemPicked);
     }
     for(int32 Index=0;Index<4;++Index)
@@ -668,7 +721,7 @@ void UICInventoryMenuWidget::RefreshInventory()
             auto* Card=CastChecked<UICPartyPortraitWidget>(GetWidgetFromName(Indexed(TEXT("Member"),Index)));
             Card->Present(Index,Members.IsValidIndex(Index)?Members[Index]:NAME_None,Portrait,Index==SelectedMember);
             if(auto* Name=Cast<UTextBlock>(Card->GetWidgetFromName(TEXT("MemberCaption"))))
-            {Card->SetToolTipText(Name->GetText());Name->SetVisibility(ESlateVisibility::Collapsed);}
+            {Name->SetVisibility(ESlateVisibility::Collapsed);}
             Card->GetParent()->SetVisibility(Members.IsValidIndex(Index)?ESlateVisibility::Visible:ESlateVisibility::Hidden);
         }
     }
@@ -699,7 +752,6 @@ void UICInventoryMenuWidget::RefreshEquipment()
     auto* Inv=Inventory();
     const bool bPlayer=SelectedCharacter==UICWorldStateSubsystem::PlayerId();
     EquipmentCells.Reset();
-    const TCHAR* Families[]={TEXT("BagSword"),TEXT("BagBow"),TEXT("BagStaff"),TEXT("BagWand")};
     for(int32 Index=0;Index<4;++Index)
     {
         const bool bShow=bPlayer||Index==0;
@@ -712,7 +764,6 @@ void UICInventoryMenuWidget::RefreshEquipment()
         const auto Item=EquippedItem(Index);
         const auto* Definition=Inv?Inv->Find(Item.ItemID):nullptr;
         Card->Present(Index,Definition?ItemName(Item):ICText::Get(TEXT("BagEmpty")),Definition?Definition->Icon.LoadSynchronous():nullptr,0,NavigationArea==1&&EquipmentIndex==Index);
-        Card->SetToolTipText(bPlayer?FText::Format(FText::AsCultureInvariant(TEXT("{0} · {1}")),ICText::Get(Families[Index]),Item.IsEmpty()?ICText::Get(TEXT("BagEmpty")):ItemName(Item)):ItemName(Item));
     }
     EquipmentIndex=FMath::Clamp(EquipmentIndex,0,FMath::Max(0,EquipmentCells.Num()-1));
     GetWidgetFromName(TEXT("CompanionWeaponScroll"))->SetVisibility(bPlayer?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
@@ -786,8 +837,6 @@ void UICInventoryMenuWidget::RefreshItems()
     const bool bHasNext = PageIndex + 1 < PageCount();
     Previous->SetIsEnabled(bHasPrevious);
     Next->SetIsEnabled(bHasNext);
-    Previous->SetToolTipText(bHasPrevious ? ICText::Get(TEXT("NPC_GiftPickerPrevious")) : FText::GetEmpty());
-    Next->SetToolTipText(bHasNext ? ICText::Get(TEXT("NPC_GiftPickerNext")) : FText::GetEmpty());
 }
 FPlayerItemInstance UICInventoryMenuWidget::CurrentItem() const
 {

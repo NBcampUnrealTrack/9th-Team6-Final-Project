@@ -1,3 +1,6 @@
+// NPC의 스킬 학습 조건과 지급 결과를 확인하는 자동 테스트입니다.
+// 호감도나 진행 조건을 바꿔서 배울 수 있는지 비교합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "NPC/World/ICNPCSkillLearning.h"

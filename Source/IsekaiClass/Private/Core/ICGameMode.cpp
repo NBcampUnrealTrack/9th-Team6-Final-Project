@@ -1,3 +1,6 @@
+// 게임이 시작될 때 적용할 서버 쪽 게임 규칙과 기본 타입을 정합니다.
+// 플레이어와 컨트롤러를 준비하고 현재 맵에서 플레이가 시작되는 흐름에 연결됩니다.
+
 #include "Core/ICGameMode.h"
 #include "Debug/ICLog.h"
 #include "Player/Character/ICPlayerCharacter.h"

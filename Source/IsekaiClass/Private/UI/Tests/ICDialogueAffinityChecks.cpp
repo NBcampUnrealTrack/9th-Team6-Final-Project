@@ -1,3 +1,6 @@
+// NPC 대화에서 호감도 표시와 실제 상태가 서로 일치하는지 확인합니다.
+// 대화 화면을 열고 입력했을 때 바뀐 내용을 검사합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "UI/Dialogue/ICNPCDialogueWidget.h"

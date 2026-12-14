@@ -1,3 +1,6 @@
+// 여러 Unreal 블루프린트와 관련 에셋의 설정을 에디터에서 정비합니다.
+// 각 도구의 실행 조건에 지정된 프로젝트 에셋을 읽거나 업데이트합니다.
+
 #include "Debug/ICBlueprintMaintenanceLibrary.h"
 #include "Components/WidgetComponent.h"
 #include "Engine/DataTable.h"
@@ -29,6 +32,11 @@
 #include "Serialization/JsonSerializer.h"
 #include "Dom/JsonObject.h"
 #if WITH_EDITOR
+#include "UI/Codex/ICNPCDirectoryWidget.h"
+#include "UI/Dialogue/ICDialogueEntryWidget.h"
+#include "UI/Gameplay/ICHungerBubble.h"
+#include "UI/Gameplay/ICInventoryMenuWidget.h"
+#include "UI/Life/ICLifeWidgets.h"
 #include "EngineUtils.h"
 #include "Landscape.h"
 #include "LandscapeDataAccess.h"
@@ -733,7 +741,11 @@ bool UICBlueprintMaintenanceLibrary::BuildFrontendWidget(UBlueprint* Blueprint,F
     const bool bSettingsWatercolor = Kind == TEXT("SettingsWatercolorMenu");
     const bool bSharedMenu = Kind == TEXT("SharedWatercolorMenu");
     const bool bSharedMenuLayout = Kind == TEXT("SharedMenuLayout");
-    const bool bExistingWidgetTree = Kind == TEXT("ExistingWidgetTree") || bMoveHouseTitle || bBuildBossBar || bAddPrompts || bSettingsWatercolor || bSharedMenu || bSharedMenuLayout;
+    const bool bShopRow = Kind == TEXT("ShopItemRow");
+    const bool bServiceEntry = Kind == TEXT("DialogueEntryService");
+    const bool bBagSlot = Kind == TEXT("InventoryBagSlot");
+    const bool bExistingWidgetTree = Kind == TEXT("ExistingWidgetTree") || bMoveHouseTitle || bBuildBossBar ||
+        bAddPrompts || bSettingsWatercolor || bSharedMenu || bSharedMenuLayout || bShopRow || bServiceEntry || bBagSlot;
     const bool bRefreshWidgetGuids = Kind == TEXT("RefreshWidgetGuids");
     if (bMoveHouseTitle && !UICPlayerHouseWidget::MoveTitleToCatalog(*Widget->WidgetTree)) return false;
     if (bBuildBossBar && !ICMonsterHUDLayout::BuildBoss(*Widget->WidgetTree)) return false;
@@ -741,6 +753,9 @@ bool UICBlueprintMaintenanceLibrary::BuildFrontendWidget(UBlueprint* Blueprint,F
     if (bSettingsWatercolor && !ICSettingsLayout::ApplyWatercolorMenu(*Widget->WidgetTree)) return false;
     if (bSharedMenu && !ICGameplayLayout::StyleSharedMenu(*Widget->WidgetTree)) return false;
     if (bSharedMenuLayout && !ICGameplayLayout::UpdateSharedMenuLayout(*Widget->WidgetTree)) return false;
+    if (bShopRow && !UICShopWidget::BuildItemRowLayout(*Widget->WidgetTree)) return false;
+    if (bServiceEntry && !UICDialogueEntryWidget::BuildServiceLayout(*Widget->WidgetTree)) return false;
+    if (bBagSlot && !UICInventorySlotWidget::BuildBagLayout(*Widget->WidgetTree)) return false;
     if (!bExistingWidgetTree && !bRefreshWidgetGuids)
     {
         Widget->WidgetTree=NewObject<UWidgetTree>(Widget,NAME_None,RF_Transactional);
@@ -750,6 +765,19 @@ bool UICBlueprintMaintenanceLibrary::BuildFrontendWidget(UBlueprint* Blueprint,F
             UICGrowthDeskWidget::BuildLayout(Widget->WidgetTree);
         else if(Kind==TEXT("GrowthBookChoice"))
             UICGrowthBookChoice::BuildLayout(Widget->WidgetTree);
+        else if (Kind == TEXT("HungerBubble"))
+            UICHungerBubble::BuildLayout(*Widget->WidgetTree);
+        else if (Kind == TEXT("NPCFavoriteGift"))
+            UICNPCDirectoryWidget::BuildGiftCardLayout(*Widget->WidgetTree);
+        else if (Kind == TEXT("NPCDirectoryRegion") || Kind == TEXT("NPCNoFavorites"))
+            UICNPCDirectoryWidget::BuildListLabel(*Widget->WidgetTree, Kind == TEXT("NPCNoFavorites"));
+        else if (Kind == TEXT("CraftingRegionOption") || Kind == TEXT("PetOption") || Kind == TEXT("RanchOption"))
+        {
+            auto* Label = Widget->WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TXT_Label"));
+            Label->SetFont(ICFrontendLayout::Font(Kind == TEXT("CraftingRegionOption") ? 17 : 16));
+            if (Kind == TEXT("RanchOption")) Label->SetColorAndOpacity(FLinearColor(.05f, .035f, .10f));
+            Widget->WidgetTree->RootWidget = Label;
+        }
         else
             ICFrontendLayout::Build(Widget->WidgetTree,Kind);
     }

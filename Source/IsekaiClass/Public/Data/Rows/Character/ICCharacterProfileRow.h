@@ -1,3 +1,6 @@
+// 캐릭터의 모델과 연출 설정을 표에 입력하는 형식입니다.
+// 캐릭터 ID와 모델·애니메이션 자산을 연결할 때 읽힙니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"

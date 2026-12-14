@@ -1,3 +1,6 @@
+// 전투 정의끼리의 참조와 수치가 실제로 읽힐 수 있는지 검사합니다.
+// 무기·스킬·효과의 잘못된 관계를 플레이를 시작하기 전에 찾는 데 쓰입니다.
+
 #include "Data/Validation/ICDefinitionLibrary.h"
 #include "Debug/ICLog.h"
 #include "Data/Rows/Character/ICCharacterRows.h"

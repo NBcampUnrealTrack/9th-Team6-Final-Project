@@ -1,3 +1,6 @@
+// 보관함을 열고 아이템을 가방과 옮기는 흐름을 검증합니다.
+// 수량과 공간 제한 확인, 이동 뒤 가방과 보관함 상태를 비교합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

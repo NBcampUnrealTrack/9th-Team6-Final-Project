@@ -1,3 +1,6 @@
+// 블루프린트나 게임 코드에서 등록된 정의를 조회하기 위한 공통 기능입니다.
+// 호출한 쪽이 표의 위치와 로딩 방식을 직접 알아야 하는 일을 줄입니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"

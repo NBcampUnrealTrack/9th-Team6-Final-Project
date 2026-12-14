@@ -1,3 +1,6 @@
+// 가방에서 선택한 아이템이나 캐릭터의 미리보기 표현을 관리합니다.
+// 선택한 항목이 바뀌면 해당 모델이나 표시를 갱신합니다.
+
 #include "UI/Inventory/ICInventoryPreview.h"
 #include "Debug/ICLog.h"
 #include "Player/Character/ICPlayerCharacter.h"

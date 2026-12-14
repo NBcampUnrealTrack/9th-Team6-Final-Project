@@ -1,3 +1,6 @@
+// 플레이어에게 속하는 게임 상태를 엔진의 PlayerState에 연결합니다.
+// 화면이나 조종 캐릭터가 바뀌더라도 플레이어의 정보를 참조할 수 있는 역할입니다.
+
 #include "Core/ICPlayerState.h"
 #include "Debug/ICLog.h"
 #include "World/State/ICWorldStateSubsystem.h"

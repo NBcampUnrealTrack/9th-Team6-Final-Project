@@ -1,3 +1,6 @@
+// NPC와 대화할 때 선택하는 항목 하나를 구성합니다.
+// 항목의 글자, 모양, 활성 상태와 눌렀을 때의 요청을 연결합니다.
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -6,6 +9,7 @@
 
 class UButton;
 class UTextBlock;
+class UWidgetTree;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FICDialogueEntryPressed, FName, EntryID);
 
@@ -16,6 +20,10 @@ class ISEKAICLASS_API UICDialogueEntryWidget : public UUserWidget
 
 public:
     void SetEntry(FName InEntryID, const FText& InLabel, bool IsEnabled = true, bool bFullSizeRibbon = false);
+    static bool IsServiceEntry(FName EntryID);
+#if WITH_EDITOR
+    static bool BuildServiceLayout(UWidgetTree& Tree);
+#endif
     UFUNCTION(BlueprintPure, Category="IC|Dialogue") FText GetEntryText() const;
     UFUNCTION(BlueprintCallable, Category="IC|Dialogue") void FocusEntry();
     bool CanSelectEntry() const;

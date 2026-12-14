@@ -1,3 +1,6 @@
+// 저장 파일을 만들고 슬롯에서 읽어 게임에 복원합니다.
+// 저장 전 월드 상태를 모으고, 읽은 파일을 검증·변환한 다음 플레이 흐름에 전달합니다.
+
 #include "Save/ICSaveSubsystem.h"
 #include "Debug/ICMonsterTestGameMode.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"
@@ -127,7 +130,7 @@ FText UICSaveSubsystem::GetSaveBlockReasonText(bool bAutoSave) const
         return ICText::Get(TEXT("FinalTrialNoSave"));
     if (!WorldState || !Time) return ICText::Get(TEXT("Save_NotReady"));
     if (bSaving) return ICText::Get(TEXT("Save_Busy"));
-    if (!WorldState->ExportState().bPlayerCreated) return ICText::Get(TEXT("Save_CreatePlayerFirst"));
+    if (!WorldState->GetStateView().bPlayerCreated) return ICText::Get(TEXT("Save_CreatePlayerFirst"));
     if (Safety.bDead) return ICText::Get(TEXT("Save_BlockedDead"));
     if (Safety.bInCombat) return ICText::Get(TEXT("Save_BlockedCombat"));
     if (Safety.bInDialogue) return ICText::Get(TEXT("Save_BlockedDialogue"));
@@ -226,36 +229,43 @@ bool UICSaveSubsystem::PrepareSave(int32 Slot, TArray<uint8>& Bytes, double& Cap
     IC_TRACE_FUNCTION();
     if (GetSlotPath(Slot).IsEmpty()) { SetLastMessage(ICText::Get(TEXT("Save_InvalidSlot"))); return false; }
     SetLastMessage(GetSaveBlockReasonText(Slot == 0)); if (!LastMessage.IsEmpty()) return false;
+    bRotateBackup = false;
     TArray<uint8> ExistingBytes;
     if (ReadBytes(GetSlotPath(Slot), ExistingBytes))
     {
         const auto* Existing = UICSaveGame::DecodeFile(ExistingBytes);
         if (UICSaveGame::IsFutureFile(ExistingBytes) || (Existing && Existing->SaveVersion > UICSaveGame::CurrentVersion))
         { SetLastMessage(ICText::Get(TEXT("Save_FutureVersion"))); return false; }
+        // 기존 슬롯을 한 번만 읽고 해석합니다. 유효한 슬롯만 백업으로 돌립니다.
+        bRotateBackup = ValidateSave(Existing, Slot);
     }
-    if (!WorldState->FlushParticipants() || !WorldState->CanRestoreState(WorldState->ExportState()))
+    if (!WorldState->FlushParticipants())
     { SetLastMessage(ICText::Get(TEXT("Save_StateInvalid"))); return false; }
+    FICWorldState Snapshot = WorldState->ExportState();
     auto* Save = NewObject<UICSaveGame>();
-    Save->WorldState = WorldState->ExportState(); Save->Clock = Time->GetClock();
+    Save->WorldState = MoveTemp(Snapshot); Save->Clock = Time->GetClock();
     Save->Slot = Slot; Save->SavedAt = FDateTime::UtcNow();
     Save->Preview.Location = TEXT("R01");
     Save->Preview.PartyIds.Add(UICWorldStateSubsystem::PlayerId());
-    TArray<FICCharacterState> Companions;
+    // ValidateSave에서 복원 가능 여부까지 한 번에 확인합니다. 이후에는 미리보기만 채웁니다.
+    if (!ValidateSave(Save, Slot))
+    { SetLastMessage(ICText::Get(TEXT("Save_StateInvalid"))); return false; }
+    TArray<const FICCharacterState*, TInlineAllocator<4>> Companions;
     for (const auto& Entry : Save->WorldState.Characters)
         if (Entry.Key != UICWorldStateSubsystem::PlayerId() && Entry.Value.Mode == EICCharacterMode::Companion && Entry.Value.PartySlot >= 0)
-            Companions.Add(Entry.Value);
+            Companions.Add(&Entry.Value);
     Companions.Sort([](const FICCharacterState& A, const FICCharacterState& B)
     { IC_TRACE_FUNCTION(); return A.PartySlot == B.PartySlot ? A.CharacterId.LexicalLess(B.CharacterId) : A.PartySlot < B.PartySlot; });
-    for (const FICCharacterState& Companion : Companions)
-    { if (Save->Preview.PartyIds.Num() >= 5) break; Save->Preview.PartyIds.AddUnique(Companion.CharacterId); }
-    if (!ValidateSave(Save, Slot) || !UICSaveGame::EncodeForFile(Save, Bytes))
+    for (const FICCharacterState* Companion : Companions)
+    { if (Save->Preview.PartyIds.Num() >= 5) break; Save->Preview.PartyIds.AddUnique(Companion->CharacterId); }
+    if (!UICSaveGame::EncodeForFile(Save, Bytes))
     { SetLastMessage(ICText::Get(TEXT("Save_EncodeFailed"))); return false; }
-    bool bUnused = false;
-    bRotateBackup = ReadSlot(Slot, false, bUnused) != nullptr;
     CapturedPlaySecond = Save->Clock.PlaySecond;
     return true;
 }
 
+// 저장할 때 필요한 게임 상태를 현재 시점의 복사본으로 확보합니다.
+// 파일 쓰기는 별도로 처리할 수 있지만, 결과를 반영하는 일은 게임 스레드로 다시 돌아옵니다.
 bool UICSaveSubsystem::SaveSlot(int32 Slot)
 {
     IC_TRACE_FUNCTION();
@@ -316,6 +326,8 @@ void UICSaveSubsystem::FinishSave(int32 Slot, bool bSuccess, double CapturedPlay
     OnSaveFinished.Broadcast(Slot, bSuccess, LastMessage);
 }
 
+// 슬롯에 있는 저장 데이터를 읽어 버전과 상태를 확인한 뒤 복원합니다.
+// 공개된 슬롯 번호와 월드에 적용한 상태가 서로 어긋나지 않도록 순서대로 진행합니다.
 bool UICSaveSubsystem::LoadSlot(int32 Slot)
 {
     if (GetGameInstance()) if (auto* Trial = GetGameInstance()->GetSubsystem<UICFinalTrialSubsystem>(); Trial && Trial->IsSaveForbidden())
@@ -379,7 +391,7 @@ void UICSaveSubsystem::RequestAutoSave(FName Reason)
 void UICSaveSubsystem::PollAutoSave()
 {
     IC_TRACE_FUNCTION();
-    if (!Time || !WorldState || !WorldState->ExportState().bPlayerCreated) return;
+    if (!Time || !WorldState || !WorldState->GetStateView().bPlayerCreated) return;
     const double Now = Time->GetClock().PlaySecond;
     if (FMath::IsFinite(AutoSaveInterval) && AutoSaveInterval >= 1 && Now - LastSavePlaySecond >= AutoSaveInterval)
     { bAutoSavePending = true; if (PendingReason.IsNone()) PendingReason = TEXT("Interval"); }

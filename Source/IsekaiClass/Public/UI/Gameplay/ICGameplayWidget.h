@@ -1,3 +1,6 @@
+// 플레이 중 항상 보이는 핵심 HUD와 표시 갱신을 맡습니다.
+// 캐릭터 상태나 게임 사건을 HUD의 글자·수치·표식으로 연결합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
@@ -43,6 +46,8 @@ protected:
 private:
     friend class FICHUDVisibilityKeyCheck;
     UPROPERTY(Transient) TObjectPtr<UWidget> AimReticle;
+    TWeakObjectPtr<class UTextBlock> DisplayedClock;
+    int64 DisplayedGameMinute = INDEX_NONE;
     FName HUDRegion;
     void RefreshInteractionPrompts(const AICPlayerController& Player);
     UFUNCTION() void Back();

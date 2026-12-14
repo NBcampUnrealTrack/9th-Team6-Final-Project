@@ -1,3 +1,6 @@
+// 파티 메뉴에서 보이는 동료 상태와 실제 구성 변경이 맞는지 확인합니다.
+// 동료 선택·편성 등 플레이어의 요청이 파티 데이터에 반영되는지 검사합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "UI/Gameplay/ICPartyMenuWidget.h"

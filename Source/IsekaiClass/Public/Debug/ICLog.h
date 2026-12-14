@@ -1,3 +1,6 @@
+// 프로젝트에서 사용하는 로그 분류와 함수 실행 추적 도구를 정의합니다.
+// 문제가 생겼을 때 어떤 시스템과 코드 위치에서 일어난 일인지 Output Log에서 찾게 합니다.
+
 #pragma once
 
 #include "CoreMinimal.h"

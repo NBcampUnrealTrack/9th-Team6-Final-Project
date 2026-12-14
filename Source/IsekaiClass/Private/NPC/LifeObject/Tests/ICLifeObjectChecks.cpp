@@ -1,3 +1,6 @@
+// NPC가 생활 오브젝트를 예약하고 사용한 뒤 해제하는 흐름을 검사합니다.
+// 오브젝트가 바뀌거나 중단되었을 때 상태가 잘 정리되는지도 확인합니다.
+
 #include "Misc/AutomationTest.h"
 #include "NPC/LifeObject/ICLifeObjectActor.h"
 #include "NPC/LifeObject/ICLifeObjectTypes.h"

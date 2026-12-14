@@ -1,3 +1,6 @@
+// 파티 구성과 동료 상태를 보여 주고 편성 입력을 받습니다.
+// 선택한 동료 변경을 파티 담당 코드에 전달합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"

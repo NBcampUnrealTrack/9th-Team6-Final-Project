@@ -1,3 +1,6 @@
+// 이름 입력용 가상 키보드에서 사용하는 키 하나의 표시와 선택을 처리합니다.
+// 어떤 문자를 입력했는지 이름 조합 코드에 전달합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Components/Button.h"

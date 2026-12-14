@@ -1,3 +1,6 @@
+// 제작 화면에서 레시피 선택부터 실제 작업 시작까지 이어지는지 검사합니다.
+// 작업대와 제작 화면에 있는 레시피·재료·완성 결과를 실제 정의와 비교합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "HAL/PlatformProcess.h"
@@ -16,6 +19,7 @@
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Time/ICTimeSubsystem.h"
 #include "Components/ProgressBar.h"
+#include "Components/Image.h"
 #include "Components/WidgetSwitcher.h"
 #include "Components/ScrollBox.h"
 #include "Components/TextBlock.h"
@@ -46,6 +50,7 @@ bool FICCraftingStationCheck::RunTest(const FString&)
     for(const auto* ID:{TEXT("ITM_NEW_R01_M01"),TEXT("ITM_NEW_TREE_R01"),
         TEXT("ITM_NEW_CROP_R01_01"),TEXT("ITM_NEW_CROP_R01_03"),TEXT("ITM_PLAN_PROLOGUE_APPLE_TEA_01")})Staging->AddItem(ID,10,false);
     const FName ChestRecipeID(TEXT("PLAN_REGION_DISH_001"));
+    const FName IllustratedRecipeID(TEXT("PLAN_REGION_DISH_015"));
     FICDefinitionResult ChestRecipeLookup;
     const auto* ChestRecipe=D->Find<FICRecipeRow>(ChestRecipeID,ChestRecipeLookup);
     if (TestNotNull(TEXT("The cooking recipe from R01's recipe chest exists"),ChestRecipe))
@@ -53,7 +58,7 @@ bool FICCraftingStationCheck::RunTest(const FString&)
             TestTrue(TEXT("Stock ingredients for the chest recipe"),Staging->AddItem(Ingredient.ItemID,Ingredient.Count,false));
     FICWorldState Initial;Initial.bPlayerCreated=true;Initial.PlayerName=TEXT("제작 UI 검증");Initial.FirstSkill=TEXT("SKL_NPC_R01_002");Initial.Inventory=Staging->GetSnapshot();
     for (const FName Recipe : {FName(TEXT("PLAN_WEAPON_SWORD_01")), FName(TEXT("PLAN_WEAPON_BOW_01")),
-        FName(TEXT("PLAN_PROLOGUE_APPLE_TEA_01"))})
+        FName(TEXT("PLAN_PROLOGUE_APPLE_TEA_01")), IllustratedRecipeID})
         Initial.UnlockedRecipeIDs.Add(Recipe);
     FICCharacterState P;P.CharacterId=UICWorldStateSubsystem::PlayerId();P.Kind=EICCharacterKind::Player;Initial.Characters.Add(P.CharacterId,P);
     TestTrue(TEXT("Crafting test state restores"),State->RestoreState(Initial));Player->InitializeState(P.CharacterId);Player->Inventory->BindWorldState(State);PC->bCreated=true;PC->Menu.Reset();Time->SetRunning(true);Time->SetMenuPaused(false);
@@ -73,6 +78,27 @@ bool FICCraftingStationCheck::RunTest(const FString&)
         auto* UI=CreateWidget<UICCraftingStationWidget>(PC,Station->StationWidgetClass);if(!TestNotNull(TEXT("Editable station WBP loads"),UI))continue;
         UI->OpenStation(Station);const auto StationSlate=UI->TakeWidget();
         TestTrue(TEXT("Station UI opens"),UI->IsOpen());TestTrue(TEXT("Production clock runs while station UI is open"),Time->IsRunning());
+        if (Cook)
+        {
+            auto* ExpectedIcon = LoadObject<UObject>(nullptr, TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/Icons/T_IC_WC_Production_ITM_PLAN_REGION_DISH_015.T_IC_WC_Production_ITM_PLAN_REGION_DISH_015"));
+            TestNotNull(TEXT("The imported illustrated dish icon exists"), ExpectedIcon);
+            const auto* List = CastChecked<UScrollBox>(UI->GetWidgetFromName(TEXT("RecipeScroll")));
+            const auto Choices = List->GetAllChildren();
+            auto* Found = Choices.FindByPredicate([IllustratedRecipeID](UWidget* Child)
+            {
+                const auto* Choice = Cast<UICRecipeChoiceButton>(Child);
+                return Choice && Choice->RecipeID == IllustratedRecipeID;
+            });
+            if (TestTrue(TEXT("The illustrated recipe is in the normal cooking list"), Found != nullptr))
+            {
+                const auto* Icon = Cast<UImage>(CastChecked<UICRecipeChoiceButton>(*Found)->GetWidgetFromName(TEXT("IMG_RecipeResult")));
+                TestTrue(TEXT("Cooking list uses the finished dish icon"), ExpectedIcon && Icon && Icon->GetBrush().GetResourceObject() == ExpectedIcon);
+                UI->SelectRecipe(IllustratedRecipeID);
+                const auto* DetailIcon = Cast<UImage>(UI->GetWidgetFromName(TEXT("IMG_RecipeResult")));
+                TestTrue(TEXT("Cooking details use the same finished dish icon"), ExpectedIcon && DetailIcon && DetailIcon->GetBrush().GetResourceObject() == ExpectedIcon);
+                UI->ShowRecipeList();
+            }
+        }
         if (Cook && ChestRecipe)
         {
             const auto FindChestRecipeButton=[UI,ChestRecipeID]() -> UICRecipeChoiceButton*

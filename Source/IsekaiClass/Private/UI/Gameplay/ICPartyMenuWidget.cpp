@@ -1,3 +1,6 @@
+// 파티 구성과 동료 상태를 보여 주고 편성 입력을 받습니다.
+// 선택한 동료 변경을 파티 담당 코드에 전달합니다.
+
 #include "UI/Gameplay/ICPartyMenuWidget.h"
 #include "UI/Gameplay/ICGameplayLayout.h"
 #include "Codex/ICCodexSubsystem.h"
@@ -352,20 +355,17 @@ void UICPartyMenuWidget::RefreshMemberPresentation()
         const bool bCanGoBack = bSelected && SelectedIndex > 0;
         Prev->SetVisibility(bCanGoBack ? ESlateVisibility::Visible : ESlateVisibility::Hidden);
         Prev->SetIsEnabled(bCanGoBack);
-        Prev->SetToolTipText(bCanGoBack ? ICText::Get(TEXT("PartyPreviousMember")) : FText::GetEmpty());
     }
     if(auto* Next=Cast<UButton>(GetWidgetFromName(TEXT("BTN_PartyNext"))))
     {
         const bool bCanGoForward = bSelected && SelectedIndex + 1 < Members.Num();
         Next->SetVisibility(bCanGoForward ? ESlateVisibility::Visible : ESlateVisibility::Hidden);
         Next->SetIsEnabled(bCanGoForward);
-        Next->SetToolTipText(bCanGoForward ? ICText::Get(TEXT("PartyNextMember")) : FText::GetEmpty());
     }
     if(auto* Portrait=Cast<UImage>(GetWidgetFromName(TEXT("IMG_PartyMember"))))
         Portrait->SetBrushFromTexture(bSelected?Codex->CharacterPortrait(SelectedCharacter):nullptr,true);
     const FText Name = bSelected ? Codex->CharacterName(SelectedCharacter) : FText::GetEmpty();
     SetText(this, TEXT("TXT_PartyMember"), Name);
-    if (auto* NamePlate = GetWidgetFromName(TEXT("PartyNamePlate"))) NamePlate->SetToolTipText(Name);
     if(auto* Skills=GetWidgetFromName(TEXT("PartyPlayerSkills")))Skills->SetVisibility(bPlayer?ESlateVisibility::SelfHitTestInvisible:ESlateVisibility::Collapsed);
     if(auto* Skills=GetWidgetFromName(TEXT("PartyCompanionSkill")))Skills->SetVisibility(bSelected&&!bPlayer?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
     if(!bSelected)return;
@@ -373,7 +373,6 @@ void UICPartyMenuWidget::RefreshMemberPresentation()
     if(bPlayer)
     {
         const auto Equipped=Codex->EquippedSkills();
-        const TCHAR* Families[]={TEXT("BagSword"),TEXT("BagBow"),TEXT("BagStaff"),TEXT("BagWand")};
         for(int32 Index=0;Index<4;++Index)
         {
             const auto* Skill=Equipped.IsValidIndex(Index)&&!Equipped[Index].IsNone()?Definitions->Find<FICSkillRow>(Equipped[Index],Lookup):nullptr;
@@ -384,8 +383,6 @@ void UICPartyMenuWidget::RefreshMemberPresentation()
                 auto* Texture=Skill?Skill->Presentation.Icon.LoadSynchronous():nullptr;
                 Icon->SetBrushFromTexture(Texture);
                 Icon->SetVisibility(Texture?ESlateVisibility::Visible:ESlateVisibility::Hidden);
-                Icon->GetParent()->SetToolTipText(FText::Format(FText::AsCultureInvariant(TEXT("{0} · {1}")),ICText::Get(Families[Index]),
-                    Skill ? SkillName : ICText::Get(TEXT("SystemNone"))));
             }
         }
         return;

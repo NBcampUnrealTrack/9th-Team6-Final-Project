@@ -1,3 +1,6 @@
+// 조종 가능한 플레이어 캐릭터의 기본 동작과 구성 요소를 연결합니다.
+// 이동·가방·전투·생활 시스템이 캐릭터 모델과 상태를 함께 사용하도록 이어 줍니다.
+
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Player/Character/ICCameraSpringArm.h"
 #include "Components/StaticMeshComponent.h"
@@ -133,6 +136,8 @@ void AICPlayerCharacter::HandleZeroHP()
     Super::HandleZeroHP();
 }
 
+// 선택된 외형 프리셋에서 모델과 애니메이션 타입을 읽어 플레이어에 적용합니다.
+// 모델이 바뀌면 표정, 장비와 운반 짐의 표시도 새 몸에 맞게 갱신합니다.
 void AICPlayerCharacter::ApplyPreset(int32 Preset)
 {
     IC_TRACE_FUNCTION();

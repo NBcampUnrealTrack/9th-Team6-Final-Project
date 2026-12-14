@@ -1,10 +1,13 @@
+// 집에서 가구나 건축물을 배치할 때 보는 카메라를 다룹니다.
+// 일반 플레이 시점과 배치 조작 시점 사이의 전환을 컨트롤러에서 관리합니다.
+
 #include "Core/Controller/ICPlayerController.h"
 
 #include "Camera/CameraActor.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Life/World/ICPlayerHouse.h"
 #include "Player/Character/ICPlayerCharacter.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 
 bool AICPlayerController::BeginHouseCamera()
 {

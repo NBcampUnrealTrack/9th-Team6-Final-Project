@@ -1,3 +1,6 @@
+// 보스 모션과 전투를 검토하는 시험 맵의 시작 설정입니다.
+// 테스트에 사용할 캐릭터와 HUD 등 필요한 타입을 정합니다.
+
 #include "BossTestGameMode.h"
 #include "BossTestPlayerCharacter.h"
 #include "BossTestHUD.h"

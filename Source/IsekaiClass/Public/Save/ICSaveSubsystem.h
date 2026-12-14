@@ -1,3 +1,6 @@
+// 저장 파일을 만들고 슬롯에서 읽어 게임에 복원합니다.
+// 저장 전 월드 상태를 모으고, 읽은 파일을 검증·변환한 다음 플레이 흐름에 전달합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Debug/ICLog.h"

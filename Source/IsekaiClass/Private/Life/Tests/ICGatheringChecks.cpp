@@ -1,3 +1,6 @@
+// 채집·채광·벌목을 시작하고 끝냈을 때의 결과를 검증합니다.
+// 진행 표시, 취소, 보상 지급과 실제 도구 장착 같은 동작을 함께 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

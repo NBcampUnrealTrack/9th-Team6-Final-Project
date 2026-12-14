@@ -1,5 +1,10 @@
+// 아이템·레시피·NPC 등 프로젝트 데이터 정의를 불러오고 찾아 줍니다.
+// 호출자는 정의의 종류와 ID로 값을 요청하고, 시스템은 맞는 행과 찾기 결과를 반환합니다.
+
 #include "Data/Definitions/ICDefinitionSubsystem.h"
 #include "Debug/ICLog.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 #include "Data/Validation/ICDefinitionLibrary.h"
 
 namespace
@@ -18,6 +23,23 @@ void UICDefinitionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
     IC_TRACE_FUNCTION();
     Super::Initialize(Collection);
     ConfigureCatalog(GetDefault<UICDefinitionSettings>()->Catalog.LoadSynchronous());
+    // 타이틀에서 첫 이동 및 전투에 쓰는 표만 미리 요청합니다. 필수 조회가 더 빠르면 기존 검증 경로를 사용합니다.
+    if (Catalog && !IsRunningCommandlet())
+    {
+        const TSet<FName> WarmNames{TEXT("DT_IC_Production"), TEXT("DT_IC_StatusEffect"), TEXT("DT_IC_SkillEffect"),
+            TEXT("DT_IC_LifeAchievement"), TEXT("DT_IC_HouseStyle")};
+        TArray<FSoftObjectPath> Paths;
+        for (const auto& Binding : Catalog->Tables)
+            if (WarmNames.Contains(FName(*Binding.Table.GetAssetName()))) Paths.AddUnique(Binding.Table.ToSoftObjectPath());
+        const TWeakObjectPtr<UICDefinitionCatalog> Expected(Catalog.Get());
+        if (!Paths.IsEmpty()) UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths,
+            FStreamableDelegate::CreateWeakLambda(this, [this, Expected, Paths]()
+            {
+                if (!Catalog || Catalog.Get() != Expected.Get()) return;
+                for (const auto& Path : Paths)
+                    if (auto* Table = Cast<UDataTable>(Path.ResolveObject())) LoadedTables.AddUnique(Table);
+            }));
+    }
     if (!Catalog) UE_LOG(LogICData, Error, TEXT("[Definition.Initialize] 필수 카탈로그를 로드하지 못했습니다. Project Settings의 Definition Catalog 경로=%s"), *GetDefault<UICDefinitionSettings>()->Catalog.ToSoftObjectPath().ToString());
 }
 void UICDefinitionSubsystem::Deinitialize()
@@ -39,7 +61,8 @@ UDataTable* UICDefinitionSubsystem::LoadTable(const FICDefinitionBinding& Bindin
     const auto* NativeType=NativeSchemaTypes.Find(Binding.RowStruct);
     if(!NativeType || *NativeType!=Binding.Type)
     { Failure(Result,EICDefinitionFailure::WrongRowStruct,TEXT("RowStruct"),TEXT("Catalog type and native row schema do not agree."));return nullptr; }
-    UDataTable* Table=Binding.Table.LoadSynchronous();
+    UDataTable* Table=Binding.Table.Get();
+    if (!Table) Table=Binding.Table.LoadSynchronous();
     if(!Table) {Failure(Result,EICDefinitionFailure::TableLoadFailed,TEXT("Table"),TEXT("Registered DataTable could not be loaded."));return nullptr;}
     if(Table->GetRowStruct()!=Binding.RowStruct)
     { Failure(Result,EICDefinitionFailure::WrongRowStruct,TEXT("RowStruct"),TEXT("DataTable has a different row struct."));return nullptr; }
@@ -82,6 +105,8 @@ const FICDefinitionRow* UICDefinitionSubsystem::FindRow(FName ID,const UScriptSt
     return Found;
 }
 
+// 특정 종류에 속하는 게임 데이터 ID를 모아서 반환합니다.
+// 코드는 파일 이름을 하나씩 찾아다니는 대신 레시피, NPC, 장비처럼 종류를 지정해 조회합니다.
 FICDefinitionResult UICDefinitionSubsystem::GetDefinitionIDs(EICDefinitionType Type,TArray<FName>& IDs) const
 {
     IC_TRACE_FUNCTION();

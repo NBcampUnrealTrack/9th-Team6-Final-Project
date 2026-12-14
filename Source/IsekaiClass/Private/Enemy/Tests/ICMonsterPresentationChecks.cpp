@@ -1,3 +1,6 @@
+// 실제 몬스터를 생성해 외형·애니메이션·시각 연출 연결을 검사합니다.
+// 데이터가 참조하는 자산과 게임에서 실제로 표시되는 자산을 비교합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

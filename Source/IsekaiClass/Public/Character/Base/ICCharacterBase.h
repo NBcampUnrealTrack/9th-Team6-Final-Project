@@ -1,3 +1,6 @@
+// 플레이어와 NPC가 공통으로 사용하는 캐릭터 기반입니다.
+// 전투 상태를 복원하고, 장비 슬롯의 무기를 손 위치에 붙이며, 수면·생활 행동 중 보이는 외형을 관리합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"

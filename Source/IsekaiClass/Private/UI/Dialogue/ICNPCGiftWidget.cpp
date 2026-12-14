@@ -1,3 +1,6 @@
+// 가방에서 NPC에게 줄 선물을 고르는 위젯입니다.
+// 선택한 품목을 실제 선물 처리에 전달하고 결과나 사용 불가 조건을 보여 줍니다.
+
 #include "UI/Dialogue/ICNPCGiftWidget.h"
 
 #include "Components/Border.h"
@@ -13,7 +16,7 @@
 #include "Engine/Texture2D.h"
 #include "Internationalization/StringTable.h"
 #include "NPC/Character/ICNPCBase.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "UI/Framework/ICText.h"
 #include "UI/Gameplay/ICInventoryMenuWidget.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
@@ -215,8 +218,6 @@ void UICNPCGiftWidget::RefreshPresentation()
     const bool bHasNext = PageIndex + 1 < GetPageCount();
     Prev->SetIsEnabled(bHasPrevious);
     Next->SetIsEnabled(bHasNext);
-    Prev->SetToolTipText(bHasPrevious ? ICText::Get(TEXT("NPC_GiftPickerPrevious")) : FText::GetEmpty());
-    Next->SetToolTipText(bHasNext ? ICText::Get(TEXT("NPC_GiftPickerNext")) : FText::GetEmpty());
     GetWidgetFromName(TEXT("BTN_Give"))->SetIsEnabled(!SelectedID.IsNone());
     GetWidgetFromName(TEXT("GiftBody"))->SetVisibility(
         bConfirming || bShowingReceipt ? ESlateVisibility::HitTestInvisible : ESlateVisibility::SelfHitTestInvisible);

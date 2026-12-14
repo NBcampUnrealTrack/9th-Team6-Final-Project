@@ -1,3 +1,6 @@
+// 몬스터 전투를 검토할 시험 맵의 배치와 조건을 구성합니다.
+// 테스트 대상을 실제 월드 진행과 분리해 비교할 수 있는 위치를 사용합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"

@@ -1,3 +1,6 @@
+// 새 게임에서 이름·외형 등 캐릭터 생성 질문을 보여 주고 입력을 받습니다.
+// 유효한 답을 모아 생성 결과를 게임 시작 처리에 전달합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "UI/Framework/ICScreenWidget.h"

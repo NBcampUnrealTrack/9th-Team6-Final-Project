@@ -1,3 +1,6 @@
+// 침대나 수면을 연출할 때 쓰는 배치와 표시 설정을 저장합니다.
+// 캐릭터의 위치·방향과 수면 화면을 생활 행동에 맞춰 선택하는 데 사용됩니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"

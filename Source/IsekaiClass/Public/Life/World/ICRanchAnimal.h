@@ -1,3 +1,6 @@
+// 목축장에서 기르는 가축의 상태와 상호작용을 처리합니다.
+// 가축 종류와 관리 상태를 바탕으로 돌보기나 생산물 획득을 진행합니다.
+
 #pragma once
 #include "Character/Base/ICCharacterBase.h"
 #include "ICRanchAnimal.generated.h"

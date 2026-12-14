@@ -1,3 +1,6 @@
+// 기본 HUD가 만들어지고 주요 정보가 표시되는지 검증합니다.
+// 플레이 상태를 준비해 화면 구성과 입력 연결을 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "UI/Gameplay/ICGameplayWidget.h"
@@ -186,8 +189,8 @@ bool FICHUDPrototypeCheck::RunTest(const FString& Parameters)
         Status->UpdateVitals(Character);
         Status->UpdateStatusEffects(Character, Data, Definitions, 0);
         auto* Exhaustion = Effects->GetChildAt(0);
-        TestTrue(TEXT("Zero player SP creates an exhaustion badge"), Exhaustion &&
-            Exhaustion->GetToolTipText().EqualTo(ICText::Get(TEXT("StatusExhaustion"))));
+        TestTrue(TEXT("Zero player SP creates a tooltip-free exhaustion badge"), Exhaustion &&
+            Exhaustion->GetToolTipText().IsEmpty());
         Character.SP = 25;
         Status->UpdateVitals(Character);
         Status->UpdateStatusEffects(Character, Data, Definitions, 0);

@@ -1,3 +1,6 @@
+// 맵에 배치할 수 있는 뽑기 기계입니다.
+// 상호작용을 뽑기 데이터 및 보상 처리 서비스에 전달합니다.
+
 #pragma once
 #include "Interaction/ICInteractionActor.h"
 #include "ICGachaMachine.generated.h"

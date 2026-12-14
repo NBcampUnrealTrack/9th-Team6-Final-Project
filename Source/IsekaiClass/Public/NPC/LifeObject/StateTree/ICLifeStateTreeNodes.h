@@ -1,3 +1,6 @@
+// 주민 생활 스케줄을 실제 이동·사용 행동으로 연결하는 상태 트리 작업입니다.
+// 진행 중인지, 끝났는지, 다른 상태로 넘어가야 하는지를 트리에 알려 줍니다.
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -222,7 +225,7 @@ struct FICLifeRecoverInstanceData
 /**
  * 이동 실패 복구.
  * - 화면 안: RepathDelay 후 Succeeded → 다시 Move To Slot(재탐색).
- * - 화면 밖: OffscreenRecovery(기획 5초) 후 목적지 앵커로 순간이동하고 Succeeded.
+ * - 화면 밖에서도 먼저 재탐색한다. 실패 한도에 도달한 경우에만 OffscreenRecovery 대기 후 마지막 위치 복구를 시도한다.
  * - 실패 횟수가 MaxMoveFailures를 넘으면 예약을 포기하고 Failed → 대체 행동.
  */
 USTRUCT(meta=(DisplayName="IC Life: Recover Path (이동 실패 복구)", Category="IC|Life"))

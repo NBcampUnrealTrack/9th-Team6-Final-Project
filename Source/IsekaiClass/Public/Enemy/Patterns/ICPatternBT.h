@@ -1,3 +1,6 @@
+// 몬스터 공격 패턴을 행동 트리의 작업에 연결합니다.
+// 패턴 실행이 시작되고 끝났는지 알려 다음 AI 판단이 진행되도록 합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "AI/ICMonsterBTNodes.h"

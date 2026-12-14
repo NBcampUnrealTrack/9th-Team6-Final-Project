@@ -1,3 +1,6 @@
+// 저장 목록에서 한 슬롯의 이름, 진행과 미리보기를 표시합니다.
+// 클릭한 슬롯 ID를 부모 저장 화면의 동작으로 전달합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"

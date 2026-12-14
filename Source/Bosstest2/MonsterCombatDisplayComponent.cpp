@@ -1,3 +1,6 @@
+// 몬스터 전투에서 화면과 모델로 표시할 상태를 갱신합니다.
+// 현재 전투 상태가 바뀌면 관련 표식이나 연출을 실제 오브젝트에 반영합니다.
+
 #include "MonsterCombatDisplayComponent.h"
 
 #include "OrdinaryMonsterCharacter.h"

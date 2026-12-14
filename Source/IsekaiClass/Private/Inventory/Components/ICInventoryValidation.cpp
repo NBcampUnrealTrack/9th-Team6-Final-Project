@@ -1,3 +1,6 @@
+// 가방에 든 기록과 아이템 정의가 맞는지 검사합니다.
+// 아이템 수량, 스택, 장비 슬롯 같은 조건이 어긋난 데이터를 발견하는 데 쓰입니다.
+
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Debug/ICLog.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"

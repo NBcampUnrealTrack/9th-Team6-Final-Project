@@ -1,3 +1,6 @@
+// 캐릭터의 움직임에 따라 머리와 장식이 따라 움직이는 연출을 검토합니다.
+// 기본 몸 동작과 별도로 생기는 흔들림이나 지연을 시험 장면에서 확인합니다.
+
 #include "Debug/ICCharacterSetupLibrary.h"
 
 #if WITH_EDITOR

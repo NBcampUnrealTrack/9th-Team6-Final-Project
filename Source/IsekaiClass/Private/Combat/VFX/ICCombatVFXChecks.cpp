@@ -1,3 +1,6 @@
+// 전투 시각 효과가 지정된 자산으로 재생되는지 검증합니다.
+// 스킬과 연결된 효과가 빠지거나 잘못된 위치에서 나오지 않는지 테스트합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Combat/VFX/ICCombatVFX.h"

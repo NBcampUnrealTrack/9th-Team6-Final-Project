@@ -1,3 +1,6 @@
+// 나뉘어 로드되는 월드 구역에 길찾기 데이터를 생성합니다.
+// 실제로 이동 가능한 영역을 빌드 범위로 삼아 구역 단위로 길찾기 결과를 기록합니다.
+
 #include "ICWorldPartitionNavigationBuilder.h"
 #include "AI/NavigationSystemBase.h"
 #include "Engine/World.h"
@@ -12,6 +15,15 @@ bool UICWorldPartitionNavigationBuilder::PreRun(UWorld* World,FPackageSourceCont
     PortalCells.Empty();
     FString BoundsTag;
     const bool bTaggedBounds = GetParamValue(TEXT("NavBoundsTag="), BoundsTag);
+    double TargetX = 0., TargetY = 0.;
+    const bool bHasTargetX = GetParamValue(TEXT("TargetX="), TargetX);
+    const bool bHasTargetY = GetParamValue(TEXT("TargetY="), TargetY);
+    bTargetedCells = bHasTargetX && bHasTargetY;
+    if (bHasTargetX != bHasTargetY || (bTargetedCells && (bTaggedBounds || bPortalsOnly || HasParam(TEXT("CleanPackages")))))
+    {
+        UE_LOG(LogTemp,Error,TEXT("TargetX and TargetY must be supplied together and cannot be combined with NavBoundsTag, PortalsOnly or CleanPackages."));
+        return false;
+    }
     if (bTaggedBounds && (BoundsTag.IsEmpty() || bPortalsOnly || HasParam(TEXT("CleanPackages"))))
     {
         UE_LOG(LogTemp,Error,TEXT("NavBoundsTag requires a volume tag and cannot be combined with PortalsOnly or CleanPackages."));
@@ -56,6 +68,24 @@ bool UICWorldPartitionNavigationBuilder::PreRun(UWorld* World,FPackageSourceCont
     // Keep the normal engine overlap/build/save logic, including every region.
     IterativeWorldBounds=Bounds.ExpandBy(IterativeCellOverlapSize);
     UE_LOG(LogTemp,Display,TEXT("IC navigation bounds: %s"),*IterativeWorldBounds.ToString());
+
+    if (bTargetedCells)
+    {
+        const FVector Target(TargetX, TargetY, 0.);
+        if (!Bounds.IsInsideXY(Target))
+        {
+            UE_LOG(LogTemp, Error, TEXT("The requested navigation rebuild lies outside the authored bounds."));
+            return false;
+        }
+        const double Halo = FMath::Max(1000., static_cast<double>(IterativeCellOverlapSize));
+        const FWorldBuilderCellCoord Min = FCellInfo::GetCellCoord(Target - FVector(Halo, Halo, 0.), IterativeCellSize);
+        const FWorldBuilderCellCoord Max = FCellInfo::GetCellCoord(Target + FVector(Halo, Halo, 0.), IterativeCellSize);
+        for (int64 Y = Min.Y; Y <= Max.Y; ++Y)
+            for (int64 X = Min.X; X <= Max.X; ++X)
+                PortalCells.Add(FWorldBuilderCellCoord(X,Y,0));
+        UE_LOG(LogTemp, Display, TEXT("IC navigation rebuild around point %s selects %d build cells."), *Target.ToString(), PortalCells.Num());
+        return true;
+    }
 
     if (bPortalsOnly)
     {
@@ -114,5 +144,5 @@ bool UICWorldPartitionNavigationBuilder::ShouldSkipCell(const FWorldBuilderCellC
 {
     // Called by the engine before loading. Parent RunInternal/PostRun continue
     // unchanged and only replace nav chunks within the selected cell cores.
-    return bPortalsOnly && !PortalCells.Contains(FWorldBuilderCellCoord(CellCoord.X,CellCoord.Y,0));
+    return (bPortalsOnly || bTargetedCells) && !PortalCells.Contains(FWorldBuilderCellCoord(CellCoord.X,CellCoord.Y,0));
 }

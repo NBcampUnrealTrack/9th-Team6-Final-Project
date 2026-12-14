@@ -1,3 +1,6 @@
+// 게임 메뉴와 시스템 패널의 열기·탐색·닫기를 검사합니다.
+// 각 항목이 예상한 화면과 입력 상태로 이어지는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"

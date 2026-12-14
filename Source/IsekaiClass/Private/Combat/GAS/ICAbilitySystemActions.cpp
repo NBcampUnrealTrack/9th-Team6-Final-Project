@@ -1,4 +1,7 @@
-﻿#include "Combat/GAS/ICAbilitySystemComponent.h"
+﻿// 입력이나 AI가 요청한 공격·회피·스킬 행동의 실행 순서를 다룹니다.
+// 행동이 가능한지 검사한 뒤 애니메이션, 발동 시점, 타격 처리를 연결하고 중단도 정리합니다.
+
+#include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "Components/SphereComponent.h"
 #include "UI/Framework/ICText.h"
@@ -30,10 +33,11 @@
 #include "Debug/ICLog.h"
 #include "Debug/ICMonsterTestGameMode.h"
 #include "Enemy/Character/ICEnemyBase.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Camera/CameraComponent.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Combat/VFX/ICCombatVFX.h"
+#include "Combat/VFX/ICCombatAssetCache.h"
 #include "Audio/ICBGMSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
@@ -129,6 +133,8 @@ bool UICAbilitySystemComponent::CanAcceptJumpInput() const
     return CanAcceptMovementInput() && !CurrentID.IsValid();
 }
 
+// 잠시 보관했던 입력과 대상, 만료 시각을 함께 지웁니다.
+// 공격이 끊기거나 타깃을 잃었을 때 오래된 입력이 늦게 발동하는 문제를 막는 데 쓰입니다.
 void UICAbilitySystemComponent::ClearBufferedInput()
 {
     BufferedInputAction=NAME_None;BufferedInputTarget.Reset();BufferedAttackUntil=0;
@@ -138,6 +144,8 @@ bool UICAbilitySystemComponent::CanAcceptInteractionInput() const
     return CanAcceptJumpInput() && (BufferedInputAction.IsNone() || PlaySecond()>BufferedAttackUntil);
 }
 
+// 입력이 들어오면 공격이나 회피를 바로 실행할 수 있는지 먼저 판단합니다.
+// 현재 동작이 끝나기 전이면 일부 입력을 짧게 보관하고, 취소 가능한 창이 열렸을 때만 이어서 실행합니다.
 FICCombatResult UICAbilitySystemComponent::RequestAction(FName Action,FName SkillID,AICCharacterBase* Target)
 {
     IC_TRACE_FUNCTION();FICCombatResult Result;
@@ -448,6 +456,8 @@ bool UICAbilitySystemComponent::BeginRequestedAction(UICGameplayAbility* Ability
         }
         ActionEndsAt=StartedAt+FMath::Max(.01,Release+Skill.RecoveryPlaySeconds)/Rate;
         SetLooseGameplayTagCount(RequestedAction==TEXT("Attack")?ICTags::Attacking:ICTags::Casting,1);
+        // 애니메이션 시작 때 상대에게 맞을 효과까지 미리 요청합니다.
+        UICCombatAssetCache::Prepare(Character->GetWorld(), Skill.Presentation, Skill.Montage.Get());
         // AnimBP 없이 단일 노드로 재생하는 몬스터는 몽타주를 틀지 않는다. 시퀀스는 AICEnemyBase 가 직접 보여 주며,
         // 여기서 몽타주를 틀면 그 시퀀스 재생에 끊겨(Interrupted) 기술이 판정 전에 취소된다.
         if(auto* Montage=Skill.Montage.LoadSynchronous())if(auto* Anim=Character->GetMesh()->GetAnimationMode()==EAnimationMode::AnimationSingleNode?nullptr:Character->GetMesh()->GetAnimInstance())
@@ -457,7 +467,8 @@ bool UICAbilitySystemComponent::BeginRequestedAction(UICGameplayAbility* Ability
             Ended.BindWeakLambda(this,[this,ActionGUID](UAnimMontage*,bool Interrupted)
             {if(CurrentID==ActionGUID&&RunningAbility&&(Interrupted||!Skill.bUseDataTableTiming||PlaySecond()+.01>=ActionEndsAt))RunningAbility->Finish(Interrupted);});
             Anim->Montage_SetEndDelegate(Ended,Montage);if(auto* Instance=Anim->GetActiveInstanceForMontage(Montage))ActiveMontageInstanceID=Instance->GetInstanceID();
-            if(!Skill.CastSection.IsNone())Anim->Montage_JumpToSection(Skill.CastSection,Montage);
+            // AM_Guard처럼 별도 시작 구간이 없으면 처음부터 그대로 재생합니다.
+            if(!Skill.CastSection.IsNone() && Montage->IsValidSectionName(Skill.CastSection))Anim->Montage_JumpToSection(Skill.CastSection,Montage);
         }
     }
     if(RequestedAction==TEXT("Skill"))
@@ -564,6 +575,8 @@ void UICAbilitySystemComponent::AdvanceAction(double Now)
     IC_TRACE_FUNCTION();
     bool ActiveHitWindow=false;
     for(int32 Index:OpenTraceHits)if(Now<TraceEndsAt.FindRef(Index)){ActiveHitWindow=true;break;}
+    // 남아 있는 공격 또는 회피 입력이 지금 실행될 수 있는지 다시 확인합니다.
+    // 시간이 지났거나 캐릭터가 경직되면 버리고, 유효하면 기존 행동과 겹치지 않게 넘깁니다.
     if(!BufferedInputAction.IsNone())
     {
         if(Now>BufferedAttackUntil||!IsAlive()||HasMatchingGameplayTag(ICTags::Staggered)||HasMatchingGameplayTag(ICTags::Returning))ClearBufferedInput();

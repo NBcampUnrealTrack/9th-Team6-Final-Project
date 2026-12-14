@@ -1,10 +1,13 @@
+// 새 게임의 도입부 문구와 화면 전환을 표시합니다.
+// 플레이어의 진행 입력으로 다음 도입 장면이나 게임 시작으로 넘어갑니다.
+
 #include "UI/Framework/ICPrologueWidget.h"
 #include "UI/Framework/ICInputPresentation.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "UI/Management/ICUIManagerSubsystem.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Audio/ICBGMSubsystem.h"
 #include "UI/Gameplay/ICMovementCooldownWidget.h"
 #include "Kismet/GameplayStatics.h"

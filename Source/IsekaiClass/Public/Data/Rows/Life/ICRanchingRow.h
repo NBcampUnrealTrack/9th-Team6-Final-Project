@@ -1,3 +1,6 @@
+// 가축 종류, 돌보는 조건과 생산물을 저장하는 표 형식입니다.
+// 목축 활동 결과와 도감에 표시할 가축 정보를 읽을 때 사용됩니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Data/Rows/Common/ICDefinitionTypes.h"

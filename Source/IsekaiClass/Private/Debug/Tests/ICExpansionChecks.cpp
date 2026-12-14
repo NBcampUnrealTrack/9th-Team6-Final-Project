@@ -1,3 +1,6 @@
+// 추가 콘텐츠 또는 확장 기능이 기본 게임 상태와 함께 작동하는지 검사합니다.
+// 관련 정의를 실제 데이터에서 조회하고 연동이 이어지는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

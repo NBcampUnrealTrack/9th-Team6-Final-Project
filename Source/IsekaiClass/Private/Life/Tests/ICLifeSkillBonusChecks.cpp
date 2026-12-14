@@ -1,3 +1,6 @@
+// 생활 관련 스킬이 활동의 시간이나 보너스에 적용되는지 검사합니다.
+// 스킬을 적용하기 전후의 실제 결과를 비교합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Life/Production/ICLifeSkillBonuses.h"

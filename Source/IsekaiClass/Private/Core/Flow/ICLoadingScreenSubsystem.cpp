@@ -1,3 +1,6 @@
+// 맵을 여는 동안 로딩 화면을 표시하고 전환을 끝냅니다.
+// 데이터가 준비되는 시점과 실제로 플레이 화면을 보여 줄 시점을 조정합니다.
+
 #include "Core/Flow/ICLoadingScreenSubsystem.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/TextBlock.h"

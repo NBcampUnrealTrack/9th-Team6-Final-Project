@@ -1,3 +1,6 @@
+// 도감 메뉴가 프로젝트의 발견·획득 정보를 올바르게 표시하는지 검증합니다.
+// 탭이나 검색을 바꿨을 때 표시되는 항목과 그림을 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "UI/Codex/ICCodexMenuWidget.h"

@@ -1,3 +1,6 @@
+// NPC 호감도를 하트 등 화면에서 읽기 쉬운 형태로 표시합니다.
+// 실제 호감도 숫자를 받아 채워진 하트와 표시 상태를 갱신합니다.
+
 #include "UI/Dialogue/ICAffinityHeartsWidget.h"
 #include "Components/ProgressBar.h"
 

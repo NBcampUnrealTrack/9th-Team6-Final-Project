@@ -1,3 +1,6 @@
+// UI 코드에서 프로젝트 문구를 가져오고 값이 들어가는 문장을 만드는 보조 기능입니다.
+// 이름이나 수치가 들어가는 문장도 번역 가능한 형태로 가져옵니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Data/Text/ICLocalization.h"

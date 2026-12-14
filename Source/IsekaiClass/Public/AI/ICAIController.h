@@ -1,3 +1,6 @@
+// 공격할 대상을 찾고 몬스터에게 이동과 공격을 요청하는 AI 조종기입니다.
+// 대상이 멀어지거나 이동 요청이 실패하면 현재 행동을 정리하고 다시 판단합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "AIController.h"
@@ -55,7 +58,7 @@ public:
     UFUNCTION(BlueprintCallable,Category="IC|Party") void OrderAttack(AICCharacterBase* Enemy);
     UFUNCTION(BlueprintPure,Category="IC|Party") AICCharacterBase* GetAttackTarget() const{return Target.Get();}
     UFUNCTION(BlueprintPure,Category="IC|Party") AICCharacterBase* GetQueuedAttackTarget() const{return OrderedTarget.Get();}
-    void SetMonsterBehaviorTarget(class AICCharacterBase* NewTarget) { Target = NewTarget; }
+    void SetMonsterBehaviorTarget(AICCharacterBase* NewTarget);
     void NotifyMonsterAttacked(AICCharacterBase* Attacker, bool bWithinDamageRange);
     /** FindMonsterTarget 위에 피격 기억·수색·경로 확인을 더한 몬스터 대상 선택. */
     AICCharacterBase* SelectMonsterAggroTarget(AICCharacterBase* PreviousTarget, bool& bCanSeeTarget, bool bPlayersOnly = false);

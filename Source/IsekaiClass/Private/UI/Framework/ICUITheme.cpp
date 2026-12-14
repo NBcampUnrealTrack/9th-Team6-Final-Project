@@ -1,3 +1,6 @@
+// 화면들이 함께 쓰는 색상과 스타일을 관리합니다.
+// 가방, 대화, 설정 등에 같은 시각 규칙을 적용하는 데 쓰입니다.
+
 #include "UI/Framework/ICUITheme.h"
 #include "UI/CharacterCreate/ICCharacterCreateWidget.h"
 #include "Blueprint/WidgetTree.h"

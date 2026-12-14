@@ -1,3 +1,6 @@
+// 조종 가능한 플레이어 캐릭터의 기본 동작과 구성 요소를 연결합니다.
+// 이동·가방·전투·생활 시스템이 캐릭터 모델과 상태를 함께 사용하도록 이어 줍니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Character/Base/ICCharacterBase.h"

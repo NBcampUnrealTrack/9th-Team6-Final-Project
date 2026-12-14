@@ -1,3 +1,6 @@
+// 플레이어와 목표 사이에서 안내에 사용할 경로를 계산합니다.
+// 맵의 길찾기 데이터를 이용해 이동할 수 있는 경로를 찾는 부분입니다.
+
 #include "ICQuestGuidePath.h"
 
 #include "CollisionQueryParams.h"

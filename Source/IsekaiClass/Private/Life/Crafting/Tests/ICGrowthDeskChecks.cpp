@@ -1,3 +1,6 @@
+// 성장 작업대의 화면과 실제 상태 변화가 맞는지 검증합니다.
+// 항목을 선택했을 때 조건을 검사하고, 완료한 성장만 기록되는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Life/Crafting/ICGrowthDesk.h"

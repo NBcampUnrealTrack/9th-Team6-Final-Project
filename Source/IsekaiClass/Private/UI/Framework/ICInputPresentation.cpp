@@ -1,8 +1,11 @@
+// 현재 입력 장치에 맞는 버튼 이름과 아이콘을 선택합니다.
+// 같은 상호작용도 키보드와 패드에서 각자 누를 키로 표시할 수 있게 합니다.
+
 #include "UI/Framework/ICInputPresentation.h"
 #include "CommonInputSubsystem.h"
 #include "CommonInputTypeEnum.h"
 #include "Core/Controller/ICPlayerController.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "InputMappingContext.h"
 #include "Components/TextBlock.h"
 #include "Engine/LocalPlayer.h"

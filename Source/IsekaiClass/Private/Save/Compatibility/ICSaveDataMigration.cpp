@@ -1,8 +1,12 @@
+// 이전 저장 구조와 아이템 ID를 현재 프로젝트에 맞게 정리합니다.
+// 가방, 장비, 단축 슬롯처럼 같은 아이템을 가리키는 여러 기록에 일관된 변환을 적용합니다.
+
 #include "Save/Compatibility/ICSaveDataMigration.h"
 #include "Life/Production/ICBuiltInTools.h"
 #include "Inventory/Types/ICGrowthBookIDs.h"
 #include "Debug/ICLog.h"
 #include "Engine/DataTable.h"
+#include "Data/Rows/Common/ICDefinitionTypes.h"
 #include "Data/Rows/Life/ICRecipeRow.h"
 #include "Data/Rows/Items/ICItemRows.h"
 
@@ -37,6 +41,8 @@ void NormalizeSharedSkills(FICWorldState& State)
 }
 }
 
+// 옛 저장에서 이름을 바꿨거나 교체한 품목 ID를 현재 게임의 ID로 맞춥니다.
+// 같은 장비라도 보관 위치가 다를 수 있어 가방·장착·저장 기록에서 일관되게 변환합니다.
 void ICSaveDataMigration::NormalizeInventoryIDs(FICWorldState& State)
 {
     IC_TRACE_FUNCTION();
@@ -68,12 +74,30 @@ void ICSaveDataMigration::NormalizeInventoryIDs(FICWorldState& State)
         {TEXT("ITEM_R01_07"),TEXT("ITM_R01_PLANT_07")},{TEXT("ITEM_R01_08"),TEXT("ITM_R01_PLANT_08")},
         {TEXT("ITEM_R01_09"),TEXT("ITM_R01_PLANT_09")},{TEXT("ITEM_R01_10"),TEXT("ITM_R01_PLANT_10")},{TEXT("ITEM_R01_11"),TEXT("ITM_R01_CROP_01")},
         {TEXT("Sword"),TEXT("EQP_WPN_SWORD_001")},{TEXT("Bow"),TEXT("EQP_WPN_BOW_001")},{TEXT("Staff"),TEXT("EQP_WPN_STAFF_001")},
-        {TEXT("HealBook"),TEXT("EQP_WPN_WAND_001")},{TEXT("Clothes"),TEXT("EQP_ARM_001")},{TEXT("Ring"),TEXT("EQP_RNG_001")},{TEXT("Necklace"),TEXT("EQP_NCK_001")}};
+        {TEXT("HealBook"),TEXT("EQP_NEW_WAND_01")},{TEXT("Clothes"),TEXT("EQP_ARM_001")},{TEXT("Ring"),TEXT("EQP_RNG_001")},{TEXT("Necklace"),TEXT("EQP_NCK_001")}};
     static const TMap<FName,FName> OptionIDs={
         {TEXT("Attack"),TEXT("OPT_ATTACK")},{TEXT("Defense"),TEXT("OPT_DEFENSE")},{TEXT("MaxHP"),TEXT("OPT_MAXHP")},
         {TEXT("MaxMP"),TEXT("OPT_MAXMP")},{TEXT("MaxSP"),TEXT("OPT_MAXSP")},{TEXT("AttackSpeed"),TEXT("OPT_ATTACK_SPEED")},
         {TEXT("MoveSpeed"),TEXT("OPT_MOVE_SPEED")},{TEXT("CriticalRate"),TEXT("OPT_CRITICAL")}};
-    auto ID=[&](FName& Value){ IC_TRACE_FUNCTION();if(const auto* New=ItemIDs.Find(Value)){UE_LOG(LogICSave, Verbose, TEXT("[Save.Migrate.ItemID] Before=%s After=%s"),*Value.ToString(),*New->ToString());Value=*New;}Value=ICGrowthBooks::CanonicalID(Value);};
+    const UDataTable* Registry = LoadObject<UDataTable>(nullptr,
+        TEXT("/Game/IsekaiClass/Data/DataTable/Registry/DT_IC_IDRegistry.DT_IC_IDRegistry"));
+    auto ID=[&](FName& Value)
+    {
+        IC_TRACE_FUNCTION();
+        if(const auto* New=ItemIDs.Find(Value))
+        {
+            UE_LOG(LogICSave, Verbose, TEXT("[Save.Migrate.ItemID] Before=%s After=%s"),*Value.ToString(),*New->ToString());
+            Value=*New;
+        }
+        Value=ICGrowthBooks::CanonicalID(Value);
+        // Keep old weapon instances and their upgrades, applying the roster's replacement ID.
+        if (!Registry || !Value.ToString().StartsWith(TEXT("EQP_"))) return;
+        const auto* Old = Registry->FindRow<FICIDRegistryRow>(Value, TEXT("Saved weapon replacement"), false);
+        if (!Old || !Old->bDeprecated || Old->DefinitionType != EICDefinitionType::Item || Old->ReplacementID.IsNone()) return;
+        const auto* Current = Registry->FindRow<FICIDRegistryRow>(Old->ReplacementID, TEXT("Current weapon"), false);
+        if (Current && !Current->bDeprecated && !Current->bTestOnly && Current->DefinitionType == EICDefinitionType::Item)
+            Value = Old->ReplacementID;
+    };
     auto Item=[&](FPlayerItemInstance& Value)
     {
         IC_TRACE_FUNCTION();

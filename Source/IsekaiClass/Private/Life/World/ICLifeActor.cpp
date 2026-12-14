@@ -1,4 +1,7 @@
-﻿#include "Life/World/ICLifeActor.h"
+﻿// 월드에 배치된 생활 오브젝트의 상호작용을 연결합니다.
+// 자원이나 낚시 지점의 ID를 읽어 해당 생활 작업을 시작하거나 조건에 맞는 안내를 반환합니다.
+
+#include "Life/World/ICLifeActor.h"
 #include "Life/World/ICFishingCatch.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"
 #include "Life/Production/ICLifeSkillBonuses.h"
@@ -25,6 +28,8 @@
 #include "Data/Text/ICTextLibrary.h"
 #include "Internationalization/StringTable.h"
 #include "Quest/ICQuestSubsystem.h"
+#include "Misc/Crc.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 
 namespace
 {
@@ -91,7 +96,17 @@ void AICLifeActor::BeginPlay()
             if(auto* Widget=LifeLabel->GetUserWidgetObject())
                 if(auto* Text=Cast<UTextBlock>(Widget->GetWidgetFromName(TEXT("LifeLabelText"))))Text->SetText(GetInteractionText());
         }
-    GetWorldTimerManager().SetTimer(RefreshTimer,this,&ThisClass::RefreshLife,.25f,true);
+    // 같은 셀에서 수백 개가 시작해도 상태 확인이 한 프레임에 몰리지 않도록 분산합니다.
+    // 시작 상태는 위에서 즉시 반영하고, 이후 확인 간격은 기존 0.25초입니다.
+    if (LifeType == EICDefinitionType::Resource || LifeType == EICDefinitionType::Crop)
+    {
+        constexpr float RefreshInterval = .25f;
+        constexpr uint32 PhaseCount = 16;
+        const uint32 Phase = FCrc::StrCrc32(*PointKey().ToString()) % PhaseCount;
+        const float FirstDelay = RefreshInterval * (Phase + 1) / PhaseCount;
+        GetWorldTimerManager().SetTimer(RefreshTimer, this, &ThisClass::RefreshScheduledLife, RefreshInterval,
+            FTimerManagerTimerParameters{.bLoop = true, .bMaxOncePerFrame = true, .FirstDelay = FirstDelay});
+    }
 }
 void AICLifeActor::EndPlay(const EEndPlayReason::Type Reason)
 {
@@ -165,6 +180,18 @@ FText AICLifeActor::GetInteractionText() const
     }
     return Super::GetInteractionText();
 }
+void AICLifeActor::RefreshScheduledLife()
+{
+#if WITH_EDITOR && CSV_PROFILER
+    CSV_SCOPED_TIMING_STAT_GLOBAL(ICPhaseLifeRefresh);
+    CSV_CUSTOM_STAT_GLOBAL(ICPhaseLifeRefreshCalls,1,ECsvCustomStatOp::Accumulate);
+#endif
+    // 재생 여부는 계속 확인합니다. 상태가 같으면 에셋·재질·충돌 갱신을 다시 호출하지 않습니다.
+    if (LifeType == EICDefinitionType::Resource && PresentedResourceID == DefinitionID &&
+        PresentedResourceAvailability.IsSet() && PresentedResourceAvailability.GetValue() == IsResourceAvailable()) return;
+    RefreshLife();
+}
+
 void AICLifeActor::RefreshLife()
 {
     if(!GetGameInstance())return;
@@ -178,7 +205,11 @@ void AICLifeActor::RefreshLife()
             DefinitionID=Saved ? Saved->CropID : NAME_None;
         }
         EnsureNaturalCrop();
-        const auto* Crop=D->Find<FICCropRow>(DefinitionID,R);const int32 Stage=GetGrowthStage();
+        const auto* Crop=D->Find<FICCropRow>(DefinitionID,R);
+        const auto* Saved=State->GetCropAt(PointKey());
+        const int32 Stage=Crop&&Saved&&Saved->CropID==DefinitionID
+            ? ResolveGrowthStage(*Crop,GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->GetClock().GameMinute-Saved->PlantedAtGameMinute)
+            : INDEX_NONE;
         auto* Mesh=Crop&&Crop->GrowthStages.IsValidIndex(Stage)?Crop->GrowthStages[Stage].Mesh.LoadSynchronous():nullptr;
         if(!bPlantingPlot&&Stage==INDEX_NONE&&Crop&&!Crop->GrowthStages.IsEmpty()&&(bPreviewUnplantedCrop||Crop->bGrowsNaturally))
         {
@@ -208,9 +239,15 @@ void AICLifeActor::RefreshLife()
         {
             auto* Mesh=Available?Resource->AvailableMesh.LoadSynchronous():Resource->DepletedMesh.LoadSynchronous();
             if(VisualMesh->GetStaticMesh()!=Mesh)VisualMesh->SetStaticMesh(Mesh);
-            VisualMesh->SetRelativeTransform(Resource->VisualTransform);
+            if(!VisualMesh->GetRelativeTransform().Equals(Resource->VisualTransform))
+                VisualMesh->SetRelativeTransform(Resource->VisualTransform);
             if(auto* Collection=Resource->OreCollection.LoadSynchronous();OreMesh->GetRestCollection()!=Collection)OreMesh->SetRestCollection(Collection);
-            if(auto* Material=Resource->MaterialOverride.LoadSynchronous()){VisualMesh->SetMaterial(0,Material);for(int32 I=0;I<OreMesh->GetNumMaterials();++I)OreMesh->SetMaterial(I,Material);}
+            if(auto* Material=Resource->MaterialOverride.LoadSynchronous())
+            {
+                if(VisualMesh->GetMaterial(0)!=Material)VisualMesh->SetMaterial(0,Material);
+                for(int32 I=0;I<OreMesh->GetNumMaterials();++I)
+                    if(OreMesh->GetMaterial(I)!=Material)OreMesh->SetMaterial(I,Material);
+            }
             if(!Resource->NameKey.IsEmpty())InteractionText=FText::FromStringTable(TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Definitions.ST_IC_Definitions"),Resource->NameKey);
         }
         else
@@ -221,11 +258,15 @@ void AICLifeActor::RefreshLife()
         VisualMesh->SetVisibility(VisualMesh->GetStaticMesh()!=nullptr);
         if (bBlocksPawnWhileAvailable)
         {
-            VisualMesh->SetCollisionProfileName(TEXT("BlockAll"));
-            VisualMesh->SetCollisionEnabled(Available && VisualMesh->GetStaticMesh()
-                ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+            if(VisualMesh->GetCollisionProfileName()!=TEXT("BlockAll"))
+                VisualMesh->SetCollisionProfileName(TEXT("BlockAll"));
+            const auto Collision = Available && VisualMesh->GetStaticMesh()
+                ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision;
+            if(VisualMesh->GetCollisionEnabled()!=Collision)VisualMesh->SetCollisionEnabled(Collision);
         }
         OreMesh->SetVisibility(Available&&!VisualMesh->GetStaticMesh()&&OreMesh->GetRestCollection()!=nullptr);
+        PresentedResourceID=DefinitionID;
+        PresentedResourceAvailability=Available;
     }
     if(auto* Widget=LifeLabel->GetUserWidgetObject())if(auto* Text=Cast<UTextBlock>(Widget->GetWidgetFromName(TEXT("LifeLabelText"))))Text->SetText(GetInteractionText());
 }

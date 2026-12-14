@@ -1,3 +1,6 @@
+// 캐릭터의 능력치와 상태를 메뉴에서 보여 주는 위젯입니다.
+// 게임 상태에서 실제 스탯을 읽어 표시를 갱신합니다.
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -54,6 +57,8 @@ protected:
     virtual void NativePreConstruct() override;
     virtual void NativeTick(const FGeometry& Geometry,float DeltaSeconds) override;
 private:
+    TWeakObjectPtr<class UTextBlock> LastCooldownText;
+    int64 LastCooldownTenths = INDEX_NONE;
     friend class UICBlueprintMaintenanceLibrary;
     float StatusRefreshAt=0;
     FName LastEnemyStatusOwner;

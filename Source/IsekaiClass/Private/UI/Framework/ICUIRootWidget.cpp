@@ -1,3 +1,6 @@
+// 게임의 여러 UI 화면을 붙이는 가장 바깥 위젯입니다.
+// HUD와 메뉴 등 각 층에 사용할 표시 공간을 제공해 함께 그려질 순서를 정합니다.
+
 #include "UI/Framework/ICUIRootWidget.h"
 #include "Components/Overlay.h"
 #include "Components/PanelWidget.h"

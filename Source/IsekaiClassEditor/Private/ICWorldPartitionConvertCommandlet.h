@@ -1,3 +1,6 @@
+// 기존 맵을 새 월드 파티션 맵으로 전환하는 에디터용 명령입니다.
+// 검색·보고 단계와 실제 에셋 저장 단계를 구분하며 원본 및 변환 대상 맵 경로가 중요합니다.
+
 #pragma once
 #include "Commandlets/WorldPartitionConvertCommandlet.h"
 #include "ICWorldPartitionConvertCommandlet.generated.h"

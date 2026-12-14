@@ -1,3 +1,6 @@
+// 지역의 ID, 이름과 월드 연결 정보를 입력하는 형식입니다.
+// 지도, 워프, NPC 등 다른 데이터가 지역을 같은 ID로 구분할 수 있게 합니다.
+
 #pragma once
 
 #include "CoreMinimal.h"

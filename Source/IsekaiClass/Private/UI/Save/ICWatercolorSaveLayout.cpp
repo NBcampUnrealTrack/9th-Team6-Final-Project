@@ -1,3 +1,6 @@
+// 수채화 테마의 저장·불러오기 화면 배치를 구성합니다.
+// 슬롯 카드나 미리보기가 해당 화면에 들어갈 위치와 스타일을 준비합니다.
+
 #include "ICWatercolorSaveLayout.h"
 
 #include "Blueprint/WidgetTree.h"
@@ -148,7 +151,6 @@ void ICWatercolorSaveLayout::BuildScreen(UWidgetTree* Tree)
     }
 
     auto* Close = Button(Tree, TEXT("IC_SaveLoad_Close"), TEXT("Back"));
-    Close->SetToolTipText(ICText::Get(TEXT("SaveCard_Back")));
     Place(ButtonContent(Tree, Close), Image(Tree, TEXT("IMG_SaveBackArrow"), TEXT("BackArrow")), {29, 14, 34, 24});
     Place(Canvas, Close, {790, 708, 92, 52});
 

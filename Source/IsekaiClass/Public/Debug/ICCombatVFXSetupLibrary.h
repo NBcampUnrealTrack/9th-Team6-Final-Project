@@ -1,3 +1,6 @@
+// 전투 연출 에셋을 프로젝트 설정에 맞게 준비하는 에디터 도구입니다.
+// 효과를 스킬이나 타격 위치와 연결할 때 반복 작업을 줄입니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"

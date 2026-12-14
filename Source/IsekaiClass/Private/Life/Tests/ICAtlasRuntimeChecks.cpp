@@ -1,3 +1,6 @@
+// 아틀라스에 표시되는 설정과 게임 프로젝트의 실제 실행 경로가 맞는지 검사합니다.
+// 아이템·작업·관련 연결을 테스트 데이터와 비교해 반영 상태를 확인합니다.
+
 #include "Misc/AutomationTest.h"
 #include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "Data/Rows/Life/ICLifeAchievementRow.h"

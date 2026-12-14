@@ -1,3 +1,6 @@
+// 플레이어가 집에 놓은 가구의 설치·표시·상호작용을 다룹니다.
+// 저장된 품목과 위치를 실제 맵 오브젝트로 연결하는 코드입니다.
+
 #include "Life/World/ICHouseFurnishing.h"
 
 #include "Animation/AnimMontage.h"

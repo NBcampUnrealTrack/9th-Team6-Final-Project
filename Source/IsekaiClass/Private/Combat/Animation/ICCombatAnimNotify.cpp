@@ -1,3 +1,6 @@
+// 공격 애니메이션의 정해진 시점에 타격이나 전투 동작을 요청합니다.
+// 캐릭터가 휘두르는 모습과 게임이 타격을 처리하는 시점을 동기화합니다.
+
 #include "Combat/Animation/ICCombatAnimNotify.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Character/Base/ICCharacterBase.h"

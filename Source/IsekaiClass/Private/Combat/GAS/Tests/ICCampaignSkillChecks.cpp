@@ -1,3 +1,6 @@
+// 캠페인에서 사용하는 스킬 정의와 실제 에셋의 연결을 검증합니다.
+// 테스트가 기술 데이터와 적용 대상을 확인해 잘못된 ID나 누락된 연출 연결을 찾습니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"

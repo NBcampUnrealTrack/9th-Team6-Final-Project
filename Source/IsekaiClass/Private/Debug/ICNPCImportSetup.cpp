@@ -1,3 +1,6 @@
+// 외부에서 가져온 NPC 모델의 프로젝트 설정을 에디터에서 준비합니다.
+// 모델에 관련 자산과 공통 NPC 설정을 연결할 때 쓰는 제작 도구입니다.
+
 #include "Debug/ICCharacterSetupLibrary.h"
 #include "Character/Animation/ICCharacterAnimationProfile.h"
 #if WITH_EDITOR

@@ -1,3 +1,6 @@
+// 새 게임의 도입부 문구와 화면 전환을 표시합니다.
+// 플레이어의 진행 입력으로 다음 도입 장면이나 게임 시작으로 넘어갑니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "UI/Framework/ICScreenWidget.h"

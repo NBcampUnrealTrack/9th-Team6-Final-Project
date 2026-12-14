@@ -1,3 +1,6 @@
+// 캐릭터 메시와 애니메이션에 필요한 에디터 설정을 준비합니다.
+// 손 소켓처럼 런타임에 참조할 기준점을 만들거나 테스트 장면에서 동작을 확인합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"

@@ -1,3 +1,6 @@
+// 게임에서 어떤 UI가 활성화되어 있는지 관리합니다.
+// 메뉴, 대화, HUD의 열기와 닫기를 조정하며 화면에 맞는 입력 모드를 설정합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Subsystems/LocalPlayerSubsystem.h"

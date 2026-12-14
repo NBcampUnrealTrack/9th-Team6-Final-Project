@@ -1,3 +1,6 @@
+// 플레이어가 운반하는 짐의 외형과 표시 상태를 관리합니다.
+// 거래 관련 상태를 읽어 등에 붙는 짐 메시를 보이거나 정리합니다.
+
 #include "Player/Character/ICPlayerCharacter.h"
 
 #include "Components/SkeletalMeshComponent.h"

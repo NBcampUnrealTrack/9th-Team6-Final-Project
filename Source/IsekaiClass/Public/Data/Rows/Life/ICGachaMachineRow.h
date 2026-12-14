@@ -1,3 +1,6 @@
+// 뽑기 기계별 비용과 보상 목록을 연결하는 표 형식입니다.
+// 현장에서 기계를 사용할 때 어느 규칙으로 뽑기를 진행할지 찾는 데 사용됩니다.
+
 #pragma once
 #include "Data/Rows/Common/ICDefinitionTypes.h"
 #include "ICGachaMachineRow.generated.h"

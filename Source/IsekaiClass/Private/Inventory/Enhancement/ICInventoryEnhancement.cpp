@@ -1,3 +1,6 @@
+// 강화 작업 중 가방에서 사용할 아이템과 장비의 결과를 처리합니다.
+// 강화 요구 재료와 대상이 올바른지 검사하고 완료한 강화 상태를 장비 기록에 반영합니다.
+
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Life/Production/ICProductionSubsystem.h"

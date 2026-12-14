@@ -1,3 +1,6 @@
+// 퀘스트 목록과 현재 선택한 퀘스트의 상세 정보를 보여 줍니다.
+// 퀘스트 선택이나 추적 변경 요청을 실제 퀘스트 상태에 연결합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"

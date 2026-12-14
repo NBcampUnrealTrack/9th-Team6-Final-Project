@@ -1,6 +1,10 @@
+// 몬스터의 행동 트리에서 부르는 조건과 행동을 구현합니다.
+// 행동 트리는 몬스터가 지금 이동할지, 대상을 조사할지, 스킬을 쓸지 차례로 판단하는 흐름입니다.
+
 #include "AI/ICMonsterBTNodes.h"
 
 #include "AI/ICAIController.h"
+#include "AITypes.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "BehaviorTree/BlackboardData.h"
@@ -14,6 +18,7 @@
 #include "Engine/GameInstance.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NavigationSystem.h"
+#include "NavigationData.h"
 
 namespace
 {
@@ -99,7 +104,16 @@ EBTNodeResult::Type UBTTask_ICMonsterPickWanderLocation::ExecuteTask(
         return EBTNodeResult::Failed;
     }
 
-    const FVector Center = Blackboard->GetValueAsVector(HomeLocationKey.SelectedKeyName);
+    const auto* Enemy = Cast<AICEnemyBase>(Pawn);
+    FVector Center = Blackboard->GetValueAsVector(HomeLocationKey.SelectedKeyName);
+    if (!FAISystem::IsValidLocation(Center) && Enemy && Enemy->HasInitializedEnemy())
+    {
+        Center = Enemy->GetOrigin();
+        if (FAISystem::IsValidLocation(Center))
+            Blackboard->SetValueAsVector(HomeLocationKey.SelectedKeyName, Center);
+    }
+    if (!Pawn || !FAISystem::IsValidLocation(Center)) return EBTNodeResult::Failed;
+
     const float RadiusVariation = FMath::Max(0.0f, WanderRadiusVariationCm);
     const float MinRadius = FMath::Max(0.0f, WanderRadius - RadiusVariation);
     const float MaxRadius = FMath::Max(MinRadius, WanderRadius + RadiusVariation);
@@ -121,12 +135,26 @@ EBTNodeResult::Type UBTTask_ICMonsterPickWanderLocation::ExecuteTask(
         return EBTNodeResult::Failed;
     }
 
+    ANavigationData* NavData = Navigation->GetNavDataForProps(Pawn->GetNavAgentPropertiesRef());
+    if (!NavData) return EBTNodeResult::Failed;
+    const auto* MonsterController = Cast<AICAIController>(Controller);
+    const FSharedConstNavQueryFilter Filter = MonsterController
+        ? UNavigationQueryFilter::GetQueryFilter(*NavData, Pawn, MonsterController->GetNonCompanionNavigationFilter())
+        : nullptr;
+    FNavLocation NavCenter;
+    if (!Navigation->ProjectPointToNavigation(Center, NavCenter, INVALID_NAVEXTENT, NavData, Filter))
+        return EBTNodeResult::Failed;
+
     constexpr int32 CandidateCount = 8;
     TArray<FNavLocation, TInlineAllocator<CandidateCount>> Candidates;
     for (int32 Index = 0; Index < CandidateCount; ++Index)
     {
+        // 먼 곳에서 배회할 때만 두 곳을 찾으면 종료합니다. 막힌 곳에서는 여덟 번까지 시도합니다.
+        if (Enemy && Enemy->UsesReducedIdleUpdate() && Candidates.Num() >= 2) break;
         FNavLocation Candidate;
-        if (Navigation->GetRandomReachablePointInRadius(Center, Radius, Candidate))
+        // 반경 안에서 보기 좋은 점보다 실제로 걸어서 갈 수 있는 점을 찾습니다.
+        // 길찾기 영역과 경로 필터를 반영해 막힌 목적지를 선택할 가능성을 줄입니다.
+        if (Navigation->GetRandomReachablePointInRadius(NavCenter.Location, Radius, Candidate, NavData, Filter))
             Candidates.Add(Candidate);
     }
 
@@ -182,7 +210,7 @@ EBTNodeResult::Type UBTTask_ICMonsterPickWanderLocation::ExecuteTask(
     if (BestIndex != INDEX_NONE) Destination = Candidates[BestIndex].Location;
 
     Blackboard->SetValueAsVector(WanderLocationKey.SelectedKeyName, Destination);
-    UE_LOG(LogICCore, Log,
+    UE_LOG(LogICCore, VeryVerbose,
         TEXT("[AI.Wander.Selected] Pawn=%s Center=%s Radius=%.1f Candidates=%d Destination=%s"),
         *GetNameSafe(Pawn), *Center.ToCompactString(), Radius, Candidates.Num(), *Destination.ToCompactString());
     return EBTNodeResult::Succeeded;
@@ -292,6 +320,12 @@ void UBTService_ICMonsterState::TickNode(UBehaviorTreeComponent& OwnerComp, uint
     WriteBool(Blackboard, IsInAttackRangeKey, bInAttackRange);
     WriteBool(Blackboard, IsInvestigatingKey, bInvestigating);
     Controller->SetMonsterBehaviorTarget(bReturning ? nullptr : Target);
+    if (Enemy->UsesReducedIdleUpdate() && NodeMemory)
+    {
+        // 같은 지역 몬스터가 먼 거리로 전환할 때 탐색 프레임을 분산합니다.
+        const float Phase = static_cast<float>(GetTypeHash(Enemy->GetFName()) % 8) * .015f;
+        SetNextTickTime(NodeMemory, FMath::Max(Interval, AICEnemyBase::DistantIdleAIInterval) + Phase);
+    }
 
     AICCharacterBase* CurrentTarget = bReturning ? nullptr : Target;
     if (PreviousTarget != CurrentTarget || bWasReturning != bReturning

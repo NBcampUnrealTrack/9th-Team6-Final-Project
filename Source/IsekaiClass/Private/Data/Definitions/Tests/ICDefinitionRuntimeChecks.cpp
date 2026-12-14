@@ -1,3 +1,6 @@
+// 게임이 실제 사용하는 정의 읽기 경로를 자동으로 검사합니다.
+// 등록된 표에서 ID를 찾고 참조가 누락되거나 중복되지 않았는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Debug/ICLog.h"

@@ -1,3 +1,6 @@
+// 플레이어 이동에 따라 동료가 잘 따라오고 복귀하는지 확인합니다.
+// 거리와 이동 조건을 재현하고 다음 목적지와 실제 위치를 검사합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Misc/OutputDeviceNull.h"
@@ -14,6 +17,7 @@
 #include "Character/Animation/ICCharacterAnimInstance.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"
+#include "Data/Rows/Combat/ICMonsterRows.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "Debug/ICDebugCheatManager.h"
@@ -189,8 +193,22 @@ bool FICCompanionSprintCheck::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICPetMotionContinuityCheck,"IC.PartyFollow.PetMotionContinuity",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FICPetMotionContinuityCheck::RunTest(const FString&)
 {
-    ICPartyFollowChecks::FSession F;F.Cheats->ICGiveAllPetEssence();F.Cheats->ICEquipTestPets();
-    auto* Pet=F.World->GetSubsystem<UICPetFollowerSubsystem>()->GetFollower(UICWorldStateSubsystem::PlayerId());
+    ICPartyFollowChecks::FSession F;
+    auto* Codex=F.GI->GetSubsystem<UICCodexSubsystem>();
+    const auto Definitions=Codex->PetDefinitions();
+    if (!TestTrue(TEXT("There is a pet template for the motion fixture"), !Definitions.IsEmpty())) return false;
+    auto State=F.State->ExportState();
+    const int32 PetID=State.Codex.NextIndividualID++;
+    FICPetIndividual Owned;
+    Owned.Monster=Owned.ColorSource=Owned.FaceSource=Definitions[0]->ID;
+    Owned.Name=Owned.Monster.ToString();
+    Owned.bAtlasPermanent=true;
+    State.Codex.Individuals.Add(PetID,Owned);
+    if (!TestTrue(TEXT("Fixture owns a current individual pet"),F.State->CommitGameplayTransaction(State,FGuid::NewGuid())) ||
+        !TestTrue(TEXT("Equip the individual through the same path as gameplay"),Codex->EquipPet(PetID,UICWorldStateSubsystem::PlayerId()))) return false;
+    auto* Followers=F.World->GetSubsystem<UICPetFollowerSubsystem>();
+    Followers->RefreshFollowers();
+    auto* Pet=Followers->GetFollower(UICWorldStateSubsystem::PlayerId());
     if(!TestNotNull(TEXT("Player has a pet for motion regression"),Pet))return false;
     for(const int32 FPS:{30,60,144})
     {

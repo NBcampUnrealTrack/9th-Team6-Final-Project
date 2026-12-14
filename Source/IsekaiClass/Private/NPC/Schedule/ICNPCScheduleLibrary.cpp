@@ -1,3 +1,6 @@
+// 게임 시간과 NPC 정의에서 현재 수행할 일정을 조회합니다.
+// 상태 트리가 반복해서 표 형식을 해석하지 않고 현재 일정과 위치를 찾게 합니다.
+
 #include "NPC/Schedule/ICNPCScheduleLibrary.h"
 
 const FICScheduleSegment* UICNPCScheduleLibrary::FindActiveSegment(const FICScheduleRow& Schedule, double GameMinute)

@@ -1,3 +1,6 @@
+// 보물상자나 보관함 뚜껑의 열기·닫기 연출을 관리합니다.
+// 오브젝트의 상호작용을 뚜껑 움직임으로 연결합니다.
+
 #include "Inventory/Actors/ICChestPresentationComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/Controller/ICPlayerController.h"

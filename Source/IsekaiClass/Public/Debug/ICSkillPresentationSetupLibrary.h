@@ -1,3 +1,6 @@
+// 스킬에 연결되는 애니메이션·효과 등 연출 정보를 에디터에서 구성합니다.
+// 타격이나 스킬 시작 시 올바른 연출 에셋을 찾도록 데이터 연결을 맞춥니다.
+
 #pragma once
 
 #include "Combat/VFX/ICAnimNotifySkillPresentation.h"

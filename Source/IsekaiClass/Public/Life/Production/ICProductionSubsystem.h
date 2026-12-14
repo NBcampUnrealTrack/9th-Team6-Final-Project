@@ -1,3 +1,6 @@
+// 제작·강화 등 시간이 걸리는 작업을 등록하고 완료합니다.
+// 재료·조건 검증과 작업 상태를 관리하며 완료된 결과만 가방에 지급합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"

@@ -1,3 +1,6 @@
+// 프로젝트 기획 규칙이 설정과 실제 UI·플레이 조건에 반영됐는지 검사합니다.
+// 정의만으로 판단하지 않고 해당 경로를 실행해 기대 동작을 비교합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Life/Survival/ICPlayerSurvival.h"

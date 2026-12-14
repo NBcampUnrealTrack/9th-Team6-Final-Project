@@ -1,4 +1,7 @@
-﻿#include "Core/Controller/ICPlayerController.h"
+﻿// 플레이어가 아이템이나 단축 슬롯을 사용할 때 생기는 요청을 처리합니다.
+// 사용할 아이템과 대상이 필요한지 확인해 가방과 실제 아이템 효과를 연결합니다.
+
+#include "Core/Controller/ICPlayerController.h"
 #include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "Quest/ICFinalTrial.h"
 #include "Life/Production/ICConstructionCapacity.h"

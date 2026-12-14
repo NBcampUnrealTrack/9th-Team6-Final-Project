@@ -1,3 +1,6 @@
+// NPC가 생활 오브젝트를 찾아가 실제로 사용하는 과정을 맡습니다.
+// 사용 위치에 도착하면 자세나 애니메이션을 맞추고, 사용이 끝나면 예약을 정리합니다.
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -109,6 +112,11 @@ public:
 
     // ---------- 이동 실패 ----------
 
+    // 이동 상태에 들어갈 때 초기화하며 재탐색해도 작업의 전체 제한 시간은 연장하지 않는다.
+    void StartApproach(const FVector& At, double Now);
+    bool bTakingSideStep = false;
+    int32 NextApproachAttempt(const FVector& At, double Now, bool bStopped);
+
     int32 NoteMoveFailure() { return ++MoveFailureCount; }
     void ResetMoveFailures() { MoveFailureCount = 0; }
     int32 GetMoveFailureCount() const { return MoveFailureCount; }
@@ -134,6 +142,9 @@ private:
     int32 ClaimedSlotIndex = INDEX_NONE;
     TWeakObjectPtr<UAnimMontage> PlayingMontage;
     FName PendingRescheduleReason;
+    FVector ApproachSample = FVector::ZeroVector;
+    double ApproachSampleAt = 0.;
+    int32 LocalReplans = 0;
     int32 MoveFailureCount = 0;
     int32 LastRoutineGameMinute = INDEX_NONE;
     double DialogueStartedAt = -1.0;
@@ -145,6 +156,8 @@ private:
     bool bCollisionIgnored = false;
     bool bPreviouslyIgnoredObject = false;
     bool bFloorSleeping = false;
+    // 퇴장 중인 셀에서 예약이 해제되면 주변 가구까지 연달아 예약하지 않도록 잠시 대기한다.
+    double DeferAfterUnloadUntil = -1.0;
     bool bRescheduleRequested = false;
     bool bReleasing = false;
 };

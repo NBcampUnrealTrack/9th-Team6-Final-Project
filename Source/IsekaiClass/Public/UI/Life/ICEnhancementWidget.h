@@ -1,3 +1,6 @@
+// 강화 화면에서 대상 장비, 재료와 결과 정보를 보여 줍니다.
+// 선택한 항목을 실제 강화 시스템에 요청하고 돌아온 상태를 표시합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"

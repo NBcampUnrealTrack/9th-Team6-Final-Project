@@ -1,3 +1,6 @@
+// 대화를 시작하고 끝낼 때 사용할 카메라를 조정합니다.
+// 대화 상대를 보여 주는 구도와 대화 전 카메라로 돌아가는 흐름을 처리합니다.
+
 #include "Core/Controller/ICPlayerController.h"
 #include "NPC/Character/ICNPCBase.h"
 #include "Camera/CameraActor.h"

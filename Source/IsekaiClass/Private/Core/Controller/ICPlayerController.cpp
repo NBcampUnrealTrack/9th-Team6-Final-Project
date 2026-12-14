@@ -1,3 +1,6 @@
+// 플레이어의 입력과 캐릭터·UI·게임 상태를 잇는 중심 컨트롤러입니다.
+// 대화, 저장, 이동 같은 세부 동작은 같은 클래스의 역할별 파일로 나뉘어 있습니다.
+
 #include "Core/Controller/ICPlayerController.h"
 #include "Camera/CameraActor.h"
 #include "Quest/ICFinalTrial.h"
@@ -46,7 +49,7 @@
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputMappingContext.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "InputAction.h"
 #include "UI/Settings/ICSettingsWidget.h"
 #include "Misc/ConfigCacheIni.h"

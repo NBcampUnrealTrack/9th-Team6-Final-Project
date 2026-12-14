@@ -1,3 +1,6 @@
+// 개발용 명령이 게임 상태에 요청된 변경을 하는지 검사합니다.
+// 정해진 테스트 상태에서 치트를 실행해 보상, 장비, 진행 등 결과를 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Misc/OutputDeviceNull.h"
@@ -35,7 +38,7 @@ bool FICDebugCheatCheck::RunTest(const FString&)
     FOutputDeviceNull Output;
     TestTrue(TEXT("Configured cheat class is the project manager"), PC->CheatClass == UICDebugCheatManager::StaticClass());
     TestTrue(TEXT("Weapon console command resolves without parameters"), Cheats->ProcessConsoleExec(TEXT("ICGiveStarterWeapons"), Output, PC));
-    const FName IDs[] = {TEXT("EQP_WPN_SWORD_001"), TEXT("EQP_WPN_BOW_001"), TEXT("EQP_WPN_STAFF_001"), TEXT("EQP_WPN_WAND_001")};
+    const FName IDs[] = {TEXT("EQP_WPN_SWORD_001"), TEXT("EQP_WPN_BOW_001"), TEXT("EQP_WPN_STAFF_001"), TEXT("EQP_NEW_WAND_01")};
     for (FName ID : IDs) TestEqual(TEXT("Each starter weapon is granted once"), Inventory->CountItem(ID), 1);
     TestTrue(TEXT("Grant uses valid saved inventory instances"), UICWorldStateSubsystem::ValidateState(State->ExportState()));
     const int32 GoldBefore=State->ExportState().Gold;

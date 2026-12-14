@@ -1,3 +1,6 @@
+// NPC 상점의 가격 확인, 구매·판매 요청과 거래 결과를 관리합니다.
+// 거래 전에 아이템과 골드를 확인하고 가방·상점 상태를 맞춥니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"

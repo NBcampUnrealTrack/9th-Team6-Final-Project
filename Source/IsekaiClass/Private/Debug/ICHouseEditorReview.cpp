@@ -1,3 +1,6 @@
+// 건축과 가구 배치 동작을 에디터에서 검토합니다.
+// 일반 게임을 계속 진행하지 않아도 배치 위치·외형을 확인할 장면을 준비합니다.
+
 #include "Debug/ICBlueprintMaintenanceLibrary.h"
 #if WITH_EDITOR
 #include "Life/World/ICPlayerHouse.h"

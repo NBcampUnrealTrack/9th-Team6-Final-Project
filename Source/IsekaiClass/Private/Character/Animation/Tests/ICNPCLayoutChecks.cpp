@@ -1,3 +1,6 @@
+// NPC의 실제 배치와 눈에 보이는 자세를 검증합니다.
+// 새로 배치한 NPC가 지정된 위치와 캐릭터 설정을 제대로 사용하는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Editor.h"

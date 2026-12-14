@@ -1,3 +1,6 @@
+// 플레이어의 입력과 캐릭터·UI·게임 상태를 잇는 중심 컨트롤러입니다.
+// 대화, 저장, 이동 같은 세부 동작은 같은 클래스의 역할별 파일로 나뉘어 있습니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Debug/ICLog.h"
@@ -273,6 +276,7 @@ private:
     double AttackedHUDTargetUntil = 0;
     /** 보스전 중 HP 바를 계속 띄울 보스. 죽거나 귀환하거나 멀어질 때까지 유지한다. */
     mutable TWeakObjectPtr<class AICEnemyBase> StickyHUDBoss;
+    mutable double NextHUDBossScanAt = 0.;
     double TargetOccludedAt=-1;
     UFUNCTION() void CombatCacheChanged();
     void InitializeMainMenu();
@@ -323,7 +327,10 @@ private:
     void EndHouseCamera();
     void CancelTarget();
     void Interact();
+    void RefreshInteractionPrompts(bool bCanInteract);
     TArray<AActor*> GetInteractionChoices() const;
+    double NextInteractionPromptUpdate = 0.0;
+    bool bInteractionPromptsEnabled = false;
     TWeakObjectPtr<AActor> SelectedInteraction;
     void UpdateInteractionGlow(AActor* Target);
     TWeakObjectPtr<AActor> GlowTarget;

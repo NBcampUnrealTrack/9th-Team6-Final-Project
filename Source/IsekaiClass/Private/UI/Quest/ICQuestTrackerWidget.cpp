@@ -1,3 +1,6 @@
+// 플레이 도중 현재 추적 중인 퀘스트 목표를 화면 한쪽에 표시합니다.
+// 목표나 진행률이 바뀌면 UI의 문구와 숫자를 갱신합니다.
+
 #include "UI/Quest/ICQuestTrackerWidget.h"
 #include "UI/Framework/ICText.h"
 

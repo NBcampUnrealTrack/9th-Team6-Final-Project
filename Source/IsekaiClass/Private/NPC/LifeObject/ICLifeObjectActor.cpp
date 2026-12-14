@@ -1,3 +1,6 @@
+// NPC가 일과 중 찾아가 사용할 수 있는 생활 오브젝트입니다.
+// 예약 같은 사용 규칙에 맞춰 NPC를 들이거나 사용 종료를 알립니다.
+
 #include "NPC/LifeObject/ICLifeObjectActor.h"
 
 #include "NPC/LifeObject/ICLifeObjectSubsystem.h"
@@ -51,6 +54,18 @@ AICLifeObjectActor::AICLifeObjectActor()
     DebugLabel->SetTextRenderColor(FColor(255, 210, 64));
     DebugLabel->SetHiddenInGame(true);
     DebugLabel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+}
+
+void AICLifeObjectActor::PostLoad()
+{
+    Super::PostLoad();
+#if WITH_EDITOR
+    // 기존 맵에 저장된 개발용 식별자는 번역 대상이 아닙니다. 표시 문자열은 그대로 둡니다.
+    if (DebugLabel && !DebugLabel->Text.IsCultureInvariant() && !DebugLabel->Text.IsFromStringTable())
+    {
+        DebugLabel->SetText(FText::AsCultureInvariant(DebugLabel->Text.ToString()));
+    }
+#endif
 }
 
 void AICLifeObjectActor::OnConstruction(const FTransform& Transform)
@@ -281,6 +296,6 @@ void AICLifeObjectActor::SetPlayerLockedInternal(bool bLocked, AActor* Player)
 void AICLifeObjectActor::SetDebugText(const FString& Text, bool bVisible)
 {
     if (!DebugLabel) return;
-    DebugLabel->SetText(FText::FromString(Text));
+    DebugLabel->SetText(FText::AsCultureInvariant(Text));
     DebugLabel->SetHiddenInGame(!bVisible);
 }

@@ -1,3 +1,6 @@
+// 가방, 장비, 단축 슬롯과 아이템 입출고를 관리합니다.
+// 새 가방 상태가 유효한지 먼저 확인하고 성공한 상태만 저장 시스템에 전달합니다.
+
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "UI/Framework/ICText.h"
 #include "Debug/ICLog.h"
@@ -54,6 +57,8 @@ bool UICInventoryComponent::GetItemDefinition(FName ID,FPlayerItemDefinition& De
 FICInventoryState UICInventoryComponent::GetSnapshot() const { IC_TRACE_FUNCTION(); return WorldState ? WorldState->GetInventorySnapshot() : (bStaging ? StagingState : FICInventoryState()); }
 void UICInventoryComponent::WorldInventoryChanged() { IC_TRACE_FUNCTION(); OnChanged.Broadcast(); }
 
+// 아이템을 움직인 뒤 사용하려는 가방 상태를 받는 함수입니다.
+// 검증이 통과한 경우에만 월드 상태의 실제 가방을 바꾸거나 시험용 가방에 저장합니다.
 bool UICInventoryComponent::Commit(const FICInventoryState& Snapshot)
 {
     IC_TRACE_FUNCTION();
@@ -627,6 +632,8 @@ bool UICInventoryComponent::ExchangeItems(const TMap<FName, int32>& Costs, FName
     return Commit(Next);
 }
 
+// 등록된 아이템인지, 가지고 있는 수량과 강화값이 허용되는지, 해당 칸에 둘 수 있는지 검사합니다.
+// 이 검사를 통과하지 못한 새 가방 데이터는 적용하지 않습니다.
 bool UICInventoryComponent::ValidateSnapshot(const FICInventoryState& Snapshot) const
 {
     IC_TRACE_FUNCTION();

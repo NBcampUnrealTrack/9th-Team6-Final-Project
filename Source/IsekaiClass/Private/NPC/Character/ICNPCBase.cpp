@@ -1,3 +1,6 @@
+// NPC의 외형, 대화, 전투와 생활 상태를 초기화하는 공통 클래스입니다.
+// NPC ID로 정의를 읽고 시작 장비·스케줄 등의 실제 동작을 연결합니다.
+
 #include "NPC/Character/ICNPCBase.h"
 #include "Character/Animation/ICCharacterAnimInstance.h"
 #include "Character/Animation/ICCharacterAnimationProfile.h"
@@ -270,7 +273,9 @@ void AICNPCBase::HoldDownedActor()
 { IC_TRACE_FUNCTION();GetWorldTimerManager().ClearTimer(DefeatTimer);SetActorEnableCollision(false); }
 void AICNPCBase::StoredCharacterChanged(FName ID)
 {
-    IC_TRACE_FUNCTION();const auto Previous=AbilitySystem?AbilitySystem->Capture():FICCharacterState();
+    IC_TRACE_FUNCTION();
+    if (ID != CharacterID) { Super::StoredCharacterChanged(ID); return; }
+    const auto Previous=AbilitySystem?AbilitySystem->Capture():FICCharacterState();
     Super::StoredCharacterChanged(ID);
     if(ID==CharacterID&&AbilitySystem){const auto Current=AbilitySystem->Capture();if(Previous.Mode!=Current.Mode||Previous.LifeState!=Current.LifeState)RefreshExecution();}
 }
@@ -289,6 +294,8 @@ TArray<FName> AICNPCBase::GetAvailableServices() const
     if (Segment && Segment->Activity == EICScheduleActivity::Work) return Segment->ServiceIDs;
     return {};
 }
+// 플레이어가 NPC에 상호작용할 때 어떤 대화나 행동을 시작할지 결정합니다.
+// 현재 NPC와 진행 조건을 확인한 뒤 컨트롤러가 적절한 화면을 열 수 있게 합니다.
 bool AICNPCBase::TryInteract(AICPlayerController* Requester)
 {
     IC_TRACE_FUNCTION();

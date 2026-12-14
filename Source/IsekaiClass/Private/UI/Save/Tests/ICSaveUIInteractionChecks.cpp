@@ -1,3 +1,6 @@
+// 저장 및 불러오기 화면에서 실제 입력과 확정 동작을 검증합니다.
+// 확인 창을 거쳐 올바른 슬롯으로 요청이 전달되는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Tests/AutomationEditorCommon.h"
@@ -186,7 +189,7 @@ public:
                 auto* Label=CastChecked<UTextBlock>(Row->GetWidgetFromName(TEXT("IC_SaveSlot_Label")));
                 Test->TestTrue(TEXT("The selected card footer stays on one line"),!Label->GetAutoWrapText()&&!Label->GetText().ToString().Contains(TEXT("\n")));
                 Test->TestNotNull(TEXT("Selected card has replaceable regional artwork"),Row->GetWidgetFromName(TEXT("SaveCardThumbnail")));
-                Test->TestTrue(TEXT("Selected card tooltip retains the complete save information"),!Row->GetToolTipText().IsEmpty());
+                Test->TestTrue(TEXT("Selected card has no tooltip"),Row->GetToolTipText().IsEmpty());
             }
             Test->TestTrue(TEXT("Menu keeps game paused during save UI"),World->IsPaused());Capture(Client,TEXT("Saved"));
             Press(EKeys::F);Next(7);return false;

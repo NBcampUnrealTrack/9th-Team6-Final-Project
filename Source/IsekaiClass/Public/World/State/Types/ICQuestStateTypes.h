@@ -1,3 +1,6 @@
+// 수락 여부, 목표 달성량과 완료 등 퀘스트 진행 기록의 자료 형식입니다.
+// 저장 후 이어하기에서 퀘스트를 현재 상태로 복원할 때 사용합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Data/Rows/Common/ICDefinitionTypes.h"

@@ -1,3 +1,6 @@
+// NPC가 일과 중 찾아가 사용할 수 있는 생활 오브젝트입니다.
+// 예약 같은 사용 규칙에 맞춰 NPC를 들이거나 사용 종료를 알립니다.
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -31,6 +34,7 @@ class ISEKAICLASS_API AICLifeObjectActor : public AICInteractionActor
 
 public:
     AICLifeObjectActor();
+    virtual void PostLoad() override;
     virtual void OnConstruction(const FTransform& Transform) override;
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

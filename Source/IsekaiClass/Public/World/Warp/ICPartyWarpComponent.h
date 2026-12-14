@@ -1,3 +1,6 @@
+// 워프 요청을 받아 목적지 준비와 플레이어·동료 이동을 조정합니다.
+// 도착지 구역이 준비된 뒤 위치를 바꾸어, 로드가 덜 된 바닥에 캐릭터가 놓이는 문제를 피합니다.
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -49,6 +52,7 @@ protected:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 private:
     TSharedPtr<FICDestinationStreaming> BorderStreaming;
+    double BorderExpiresAt = 0.;
     class AICPlayerCharacter* GetPlayerCharacter() const;
     class UICWorldStateSubsystem* GetWorldState() const;
     bool ResolveWarp(FName WarpID, struct FICWarpRow& OutWarp, FString& OutReason) const;

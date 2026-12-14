@@ -1,3 +1,6 @@
+// 뽑기 요청의 비용과 유효성을 확인하고 보상을 결정합니다.
+// 결과를 가방과 월드 상태에 등록하여 진행 중 지급이나 결제가 불일치하지 않게 합니다.
+
 #include "Inventory/Rewards/ICGachaService.h"
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"

@@ -1,3 +1,6 @@
+// 플레이어 능력치와 진행 상태를 확인하거나 조절하는 개발용 치트입니다.
+// 입력값과 대상 플레이어를 확인하고 개발 검증에 필요한 상태를 구성합니다.
+
 #include "Debug/ICDebugCheatManager.h"
 
 #if !UE_BUILD_SHIPPING

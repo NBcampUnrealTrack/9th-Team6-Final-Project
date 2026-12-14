@@ -1,3 +1,6 @@
+// 집 주변 지형을 에디터에서 살펴보고 다듬는 작업 도구입니다.
+// 건물 주변에서 바닥 높이와 배치가 맞아야 할 영역을 처리합니다.
+
 #include "Debug/ICBlueprintMaintenanceLibrary.h"
 
 #if WITH_EDITOR

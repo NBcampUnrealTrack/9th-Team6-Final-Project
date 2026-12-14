@@ -1,3 +1,6 @@
+// 작업대에서 배운 레시피, 필요 재료와 제작 결과를 보여 줍니다.
+// 사용자가 제작을 누르면 선택한 레시피 ID를 실제 제작 시스템에 전달합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
@@ -29,6 +32,8 @@ class ISEKAICLASS_API UICCraftingStationWidget : public UUserWidget
 {
     GENERATED_BODY()
 public:
+    // Wrap the existing recipe caption without replacing the saved widget's layout or style.
+    static bool AddResultIcon(UWidgetTree& Tree, FName CaptionName);
     UICCraftingStationWidget(const FObjectInitializer& Initializer);
     static void BuildLayout(UWidgetTree* Tree,FName Processing=NAME_None);
     UFUNCTION(BlueprintCallable) void OpenStation(AICCraftingStation* Station);

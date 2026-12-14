@@ -1,3 +1,6 @@
+// 보관함과 가방 양쪽의 물품을 보여 주고 이동 요청을 받습니다.
+// 선택한 아이템과 수량을 실제 가방·보관 기능에 전달합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"

@@ -1,3 +1,6 @@
+// 장비가 주는 스탯 보너스를 읽기 쉬운 UI 문구로 바꿉니다.
+// 같은 효과가 가방과 장비 화면에서 같은 이름과 표시 방식으로 나타나게 합니다.
+
 #pragma once
 
 #include "Data/Rows/Common/ICDefinitionTypes.h"

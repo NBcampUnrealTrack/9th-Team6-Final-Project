@@ -1,3 +1,6 @@
+// 맵이나 플레이 상태를 읽는 동안 보여 주는 로딩 위젯입니다.
+// 플레이할 수 있도록 준비되는 동안 배경과 안내를 표시합니다.
+
 #include "UI/Framework/ICLoadingWidget.h"
 #include "UI/Framework/ICFrontendLayout.h"
 #include "Data/Text/ICLocalization.h"

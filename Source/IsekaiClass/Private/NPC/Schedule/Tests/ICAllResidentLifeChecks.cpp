@@ -1,3 +1,6 @@
+// 여러 지역 주민의 하루 일과와 이동을 한꺼번에 검사합니다.
+// 월드에 NPC를 배치하고 실제 시간과 이동 결과를 추적해 완료를 판정합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"

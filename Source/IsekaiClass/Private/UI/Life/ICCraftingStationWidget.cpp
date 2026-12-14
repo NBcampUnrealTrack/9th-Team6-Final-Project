@@ -1,3 +1,6 @@
+// 작업대에서 배운 레시피, 필요 재료와 제작 결과를 보여 줍니다.
+// 사용자가 제작을 누르면 선택한 레시피 ID를 실제 제작 시스템에 전달합니다.
+
 #include "UI/Life/ICCraftingStationWidget.h"
 #include "Life/World/ICHouseStyleRow.h"
 #include "UI/Life/ICEnhancementWidget.h"
@@ -7,9 +10,10 @@
 #include "UI/Framework/ICUITheme.h"
 #include "UI/Gameplay/ICGameplayLayout.h"
 #include "Life/Production/ICBuiltInTools.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
 #include "Life/Crafting/ICCraftingStation.h"
 #include "Life/Production/ICProductionSubsystem.h"
 #include "Data/Rows/Life/ICRecipeRow.h"
@@ -182,11 +186,62 @@ FText CraftedWeaponPreview(UICInventoryComponent* Inventory,FName ItemID)
 }
 }
 
+namespace
+{
+void UpdateRecipeResultIcon(UUserWidget& Widget, UICInventoryComponent* Inventory, const FICRecipeRow* Recipe)
+{
+    auto* Image = Cast<UImage>(Widget.GetWidgetFromName(TEXT("IMG_RecipeResult")));
+    if (!Image) return;
+    const FICItemRow* Item = Inventory && Recipe && !Recipe->Results.IsEmpty() ? Inventory->Find(Recipe->Results[0].ItemID) : nullptr;
+    auto* Texture = Item ? Item->Icon.LoadSynchronous() : nullptr;
+    Image->SetBrushFromTexture(Texture);
+    if (auto* Frame = Image->GetParent())
+        Frame->SetVisibility(Texture ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+}
+}
+
+bool UICCraftingStationWidget::AddResultIcon(UWidgetTree& Tree, FName CaptionName)
+{
+    if (Tree.FindWidget(TEXT("IMG_RecipeResult"))) return true;
+    auto* Label = Cast<UTextBlock>(Tree.FindWidget(CaptionName));
+    auto* Parent = Label ? Label->GetParent() : nullptr;
+    if (!Parent) return false;
+    auto* Row = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RecipeResultHeading"));
+#if WITH_EDITOR
+    if (!Parent->ReplaceChild(Label, Row)) return false;
+#else
+    // ReplaceChild는 에디터에만 있습니다. 패키지에서는 원래 제목의 순서와
+    // 여백·정렬을 새 행에 복사한 뒤, 아래에서 제목을 아이콘 옆에 붙입니다.
+    const int32 LabelIndex = Parent->GetChildIndex(Label);
+    UPanelSlot* LabelSlot = Label->Slot;
+    if (LabelIndex == INDEX_NONE || !Parent->RemoveChild(Label)) return false;
+    if (!Parent->InsertChildAt(LabelIndex, Row, LabelSlot))
+    {
+        Parent->InsertChildAt(LabelIndex, Label, LabelSlot);
+        return false;
+    }
+#endif
+    auto* Frame = Tree.ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RecipeResultIconFrame"));
+    const float Size = CaptionName == TEXT("TXT_Label") ? 32.f : 44.f;
+    Frame->SetWidthOverride(Size);
+    Frame->SetHeightOverride(Size);
+    Frame->SetVisibility(ESlateVisibility::Collapsed);
+    Frame->AddChild(Tree.ConstructWidget<UImage>(UImage::StaticClass(), TEXT("IMG_RecipeResult")));
+    auto* IconSlot = Row->AddChildToHorizontalBox(Frame);
+    IconSlot->SetVerticalAlignment(VAlign_Center);
+    IconSlot->SetPadding(FMargin(0, 0, 8, 0));
+    auto* TextSlot = Row->AddChildToHorizontalBox(Label);
+    TextSlot->SetVerticalAlignment(VAlign_Center);
+    TextSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    return true;
+}
+
 UICCraftingStationWidget::UICCraftingStationWidget(const FObjectInitializer& Initializer):Super(Initializer){SetIsFocusable(true);}
 void UICRecipeChoiceButton::BuildLayout(UWidgetTree* T)
 {
     auto* Button=ICCraftingLayout::ActionButton(T,TEXT("BTN_Select"),FText::GetEmpty(),TEXT("TXT_Label"));
     T->RootWidget=Button;
+    UICCraftingStationWidget::AddResultIcon(*T, TEXT("TXT_Label"));
 }
 void UICCraftingStationWidget::BuildLayout(UWidgetTree* T,FName Processing)
 {
@@ -251,6 +306,7 @@ void UICCraftingStationWidget::BuildLayout(UWidgetTree* T,FName Processing)
     auto* DetailScroll=T->ConstructWidget<UScrollBox>();auto* DS=Detail->AddChildToVerticalBox(DetailScroll);DS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     auto* Content=T->ConstructWidget<UVerticalBox>();DetailScroll->AddChild(Content);
     Add(Content,Caption(T,TEXT("TXT_RecipeName"),FText::GetEmpty(),28),10);
+    AddResultIcon(*T, TEXT("TXT_RecipeName"));
     auto* Cost=Caption(T,TEXT("TXT_RecipeWorkCost"),FText::GetEmpty(),21);Cost->SetJustification(ETextJustify::Center);
     Add(Content,TimeWash(T,TEXT("StationRecipeTimeWash"),Cost),12);
     Add(Content,Caption(T,TEXT("TXT_RecipeInfo"),FText::GetEmpty(),18),10);
@@ -349,9 +405,7 @@ void UICCraftingStationWidget::CraftTab(){if(ActiveJob.IsValid())SetPage(2);else
 void UICCraftingStationWidget::EnhanceTab(){CraftTab();}
 UWidget* UICCraftingStationWidget::RegionOptionWidget(FString Option)
 {
-    auto* Widget=NewObject<UTextBlock>(this);
-    Widget->SetFont(ICFrontendLayout::Font(17));Widget->SetText(FText::AsCultureInvariant(Option));
-    return Widget;
+    return ICWidgetTemplates::Text(this, FText::AsCultureInvariant(MoveTemp(Option)), TEXT("WBP_IC_CraftingRegionOption"));
 }
 
 void UICCraftingStationWidget::RegionChanged(FString Option,ESelectInfo::Type Selection)
@@ -399,13 +453,17 @@ void UICCraftingStationWidget::RefreshList()
         Button->SetCaption(FText::Format(Job.Status==EICProductionJobStatus::Ready
             ? NSLOCTEXT("ICCraft","ReadyJobLabel","수령 · {0}") : NSLOCTEXT("ICCraft","RunningJobLabel","대기열 · {0}"),
             Job.bEnhancementJob ? ICText::Get(TEXT("AtlasEnhanceWork")) : Definition->DisplayName));
+        UpdateRecipeResultIcon(*Button, PC->GetInventory(), Definition);
         Button->OnClicked.AddDynamic(Button,&UICRecipeChoiceButton::Choose);
         Scroll->AddChild(Button);
     }
     for(FName ID:Recipes)
     {
         auto* B=ICWidgetTemplates::Create<UICRecipeChoiceButton>(this,TEXT("WBP_IC_RecipeChoice"));B->RecipeID=ID;B->StationUI=this;B->OnClicked.AddDynamic(B,&UICRecipeChoiceButton::Choose);
-        B->SetCaption(PC->GetCrafting()->Find(ID)->DisplayName);Scroll->AddChild(B);
+        const auto* Definition = PC->GetCrafting()->Find(ID);
+        B->SetCaption(Definition->DisplayName);
+        UpdateRecipeResultIcon(*B, PC->GetInventory(), Definition);
+        Scroll->AddChild(B);
     }
     Text(this,TEXT("TXT_Empty"),Recipes.IsEmpty()?NSLOCTEXT("ICCraft","NoRecipes","아직 사용할 수 있는 레시피가 없습니다."):FText::GetEmpty());
     Highlight(FMath::Max(0,Recipes.IndexOfByKey(SelectedRecipe)));
@@ -502,6 +560,7 @@ void UICCraftingStationWidget::RefreshDetails()
 {
     using namespace ICCraftingLayout;auto* PC=Cast<AICPlayerController>(GetOwningPlayer());const auto* R=PC&&PC->GetCrafting()?PC->GetCrafting()->Find(SelectedRecipe):nullptr;if(!R)return;
     Text(this,TEXT("TXT_RecipeName"),R->DisplayName);
+    UpdateRecipeResultIcon(*this, PC->GetInventory(), R);
     FText Info;auto* Strings=LoadObject<UStringTable>(nullptr,TEXT("/Game/IsekaiClass/Data/DataTable/StringTables/ST_IC_Definitions.ST_IC_Definitions"));
     if(!R->DescriptionKey.IsEmpty()){const auto Found=UICTextLibrary::ResolveText(Strings,R->DescriptionKey);if(Found.bSuccess)Info=Found.Text;}
     if(Info.IsEmpty())Info=R->Type==EPlayerRecipeType::Cook?NSLOCTEXT("ICCraft","DefaultCookInfo","재료를 조리해 음식을 만듭니다."):NSLOCTEXT("ICCraft","DefaultCraftInfo","재료를 조합해 아이템을 만듭니다.");

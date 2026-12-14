@@ -1,3 +1,6 @@
+// NPC 목록이 현재 진행과 호감도 상태를 올바르게 표시하는지 검사합니다.
+// 등록된 주민 정보와 화면 항목을 비교합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"
@@ -232,8 +235,8 @@ bool FICNPCDirectoryWidgetCheck::RunTest(const FString&)
             CastChecked<UButton>(Screen->GetWidgetFromName(TEXT("BTN_Cancel")))->OnClicked.Broadcast();
             TestFalse(TEXT("Cancel closes confirmation"),Screen->IsModalOpen());
             TestTrue(TEXT("Cancel preserves empty staff skill"),Codex->EquippedSkills()[2].IsNone());
-            auto* Inventory=Player->Inventory.Get();TestTrue(TEXT("Add actual starting staff"),Inventory->AddItem(TEXT("EQP_NEW_STAFF_01"),1,false));
-            const int32 Index=Inventory->GetSnapshot().Bag.Slots.IndexOfByPredicate([](const auto& Item){return Item.ItemID==TEXT("EQP_NEW_STAFF_01");});
+            auto* Inventory=Player->Inventory.Get();TestTrue(TEXT("Add actual starting staff"),Inventory->AddItem(TEXT("EQP_WPN_STAFF_001"),1,false));
+            const int32 Index=Inventory->GetSnapshot().Bag.Slots.IndexOfByPredicate([](const auto& Item){return Item.ItemID==TEXT("EQP_WPN_STAFF_001");});
             TestTrue(TEXT("Equip actual staff"),Inventory->Equip(Index));
             Skill->OnClicked.Broadcast();TestTrue(TEXT("Reopen transfer"),Screen->IsModalOpen());
             CastChecked<UButton>(Screen->GetWidgetFromName(TEXT("BTN_Confirm")))->OnClicked.Broadcast();

@@ -1,4 +1,7 @@
-﻿#include "Life/Production/ICGatheringSubsystem.h"
+﻿// 채집의 작업 시간, 중단 조건, 보상과 자원 재생을 관리합니다.
+// 작업을 시작한 즉시 보상하는 대신 성공적으로 끝났을 때 산출물과 재생 상태를 기록합니다.
+
+#include "Life/Production/ICGatheringSubsystem.h"
 #include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "Life/Production/ICBuiltInTools.h"
 #include "Life/Production/ICLifeMasterySubsystem.h"
@@ -267,6 +270,8 @@ float UICGatheringSubsystem::GetProgress() const
     return static_cast<float>(FMath::Clamp(Elapsed / Duration, 0., 1.));
 }
 
+// 플레이 중인 작업의 시간과 중단 조건을 확인합니다.
+// 아직 끝나지 않았으면 진행만 갱신하고, 완료됐을 때에만 보상과 자원의 재사용 상태를 처리합니다.
 void UICGatheringSubsystem::Tick(float DeltaTime)
 {
     if(ActiveAnimal.IsValid())

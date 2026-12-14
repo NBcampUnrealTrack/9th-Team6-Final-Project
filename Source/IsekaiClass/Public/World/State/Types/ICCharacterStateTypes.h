@@ -1,3 +1,6 @@
+// 저장하거나 이어서 사용할 캐릭터의 능력치·장비 상태 형식을 정의합니다.
+// 일시적으로 만들어진 화면 오브젝트와 플레이 진행 정보 사이에서 공통 자료가 됩니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Debug/ICLog.h"

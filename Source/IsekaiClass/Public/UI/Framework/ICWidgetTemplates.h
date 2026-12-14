@@ -1,3 +1,6 @@
+// 프로젝트 화면에서 사용할 WBP 자산과 기본 템플릿의 연결을 돕습니다.
+// 게임 코드는 기능과 상태를 처리하고 에디터에서 만든 위젯이 필요한 배치를 제공합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
@@ -13,9 +16,9 @@ namespace ICWidgetTemplates
         if(!ensureMsgf(Type,TEXT("Required WBP is missing: %s"),*Path))return nullptr;
         return CreateWidget<T>(Owner,Type,Name);
     }
-    inline UUserWidget* Text(UUserWidget* Owner,const FText& Value)
+    inline UUserWidget* Text(UUserWidget* Owner,const FText& Value,const TCHAR* Asset=TEXT("WBP_IC_TextLine"))
     {
-        auto* Row=Create(Owner,TEXT("WBP_IC_TextLine"));
+        auto* Row=Create(Owner,Asset);
         if(Row)if(auto* Label=Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("TXT_Label"))))Label->SetText(Value);
         return Row;
     }

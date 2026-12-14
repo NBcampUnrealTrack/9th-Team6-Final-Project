@@ -1,3 +1,6 @@
+// 퀘스트가 요구한 채집이나 생활 대상을 실제 월드에서 찾습니다.
+// 목표 조건에 해당하는 오브젝트를 골라 안내나 상호작용에 전달합니다.
+
 #pragma once
 
 #include "Data/Rows/Quest/ICQuestRow.h"

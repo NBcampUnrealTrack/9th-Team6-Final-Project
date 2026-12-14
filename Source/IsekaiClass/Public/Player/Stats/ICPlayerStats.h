@@ -1,3 +1,6 @@
+// 플레이어의 스탯 종류와 기본 능력치 구조를 정의합니다.
+// 직업이나 성장에서 받은 값이 계산과 저장에서 같은 단위로 사용됩니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Debug/ICLog.h"

@@ -1,3 +1,6 @@
+// NPC가 어떤 선물을 좋아하는지 저장하는 표의 형식입니다.
+// 아이템과 NPC를 받아 선물 결과와 호감도 변화를 찾는 데 쓰입니다.
+
 #pragma once
 
 #include "CoreMinimal.h"

@@ -1,3 +1,6 @@
+// 스킬 애니메이션의 지정 프레임에서 보여 줄 연출을 요청합니다.
+// 애니메이션 알림은 제작자가 타임라인에 찍어 두는 표시로, 효과가 재생되는 시점을 알려 줍니다.
+
 #include "Combat/VFX/ICAnimNotifySkillPresentation.h"
 #include "Combat/VFX/ICCombatVFX.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
@@ -12,6 +15,7 @@
 #include "NiagaraSystem.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
+#include "Combat/VFX/ICCombatAssetCache.h"
 
 FString UICAnimNotifySkillPresentation::GetNotifyName_Implementation() const
 {
@@ -27,6 +31,34 @@ void UICAnimNotifySkillPresentation::Notify(USkeletalMeshComponent* Mesh, UAnimS
         || (Actor && Actor->ActorHasTag(TEXT("IC.SkillPresentationPreview")));
     if (!bPreview && (!Beat.bPlayDuringGameplay || Mesh->GetNetMode() == NM_DedicatedServer)) return;
 
+    if (!bPreview && Mesh->GetWorld()->IsGameWorld())
+    {
+        TArray<FSoftObjectPath> Missing;
+        for (const auto& Effect : Beat.Effects)
+            if (Effect.bEnabled && !Effect.System.IsNull() && !Effect.System.IsValid())
+                Missing.AddUnique(Effect.System.ToSoftObjectPath());
+        if (Beat.PathLifetimeSeconds>0 && !Beat.PathEffectBlueprint.IsNull() && !Beat.PathEffectBlueprint.IsValid())
+            Missing.AddUnique(Beat.PathEffectBlueprint.ToSoftObjectPath());
+        if (!Beat.Sound.IsNull() && !Beat.Sound.IsValid()) Missing.AddUnique(Beat.Sound.ToSoftObjectPath());
+        if (!Missing.IsEmpty())
+        {
+            TWeakObjectPtr<USkeletalMeshComponent> WeakMesh(Mesh);
+            TWeakObjectPtr<UICAnimNotifySkillPresentation> WeakNotify(this);
+            UICCombatAssetCache::Request(Mesh->GetWorld(), MoveTemp(Missing), [WeakNotify, WeakMesh]()
+            {
+                if (WeakNotify.IsValid() && WeakMesh.IsValid() && WeakMesh->IsRegistered())
+                    WeakNotify->PlayLoadedBeat(WeakMesh.Get(), false);
+            });
+            return;
+        }
+    }
+    PlayLoadedBeat(Mesh, bPreview);
+}
+
+void UICAnimNotifySkillPresentation::PlayLoadedBeat(USkeletalMeshComponent* Mesh, bool bPreview)
+{
+    if (!Mesh || !Mesh->GetWorld() || Mesh->GetWorld()->bIsTearingDown) return;
+    const auto* Actor = Mesh->GetOwner();
     const FTransform Basis = Mesh->DoesSocketExist(Beat.Socket) ? Mesh->GetSocketTransform(Beat.Socket)
         : Mesh->GetComponentTransform();
     const FRotator Facing(0, Actor ? Actor->GetActorRotation().Yaw
@@ -35,7 +67,7 @@ void UICAnimNotifySkillPresentation::Notify(USkeletalMeshComponent* Mesh, UAnimS
     FVector Direction = Facing.Vector();
     float Distance = Beat.TravelDistance;
     float TravelSeconds = Beat.TravelSeconds;
-    if (auto* PathClass = Beat.PathEffectBlueprint.LoadSynchronous(); PathClass && Beat.PathLifetimeSeconds > 0.f)
+    if (auto* PathClass = bPreview ? Beat.PathEffectBlueprint.LoadSynchronous() : Beat.PathEffectBlueprint.Get(); PathClass && Beat.PathLifetimeSeconds > 0.f)
     {
         UWorld* World = Mesh->GetWorld();
         FActorSpawnParameters Params;
@@ -110,8 +142,9 @@ void UICAnimNotifySkillPresentation::Notify(USkeletalMeshComponent* Mesh, UAnimS
     }
     for (const auto& Effect : Beat.Effects)
     {
-        auto* System = Effect.System.LoadSynchronous();
-        if (!Effect.bEnabled || !System) continue;
+        if (!Effect.bEnabled) continue;
+        auto* System = bPreview ? Effect.System.LoadSynchronous() : Effect.System.Get();
+        if (!System) continue;
         if (ICCombatVFX::UsesAuthoredSpline(System))
         {
             FICNiagaraEffect Path=Effect;
@@ -121,17 +154,20 @@ void UICAnimNotifySkillPresentation::Notify(USkeletalMeshComponent* Mesh, UAnimS
                 Position+Facing.RotateVector(Effect.Offset)), Path, Effect.Duration);
             continue;
         }
+        // 고정 위치 런타임 연출은 이동 타이머가 없으므로 수명이 끝나면 풀에 되돌릴 수 있습니다.
+        const bool bTravelingEffect = Distance > 0.f && TravelSeconds > 0.f;
+        const auto Pooling = !bPreview && !bTravelingEffect ? ENCPoolMethod::ManualRelease : ENCPoolMethod::None;
         auto* FX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(Mesh, System,
             Position + Facing.RotateVector(Effect.Offset), Direction.Rotation() + Effect.Rotation,
             Effect.bUseComponentScale ? Effect.Scale : FVector::OneVector, true, false,
-            ENCPoolMethod::None, false);
+            Pooling, false);
         if (!FX) continue;
         FX->SetVariableLinearColor(TEXT("User.IC_Color"), Effect.Color * Effect.Intensity);
         FX->SetVariableVec3(TEXT("User.IC_Scale"), Effect.Scale);
         FX->SetVariableFloat(TEXT("User.IC_Duration"), Effect.Duration);
         FX->Activate(true);
         const TWeakObjectPtr<UNiagaraComponent> WeakFX(FX);
-        if (Distance > 0.f && TravelSeconds > 0.f)
+        if (bTravelingEffect)
         {
             TWeakObjectPtr<UWorld> World(Mesh->GetWorld());
             const auto Handle = MakeShared<FTimerHandle>();
@@ -152,10 +188,18 @@ void UICAnimNotifySkillPresentation::Notify(USkeletalMeshComponent* Mesh, UAnimS
         FTimerHandle Lifetime;
         Mesh->GetWorld()->GetTimerManager().SetTimer(Lifetime, FTimerDelegate::CreateLambda([WeakFX]()
         {
-            if (auto* Component = WeakFX.Get()) Component->DestroyComponent();
+            if (auto* Component = WeakFX.Get())
+            {
+                if (Component->PoolingMethod == ENCPoolMethod::ManualRelease)
+                {
+                    Component->DeactivateImmediate();
+                    Component->ReleaseToPool();
+                }
+                else Component->DestroyComponent();
+            }
         }), FMath::Max(.05f, Effect.Duration), false);
     }
     if (bPreview || UICBGMSubsystem::CanPlayEffects(Mesh->GetWorld()))
-        if (auto* Sound = Beat.Sound.LoadSynchronous())
+        if (auto* Sound = bPreview ? Beat.Sound.LoadSynchronous() : Beat.Sound.Get())
             UGameplayStatics::PlaySoundAtLocation(Mesh, Sound, Position, Beat.Volume, Beat.Pitch);
 }

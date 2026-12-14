@@ -1,3 +1,6 @@
+// 전투 모션을 선택하고 실행하는 공통 동작을 한곳에 둡니다.
+// 몬스터마다 같은 절차를 반복 작성하지 않도록 관련 자산과 재생을 처리합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"

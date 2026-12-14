@@ -1,3 +1,6 @@
+// 플레이 시간과 게임 속 날짜·시각을 추적합니다.
+// 가속과 정지 조건을 적용해 NPC 일정, 제작 완료, 낮밤 연출에서 공통 시간을 사용하게 합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Debug/ICLog.h"

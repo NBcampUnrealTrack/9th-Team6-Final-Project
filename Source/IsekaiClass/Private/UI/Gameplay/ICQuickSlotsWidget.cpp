@@ -1,3 +1,6 @@
+// HUD의 단축 슬롯 여러 개를 만들고 입력 정보를 연결합니다.
+// 실제 가방 슬롯에 따라 각 칸의 아이콘과 사용 상태를 갱신합니다.
+
 #include "UI/Gameplay/ICQuickSlotsWidget.h"
 #include "UI/Gameplay/ICQuickSlotWidget.h"
 #include "Data/Definitions/ICDefinitionSubsystem.h"

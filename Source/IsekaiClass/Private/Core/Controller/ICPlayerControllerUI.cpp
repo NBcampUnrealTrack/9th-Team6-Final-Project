@@ -1,3 +1,6 @@
+// 플레이어가 게임 중 메뉴나 대화 화면을 여닫는 요청을 조정합니다.
+// 현재 화면과 플레이 입력 상태를 함께 갱신해 열린 화면이 필요한 입력을 받게 합니다.
+
 #include "Core/Controller/ICPlayerController.h"
 #include "UI/Life/ICStorageWidget.h"
 #include "UI/Framework/ICText.h"

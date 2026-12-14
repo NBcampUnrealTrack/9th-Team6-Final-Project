@@ -1,3 +1,6 @@
+// 낚싯대 장착, 캐스팅과 회수 중 상호작용을 검증합니다.
+// 플레이어 입력과 실제 수역을 연결해 낚시 시작·종료 및 예외 상황을 검사합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

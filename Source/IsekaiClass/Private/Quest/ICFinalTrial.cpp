@@ -1,3 +1,6 @@
+// 최종 시련의 맵 진입부터 보스·완료 상태까지 진행을 관리합니다.
+// 최종전이 어디까지 진행됐는지 기록해 다음 연출이나 보상과 연결합니다.
+
 #include "Quest/ICFinalTrial.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"
@@ -40,6 +43,8 @@ FVector UICFinalTrialSubsystem::GetArrivalLocation(const FVector& Otherwise) con
 {
     return IsArena() ? GetDefinition()->PlayerArrival.GetLocation() : Otherwise;
 }
+// 최종 시련 입장을 요청하면 현재 퀘스트와 월드 상태가 조건을 충족하는지 확인합니다.
+// 준비가 되면 이후의 입장 연출과 최종전 흐름으로 연결합니다.
 bool UICFinalTrialSubsystem::RequestEntry(AICPlayerController* PC)
 {
     if (!PC || Story || !CanEnter() || PC->IsDead()) return false;
@@ -88,6 +93,8 @@ void UICFinalTrialSubsystem::CloseStory()
     if (auto* PC = StoryController.Get()) { PC->SetMenu(TEXT("")); UGameplayStatics::SetGamePaused(PC, false); }
     StoryController.Reset();
 }
+// 확인 입력이 들어왔을 때 최종 시련의 다음 문장이나 다음 단계로 넘어갑니다.
+// 일반 엔딩을 읽는 흐름과 최종전 경고·결과 흐름의 진행 상태를 구분합니다.
 void UICFinalTrialSubsystem::Advance()
 {
     auto* PC = StoryController.Get();

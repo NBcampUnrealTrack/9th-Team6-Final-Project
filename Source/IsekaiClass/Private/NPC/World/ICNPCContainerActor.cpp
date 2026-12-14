@@ -1,3 +1,6 @@
+// NPC 집에서 사용하는 책장이나 보관함의 상호작용을 처리합니다.
+// 접근할 수 있는 조건을 판정하고 내용을 받거나 화면을 열 때 필요한 상태를 갱신합니다.
+
 #include "NPC/World/ICNPCContainerActor.h"
 #include "NPC/World/ICNPCStorageProductionSubsystem.h"
 

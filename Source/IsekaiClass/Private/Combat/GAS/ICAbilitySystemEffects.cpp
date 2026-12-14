@@ -1,4 +1,7 @@
-﻿#include "Combat/GAS/ICAbilitySystemComponent.h"
+﻿// 공격과 회복에 따라 캐릭터에 적용되는 전투 효과를 관리합니다.
+// 대상과 적용 수치를 확인한 뒤 체력이나 효과 상태에 반영하고, 효과가 끝나는 시점을 처리합니다.
+
+#include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "Enemy/Patterns/ICPatternEnemy.h"
 #include "Life/Production/ICAtlasAchievementLibrary.h"
 #include "NPC/Character/ICNPCBase.h"

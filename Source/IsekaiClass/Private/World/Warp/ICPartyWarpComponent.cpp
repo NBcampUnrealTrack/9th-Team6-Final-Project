@@ -1,3 +1,6 @@
+// 워프 요청을 받아 목적지 준비와 플레이어·동료 이동을 조정합니다.
+// 도착지 구역이 준비된 뒤 위치를 바꾸어, 로드가 덜 된 바닥에 캐릭터가 놓이는 문제를 피합니다.
+
 #include "World/Warp/ICPartyWarpComponent.h"
 
 #include "Components/CapsuleComponent.h"
@@ -81,14 +84,16 @@ void UICPartyWarpComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
         return;
     }
     const FVector Here = Player->GetActorLocation();
-    if (Player->GetVelocity().SizeSquared2D() < FMath::Square(80.f))
+    const double Speed = Player->GetVelocity().Size2D();
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Speed < 80.)
     {
-        if (BorderStreaming && FVector::DistSquared2D(Here, BorderStreaming->GetLocation()) > FMath::Square(12500.))
-            BorderStreaming.Reset();
+        // 짧게 멈추거나 방향을 돌릴 때 같은 셀을 내렸다 다시 읽지 않습니다.
+        if (Now >= BorderExpiresAt) BorderStreaming.Reset();
         return;
     }
     const FName Level(UGameplayStatics::GetCurrentLevelName(this, true));
-    const FVector Ahead = Here + Player->GetVelocity().GetSafeNormal2D() * 10000.;
+    const FVector Ahead = Here + Player->GetVelocity().GetSafeNormal2D() * FMath::Clamp(Speed * 16., 10000., 15000.);
     const FName Region = UICMapWidget::GetTerrainRegion(Level, FVector2D(Here));
     const FName NextRegion = UICMapWidget::GetTerrainRegion(Level, FVector2D(Ahead));
     if (NextRegion.IsNone() || Region == NextRegion)
@@ -96,11 +101,13 @@ void UICPartyWarpComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
         BorderStreaming.Reset();
         return;
     }
+    BorderExpiresAt = Now + 1.5;
     if (!BorderStreaming || FVector::DistSquared2D(Ahead, BorderStreaming->GetLocation()) > FMath::Square(3500.))
     {
         BorderStreaming.Reset();
+        // 경계 앞에서는 패키지만 준비하고, 일반 플레이어 소스가 접근하면 셀을 활성화합니다.
         BorderStreaming = MakeShared<FICDestinationStreaming>(GetWorld(), Ahead, false, TEXT("IC_RegionAhead"),
-            EStreamingSourcePriority::Low, 16000.f);
+            EStreamingSourcePriority::Low, 16000.f, EStreamingSourceTargetState::Loaded);
     }
 }
 
@@ -260,7 +267,7 @@ TSharedPtr<FICDestinationStreaming> UICPartyWarpComponent::PrepareDestination(FN
     if (!Player || !GetWorld()->IsPartitionedWorld() || !ResolveWarp(DestinationWarpID, Destination, Reason) ||
         !ResolveArrival(*Player, Destination, Arrival, false)) return nullptr;
     return MakeShared<FICDestinationStreaming>(GetWorld(), Arrival.GetLocation(), false, TEXT("IC_WarpArrival"),
-        EStreamingSourcePriority::Highest, 16000.f);
+        EStreamingSourcePriority::Highest, 16000.f, EStreamingSourceTargetState::Loaded);
 }
 
 bool UICPartyWarpComponent::WarpPartyPrepared(FName DestinationWarpID, int32 CostGold, FString& OutReason)

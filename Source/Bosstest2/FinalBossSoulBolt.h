@@ -1,3 +1,6 @@
+// 최종 보스가 사용하는 영혼탄 투사체의 이동과 충돌을 처리합니다.
+// 발사된 공격이 월드의 대상과 만나면 해당 전투 효과를 요청합니다.
+
 #pragma once
 #include "GameFramework/Actor.h"
 #include "FinalBossSoulBolt.generated.h"

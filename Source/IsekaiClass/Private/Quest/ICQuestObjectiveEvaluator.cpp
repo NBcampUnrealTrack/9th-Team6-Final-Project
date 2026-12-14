@@ -1,3 +1,6 @@
+// 현재 진행 상태가 퀘스트 목표의 조건을 충족했는지 평가합니다.
+// 수집·대화 등 목표별 기록을 정해진 요구량과 비교합니다.
+
 #include "ICQuestObjectiveEvaluator.h"
 
 #include "Combat/GAS/ICAbilitySystemComponent.h"

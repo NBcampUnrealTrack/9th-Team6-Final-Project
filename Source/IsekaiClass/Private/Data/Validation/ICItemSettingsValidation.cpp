@@ -1,3 +1,6 @@
+// 아이템과 게임 설정이 서로 맞고 필요한 정의를 가리키는지 검증합니다.
+// 존재하지 않는 참조나 사용할 수 없는 수치 설정을 조기에 발견하는 데 쓰입니다.
+
 #include "Data/Validation/ICDefinitionLibrary.h"
 #include "Debug/ICLog.h"
 #include "Data/Rows/Items/ICItemRows.h"

@@ -1,3 +1,6 @@
+// 보스 및 몬스터의 전투 움직임이 애니메이션에 반영되도록 합니다.
+// 이동 속도와 공격 상태 등 게임 값을 애니메이션 그래프에 넘깁니다.
+
 #include "CombatMotionAnimInstance.h"
 #include "GameFramework/Pawn.h"
 

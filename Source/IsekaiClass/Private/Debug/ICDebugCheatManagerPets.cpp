@@ -1,3 +1,6 @@
+// 펫과 사육 관련 개발용 콘솔 치트를 구현합니다.
+// 검증하려는 펫 또는 입력 대상이 올바른지 확인한 뒤 사육 데이터를 변경합니다.
+
 #include "Debug/ICDebugCheatManager.h"
 #include "Core/Controller/ICPlayerController.h"
 #include "Codex/ICCodexSubsystem.h"

@@ -1,5 +1,8 @@
+// 플레이 중 항상 보이는 핵심 HUD와 표시 갱신을 맡습니다.
+// 캐릭터 상태나 게임 사건을 HUD의 글자·수치·표식으로 연결합니다.
+
 #include "UI/Gameplay/ICGameplayWidget.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "UI/Gameplay/ICGameMenuWidget.h"
 #include "UI/Gameplay/ICCompanionGroupWidget.h"
 #include "UI/Gameplay/ICCharacterStatusWidget.h"
@@ -121,23 +124,9 @@ void UICGameplayWidget::NativeOnInitialized()
         if (MapSlot && WashSlot && MapSlot->GetZOrder() <= WashSlot->GetZOrder())
             MapSlot->SetZOrder(WashSlot->GetZOrder() + 1);
     }
+    // WBP_GameHUD에서 HUD_AimReticle을 선택하면 앵커, 위치, 크기를 편집할 수 있다.
+    // 조준 여부에 따른 표시만 C++에서 전환한다.
     AimReticle = GetWidgetFromName(TEXT("HUD_AimReticle"));
-    if (!AimReticle && WidgetTree)
-    {
-        if (auto* Canvas = Cast<UCanvasPanel>(WidgetTree->RootWidget))
-        {
-            auto* Class = LoadClass<UUserWidget>(nullptr,
-                TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_Crosshair.WBP_IC_Crosshair_C"));
-            if (Class)
-            {
-                AimReticle = WidgetTree->ConstructWidget<UUserWidget>(Class, TEXT("HUD_AimReticle"));
-                auto* ReticleSlot = Canvas->AddChildToCanvas(AimReticle);
-                ReticleSlot->SetAnchors(FAnchors(.5f));
-                ReticleSlot->SetAlignment(FVector2D(.5f, .5f));
-                ReticleSlot->SetSize(FVector2D(64.f, 64.f));
-            }
-        }
-    }
     if (AimReticle) AimReticle->SetVisibility(ESlateVisibility::Collapsed);
     if (auto* Menu = Cast<UICGameMenuWidget>(GetWidgetFromName(TEXT("GameMenu"))))
     {
@@ -168,25 +157,38 @@ void UICGameplayWidget::NativeOnInitialized()
 void UICGameplayWidget::NativeTick(const FGeometry& Geometry, float DeltaSeconds)
 {
     Super::NativeTick(Geometry, DeltaSeconds);
+    const auto* PC = GetICPlayerController();
+    const auto SetVisibilityIfChanged = [](UWidget& Widget, ESlateVisibility DesiredVisibility)
+    {
+        if (Widget.GetVisibility() != DesiredVisibility) Widget.SetVisibility(DesiredVisibility);
+    };
     if (auto* Host = GetWidgetFromName(TEXT("HUD_InteractionPrompts")))
     {
-        const auto* Player = GetICPlayerController();
-        Host->SetVisibility(Player && Player->CanHandleGameplayInput() && !Player->InteractionPrompts.IsEmpty()
+        SetVisibilityIfChanged(*Host, PC && PC->CanHandleGameplayInput() && !PC->InteractionPrompts.IsEmpty()
             ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     }
     PositionQuickSlotsBelowQuest(GetWidgetFromName(TEXT("HUD_QuestTracker")), GetWidgetFromName(TEXT("HUD_QuickSlots")));
     if (AimReticle)
     {
-        const auto* PC = GetICPlayerController();
         const bool bShowAim = PC && PC->bCreated && !PC->IsDead() && PC->Menu.IsEmpty() &&
             !PC->IsPaused() && PC->GetPawn() && PC->bInCombat;
-        AimReticle->SetVisibility(bShowAim ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+        SetVisibilityIfChanged(*AimReticle, bShowAim ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     }
     if(auto* Clock=Cast<UTextBlock>(GetWidgetFromName(TEXT("TXT_GameClock"))))
     {
-        const auto* PC=GetICPlayerController();
-        Clock->SetVisibility(PC&&PC->bCreated?ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
-        if(PC&&PC->GetTime())Clock->SetText(FormatGameClock(PC->GetTime()->GetClock().GameMinute));
+        SetVisibilityIfChanged(*Clock, PC && PC->bCreated ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+        if (PC && PC->GetTime())
+        {
+            const double GameMinute = PC->GetTime()->GetClock().GameMinute;
+            const int64 Minute = FMath::FloorToInt64(FMath::Max(0., FMath::IsFinite(GameMinute) ? GameMinute : 0.));
+            // 실제로 표시되는 분이 바뀔 때만 현지화 문구와 위젯을 갱신합니다.
+            if (DisplayedClock.Get() != Clock || DisplayedGameMinute != Minute)
+            {
+                DisplayedClock = Clock;
+                DisplayedGameMinute = Minute;
+                Clock->SetText(FormatGameClock(GameMinute));
+            }
+        }
     }
     if (const auto* Map = Cast<UICMapWidget>(GetWidgetFromName(TEXT("HUD_Minimap"))))
     {

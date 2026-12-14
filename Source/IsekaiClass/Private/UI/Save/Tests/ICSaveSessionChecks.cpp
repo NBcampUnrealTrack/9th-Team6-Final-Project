@@ -1,3 +1,6 @@
+// 저장, 타이틀 복귀, 이어하기 사이의 흐름이 동작하는지 검사합니다.
+// 저장한 상태와 실제로 다시 시작한 상태를 비교합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

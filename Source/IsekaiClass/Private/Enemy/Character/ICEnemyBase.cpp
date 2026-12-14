@@ -1,9 +1,12 @@
-﻿#include "Enemy/Character/ICEnemyBase.h"
+﻿// 몬스터가 공통으로 사용하는 공격·피격·상태 관리 코드입니다.
+// 공격 대상과 스폰 상태를 게임 월드 및 전투 컴포넌트와 맞추며, 사망과 정리도 처리합니다.
+
+#include "Enemy/Character/ICEnemyBase.h"
 #include "Enemy/ICMonsterPresentation.h"
 #include "Quest/ICFinalTrial.h"
 #include "Audio/ICBGMSubsystem.h"
 #include "Time/ICTimeSubsystem.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Inventory/Rewards/ICRewardService.h"
 #include "AI/ICAIController.h"
 #include "Combat/GAS/ICAbilitySystemComponent.h"
@@ -174,6 +177,30 @@ bool AICEnemyBase::InitializeEnemy(FName SpawnerID,const FICSpawnSlotDefinition&
     SetActorHiddenInGame(false);SetActorEnableCollision(true);
     return true;
 }
+void AICEnemyBase::UpdateIdleUpdateRate(double ClosestPlayerDistanceSquared)
+{
+    const auto* AI = Cast<AICAIController>(GetController());
+    const double CombatRange = FMath::Max3(Definition.GetNormalDetectionRangeCm(),
+        Definition.GetMaximumHitDistanceCm(), GetAttackRangeCm());
+    // Leave room to restore full updates before the player enters combat range.
+    const double WakeDistance = FMath::Max(3500.0, CombatRange + 1500.0);
+    const double UpdateDistance = WakeDistance + (bReducedIdleUpdate ? 0.0 : 1000.0);
+    SetReducedIdleUpdate(ClosestPlayerDistanceSquared > FMath::Square(UpdateDistance)
+        && bEnemyInitialized && Definition.Kind == EICMonsterKind::Normal
+        && AI && !AI->GetAttackTarget() && !AI->HasMonsterAggroMemory()
+        && AbilitySystem && AbilitySystem->IsAlive() && !AbilitySystem->HasRecentCombat()
+        && !AbilitySystem->GetActionID().IsValid() && !bReturning);
+}
+
+void AICEnemyBase::SetReducedIdleUpdate(bool bReduce)
+{
+    if (bReduce == bReducedIdleUpdate) return;
+    bReducedIdleUpdate = bReduce;
+    if (bReduce) FullUpdateTickInterval = GetActorTickInterval();
+    const float NewInterval = bReduce ? FMath::Max(FullUpdateTickInterval, 0.2f) : FullUpdateTickInterval;
+    PrimaryActorTick.UpdateTickIntervalAndCoolDown(NewInterval);
+}
+
 void AICEnemyBase::InitializeOverheadHealthBar()
 {
     const auto* Path = TEXT("/Game/IsekaiClass/UI/Widget/WBP_IC_MonsterHealthBar.WBP_IC_MonsterHealthBar_C");
@@ -191,9 +218,11 @@ void AICEnemyBase::InitializeOverheadHealthBar()
 }
 bool AICEnemyBase::FlushToWorldState_Implementation(UICWorldStateSubsystem* State)
 {
-    IC_TRACE_FUNCTION();if(!State||SpawnKey.IsNone()||!AbilitySystem)return true;auto Candidate=State->ExportState();auto& S=Candidate.SpawnSlots.FindOrAdd(SpawnKey);const auto C=AbilitySystem->Capture();
+    IC_TRACE_FUNCTION();if(!State||SpawnKey.IsNone()||!AbilitySystem)return true;const auto* Existing = State->GetStoredSpawnSlot(SpawnKey);
+    FICSpawnSlotState S = Existing ? *Existing : FICSpawnSlotState{};
+    const auto C=AbilitySystem->Capture();
     S.SpawnerID=SpawnerDefinitionID;S.SlotIndex=SlotDefinition.SpawnSlotIndex;S.MonsterID=Definition.ID;S.Position=C.Position;S.Rotation=C.Rotation;S.HP=C.HP;S.MP=C.MP;S.MaxHP=C.MaxHP;S.MaxMP=C.MaxMP;S.Combat=C.Combat;S.LastSimPlaySecond=C.LastSimPlaySecond;
-    return State->ApplyWorldProgress(Candidate);
+    return State->StoreSpawnSnapshot(SpawnKey, S);
 }
 bool AICEnemyBase::OutsideLeash() const
 {
@@ -220,6 +249,7 @@ bool AICEnemyBase::ShouldBeginReturnAfterGrace(const bool bOutsideReturnBoundary
 void AICEnemyBase::BeginReturn()
 {
     IC_TRACE_FUNCTION();if(bReturning||!AbilitySystem->IsAlive())return;bReturning=true;AbilitySystem->CancelAction();AbilitySystem->SetGuarding(false);
+    SetReducedIdleUpdate(false);
     HealthBarHitUntil=-1;if(HealthBar)HealthBar->SetVisibility(false);
     const auto C=AbilitySystem->Capture();for(const auto& E:C.Combat.Effects)AbilitySystem->RemoveStatus(E.InstanceID);
     AbilitySystem->SetLooseGameplayTagCount(ICTags::Returning,1);AbilitySystem->SetVitals(C.MaxHP,C.MaxMP,0);
@@ -228,6 +258,7 @@ void AICEnemyBase::BeginReturn()
 void AICEnemyBase::FinishReturn() { IC_TRACE_FUNCTION();if(WorldState()){auto Next=WorldState()->ExportState();if(auto* Slot=Next.SpawnSlots.Find(SpawnKey)){Slot->bAtlasEncounterTracked=false;Slot->EncounterCounters.Reset();WorldState()->ApplyWorldProgress(Next);}}bReturning=false;OutsideReturnBoundarySince=NoTargetReturnSince=-1.0;SetActorRotation(OriginTransform.Rotator());if(auto* AI=Cast<AICAIController>(GetController()))AI->SetControlRotation(OriginTransform.Rotator());AbilitySystem->SetLooseGameplayTagCount(ICTags::Returning,0);FlushToWorldState_Implementation(WorldState()); }
 void AICEnemyBase::HandleZeroHP()
 {
+    SetReducedIdleUpdate(false);
     if (!bDefeatCommitted && GetGameInstance())
     if (auto* Trial = GetGameInstance()->GetSubsystem<UICFinalTrialSubsystem>(); Trial && Trial->OnEnemyDefeated(this))
     {
@@ -293,7 +324,7 @@ void AICEnemyBase::PlayHitReaction()
     {UE_LOG(LogICCore,Verbose,TEXT("[Enemy.HitCue.Suppressed] Actor=%s"),*GetName());return;}
     UE_LOG(LogICCore,Verbose,TEXT("[Enemy.HitCue.Play] Actor=%s"),*GetName());
     const FVector Impact=GetMesh()->Bounds.Origin;
-    if(auto* VFX=Definition.HitVFX.LoadSynchronous())UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(),VFX,Impact);
+    if(auto* VFX=Definition.HitVFX.LoadSynchronous())UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(),VFX,Impact,FRotator::ZeroRotator,FVector::OneVector,true,true,ENCPoolMethod::AutoRelease);
     // 지역 보스는 잔타격에 움찔하거나 비명을 지르지 않고 패턴을 이어 간다.
     // HP 구간 이벤트(80% 그로기, 60% 광폭화 포효, 30% 그로기)에서만 크게 반응한다.
     if(Definition.Kind==EICMonsterKind::RegionalBoss)
@@ -353,7 +384,7 @@ void AICEnemyBase::PlayBossHPEvent()
         if(auto* Roar=ICSiblingAnimation(Definition.IdleAnimation,TEXT("ScreamAnim")))
             PresentAnimation(Roar,false,FMath::Max(.1f,float(Roar->GetPlayLength()/Seconds)));
         if(auto* Wave=LoadObject<UNiagaraSystem>(nullptr,TEXT("/Game/IsekaiClass/VFX/SampleVFX/Free/Free_Spells/VFX_Niagara/NS_Free_Spells_Shockwave.NS_Free_Spells_Shockwave")))
-            UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(),Wave,GetActorLocation()-FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),FRotator::ZeroRotator,FVector(8,8,3));
+            UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(),Wave,GetActorLocation()-FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),FRotator::ZeroRotator,FVector(8,8,3),true,true,ENCPoolMethod::AutoRelease);
         UE_LOG(LogICCore,Log,TEXT("[Boss.HPEvent] Actor=%s Event=Rage HP=%.0f%%"),*GetName(),Ratio*100.);
         return;
     }

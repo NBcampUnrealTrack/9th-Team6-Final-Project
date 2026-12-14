@@ -1,3 +1,6 @@
+// 화면 비율에 따라 UI가 어떻게 보이는지 확인할 캡처 도구입니다.
+// 정해진 크기나 화면에서 미리보기를 만들어 잘림과 배치를 비교할 수 있게 합니다.
+
 #include "Debug/ICCharacterSetupLibrary.h"
 #if WITH_EDITOR
 #include "Blueprint/UserWidget.h"

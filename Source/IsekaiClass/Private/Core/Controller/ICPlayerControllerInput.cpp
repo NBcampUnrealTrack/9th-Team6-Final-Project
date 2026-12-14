@@ -1,3 +1,6 @@
+// 키보드·마우스·패드 입력을 게임 동작으로 연결합니다.
+// 현재 장면에서 입력을 받을 수 있는지 확인한 뒤 이동, 상호작용, 행동 등의 담당 코드에 넘깁니다.
+
 #include "Core/Controller/ICPlayerController.h"
 #include "Codex/ICPetFence.h"
 #include "Life/Production/ICPlayerLifeComponent.h"
@@ -31,7 +34,7 @@
 #include "Components/TextRenderComponent.h"
 #include "EngineUtils.h"
 #include "Engine/GameInstance.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "AI/ICAIController.h"
 #include "Life/World/ICRanchAnimal.h"
 #include "Life/Crafting/ICCraftingStation.h"
@@ -197,41 +200,15 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
     if (!CanMoveAndLook()) ResetHeldInput();
     if (bDirty) { bDirty=false; UpdateScreens(); }
     if (IsAimingHouseBuild()) UpdateHouseCamera(DeltaSeconds);
-    const TArray<AActor*> Choices = CanHandleGameplayInput() ? GetInteractionChoices() : TArray<AActor*>();
-    if (!bInteractionPinned || !Choices.Contains(SelectedInteraction.Get()))
+    const bool bCanInteract = CanHandleGameplayInput();
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (bCanInteract != bInteractionPromptsEnabled || (bCanInteract && Now >= NextInteractionPromptUpdate))
     {
-        SelectedInteraction = Choices.IsEmpty() ? nullptr : Choices[0];
-        bInteractionPinned = false;
+        // Refresh the on-screen preview at 10 Hz. Actual input rechecks range and line of sight.
+        bInteractionPromptsEnabled = bCanInteract;
+        NextInteractionPromptUpdate = Now + 0.1;
+        RefreshInteractionPrompts(bCanInteract);
     }
-    UpdateInteractionGlow(SelectedInteraction.Get());
-    InteractionPrompts.Reset();
-    InteractionPromptKey = ICInputPresentation::CommandLabel(this, EICInputCommand::Interact);
-    InteractionPromptSwitchHint = Choices.Num() > 1 ? ICText::Get(TEXT("Prompt_Switch")) : FText::GetEmpty();
-    FString Hint;
-    for (AActor* Choice : Choices)
-    {
-        auto Prompt = ICInteractionPrompt::Describe(*Choice, *this);
-        if (Prompt.Label.IsEmpty()) continue;
-        Prompt.bSelected = Choice == SelectedInteraction.Get();
-        if (!Hint.IsEmpty()) Hint += TEXT("\n");
-        if (Prompt.bSelected && Choices.Num() > 1) Hint += TEXT("▶ ");
-        if (!Prompt.KeyOverride.IsEmpty())
-            Hint += FString::Printf(TEXT("[%s] "), *Prompt.KeyOverride.ToString());
-        else if (Prompt.bSelected && Prompt.bAllowsInput)
-            Hint += FString::Printf(TEXT("[%s] "), *InteractionPromptKey.ToString());
-        Hint += Prompt.Label.ToString();
-        InteractionPrompts.Add(MoveTemp(Prompt));
-    }
-    if (!InteractionPromptSwitchHint.IsEmpty()) Hint += TEXT("\n") + InteractionPromptSwitchHint.ToString();
-    if (const auto* P=Cast<AICPlayerCharacter>(GetPawn()); CanHandleGameplayInput() && P && P->LifeActions &&
-        P->LifeActions->IsFishingRodEquipped() && !P->LifeActions->IsWorking() && !IsUsingGamepad())
-    {
-        const FText Stow = ICText::Get(TEXT("FishingStowPrompt"));
-        if (!Hint.IsEmpty()) Hint += TEXT("\n");
-        Hint += TEXT("[H] ") + Stow.ToString();
-        InteractionPrompts.Add({Stow, false, false, INVTEXT("H"), true});
-    }
-    if (Hint!=InteractionHint) { InteractionHint=Hint; bDirty=true; }
     auto* C=Cast<AICPlayerCharacter>(GetPawn());
     auto* ASC=C?C->GetICAbilitySystem():nullptr;
     if (!ASC) return;
@@ -284,6 +261,8 @@ void AICPlayerController::PlayerTick(float DeltaSeconds)
                 FRotator Aim=Direction.Rotation();
                 Aim.Pitch=FMath::Clamp(FRotator::NormalizeAxis(Aim.Pitch),-65.f,65.f);
                 Aim.Roll=0;
+                // 현재 카메라 방향을 한 번에 바꾸지 않고 대상 방향까지 프레임마다 조금씩 돌립니다.
+                // 프레임 사이의 시간 차이를 사용하는 보간으로 시점 이동이 갑자기 튀는 느낌을 줄입니다.
                 SetControlRotation(FMath::RInterpTo(GetControlRotation(),Aim,DeltaSeconds,5.f));
             }
         }
@@ -502,6 +481,45 @@ void AICPlayerController::UpdateInteractionGlow(AActor* Target)
     }
 }
 
+void AICPlayerController::RefreshInteractionPrompts(bool bCanInteract)
+{
+    const TArray<AActor*> Choices = bCanInteract ? GetInteractionChoices() : TArray<AActor*>();
+    if (!bInteractionPinned || !Choices.Contains(SelectedInteraction.Get()))
+    {
+        SelectedInteraction = Choices.IsEmpty() ? nullptr : Choices[0];
+        bInteractionPinned = false;
+    }
+    UpdateInteractionGlow(SelectedInteraction.Get());
+    InteractionPrompts.Reset();
+    InteractionPromptKey = ICInputPresentation::CommandLabel(this, EICInputCommand::Interact);
+    InteractionPromptSwitchHint = Choices.Num() > 1 ? ICText::Get(TEXT("Prompt_Switch")) : FText::GetEmpty();
+    FString Hint;
+    for (AActor* Choice : Choices)
+    {
+        auto Prompt = ICInteractionPrompt::Describe(*Choice, *this);
+        if (Prompt.Label.IsEmpty()) continue;
+        Prompt.bSelected = Choice == SelectedInteraction.Get();
+        if (!Hint.IsEmpty()) Hint += TEXT("\n");
+        if (Prompt.bSelected && Choices.Num() > 1) Hint += TEXT("▶ ");
+        if (!Prompt.KeyOverride.IsEmpty())
+            Hint += FString::Printf(TEXT("[%s] "), *Prompt.KeyOverride.ToString());
+        else if (Prompt.bSelected && Prompt.bAllowsInput)
+            Hint += FString::Printf(TEXT("[%s] "), *InteractionPromptKey.ToString());
+        Hint += Prompt.Label.ToString();
+        InteractionPrompts.Add(MoveTemp(Prompt));
+    }
+    if (!InteractionPromptSwitchHint.IsEmpty()) Hint += TEXT("\n") + InteractionPromptSwitchHint.ToString();
+    if (const auto* P=Cast<AICPlayerCharacter>(GetPawn()); bCanInteract && P && P->LifeActions &&
+        P->LifeActions->IsFishingRodEquipped() && !P->LifeActions->IsWorking() && !IsUsingGamepad())
+    {
+        const FText Stow = ICText::Get(TEXT("FishingStowPrompt"));
+        if (!Hint.IsEmpty()) Hint += TEXT("\n");
+        Hint += TEXT("[H] ") + Stow.ToString();
+        InteractionPrompts.Add({Stow, false, false, INVTEXT("H"), true});
+    }
+    if (Hint!=InteractionHint) { InteractionHint=Hint; bDirty=true; }
+}
+
 AICInteractionActor* AICPlayerController::FindInteractionTarget(TArray<AActor*>* Candidates) const
 {
     IC_TRACE_FUNCTION();
@@ -526,32 +544,38 @@ AICInteractionActor* AICPlayerController::FindInteractionTarget(TArray<AActor*>*
         }
         return Point;
     };
-    auto Eligible=[&](AICInteractionActor* Object)
+    auto Eligible=[&](AICInteractionActor* Object, float& Score)
     {
         IC_TRACE_FUNCTION();
         if(!IsValid(Object)||Object->IsHidden()||!Object->GetActorEnableCollision())return false;
-        if(Object->GetInteractionText().IsEmpty())return false;
         if(const auto* Life=Cast<AICLifeActor>(Object);Life&&Life->LifeType==EICDefinitionType::FishingPoint)return false;
         const FVector Point=InteractionPoint(Object),Offset=Point-Origin;
+        const double DistanceSq=Offset.SizeSquared();
+        if(DistanceSq>FMath::Square(250.f))return false;
         const bool AtStation=Object->IsA<AICCraftingStation>()&&Offset.SizeSquared2D()<FMath::Square(25.f);
-        if(Offset.Size()>250.f||(!AtStation&&FVector::DotProduct(Forward,Offset.GetSafeNormal2D())<0.35f))return false;
+        const double Facing=FVector::DotProduct(Forward,Offset.GetSafeNormal2D());
+        // 먼 대상은 안내 문구 생성과 가림 검사를 건너뜁니다.
+        if((!AtStation&&Facing<0.35f)||Object->GetInteractionText().IsEmpty())return false;
         FHitResult Occlusion;
         GetWorld()->LineTraceSingleByChannel(Occlusion,PlayerPawn->GetPawnViewLocation(),Point,ECC_Visibility,Params);
+        Score=static_cast<float>(FMath::Sqrt(DistanceSq)-100.f*Facing);
         return !Occlusion.bBlockingHit||Occlusion.GetActor()==Object;
     };
     FHitResult Hit;
     const FVector Camera=PlayerPawn->Camera->GetComponentLocation();
     GetWorld()->LineTraceSingleByChannel(Hit,Camera,Camera+PlayerPawn->Camera->GetForwardVector()*1000.f,ECC_Visibility,Params);
     auto* Exact = Cast<AICInteractionActor>(Hit.GetActor());
-    if (!Eligible(Exact)) Exact = nullptr;
+    float ExactScore=0.f;
+    if (!Eligible(Exact,ExactScore)) Exact = nullptr;
     if (Exact && !Candidates) return Exact;
     AICInteractionActor* Best=nullptr;float BestScore=MAX_flt;
     for(TActorIterator<AICInteractionActor> It(GetWorld());It;++It)
     {
-        auto* Object=*It;if(!Eligible(Object))continue;
+        auto* Object=*It;
+        float Score=0.f;
+        if(Object==Exact)Score=ExactScore;
+        else if(!Eligible(Object,Score))continue;
         if (Candidates) Candidates->Add(Object);
-        const FVector Offset=InteractionPoint(Object)-Origin;
-        const float Score=Offset.Size()-100.f*FVector::DotProduct(Forward,Offset.GetSafeNormal2D());
         if(Score<BestScore){Best=Object;BestScore=Score;}
     }
     return Exact ? Exact : Best;
@@ -671,7 +695,10 @@ void AICPlayerController::Interact()
 {
     IC_TRACE_FUNCTION();
     const TArray<AActor*> Choices = GetInteractionChoices();
+    NextInteractionPromptUpdate = 0.0;
     AActor* Target = SelectedInteraction.Get();
+    // 화면에서 고른 대상이 최신 후보에 여전히 들어 있는지 확인합니다.
+    // 대상이 움직이거나 사라진 뒤 이전 선택으로 상호작용이 실행되는 것을 막습니다.
     if (!SelectedInteraction.IsExplicitlyNull() && !Choices.Contains(Target)) return;
     if (!Target && !Choices.IsEmpty()) Target = Choices[0];
     if (auto* Zone = Cast<AICLifeActor>(Target); Zone && Zone->LifeType == EICDefinitionType::FishingPoint)
@@ -735,6 +762,27 @@ AICRanchAnimal* AICPlayerController::FindRanchInteractionTarget(TArray<AActor*>*
     }
     return Best;
 }
+// 정렬 중 두 값씩 허용 오차로 비교하면 A=B, B=C인데 A와 C는 다른 순서가 될 수 있다.
+// 유한한 각도와 거리를 순서대로 비교하고, 완전히 같을 때만 같은 실행 내의 객체 ID를 쓴다.
+namespace ICLockOrder
+{
+    struct FKey
+    {
+        double Angle;
+        double DistanceSquared;
+        uint32 ActorID;
+
+        bool operator<(const FKey& Other) const
+        {
+            if (Angle != Other.Angle) return Angle < Other.Angle;
+            if (DistanceSquared != Other.DistanceSquared) return DistanceSquared < Other.DistanceSquared;
+            return ActorID < Other.ActorID;
+        }
+    };
+}
+
+// 카메라 앞에서 화면에 보이는 전투 대상을 골라 조준에 연결합니다.
+// 다음 대상 요청이면 현재 대상을 기준으로 후보를 바꿉니다.
 void AICPlayerController::SelectCombatTarget(bool Next)
 {
     auto* PlayerCharacter=Cast<AICPlayerCharacter>(GetPawn());
@@ -747,7 +795,7 @@ void AICPlayerController::SelectCombatTarget(bool Next)
     FICCombatSettingsRow Defaults;
     const auto* Settings=ASC->Definitions()?ASC->Definitions()->Find<FICCombatSettingsRow>(TEXT("CFG_COMBAT_001"),Result):nullptr;
     if(!Settings)Settings=&Defaults;
-    struct FCandidate { AICCharacterBase* Actor; double Angle; double Distance; };
+    struct FCandidate { AICCharacterBase* Actor; ICLockOrder::FKey Key; };
     TArray<FCandidate> Targets;
     for(TActorIterator<AICCharacterBase> It(GetWorld());It;++It)
     {
@@ -756,19 +804,17 @@ void AICPlayerController::SelectCombatTarget(bool Next)
         const double Distance=FVector::DistSquared(PlayerCharacter->GetActorLocation(),Target->GetActorLocation());
         if(!PlayerCharacter->IsHostileTo(Target)||!TargetASC||!TargetASC->IsAlive()||Distance>FMath::Square(FMath::Max(Settings->LockOnDistanceCm,ASC->GetNormalAttackRangeCm())))continue;
         const double Facing=FVector::DotProduct(CameraRotation.Vector(),(Target->GetActorLocation()-CameraLocation).GetSafeNormal());
-        if(Facing<=0)continue;
+        if(!FMath::IsFinite(Facing)||!FMath::IsFinite(Distance)||Facing<=0)continue;
         FHitResult Hit;
         FCollisionQueryParams Query;
         Query.AddIgnoredActor(PlayerCharacter);
         Query.AddIgnoredActor(Target);
         if(GetWorld()->LineTraceSingleByChannel(Hit,CameraLocation,Target->GetActorLocation(),ECC_Visibility,Query))continue;
-        Targets.Add({Target,1.-Facing,Distance});
+        Targets.Add({Target,{1.-Facing,Distance,Target->GetUniqueID()}});
     }
     Targets.Sort([](const FCandidate& A,const FCandidate& B)
     {
-        if(!FMath::IsNearlyEqual(A.Angle,B.Angle))return A.Angle<B.Angle;
-        if(!FMath::IsNearlyEqual(A.Distance,B.Distance))return A.Distance<B.Distance;
-        return A.Actor->GetUniqueID()<B.Actor->GetUniqueID();
+        return A.Key < B.Key;
     });
     const int32 Current=Targets.IndexOfByPredicate([&](const FCandidate& C){return C.Actor==CombatTarget.Get();});
     // A full Tab cycle includes an explicit unlocked step, even with one enemy.
@@ -894,3 +940,27 @@ void AICPlayerController::RequestFishing()
     {ShowLocalized(NSLOCTEXT("ICFishing","BlockedCast","낚시를 시작할 수 없습니다. 전투·행동 상태, 장애물과 낚시 구역을 확인하세요."));return;}
     OnFishingRequested.Broadcast();
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FICLockOrderCheck, "IC.Interview.LockOrder",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FICLockOrderCheck::RunTest(const FString&)
+{
+    using FKey = ICLockOrder::FKey;
+    // 두 이웃만 허용 오차 안에 드는 세 후보를 모든 순서로 넣는다.
+    const FKey Keys[] = {{.25,300.,1}, {.25+7.e-9,200.,2}, {.25+14.e-9,100.,3}};
+    for (int32 A=0; A<3; ++A)
+        for (int32 B=0; B<3; ++B)
+        {
+            if (A==B) continue;
+            TArray<FKey> Order = {Keys[A],Keys[B],Keys[3-A-B]};
+            Order.Sort();
+            for (int32 N=0; N<3; ++N) TestEqual(TEXT("Angle order"), Order[N].ActorID, uint32(N+1));
+        }
+    TestTrue(TEXT("Distance tie break"), FKey{.5,10.,8} < FKey{.5,20.,1});
+    TestTrue(TEXT("ID tie break"), FKey{.5,10.,1} < FKey{.5,10.,2});
+    TestFalse(TEXT("Irreflexive"), Keys[0] < Keys[0]);
+    return true;
+}
+#endif

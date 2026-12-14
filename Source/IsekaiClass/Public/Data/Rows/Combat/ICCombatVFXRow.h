@@ -1,3 +1,6 @@
+// 스킬에 연결할 시각 효과와 재생 설정을 한 줄에 저장합니다.
+// 효과의 Unreal 에셋과 위치 등 연출에 필요한 정보를 전투 코드가 읽습니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"

@@ -1,3 +1,6 @@
+// 플레이어 아이템을 표현하는 공통 자료형을 연결합니다.
+// 가방과 아이템 처리 코드가 사용하는 정의를 한곳에서 참조할 수 있게 합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Inventory/Types/ICInventoryTypes.h"

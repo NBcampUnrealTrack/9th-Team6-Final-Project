@@ -1,3 +1,6 @@
+// 사용자가 요청한 가방·장비 관련 플레이 동작을 실제 코드로 검증합니다.
+// 데이터 등록 여부뿐 아니라 플레이에서 기능이 이어지는지 확인하는 자동 테스트입니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

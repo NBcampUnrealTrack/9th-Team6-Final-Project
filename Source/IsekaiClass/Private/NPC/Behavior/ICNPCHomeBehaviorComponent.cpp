@@ -1,3 +1,6 @@
+// NPC의 귀가와 집 안에서 하는 행동을 관리합니다.
+// 시간대와 집의 설정을 읽어 사용할 위치나 오브젝트를 찾아갑니다.
+
 #include "NPC/Behavior/ICNPCHomeBehaviorComponent.h"
 
 #include "AI/ICAIController.h"
@@ -196,6 +199,15 @@ int32 UICNPCHomeBehaviorComponent::FindNextHomeObjectCandidates(UICLifeObjectUse
             if (Roll <= 0.f) { SelectedIndex = Index; break; }
         }
 
+#if WITH_DEV_AUTOMATION_TESTS
+        // 의자 경로 재현 전용. 기존 가중 무작위 선택에서 요리나 정원 활동을 고르면 검사 대상이 달라진다.
+        if (FParse::Param(FCommandLine::Get(),TEXT("ICLifeRouteQA")) &&
+            (User.GetUserID()==TEXT("NPC_R01_005") || User.GetUserID()==TEXT("NPC_R01_006")))
+        {
+            for (int32 Index : Remaining)
+                if (ObjectActivityPool[Index].ActivityTag==ICLifeTags::Sit) { SelectedIndex=Index; break; }
+        }
+#endif
         const FICNPCHomeObjectActivityConfig& Selected = ObjectActivityPool[SelectedIndex];
         if (const int32 Count = User.FindCandidatesForActivity(Selected.ActivityTag, CooldownObject); Count > 0)
         {

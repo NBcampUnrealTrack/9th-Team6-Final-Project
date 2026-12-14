@@ -1,3 +1,6 @@
+// 활이나 스킬이 발사한 투사체 한 개를 관리합니다.
+// 발사한 쪽과 맞은 대상을 추적해 충돌 때 공격 결과를 전달합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"

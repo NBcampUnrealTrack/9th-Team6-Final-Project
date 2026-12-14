@@ -1,3 +1,6 @@
+// 캐릭터 애니메이션과 무기 장착 모습을 에디터에서 확인하는 도구입니다.
+// 카메라와 테스트 캐릭터를 준비해 자세·손잡이·외형을 검토할 수 있게 합니다.
+
 #include "Debug/ICCharacterSetupLibrary.h"
 #if WITH_EDITOR
 #include "PreviewScene.h"

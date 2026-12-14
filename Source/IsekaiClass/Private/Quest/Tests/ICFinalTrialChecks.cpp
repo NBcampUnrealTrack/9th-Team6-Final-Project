@@ -1,3 +1,6 @@
+// 최종 시련의 승리 또는 실패 경로를 자동으로 검사합니다.
+// 실제 플레이 흐름에 필요한 상태를 준비하고 최종 결과와 후속 처리를 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"

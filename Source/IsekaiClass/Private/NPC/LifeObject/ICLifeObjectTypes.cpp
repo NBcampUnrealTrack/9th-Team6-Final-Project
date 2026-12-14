@@ -1,3 +1,6 @@
+// 침대·의자·상점처럼 생활 오브젝트의 공통 종류를 정의합니다.
+// 맵에 배치하는 시설과 NPC의 행동 코드가 같은 구분값을 사용하도록 합니다.
+
 #include "NPC/LifeObject/ICLifeObjectTypes.h"
 
 namespace ICLifeTags

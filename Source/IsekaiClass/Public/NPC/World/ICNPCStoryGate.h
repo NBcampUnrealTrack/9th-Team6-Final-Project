@@ -1,3 +1,6 @@
+// 스토리 진행에 따라 NPC의 등장이나 상호작용 조건을 결정합니다.
+// 현재 퀘스트 상태를 확인해 아직 열리지 않은 대화나 등장 경로를 구분합니다.
+
 #pragma once
 
 #include "Data/Rows/NPC/ICNPCRow.h"

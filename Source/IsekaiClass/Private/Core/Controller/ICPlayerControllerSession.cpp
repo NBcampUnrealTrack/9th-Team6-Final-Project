@@ -1,7 +1,10 @@
+// 저장 슬롯과 이어하기 등 플레이 세션 전환을 다룹니다.
+// 어떤 슬롯과 행동을 요청했는지 기억하고 작업 완료 후 화면과 입력 상태를 되돌립니다.
+
 #include "Core/Controller/ICPlayerController.h"
 #include "UI/Framework/ICText.h"
 #include "UI/Framework/ICInputPresentation.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Debug/ICLog.h"
 #include "Save/ICSaveSubsystem.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"

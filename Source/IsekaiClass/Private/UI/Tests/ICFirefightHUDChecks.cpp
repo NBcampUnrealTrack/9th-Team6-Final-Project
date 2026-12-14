@@ -1,3 +1,6 @@
+// 전투 HUD가 실제 전투 상태에 맞는 정보를 표시하는지 확인합니다.
+// 체력과 대상 상태 같은 입력을 바꿔 필요한 표시가 나오는지 검사합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

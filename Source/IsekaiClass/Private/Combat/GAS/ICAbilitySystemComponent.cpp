@@ -1,3 +1,6 @@
+// 캐릭터별 전투 기능을 묶는 중심 컴포넌트입니다.
+// 스탯·장비·스킬·실행 중인 행동을 다른 전투 코드가 조회하고 바꿀 수 있는 창구입니다.
+
 #include "Combat/GAS/ICAbilitySystemComponent.h"
 #include "UI/Framework/ICText.h"
 #include "Combat/GAS/Attributes/ICAttributeSets.h"
@@ -9,6 +12,9 @@
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "Time/ICTimeSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "Combat/VFX/ICCombatAssetCache.h"
+#include "World/State/ICWorldStateSubsystem.h"
+#include "Data/Rows/Character/ICCharacterRows.h"
 #include "Debug/ICLog.h"
 
 UICAbilitySystemComponent::UICAbilitySystemComponent()
@@ -49,6 +55,7 @@ bool UICAbilitySystemComponent::Restore(const FICCharacterState& State)
 {
     IC_TRACE_FUNCTION(); FString Reason; if (!CanRestore(State, Reason)) { UE_LOG(LogICWorldState, Warning, TEXT("[GAS.RestoreRejected] %s"), *Reason); return false; }
     const bool IdentityChanged = Runtime.CharacterId != State.CharacterId;
+    const bool bJoined = State.Mode==EICCharacterMode::Companion && Runtime.Mode!=State.Mode;
 
     if (IdentityChanged) CancelAction();
     for (const auto& Entry : CooldownEffectHandles) RemoveActiveGameplayEffect(Entry.Value);
@@ -61,6 +68,28 @@ bool UICAbilitySystemComponent::Restore(const FICCharacterState& State)
     SetLooseGameplayTagCount(ICTags::Downed, State.IsDowned() ? 1 : 0);
     SetLooseGameplayTagCount(ICTags::Dead,State.HP<=0&&State.Kind!=EICCharacterKind::Recruitable?1:0);LastTickAt = PlaySecond(); }
     UpdateShouldTick();
+    if ((IdentityChanged || bJoined) && (State.Kind==EICCharacterKind::Player || State.Mode==EICCharacterMode::Companion) && Definitions())
+    {
+        FICDefinitionResult Result;
+        FName Equipped = NAME_None;
+        if (State.Kind==EICCharacterKind::Player)
+        {
+            Equipped=GetCurrentWeaponSkill();
+            // 로딩 중 장비 복원이 늦으면 저장된 첫 스킬의 연출만 준비합니다. 장착과 해금 상태는 바꾸지 않습니다.
+            if (Equipped.IsNone() && GetWorld() && GetWorld()->GetGameInstance())
+                if (const auto* Saved = GetWorld()->GetGameInstance()->GetSubsystem<UICWorldStateSubsystem>())
+                    Equipped = Saved->GetStateView().FirstSkill;
+        }
+        else if (const auto* NPC = Definitions()->Find<FICNPCRow>(State.CharacterId, Result))
+        {
+            // 동료 AI가 실제로 요청하는 고유 스킬을 합류 때 미리 준비합니다.
+            if (const auto* Recruit = Definitions()->Find<FICRecruitCombatRow>(NPC->RecruitCombatID, Result))
+                Equipped=Recruit->UniqueSkillID;
+        }
+        if (!Equipped.IsNone())
+            if (const auto* Row = Definitions()->Find<FICSkillRow>(Equipped,Result))
+                UICCombatAssetCache::PrepareSkill(GetWorld(), *Row);
+    }
     OnStateChanged.Broadcast(); return true;
 }
 FICCharacterState UICAbilitySystemComponent::Capture() const

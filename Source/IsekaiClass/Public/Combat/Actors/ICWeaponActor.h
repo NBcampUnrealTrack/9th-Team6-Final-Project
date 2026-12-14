@@ -1,3 +1,6 @@
+// 손에 붙는 무기 모델과 그 무기에서 시작하는 공격 위치를 관리합니다.
+// 장착 데이터로 외형과 길이를 정하고, 활은 손잡이 중심·활시위·화살이 출발할 위치를 계산합니다.
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -49,7 +52,9 @@ public:
 private:
     void RefreshGeometry();
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BowStringMaterial;
+    FVector BowHandleCenter = FVector::ZeroVector;
     FVector BowStringRestCenter = FVector::ZeroVector;
     FVector BowStringOffset = FVector::ZeroVector;
+    bool bTrackBowGrip = false;
     int32 ReleasedBowMontage = INDEX_NONE;
 };

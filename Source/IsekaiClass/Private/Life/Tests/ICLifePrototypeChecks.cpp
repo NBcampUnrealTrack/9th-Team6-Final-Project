@@ -1,3 +1,6 @@
+// 기본 생활 콘텐츠의 시험 동작을 검증합니다.
+// 활동 요청부터 작업 완료 및 보상 반영까지 필요한 상태를 만들어 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"

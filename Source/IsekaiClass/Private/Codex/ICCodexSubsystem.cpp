@@ -1,3 +1,6 @@
+// 발견한 아이템·몬스터 등 도감에 쌓이는 기록을 관리합니다.
+// 플레이 중 달성이나 획득이 일어나면 저장 상태를 갱신하고 도감 화면에 보여줄 데이터를 제공합니다.
+
 #include "Codex/ICCodexSubsystem.h"
 #include "Codex/ICPetActivitySubsystem.h"
 #include "Data/Text/ICLocalization.h"

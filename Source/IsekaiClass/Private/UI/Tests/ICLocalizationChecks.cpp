@@ -1,3 +1,6 @@
+// UI가 한국어 원문과 번역을 올바르게 읽는지 확인합니다.
+// 언어를 바꿨을 때 화면 문구와 서식이 기대한 값으로 표시되는지 검사합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Engine/Font.h"

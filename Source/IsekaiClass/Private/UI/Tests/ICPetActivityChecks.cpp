@@ -1,3 +1,6 @@
+// 사육·펫 활동 화면과 실제 활동이 맞게 연결되는지 확인합니다.
+// 슬롯을 선택하거나 결과를 받는 동안 상태가 기대대로 갱신되는지 검사합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Codex/ICCodexSubsystem.h"

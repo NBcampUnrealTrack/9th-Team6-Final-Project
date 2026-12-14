@@ -1,3 +1,6 @@
+// 자동 테스트로 몬스터가 상황에 맞는 행동을 고르는지 검사합니다.
+// 테스트에 정해진 대상과 상태를 만들고 실제 제어 코드가 다음 행동을 어떻게 바꾸는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Editor.h"
@@ -31,6 +34,7 @@
 #include "World/Spawn/ICSpawnSubsystem.h"
 #include "World/State/ICWorldStateSubsystem.h"
 #include "NavigationSystem.h"
+#include "AI/Tests/ICMonsterNavFixture.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavMesh/RecastNavMesh.h"
@@ -162,12 +166,24 @@ public:
         Test->TestFalse(TEXT("Losing sight does not immediately return home"),Enemy->IsReturning());
         Enemy->SetActorLocation(Home+FVector(Definition.ReturnAcceptanceRadiusCm+100,0,0));
         auto* FinishInvestigation=NewObject<UBTTask_ICMonsterFinishInvestigation>();
+        // 피격 기억은 플레이 시계, 복귀 유예는 월드 시계를 따른다. 두 시계를 분리해서 진행한다.
+        auto WaitGrace = [&]()
+        {
+            for (int32 Tick=0; Tick < FMath::CeilToInt(Enemy->ReturnGracePeriodSeconds*10.f)+2; ++Tick)
+                Enemy->GetWorld()->Tick(LEVELTICK_TimeOnly, .1f);
+        };
+        Enemy->GetGameInstance()->GetSubsystem<UICTimeSubsystem>()->AdvanceClock(60.,false);
+        Test->TestTrue(TEXT("Investigation waits for return grace"), FinishInvestigation->ExecuteTask(*BT,nullptr)==EBTNodeResult::InProgress);
+        WaitGrace();
         Test->TestTrue(TEXT("Finishing investigation away from home starts return"),FinishInvestigation->ExecuteTask(*BT,nullptr)==EBTNodeResult::Succeeded&&Enemy->IsReturning()&&BB->GetValueAsBool(TEXT("IsReturning")));
         auto* FinishReturn=NewObject<UBTTask_ICMonsterFinishReturn>();
         Test->TestTrue(TEXT("Return cannot finish before reaching home"),FinishReturn->ExecuteTask(*BT,nullptr)==EBTNodeResult::Failed);
         Enemy->SetActorLocation(Home);Test->TestTrue(TEXT("Arriving home finishes return"),FinishReturn->ExecuteTask(*BT,nullptr)==EBTNodeResult::Succeeded&&!Enemy->IsReturning());
 
         Enemy->SetActorLocation(Home+FVector(Definition.ChaseLimitCm+100,0,0));Player->SetActorLocation(Enemy->GetActorLocation()+FVector(50,0,0));Update();
+        Test->TestFalse(TEXT("Crossing boundary starts the grace period"),Enemy->IsReturning());
+        WaitGrace();
+        Update();
         Test->TestTrue(TEXT("Leaving the leash gives return priority over nearby attacks"),Enemy->IsReturning()&&BB->GetValueAsBool(TEXT("IsReturning")));
         Test->TestNull(TEXT("Returning monster clears its attack target"),BB->GetValueAsObject(TEXT("TargetActor")));
         Test->TestFalse(TEXT("Returning monster does not attack or investigate"),BB->GetValueAsBool(TEXT("IsInAttackRange"))||BB->GetValueAsBool(TEXT("IsInvestigating")));
@@ -301,6 +317,8 @@ bool FICMonsterPursuitVisibilityCheck::RunTest(const FString&)
     PlayerState.Kind = EICCharacterKind::Player;
     Initial.Characters.Add(PlayerState.CharacterId, PlayerState);
     if (!TestTrue(TEXT("Player world state initializes"), State->RestoreState(Initial))) return false;
+    // 실제 필드 몬스터는 도달 가능한 대상만 추적하므로 빈 테스트 월드에도 바닥과 경로가 필요하다.
+    if (!ICBuildMonsterTestFloor(World,*this)) return false;
     auto* Player = World->SpawnActor<AICPlayerCharacter>(FVector(350,0,100), FRotator::ZeroRotator);
     Player->EnableCombat(true, true);
     if (!TestTrue(TEXT("Player combat state initializes"), Player->InitializeState(PlayerState.CharacterId))) return false;

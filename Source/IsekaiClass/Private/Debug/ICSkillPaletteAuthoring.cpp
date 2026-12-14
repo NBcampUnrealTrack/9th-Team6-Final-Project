@@ -1,3 +1,6 @@
+// 스킬 선택 화면이나 분류에서 사용할 설정을 제작하는 보조 도구입니다.
+// 스킬 데이터와 함께 화면에 들어갈 표현의 기반을 에디터에서 준비합니다.
+
 #include "Debug/ICCombatVFXSetupLibrary.h"
 
 #if WITH_EDITOR

@@ -1,3 +1,6 @@
+// 지역 지도 텍스처를 지도 위젯에 표시하는 부분입니다.
+// 텍스처와 화면 배치 정보를 맞춰 확대나 이동 때 올바르게 보이도록 합니다.
+
 #include "UI/Map/ICMapTextureImage.h"
 #include "UI/Map/ICMapWidget.h"
 #include "ICMinimapPaint.h"

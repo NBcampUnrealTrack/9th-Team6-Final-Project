@@ -1,3 +1,6 @@
+// 저장·불러오기 슬롯 목록과 선택을 관리하는 화면입니다.
+// 세이브 메타데이터와 미리보기를 보여 주고 확정한 슬롯을 저장 시스템에 전달합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"

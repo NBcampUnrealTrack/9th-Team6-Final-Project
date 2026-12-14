@@ -1,4 +1,7 @@
-#include "Settings/ICDisplaySettings.h"
+// 해상도와 렌더링 등 화면 관련 옵션의 값을 다룹니다.
+// 게임 옵션에서 적용하는 값과 엔진 화면 설정의 관계를 정리합니다.
+
+#include "World/Warp/Settings/ICDisplaySettings.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Widgets/SWindow.h"

@@ -1,3 +1,6 @@
+// 기존 맵을 새 월드 파티션 맵으로 전환하는 에디터용 명령입니다.
+// 검색·보고 단계와 실제 에셋 저장 단계를 구분하며 원본 및 변환 대상 맵 경로가 중요합니다.
+
 #include "ICWorldPartitionConvertCommandlet.h"
 #include "Engine/Level.h"
 #include "Engine/LevelStreaming.h"
@@ -114,7 +117,8 @@ void UICWorldPartitionConvertCommandlet::PerformAdditionalActorChanges(AActor* A
     {
         Nav->bIsWorldPartitioned = true;
         Nav->bFixedTilePoolSize = true;
-        Nav->TilePoolSize = 32768;
+        // 워프 중 출발지와 목적지의 지형 타일이 잠시 함께 상주합니다.
+        Nav->TilePoolSize = 131072;
         if (auto* Mode = FindFProperty<FEnumProperty>(Nav->GetClass(), TEXT("RuntimeGeneration")))
             Mode->GetUnderlyingProperty()->SetIntPropertyValue(Mode->ContainerPtrToValuePtr<void>(Nav), static_cast<uint64>(ERuntimeGenerationType::Dynamic));
     }

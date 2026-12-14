@@ -1,3 +1,6 @@
+// 플레이어가 보는 전체 지도와 지역 사이의 표시·입력을 연결합니다.
+// 현재 선택한 지역과 목표·워프 표식을 지도 화면에 반영합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"

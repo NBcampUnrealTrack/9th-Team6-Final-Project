@@ -1,3 +1,6 @@
+// NPC와 대화할 때 선택하는 항목 하나를 구성합니다.
+// 항목의 글자, 모양, 활성 상태와 눌렀을 때의 요청을 연결합니다.
+
 #include "UI/Dialogue/ICDialogueEntryWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
@@ -34,6 +37,26 @@ const FDialogueRibbonStyle* FindServiceRibbon(FName Entry)
 }
 
 FText UICDialogueEntryWidget::GetEntryText() const {return EntryLabel?EntryLabel->GetText():FText::GetEmpty();}
+bool UICDialogueEntryWidget::IsServiceEntry(FName EntryID) { return FindServiceRibbon(EntryID) != nullptr; }
+
+#if WITH_EDITOR
+bool UICDialogueEntryWidget::BuildServiceLayout(UWidgetTree& Tree)
+{
+    auto* Button = Cast<UButton>(Tree.FindWidget(TEXT("EntryButton")));
+    auto* Label = Cast<UTextBlock>(Tree.FindWidget(TEXT("EntryLabel")));
+    if (!Button || !Label || Button->GetContent() != Label) return false;
+
+    auto* LabelScale = Tree.ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("EntryLabelScale"));
+    LabelScale->SetStretch(EStretch::ScaleToFitX);
+    LabelScale->SetStretchDirection(EStretchDirection::DownOnly);
+    auto* ContentSlot = CastChecked<UButtonSlot>(Button->SetContent(LabelScale));
+    ContentSlot->SetHorizontalAlignment(HAlign_Fill);
+    ContentSlot->SetVerticalAlignment(VAlign_Center);
+    LabelScale->SetContent(Label);
+    return true;
+}
+#endif
+
 bool UICDialogueEntryWidget::CanSelectEntry() const {return EntryButton&&EntryButton->GetIsEnabled()&&IsVisible();}
 bool UICDialogueEntryWidget::HasEntryFocus() const {return EntryButton&&EntryButton->HasKeyboardFocus();}
 void UICDialogueEntryWidget::FocusEntry() {if(CanSelectEntry())EntryButton->SetKeyboardFocus();}
@@ -123,16 +146,8 @@ void UICDialogueEntryWidget::SetEntry(FName InEntryID, const FText& InLabel, boo
                 EntryLabel->SetFont(Font);
                 const float Left = Service ? 126.f : 100.f;
                 Style.SetNormalPadding(FMargin(Left, 11, 60, 0)).SetPressedPadding(FMargin(Left, 13, 60, 0));
-                if (Service && EntryButton->GetContent() == EntryLabel)
-                {
-                    auto* LabelScale = WidgetTree->ConstructWidget<UScaleBox>();
-                    LabelScale->SetStretch(EStretch::ScaleToFitX);
-                    LabelScale->SetStretchDirection(EStretchDirection::DownOnly);
-                    auto* ContentSlot = CastChecked<UButtonSlot>(EntryButton->SetContent(LabelScale));
-                    ContentSlot->SetHorizontalAlignment(HAlign_Fill);
-                    ContentSlot->SetVerticalAlignment(VAlign_Center);
-                    LabelScale->SetContent(EntryLabel);
-                }
+                // 서비스 버튼의 긴 번역은 WBP_IC_DialogueEntryService의 EntryLabelScale에서 줄인다.
+                // 일반 대화와 퀘스트는 WBP_IC_DialogueEntry의 기존 레이아웃을 공유한다.
             }
             else
             {

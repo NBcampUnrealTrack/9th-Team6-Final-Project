@@ -1,6 +1,9 @@
+// 여러 화면에서 쓰는 공통 버튼의 동작과 표시 상태를 연결합니다.
+// 마우스와 패드로 포커스·확정을 할 때 같은 버튼 처리가 적용되도록 합니다.
+
 #include "UI/Framework/ICActionButtonWidget.h"
 #include "UI/Framework/ICUITheme.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Components/TextBlock.h"
 
 void UICActionButtonWidget::NativeOnInitialized()

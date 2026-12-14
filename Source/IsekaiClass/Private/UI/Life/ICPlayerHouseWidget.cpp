@@ -1,3 +1,6 @@
+// 집 건축과 가구 배치 화면에서 품목 선택 및 배치 조작을 관리합니다.
+// 플레이어가 고른 부품·위치를 실제 집 건축 시스템에 요청하고 미리보기를 표시합니다.
+
 #include "UI/Life/ICPlayerHouseWidget.h"
 #include "UI/Framework/ICText.h"
 
@@ -39,7 +42,7 @@
 #include "Life/World/ICHouseStyleRow.h"
 #include "Life/Production/ICConstructionCapacity.h"
 #include "UI/Framework/ICFrontendLayout.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "UObject/UnrealType.h"
 #include "World/State/ICWorldStateSubsystem.h"
 
@@ -1120,7 +1123,6 @@ void UICPlayerHouseWidget::RefreshCatalog()
         {
             Button->Caption->SetText(FText::GetEmpty());
             Button->Quantity->SetText(FText::GetEmpty());
-            Button->SetToolTipText(FText::GetEmpty());
             if (bPastelDraft) SetPastelSelected(*Button, false, FLinearColor(FColor::FromHex(TEXT("FAF6F2"))), 9.f);
             continue;
         }
@@ -1133,11 +1135,9 @@ void UICPlayerHouseWidget::RefreshCatalog()
         const int32 Stock = Layout ? Layout->ConstructionStock.FindRef(Piece.GetStockID()) : 0;
         Button->Caption->SetText(Entry.Label);
         Button->Quantity->SetText(bPastelDraft ? FText::AsNumber(Stock) : FText::Format(BuildHint(TEXT("HouseStockCount")), Stock));
-        Button->SetToolTipText(Entry.Label);
         if(Layout && Entry.Kind==EICHousePiece::FarmPlot)
         {
             if (!bPastelDraft) Button->Quantity->SetText(FText::Format(BuildHint(TEXT("HouseFarmCount")),Stock,Layout->OwnedFarmCount(),FICHouseBuildState::MaxFarmPlots));
-            Button->SetToolTipText(ICText::Get(TEXT("AtlasFarmBuildHelp")));
         }
         if (bPastelDraft) SetPastelSelected(*Button, Index == Selected, FLinearColor(FColor::FromHex(TEXT("FAF6F2"))), 9.f);
         else Button->SetBackgroundColor(Index == Selected ? FLinearColor(.64f,.83f,.55f) : FLinearColor::White);
@@ -1215,6 +1215,17 @@ void UICPlayerHouseWidget::RenderCatalogIcon()
                 Detail->SetColorAndOpacity(FLinearColor::White);
             }
     };
+    const FName IconKey = Entry.Variant.IsNone()
+        ? FName(StaticEnum<EICHousePiece>()->GetNameStringByValue(int64(Entry.Kind)))
+        : Entry.Variant;
+    if (const auto* Icon = CatalogIcons.Find(IconKey))
+    {
+        if (auto* Texture = Icon->LoadSynchronous())
+        {
+            ShowIcon(Texture);
+            return;
+        }
+    }
     for (const auto& Display : GardenStationDisplays)
         if (Entry.Variant.ToString().StartsWith(Display.VariantPrefix))
         {

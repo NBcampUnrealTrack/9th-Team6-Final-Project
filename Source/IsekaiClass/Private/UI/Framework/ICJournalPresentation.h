@@ -1,3 +1,6 @@
+// 저널이나 퀘스트 기록에서 사용할 UI 표현을 정리합니다.
+// 현재 목표와 상태를 읽기 쉬운 목록·문구로 바꾸는 공통 기능을 제공합니다.
+
 #pragma once
 
 #include "Brushes/SlateRoundedBoxBrush.h"

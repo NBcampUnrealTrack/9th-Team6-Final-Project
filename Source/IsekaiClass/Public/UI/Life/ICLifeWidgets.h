@@ -1,3 +1,6 @@
+// 제작과 생활 기능에 쓰는 여러 위젯·버튼의 화면 동작을 구현합니다.
+// 생활 시스템의 상태를 화면에 반영하고 사용자의 선택을 실제 요청으로 연결합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
@@ -94,6 +97,7 @@ class ISEKAICLASS_API UICShopWidget : public UUserWidget
 public:
     static bool Open(AICPlayerController* Player,FName ServiceID);
     static bool BuildLayout(UWidgetTree* Tree);
+    static bool BuildItemRowLayout(UWidgetTree& Tree);
     UFUNCTION(BlueprintCallable) void SelectTab(bool Sell);
     UFUNCTION(BlueprintCallable) void ItemPicked(int32 Index);
     UFUNCTION(BlueprintCallable) bool SubmitCart();
@@ -104,6 +108,9 @@ protected:
     virtual void NativeOnInitialized() override;
     virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event) override;
 private:
+    // WBP_IC_Shop의 Class Defaults. 행 내부는 WBP_IC_ShopItemRow의 Designer에서 수정한다.
+    UPROPERTY(EditDefaultsOnly, Category="IC|Shop|Layout")
+    FMargin EntryPadding = FMargin(0, 0, 5, 5);
     FName Service;
     TArray<FName> Items;
     TMap<FName,int32> Prices;

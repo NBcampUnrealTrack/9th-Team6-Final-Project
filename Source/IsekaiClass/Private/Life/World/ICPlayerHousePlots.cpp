@@ -1,3 +1,6 @@
+// 플레이어 집에 놓인 텃밭과 관련 배치 상태를 관리합니다.
+// 집의 설치 위치와 농사에 쓰는 작물 구역이 맞게 이어지도록 합니다.
+
 #include "Life/World/ICPlayerHouse.h"
 
 #include "Components/InstancedStaticMeshComponent.h"

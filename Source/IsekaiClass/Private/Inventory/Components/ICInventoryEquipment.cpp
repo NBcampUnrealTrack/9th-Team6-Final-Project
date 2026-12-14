@@ -1,3 +1,6 @@
+// 아이템을 장착하고 해제하거나 무기 슬롯을 전환합니다.
+// 착용 조건과 가방 공간을 확인해 아이템이 중복되거나 사라지지 않도록 관리합니다.
+
 #include "Inventory/Components/ICInventoryComponent.h"
 #include "UI/Framework/ICText.h"
 #include "Debug/ICLog.h"

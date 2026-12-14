@@ -1,3 +1,6 @@
+// 현재 로드된 지역의 몬스터 출현, 재생과 제거를 관리합니다.
+// 지역과 스폰 슬롯의 상태를 비교해 필요한 오브젝트만 만들거나 정리합니다.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"

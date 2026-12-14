@@ -1,3 +1,6 @@
+// 타이틀과 새 게임·이어하기 같은 시작 화면 흐름을 자동으로 검사합니다.
+// 사용자 입력이 맞는 메뉴와 다음 상태를 여는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Core/Flow/ICGameFlowSubsystem.h"
@@ -89,7 +92,7 @@ bool FICCreationRewardCheck::RunTest(const FString& Parameters)
 #include "Core/Flow/ICLoadingScreenSubsystem.h"
 #include "Audio/ICBGMSubsystem.h"
 #include "MoviePlayer.h"
-#include "Settings/ICGameUserSettings.h"
+#include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Player/Character/ICPlayerCharacter.h"
 #include "Player/Character/ICPlayerAppearance.h"
 #include "GameFramework/CharacterMovementComponent.h"

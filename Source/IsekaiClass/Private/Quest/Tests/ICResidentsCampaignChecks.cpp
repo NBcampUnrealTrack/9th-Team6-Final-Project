@@ -1,3 +1,6 @@
+// 주민이 연결된 캠페인 퀘스트와 스토리의 진행을 검증합니다.
+// 대화와 목표가 정해진 순서로 열리고 잘못 이어지지 않는지 확인합니다.
+
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
