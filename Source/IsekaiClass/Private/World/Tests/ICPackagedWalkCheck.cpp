@@ -1,7 +1,8 @@
 // 개발용 패키지에서만 실행하는 보행 비교 테스트입니다. 일반 실행, 에디터, 배포 빌드는 건드리지 않습니다.
 #if !WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 #include "Misc/AutomationTest.h"
-#include "Core/ICRuntimePackages.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/PackageName.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/Engine.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -483,15 +484,18 @@ public:
             UE_LOG(LogTemp, Display, TEXT("IC R01 walk capture end: %s, distance %.1fm, largest step %.1fcm, route points %d/%d"),
                 *Position.ToString(), WalkDistance / 100., WalkLargestStep, WalkWaypoint, WalkWaypoints.Num());
             // CSV 수집 종료 후에만 검사해서 동기 로딩이 보행 시간에 섞이지 않게 합니다.
-            for (const TCHAR* Path : ICContent::RuntimePackages)
+            TArray<FString> RuntimeAssets;
+            GConfig->GetArray(TEXT("IC.RuntimeAssets"), TEXT("Package"), RuntimeAssets, GGameIni);
+            Test->TestFalse(TEXT("Runtime asset list is empty"), RuntimeAssets.IsEmpty());
+            for (const FString& Path : RuntimeAssets)
             {
-                UPackage* Package = LoadPackage(nullptr, Path, LOAD_None);
+                UPackage* Package = LoadPackage(nullptr, *Path, LOAD_None);
                 // 쿠킹된 블루프린트에는 편집용 객체 대신 실행 클래스(_C)가 남습니다.
                 const FString ShortName = FPackageName::GetShortName(Path);
                 const bool bLoaded = Package && (ShortName.StartsWith(TEXT("BP_"))
                     ? FindObject<UClass>(Package, *(ShortName + TEXT("_C"))) != nullptr
                     : FindObject<UObject>(Package, *ShortName) != nullptr);
-                UE_LOG(LogTemp, Display, TEXT("RuntimeAsset %s loaded=%d"), Path, bLoaded);
+                UE_LOG(LogTemp, Display, TEXT("RuntimeAsset %s loaded=%d"), *Path, bLoaded);
                 Test->TestTrue(Path, bLoaded);
             }
             if (auto* CVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.InstanceCulling.OcclusionCull")))

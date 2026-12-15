@@ -59,6 +59,7 @@ public:
     UFUNCTION(BlueprintPure,Category="IC|Party") AICCharacterBase* GetAttackTarget() const{return Target.Get();}
     UFUNCTION(BlueprintPure,Category="IC|Party") AICCharacterBase* GetQueuedAttackTarget() const{return OrderedTarget.Get();}
     void SetMonsterBehaviorTarget(AICCharacterBase* NewTarget);
+    void ClearMonsterAggro();
     void NotifyMonsterAttacked(AICCharacterBase* Attacker, bool bWithinDamageRange);
     /** FindMonsterTarget 위에 피격 기억·수색·경로 확인을 더한 몬스터 대상 선택. */
     AICCharacterBase* SelectMonsterAggroTarget(AICCharacterBase* PreviousTarget, bool& bCanSeeTarget, bool bPlayersOnly = false);

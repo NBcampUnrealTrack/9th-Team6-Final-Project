@@ -232,6 +232,12 @@ bool AICEnemyBase::IsOutsideLeash(const FVector& WorldLocation) const
 {
     IC_TRACE_FUNCTION();const auto Local=OriginTransform.InverseTransformPosition(WorldLocation);return SlotDefinition.LeashShape==EICLeashShape::Radius?Local.SizeSquared()>FMath::Square(SlotDefinition.LeashRadiusCm):!SlotDefinition.OriginRelativeLeashBoundsCm.IsInsideOrOn(Local);
 }
+bool AICEnemyBase::IsOutsidePursuitArea(const FVector& Location) const
+{
+    return IsOutsideAILeash(Location)
+        || FVector::DistSquared(Location, GetOrigin()) > FMath::Square(FMath::Max(50., GetAIChaseLimitCm()));
+}
+
 bool AICEnemyBase::ShouldBeginReturnAfterGrace(const bool bOutsideReturnBoundary, const bool bNoTargetReturn)
 {
     // Keep boundary time separate from the no-target return timer; each condition can reset independently.
@@ -249,6 +255,7 @@ bool AICEnemyBase::ShouldBeginReturnAfterGrace(const bool bOutsideReturnBoundary
 void AICEnemyBase::BeginReturn()
 {
     IC_TRACE_FUNCTION();if(bReturning||!AbilitySystem->IsAlive())return;bReturning=true;AbilitySystem->CancelAction();AbilitySystem->SetGuarding(false);
+    if (auto* AI = Cast<AICAIController>(GetController())) AI->ClearMonsterAggro();
     SetReducedIdleUpdate(false);
     HealthBarHitUntil=-1;if(HealthBar)HealthBar->SetVisibility(false);
     const auto C=AbilitySystem->Capture();for(const auto& E:C.Combat.Effects)AbilitySystem->RemoveStatus(E.InstanceID);

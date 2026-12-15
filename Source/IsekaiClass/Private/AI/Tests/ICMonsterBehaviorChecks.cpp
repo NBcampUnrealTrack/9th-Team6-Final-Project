@@ -158,10 +158,6 @@ public:
         Test->TestNull(TEXT("Sustained occlusion ends tracking the hidden actor"), BB->GetValueAsObject(TEXT("TargetActor")));
         Test->TestTrue(TEXT("After giving up, the monster investigates where it last saw the player"), BB->GetValueAsBool(TEXT("IsInvestigating")));
         Wall->Destroy();
-        Update();
-
-        Player->SetActorLocation(Home+FVector(10000,0,0));Update();
-        Test->TestTrue(TEXT("Losing sight selects investigation"),BB->GetValueAsBool(TEXT("IsInvestigating")));
         Test->TestNull(TEXT("Investigation clears the visible target"),BB->GetValueAsObject(TEXT("TargetActor")));
         Test->TestFalse(TEXT("Losing sight does not immediately return home"),Enemy->IsReturning());
         Enemy->SetActorLocation(Home+FVector(Definition.ReturnAcceptanceRadiusCm+100,0,0));
@@ -180,7 +176,33 @@ public:
         Test->TestTrue(TEXT("Return cannot finish before reaching home"),FinishReturn->ExecuteTask(*BT,nullptr)==EBTNodeResult::Failed);
         Enemy->SetActorLocation(Home);Test->TestTrue(TEXT("Arriving home finishes return"),FinishReturn->ExecuteTask(*BT,nullptr)==EBTNodeResult::Succeeded&&!Enemy->IsReturning());
 
-        Enemy->SetActorLocation(Home+FVector(Definition.ChaseLimitCm+100,0,0));Player->SetActorLocation(Enemy->GetActorLocation()+FVector(50,0,0));Update();
+        Player->SetActorLocation(Home+FVector(100,0,0));
+        AI->NotifyMonsterAttacked(Player,true);
+        Update();
+        Test->TestTrue(TEXT("An attacker inside the leash is tracked"),BB->GetValueAsObject(TEXT("TargetActor"))==Player);
+        double Inside=0, Outside=Enemy->GetAIChaseLimitCm()+100;
+        for (int32 Step=0;Step<20;++Step)
+        {
+            const double Mid=(Inside+Outside)*.5;
+            if (Enemy->IsOutsidePursuitArea(Home+FVector(Mid,0,0))) Outside=Mid;
+            else Inside=Mid;
+        }
+        Enemy->SetActorLocation(Home+FVector(Inside-50,0,0));
+        Player->SetActorLocation(Home+FVector(Outside+50,0,0));
+        FICAttackCapture Hit;
+        Hit.Magnitude=10;
+        Test->TestFalse(TEXT("Outside hits cannot damage before the next AI tick"),ASC->ApplyDamage(Hit,Player->GetICAbilitySystem(),false,false,false,false));
+        Update();
+        Test->TestTrue(TEXT("Target crossing the edge starts return immediately"),Enemy->IsReturning()&&BB->GetValueAsBool(TEXT("IsReturning")));
+        Test->TestFalse(TEXT("Return clears pursuit and investigation"),AI->HasMonsterAggroMemory()||BB->GetValueAsBool(TEXT("IsInvestigating"))||BB->IsVectorValueSet(TEXT("LastKnownTargetLocation")));
+        Player->SetActorLocation(Enemy->GetActorLocation()+FVector(-50,0,0));
+        AI->NotifyMonsterAttacked(Player,true);
+        Update();
+        Test->TestTrue(TEXT("Re-entry cannot interrupt return"),Enemy->IsReturning()&&!BB->GetValueAsObject(TEXT("TargetActor")));
+        Enemy->SetActorLocation(Home);
+        Test->TestTrue(TEXT("Return completes at home"),FinishReturn->ExecuteTask(*BT,nullptr)==EBTNodeResult::Succeeded);
+
+        Enemy->SetActorLocation(Home+FVector(Enemy->GetAIChaseLimitCm()+100,0,0));Player->SetActorLocation(Enemy->GetActorLocation()+FVector(50,0,0));Update();
         Test->TestFalse(TEXT("Crossing boundary starts the grace period"),Enemy->IsReturning());
         WaitGrace();
         Update();

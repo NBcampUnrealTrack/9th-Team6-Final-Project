@@ -126,10 +126,22 @@ bool AICAIController::StartExecution(UStateTree* Tree,UBehaviorTree* Behavior)
 void AICAIController::StopExecution()
 {
     IC_TRACE_FUNCTION();bExecutionReady=false;bUsesAuthoredTree=false;RuntimeMonsterBehaviorTree=nullptr;ResetCompanionFollow();StopMovement();
-    Target.Reset();OrderedTarget.Reset();LastSeenMonsterTarget.Reset();LastMonsterSightAt=-1.;HitAggroTarget.Reset();AggroTrackedTarget.Reset();CachedAggroPathTarget.Reset();
-    HitAggroExpiresAt=AggroLastSeenAt=NextAggroPathCheckAt=-1.0;AggroLastSeenLocation=HitInvestigationDestination=FVector::ZeroVector;
-    bPendingHitInvestigation=bHitInvestigationMemory=bCachedAggroPathAvailable=false;MonsterAggroDebugText.Reset();
+    OrderedTarget.Reset();
+    ClearMonsterAggro();
     ScheduleRunner->StopLogic(TEXT("상태 전환"));if(ScheduleRunner->IsPaused())ScheduleRunner->ResumeLogic(TEXT("상태 전환"));if(BrainComponent&&BrainComponent!=ScheduleRunner)BrainComponent->StopLogic(TEXT("상태 전환"));
+}
+
+void AICAIController::ClearMonsterAggro()
+{
+    Target.Reset();
+    LastSeenMonsterTarget.Reset();
+    HitAggroTarget.Reset();
+    AggroTrackedTarget.Reset();
+    CachedAggroPathTarget.Reset();
+    LastMonsterSightAt = HitAggroExpiresAt = AggroLastSeenAt = NextAggroPathCheckAt = -1.;
+    AggroLastSeenLocation = HitInvestigationDestination = FVector::ZeroVector;
+    bPendingHitInvestigation = bHitInvestigationMemory = bCachedAggroPathAvailable = false;
+    MonsterAggroDebugText.Reset();
 }
 
 void AICAIController::SetMonsterBehaviorTarget(AICCharacterBase* NewTarget)
@@ -145,7 +157,7 @@ void AICAIController::NotifyMonsterAttacked(AICCharacterBase* Attacker, const bo
     UICAbilitySystemComponent* ASC = Enemy ? Enemy->GetICAbilitySystem() : nullptr;
     if (!Enemy || !ASC || Enemy->IsReturning() || !IsValid(Attacker)
         || !Enemy->IsHostileTo(Attacker) || !Attacker->GetICAbilitySystem()
-        || !Attacker->GetICAbilitySystem()->IsAlive()) return;
+        || !Attacker->GetICAbilitySystem()->IsAlive() || Enemy->IsOutsidePursuitArea(Attacker->GetActorLocation())) return;
 
     Enemy->SetReducedIdleUpdate(false);
     const FICMonsterRow& Definition = Enemy->GetMonsterDefinition();
@@ -229,6 +241,15 @@ AICCharacterBase* AICAIController::SelectMonsterAggroTarget(AICCharacterBase* Pr
     auto* Enemy = Cast<AICEnemyBase>(GetPawn());
     UICAbilitySystemComponent* ASC = Enemy ? Enemy->GetICAbilitySystem() : nullptr;
     if (!Enemy || !ASC || Enemy->IsReturning() || !ASC->IsAlive()) return nullptr;
+
+    // 탐색에서 대상이 사라지기 전에 확인한다. 경계를 넘은 대상의 마지막 위치는 수색하지 않는다.
+    const AICCharacterBase* Tracked = IsValid(PreviousTarget) ? PreviousTarget
+        : (HasMonsterAggroMemory() ? AggroTrackedTarget.Get() : nullptr);
+    if (Tracked && Enemy->IsOutsidePursuitArea(Tracked->GetActorLocation()))
+    {
+        Enemy->BeginReturn();
+        return nullptr;
+    }
 
     // 대상 탐색(거리·시야각·시야 유예)은 공용 FindMonsterTarget을 그대로 쓰고,
     // 여기서는 피격 기억·수색·경로 확인만 그 위에 덧붙인다.
@@ -426,7 +447,8 @@ AICCharacterBase* AICAIController::FindMonsterTarget(AICEnemyBase& Enemy, AICCha
         const auto* CandidateASC = Candidate->GetICAbilitySystem();
         return CandidateASC && CandidateASC->IsAlive()
             && (!bPlayersOnly || Candidate->IsPlayerControlled())
-            && FVector::DistSquared(Candidate->GetActorLocation(), Enemy.GetActorLocation()) <= RangeSquared;
+            && FVector::DistSquared(Candidate->GetActorLocation(), Enemy.GetActorLocation()) <= RangeSquared
+            && !Enemy.IsOutsidePursuitArea(Candidate->GetActorLocation());
     };
     const auto Remember = [&](AICCharacterBase* Candidate, bool bSeen)
     {
@@ -670,14 +692,12 @@ void AICAIController::Decide()
         return;
     }
     auto* Enemy=Cast<AICEnemyBase>(C);if(!Enemy||!ASC||!ASC->IsAlive())return;const auto& M=Enemy->GetMonsterDefinition();
-    const bool bOutsideReturnBoundary = Enemy->IsOutsideAILeash(C->GetActorLocation())
-        || FVector::DistSquared(C->GetActorLocation(), Enemy->GetOrigin())
-            > FMath::Square(FMath::Max(50.0, Enemy->GetAIChaseLimitCm()));
+    const bool bOutsideReturnBoundary = Enemy->IsOutsidePursuitArea(C->GetActorLocation());
     if(Enemy->ShouldBeginReturnAfterGrace(bOutsideReturnBoundary))Enemy->BeginReturn();
-    if(Enemy->IsReturning())
-    {Target.Reset();ClearFocus(EAIFocusPriority::Gameplay);if(FVector::DistSquared(C->GetActorLocation(),Enemy->GetOrigin())<=FMath::Square(FMath::Max(50.,M.ReturnAcceptanceRadiusCm))){StopMovement();Enemy->FinishReturn();}else MoveToLocation(Enemy->GetOrigin(),FMath::Max(20.,M.ReturnAcceptanceRadiusCm*.6),false,true,true,false,GetNonCompanionNavigationFilter());return;}
     bool bCanSeeTarget = false;
     SetMonsterBehaviorTarget(SelectMonsterAggroTarget(Target.Get(), bCanSeeTarget, true));
+    if(Enemy->IsReturning())
+    {Target.Reset();ClearFocus(EAIFocusPriority::Gameplay);if(FVector::DistSquared(C->GetActorLocation(),Enemy->GetOrigin())<=FMath::Square(FMath::Max(50.,M.ReturnAcceptanceRadiusCm))){StopMovement();Enemy->FinishReturn();}else MoveToLocation(Enemy->GetOrigin(),FMath::Max(20.,M.ReturnAcceptanceRadiusCm*.6),false,true,true,false,GetNonCompanionNavigationFilter());return;}
     if(!Target.IsValid())
     {
         StopMovement();ClearFocus(EAIFocusPriority::Gameplay);
@@ -693,14 +713,7 @@ void AICAIController::Decide()
         if(Enemy->ShouldBeginReturnAfterGrace(bOutsideReturnAcceptance, true))Enemy->BeginReturn();
         return;
     }
-    Enemy->ShouldBeginReturnAfterGrace(false);
     Enemy->ShouldBeginReturnAfterGrace(false, true);
-    if (Enemy->IsOutsideLeash(Target->GetActorLocation()))
-    {
-        StopMovement();
-        Enemy->BeginReturn();
-        return;
-    }
     const double Distance = FVector::Distance(C->GetActorLocation(), Target->GetActorLocation());
     if (!bCanSeeTarget || Distance > Enemy->GetAttackRangeCm())
     {
