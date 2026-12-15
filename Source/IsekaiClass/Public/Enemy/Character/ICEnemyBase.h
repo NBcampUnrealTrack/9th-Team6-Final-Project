@@ -39,6 +39,7 @@ public:
     virtual double GetAttackRangeCm() const { return Definition.AttackRangeCm; }
     virtual double GetAIChaseLimitCm() const { return Definition.ChaseLimitCm; }
     virtual bool IsOutsideAILeash(const FVector& Location) const { return IsOutsideLeash(Location); }
+    bool IsOutsidePursuitArea(const FVector& Location) const;
     FName GetSpawnKey() const { return SpawnKey; }
     bool OutsideLeash() const;
     bool IsOutsideLeash(const FVector& WorldLocation) const;

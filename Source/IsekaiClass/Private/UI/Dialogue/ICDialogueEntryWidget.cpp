@@ -2,6 +2,7 @@
 // 항목의 글자, 모양, 활성 상태와 눌렀을 때의 요청을 연결합니다.
 
 #include "UI/Dialogue/ICDialogueEntryWidget.h"
+#include "Core/ICRuntimePackages.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
@@ -15,17 +16,17 @@ namespace
 {
 struct FDialogueRibbonStyle
 {
-    const TCHAR* TextureName;
+    const TCHAR* TexturePackage;
     FColor Ink;
     FColor ActiveTint;
 };
 
 const FDialogueRibbonStyle* FindServiceRibbon(FName Entry)
 {
-    static const FDialogueRibbonStyle House{TEXT("T_IC_DialogueHouseButton"), FColor(93, 48, 35), FColor(171, 121, 95)};
-    static const FDialogueRibbonStyle Companion{TEXT("T_IC_DialogueCompanionButton"), FColor(35, 73, 54), FColor(101, 154, 118)};
-    static const FDialogueRibbonStyle Gamble{TEXT("T_IC_DialogueGambleButton"), FColor(88, 40, 78), FColor(151, 103, 142)};
-    static const FDialogueRibbonStyle Shop{TEXT("T_IC_DialogueShopButton"), FColor(37, 68, 100), FColor(108, 135, 189)};
+    static const FDialogueRibbonStyle House{ICContent::DialogueHouse, FColor(93, 48, 35), FColor(171, 121, 95)};
+    static const FDialogueRibbonStyle Companion{ICContent::DialogueCompanion, FColor(35, 73, 54), FColor(101, 154, 118)};
+    static const FDialogueRibbonStyle Gamble{ICContent::DialogueGamble, FColor(88, 40, 78), FColor(151, 103, 142)};
+    static const FDialogueRibbonStyle Shop{ICContent::DialogueShop, FColor(37, 68, 100), FColor(108, 135, 189)};
     if (Entry == TEXT("IC.Dialogue.VillageLoan") || Entry == TEXT("IC.Dialogue.VillagePlot"))
         return &House;
     if (Entry == TEXT("IC.Dialogue.Recruit") || Entry == TEXT("IC.Dialogue.Dismiss"))
@@ -117,17 +118,16 @@ void UICDialogueEntryWidget::SetEntry(FName InEntryID, const FText& InLabel, boo
     const bool bTalk = InEntryID == TEXT("IC.Dialogue.Talk") || InEntryID == TEXT("IC.Dialogue.Close");
     const bool bQuestMenu = InEntryID == TEXT("IC.Dialogue.Quests");
     const FDialogueRibbonStyle* Service = FindServiceRibbon(InEntryID);
-    static const FDialogueRibbonStyle Gift{TEXT("T_IC_DialogueGiftButton"), FColor(73, 51, 108), FColor(129, 109, 179)};
-    static const FDialogueRibbonStyle Talk{TEXT("T_IC_DialogueTalkButton"), FColor(85, 57, 45), FColor(157, 121, 109)};
-    static const FDialogueRibbonStyle Quest{TEXT("T_IC_DialogueTalkButton"), FColor(73, 54, 87), FColor(135, 118, 161)};
+    static const FDialogueRibbonStyle Gift{ICContent::DialogueGift, FColor(73, 51, 108), FColor(129, 109, 179)};
+    static const FDialogueRibbonStyle Talk{ICContent::DialogueTalk, FColor(85, 57, 45), FColor(157, 121, 109)};
+    static const FDialogueRibbonStyle Quest{ICContent::DialogueTalk, FColor(73, 54, 87), FColor(135, 118, 161)};
     static const FDialogueRibbonStyle Default{nullptr, FColor(73, 54, 87), FColor(135, 118, 161)};
     const FDialogueRibbonStyle& Look = Service ? *Service : bGift ? Gift : bTalk ? Talk : bQuestMenu ? Quest : Default;
     InkColor = FLinearColor::FromSRGBColor(Look.Ink);
     HighlightTint = FLinearColor::FromSRGBColor(Look.ActiveTint);
-    if (Look.TextureName)
+    if (Look.TexturePackage)
     {
-        const FString Path = FString::Printf(TEXT("/Game/IsekaiClass/UI/Textures/Watercolor/%s%s.%s"),
-            Service ? TEXT("DialogueActions/") : TEXT(""), Look.TextureName, Look.TextureName);
+        const FString Path = ICContent::ObjectPath(Look.TexturePackage);
         auto* Texture = LoadObject<UTexture2D>(nullptr, *Path);
         if (Texture)
         {

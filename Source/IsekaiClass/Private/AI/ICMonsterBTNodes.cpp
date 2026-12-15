@@ -260,14 +260,7 @@ void UBTService_ICMonsterState::TickNode(UBehaviorTreeComponent& OwnerComp, uint
                 WriteVector(Blackboard, LastKnownTargetLocationKey, KnownGoal);
         }
 
-        const double HomeDistanceSquared = FVector::DistSquared(Enemy->GetActorLocation(), Enemy->GetOrigin());
-        const double ChaseLimitSquared = FMath::Square(FMath::Max(50.0, Definition.ChaseLimitCm));
-        const bool bEnemyOutsideChaseLimit = HomeDistanceSquared > ChaseLimitSquared;
-        const bool bTargetOutsideChaseLimit = Target
-            && FVector::DistSquared(Target->GetActorLocation(), Enemy->GetOrigin()) > ChaseLimitSquared;
-        const bool bTargetOutsideLeash = Target && Enemy->IsOutsideLeash(Target->GetActorLocation());
-
-        if (Target && bCanSeeTarget && !bTargetOutsideChaseLimit && !bTargetOutsideLeash)
+        if (Target && bCanSeeTarget)
         {
             FVector PursuitDirection = Target->GetVelocity().GetSafeNormal2D();
             if (PursuitDirection.IsNearlyZero())
@@ -277,31 +270,23 @@ void UBTService_ICMonsterState::TickNode(UBehaviorTreeComponent& OwnerComp, uint
                 + PursuitDirection * Definition.InvestigationAdvanceDistanceCm;
             FVector OriginToDestination = InvestigationDestination - Enemy->GetOrigin();
             OriginToDestination.Z = 0.0;
-            const double ChaseLimit = FMath::Max(50.0, Definition.ChaseLimitCm);
+            const double ChaseLimit = FMath::Max(50.0, Enemy->GetAIChaseLimitCm());
             if (OriginToDestination.SizeSquared() > FMath::Square(ChaseLimit))
             {
                 const FVector ClampedDirection = OriginToDestination.GetSafeNormal();
                 InvestigationDestination.X = Enemy->GetOrigin().X + ClampedDirection.X * ChaseLimit;
                 InvestigationDestination.Y = Enemy->GetOrigin().Y + ClampedDirection.Y * ChaseLimit;
             }
-            if (Enemy->IsOutsideLeash(InvestigationDestination))
+            if (Enemy->IsOutsideAILeash(InvestigationDestination))
                 InvestigationDestination = Target->GetActorLocation();
 
             WriteVector(Blackboard, LastKnownTargetLocationKey, InvestigationDestination);
             bInvestigating = false;
         }
 
-        const bool bLostTarget = PreviousTarget && !Target;
-        const bool bShouldInvestigate = PreviousTarget
-            && (bTargetOutsideChaseLimit || bTargetOutsideLeash || bLostTarget);
-        if (bTargetOutsideChaseLimit || bTargetOutsideLeash)
-            Target = nullptr;
-        if (bShouldInvestigate)
-        {
-            bInvestigating = true;
-        }
+        if (PreviousTarget && !Target && !Enemy->IsReturning()) bInvestigating = true;
 
-        const bool bOutsideReturnBoundary = Enemy->OutsideLeash() || bEnemyOutsideChaseLimit;
+        const bool bOutsideReturnBoundary = Enemy->IsOutsidePursuitArea(Enemy->GetActorLocation());
         if (Enemy->ShouldBeginReturnAfterGrace(bOutsideReturnBoundary))
         {
             Enemy->BeginReturn();
@@ -311,7 +296,12 @@ void UBTService_ICMonsterState::TickNode(UBehaviorTreeComponent& OwnerComp, uint
     }
 
     const bool bReturning = Enemy->IsReturning();
-    if (bReturning) bInvestigating = false;
+    if (bReturning)
+    {
+        bInvestigating = false;
+        if (Blackboard->GetKeyID(LastKnownTargetLocationKey) != FBlackboard::InvalidKey)
+            Blackboard->ClearValue(LastKnownTargetLocationKey);
+    }
     const bool bInAttackRange = !bReturning && Target && bCanSeeTarget
         && FVector::DistSquared(Enemy->GetActorLocation(), Target->GetActorLocation()) <= FMath::Square(Enemy->GetAttackRangeCm());
 
@@ -342,7 +332,7 @@ void UBTService_ICMonsterState::TickNode(UBehaviorTreeComponent& OwnerComp, uint
             *GetNameSafe(Enemy), *GetNameSafe(PreviousTarget), *GetNameSafe(CurrentTarget),
             bWasReturning ? TEXT("true") : TEXT("false"), bReturning ? TEXT("true") : TEXT("false"),
             bWasInvestigating ? TEXT("true") : TEXT("false"), bInvestigating ? TEXT("true") : TEXT("false"),
-            EnemyHomeDistance, TargetHomeDistance, Definition.ChaseLimitCm);
+            EnemyHomeDistance, TargetHomeDistance, Enemy->GetAIChaseLimitCm());
     }
 }
 
@@ -476,6 +466,7 @@ EBTNodeResult::Type UBTTask_ICMonsterAttack::PerformAttack(UBehaviorTreeComponen
     auto* Target = Blackboard ? Cast<AICCharacterBase>(Blackboard->GetValueAsObject(TargetActorKey)) : nullptr;
     UICAbilitySystemComponent* ASC = Enemy ? Enemy->GetICAbilitySystem() : nullptr;
     if (!Enemy || !Target || !ASC || Enemy->IsReturning() || !Enemy->IsHostileTo(Target)
+        || Enemy->IsOutsidePursuitArea(Target->GetActorLocation())
         || !Target->GetICAbilitySystem() || !Target->GetICAbilitySystem()->IsAlive()) return EBTNodeResult::Failed;
 
     const FICMonsterRow& Definition = Enemy->GetMonsterDefinition();

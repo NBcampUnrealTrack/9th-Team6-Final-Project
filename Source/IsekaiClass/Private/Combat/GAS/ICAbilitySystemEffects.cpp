@@ -34,6 +34,13 @@ FICAttackCapture UICAbilitySystemComponent::CaptureAttack(const FICCombatMagnitu
 }
 bool UICAbilitySystemComponent::ApplyDamage(const FICAttackCapture& Attack, UICAbilitySystemComponent* Source, bool Critical, bool Guardable, bool AutoDodge, bool CancelCasting)
 {
+    // 범위 밖에서 계속 타격해 수색을 갱신하거나 전투를 시작하지 못하게 한다.
+    if (auto* Monster = Cast<AICEnemyBase>(GetAvatarActor()); Monster && Source && Monster->GetController<AICAIController>())
+    {
+        auto* Attacker = Cast<AICCharacterBase>(Source->GetAvatarActor());
+        if (Attacker && Monster->IsHostileTo(Attacker) && Monster->IsOutsidePursuitArea(Attacker->GetActorLocation()))
+            return false;
+    }
     if(Source)
     {
         if(auto* Enemy=Cast<AICEnemyBase>(GetAvatarActor()))UICAtlasAchievementLibrary::BeginEncounter(this,Enemy->GetSpawnKey());

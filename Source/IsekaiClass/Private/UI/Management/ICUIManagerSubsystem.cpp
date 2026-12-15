@@ -31,11 +31,12 @@
 #include "World/Warp/Settings/ICGameUserSettings.h"
 #include "Data/Text/ICLocalization.h"
 #include "HAL/IConsoleManager.h"
+#include "Core/ICRuntimePackages.h"
 
 void UICUIManagerSubsystem::PlayButtonHoverSound(APlayerController* Player)
 {
     if (!Player || !UICBGMSubsystem::CanPlayEffects(Player->GetWorld())) return;
-    auto* Sound = LoadObject<USoundBase>(nullptr, TEXT("/Game/IsekaiClass/Audio/SampleAudio/Strategy_Game_Sound_Pack/wav/UI_Menu/Inventory_Hover-002.Inventory_Hover-002"));
+    auto* Sound = LoadObject<USoundBase>(nullptr, *ICContent::ObjectPath(ICContent::ButtonHover));
     if (Sound) UGameplayStatics::PlaySound2D(Player, Sound, .36f);
 }
 

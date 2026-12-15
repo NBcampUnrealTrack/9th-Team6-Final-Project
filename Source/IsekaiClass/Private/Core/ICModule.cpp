@@ -27,6 +27,7 @@
 #endif
 #if WITH_EDITOR
 #include "GameDelegates.h"
+#include "Misc/PackageName.h"
 #include "Core/ICRuntimePackages.h"
 #endif
 
@@ -38,6 +39,11 @@ void IncludeRuntimeAssets(TConstArrayView<const ITargetPlatform*>, TArray<FName>
 {
     for (const TCHAR* Path : ICContent::RuntimePackages)
     {
+        if (!FPackageName::DoesPackageExist(Path))
+        {
+            UE_LOG(LogICCore, Error, TEXT("Missing required runtime package: %s"), Path);
+            continue;
+        }
         Packages.AddUnique(FName(Path));
     }
 }
