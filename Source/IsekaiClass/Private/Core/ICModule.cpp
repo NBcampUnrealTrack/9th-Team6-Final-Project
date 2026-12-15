@@ -27,8 +27,8 @@
 #endif
 #if WITH_EDITOR
 #include "GameDelegates.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/PackageName.h"
-#include "Core/ICRuntimePackages.h"
 #endif
 
 namespace
@@ -37,14 +37,16 @@ namespace
 // 문자열로 읽는 에셋은 쿠커가 참조를 따라갈 수 없습니다. 샘플 팩 전체 대신 실제 사용하는 파일만 넣습니다.
 void IncludeRuntimeAssets(TConstArrayView<const ITargetPlatform*>, TArray<FName>& Packages, TArray<FName>&)
 {
-    for (const TCHAR* Path : ICContent::RuntimePackages)
+    TArray<FString> RuntimeAssets;
+    GConfig->GetArray(TEXT("IC.RuntimeAssets"), TEXT("Package"), RuntimeAssets, GGameIni);
+    for (const FString& Path : RuntimeAssets)
     {
         if (!FPackageName::DoesPackageExist(Path))
         {
-            UE_LOG(LogICCore, Error, TEXT("Missing required runtime package: %s"), Path);
+            UE_LOG(LogICCore, Error, TEXT("Missing required runtime package: %s"), *Path);
             continue;
         }
-        Packages.AddUnique(FName(Path));
+        Packages.AddUnique(FName(*Path));
     }
 }
 #endif
